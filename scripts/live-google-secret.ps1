@@ -61,19 +61,19 @@ if (-not $Identifier) {
 }
 if ($Identifier -like "*.check") { throw "The live checks take the sign-in of a build of their own, not of the acceptance build $Identifier; builds with a sign-in of ${Account}: $listed" }
 $blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
-if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed; signing out of the account in any build with a client of the release project revokes the CI token" }
+if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed; signing out of the account in any build with a client of the testing project revokes the CI token" }
 $utf16 = $blob.Length % 2 -eq 0 -and @(for ($i = 1; $i -lt $blob.Length; $i += 2) { if ($blob[$i]) { $i } }).Count -eq 0
 $token = $(if ($utf16) { [Text.Encoding]::Unicode.GetString($blob) } else { [Text.Encoding]::UTF8.GetString($blob) }).Trim()
 $blob = $null
 
 $clientId = $env:CALM_GOOGLE_CLIENT_ID
 $clientSecret = $env:CALM_GOOGLE_CLIENT_SECRET
-if (-not ($clientId -and $clientSecret)) { throw "Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client, the one the live-google workflow uses: the script checks with it that Google still accepts the sign-in" }
+if (-not ($clientId -and $clientSecret)) { throw "Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the testing client, the one the live-google workflow uses: the script checks with it that Google still accepts the sign-in" }
 try {
     Invoke-RestMethod -Method Post -Uri $TokenUrl -Body @{ grant_type = "refresh_token"; refresh_token = $token; client_id = $clientId; client_secret = $clientSecret } | Out-Null
 } catch {
     $refused = try { ($_.ErrorDetails.Message | ConvertFrom-Json).error } catch { $null }
-    if ($refused -eq "invalid_grant") { throw "Google no longer accepts the sign-in of $Account in $Identifier (invalid_grant): a sign-out of $Account in a build with a client of the release project revoked it; sign in to $Account again in $Identifier and run this script again" }
+    if ($refused -eq "invalid_grant") { throw "Google no longer accepts the sign-in of $Account in $Identifier (invalid_grant): a sign-out of $Account in a build with a client of the testing project revoked it; sign in to $Account again in $Identifier and run this script again" }
     throw "Google refused to check the sign-in of $Account in $Identifier ($(if ($refused) { $refused } else { $_.Exception.Message })); nothing was stored"
 }
 $clientSecret = $null
@@ -100,4 +100,4 @@ Invoke-Gh "set CALM_LIVE_REFRESH_TOKEN" @("secret", "set", "CALM_LIVE_REFRESH_TO
 $token = $null
 Invoke-Gh "set CALM_LIVE_ACCOUNT" @("secret", "set", "CALM_LIVE_ACCOUNT", "--env", "live-google", "--repo", $Repo, "--body", $Account)
 Invoke-Gh "set CALM_LIVE_GUESTS" @("secret", "set", "CALM_LIVE_GUESTS", "--env", "live-google", "--repo", $Repo, "--body", $Guests)
-"The environment live-google of $Repo has the sign-in of $Account from $Identifier; only main can use it, and signing out of $Account in any build with a client of the release project revokes it"
+"The environment live-google of $Repo has the sign-in of $Account from $Identifier; only main can use it, and signing out of $Account in any build with a client of the testing project revokes it"

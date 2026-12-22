@@ -109,7 +109,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     const { status, output, calls } = await run();
     expect(status).toBe(0);
     expect(output).toContain(SUCCESS);
-    expect(output).toContain(`signing out of ${ACCOUNT} in any build with a client of the release project revokes it`);
+    expect(output).toContain(`signing out of ${ACCOUNT} in any build with a client of the testing project revokes it`);
     expect(output).not.toContain(TOKEN);
     const put = calls.find(({ args }) => args.includes("PUT")).args;
     expect(put).not.toContain("--input");
@@ -144,21 +144,21 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     const before = refreshes.length;
     const { status, output, calls } = await run({ client: null, appData: join(folder, "appdata") });
     expect(status).not.toBe(0);
-    expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client");
+    expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the testing client");
     expect(refreshes.length).toBe(before);
     expect(calls).toEqual([]);
   });
 
-  it("checks the sign-in with the release client set for the run, not the one in the build's settings", async () => {
+  it("checks the sign-in with the testing client set for the run, not the one in the build's settings", async () => {
     const { status } = await run({ appData: join(folder, "appdata") });
     expect(status).toBe(0);
     expect(refreshes.at(-1)).toMatchObject({ refresh_token: TOKEN, client_id: CLIENT.id, client_secret: CLIENT.secret });
   });
 
-  it("asks for the release client when none is set to check the sign-in with, and calls no gh", async () => {
+  it("asks for the testing client when none is set to check the sign-in with, and calls no gh", async () => {
     const { status, output, calls } = await run({ client: null });
     expect(status).not.toBe(0);
-    expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client, the one the live-google workflow uses");
+    expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the testing client, the one the live-google workflow uses");
     expect(calls).toEqual([]);
   });
 
@@ -199,7 +199,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(status).not.toBe(0);
     expect(output).toContain(`No sign-in of ${ACCOUNT} in the build com.example.calm.other`);
     expect(output).toMatch(new RegExp(`${SIGNED_IN} \\(signed in \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\), ${OLDER} \\(signed in`));
-    expect(output).toContain("signing out of the account in any build with a client of the release project revokes the CI token");
+    expect(output).toContain("signing out of the account in any build with a client of the testing project revokes the CI token");
     expect(output).not.toContain(TOKEN);
     expect(calls).toEqual([]);
   });
