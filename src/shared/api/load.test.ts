@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listEvents, savedAt } from "./calendar";
+import { listEvents } from "./calendar";
+import { savedAt } from "./saved-parts";
 import { composeCalendars, hasEventsFor, loadEvents, type CalendarAnswers, type CalendarRange } from "./load";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import type { AppError, Calendar, CalendarEvent } from "./types";
@@ -7,8 +8,8 @@ import type { AppError, Calendar, CalendarEvent } from "./types";
 vi.mock("./calendar", async (original) => ({
   ...(await original<typeof import("./calendar")>()),
   listEvents: vi.fn(),
-  savedAt: vi.fn(),
 }));
+vi.mock("./saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
 
 const events = vi.mocked(listEvents);
 afterEach(() => {

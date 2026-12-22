@@ -388,6 +388,21 @@ describe("event list", () => {
       expect(await ids()).toEqual(["own"]);
     });
 
+    it("takes an older whole one when the network was lost between the pages of the newest, not when all its pages are there", async () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const shown = async () => (await loadEvents(calendars, range)).events.map((e) => e.id);
+      save(around, { items: [at("whole", hour(range.start, 3), hour(range.start, 4))] }, 1000);
+      googleRequest.mockImplementation((_account: string, _method: string, _path: string, query: Record<string, string>) =>
+        query.pageToken ? Promise.reject(offline) : Promise.resolve({ items: [at("first page", hour(range.start, 3), hour(range.start, 4))], nextPageToken: "2" }));
+      expect(await shown()).toEqual(["whole"]);
+      googleRequest.mockRejectedValue(offline);
+      expect(await shown()).toEqual(["whole"]);
+      save({ ...asked, pageToken: "2" }, { items: [at("second", hour(range.start, 5), hour(range.start, 6))], nextPageToken: "3" }, 3000);
+      expect(await shown()).toEqual(["whole"]);
+      save({ ...asked, pageToken: "3" }, { items: [at("third", hour(range.start, 7), hour(range.start, 8))] }, 3000);
+      expect(await shown()).toEqual(["first page", "second", "third"]);
+    });
+
     describe("of a meeting moved in Google", () => {
       const calendars = [{ id: CAL, account: ME } as Calendar];
       const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };

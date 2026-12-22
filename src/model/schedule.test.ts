@@ -7,7 +7,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import { comingDays, gridOf, received, type SharedSchedule } from "../shared/api/schedule";
 import type { AppError } from "../shared/api/types";
 import { saveFormatSetting } from "../shared/i18n";
-import { addDays, startOfDay, startOfMonth, type DateRange } from "../shared/lib/date";
+import { addDays, localTimeZone, startOfDay, startOfMonth, type DateRange } from "../shared/lib/date";
 import { appStarted, sessionLost, signOutFx } from "./auth";
 import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
@@ -291,6 +291,20 @@ describe("events for the small windows", () => {
     expect(readsOf("coming")).toEqual([]);
     await run(() => scopeBind(windowsShown, { scope })({ ...SHOWN, number: 3 }));
     expect(readsOf("coming")).toEqual(["home", "team"]);
+  });
+
+  it("keep an all-day event on its day when Windows changes its time zone without a network", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    events = { team: [], home: [{ id: "trip", summary: "Trip", start: { date: "2026-11-12" }, end: { date: "2026-11-13" } } as never] };
+    google.mockImplementation(async (_account: string, _method: string, path: string) =>
+      (path.endsWith("calendarList") ? { items: [{ id: "home", summary: "home", selected: true, accessRole: "owner" }] } : { items: events.home }));
+    const scope = await started();
+    google.mockRejectedValue({ kind: "network", message: "offline" });
+    vi.stubEnv("TZ", "America/New_York");
+    await run(() => scopeBind(minuteTicked, { scope })(new Date()));
+    expect(last().events?.map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 12), new Date(2026, 10, 13)]]);
   });
 
   it("read before the clock of the computer was set back are read again", async () => {

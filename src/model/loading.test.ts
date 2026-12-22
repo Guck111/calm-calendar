@@ -2,6 +2,7 @@
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "../shared/api/calendar";
+import { savedAt } from "../shared/api/saved-parts";
 import { forgetFeeds } from "../shared/api/feeds";
 import { FEED_ACCOUNT } from "../shared/lib/feeds";
 import type { Task } from "../shared/api/tasks";
@@ -56,8 +57,8 @@ vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
   listEvents: vi.fn(),
   listAllCalendars: vi.fn(),
-  savedAt: vi.fn(),
 }));
+vi.mock("../shared/api/saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
 vi.mock("../shared/api/feeds", async (original) => ({
   ...(await original<typeof import("../shared/api/feeds")>()),
   forgetFeeds: vi.fn(),
@@ -640,6 +641,47 @@ describe("turning the pages", () => {
     expect(scope.getState($events).map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 11), new Date(2026, 10, 12)]]);
   });
 
+  it.each(["week", "month"] as const)("an all-day event stays on its day when Windows changes its time zone without a network: %s", async (view) => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    for (const [before, after] of [["Europe/Berlin", "America/New_York"], ["America/New_York", "Asia/Tokyo"], ["America/New_York", "Africa/Cairo"]]) {
+      vi.stubEnv("TZ", before);
+      const { scope, reload, wait } = await opened(team.slice(0, 1), view);
+      const meeting = new Date(Date.UTC(2026, 10, 12, 12));
+      listEvents.mockImplementation(async (id) => [
+        ev("trip", id, "me@x", 0, { start: new Date(2026, 10, 11), end: new Date(2026, 10, 13), allDay: true }),
+        ev("meeting", id, "me@x", 0, { start: meeting, end: new Date(+meeting + 3_600_000) }),
+      ]);
+      reload();
+      await wait(1_000);
+      listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+      vi.stubEnv("TZ", after);
+      scopeBind(minuteTicked, { scope })(new Date());
+      await wait(1_000);
+      expect(scope.getState($events).map((e) => [e.id, e.start])).toEqual([["trip", new Date(2026, 10, 11)], ["meeting", meeting]]);
+      expect(scope.getState($events)[0].end).toEqual(new Date(2026, 10, 13));
+    }
+  });
+
+  it("an all-day event is on its day in a week turned to after two changes of the zone without a network", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const { scope, next, prev, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id) => [ev("trip", id, "me@x", 0, { start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), allDay: true })]);
+    next();
+    await wait(1_000);
+    listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+    for (const after of ["America/New_York", "Asia/Tokyo"]) {
+      vi.stubEnv("TZ", after);
+      scopeBind(minuteTicked, { scope })(new Date());
+      await wait(1_000);
+    }
+    prev();
+    expect(scope.getState($events).map((e) => e.start)).toEqual([new Date(2026, 10, 11)]);
+    await wait(1_000);
+  });
+
   it("a week read just before the clock of the computer was set back is read again", async () => {
     const { next, prev, wait, asked } = await opened(team.slice(0, 1));
     next();
@@ -862,7 +904,7 @@ describe("turning the pages", () => {
     const { scope, next, wait, slow, asked } = await opened(team.slice(0, 1));
     const saved = scope.getState($range);
     const isLong = (range: DateRange) => range.end.getTime() - range.start.getTime() > 8 * 86_400_000;
-    vi.mocked(api.savedAt).mockImplementation((_, range) => (isLong(range) ? undefined : 1));
+    vi.mocked(savedAt).mockImplementation((_, range) => (isLong(range) ? undefined : 1));
     listEvents.mockImplementation(async (id, range) => {
       await new Promise((done) => setTimeout(done, 1_500));
       if (isLong(range) && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
