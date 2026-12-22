@@ -1,0 +1,220 @@
+// Events without a network: what Google has taken since is in the answers saved before it
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromEvent } from "../../model/editor";
+import { addDays } from "../lib/date";
+import { cacheKey, clearCache, remember } from "./cache";
+import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, type RawEvent } from "./calendar";
+import type { CalendarEvent, Scope } from "./types";
+
+const googleRequest = vi.hoisted(() => vi.fn());
+vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
+
+const [MINE, TEAM, WORK] = [calendarRef("me@x", "mine"), calendarRef("me@x", "team@group"), calendarRef("work@x", "work")];
+const day = (d: number) => new Date(2026, 10, d);
+const weeks = [{ start: day(9), end: day(16) }, { start: day(16), end: day(23) }];
+const month = { start: day(1), end: addDays(day(1), 35) };
+const time = (d: number, h: number) => ({ dateTime: new Date(2026, 10, d, h).toISOString() });
+const raw = (id: string, d: number, h: number, over: Partial<RawEvent> = {}): RawEvent => ({ id, summary: id, iCalUID: `${id}@g`, start: time(d, h), end: time(d, h + 1), ...over });
+const occurrence = (d: number, over: Partial<RawEvent> = {}) =>
+  raw(`s_${d}`, d, 9, { recurringEventId: "s", iCalUID: "s@g", originalStartTime: time(d, 9), ...over });
+const master = (over: Partial<RawEvent> = {}) => raw("s", 10, 9, { recurrence: ["RRULE:FREQ=DAILY;COUNT=10"], ...over });
+
+const offline = { kind: "network", message: "offline" };
+type Google = Record<string, RawEvent[]>;
+
+/** every period is read, then come the changes; after that there is no network */
+const saved = async (google: Google) => {
+  clearCache();
+  const inPeriod = (e: RawEvent, q: Record<string, string>) => (e.start?.dateTime as string) < q.timeMax && (e.end?.dateTime as string) > q.timeMin;
+  googleRequest.mockImplementation(async (account: string, _m: string, path: string, q: Record<string, string>) =>
+    ({ items: (google[calendarRef(account, decodeURIComponent(path.split("/")[4]))] ?? []).filter((e) => !e.start || inPeriod(e, q)) }));
+  const read = () => Promise.all([MINE, TEAM, WORK].map(async (c) => Promise.all([...weeks, month].map((range) => listEvents(c, range)))));
+  const [[, , mine]] = await read();
+  const event = (id: string) => mine.find((e) => e.id === id) as CalendarEvent;
+  /** answers: by method, or by the event asked for */
+  const change = async (run: () => Promise<unknown>, answers: Record<string, unknown>) => {
+    googleRequest.mockImplementation(async (_a: string, method: string) => {
+      const answer = answers[method];
+      if (answer && typeof answer === "object" && "kind" in answer) throw answer;
+      return answer;
+    });
+    await run().catch(() => {});
+    googleRequest.mockRejectedValue(offline);
+  };
+  const shown = async (calendar: string) => {
+    const [first, second, all] = (await Promise.all([...weeks, month].map((range) => listEvents(calendar, range))))
+      .map((events) => events.map((e) => `${e.id} ${e.start.getDate()}/${e.start.getHours()}`).sort());
+    expect(all).toEqual([...first, ...second].sort());
+    return all;
+  };
+  return { event, change, shown };
+};
+const draftOf = (e: CalendarEvent) => ({ ...fromEvent(e), id: e.id });
+const remove = (e: CalendarEvent, scope: Scope, series?: string[]) => () => deleteOccurrence(fromEvent(e, series), scope);
+
+describe("without a network after a change", () => {
+  beforeEach(() => void googleRequest.mockReset());
+
+  it("a moved event is at its new time in every saved period, also in another week", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9), raw("b", 11, 9)] });
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 18, 15) });
+    expect(await shown(MINE)).toEqual(["a 18/15", "b 11/9"]);
+    expect(await shown(TEAM)).toEqual([]);
+  });
+
+  it("a new event is there, and one refused is not", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("new", 10, 9), raw("x", 10, 9)] });
+    const { id: _, ...draft } = draftOf(event("a"));
+    await change(() => saveEvent(draft), { POST: raw("new", 12, 9), GET: raw("new", 12, 9) });
+    expect(await shown(MINE)).toEqual(["a 10/9", "new 12/9"]);
+    expect(await shown(WORK)).toEqual(["new 10/9", "x 10/9"]);
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: { kind: "google", status: 403, message: "" } });
+    expect(await shown(MINE)).toEqual(["a 10/9", "new 12/9"]);
+  });
+
+  it("an event moved to another calendar is only in that one", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)] });
+    await change(() => saveEvent({ ...draftOf(event("a")), calendarId: TEAM, originalCalendarId: MINE }), { POST: raw("a", 10, 9), GET: raw("a", 10, 9) });
+    expect(await shown(MINE)).toEqual([]);
+    expect(await shown(TEAM)).toEqual(["a 10/9"]);
+  });
+
+  it.each([["deleted", undefined], ["deleted before", { kind: "google", status: 410, message: "" }]])("an event %s does not come back, the copy it did not go from stays", async (_, answer) => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9), raw("b", 11, 9)], [WORK]: [raw("a", 10, 9)] });
+    await change(remove(event("a"), "this"), { DELETE: answer });
+    expect(await shown(MINE)).toEqual(["b 11/9"]);
+    expect(await shown(WORK)).toEqual(["a 10/9"]);
+  });
+
+  it.each([{ kind: "google", status: 403, message: "" }, offline])("an event whose deletion failed stays: %o", async (failure) => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)] });
+    await change(remove(event("a"), "this"), { DELETE: failure });
+    expect(await shown(MINE)).toEqual(["a 10/9"]);
+  });
+
+  it("the copy of a meeting in the other account goes along, the other days of its series stay", async () => {
+    const copy = raw("copy", 10, 9, { iCalUID: "a@g" });
+    const { event, change, shown } = await saved({ [MINE]: [raw("first", 9, 9), raw("a", 10, 9)], [WORK]: [{ id: "gone", status: "cancelled", iCalUID: "a@g" }, copy, raw("other day", 11, 9, { iCalUID: "a@g" }), raw("x", 10, 9)] });
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 18, 15) });
+    expect(await shown(WORK)).toEqual(["copy 18/15", "other day 11/9", "x 10/9"]);
+  });
+
+  it.each([
+    ["the month was read first", [month, weeks[0]], [month, weeks[0]]],
+    ["the week was read first", [weeks[0], month], [weeks[0], month]],
+    ["the other account has only the newer one", [month, weeks[0]], [weeks[0]]],
+  ])("the copy goes along from every time it is saved with, after a move in Google itself: %s", async (_, mine, work) => {
+    clearCache();
+    const copy = (h: number) => raw("copy", 10, h, { iCalUID: "a@g" });
+    const read = (h: number, i: number) => {
+      googleRequest.mockImplementation(async (account: string) => ({ items: [account === "me@x" ? raw("a", 10, h) : copy(h)] }));
+      return Promise.all([listEvents(MINE, mine[i]), ...work.filter((range) => range === mine[i]).map((range) => listEvents(WORK, range))]);
+    };
+    await read(9, 0);
+    const [[event]] = await read(11, 1);
+    googleRequest.mockResolvedValue(raw("a", 10, 15));
+    await moveEvent(draftOf(event));
+    googleRequest.mockRejectedValue(offline);
+    const shown = async (calendar: string, range: typeof month) => (await listEvents(calendar, range)).map((e) => `${e.id} ${e.start.getHours()}`);
+    for (const range of mine) expect(await shown(MINE, range)).toEqual(["a 15"]);
+    for (const range of work) expect(await shown(WORK, range)).toEqual(["copy 15"]);
+  });
+
+  it("events without a common id are no copies of each other", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9, { iCalUID: undefined })], [WORK]: [raw("x", 10, 9, { iCalUID: undefined })] });
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 18, 15, { iCalUID: undefined }) });
+    expect(await shown(WORK)).toEqual(["x 10/9"]);
+  });
+
+  it("this and following deleted: the days before stay, a series deleted whole is gone", async () => {
+    const days = [10, 11, 12, 17].map((d) => occurrence(d));
+    const other = occurrence(17, { id: "z_17", recurringEventId: "z" });
+    const { event, change, shown } = await saved({ [MINE]: [...days, raw("b", 12, 9), other] });
+    const { recurrence } = master();
+    await change(remove(event("s_12"), "following", recurrence), { GET: master(), PATCH: master({ recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }) });
+    expect(await shown(MINE)).toEqual(["b 12/9", "s_10 10/9", "s_11 11/9", "z_17 17/9"]);
+    await change(remove(event("s_10"), "following", recurrence), { GET: master(), DELETE: undefined });
+    expect(await shown(MINE)).toEqual(["b 12/9", "z_17 17/9"]);
+  });
+
+  it("a series whose rule was removed is one event, in the other account too; a changed rule leaves the days as they were", async () => {
+    const days = [10, 11, 17].map((d) => occurrence(d));
+    const { event, change, shown } = await saved({ [MINE]: days, [WORK]: days });
+    const patch = () => patchEvent({ ...draftOf(event("s_10")), id: "s" }, ["startDate"]);
+    await change(patch, { PATCH: master({ start: time(10, 12) }) });
+    expect(await shown(MINE)).toEqual(["s_10 10/9", "s_11 11/9", "s_17 17/9"]);
+    await change(patch, { PATCH: raw("s", 10, 14) });
+    expect(await shown(MINE)).toEqual(["s 10/14"]);
+    expect(await shown(WORK)).toEqual(["s_10 10/14"]);
+  });
+
+  it("a series whose rule was removed leaves the other account also on the days that only it has saved", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [occurrence(10)], [WORK]: [occurrence(10), occurrence(17)] });
+    await change(() => patchEvent({ ...draftOf(event("s_10")), id: "s" }, ["startDate"]), { PATCH: raw("s", 10, 14) });
+    expect(await shown(WORK)).toEqual(["s_10 10/14"]);
+  });
+
+  it("the guests Google left out of its answer to a response stay", async () => {
+    const guests = [{ email: "me@x", self: true, responseStatus: "needsAction" as const }, { email: "anna@y" }];
+    const { event, change } = await saved({ [MINE]: [raw("a", 10, 9, { attendees: guests })] });
+    const mine = { ...guests[0], responseStatus: "accepted" as const };
+    await change(() => respondToEvent(event("a"), "accepted"), { PATCH: raw("a", 10, 9, { attendeesOmitted: true, attendees: [mine] }) });
+    expect((await listEvents(MINE, month))[0].attendees).toEqual([mine, guests[1]]);
+  });
+
+  it("of an answer in pages a new or changed event is shown once", async () => {
+    const { event, change } = await saved({ [MINE]: [raw("a", 10, 9)] });
+    googleRequest.mockImplementation(async (_a: string, _m: string, _p: string, q: Record<string, string>) =>
+      (q.pageToken ? { items: [raw("b", 11, 9)] } : { items: [raw("a", 10, 9)], nextPageToken: "2" }));
+    const range = { start: day(9), end: day(14) };
+    await listEvents(MINE, range);
+    const { id: _, ...draft } = draftOf(event("a"));
+    await change(() => saveEvent(draft), { POST: raw("new", 12, 9), GET: raw("new", 12, 9) });
+    expect((await listEvents(MINE, range)).map((e) => e.id).sort()).toEqual(["a", "b", "new"]);
+    await change(() => moveEvent({ ...draft, id: "b" }), { PATCH: raw("b", 13, 9) });
+    expect((await listEvents(MINE, range)).map((e) => `${e.id} ${e.start.getDate()}`).sort()).toEqual(["a 10", "b 13", "new 12"]);
+  });
+
+  it("an event that a later page brings at its new time, after a change made between the pages, is there once", async () => {
+    const { event, change } = await saved({ [MINE]: [raw("a", 10, 9)] });
+    const range = { start: day(9), end: day(14) };
+    let secondPage = (_: unknown) => {};
+    googleRequest.mockImplementation((_a: string, _m: string, _p: string, q: Record<string, string>) =>
+      (q.pageToken ? new Promise((done) => (secondPage = done)) : Promise.resolve({ items: [raw("a", 10, 9)], nextPageToken: "2" })));
+    const reading = listEvents(MINE, range);
+    await vi.waitFor(() => expect(googleRequest.mock.lastCall?.[3].pageToken).toBe("2"));
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 13, 9) });
+    googleRequest.mockResolvedValue({ items: [raw("a", 13, 9)] });
+    secondPage({ items: [raw("b", 11, 9)], nextPageToken: "3" });
+    const seen = (events: CalendarEvent[]) => events.map((e) => `${e.id} ${e.start.getDate()}`).sort();
+    expect(seen(await reading)).toEqual(["a 13", "b 11"]);
+    googleRequest.mockRejectedValue(offline);
+    expect(seen(await listEvents(MINE, range))).toEqual(["a 13", "b 11"]);
+  });
+
+  it("an answer on its way during the change, from before it, is saved with the change, and shown as it came", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)] });
+    let answer = (_: unknown) => {};
+    googleRequest.mockImplementation(() => new Promise((done) => (answer = done)));
+    const reading = listEvents(MINE, weeks[0]);
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 11, 15) });
+    answer({ items: [raw("a", 10, 9)] });
+    expect((await reading).map((e) => e.start.getDate())).toEqual([10]);
+    expect(await shown(MINE)).toEqual(["a 11/15"]);
+  });
+
+  it("other saved answers and their age stay as they were", async () => {
+    const { event, change } = await saved({ [MINE]: [raw("a", 10, 9)] });
+    const { recall } = await import("./cache");
+    const query = { singleEvents: "true", orderBy: "startTime", timeMin: weeks[0].start.toISOString(), timeMax: weeks[0].end.toISOString(), maxResults: "2500" };
+    const key = `me@x|${cacheKey("/calendar/v3/calendars/mine/events", query)}`;
+    clearCache();
+    remember(key, { items: [raw("a", 10, 9)], timeZone: "UTC" }, 7);
+    remember("me@x|/calendar/v3/users/me/calendarList?a=1", { items: [{ id: "a" }] }, 7);
+    remember("me@x|/calendar/v3/calendars/mine/events?empty=1", {}, 7);
+    await change(remove(event("a"), "this"), { DELETE: undefined });
+    expect(recall(key)).toEqual({ at: 7, body: { items: [], timeZone: "UTC" } });
+    expect(recall("me@x|/calendar/v3/users/me/calendarList?a=1")).toEqual({ at: 7, body: { items: [{ id: "a" }] } });
+    expect(recall("me@x|/calendar/v3/calendars/mine/events?empty=1")).toEqual({ at: 7, body: { items: [] } });
+  });
+});

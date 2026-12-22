@@ -57,6 +57,118 @@ describe("retry on failure", () => {
     off();
   });
 
+  describe("while Google refuses accounts for too many requests", () => {
+    const paused = (retryIn: number): AppError => ({ kind: "paused", message: "too many requests", retryIn });
+    type Answer = Partial<Record<"events" | "calendars", () => Promise<unknown>>>;
+    const waiting = ({ events = async () => ok, calendars = async () => ({ calendars: [], failed: [], lost: [] }) }: Answer) => {
+      const waits: number[] = [];
+      const scope = fork({ handlers: [[retryFx, async (ms: number) => void waits.push(ms)], [fetchEventsFx, events], [fetchCalendarsFx, calendars]] });
+      return {
+        scope, waits,
+        load: () => allSettled(fetchEventsFx, { scope, params: request }),
+        list: () => allSettled(fetchCalendarsFx, { scope, params: { accounts: ["me@x", "work@x"], id: 0 } }),
+      };
+    };
+
+    it("the next retry waits for the end of the pause, however many there were", async () => {
+      const pauses = [60_000, 120_000, 240_000, 480_000, 480_000];
+      const { waits, load } = waiting({ events: async () => Promise.reject(paused(pauses[waits.length])) });
+      for (const _ of pauses) await load();
+      expect(waits).toEqual(pauses);
+    });
+
+    it("the same when only a part of the calendars or of the accounts waits: until the first of the pauses ends", async () => {
+      const part = waiting({ events: async () => ({ ...ok, failed: ["work"], temporarilyFailed: ["work"], retryIn: 90_000 }) });
+      for (let i = 0; i < 4; i++) await part.load();
+      expect(part.waits).toEqual([90_000, 90_000, 90_000, 90_000]);
+      const lists = waiting({
+        events: async () => ({ ...ok, failed: ["work"], temporarilyFailed: ["work"], retryIn: 90_000 }),
+        calendars: async () => ({ calendars: [], failed: ["work@x"], temporarilyFailed: ["work@x"], retryIn: 70_000, lost: [] }),
+      });
+      await lists.list();
+      lists.waits.length = 0;
+      await lists.load();
+      expect(lists.waits).toEqual([70_000]);
+    });
+
+    it("an account that failed for another reason is tried again soon, and with the pause once its retries are over", async () => {
+      const { waits, list, load } = waiting({
+        events: async () => Promise.reject(network),
+        calendars: async () => ({ calendars: [], failed: ["work@x"], temporarilyFailed: ["work@x"], retryIn: 480_000, lost: [] }),
+      });
+      await list();
+      waits.length = 0;
+      for (let i = 0; i < 4; i++) await load();
+      expect(waits).toEqual([5_000, 15_000, 60_000, 480_000]);
+    });
+
+    it("a retry due sooner does not wait for the one at the end of the pause, a later one is not added", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const waits: number[] = [];
+      const ends: (() => void)[] = [];
+      const answers = [paused(480_000), network, network, paused(60_000)];
+      const scope = fork({ handlers: [
+        [retryFx, (ms: number) => new Promise<void>((done) => { waits.push(ms); ends.push(done); })],
+        [fetchEventsFx, async () => Promise.reject(answers.shift())],
+      ] });
+      const loads = [];
+      for (const expected of [1, 2, 2, 2]) {
+        loads.push(allSettled(fetchEventsFx, { scope, params: request }));
+        await vi.waitFor(() => expect(waits).toHaveLength(expected));
+        await Promise.resolve();
+        vi.setSystemTime(Date.now() + 1_000);
+      }
+      expect(answers).toEqual([]);
+      expect(waits).toEqual([480_000, 5_000]);
+      answers.push(paused(60_000));
+      ends[1]();
+      await vi.waitFor(() => expect(scope.getState(retryFx.inFlight)).toBe(1));
+      loads.push(allSettled(fetchEventsFx, { scope, params: request }));
+      await vi.waitFor(() => expect(waits).toEqual([480_000, 5_000, 60_000]));
+      ends.forEach((end) => end());
+      await Promise.all(loads);
+    });
+
+    it("one retry comes at the end of a pause, however many failures and sooner retries there were during it", async () => {
+      vi.useFakeTimers({ now: new Date(2026, 10, 11, 9) });
+      const end = Date.now() + 480_000;
+      const left = () => paused(end - Date.now());
+      const waits: number[] = [];
+      const retried = vi.fn();
+      const answers = [left, () => network, left, left, () => network, left];
+      const scope = fork({ handlers: [
+        [retryFx, (ms: number) => (waits.push(ms), new Promise<void>((done) => setTimeout(done, ms)))],
+        [fetchEventsFx, async () => Promise.reject((answers.shift() as () => AppError)())],
+      ] });
+      const off = retryFx.done.watch(retried);
+      while (answers.length) {
+        void allSettled(fetchEventsFx, { scope, params: request });
+        await vi.advanceTimersByTimeAsync(5_500);
+      }
+      await vi.advanceTimersByTimeAsync(end - Date.now() - 1);
+      retried.mockClear();
+      await vi.advanceTimersByTimeAsync(60_000);
+      off();
+      expect(waits).toEqual([480_000, 5_000, 15_000]);
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it("the same end of a pause told a moment apart is one retry, a clearly sooner one is another", async () => {
+      vi.useFakeTimers({ now: new Date(2026, 10, 11, 9) });
+      const waits: number[] = [];
+      const answers = [60_000, 59_000, 58_999].map(paused);
+      const scope = fork({ handlers: [
+        [retryFx, (ms: number) => (waits.push(ms), new Promise<void>(() => {}))],
+        [fetchEventsFx, async () => Promise.reject(answers.shift())],
+      ] });
+      for (let i = 0; i < 3; i++) {
+        void allSettled(fetchEventsFx, { scope, params: request });
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      expect(waits).toEqual([60_000, 58_999]);
+    });
+  });
+
   it("reads the accounts again after a read that failed, says why meanwhile and stops once they are read", async () => {
     const account = { clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] };
     const locked: AppError = { kind: "unavailable", message: "file locked" };

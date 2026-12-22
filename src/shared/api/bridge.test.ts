@@ -59,6 +59,7 @@ describe("errors from Rust", () => {
       ["file_too_large", t.editor.uploadTooLarge],
       ["network", t.errors.network],
       ["unavailable", t.errors.unavailable],
+      ["paused", t.errors.paused],
       ["not_saved", t.errors.notSaved],
     ];
     for (const [kind, text] of texts) {
@@ -87,6 +88,50 @@ describe("errors from Rust", () => {
     const error = await caught(googleRequest("me@x", "GET", "/p"));
     expect(error.reason).toBe("rateLimitExceeded");
     expect(bridge.isTransient(error)).toBe(true);
+  });
+
+  it.each([
+    ["429: Too Many Requests", undefined],
+    ["403: Rate Limit Exceeded", "rateLimitExceeded"],
+    ["403: User Rate Limit Exceeded", "userRateLimitExceeded"],
+  ])("a refusal for too many requests says so in plain words (%s)", async (message, reason) => {
+    failWith({ kind: "google", message, reason });
+    const error = await caught(googleRequest("me@x", "GET", "/p"));
+    expect(error.message).toBe(t.errors.paused);
+    expect([bridge.overLimit(error), bridge.isTransient(error)]).toEqual([true, true]);
+  });
+
+  it("only a refusal for too many requests is one: not a closed calendar, a busy Google or no network", () => {
+    const errors: AppError[] = [
+      { kind: "google", message: "", status: 403 },
+      { kind: "google", message: "", status: 503 },
+      { kind: "other", message: "", status: 429 },
+      { kind: "network", message: "" },
+    ];
+    expect(errors.map(bridge.overLimit)).toEqual([false, false, false, false]);
+  });
+
+  it("a read held back for a pause passes by itself and says when", async () => {
+    failWith({ kind: "paused", message: "x", retryIn: 60_000 });
+    const held = await caught(googleRequest("me@x", "GET", "/p"));
+    expect(held).toMatchObject({ kind: "paused", retryIn: 60_000 });
+    expect(bridge.isTransient(held)).toBe(true);
+  });
+
+  it("a load that only waits for pauses waits for the first to end; refusals for good do not count", () => {
+    const paused = (retryIn: number): AppError => ({ kind: "paused", message: "", retryIn });
+    const denied: AppError = { kind: "google", message: "", status: 403 };
+    const network: AppError = { kind: "network", message: "" };
+    expect(bridge.pauseOf([paused(90), denied, paused(60)])).toBe(60);
+    expect(bridge.pauseOf([paused(90), network])).toBeUndefined();
+    expect(bridge.pauseOf([denied])).toBeUndefined();
+    expect(bridge.pauseOf([])).toBeUndefined();
+    const one = paused(90);
+    expect(bridge.firstFailure([one, denied])).toBe(one);
+    expect(bridge.firstFailure([one, paused(60)])).toEqual(paused(60));
+    expect(bridge.firstFailure([one, network]).retryIn).toBeUndefined();
+    expect(bridge.firstFailure([denied, one])).toEqual({ ...denied, retry: true, retryIn: 90 });
+    expect(bridge.firstFailure([denied, network])).toEqual({ ...denied, retry: true });
   });
 
   it("an error in the language of the interface keeps the place in the window code that asked for it", async () => {

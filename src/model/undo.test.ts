@@ -443,9 +443,10 @@ describe("deletion is not lost", () => {
       ],
     });
     const checked = allSettled(fetchStatusFx, { scope });
-    await vi.waitFor(() => expect(Object.keys(fails)).toHaveLength(2));
+    await vi.waitFor(() => expect(Object.keys(fails)).toEqual([dentist.id]));
     fails[dentist.id]();
-    await vi.waitFor(() => expect(scope.getState($leftoverDeletes)).toHaveLength(1));
+    await vi.waitFor(() => expect(Object.keys(fails)).toEqual([dentist.id, lunch.id]));
+    expect(scope.getState($leftoverDeletes)).toHaveLength(1);
     await scopeBind(saveFx, { scope })({ draft: { ...fromEvent(lunch), title: "Keep" }, scope: "this" });
     fails[lunch.id]();
     await checked;
@@ -1119,7 +1120,7 @@ describe("deletion is not lost", () => {
     expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 
-  it("every deletion resent together leaves the queue while it is on its way", async () => {
+  it("the deletions left from before go one after another and are not taken twice meanwhile", async () => {
     const deleted: Deleted[] = [];
     const leftover = (id: string): Change => ({ draft: { id, originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" });
     const both = [leftover("e1"), leftover("e2")];
@@ -1136,10 +1137,14 @@ describe("deletion is not lost", () => {
       ],
     });
     const checked = allSettled(fetchStatusFx, { scope });
-    await vi.waitFor(() => expect(deleted).toHaveLength(2));
+    await vi.waitFor(() => expect(deleted).toHaveLength(1));
     expect(scope.getState($leftoverDeletes)).toEqual([]);
-    for (const answer of answers) answer();
+    answers[0]();
+    await vi.waitFor(() => expect(deleted.map((c) => c.draft.id)).toEqual(["e1", "e2"]));
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+    answers[1]();
     await checked;
+    expect(deleted).toHaveLength(2);
   });
 
   it("a copy in an account removed from the app does not hold the deletion back: the rest is sent", async () => {

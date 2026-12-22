@@ -765,6 +765,36 @@ describe("paging months in the widget", () => {
     expect(titles(scope.getState($monthEvents))).toEqual(["next month"]);
   });
 
+  it("quick steps load only the month they stop on, one step loads at once", async () => {
+    const scope = await started();
+    events.mockClear();
+    const steps = [1, 1, 1, 1].map((params) => allSettled(monthShifted, { scope, params }));
+    const starts = () => events.mock.calls.map(([, range]) => range.start);
+    const firstDay = (months: number) => monthGrid(addMonths(startOfMonth(new Date()), months))[0];
+    expect(scope.getState($month)).toEqual(addMonths(startOfMonth(new Date()), 4));
+    expect(starts()).toEqual([firstDay(1)]);
+    await Promise.all(steps);
+    expect(starts()).toEqual([firstDay(1), firstDay(4)]);
+  });
+
+  it("keeps the events and the dots of a calendar Google refuses for a while, not of one refused for good", async () => {
+    allCalendars.mockResolvedValue({ calendars: [calendar("primary"), calendar("team")], failed: [], lost: [] });
+    const scope = await started();
+    const shown = () => [$upcoming, $monthEvents].map((store) => titles(scope.getState(store)));
+    const both = ["from primary", "from team"];
+    const refuseTeam = (code: number) =>
+      events.mockImplementation(async (id) => {
+        if (id === calendar("team").id) throw { ...error("google"), status: code };
+        return [event("from primary", id)];
+      });
+    refuseTeam(429);
+    for (let i = 0; i < 2; i++) await allSettled(refreshRequested, { scope });
+    expect(shown()).toEqual([both, both]);
+    refuseTeam(403);
+    await allSettled(refreshRequested, { scope });
+    expect(shown()).toEqual([["from primary"], ["from primary"]]);
+  });
+
   it("does not load dots while signed out", async () => {
     authStatus.mockResolvedValue(status([]));
     const scope = await started();
