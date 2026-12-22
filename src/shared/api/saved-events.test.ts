@@ -89,6 +89,16 @@ describe("without a network after a change", () => {
     expect(await shown(MINE)).toEqual(["a 10/9", "new 12/9"]);
   });
 
+  it("the reminders set last are there, also in the calendar of an account that keeps its own", async () => {
+    const own = (minutes: number) => ({ useDefault: false, overrides: [{ method: "popup", minutes }] });
+    const { event, change } = await saved({ [TEAM]: [raw("a", 10, 9, { reminders: { useDefault: true } })], [TEAM_AT_WORK]: [raw("a", 10, 9, { reminders: own(30) })], [MINE]: [raw("a", 10, 9)] });
+    const inTeam = { ...draftOf(event("a")), calendarId: TEAM, originalCalendarId: TEAM };
+    await change(() => patchEvent(inTeam, ["reminders"]), { PATCH: raw("a", 10, 9, { reminders: own(5) }) });
+    const reminders = async (calendar: string) => (await listEvents(calendar, month)).map((e) => e.reminders);
+    expect(await reminders(TEAM)).toEqual([[5]]);
+    expect(await reminders(TEAM_AT_WORK)).toEqual([[30]]);
+  });
+
   it("an event moved to another calendar is only in that one", async () => {
     const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)] });
     await change(() => saveEvent({ ...draftOf(event("a")), calendarId: TEAM, originalCalendarId: MINE }), { POST: raw("a", 10, 9), GET: raw("a", 10, 9) });
