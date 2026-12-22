@@ -60,9 +60,9 @@ describe("the results of a run", () => {
       mkdirSync(join(folder, `stryker-report-${shard}-of-2`));
       writeFileSync(join(folder, `stryker-report-${shard}-of-2`, "mutation.json"), JSON.stringify(results));
     }
-    const { files } = resultsOfRun(folder, previous);
+    const results = resultsOfRun(folder, previous);
     rmSync(folder, { recursive: true });
-    return Object.fromEntries(Object.entries(files).map(([name, { mutants }]) => [name, mutants[0].id]));
+    return results && Object.fromEntries(Object.entries(results.files).map(([name, { mutants }]) => [name, mutants[0].id]));
   };
 
   it("are new for the shards that finished and stay as they were for one that failed or was cancelled", () => {
@@ -71,6 +71,11 @@ describe("the results of a run", () => {
 
   it("leave out a file deleted since the last run once its shard has finished", () => {
     expect(run(of("old", first[0], first[1], second[0]), [0, of("new", first[0])])).toEqual({ [first[0]]: "new", [second[0]]: "old" });
+  });
+
+  it("are none when some are missing and there is nothing to take them from: the next run would take them for all", () => {
+    expect(run(undefined, [0, of("new", first[0])])).toBeUndefined();
+    expect(run(undefined)).toBeUndefined();
   });
 
   it("are all new when there is nothing to start from, and all old when no shard finished", () => {

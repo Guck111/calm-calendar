@@ -41,6 +41,7 @@ export function merged(reports) {
 /** A shard that failed or was cancelled leaves no report: its files keep the results the run started from */
 export function resultsOfRun(folder, previous) {
   const finished = finishedShards(folder);
+  if (!previous && finished.length !== finished[0]?.[1]) return undefined;
   const kept = previous ? [only(previous, (file) => !finished.some(([shard, count]) => isInShard(file, shard, count)))] : [];
   return merged([...readReports(folder), ...kept]);
 }
@@ -52,7 +53,8 @@ if (process.argv[1]?.endsWith("shard-results.mjs")) {
   const previous = read(start);
   if (!previous) console.log(`No ${start}: this run starts from nothing`);
   if (command === "join") {
-    writeFileSync(to, JSON.stringify(resultsOfRun(reports, previous)));
+    const results = resultsOfRun(reports, previous);
+    if (results) writeFileSync(to, JSON.stringify(results));
   } else if (previous) {
     const [shard, count] = [process.env.STRYKER_SHARD, process.env.STRYKER_SHARDS].map(Number);
     writeFileSync(to, JSON.stringify(only(previous, (file) => isInShard(file, shard, count))));

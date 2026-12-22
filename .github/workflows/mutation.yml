@@ -217,7 +217,7 @@ jobs:
       - if: always() && needs.changes.outputs.app == 'true'
         run: mkdir -p reports && node scripts/shard-results.mjs join stryker-start.json stryker-start.json reports
 
-      - if: always() && needs.changes.outputs.app == 'true'
+      - if: always() && hashFiles('stryker-start.json') != ''
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: stryker-start.json
@@ -225,12 +225,13 @@ jobs:
 
       # GitHub deletes the oldest caches when the repository is over its limit
       - name: Keep a copy of the results in case the cache is lost
-        if: always() && needs.changes.outputs.app == 'true' && github.event_name != 'pull_request'
+        if: always() && hashFiles('stryker-start.json') != '' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stryker-results
           path: stryker-start.json
           retention-days: 30
+          overwrite: true
 
       - name: Every shard passed
         env:
