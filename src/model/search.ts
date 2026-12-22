@@ -1,6 +1,6 @@
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { searchEvents, sortByRelevance } from "../shared/api/calendar";
-import { toAppError } from "../shared/api/bridge";
+import { firstFailure, pauseOf, toAppError } from "../shared/api/bridge";
 import { oneCopyPerMeeting } from "../shared/api/load";
 import { t } from "../shared/i18n";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
@@ -22,15 +22,16 @@ let lastId = 0;
 
 export const searchFx = createEffect<
   { query: string; calendars: Calendar[]; id: number },
-  /** failed: names of calendars that didn't answer, the results may be incomplete; cut: too many matches, later ones are left out */
-  { id: number; results: CalendarEvent[]; failed: string[]; cut: boolean },
+  /** failed: names of calendars that didn't answer, the results may be incomplete; retryIn: they only wait for the end of a
+   *  pause, in ms; cut: too many matches, later ones are left out */
+  { id: number; results: CalendarEvent[]; failed: string[]; retryIn?: number; cut: boolean },
   AppError
 >(async ({ query, calendars, id }) => {
   const now = new Date();
   const settled = await Promise.allSettled(calendars.map((c) => searchEvents(c.id, query, now)));
-  const rejected = settled.find((r) => r.status === "rejected");
+  const errors = settled.flatMap((r) => (r.status === "rejected" ? [toAppError(r.reason)] : []));
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
-  if (rejected?.status === "rejected" && settled.every((r) => r.status === "rejected")) throw toAppError(rejected.reason);
+  if (errors.length && errors.length === settled.length) throw firstFailure(errors);
   const answers = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const completeBefore = Math.min(...answers.map((a) => a.completeBefore?.getTime() ?? Infinity));
   const found = oneCopyPerMeeting(
@@ -38,7 +39,7 @@ export const searchFx = createEffect<
     calendars,
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
-  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, cut: completeBefore < Infinity };
+  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), cut: completeBefore < Infinity };
 });
 
 export const $query = createStore("")
@@ -69,6 +70,9 @@ const $current = combine($found, $query, (found, query) =>
   found && query.trim().length >= MIN_LENGTH && found.query === query.trim() ? found : null,
 );
 
+/** the text in the input is the one searched for last */
+const $searched = $current.map((found) => found !== null);
+
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
  *  results are not shown under the new text, so Enter can't open an event from them */
 export const $results = $current.map((found) => found?.results ?? null);
@@ -87,4 +91,19 @@ sample({
   filter: ({ query }) => query.trim().length >= MIN_LENGTH,
   fn: ({ query, calendars }) => ({ query: query.trim(), calendars, id: ++lastId }),
   target: searchFx,
+});
+
+const pauseEndsFx = createEffect<{ ms: number; id: number }, void>(({ ms }) => new Promise((done) => setTimeout(done, ms)));
+/** a search Google held back for too many requests goes again after the wait, unless another one came meanwhile */
+const heldBack = merge([
+  searchFx.done.map(({ params, result }) => ({ id: params.id, ms: result.retryIn })),
+  searchFx.fail.map(({ params, error }) => ({ id: params.id, ms: error.retryIn })),
+]).filterMap(({ id, ms }) => (ms === undefined ? undefined : { id, ms }));
+sample({ clock: heldBack, target: pauseEndsFx });
+sample({
+  clock: pauseEndsFx.done,
+  source: $searched,
+  filter: (searched, { params }) => searched && params.id === lastId,
+  fn: () => undefined,
+  target: searchRequested,
 });
