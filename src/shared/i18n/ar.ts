@@ -34,6 +34,7 @@ export const ar: Dict = {
     cancel: "إلغاء",
     save: "حفظ",
     saving: "جارٍ الحفظ…",
+    done: "تم",
     untitled: "(بلا عنوان)",
     untitledShort: "بلا عنوان",
     allDay: "طوال اليوم",

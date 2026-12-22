@@ -19,6 +19,7 @@ export const es: Dict = {
     cancel: "Cancelar",
     save: "Guardar",
     saving: "Guardando…",
+    done: "Listo",
     untitled: "(sin título)",
     untitledShort: "sin título",
     allDay: "Todo el día",

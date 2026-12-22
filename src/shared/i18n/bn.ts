@@ -15,6 +15,7 @@ export const bn: Dict = {
     cancel: "বাতিল",
     save: "সংরক্ষণ করুন",
     saving: "সংরক্ষণ করা হচ্ছে…",
+    done: "হয়ে গেছে",
     untitled: "(শিরোনাম নেই)",
     untitledShort: "শিরোনাম নেই",
     allDay: "সারা দিন",

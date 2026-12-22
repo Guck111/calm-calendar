@@ -1,7 +1,7 @@
 import { allSettled, fork, type Scope } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import { broadcast } from "../shared/api/bus";
-import type { Task, TaskList } from "../shared/api/tasks";
+import { createTask, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $actionError } from "./events";
@@ -33,6 +33,11 @@ import {
 } from "./tasks";
 
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
+vi.mock("../shared/api/tasks", async (original) => ({
+  ...(await original<typeof import("../shared/api/tasks")>()),
+  patchTask: vi.fn(async (t: Task, changes: object) => ({ ...t, ...changes })),
+  createTask: vi.fn(async (list: TaskList, v: { title: string }) => task("made", { listId: list.id, title: v.title })),
+}));
 
 const ME = "me@gmail.com";
 const WORK = "work@company.com";
@@ -402,6 +407,37 @@ describe("creating", () => {
     await create;
     expect(scope.getState($tasks)[0]).toMatchObject({ id: "t9", title: "Book flights" });
     expect(scope.getState($tasks)).toHaveLength(4);
+  });
+
+  it("the effects hand the change to Google's api as asked", async () => {
+    const scope = fork();
+    await allSettled(patchTaskFx, { scope, params: { task: bank, changes: { title: "bank2" }, version: 1 } });
+    expect(vi.mocked(patchTask)).toHaveBeenCalledWith(bank, { title: "bank2" });
+    const made = await allSettled(createTaskFx, {
+      scope,
+      params: { list: mine, title: "New", notes: "n", due: "2026-11-20", parent: "bank", tempKey: "mine\u0000tmp-1" },
+    });
+    expect(vi.mocked(createTask)).toHaveBeenCalledWith(mine, { title: "New", notes: "n", due: "2026-11-20", parent: "bank" });
+    expect(made).toMatchObject({ status: "done", value: { title: "New", listId: "mine" } });
+  });
+
+  it("notes, due and parent ride along, and temp keys only ever grow", async () => {
+    const seen: { tempKey: string; notes?: string; due?: string; parent?: string }[] = [];
+    const scope = await started([
+      [createTaskFx, async (c: { tempKey: string; notes?: string; due?: string; parent?: string; title: string }) => (seen.push(c), task("t9", { title: c.title }))],
+    ]);
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "One", notes: "  n  ", due: "2026-11-20", parent: "bank" } });
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Two" } });
+    expect(seen.map((c) => [c.notes, c.due, c.parent])).toEqual([["n", "2026-11-20", "bank"], [undefined, undefined, undefined]]);
+    const seq = seen.map((c) => Number(c.tempKey.slice(c.tempKey.lastIndexOf("tmp-") + 4)));
+    expect(seq[1]).toBe(seq[0] + 1);
+    const answer = deferred<Task>();
+    const waiting = await started([[createTaskFx, () => answer.promise]]);
+    const creating = allSettled(taskCreated, { scope: waiting, params: { listId: "mine", title: "One", notes: "n", due: "2026-11-20", parent: "bank" } });
+    await Promise.resolve();
+    expect(waiting.getState($tasks).find((t) => t.title === "One")).toMatchObject({ notes: "n", due: "2026-11-20", parent: "bank" });
+    answer.resolve(task("t9", { title: "One" }));
+    await creating;
   });
 
   it("a title of spaces creates nothing", async () => {

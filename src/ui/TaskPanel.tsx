@@ -68,6 +68,7 @@ const TaskEditor = ({ task, onDone }: { task: Task; onDone?: () => void }) => {
   const [due, setDue] = useState(task.due ?? "");
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: the field is mounted when the effect runs, and any constant deps run it once
   useEffect(() => input.current?.focus(), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
@@ -180,14 +181,29 @@ const TaskEditor = ({ task, onDone }: { task: Task; onDone?: () => void }) => {
   );
 };
 
+
+/** Tab stays inside the open card or form, as in a modal window: from the last control it goes to the first,
+ *  and back with Shift. The date field's calendar stands inside the card too (aria-modal), so it is reached */
+const trapTab = (e: KeyboardEvent, box: HTMLElement) => {
+  if (e.key !== "Tab") return;
+  const stops = [...box.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => !el.hasAttribute("disabled") && getComputedStyle(el).display !== "none");
+  if (!stops.length) return;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+};
+
 /** a task as a card over the app, like an event's card: title, due, notes, actions */
 const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?: string; onEdit: () => void; onClose: () => void }) => {
   const [toggle, remove, today] = useUnit([taskToggled, taskDeleted, $today]);
   const card = useRef<HTMLDivElement>(null);
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: the card is mounted when the effect runs, and any constant deps run it once
   useEffect(() => { const back = document.activeElement as HTMLElement | null; card.current?.focus(); return () => back?.focus?.(); }, []);
   return createPortal(
-    <div className={s.overlay} onClick={onClose} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
-      <div ref={card} tabIndex={-1} className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
+    <div className={s.overlay} onClick={onClose} onKeyDown={(e) => { trapTab(e, card.current as HTMLElement); if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div ref={card} tabIndex={-1} className={s.card} role="dialog" aria-modal="true" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
         <div className={s.cardHead}>
           <h3 className={s.cardTitle}>{titleOf(task)}</h3>
           <button type="button" className={s.remove} onClick={onClose} aria-label={t.common.close}>
@@ -198,10 +214,10 @@ const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?
         {listTitle && <p className={s.cardMeta}>{listTitle}</p>}
         {task.notes && <p className={s.cardNotes}>{task.notes}</p>}
         <div className={s.cardActions}>
-          <button type="button" className={cx(s.textButton, s.cardDone)} aria-label={t.tasks.done(titleOf(task))} onClick={() => { toggle(task.key); onClose(); }}>
+          <button type="button" className={cx(s.textButton, s.cardDone)} aria-label={t.tasks.done(titleOf(task))} onClick={() => { toggle(task.key); /* Stryker disable next-line CallExpression: completing unmounts the row and its card with it */ onClose(); }}>
             {t.common.done}
           </button>
-          <ConfirmButton label={t.tasks.delete} question={t.tasks.confirmDelete} onConfirm={() => { remove(task.key); onClose(); }} className={cx(s.textButton, s.danger)} askingClassName={s.danger} />
+          <ConfirmButton label={t.tasks.delete} question={t.tasks.confirmDelete} onConfirm={() => { remove(task.key); /* Stryker disable next-line CallExpression: deleting unmounts the row and its card with it */ onClose(); }} className={cx(s.textButton, s.danger)} askingClassName={s.danger} />
           <button type="button" className={cx(s.textButton, s.save)} onClick={onEdit}>{t.editor.edit}</button>
         </div>
       </div>
@@ -220,13 +236,14 @@ const TaskForm = ({ initial, onSave, onClose }: {
   const [notes, setNotes] = useState(initial.notes);
   const [due, setDue] = useState(initial.due);
   const input = useRef<HTMLInputElement>(null);
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: the field is mounted when the effect runs, and any constant deps run it once
   useEffect(() => input.current?.focus(), []);
   return createPortal(
     <div className={s.overlay} onClick={onClose}>
-      <form className={s.card} role="dialog" aria-label={t.tasks.name}
+      <form className={s.card} role="dialog" aria-modal="true" aria-label={t.tasks.name}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (title.trim()) { onSave({ title, notes, due }); onClose(); } }}
-        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+        onKeyDown={(e) => { trapTab(e, e.currentTarget); if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
         <div className={s.cardHead}>
           <input ref={input} className={cx(s.field, s.formTitle)} value={title} onChange={(e) => setTitle(e.target.value)}
             aria-label={t.tasks.name} placeholder={t.tasks.name} />
@@ -288,12 +305,13 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
         </>
       )}
       {view === "card" && (
+        // Stryker disable next-line OptionalChaining: a task is only listed under a list that exists
         <TaskCard task={task} listTitle={lists.find((l) => l.id === task.listId)?.title}
           onEdit={() => { open(task.key); setView("form"); }} onClose={() => setView(null)} />
       )}
       {view === "form" && createPortal(
-        <div className={s.overlay} onClick={(e) => e.currentTarget.querySelector("form")?.requestSubmit()}>
-          <div className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
+        <div className={s.overlay} onClick={(e) => /* Stryker disable next-line OptionalChaining: the editor's form is always inside the overlay */ e.currentTarget.querySelector("form")?.requestSubmit()} onKeyDown={(e) => trapTab(e, e.currentTarget)}>
+          <div className={s.card} role="dialog" aria-modal="true" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
             <TaskEditor task={task} onDone={() => setView(null)} />
           </div>
         </div>,

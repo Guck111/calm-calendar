@@ -14,6 +14,7 @@ export const zh: Dict = {
     cancel: "取消",
     save: "保存",
     saving: "正在保存…",
+    done: "完成",
     untitled: "（无标题）",
     untitledShort: "无标题",
     allDay: "全天",

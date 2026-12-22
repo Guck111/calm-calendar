@@ -42,6 +42,7 @@ export const ru = {
     cancel: "Отмена",
     save: "Сохранить",
     saving: "Сохраняю…",
+    done: "Готово",
     untitled: "(без названия)",
     untitledShort: "без названия",
     allDay: "Весь день",

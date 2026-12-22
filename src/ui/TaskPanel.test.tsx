@@ -237,6 +237,192 @@ describe("ticking and adding", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("the card is modal and Tab wraps inside it", async () => {
+    await show();
+    await click(button("Call the bank"));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    const stops = [...dialog.querySelectorAll<HTMLElement>("button")];
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    const middle = stops[1];
+    middle.focus();
+    fireEvent.keyDown(middle, { key: "Tab" });
+    expect(document.activeElement).toBe(middle);
+  });
+
+  it("Tab alone wraps: other keys and the middle stops are left to the browser", async () => {
+    await show();
+    await click(button("Call the bank"));
+    const dialog = screen.getByRole("dialog");
+    const stops = [...dialog.querySelectorAll<HTMLElement>("button")];
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    last.focus();
+    expect(fireEvent.keyDown(last, { key: "a" })).toBe(true);
+    expect(document.activeElement).toBe(last);
+    expect(fireEvent.keyDown(last, { key: "Tab" })).toBe(false);
+    expect(document.activeElement).toBe(first);
+    expect(fireEvent.keyDown(first, { key: "Tab" })).toBe(true);
+    expect(document.activeElement).toBe(first);
+    const middle = stops[1];
+    middle.focus();
+    expect(fireEvent.keyDown(middle, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(document.activeElement).toBe(middle);
+    dialog.focus();
+    expect(fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("the card takes focus, gives it back, and shows only what the task has", async () => {
+    await show({ tasks: [task("plain", { title: "Plain task" })] });
+    const opener = button("Plain task");
+    opener.focus();
+    await click(opener);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(dialog);
+    expect(dialog.textContent).toContain("My Tasks");
+    expect(dialog.querySelectorAll("p")).toHaveLength(1);
+    await click(screen.getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("rows and days carry their marks: subtask, overdue, editing", async () => {
+    const { scope } = await show();
+    const rows = openRows("My Tasks");
+    expect(rows[0].className).not.toContain("sub");
+    expect(rows[1].className).toContain("sub");
+    const due = rows.map((r) => r.querySelector("[data-task-due]") as HTMLElement);
+    expect(due[0].className).toContain("overdue");
+    expect(due[1].className).not.toContain("overdue");
+    expect(rows[0].className).not.toContain("editing");
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    expect(openRows("My Tasks")[0].className).toContain("editing");
+  });
+
+  it("the new-task form starts empty and focused, and a blank name saves nothing", async () => {
+    const { sent } = await show();
+    await click(within(list("Home")).getByRole("button", { name: "New task" }));
+    const title = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
+    const notes = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
+    expect(title.value).toBe("");
+    expect(notes.value).toBe("");
+    expect(document.activeElement).toBe(title);
+    fireEvent.change(title, { target: { value: "   " } });
+    fireEvent.submit(screen.getByRole("dialog"));
+    expect(sent.created).toEqual([]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.change(title, { target: { value: "Real" } });
+    fireEvent.submit(screen.getByRole("dialog"));
+    expect(sent.created).toEqual([["home", "Real", undefined, undefined]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Tab skips disabled and hidden stops, and stays put when there are none", async () => {
+    await show();
+    await click(button("Call the bank"));
+    const dialog = screen.getByRole("dialog");
+    const stops = [...dialog.querySelectorAll<HTMLButtonElement>("button")];
+    const [first, second] = stops;
+    const last = stops[stops.length - 1];
+    last.disabled = true;
+    const beforeLast = stops[stops.length - 2];
+    beforeLast.focus();
+    fireEvent.keyDown(beforeLast, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    first.style.display = "none";
+    beforeLast.focus();
+    fireEvent.keyDown(beforeLast, { key: "Tab" });
+    expect(document.activeElement).toBe(second);
+    for (const stop of stops) stop.disabled = true;
+    dialog.focus();
+    expect(fireEvent.keyDown(dialog, { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(document.activeElement).toBe(dialog);
+  });
+
+  it("the card names its own list and the due day", async () => {
+    await show({ tasks: [task("home-task", { title: "Water plants", listId: "home", due: "2026-11-12" })] });
+    await click(button("Water plants"));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Home");
+    expect(dialog.textContent).not.toContain("My Tasks");
+    expect(dialog.textContent).toContain("Tomorrow");
+  });
+
+  it("Escape in the card and the form does not reach the app behind", async () => {
+    const heard = vi.fn();
+    window.addEventListener("keydown", heard);
+    try {
+      await show();
+      await click(button("Call the bank"));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await click(within(list("Home")).getByRole("button", { name: "New task" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "a" });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(heard.mock.calls.filter(([e]) => (e as KeyboardEvent).key === "Escape")).toEqual([]);
+    } finally {
+      window.removeEventListener("keydown", heard);
+    }
+  });
+
+  it("the form keeps clicks inside, Tab wraps in it, and submit is the app's own", async () => {
+    const { sent } = await show();
+    await click(within(list("Home")).getByRole("button", { name: "New task" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(dialog);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    const stops = [...dialog.querySelectorAll<HTMLElement>("button, input, textarea")];
+    const last = stops[stops.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(last);
+    expect(fireEvent.submit(dialog)).toBe(false);
+    expect(sent.created).toEqual([]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("Tab wraps in the edit overlay too", async () => {
+    await show();
+    await click(button("Call the bank"));
+    await click(button("Edit"));
+    const dialog = screen.getByRole("dialog");
+    const stops = [...dialog.querySelectorAll<HTMLElement>("button, input, textarea")].filter(
+      (el) => !(el as HTMLButtonElement).disabled,
+    );
+    const last = stops[stops.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(last);
+  });
+
+  it("the inline editor saves and closes without a card around it", async () => {
+    const { scope, sent } = await show();
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    const editor = document.querySelector("[data-task-editor]") as HTMLFormElement;
+    expect(editor).toBeTruthy();
+    fireEvent.change(within(editor).getByRole("textbox", { name: "Title" }), { target: { value: "Call the bank today" } });
+    fireEvent.submit(editor);
+    await settle();
+    expect(sent.patches.length).toBeGreaterThan(0);
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    const again = document.querySelector("[data-task-editor]") as HTMLFormElement;
+    fireEvent.keyDown(again, { key: "Escape" });
+    await settle();
+    expect(document.querySelector("[data-task-editor]")).toBeNull();
+  });
+
   it("the form closes with Escape, its button and outside, and carries the due day", async () => {
     const { sent } = await show();
     const openForm = async () => {

@@ -906,7 +906,7 @@
     0 0 12px color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 55%), transparent);
   --check-tick: var(--calm-tick);
 
-  --sidebar-width: 288px;
+  --sidebar-width: 272px;
   --sidebar-pad: 24px 16px 16px;
   --sidebar-gap: 24px;
   --sidebar-blur: blur(24px);

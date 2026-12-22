@@ -128,12 +128,12 @@
 }
 
 /* narrow panel (the sidebar is not counted): the views fold into a menu and the search into a magnifier, so the title keeps its room */
-@container main (max-width: 1160px) {
+@container main (max-width: 1120px) {
   .bar {
     --bar-gap: 4px;
     --today-nav-gap: 4px;
     --title-gap: 10px;
-    padding-inline: 10px;
+    padding-inline: 6px;
   }
 
   .title {

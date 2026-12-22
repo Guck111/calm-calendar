@@ -17,6 +17,7 @@ export const hi: Dict = {
     cancel: "रद्द करें",
     save: "सहेजें",
     saving: "सहेजा जा रहा है…",
+    done: "हो गया",
     untitled: "(बिना शीर्षक)",
     untitledShort: "बिना शीर्षक",
     allDay: "पूरे दिन",

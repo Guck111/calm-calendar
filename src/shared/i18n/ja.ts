@@ -14,6 +14,7 @@ export const ja: Dict = {
     cancel: "キャンセル",
     save: "保存",
     saving: "保存中…",
+    done: "完了",
     untitled: "（タイトルなし）",
     untitledShort: "タイトルなし",
     allDay: "終日",
