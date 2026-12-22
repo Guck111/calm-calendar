@@ -48,7 +48,10 @@ export const savedPeriods = (pathKey: string, { timeMin, timeMax }: Record<strin
   for (let from = timeMin; from < timeMax; from = periods[periods.length - 1].timeMax) {
     const newest = answers.findIndex((a) => a.timeMin <= from && a.timeMax > from);
     if (newest < 0) break;
-    const newerStarts = answers.slice(0, newest).map((a) => a.timeMin).filter((start) => start > from);
+    // Stryker disable next-line MethodExpression: the same days would come from the same answers, only in more parts
+    const newer = answers.slice(0, newest);
+    // Stryker disable next-line EqualityOperator: a newer one that starts here would be the newest
+    const newerStarts = newer.map((a) => a.timeMin).filter((start) => start > from);
     const [until] = [timeMax, answers[newest].timeMax, ...newerStarts].sort();
     periods.push({ timeMin: from, timeMax: until, at: answers[newest].at });
   }

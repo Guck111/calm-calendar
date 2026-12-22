@@ -117,7 +117,7 @@ sample({ clock: refreshRequested, target: askAgainFx });
 
 /** the start of the main window that sent the last message */
 // Stryker disable next-line ObjectLiteral,StringLiteral: the scope of a small window is never serialized
-const $mainRun = createStore<number | null>(null, { serialize: "ignore" }).on(scheduleShared, (last, { order }) => order?.run ?? last);
+const $mainRun = createStore<number | null>(null, { serialize: "ignore" }).on(scheduleShared.filterMap(({ order }) => order), (_, { run }) => run);
 
 sample({
   clock: [scheduleAsked, whenPagingStops($month).stopped, statusRead, refreshRequested, localeChanged],

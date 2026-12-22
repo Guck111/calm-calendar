@@ -22,6 +22,7 @@ export const windowsShown = createEvent<WindowsShown>();
 /** a small window listens now, or the widget is turned to another month */
 export const scheduleAsked = createEvent<ScheduleAsked>();
 
+// Stryker disable next-line ObjectLiteral: a window nothing was told of is not shown either
 const $windows = createStore<WindowsShown>({ widget: false, agenda: false, number: 0 })
   .on(windowsShown, (last, next) => (next.number < last.number ? last : next));
 const $widgetShown = $windows.map(({ widget }) => widget);
