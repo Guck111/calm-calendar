@@ -3,6 +3,7 @@
 import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "../shared/api/cache";
+import { forgetFeeds } from "../shared/api/feeds";
 import { comingDays, gridOf, received, type SharedSchedule } from "../shared/api/schedule";
 import type { AppError } from "../shared/api/types";
 import { saveFormatSetting } from "../shared/i18n";
@@ -10,6 +11,7 @@ import { addDays, startOfDay, startOfMonth, type DateRange } from "../shared/lib
 import { appStarted, sessionLost, signOutFx } from "./auth";
 import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
+import { feedAdded } from "./display";
 import { localeChanged } from "./locale";
 import { calendarsTouched, copiesLagFx, eventWritten, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
 import { retryFx } from "./sync";
@@ -19,9 +21,11 @@ import { scheduleAsked, windowsShown } from "./schedule";
 const google = vi.hoisted(() => vi.fn());
 const signedIn = vi.hoisted(() => ({ accounts: ["work@x"] }));
 const broadcast = vi.hoisted(() => vi.fn());
+const download = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bridge", async (original) => ({
   ...(await original<typeof import("../shared/api/bridge")>()),
   googleRequest: google,
+  fetchFeed: download,
   signOut: vi.fn(async () => {}),
   getAuthStatus: async () => ({ clientSource: "file", accounts: signedIn.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
 }));
@@ -302,6 +306,20 @@ describe("events for the small windows", () => {
     events.team = [raw("Review", at(12), { iCalUID: "review@google.com" })];
     await started();
     expect(last().events?.filter((e) => e.title === "Review")).toMatchObject([{ account: "work@x", alsoIn: [{ calendarId: "home@x\u0000team" }] }]);
+  });
+
+  it("are read from a subscription too, though not from Google, and sent with its calendar", async () => {
+    onTestFinished(() => forgetFeeds());
+    const url = "https://calendar.example/shifts.ics";
+    const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:shift", "SUMMARY:Shift", "DTSTART;VALUE=DATE:20261112", "DTEND;VALUE=DATE:20261113", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    download.mockResolvedValue(ics);
+    const scope = await started();
+    forget();
+    await run(() => scopeBind(feedAdded, { scope })({ url, name: "Shifts" }));
+    expect(download).toHaveBeenCalledWith(url);
+    expect(last().calendars?.map((c) => c.name)).toEqual(["home", "team", "Shifts"]);
+    expect(titles(last().events)).toEqual(["Dinner", "Shift", "Standup"]);
+    expect(readsOf("coming")).toEqual(["home", "team"]);
   });
 
   it("reach the days another first day of the week adds to the month grid", async () => {

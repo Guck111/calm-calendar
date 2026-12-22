@@ -54,13 +54,33 @@ describe("reads of one calendar at the same moment", () => {
   });
 
   it("that did not fit on one page are made one by one, and so are the next ones of that calendar", async () => {
-    google({ pageSize: 2 });
+    google({ items: [...Array.from({ length: 2500 }, (_, i) => raw(`${i}`, 9)), raw("thursday", 12)] });
     const both = () => Promise.all([listEvents(FULL, days(9, 30)), listEvents(FULL, days(12, 14), readFresh)]);
     for (const requests of [4, 3]) {
       googleRequest.mockClear();
-      expect((await both()).map(ids)).toEqual([["monday", "over midnight", "thursday", "late"], ["over midnight", "thursday"]]);
+      const [all, some] = await both();
+      expect([all.length, ids(some)]).toEqual([2501, ["thursday"]]);
       expect(googleRequest).toHaveBeenCalledTimes(requests);
     }
+  });
+
+  it.each([["with some of the events", 2], ["without events", 0]])("that got a page Google ended early, %s, are made one by one only that time", async (_, pageSize) => {
+    const whole = googleRequest.getMockImplementation()!;
+    let early = true;
+    googleRequest.mockImplementation(async (...args: unknown[]) => {
+      const answer = await whole(...args);
+      if (!early) return answer;
+      early = false;
+      return { ...answer, items: pageSize ? answer.items.slice(0, pageSize) : undefined, nextPageToken: "2" };
+    });
+    const both = async () => {
+      googleRequest.mockClear();
+      const [all, some] = await Promise.all([listEvents(MINE, days(9, 30)), listEvents(MINE, days(12, 14), readFresh)]);
+      expect([ids(all), ids(some)]).toEqual([["monday", "over midnight", "thursday", "late"], ["over midnight", "thursday"]]);
+      return googleRequest.mock.calls.length;
+    };
+    expect(await both()).toBe(3);
+    expect(await both()).toBe(1);
   });
 
   it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("each get the all-day events of their own days, by the day here: calendar in %s", async (timeZone) => {
