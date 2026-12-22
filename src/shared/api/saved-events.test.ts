@@ -3,13 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromEvent } from "../../model/editor";
 import { addDays } from "../lib/date";
 import { cacheKey, clearCache, remember } from "./cache";
-import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, type RawEvent } from "./calendar";
+import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
 import type { CalendarEvent, Scope } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
 
 const [MINE, TEAM, WORK] = [calendarRef("me@x", "mine"), calendarRef("me@x", "team@group"), calendarRef("work@x", "work")];
+/** the calendar TEAM in the list of the other account */
+const TEAM_AT_WORK = calendarRef("work@x", "team@group");
 const day = (d: number) => new Date(2026, 10, d);
 const weeks = [{ start: day(9), end: day(16) }, { start: day(16), end: day(23) }];
 const month = { start: day(1), end: addDays(day(1), 35) };
@@ -28,7 +30,7 @@ const saved = async (google: Google) => {
   const inPeriod = (e: RawEvent, q: Record<string, string>) => (e.start?.dateTime as string) < q.timeMax && (e.end?.dateTime as string) > q.timeMin;
   googleRequest.mockImplementation(async (account: string, _m: string, path: string, q: Record<string, string>) =>
     ({ items: (google[calendarRef(account, decodeURIComponent(path.split("/")[4]))] ?? []).filter((e) => !e.start || inPeriod(e, q)) }));
-  const read = () => Promise.all([MINE, TEAM, WORK].map(async (c) => Promise.all([...weeks, month].map((range) => listEvents(c, range)))));
+  const read = () => Promise.all([MINE, TEAM, WORK, TEAM_AT_WORK].map(async (c) => Promise.all([...weeks, month].map((range) => listEvents(c, range)))));
   const [[, , mine]] = await read();
   const event = (id: string) => mine.find((e) => e.id === id) as CalendarEvent;
   /** answers: by method, or by the event asked for */
@@ -77,6 +79,27 @@ describe("without a network after a change", () => {
     await change(() => saveEvent({ ...draftOf(event("a")), calendarId: TEAM, originalCalendarId: MINE }), { POST: raw("a", 10, 9), GET: raw("a", 10, 9) });
     expect(await shown(MINE)).toEqual([]);
     expect(await shown(TEAM)).toEqual(["a 10/9"]);
+  });
+
+  it("a change in a calendar that two accounts have is in both", async () => {
+    const [a, b] = [raw("a", 10, 9), raw("b", 11, 9)];
+    const inBoth = { [MINE]: [raw("mine", 10, 9)], [TEAM]: [a, b], [TEAM_AT_WORK]: [b, { ...a, reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] } }] };
+    const both = async (shown: (calendar: string) => Promise<string[]>) => {
+      const [mine, work] = [await shown(TEAM), await shown(TEAM_AT_WORK)];
+      expect(work).toEqual(mine);
+      return work;
+    };
+    const draft = { ...draftOf(toCalendarEvent(TEAM, a) as CalendarEvent) };
+    const run = async (change: () => Promise<unknown>, answers: Record<string, unknown>) => {
+      const google = await saved(inBoth);
+      await google.change(change, answers);
+      return both(google.shown);
+    };
+    expect(await run(() => moveEvent(draft), { PATCH: raw("a", 18, 15, { reminders: { useDefault: true } }) })).toEqual(["a 18/15", "b 11/9"]);
+    expect((await listEvents(TEAM_AT_WORK, weeks[1]))[0].reminders).toEqual([5]);
+    expect(await run(() => saveEvent({ ...draft, id: undefined }), { POST: raw("new", 12, 9) })).toEqual(["a 10/9", "b 11/9", "new 12/9"]);
+    expect(await run(() => deleteOccurrence(draft, "this"), { DELETE: undefined })).toEqual(["b 11/9"]);
+    expect(await run(() => saveEvent({ ...draft, calendarId: MINE, originalCalendarId: TEAM }), { POST: a, GET: a })).toEqual(["b 11/9"]);
   });
 
   it.each([["deleted", undefined], ["deleted before", { kind: "google", status: 410, message: "" }]])("an event %s does not come back, the copy it did not go from stays", async (_, answer) => {

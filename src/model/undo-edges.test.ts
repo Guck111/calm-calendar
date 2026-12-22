@@ -8,7 +8,7 @@ import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, saveFx } from "./editor";
-import { $events, $actionError, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, reloadRequested } from "./events";
+import { $events, $actionError, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo";
@@ -109,7 +109,7 @@ describe("undoing a move", () => {
   it("restores the moved event, not another one, reloads once and tells the other windows", async () => {
     const { scope, restored, move } = setup();
     await move(dentist);
-    const reloads = watch(scope, reloadRequested);
+    const reloads = watch(scope, rereadRequested);
     vi.mocked(broadcast).mockClear();
     await allSettled(undoClicked, { scope });
     expect(restored.map((r) => r.event.key)).toEqual([dentist.key]);

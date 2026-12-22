@@ -1,5 +1,5 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
-import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
+import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
@@ -31,6 +31,7 @@ import {
   actionErrorClosed,
   actionFailed,
   actionStarted,
+  calendarsTouched,
   deletionSaved,
   eventShifted,
   eventWritten,
@@ -40,6 +41,7 @@ import {
   hidingEnded,
   refreshRequested,
   reloadRequested,
+  rereadRequested,
   type Hidden,
 } from "./events";
 import { deleteFx, deleteRequested, fromEvent } from "./editor";
@@ -434,6 +436,16 @@ describe("a calendar Google refuses for a while", () => {
     expect(scope.getState($events).map((e) => `${e.id} ${e.start.getHours()}`)).toEqual(["s 10"]);
   });
 
+  /** without waiting for the copies of the meeting to be read later */
+  const running = (scope: Scope) => {
+    vi.useFakeTimers();
+    return <T,>(unit: EventCallable<T>, params: T) => {
+      scopeBind(unit, { scope })(params);
+      return vi.advanceTimersByTimeAsync(0);
+    };
+  };
+  afterEach(() => void vi.useRealTimers());
+
   it.each([["refuses it", true], ["answers from before the move", false]])("a meeting moved during a refresh stays one, though the other account %s", async (_, refuses) => {
     const { scope } = await loadedOnce();
     const copies = [mine, team].map((c) => ev(c.id, c.id, c.account, 9, { ...today, id: "m", iCalUID: "m@google" }));
@@ -447,10 +459,11 @@ describe("a calendar Google refuses for a while", () => {
       if (refuses) throw busy;
       return [copies[1]];
     });
-    const refresh = allSettled(reloadRequested, { scope });
-    void allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: raw(copies[0], at(15)) } });
+    const run = running(scope);
+    await run(reloadRequested, undefined);
+    await run(eventWritten, { calendarId: mine.id, raw: raw(copies[0], at(15)) });
     answer();
-    await refresh;
+    await vi.advanceTimersByTimeAsync(0);
     expect(scope.getState($events).map((e) => [e.start.getHours(), e.alsoIn?.length])).toEqual([[15, 1]]);
   });
 
@@ -464,10 +477,11 @@ describe("a calendar Google refuses for a while", () => {
     });
     await allSettled(reloadRequested, { scope });
     busyOnes.forEach((c) => refused.add(c.id));
+    const run = running(scope);
     for (const h of [15, 12]) {
       answers = copies.map((e) => ({ ...e, start: noon(h), end: noon(h + 1) }));
-      await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: raw(copies[0], at(h)) } });
-      await allSettled(reloadRequested, { scope });
+      await run(eventWritten, { calendarId: mine.id, raw: raw(copies[0], at(h)) });
+      await run(reloadRequested, undefined);
       expect(scope.getState($events).map((e) => e.start.getHours())).toEqual([h]);
     }
   });
@@ -870,6 +884,290 @@ describe("turning the pages", () => {
     expect(scope.getState($events)).toBe(before);
     await wait(1_000);
     right();
+  });
+
+  describe("a change", () => {
+    const changing = async (calendars = team) => {
+      const page = await opened(calendars);
+      const read = () => listEvents.mock.calls.splice(0).map(([id]) => id);
+      const { scope } = page;
+      return { ...page, read, written: scopeBind(eventWritten, { scope }), touched: scopeBind(calendarsTouched, { scope }), reread: scopeBind(rereadRequested, { scope }) };
+    };
+    const at = (h: number) => ({ dateTime: new Date(2026, 10, 12, h).toISOString() });
+    const written = (id: string) => ({ calendarId: team[3].id, raw: { id, start: at(9), end: at(10) } });
+
+    it("reads its calendar again, not the other 19, and the events of those stay", async () => {
+      const { scope, wait, read, written: write, reread } = await changing();
+      listEvents.mockImplementation(async (id, range) => [...weekly(range, id), ev("from Google", id, "me@x", 9, { start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) })]);
+      write(written("new"));
+      reread();
+      await wait(0);
+      expect(read()).toEqual([team[3].id]);
+      expect(scope.getState($events).map((e) => e.key).filter((key) => key === "from Google")).toHaveLength(1);
+      expect(scope.getState($events)).toHaveLength(team.length + 1);
+    });
+
+    describe("of a meeting two accounts have, brought to the copy by Google seconds later", () => {
+      const [mine, work] = [team[0], cal("work@x\u0000w", "work@x")];
+      const meeting = async () => {
+        const page = await changing([mine, work, team[1]]);
+        const google = { [mine.id]: 9, [work.id]: 9 };
+        listEvents.mockImplementation(async (id) =>
+          google[id] ? [ev(id, id, id.split("\u0000")[0], 9, { id: "m", iCalUID: "m@g", start: new Date(2026, 10, 12, google[id]), end: new Date(2026, 10, 12, google[id] + 1) })] : []);
+        page.reload();
+        await page.wait(0);
+        page.read();
+        const move = async (h: number) => {
+          google[mine.id] = h;
+          page.written({ calendarId: mine.id, raw: { id: "m", iCalUID: "m@g", start: at(h), end: at(h + 1), attendees: [{ email: work.googleId }] } });
+          page.reread();
+          await page.wait(0);
+        };
+        return { ...page, google, move, hours: () => page.scope.getState($events).map((e) => e.start.getHours()) };
+      };
+
+      it("the copy moves on screen at once and is read once, some time after the last change", async () => {
+        const { google, move, wait, read, written, hours } = await meeting();
+        await move(15);
+        expect(hours()).toEqual([15]);
+        await wait(9_000);
+        await move(17);
+        await wait(9_000);
+        expect(read()).toEqual([mine.id, mine.id]);
+        expect(hours()).toEqual([17]);
+        google[work.id] = 17;
+        await wait(1_000);
+        expect(read()).toEqual([work.id]);
+        expect(hours()).toEqual([17]);
+        written({ calendarId: team[1].id, raw: { id: "x", start: at(9), end: at(10), attendees: [{ email: mine.googleId }] } });
+        await wait(30_000);
+        expect(read()).toEqual([mine.id, team[1].id]);
+      });
+
+      it("a refresh meanwhile brings the old copy back only until then", async () => {
+        const { google, move, wait, read, reload, hours } = await meeting();
+        await move(15);
+        reload();
+        await wait(1_000);
+        expect(hours()).toEqual([15, 9]);
+        google[work.id] = 15;
+        read();
+        await wait(9_000);
+        expect(read()).toEqual([work.id]);
+        expect(hours()).toEqual([15]);
+      });
+
+      it("a calendar with the copy that was hidden during the change and shown right after is read later too", async () => {
+        const { scope, google, move, wait, read, hours } = await meeting();
+        const toggle = () => scopeBind(calendarToggled, { scope })(work.id);
+        toggle();
+        await wait(0);
+        await move(15);
+        toggle();
+        await wait(0);
+        expect(hours()).toEqual([15, 9]);
+        google[work.id] = 15;
+        read();
+        await wait(10_000);
+        expect(read()).toEqual([work.id]);
+        expect(hours()).toEqual([15]);
+      });
+
+      it("with the answer lost the copy is read at once and once more later", async () => {
+        const { google, wait, read, touched, reread, hours } = await meeting();
+        google[mine.id] = 15;
+        touched({ calendarIds: [mine.id], id: "m" });
+        reread();
+        await wait(0);
+        expect(read()).toEqual([mine.id, work.id]);
+        google[work.id] = 15;
+        await wait(10_000);
+        expect(read()).toEqual([work.id]);
+        expect(hours()).toEqual([15]);
+      });
+    });
+
+    describe("in a calendar that two accounts have", () => {
+      const family = ["me@x", "work@x"].map((account) => cal(`${account}\u0000family`, account, { googleId: "family" }));
+      const holding = async (...ids: string[]) => {
+        const page = await changing([...family, team[1]]);
+        const events = new Set(ids);
+        listEvents.mockImplementation(async (id) => (id === team[1].id ? [] : [...events].map((e) => ev(`${id} ${e}`, id, id.split("\u0000")[0], 9, { id: e, iCalUID: `${e}@g` }))));
+        page.reload();
+        await page.wait(0);
+        page.read();
+        return { ...page, events, shown: () => page.scope.getState($events).map((e) => [e.id, e.calendarId]) };
+      };
+
+      it.each(["answers", "refuses the read"])("a new event made in the account where the calendar is hidden is on screen from the one that shows it, when Google %s", async (google) => {
+        const { scope, wait, read, written: write, reread, events, shown } = await holding();
+        scopeBind(calendarToggled, { scope })(family[0].id);
+        await wait(0);
+        read();
+        write({ calendarId: family[0].id, raw: { id: "new", iCalUID: "new@g", start: at(9), end: at(10) } });
+        if (google === "answers") events.add("new");
+        else listEvents.mockRejectedValue({ kind: "google", status: 503, message: "busy" });
+        reread();
+        await wait(0);
+        expect(read()).toEqual([family[1].id]);
+        expect(shown()).toEqual([["new", family[1].id]]);
+        await wait(30_000);
+        expect(read()).toEqual([]);
+      });
+
+      it("a deleted event does not come back from the other account, neither while it waits nor after", async () => {
+        const { scope, wait, read, touched, reread, events, shown } = await holding("m");
+        expect(shown()).toEqual([["m", family[0].id]]);
+        const hidden: Hidden = { key: "k", calendarId: family[0].id, id: "m", copies: [] };
+        scopeBind(eventsHidden, { scope })([hidden]);
+        expect(shown()).toEqual([]);
+        scopeBind(calendarToggled, { scope })(family[0].id);
+        await wait(0);
+        expect(shown()).toEqual([]);
+        scopeBind(calendarToggled, { scope })(family[0].id);
+        await wait(0);
+        scopeBind(deletionSaved, { scope })(hidden);
+        scopeBind(hidingEnded, { scope })(["k"]);
+        expect(shown()).toEqual([]);
+        events.clear();
+        read();
+        touched({ calendarIds: [family[0].id], id: "m" });
+        reread();
+        await wait(0);
+        expect(read()).toEqual(family.map((c) => c.id));
+      });
+    });
+
+    it("one that failed or took an event away reads its calendars too; when nothing was asked of Google nothing is read", async () => {
+      const { wait, read, touched, reread } = await changing();
+      touched({ calendarIds: [team[1].id, team[2].id], id: "x" });
+      reread();
+      await wait(0);
+      expect(read()).toEqual([team[1].id, team[2].id]);
+      reread();
+      await wait(0);
+      expect(read()).toEqual([]);
+    });
+
+    it("made before the last one was read again does not leave that one out", async () => {
+      const { wait, slow, read, touched, reread } = await changing();
+      slow(500);
+      for (const { id } of team.slice(0, 2)) {
+        touched({ calendarIds: [id] });
+        reread();
+        await wait(100);
+      }
+      await wait(1_000);
+      expect(read()).toEqual([team[0].id, team[0].id, team[1].id]);
+    });
+
+    it("made during a refresh: an answer asked for before it does not count, and a refresh cut short is made up for", async () => {
+      const { wait, slow, read, reload, touched, reread } = await changing(team.slice(0, 3));
+      slow(500);
+      reload();
+      await wait(100);
+      touched({ calendarIds: [team[1].id] });
+      await wait(1_000);
+      expect(read()).toHaveLength(3);
+      reread();
+      await wait(1_000);
+      expect(read()).toEqual([team[1].id]);
+      reload();
+      await wait(100);
+      reread();
+      await wait(1_000);
+      expect(read()).toHaveLength(6);
+      reread();
+      await wait(1_000);
+      expect(read()).toEqual([]);
+    });
+
+    it("a late answer to a refresh it cut short is never taken for the one to the next refresh", async () => {
+      const { scope, wait, slow, right, reload, reread } = await changing(team.slice(0, 1));
+      listEvents.mockImplementationOnce(async () => {
+        await new Promise((done) => setTimeout(done, 300));
+        return [ev("late", team[0].id, "me@x", 9, { start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) })];
+      });
+      slow(1_000);
+      reload();
+      reread();
+      reload();
+      await wait(500);
+      expect(scope.getState($events).map((e) => e.key)).not.toContain("late");
+      await wait(1_000);
+      right();
+    });
+
+    it("asks a calendar without an answer along, and what is on screen of a calendar that fails then stays", async () => {
+      const { scope, wait, read, reload, touched, reread } = await changing(team.slice(0, 3));
+      listEvents.mockImplementation(async (id, range) => {
+        if (id === team[0].id) throw { kind: "google", status: 503, message: "busy" };
+        return weekly(range, id);
+      });
+      reload();
+      await wait(0);
+      read();
+      touched({ calendarIds: [team[2].id] });
+      reread();
+      await wait(0);
+      expect(read()).toEqual([team[0].id, team[2].id]);
+      expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team[0].name));
+      expect(scope.getState($events)).toHaveLength(3);
+    });
+
+    it("leaves the weeks beside the one on screen known for the other calendars", async () => {
+      const { next, wait, right, read, touched, reread } = await changing(team.slice(0, 3));
+      next();
+      await wait(1_000);
+      read();
+      touched({ calendarIds: [team[1].id] });
+      reread();
+      await wait(0);
+      next();
+      await wait(1_000);
+      expect(read()).toEqual([team[1].id, team[1].id]);
+      right();
+    });
+
+    it("a move that failed puts the event back without a request when Google was not asked", async () => {
+      const { scope, wait, right, read, reread } = await changing(team.slice(0, 1));
+      const [event] = scope.getState($events);
+      scopeBind(eventShifted, { scope })({ key: event.key, start: new Date(2026, 10, 13, 9), end: new Date(2026, 10, 13, 10) });
+      reread();
+      await wait(0);
+      expect(scope.getState($events)[0].start).toEqual(event.start);
+      expect(read()).toEqual([]);
+      right();
+    });
+
+    it("a deletion taken back shows the event of another week too, without a request", async () => {
+      const { scope, next, wait, right, read, reread } = await changing(team.slice(0, 1));
+      const [event] = scope.getState($events);
+      const hidden: Hidden = { key: "k", calendarId: team[0].id, id: event.id, copies: [] };
+      scopeBind(eventsHidden, { scope })([hidden]);
+      next();
+      await wait(1_000);
+      read();
+      scopeBind(eventsRestored, { scope })({ hidden, events: [] });
+      scopeBind(prevClicked, { scope })();
+      reread();
+      await wait(1_000);
+      expect(read()).toEqual([]);
+      right();
+    });
+
+    it("a deletion names the calendars of the meeting's copies in other accounts, also when it failed", async () => {
+      for (const answer of [async () => undefined, () => Promise.reject({ kind: "google", status: 500, message: "" })]) {
+        const scope = fork({ handlers: [noRetry, [deleteFx, answer]] });
+        const touched = vi.fn();
+        const off = createWatch({ unit: calendarsTouched, scope, fn: touched });
+        const alsoIn = [{ calendarId: "work@x", id: "copy" }];
+        await allSettled(deleteFx, { scope, params: { draft: { ...fromEvent(ev("e", team[0].id, "me@x")), id: "e", alsoIn }, scope: "this" } });
+        await allSettled(deleteFx, { scope, params: { draft: { ...fromEvent(ev("e", team[0].id, "me@x")), id: "e" }, scope: "this" } });
+        off();
+        expect(touched.mock.calls).toEqual([[{ calendarIds: ["work@x"] }], [{ calendarIds: [] }]]);
+      }
+    });
   });
 
   it("hiding the last calendar on screen leaves no events", async () => {

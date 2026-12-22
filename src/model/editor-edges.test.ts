@@ -44,7 +44,7 @@ import {
   slotClicked,
   validate,
 } from "./editor";
-import { $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
+import { $actionError, actionFailed, fetchEventsFx, rereadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -302,7 +302,7 @@ describe("the card and the form", () => {
   it("a save whose mark did not reach another copy of the meeting closes the form, says why in the bar and reads the calendar again", async () => {
     const copyFailed = [{ account: "work@x", error: { kind: "network", message: "Can't reach Google" } }];
     const scope = fork({ handlers: handlers([[saveFx, async () => ({ notMarked: copyFailed })]]) });
-    const reloads = watch(scope, reloadRequested);
+    const reloads = watch(scope, rereadRequested);
     await allSettled(eventOpened, { scope, params: ev() });
     await allSettled(editClicked, { scope });
     await allSettled(saveClicked, { scope });
@@ -590,7 +590,7 @@ describe("what follows each action", () => {
   it("failures go to the bar, reloads and other windows follow every finished change", async () => {
     const fail = (message: string) => () => Promise.reject({ kind: "google", message });
     const scope = fork({ handlers: [[moveFx, fail("m")], [patchFx, fail("p")], [deleteFx, fail("d")], [saveFx, async () => undefined], [rsvpFx, async () => undefined]] });
-    const reloads = watch(scope, reloadRequested);
+    const reloads = watch(scope, rereadRequested);
     await allSettled(moveFx, { scope, params: { event: ev(), start: new Date(), end: new Date() } });
     expect(scope.getState($actionError)).toBe(t.errors.moveFailed("m"));
     await allSettled(patchFx, { scope, params: { draft: { ...base, id: "e1" }, patch: { colorId: "1" } } });
@@ -721,7 +721,7 @@ describe("a save whose answer is lost", () => {
     for (const [error, reloads] of [[lost, 1], [{ kind: "google", status: 403, message: "no" } as AppError, 0]] as const) {
       vi.mocked(broadcast).mockClear();
       const scope = failing(error);
-      const reload = watch(scope, reloadRequested);
+      const reload = watch(scope, rereadRequested);
       await allSettled(draftOpened, { scope, params: base });
       await allSettled(saveClicked, { scope });
       expect(reload).toHaveBeenCalledTimes(reloads);
