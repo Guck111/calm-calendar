@@ -5,6 +5,7 @@ import { DEMO } from "./demo";
 import { firstFailure, pauseOf, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOnline, recall, rememberResponse, savedAnswerShown } from "./cache";
+import { readJoined } from "./joined-reads";
 import { forgetSaved, keepWritten, recallLonger } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -165,7 +166,7 @@ export const readWithCache = async <T>(
   if (account === DEMO) return googleRequest<T>(account, "GET", path, query);
   const key = `${account}|${cacheKey(path, query)}`;
   try {
-    const body = await rememberResponse(key, () => googleRequest<T>(account, "GET", path, query));
+    const body = await rememberResponse(key, () => readJoined<T>(account, path, query));
     markOnline();
     return body;
   } catch (e) {
@@ -190,7 +191,7 @@ const savedAnswer = <T>(
 /** reads one page of an answer */
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
 
-export const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
+export const readFresh: PageReader = (account, path, query) => readJoined(account, path, query);
 
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};

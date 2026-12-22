@@ -11,6 +11,10 @@ const isAsked = (asked: URLSearchParams) => ({ start, end }: RawEvent): boolean 
   return rawTime(start) < to && (rawTime(end ?? start) > from || rawTime(start) >= from);
 };
 
+/** the answer for a period out of the one for a longer period */
+export const partOf = (body: Page<RawEvent>, query: Record<string, string>): Page<RawEvent> =>
+  ({ ...body, items: body.items?.filter(isAsked(new URLSearchParams(query))) });
+
 /** The events of a period from a saved answer for a longer one: a week paged past was read together with its neighbors */
 export const recallLonger = (calendar: string, query: Record<string, string>): CacheEntry | undefined => {
   const { timeMin, timeMax, pageToken } = query;
@@ -20,8 +24,7 @@ export const recallLonger = (calendar: string, query: Record<string, string>): C
     !asked.has("q") && !asked.has("pageToken") && !(saved.body as Page<RawEvent>).nextPageToken &&
     (asked.get("timeMin") as string) <= timeMin && (asked.get("timeMax") as string) >= timeMax);
   if (!longer) return undefined;
-  const body = longer.saved.body as Page<RawEvent>;
-  return { at: longer.saved.at, body: { ...body, items: body.items?.filter(isAsked(new URLSearchParams(query))) } };
+  return { at: longer.saved.at, body: partOf(longer.saved.body as Page<RawEvent>, query) };
 };
 
 /** the guests of an event Google answered with: it may leave out those it was not asked to change */
