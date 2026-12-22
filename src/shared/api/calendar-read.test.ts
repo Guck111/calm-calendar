@@ -168,6 +168,8 @@ describe("event times", () => {
     expect(at("2026-11-04T09:00:00+01:00", "Asia/Tokyo")).toBe("2026-11-04T08:00:00.000Z");
     expect(at("2026-11-04T09:00:00Z", "Asia/Tokyo")).toBe("2026-11-04T09:00:00.000Z");
     expect(read({ start: { dateTime: "2026-11-04T09:00", timeZone: "Asia/Tokyo" } })?.allDay).toBe(false);
+    expect(read({ start: { dateTime: "2026-11-04T09:00", timeZone: "Mars/Base" } })?.start).toEqual(new Date(2026, 10, 4, 9));
+    expect(read({ start: { dateTime: "+012026-11-04T09:00" } })?.start.getFullYear()).toBe(12026);
   });
 
   it("an end that isn't after the start becomes the default length", () => {

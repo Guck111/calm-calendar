@@ -31,7 +31,8 @@ import {
 import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
-import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, knownZone, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
+import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
+import { knownZone } from "../shared/api/event-time";
 import { DEMO } from "../shared/api/demo";
 import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
