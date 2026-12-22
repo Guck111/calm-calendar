@@ -27,7 +27,7 @@ const $cursorKey = createStore(toDateKey(new Date()))
   .on(todayClicked, () => toDateKey(new Date()))
   .on([dateSelected, dayOpened], (_, d) => toDateKey(d));
 
-const $systemZone = createStore(localTimeZone())
+export const $systemZone = createStore(localTimeZone())
   .on([minuteTicked, todayClicked, dateSelected, dayOpened, prevClicked, nextClicked, viewChanged], localTimeZone);
 
 export const $cursor = combine($cursorKey, $systemZone, (key) => fromDateKey(key));

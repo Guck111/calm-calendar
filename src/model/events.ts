@@ -15,7 +15,7 @@ import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLo
 import { $calendarById, $calendars, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt, oldest } from "./connection";
 import { $lang, languageChanged } from "./locale";
-import { $range, $view } from "./view";
+import { $range, $systemZone, $view } from "./view";
 
 /** reload calendars and events ("refresh" button, returning to the window) */
 export const refreshRequested = createEvent();
@@ -300,6 +300,8 @@ sample({
   fn: ({ calendars, range, id, earlier }) => ({ calendars, range, id: id + 1, earlier }),
   target: fetchEventsFx,
 });
+// an all-day event is at the midnights of the zone it was read in
+sample({ clock: $systemZone.updates, fn: () => undefined, target: reloadRequested });
 sample({ clock: copiesDue, fn: () => undefined, target: rereadRequested });
 sample({
   clock: rereadRequested,

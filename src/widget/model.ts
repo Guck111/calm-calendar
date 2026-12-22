@@ -115,11 +115,24 @@ sample({ clock: askScheduleFx.doneData.filterMap((shared) => shared ?? undefined
 const askAgainFx = createEffect(() => broadcast("refresh-asked"));
 sample({ clock: refreshRequested, target: askAgainFx });
 
+/** the start of the main window that sent the last message */
+// Stryker disable next-line ObjectLiteral,StringLiteral: the scope of a small window is never serialized
+const $mainRun = createStore<number | null>(null, { serialize: "ignore" }).on(scheduleShared, (last, { order }) => order?.run ?? last);
+
 sample({
   clock: [scheduleAsked, whenPagingStops($month).stopped, statusRead, refreshRequested, localeChanged],
   source: { accounts: $accounts, month: $month, showsMonth: $showsMonth },
   fn: ({ accounts, month, showsMonth }) => ({ accounts, ...(showsMonth ? { month } : {}) }),
   target: askScheduleFx,
+});
+
+// a main window started again does not know which month the grid is turned to
+sample({
+  clock: $mainRun.updates,
+  source: $isCurrentMonth,
+  filter: (isCurrent) => !isCurrent,
+  fn: () => undefined,
+  target: scheduleAsked,
 });
 
 // a sign-in that expired is found by the main window: Google answers it alone
