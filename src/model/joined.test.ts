@@ -10,7 +10,7 @@ import { $events, refreshRequested } from "./events";
 import "./reminders";
 import { windowsShown } from "./schedule";
 import { retryFx } from "./sync";
-import { $now, $today, dateSelected, viewChanged } from "./view";
+import { $now, $today, dateSelected, nextClicked, prevClicked, viewChanged } from "./view";
 
 const google = vi.hoisted(() => vi.fn());
 const broadcast = vi.hoisted(() => vi.fn());
@@ -93,6 +93,23 @@ describe("the events of the screen, the reminders and the small windows", () => 
     await refreshed(scope);
     expect(asked.sort()).toEqual(["home", "team"]);
     expect(shown(scope)).toEqual({ screen: ["Moved"], reminders: ["Moved"], widget: ["Moved"] });
+  });
+
+  it("keep one without a length at the first midnight of the week, which Google leaves out of the answer for the week alone", async () => {
+    const midnight = { dateTime: new Date(2026, 10, 9).toISOString() };
+    events = [{ ...raw("Midnight", 9), start: midnight, end: midnight }];
+    const scope = await started();
+    const seen = () => [shown(scope).screen, shown(scope).widget];
+    const both = [["Midnight"], ["Midnight"]];
+    expect(seen()).toEqual(both);
+    await refreshed(scope);
+    expect(seen()).toEqual(both);
+    await run(() => scopeBind(nextClicked, { scope })());
+    await vi.waitFor(() => expect(asked).not.toEqual([]));
+    await run(() => scopeBind(prevClicked, { scope })());
+    await vi.waitFor(() => expect(seen()).toEqual(both));
+    await refreshed(scope);
+    expect(seen()).toEqual(both);
   });
 
   it("of a far month on screen are a request of their own", async () => {
