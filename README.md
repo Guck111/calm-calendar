@@ -139,6 +139,7 @@ To build without a tag: Actions → release → Run workflow. The signed install
 npm test               # dates, event layout, quick add parser, reminders, forms
 npx tsc --noEmit       # types
 npx tsc -p e2e         # types of the end-to-end tests
+npx tsc -p promo       # types of the build for screenshots and videos
 npm run knip           # unused files, exports and dependencies of the app and analytics/ (install analytics/ first: npm ci --prefix analytics); knip.ts lists the entry points
 cd src-tauri; cargo test
 cargo clippy --all-targets -- -D warnings   # Rust lints; CI fails on any warning
