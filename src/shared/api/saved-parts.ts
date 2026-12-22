@@ -15,10 +15,13 @@ export const listSavedPart = async (
     savedPeriods(savedOf(calendarId), eventsQuery({ ...range, start })).map(({ timeMin, timeMax, at }) => ({ start: new Date(timeMin), end: new Date(timeMax), at }));
   const parts = [range.start, needed].map(partFrom).find((periods) => periods.some(({ end }) => end > needed));
   if (!parts) return undefined;
-  // an event over the end of one period is in the next one too, and the newer answer knows its time
-  const events = await Promise.all([...parts].sort((a, b) => a.at - b.at).map((period) => listEvents(calendarId, period, read)));
+  const newestFirst = [...parts].sort((a, b) => b.at - a.at);
+  const lists = await Promise.all(newestFirst.map((period) => listEvents(calendarId, period, read)));
+  // an event over the end of one period is in the next one too: the newer answer knows its time, or that it is gone
+  const isKnownNewer = (e: CalendarEvent, i: number) =>
+    newestFirst.slice(0, i).some(({ start, end }, newer) => (e.start < end && e.end > start) || lists[newer].some(({ id }) => id === e.id));
   return {
     range: { start: parts[0].start, end: parts[parts.length - 1].end },
-    events: [...new Map(events.flat().map((e) => [e.id, e])).values()],
+    events: lists.flatMap((list, i) => list.filter((e) => !isKnownNewer(e, i))),
   };
 };
