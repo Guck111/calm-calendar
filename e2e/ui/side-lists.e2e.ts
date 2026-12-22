@@ -98,7 +98,8 @@ test("in forced colors a done tick and the task fields keep an edge", async ({ p
   await page.emulateMedia({ forcedColors: "active" });
   await openTasks(page, t);
   await panel(page).getByText("Renew passport").click();
-  expect(await style(panel(page).getByRole("textbox", { name: t.tasks.name }), "border-top-style")).toBe("solid");
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  expect(await style(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name }), "border-top-style")).toBe("solid");
   const done = page.locator("main [data-done=true] [role=checkbox]").first();
   expect(await style(done, "border-top-color")).not.toBe("rgba(0, 0, 0, 0)");
 });

@@ -85,8 +85,8 @@ const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts =
       [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => (sent.patches.push(changes), { ...t, ...changes })],
       [
         createTaskFx,
-        async ({ list, title, parent }: { list: TaskList; title: string; parent?: string }) => (
-          sent.created.push(parent ? [list.id, title, parent] : [list.id, title]), task("new", { title, parent })
+        async ({ list, title, notes, due, parent }: { list: TaskList; title: string; notes?: string; due?: string; parent?: string }) => (
+          sent.created.push(parent ? [list.id, title, parent] : [list.id, title, notes, due]), task("new", { title, parent })
         ),
       ],
       [moveTaskFx, async ({ task: t, place }: { task: Task; place: { parent?: string } }) => (sent.moved.push([t.id, place]), { ...t, parent: place.parent })],
@@ -185,7 +185,7 @@ describe("ticking and adding", () => {
     const field = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Water the plants" } });
     await click(button("Save"));
-    expect(sent.created).toEqual([["home", "Water the plants"]]);
+    expect(sent.created).toEqual([["home", "Water the plants", undefined, undefined]]);
   });
 
   it("the card completes, deletes and closes with Escape", async () => {
@@ -206,7 +206,65 @@ describe("ticking and adding", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Water" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "  twice  " } });
     await click(button("Save"));
-    expect(sent.created).toEqual([["home", "Water"]]);
+    expect(sent.created).toEqual([["home", "Water", "twice", undefined]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the card shows due, list and notes, takes focus, and Delete asks twice", async () => {
+    const { sent } = await show();
+    const opener = button("Call the bank");
+    opener.focus();
+    await click(opener);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Ask about the card");
+    expect(dialog.textContent).toContain("My Tasks");
+    expect(document.activeElement).toBe(dialog);
+    await click(button("Delete"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await click(button("Delete?"));
+    expect(sent.deleted).toEqual(["bank"]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the card closes by its button and by clicking outside, a task without extras shows none", async () => {
+    await show({ tasks: [task("plain", { title: "Plain task" })] });
+    await click(button("Plain task"));
+    expect(screen.getByRole("dialog").textContent).toContain("My Tasks");
+    await click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await click(button("Plain task"));
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the form closes with Escape, its button and outside, and carries the due day", async () => {
+    const { sent } = await show();
+    const openForm = async () => {
+      await click(within(list("Home")).getByRole("button", { name: "New task" }));
+      return screen.getByRole("dialog");
+    };
+    fireEvent.keyDown(await openForm(), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await openForm();
+    await click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const dialog = await openForm();
+    fireEvent.click(dialog.parentElement as HTMLElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await openForm();
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Dated" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-20" } });
+    await click(button("Save"));
+    expect(sent.created).toEqual([["home", "Dated", undefined, "2026-11-20"]]);
+  });
+
+  it("clicking outside the edit overlay saves through the editor", async () => {
+    const { sent } = await show();
+    await click(button("Call the bank"));
+    await click(button("Edit"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Call the bank again" } });
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    expect(sent.patches).toEqual([{ title: "Call the bank again" }]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

@@ -250,7 +250,8 @@ test("a task with a wrong date stays open when another task or the calendars are
   const panel = page.locator("aside");
   await panel.getByRole("tab", { name: t.tasks.title }).click();
   await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
-  const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  const due = page.getByRole("dialog").getByRole("textbox", { name: t.tasks.due, exact: true });
   await due.selectText();
   await due.pressSequentially("31/11/2026");
   const others = [
@@ -380,7 +381,8 @@ for (const lang of ["es", "hi", "bn", "ja", "ru"] as const) {
       await expect(dialog(page)).toHaveCount(0);
       await page.locator("aside").getByRole("tab", { name: t.tasks.title }).click();
       await page.locator("aside li button").filter({ hasText: /\p{L}/u }).first().click();
-      const due = page.getByRole("textbox", { name: t.tasks.due, exact: true });
+      await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+      const due = page.getByRole("dialog").getByRole("textbox", { name: t.tasks.due, exact: true });
       await due.fill("2026-11-12");
       await due.blur();
       expect(await cutInStyles(due)).toEqual([]);
@@ -407,7 +409,8 @@ test("a long text pasted into a date field keeps the form and the side panel fro
   const panel = page.locator("aside");
   await panel.getByRole("tab", { name: t.tasks.title }).click();
   await panel.locator("li button").filter({ hasText: /\p{L}/u }).first().click();
-  await panel.getByRole("textbox", { name: t.tasks.due, exact: true }).fill(link);
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: t.tasks.due, exact: true }).fill(link);
   expect(await overflow(panel)).toBe(0);
 });
 
