@@ -340,7 +340,9 @@ fn every_full_mutation_run_saves_its_results_under_a_key_of_its_own_that_ends_wi
     let workflow = workflow("mutation.yml");
     let save = "uses: actions/cache/save@";
     let check = job(&workflow, "ts");
-    assert!(check.iter().any(|line| line.starts_with(save)));
+    let saved = check.iter().position(|line| line.starts_with(save)).expect("the results are saved");
+    assert_eq!(check[saved - 1], "if: always() && needs.changes.outputs.app == 'true'");
+    assert!(saved < check.iter().position(|line| line.contains(r#"test "$TS_SHARDS" = success"#)).unwrap(), "a failed shard keeps the results from being saved");
     assert!(check.contains(&"key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}"));
     assert!(!workflow.contains("cache-hit"));
 }

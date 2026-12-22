@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { merged, only } from "./shard-results.mjs";
+import { merged, only, resultsOfRun } from "./shard-results.mjs";
+import { isInShard, SHARDS } from "./stryker-shard.mjs";
 
 const mutant = (id, killedBy, coveredBy = [killedBy]) => ({ id, status: "Killed", killedBy: [killedBy], coveredBy });
 const file = (...mutants) => ({ language: "typescript", source: "x", mutants });
@@ -44,5 +48,33 @@ describe("the results one shard starts from", () => {
 
     expect(Object.keys(own.files)).toEqual(["src/b.ts"]);
     expect(Object.keys(own.testFiles)).toEqual(["src/b.test.ts"]);
+  });
+});
+
+describe("the results of a run", () => {
+  const [first, second] = [0, 1].map((shard) => SHARDS.flat().filter((name) => isInShard(name, shard, 2)));
+  const of = (id, ...names) => report(Object.fromEntries(names.map((name) => [name, file(mutant(id, "0"))])), { "src/a.test.ts": tests("test", "0") });
+  const run = (previous, ...finished) => {
+    const folder = mkdtempSync(join(tmpdir(), "shard-results-"));
+    for (const [shard, results] of finished) {
+      mkdirSync(join(folder, `stryker-report-${shard}-of-2`));
+      writeFileSync(join(folder, `stryker-report-${shard}-of-2`, "mutation.json"), JSON.stringify(results));
+    }
+    const { files } = resultsOfRun(folder, previous);
+    rmSync(folder, { recursive: true });
+    return Object.fromEntries(Object.entries(files).map(([name, { mutants }]) => [name, mutants[0].id]));
+  };
+
+  it("are new for the shards that finished and stay as they were for one that failed or was cancelled", () => {
+    expect(run(of("old", first[0], second[0]), [0, of("new", first[0])])).toEqual({ [first[0]]: "new", [second[0]]: "old" });
+  });
+
+  it("leave out a file deleted since the last run once its shard has finished", () => {
+    expect(run(of("old", first[0], first[1], second[0]), [0, of("new", first[0])])).toEqual({ [first[0]]: "new", [second[0]]: "old" });
+  });
+
+  it("are all new when there is nothing to start from, and all old when no shard finished", () => {
+    expect(run(undefined, [0, of("new", first[0])], [1, of("new", second[0])])).toEqual({ [first[0]]: "new", [second[0]]: "new" });
+    expect(run(of("old", first[0]))).toEqual({ [first[0]]: "old" });
   });
 });

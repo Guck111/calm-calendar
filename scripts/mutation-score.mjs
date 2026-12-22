@@ -23,8 +23,8 @@ const ownFiles = (report, shard, count) => ({
 
 const reportFiles = (folder) => readdirSync(folder, { recursive: true }).filter((file) => SHARD_REPORT.test(file));
 
-/** How many shards the run had, by the names of its reports */
-export const shardCount = (folder) => Math.max(0, ...reportFiles(folder).map((file) => Number(file.match(SHARD_REPORT)[2])));
+/** The number of each shard that has a report and how many shards the run had, by the names of the reports */
+export const finishedShards = (folder) => reportFiles(folder).map((file) => file.match(SHARD_REPORT).slice(1).map(Number));
 
 export const readReports = (folder) =>
   reportFiles(folder).map((file) => {
@@ -35,8 +35,8 @@ export const readReports = (folder) =>
 if (process.argv[1]?.endsWith("mutation-score.mjs")) {
   const folder = process.argv[2];
   const reports = readReports(folder);
-  const count = shardCount(folder);
-  if (count === 0 || reports.length !== count) {
+  const count = finishedShards(folder)[0]?.[1];
+  if (!count || reports.length !== count) {
     console.error(`Expected ${count} Stryker reports in ${folder}, found ${reports.length}`);
     process.exit(1);
   }

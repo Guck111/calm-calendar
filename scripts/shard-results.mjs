@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { readReports } from "./mutation-score.mjs";
+import { finishedShards, readReports } from "./mutation-score.mjs";
 import { isInShard } from "./stryker-shard.mjs";
 
 const EMPTY = { schemaVersion: "2", thresholds: { high: 80, low: 60 } };
@@ -38,14 +38,23 @@ export function merged(reports) {
   return all;
 }
 
+/** A shard that failed or was cancelled leaves no report: its files keep the results the run started from */
+export function resultsOfRun(folder, previous) {
+  const finished = finishedShards(folder);
+  const kept = previous ? [only(previous, (file) => !finished.some(([shard, count]) => isInShard(file, shard, count)))] : [];
+  return merged([...readReports(folder), ...kept]);
+}
+
+const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined);
+
 if (process.argv[1]?.endsWith("shard-results.mjs")) {
-  const [command, from, to] = process.argv.slice(2);
-  if (command === "merge") {
-    writeFileSync(to, JSON.stringify(merged(readReports(from))));
-  } else if (existsSync(from)) {
+  const [command, start, to, reports] = process.argv.slice(2);
+  const previous = read(start);
+  if (!previous) console.log(`No ${start}: this run starts from nothing`);
+  if (command === "join") {
+    writeFileSync(to, JSON.stringify(resultsOfRun(reports, previous)));
+  } else if (previous) {
     const [shard, count] = [process.env.STRYKER_SHARD, process.env.STRYKER_SHARDS].map(Number);
-    writeFileSync(to, JSON.stringify(only(JSON.parse(readFileSync(from, "utf8")), (file) => isInShard(file, shard, count))));
-  } else {
-    console.log(`No ${from}: every mutant is tested`);
+    writeFileSync(to, JSON.stringify(only(previous, (file) => isInShard(file, shard, count))));
   }
 }
