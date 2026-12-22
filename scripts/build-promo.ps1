@@ -1,0 +1,48 @@
+# Builds the debug app on demo data for promo screenshots and videos.
+#
+#   npm run build:promo                        demo data as in the mock (English)
+#   npm run build:promo -- -Lang ja            demo data translated to Japanese
+#   npm run build:promo -- -Lang ja -Run       the same, then start the app
+#
+# Without npm: .\scripts\build-promo.ps1 -Lang ja -Run
+#
+# -Lang takes a file name from promo/dictionaries, so far only "ja".
+# It translates the demo data only: the interface language is the one chosen in the app settings
+# or, by default, the Windows language.
+#
+# New language: add promo/dictionaries/<code>.ts exporting "exact" (whole strings) and "prefixes"
+# (beginnings of long strings) with the same keys as ja.ts.
+
+param([switch]$Run, [string]$Lang)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$exe = Join-Path $root "src-tauri\target\debug\calm-calendar.exe"
+
+Get-Process calm-calendar -ErrorAction SilentlyContinue |
+  Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+
+Push-Location $root
+try {
+  if ($Lang) {
+    $env:PROMO_LANG = $Lang
+    npx tsc
+    if ($LASTEXITCODE) { throw "tsc failed" }
+    npx vite build --mode e2e --config promo/vite.config.ts
+  } else {
+    npm run build:e2e
+  }
+  if ($LASTEXITCODE) { throw "web build failed" }
+
+  $env:TAURI_CONFIG = (Get-Content (Join-Path $root "src-tauri\tauri.e2e.conf.json") -Raw | ConvertFrom-Json |
+    Select-Object identifier | ConvertTo-Json -Compress)
+
+  Push-Location (Join-Path $root "src-tauri")
+  try {
+    cargo build --features tauri/custom-protocol
+    if ($LASTEXITCODE) { throw "cargo build failed" }
+  } finally { Pop-Location }
+} finally { Pop-Location }
+
+Write-Host "Built: $exe"
+if ($Run) { Start-Process $exe }
