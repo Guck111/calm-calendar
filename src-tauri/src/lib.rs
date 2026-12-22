@@ -814,6 +814,33 @@ mod tests {
     }
 
     #[test]
+    fn a_window_learns_of_a_pause_and_a_request_the_app_held_back_is_no_failure_of_google() {
+        let request = function_source(include_str!("lib.rs"), "\nasync fn google_request(");
+        let (told, answered) = request.split_once("telemetry::record(").unwrap();
+        assert!(told.contains("\n        && google::counts(e)\n    {\n"));
+        assert!(answered.ends_with("\n    result.map_err(|e| google::for_window(&app.state::<traffic::Traffic>(), &account, &method, &path, e))"));
+        let google = function_source(include_str!("google.rs"), "\npub async fn request(");
+        assert!(google.ends_with("\n    ask(&app.state::<Traffic>(), auth, account, || auth.access_token(app, account), &method, &url, body.as_ref()).await"));
+    }
+
+    #[test]
+    fn the_main_window_is_told_whenever_the_widget_or_the_tray_agenda_is_shown_or_hidden() {
+        let desktop = include_str!("desktop.rs");
+        let told_after = |function: &str, change: &str| {
+            let source = function_source(desktop, function);
+            let (_, after) = source.split_once(change).unwrap_or_else(|| panic!("{function}{change}"));
+            let next_exit = after.find("return").unwrap_or(after.len());
+            assert!(after[..next_exit].contains("    tell_shown(app);\n") || after.ends_with("    tell_shown(app);"), "{function}{change}");
+        };
+        told_after("\npub fn apply_widget(", "if settings.visible { w.show() } else { w.hide() };");
+        told_after("\npub fn hide_agenda(", "w.hide();");
+        told_after("\nfn toggle_agenda(", "w.hide();");
+        told_after("\nfn toggle_agenda(", "w.show();");
+        assert!(function_source(include_str!("lib.rs"), "\nfn ask_shown_windows(").ends_with("\n    desktop::tell_shown(&app);"));
+        assert!(run_source().contains("\n            ask_shown_windows,\n"));
+    }
+
+    #[test]
     fn a_sign_out_takes_off_the_reminders_and_answers_without_waiting_for_google() {
         let sign_out = function_source(include_str!("lib.rs"), "\nasync fn sign_out(");
         let places = ["auth.sign_out(", "reminders.forget_account(", "async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left)"].map(|call| sign_out.find(call).expect(call));

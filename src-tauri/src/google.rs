@@ -177,14 +177,25 @@ pub async fn request(
         return Err(Error::NoAccess);
     }
 
-    let traffic = app.state::<Traffic>();
-    let purpose = purpose(&method, &url);
-    let limited = path.starts_with(CALENDAR_PREFIX).then_some(account);
+    ask(&app.state::<Traffic>(), auth, account, || auth.access_token(app, account), &method, &url, body.as_ref()).await
+}
+
+/// Every request to Google goes through here, so that a pause of the account holds back its reads
+async fn ask<Token: Future<Output = Result<String>>>(
+    traffic: &Traffic,
+    auth: &Auth,
+    account: &str,
+    token: impl Fn() -> Token,
+    method: &Method,
+    url: &Url,
+    body: Option<&Value>,
+) -> Result<Value> {
+    let limited = url.path().starts_with(CALENDAR_PREFIX).then_some(account);
     let send = |token: String| {
-        let request = prepared(auth.http(), &method, &url, &token, body.as_ref());
-        traffic.send(purpose, limited, async { read(request.send().await?).await })
+        let request = prepared(auth.http(), method, url, &token, body);
+        traffic.send(purpose(method, url), limited, async { read(request.send().await?).await })
     };
-    authorized(auth, account, || auth.access_token(app, account), send).await
+    authorized(auth, account, token, send).await
 }
 
 async fn read(resp: reqwest::Response) -> Result<Value> {
@@ -247,6 +258,45 @@ mod tests {
         assert_eq!(answered("204 No Content", "").await.unwrap(), Value::Null);
         assert!(matches!(answered("410 Gone", "{}").await, Err(Error::Google { status: 410, .. })));
         assert!(matches!(answered("200 OK", "x").await, Err(Error::Other { .. })));
+    }
+
+    #[tokio::test]
+    async fn after_google_refused_too_many_requests_the_reads_of_that_account_do_not_leave_and_its_changes_do() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = format!("http://{}", listener.local_addr().unwrap());
+        let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            for status in std::iter::once("429 Too Many Requests").chain(std::iter::repeat("200 OK")) {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let seen = crate::test_server::read_request(&mut stream).await;
+                tell.send(format!("{} {} {}", seen.method, seen.target, seen.headers["authorization"])).unwrap();
+                let answer = format!("HTTP/1.1 {status}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}");
+                tokio::io::AsyncWriteExt::write_all(&mut stream, answer.as_bytes()).await.unwrap();
+            }
+        });
+        let (traffic, auth) = (Traffic::default(), Auth::new(String::new()));
+        let asked = async |account: &str, method: Method, path: &str| {
+            let url = Url::parse(&format!("{server}{path}")).unwrap();
+            let token = || std::future::ready(Ok(account.to_owned()));
+            let body = serde_json::json!({});
+            ask(&traffic, &auth, account, token, &method, &url, (method != Method::GET).then_some(&body)).await.map_err(|e| e.kind())
+        };
+        let events = "/calendar/v3/calendars/primary/events";
+        assert_eq!(asked("me", Method::GET, events).await, Err("google"));
+        assert_eq!(asked("me", Method::GET, events).await, Err("paused"));
+        assert!(asked("me", Method::PATCH, &format!("{events}/e")).await.is_ok());
+        assert!(asked("work", Method::GET, events).await.is_ok());
+        assert!(asked("me", Method::GET, "/tasks/v1/users/@me/lists").await.is_ok());
+        let mut left = vec![];
+        while let Ok(request) = told.try_recv() {
+            left.push(request);
+        }
+        assert_eq!(left, [
+            format!("GET {events} Bearer me"),
+            format!("PATCH {events}/e Bearer me"),
+            format!("GET {events} Bearer work"),
+            "GET /tasks/v1/users/@me/lists Bearer me".to_owned(),
+        ]);
     }
 
     #[test]
