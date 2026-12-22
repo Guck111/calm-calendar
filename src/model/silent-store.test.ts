@@ -62,7 +62,7 @@ const withWidget = async () => {
   const widget = fork({ handlers: [[widgetStatusFx, status]] });
   await allSettled(widgetStatusFx, { scope: widget });
   const main = await opened([[shareScheduleFx, (schedule: object) => allSettled(scheduleShared, { scope: widget, params: received(JSON.parse(JSON.stringify(schedule))) })]]);
-  await allSettled(windowsShown, { scope: main, params: { widget: true, agenda: false } });
+  await allSettled(windowsShown, { scope: main, params: { widget: true, agenda: false, number: 1 } });
   await allSettled(scheduleAsked, { scope: main, params: {} });
   return { main, inWidget: () => ({ accounts: widget.getState($upcoming).map((e) => e.account).sort(), failed: widget.getState($loadFailed) }) };
 };

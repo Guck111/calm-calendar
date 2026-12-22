@@ -1,5 +1,5 @@
 // Reading calendars and events from Google: field defaults, paging, time parsing, search and ordering
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays } from "../lib/date";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import {
@@ -376,14 +376,42 @@ describe("event list", () => {
       await expect(listEvents(CAL, range)).rejects.toEqual(offline);
     });
 
-    it("takes the newest of such answers, and its own one first", async () => {
+    it("takes the newest of such answers, its own one too", async () => {
       const ids = async () => (await listEvents(CAL, range)).map((e) => e.id);
       const one = (id: string) => ({ items: [at(id, hour(range.start, 3), hour(range.start, 4))] });
       save(around, one("old"), 1000);
       save({ ...around, timeMax: addDays(range.end, 20).toISOString() }, one("new"), 2000);
       expect(await ids()).toEqual(["new"]);
       save(asked, one("own"), 500);
+      expect(await ids()).toEqual(["new"]);
+      save(asked, one("own"), 2000);
       expect(await ids()).toEqual(["own"]);
+    });
+
+    describe("of a meeting moved in Google", () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+      afterEach(() => void vi.useRealTimers());
+      const online = async (day: number, startsAt: number, step: object) => {
+        vi.setSystemTime(addDays(range.start, day));
+        googleRequest.mockResolvedValue({ items: [at("meeting", hour(range.start, startsAt), hour(range.start, startsAt + 1))] });
+        await loadEvents(calendars, range, {}, step);
+      };
+
+      it.each([
+        ["a refresh, as every read of version 0.20.7 was, then a step to the week", {}, { read }],
+        ["a step to the week, then a refresh", { read }, {}],
+      ])("shows the time that came last, in the week and after a step: %s", async (_, first, second) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        await online(-4, 9, first);
+        await online(-3, 15, second);
+        googleRequest.mockRejectedValue(offline);
+        for (const step of [{}, { read }]) {
+          const { events, cachedAt } = await loadEvents(calendars, range, {}, step);
+          expect(events.map((e) => e.start)).toEqual([hour(range.start, 15)]);
+          expect(cachedAt).toEqual({ [ME]: addDays(range.start, -3).getTime() });
+        }
+      });
     });
 
     it("does not take an answer for another period, calendar or search, nor a part of one", async () => {

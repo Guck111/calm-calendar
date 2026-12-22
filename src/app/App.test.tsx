@@ -682,11 +682,11 @@ describe("messages from other windows", () => {
     const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested });
     show(scope);
     calls.length = 0;
-    send("windows-shown", { widget: true, agenda: false });
+    send("windows-shown", { widget: true, agenda: false, number: 1 });
     send("events-asked", { month: "2026-12-01" });
     send("refresh-asked");
     expect(calls).toEqual([
-      ["windowsShown", { widget: true, agenda: false }],
+      ["windowsShown", { widget: true, agenda: false, number: 1 }],
       ["scheduleAsked", { month: "2026-12-01" }],
       ["refreshRequested", undefined],
     ]);

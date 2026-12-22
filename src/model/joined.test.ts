@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache, markOnline } from "../shared/api/cache";
 import type { SharedSchedule } from "../shared/api/schedule";
 import { appStarted } from "./auth";
-import { $events, refreshRequested } from "./events";
+import { $events, $loading, refreshRequested } from "./events";
 import "./reminders";
 import { windowsShown } from "./schedule";
 import { retryFx } from "./sync";
@@ -66,7 +66,7 @@ const started = async (screen = NOW, waits: number[] = []): Promise<Scope> => {
   scopeBind(viewChanged, { scope })("week");
   scopeBind(dateSelected, { scope })(screen);
   await run(() => {
-    void allSettled(windowsShown, { scope, params: { widget: true, agenda: false } });
+    void allSettled(windowsShown, { scope, params: { widget: true, agenda: false, number: 1 } });
     scopeBind(appStarted, { scope })();
   });
   return scope;
@@ -110,6 +110,8 @@ describe("the events of the screen, the reminders and the small windows", () => 
     await vi.waitFor(() => expect(seen()).toEqual(both));
     await refreshed(scope);
     expect(seen()).toEqual(both);
+    // the turning of the pages does not go on into the next test
+    await vi.waitFor(() => expect(scope.getState($loading)).toBe(false));
   });
 
   it("of a far month on screen are a request of their own", async () => {

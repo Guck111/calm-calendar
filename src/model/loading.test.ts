@@ -7,6 +7,7 @@ import { FEED_ACCOUNT } from "../shared/lib/feeds";
 import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
+import type { DateRange } from "../shared/lib/date";
 import { logError } from "../shared/lib/log";
 import { $authError, fetchStatusFx, sessionLost, signInFx, signOutClicked, signOutFx } from "./auth";
 import {
@@ -55,6 +56,7 @@ vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
   listEvents: vi.fn(),
   listAllCalendars: vi.fn(),
+  savedAt: vi.fn(),
 }));
 vi.mock("../shared/api/feeds", async (original) => ({
   ...(await original<typeof import("../shared/api/feeds")>()),
@@ -828,9 +830,11 @@ describe("turning the pages", () => {
   it("a step made while another week was on its way is asked for when that load did not bring it", async () => {
     const { scope, next, wait, slow, asked } = await opened(team.slice(0, 1));
     const saved = scope.getState($range);
+    const isLong = (range: DateRange) => range.end.getTime() - range.start.getTime() > 8 * 86_400_000;
+    vi.mocked(api.savedAt).mockImplementation((_, range) => (isLong(range) ? undefined : 1));
     listEvents.mockImplementation(async (id, range) => {
       await new Promise((done) => setTimeout(done, 1_500));
-      if (range.end.getTime() - range.start.getTime() > 8 * 86_400_000 && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
+      if (isLong(range) && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
       return weekly(range, id);
     });
     slow(0);

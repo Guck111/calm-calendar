@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listEvents } from "./calendar";
+import { listEvents, savedAt } from "./calendar";
 import { composeCalendars, hasEventsFor, loadEvents, type CalendarAnswers, type CalendarRange } from "./load";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import type { AppError, Calendar, CalendarEvent } from "./types";
@@ -7,10 +7,14 @@ import type { AppError, Calendar, CalendarEvent } from "./types";
 vi.mock("./calendar", async (original) => ({
   ...(await original<typeof import("./calendar")>()),
   listEvents: vi.fn(),
+  savedAt: vi.fn(),
 }));
 
 const events = vi.mocked(listEvents);
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(savedAt).mockReset();
+});
 
 const range = { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) };
 const cal = (id: string, account: string, over: Partial<Calendar> = {}): Calendar => ({
@@ -98,6 +102,7 @@ describe("events of several calendars", () => {
     });
 
     it("are looked for alone after a lost network or a locked sign-in, and only in the calendar that failed", async () => {
+      vi.mocked(savedAt).mockImplementation((_, asked) => (asked === range ? 2 : 1));
       for (const kind of ["network", "unavailable"] as const) {
         events.mockClear();
         events.mockImplementation(async (id, asked) => {

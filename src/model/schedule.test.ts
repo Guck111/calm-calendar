@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 // The main window reads the events of the widget and the tray agenda and sends them
 import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache, markOnline, onConnectionChange } from "../shared/api/cache";
-import { received, type SharedSchedule } from "../shared/api/schedule";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "../shared/api/cache";
+import { comingDays, gridOf, received, type SharedSchedule } from "../shared/api/schedule";
 import type { AppError } from "../shared/api/types";
+import { saveFormatSetting } from "../shared/i18n";
+import { addDays, startOfDay, startOfMonth, type DateRange } from "../shared/lib/date";
 import { appStarted, sessionLost, signOutFx } from "./auth";
 import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
+import { localeChanged } from "./locale";
 import { calendarsTouched, copiesLagFx, eventWritten, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
 import { retryFx } from "./sync";
 import { $now, $today, dateSelected, minuteTicked } from "./view";
@@ -26,8 +29,9 @@ vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()
 
 const NOW = new Date(2026, 10, 11, 10);
 const DAY = 86_400_000;
-const SHOWN = { widget: true, agenda: false };
-const HIDDEN = { widget: false, agenda: false };
+const SHOWN = { widget: true, agenda: false, number: 1 };
+const BOTH_SHOWN = { ...SHOWN, agenda: true };
+const HIDDEN = { widget: false, agenda: false, number: 1 };
 
 type Raw = { id: string; summary: string; start: { dateTime: string }; end: { dateTime: string }; iCalUID?: string; description?: string };
 const raw = (id: string, start: Date, over: Partial<Raw> = {}): Raw => ({
@@ -81,11 +85,12 @@ const forget = () => {
   reads = [];
   broadcast.mockClear();
 };
+const BOTH = ["work@x", "home@x"];
 const id = (calendar: string) => `work@x\u0000${calendar}`;
 
 const opened = (retry: (ms: number) => unknown = () => new Promise(() => {})): Scope =>
   fork({
-    values: [[$now, NOW], [$today, new Date(2026, 10, 11)]] as never,
+    values: [[$now, new Date()], [$today, startOfDay(new Date())]] as never,
     handlers: [[copiesLagFx, () => {}], [retryFx, retry]] as never,
   });
 /** a week far from the coming days: on screen, its events are a request of their own */
@@ -164,7 +169,7 @@ describe("events for the small windows", () => {
 
   it("are read when the tray agenda opens", async () => {
     const scope = await started(HIDDEN);
-    await run(() => scopeBind(windowsShown, { scope })({ widget: false, agenda: true }));
+    await run(() => scopeBind(windowsShown, { scope })({ ...HIDDEN, agenda: true }));
     expect(readsOf("coming")).toEqual(["home", "team"]);
     expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
   });
@@ -174,12 +179,12 @@ describe("events for the small windows", () => {
     const show = scopeBind(windowsShown, { scope });
     forget();
     vi.setSystemTime(+NOW + 59_000);
-    await run(() => show({ widget: true, agenda: true }));
+    await run(() => show(BOTH_SHOWN));
     expect(readsOf("coming")).toEqual([]);
     vi.setSystemTime(+NOW + 60_000);
     await run(() => show(SHOWN));
     expect(readsOf("coming")).toEqual([]);
-    await run(() => show({ widget: true, agenda: true }));
+    await run(() => show(BOTH_SHOWN));
     expect(readsOf("coming")).toEqual(["home", "team"]);
   });
 
@@ -206,7 +211,7 @@ describe("events for the small windows", () => {
     const { answer } = held();
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(readsOf("coming")).toHaveLength(2);
-    await run(() => scopeBind(windowsShown, { scope })({ widget: true, agenda: true }));
+    await run(() => scopeBind(windowsShown, { scope })(BOTH_SHOWN));
     expect(readsOf("coming")).toHaveLength(2);
     await run(answer);
   });
@@ -260,6 +265,55 @@ describe("events for the small windows", () => {
     expect(titles(last().events)).toEqual(["Dinner"]);
     expect(last().calendars?.map((c) => c.name)).toEqual(["home"]);
     await settle();
+  });
+
+  it("changed while the windows were hidden are read for a window shown before the earlier read has ended", async () => {
+    const scope = await started();
+    const { answer, freed } = held();
+    await run(() => scopeBind(refreshRequested, { scope })());
+    scopeBind(windowsShown, { scope })(HIDDEN);
+    freed();
+    events.team = [raw("Planning", at(12))];
+    scopeBind(calendarsTouched, { scope })({ calendarIds: [id("team")] });
+    await run(() => scopeBind(rereadRequested, { scope })());
+    await run(() => scopeBind(windowsShown, { scope })(SHOWN));
+    await run(answer);
+    expect(titles(last().events)).toEqual(["Dinner", "Planning"]);
+  });
+
+  it("follow the last word of Rust about the windows, though an older one comes after it", async () => {
+    const scope = await started({ ...HIDDEN, number: 2 });
+    await run(() => scopeBind(windowsShown, { scope })({ ...SHOWN, number: 1 }));
+    expect(readsOf("coming")).toEqual([]);
+    await run(() => scopeBind(windowsShown, { scope })({ ...SHOWN, number: 3 }));
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+  });
+
+  it("read before the clock of the computer was set back are read again", async () => {
+    const scope = await started();
+    forget();
+    vi.setSystemTime(+NOW - 3_600_000);
+    await run(() => scopeBind(windowsShown, { scope })(BOTH_SHOWN));
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+  });
+
+  it("have a meeting both accounts were invited to once, as the copy that can be edited", async () => {
+    signedIn.accounts = BOTH;
+    events.team = [raw("Review", at(12), { iCalUID: "review@google.com" })];
+    await started();
+    expect(last().events?.filter((e) => e.title === "Review")).toMatchObject([{ account: "work@x", alsoIn: [{ calendarId: "home@x\u0000team" }] }]);
+  });
+
+  it("reach the days another first day of the week adds to the month grid", async () => {
+    events.home.push(raw("October 26", new Date(2026, 9, 26, 12)));
+    onTestFinished(() => saveFormatSetting({ weekStart: "system" }));
+    saveFormatSetting({ weekStart: "sunday" });
+    const scope = await started();
+    await run(() => scopeBind(localeChanged, { scope })());
+    expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
+    saveFormatSetting({ weekStart: "monday" });
+    await run(() => scopeBind(localeChanged, { scope })());
+    expect(titles(last().events)).toEqual(["Dinner", "October 26", "Standup"]);
   });
 
   it("are read again for a new day", async () => {
@@ -344,7 +398,7 @@ describe("a month the widget is turned to", () => {
     forget();
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(readsOf("month")).toEqual(["home", "team"]);
-    await run(() => scopeBind(windowsShown, { scope })({ widget: false, agenda: true }));
+    await run(() => scopeBind(windowsShown, { scope })({ ...HIDDEN, agenda: true }));
     forget();
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(readsOf("month")).toEqual([]);
@@ -457,6 +511,66 @@ describe("what could not be read for the small windows", () => {
   });
 });
 
+describe("a start without a network", () => {
+  const down: AppError = { kind: "network", message: "offline" };
+  const offlineAt = async (now: Date) => {
+    vi.setSystemTime(now);
+    refused = { "work@x": down, team: down, home: down };
+    forget();
+    await started(SHOWN, undefined, now);
+  };
+  /** what an earlier version saved, or this one for another window */
+  const save = (calendar: string, { start, end }: DateRange, list: Raw[], when: Date) => {
+    const query = { singleEvents: "true", orderBy: "startTime", timeMin: start.toISOString(), timeMax: end.toISOString(), maxResults: "2500" };
+    remember(`work@x|${cacheKey(`/calendar/v3/calendars/${calendar}/events`, query)}`, { items: list }, +when);
+  };
+  const today = startOfDay(NOW);
+  const grid = gridOf(startOfMonth(NOW));
+  const listed = () => remember("work@x|/calendar/v3/users/me/calendarList?minAccessRole=reader", { items: [{ id: "team", summary: "team", selected: true, accessRole: "owner" }] }, +NOW);
+
+  it("on the next day shows what the saved answer has of the days, and says that it is not all", async () => {
+    events.home.push(raw("In the grid", at(1)), raw("The last day", at(25, 11)));
+    await started();
+    await offlineAt(new Date(+NOW + DAY));
+    expect(titles(last().events)).toEqual(["Dinner", "In the grid", "Standup", "The last day"]);
+    expect(last()).toMatchObject({ failed: true, eventsSavedAt: +NOW });
+  });
+
+  it("after an update shows the days and the grid that version 0.20.7 saved apart, each event once", async () => {
+    const [past, trip, late] = [raw("Past", at(1)), raw("Trip", at(10), { end: { dateTime: at(13).toISOString() } }), raw("Late", at(20, 11))];
+    listed();
+    save("team", grid, [past, trip], NOW);
+    save("team", comingDays(today), [trip, late], new Date(+NOW + 1000));
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(titles(last().events)).toEqual(["Late", "Past", "Trip"]);
+    expect(last()).toMatchObject({ failed: false, eventsSavedAt: +NOW });
+  });
+
+  it("takes each day from the newest answer that has it", async () => {
+    listed();
+    save("team", grid, [raw("meeting", at(12)), raw("Past", at(1))], new Date(+NOW - 20 * DAY));
+    save("team", comingDays(today), [raw("meeting", new Date(2026, 10, 12, 15))], NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start.getHours()]).sort()).toEqual([["Past", 12], ["meeting", 15]]);
+  });
+
+  it.each([["before today, too", { start: grid.start, end: addDays(grid.start, 7) }], ["of today on alone", null]])("shows the days %s, when the days between them were not saved", async (_, before) => {
+    listed();
+    if (before) save("team", before, [raw("Past", new Date(+before.start + DAY))], NOW);
+    save("team", { start: today, end: addDays(today, 30) }, [raw("Soon", at(12))], NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(titles(last().events)).toEqual(["Soon"]);
+    expect(last().failed).toBe(true);
+  });
+
+  it("shows no events, only that they did not load, when nothing was saved of the days from today on", async () => {
+    listed();
+    save("team", { start: addDays(today, 2), end: addDays(today, 60) }, [raw("Later", at(20))], NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(last()).toMatchObject({ events: null, failed: true });
+  });
+});
+
 describe("a retry", () => {
   const BUSY: AppError = { kind: "google", status: 503, message: "busy" };
 
@@ -559,7 +673,6 @@ describe("a retry", () => {
   });
 });
 
-const BOTH = ["work@x", "home@x"];
 describe("a sign-out", () => {
   it("of an account takes its events, calendars and saved age away at once", async () => {
     signedIn.accounts = ["work@x", "home@x"];
@@ -628,6 +741,18 @@ describe("a sign-out", () => {
     expect(last()).toMatchObject({ accounts: ["home@x"], events: null });
     await run(next.answer);
     expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
+  });
+
+  it("while no small window is shown leaves nothing of the account for a new sign-in to it", async () => {
+    signedIn.accounts = BOTH;
+    const scope = await started();
+    await run(() => scopeBind(windowsShown, { scope })(HIDDEN));
+    signedIn.accounts = ["work@x"];
+    await run(() => void scopeBind(signOutFx, { scope })("home@x"));
+    signedIn.accounts = BOTH;
+    await run(() => scopeBind(appStarted, { scope })());
+    expect(last().accounts).toEqual(BOTH);
+    expect(last().events?.map((e) => e.account)).toEqual(["work@x", "work@x"]);
   });
 
   it("is not what an added account is: the events stay while its own are read", async () => {
