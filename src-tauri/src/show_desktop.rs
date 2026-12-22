@@ -174,7 +174,7 @@ impl Watch {
         if let Some(at) = in_front.clone().position(|&hwnd| Some(hwnd) == covered && hwnd != chosen_by_person && overlap(hwnd, self.widget)) {
             place_behind(self.widget, in_front.take(at).last().copied().unwrap_or(HWND_TOP))?;
         }
-        Ok(cover.is_none())
+        Ok(cover.is_none() && covered.is_none_or(|covered| overlap(covered, self.widget)))
     }
 }
 
@@ -491,6 +491,21 @@ mod tests {
             restore_in_front_of_widget(&screen, [screen.behind.0, screen.cover.0]);
             assert_eq!(screen.order(), order);
         }
+    }
+
+    #[test]
+    fn a_widget_nothing_covered_waits_for_the_window_it_covered_to_be_restored() {
+        let screen = Screen::new();
+        put_in_order(&[screen.widget.0, screen.behind.0, screen.cover.0]);
+        screen.follow_after(SETTLING);
+        unsafe { ShowWindow(screen.behind.0, SW_SHOWMINNOACTIVE) };
+        screen.show_desktop();
+        put_in_order(&[screen.watch.mark, screen.desktop.0]);
+        screen.follow_after(Duration::ZERO);
+        unsafe { ShowWindow(screen.behind.0, SW_SHOWNOACTIVATE) };
+        put_in_order(&[screen.behind.0, screen.widget.0]);
+        screen.follow_after(PAUSE + Duration::from_millis(50));
+        assert_eq!(screen.order(), "wbcD");
     }
 
     #[test]

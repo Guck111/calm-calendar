@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - The desktop widget no longer disappears with Win+D and "minimize all windows": it stays on the desktop, and you can click it, drag it and add events there.
+- "Keep the widget on top" no longer fails to turn on at times after you typed in the widget.
 
 ## 0.20.6 — 2026-12-21
 
