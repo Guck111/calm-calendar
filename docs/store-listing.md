@@ -239,7 +239,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Виджет больше не пропадает с рабочего стола, когда вы нажимаете Win+D или сворачиваете все окна. Его можно нажимать, перетаскивать и добавлять в нём события.
+> - Виджет больше не пропадает с рабочего стола, когда вы нажимаете Win+D или сворачиваете все окна. По нему можно щёлкать, его можно перетаскивать, а в нём можно добавлять события.
 > - Настройка «Виджет поверх окон» теперь включается и после ввода текста в виджете. Раньше она иногда не срабатывала.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -346,7 +346,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджет більше не зникає з робочого стола, коли ви натискаєте Win+D або згортаєте всі вікна. Його можна натискати, перетягувати й додавати в ньому події.
+> - Віджет більше не зникає з робочого стола, коли ви натискаєте Win+D або згортаєте всі вікна. Його можна натискати й перетягувати, а в ньому можна додавати події.
 > - Налаштування «Віджет поверх вікон» тепер вмикається й після введення тексту у віджеті. Раніше воно іноді не спрацьовувало.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -453,7 +453,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджэт больш не знікае з працоўнага стала, калі вы націскаеце Win+D або згортваеце ўсе вокны. Яго можна націскаць, перацягваць і дадаваць у ім падзеі.
+> - Віджэт больш не знікае з працоўнага стала, калі вы націскаеце Win+D або згортваеце ўсе вокны. Яго можна націскаць і перацягваць, а ў ім можна дадаваць падзеі.
 > - Налада «Віджэт паверх вокнаў» цяпер уключаецца і пасля ўводу тэксту ў віджэце. Раней яна часам не спрацоўвала.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -561,7 +561,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - El widget ya no desaparece del escritorio al pulsar Win+D o minimizar todas las ventanas. Puedes hacer clic en él, arrastrarlo y añadir eventos.
-> - «Widget siempre visible» ahora se activa también después de escribir en el widget. Antes, a veces no funcionaba.
+> - Ahora «Widget siempre visible» también se puede activar después de escribir en el widget. Antes, a veces no funcionaba.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -668,7 +668,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Le widget ne disparaît plus du bureau quand vous appuyez sur Win+D ou réduisez toutes les fenêtres. Vous pouvez cliquer dessus, le déplacer et y ajouter des événements.
-> - « Widget toujours au premier plan » s’active désormais aussi après une saisie dans le widget. Auparavant, l’option restait parfois sans effet.
+> - Vous pouvez désormais activer « Widget toujours au premier plan » même après une saisie dans le widget. Auparavant, l’option restait parfois sans effet.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -775,7 +775,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - O widget não desaparece mais da área de trabalho quando você pressiona Win+D ou minimiza todas as janelas. Você pode clicar nele, arrastá-lo e adicionar eventos.
-> - “Widget sempre visível” agora também é ativado depois que você digita no widget. Antes, às vezes não funcionava.
+> - Agora você também consegue ativar “Widget sempre visível” depois de digitar no widget. Antes, às vezes não funcionava.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
