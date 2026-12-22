@@ -33,6 +33,7 @@ mod test_log;
 mod test_server;
 #[cfg(windows)]
 mod toast;
+mod traffic;
 mod tray_mark;
 mod updater;
 #[cfg(windows)]
@@ -177,12 +178,14 @@ async fn google_request(
     body: Option<Value>,
 ) -> Result<Value> {
     let result = google::request(&app, &auth, &account, &method, &path, query.unwrap_or_default(), body).await;
-    if let Err(e) = &result {
+    if let Err(e) = &result
+        && google::counts(e)
+    {
         let what = format!("Google {method} {} ({})", logging::path_shape(&path), logging::mask(&account));
         logging::operation_failed(telemetry::google_op(&method, &path), &what, e);
         telemetry::record(&app, telemetry::Fact::GoogleFailed { method: &method, path: &path, error: e });
     }
-    result
+    result.map_err(|e| google::for_window(&app.state::<traffic::Traffic>(), &account, &method, &path, e))
 }
 
 /// "Upload from computer" in the event form: the system dialog picks a file, it goes to the account's Google Drive.
@@ -610,6 +613,7 @@ pub fn run() {
                 .build(),
         )
         .manage(demo::Session::default())
+        .manage(traffic::Traffic::default())
         .manage(reminders::Reminders::default())
         .manage(sound::Player::default())
         .manage(desktop::TrayItems::default())

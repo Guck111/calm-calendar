@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload?: unknown) => void>(),
   openExternal: vi.fn(async (_url: string) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
+  onEventWritten: vi.fn((_: (written: { calendarId: string; raw: { id: string } }) => void): (() => void) => () => {}),
   setSize: vi.fn(async (_size: unknown) => {}),
   setPosition: vi.fn(async (_position: unknown) => {}),
   startDragging: vi.fn(async () => {}),
@@ -56,7 +57,7 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent, onEventWritten: mocks.onEventWritten }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     setSize: mocks.setSize,
@@ -444,6 +445,17 @@ describe("refreshing", () => {
 });
 
 describe("quick add in the widget", () => {
+  it("sends the main window what Google answered to a change made here, until it closes", async () => {
+    const written = { calendarId: MINE, raw: { id: "e" } };
+    const listeners = new Set<(w: typeof written) => void>();
+    mocks.onEventWritten.mockImplementation((l) => (listeners.add(l), () => listeners.delete(l)));
+    await show();
+    listeners.forEach((l) => l(written));
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "event-written")).toEqual([["event-written", written]]);
+    cleanup();
+    expect(listeners.size).toBe(0);
+  });
+
   it("creates in a writable calendar, refreshes and tells the other windows", async () => {
     const { loads } = await show({ calendars: [CALENDARS.find((c) => c.id === SHARED) as Calendar, CALENDARS[0]] });
     const line = screen.getByRole("textbox", { name: "Quick add an event" });

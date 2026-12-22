@@ -49,6 +49,8 @@ export const pt: Dict = {
     noAccess: "Esta conta do Google não deu permissão para isso",
     network: "Sem conexão com o Google. Verifique sua internet",
     unavailable: "O computador não liberou o login salvo. Tente novamente daqui a pouco",
+    paused: "O Google pediu para esperar um pouco porque houve solicitações demais",
+    savedShownLater: "A alteração foi salva e vai aparecer aqui mais tarde",
     notSaved: "O computador não deixou salvar a mudança nas suas contas. Tente novamente daqui a pouco",
     signOutFailed: "Não foi possível sair da conta: o computador não deixou removê-la. Tente novamente daqui a pouco. Se acontecer de novo, reinicie o computador",
     google: (status: number) => `O Google retornou o erro ${status}`,

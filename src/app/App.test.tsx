@@ -7,7 +7,7 @@ import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, f
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
 import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
-import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
+import { actionFailed, eventWritten, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
 import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
@@ -671,6 +671,15 @@ describe("messages from other windows", () => {
     ]);
   });
 
+  it("takes an event written in a small window as Google answered with it", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, { eventWritten });
+    show(scope);
+    const written = { calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } };
+    send("event-written", written);
+    expect(calls).toEqual([["eventWritten", written]]);
+  });
+
   it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {
     const scope = await signedInApp();
     const calls = watch(scope, { taskSavedElsewhere, tasksShareAsked, taskOpened, tasksPanelRequested });
@@ -724,7 +733,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-written", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

@@ -4,7 +4,7 @@ import { subscribe } from "../shared/api/bus";
 import { isRtl, t } from "../shared/i18n";
 import { fromDateKey } from "../shared/lib/date";
 import { DEMO, INTRO_KEY } from "../shared/api/demo";
-import { splitRef } from "../shared/api/calendar";
+import { splitRef, type WrittenEvent } from "../shared/api/calendar";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { track } from "../shared/telemetry";
 import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
@@ -17,7 +17,7 @@ import "../model/reminders";
 import "../model/look";
 import "../model/tasks-telemetry";
 import type { EventDraft } from "../shared/api/types";
-import { $actionError, $loadError, $loading, actionErrorClosed, refreshRequested, reloadRequested } from "../model/events";
+import { $actionError, $loadError, $loading, actionErrorClosed, eventWritten, refreshRequested, reloadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";
 import { followDisplay } from "../model/display";
 import { $offlineText } from "../model/connection";
@@ -65,7 +65,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
     quickFocusRequested,
   ]);
 
-  const [openDay, openDraft, reload] = useUnit([dayOpened, draftOpened, reloadRequested]);
+  const [openDay, openDraft, reload, written] = useUnit([dayOpened, draftOpened, reloadRequested, eventWritten]);
   const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
     taskSavedElsewhere,
     tasksShareAsked,
@@ -94,6 +94,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
     });
     // event was created from the widget
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
+    const offWritten = subscribe<WrittenEvent>("event-written", written);
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
     const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && (p.task.account === DEMO) === demo && savedElsewhere(p.task));
     const offShare = subscribe("tasks-asked", () => shareTasks());
@@ -107,11 +108,12 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       offDate();
       offDraft();
       offChanged();
+      offWritten();
       offTasks();
       offShare();
       offOpenTasks();
     };
-  }, [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
+  }, [openDay, openDraft, reload, written, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag

@@ -10,10 +10,11 @@ import { t } from "../shared/i18n";
 import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, loadEvents, type ListedCalendars, type LoadedEvents } from "../shared/api/load";
+import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, loadEvents, type CalendarAnswers, type ListedCalendars, type LoadedEvents } from "../shared/api/load";
 import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey } from "../shared/lib/date";
+import { whenPagingStops } from "../shared/lib/paging";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
 import { readJson } from "../shared/lib/storage";
 import { FEEDS_KEY, FEED_ACCOUNT, parseFeeds } from "../shared/lib/feeds";
@@ -63,21 +64,21 @@ export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(asy
   return composeCalendars(calendars, holidays, feeds).filter((c) => calendarVisible(c, visibility));
 });
 
-type LoadedRange = Pick<LoadedEvents, "events" | "cachedAt" | "failed" | "temporarilyFailed">;
+type LoadedRange = Pick<LoadedEvents, "answers" | "events" | "cachedAt" | "failed" | "temporarilyFailed">;
 
 /** nearest events for the list at the bottom */
-export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, LoadedRange, AppError>(
-  ({ calendars, today }) => loadEvents(calendars, { start: today, end: addDays(today, LOOK_AHEAD_DAYS) }),
+export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date; earlier?: CalendarAnswers }, LoadedRange, AppError>(
+  ({ calendars, today, earlier }) => loadEvents(calendars, { start: today, end: addDays(today, LOOK_AHEAD_DAYS) }, earlier),
 );
 
 /** events of the shown month's grid — for the dots */
 export const fetchMonthFx = createEffect<
-  { calendars: Calendar[]; month: Date },
+  { calendars: Calendar[]; month: Date; earlier?: CalendarAnswers },
   LoadedRange & { month: Date },
   AppError
->(async ({ calendars, month }) => {
+>(async ({ calendars, month, earlier }) => {
   const grid = monthGrid(month);
-  return { month, ...(await loadEvents(calendars, { start: grid[0], end: addDays(grid[41], 1) })) };
+  return { month, ...(await loadEvents(calendars, { start: grid[0], end: addDays(grid[41], 1) }, earlier)) };
 });
 
 export const $now = createStore(new Date()).on(minuteTicked, (_, d) => d);
@@ -212,19 +213,24 @@ sample({
   target: fetchCalendarsFx,
 });
 
+/** what each calendar gave last: shown while Google refuses it for a while */
+const $upcomingAnswers = createStore<CalendarAnswers>({}).on(upcomingLoaded, (_, r) => r.answers ?? {});
+
 sample({
   clock: calendarsLoaded,
-  source: { today: $today, shows: $showsSchedule },
+  source: { today: $today, shows: $showsSchedule, earlier: $upcomingAnswers },
   filter: ({ shows }) => shows,
-  fn: ({ today }, calendars) => ({ calendars, today }),
+  fn: ({ today, earlier }, calendars) => ({ calendars, today, earlier }),
   target: fetchUpcomingFx,
 });
 
+const $monthAnswers = createStore<CalendarAnswers>({});
+
 sample({
-  clock: [calendarsLoaded, $month.updates, $weekStart.updates],
-  source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsMonth },
+  clock: [calendarsLoaded, whenPagingStops($month).stopped, $weekStart.updates],
+  source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsMonth, earlier: $monthAnswers },
   filter: ({ signedIn, shows }) => signedIn && shows,
-  fn: ({ calendars, month }) => ({ calendars, month }),
+  fn: ({ calendars, month, earlier }) => ({ calendars, month, earlier }),
   target: fetchMonthFx,
 });
 
@@ -236,6 +242,7 @@ const monthLoaded = sample({
   fn: (_, { result }) => result,
 });
 sample({ clock: monthLoaded, fn: (r) => r.events, target: $monthEvents });
+$monthAnswers.on(monthLoaded, (_, r) => r.answers ?? {});
 
 const $upcomingCachedAt = createStore<Ages>({})
   .on(upcomingLoaded, (_, r) => r.cachedAt ?? {})

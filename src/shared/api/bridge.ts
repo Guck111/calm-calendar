@@ -13,16 +13,29 @@ export const isAppError = (e: unknown): e is AppError =>
 
 const RATE_LIMITS = new Set<string | undefined>(["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"]);
 
-const rateLimited = (e: AppError): boolean => e.status === 403 && RATE_LIMITS.has(e.reason);
+/** Google refuses the account for too many requests, or the app holds its reads back after such a refusal */
+export const overLimit = (e: AppError): boolean =>
+  e.kind === "paused" || (e.kind === "google" && (e.status === 429 || (e.status === 403 && RATE_LIMITS.has(e.reason))));
 
-/** a failure that passes by itself: offline, Google overloaded or temporarily unavailable, the computer did not give out
+/** a failure that passes by itself: offline, too many requests, Google overloaded or temporarily unavailable, the computer did not give out
  *  the saved sign-in or the list of accounts */
 export const isTransient = (e: AppError): boolean =>
-  e.kind === "network" || e.kind === "unavailable" || (e.kind === "google" && ([429, 500, 502, 503, 504].includes(e.status ?? 0) || rateLimited(e)));
+  e.kind === "network" || e.kind === "unavailable" || overLimit(e) || (e.kind === "google" && [500, 502, 503, 504].includes(e.status ?? 0));
+
+/** When all that a load still waits for are accounts Google refused for too many requests: ms until the first is read again */
+export const pauseOf = (errors: AppError[]): number | undefined => {
+  const waits = errors.filter(isTransient).map((e) => e.retryIn);
+  return waits.length && waits.every((ms) => ms !== undefined) ? Math.min(...waits) : undefined;
+};
 
 /** The error of a load where nothing answered: the first one, marked for a retry when another part failed only for a while */
-export const firstFailure = (errors: AppError[]): AppError =>
-  !isTransient(errors[0]) && errors.some(isTransient) ? { ...errors[0], retry: true } : errors[0];
+export const firstFailure = (errors: AppError[]): AppError => {
+  const marks = {
+    ...(!isTransient(errors[0]) && errors.some(isTransient) ? { retry: true } : {}),
+    ...(errors[0].retryIn === pauseOf(errors) ? {} : { retryIn: pauseOf(errors) }),
+  };
+  return Object.keys(marks).length ? { ...errors[0], ...marks } : errors[0];
+};
 
 /** a failed load that a retry soon may fix */
 export const worthRetrying = (e: AppError): boolean => isTransient(e) || e.retry === true;
@@ -50,11 +63,11 @@ const localize = (e: AppError): AppError => {
   };
   // a Google error arrives as "403: Rate limit exceeded"
   const google = e.kind === "google" ? /^(\d{3}): (.*)$/s.exec(e.message) : null;
+  // the response code is needed to tell a temporary Google failure (503) from a refusal (403)
+  const known = google ? { ...e, status: Number(google[1]) } : e;
   return {
-    ...e,
-    message: text[e.kind] ?? (google ? `${t.errors.google(Number(google[1]))}. ${google[2]}` : e.message),
-    // the response code is needed to tell a temporary Google failure (503) from a refusal (403)
-    ...(google ? { status: Number(google[1]) } : {}),
+    ...known,
+    message: overLimit(known) ? t.errors.paused : text[e.kind] ?? (google ? `${t.errors.google(Number(google[1]))}. ${google[2]}` : e.message),
   };
 };
 

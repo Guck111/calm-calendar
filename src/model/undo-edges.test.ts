@@ -7,11 +7,11 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
+import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, saveFx } from "./editor";
 import { $events, $actionError, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, reloadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
-import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoPaused, undoResumed, undoTimerFx } from "./undo";
+import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -254,6 +254,131 @@ describe("deletion log edge cases", () => {
     await allSettled(refreshRequested, { scope });
     expect(deleted).toHaveBeenCalledTimes(1);
     expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
+  });
+
+  describe("refused for too many requests", () => {
+    const limit = { kind: "google", status: 403, reason: "rateLimitExceeded", message: "Too many requests" } as const;
+    const WORK = "work@example.com";
+    const inWork = (id: string): CalendarEvent => ({ ...event(id, 9), key: `${WORK}\u0000primary\u0000${id}`, calendarId: `${WORK}\u0000primary`, account: WORK });
+
+    const google = async ({ events, left = [], answers = [] }: { events: CalendarEvent[]; left?: Change[]; answers?: (AppError | null)[] }) => {
+      const state = { events, paused: [] as string[], atOnce: 0, most: 0 };
+      const sent: string[] = [];
+      const read = vi.fn(async ({ id }: { id: number }) => ({ events: state.events, failed: [], lost: false, id }));
+      const scope = fork({
+        values: [[$leftoverDeletes, left], [$deleteJournal, left]],
+        handlers: [
+          [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: ["me@example.com", WORK].map((email) => ({ email, signedIn: true, features: [] })) })],
+          [fetchCalendarsFx, async () => ({ calendars: [], failed: state.paused, lost: [], temporarilyFailed: state.paused })],
+          [fetchEventsFx, read],
+          [retryFx, async () => Promise.reject(new Error("no retry here"))],
+          [undoTimerFx, () => -1],
+          [persistDeleteFx, () => undefined],
+          [saveFx, async () => undefined],
+          [deleteFx, async ({ draft }: Change) => {
+            sent.push(draft.id as string);
+            state.most = Math.max(state.most, ++state.atOnce);
+            await new Promise((done) => setTimeout(done));
+            state.atOnce--;
+            const refusal = answers.shift();
+            if (refusal) throw refusal;
+            state.events = state.events.filter((e) => e.id !== draft.id);
+          }],
+        ],
+      });
+      await allSettled(fetchStatusFx, { scope });
+      const remove = async (e: CalendarEvent) => {
+        await allSettled(deleteRequested, { scope, params: request(e) });
+        await allSettled(undoDismissed, { scope });
+      };
+      return { state, scope, sent, read, remove, shown: () => ids2(scope), refresh: () => allSettled(refreshRequested, { scope }) };
+    };
+    const ids2 = (scope: EffectorScope) => scope.getState($events).map((e) => e.id);
+
+    it("the event stays off the screen with no error, and is deleted once Google answers again", async () => {
+      const { state, scope, sent, remove, shown, refresh } = await google({ events: [dentist, lunch], answers: [limit] });
+      state.paused = ["me@example.com"];
+      await remove(dentist);
+      expect(shown()).toEqual(["lunch"]);
+      expect(scope.getState($actionError)).toBeNull();
+      await refresh();
+      expect(sent).toEqual(["dentist"]);
+      expect(shown()).toEqual(["lunch"]);
+      state.paused = [];
+      await refresh();
+      expect(sent).toEqual(["dentist", "dentist"]);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(shown()).toEqual(["lunch"]);
+      await refresh();
+      expect(sent).toHaveLength(2);
+    });
+
+    it("the event comes back with the reason when Google then refuses the deletion for good", async () => {
+      const denied: AppError = { kind: "google", status: 403, message: "Forbidden" };
+      const { scope, remove, shown, refresh } = await google({ events: [dentist, lunch], answers: [limit, denied] });
+      await remove(dentist);
+      expect(shown()).toEqual(["lunch"]);
+      await refresh();
+      expect(shown()).toEqual(["dentist", "lunch"]);
+      expect(scope.getState($actionError)).toBe(t.errors.deleteFailed("Forbidden"));
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    it("an event Google could not be reached for comes back, as its deletion waits for the network", async () => {
+      const { remove, shown } = await google({ events: [dentist, lunch], answers: [{ kind: "network", message: "offline" }] });
+      await remove(dentist);
+      expect(shown()).toEqual(["dentist", "lunch"]);
+    });
+
+    it("an event whose calendar was changed in the form is hidden where it is, and a later save of it keeps it", async () => {
+      const { scope, sent, shown, refresh } = await google({ events: [dentist, lunch], answers: [limit] });
+      const draft = { ...change(dentist).draft, calendarId: `${WORK}\u0000primary` };
+      await allSettled(deleteRequested, { scope, params: { draft, scope: "this", event: dentist } });
+      await allSettled(undoDismissed, { scope });
+      expect(shown()).toEqual(["lunch"]);
+      await allSettled(saveFx, { scope, params: { draft: { ...change(dentist).draft, title: "Keep" }, scope: "this" } });
+      expect(shown()).toEqual(["dentist", "lunch"]);
+      await refresh();
+      expect(sent).toEqual(["dentist"]);
+    });
+
+    it("the copies of a meeting deleted with it stay off the screen too", async () => {
+      const copy = inWork("dentist-copy");
+      const both = { ...dentist, alsoIn: [{ calendarId: copy.calendarId, id: copy.id, own: true as const }] };
+      const { state, remove, shown } = await google({ events: [both, lunch], answers: [limit] });
+      state.events = [both, copy, lunch];
+      await remove(both);
+      expect(shown()).toEqual(["lunch"]);
+    });
+
+    it("deletions left from before go one after another, the events are not shown meanwhile and are read again once, after the last", async () => {
+      const events = [dentist, lunch, event("walk", 18), event("tea", 19)];
+      const { state, sent, read, shown } = await google({ events, left: events.slice(0, 3).map(change) });
+      expect(sent).toEqual(["dentist", "lunch", "walk"]);
+      expect(state.most).toBe(1);
+      expect(shown()).toEqual(["tea"]);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(broadcast).mock.calls.filter(([name]) => name === "events-changed")).toEqual([["events-changed", { from: "main" }]]);
+    });
+
+    it("a meeting with a copy in the account Google refused waits too", async () => {
+      const report = inWork("report");
+      const shared = { ...change(report), draft: { ...change(report).draft, alsoIn: [{ calendarId: CAL, id: "report-copy", own: true as const }] } };
+      const { sent } = await google({ events: [dentist, report], left: [change(dentist), shared], answers: [limit] });
+      expect(sent).toEqual(["dentist"]);
+    });
+
+    it("the rest of the account waits with the one Google refused, another account's go on", async () => {
+      const left = [dentist, inWork("report"), lunch].map(change);
+      const { state, scope, sent, shown, refresh } = await google({ events: [dentist, inWork("report"), lunch], left, answers: [limit] });
+      expect(sent).toEqual(["dentist", "report"]);
+      expect(ids(scope.getState($leftoverDeletes)).sort()).toEqual(["dentist", "lunch"]);
+      expect(shown()).toEqual([]);
+      state.paused = [];
+      await refresh();
+      expect(sent.slice(2).sort()).toEqual(["dentist", "lunch"]);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
   });
 
   it("a deletion that failed for a while and was then refused as signed out waits for a sign-in, not for the calendars", async () => {

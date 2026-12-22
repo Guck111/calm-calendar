@@ -30,6 +30,9 @@ pub enum Error {
     // reason: Google's own code for the refusal ("rateLimitExceeded"), never shown
     #[error("{status}: {message}")]
     Google { status: u16, message: String, reason: Option<String> },
+    /// the app itself held the request back: Google refused the account for too many of them a little earlier
+    #[error("Google asked the app to wait")]
+    Paused { left: std::time::Duration },
     #[error("Network: {text}")]
     Network { text: String, at: Place },
     /// what the computer keeps for the app, the saved sign-ins and the list of accounts, was not given out now:
@@ -84,6 +87,7 @@ impl Error {
             Error::FileTooLarge => "file_too_large",
             Error::UnsupportedFile => "unsupported_file",
             Error::Google { .. } => "google",
+            Error::Paused { .. } => "paused",
             Error::Network { .. } => "network",
             Error::Unavailable { .. } => "unavailable",
             Error::NotSaved { .. } => "not_saved",
@@ -92,15 +96,20 @@ impl Error {
     }
 }
 
-// The error goes to the frontend as a { kind, message } object, with Google's reason when it gave one
+// The error goes to the frontend as a { kind, message } object, with Google's reason when it gave one and the
+// milliseconds left of a pause
 impl Serialize for Error {
     fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
-        let mut st = s.serialize_struct("Error", 3)?;
+        let mut st = s.serialize_struct("Error", 4)?;
         st.serialize_field("kind", self.kind())?;
         st.serialize_field("message", &self.to_string())?;
         match self {
             Error::Google { reason: Some(reason), .. } => st.serialize_field("reason", reason)?,
             _ => st.skip_field("reason")?,
+        }
+        match self {
+            Error::Paused { left } => st.serialize_field("retryIn", &left.as_nanos().div_ceil(1_000_000))?,
+            _ => st.skip_field("retryIn")?,
         }
         st.end()
     }
@@ -167,6 +176,7 @@ mod tests {
             (Error::FileTooLarge, "file_too_large"),
             (Error::UnsupportedFile, "unsupported_file"),
             (Error::Google { status: 403, message: "x".into(), reason: None }, "google"),
+            (Error::Paused { left: std::time::Duration::ZERO }, "paused"),
             (Error::network("x".into()), "network"),
             (Error::unavailable("x".into()), "unavailable"),
             (Error::not_saved("x".into()), "not_saved"),
@@ -229,6 +239,17 @@ mod tests {
         assert!(message.starts_with("Network: "), "{message}");
         assert!(!message.contains("gmail"), "{message}");
         assert!(!message.contains("127.0.0.1"), "{message}");
+    }
+
+    #[test]
+    fn a_pause_tells_the_interface_how_long_it_lasts() {
+        let paused = Error::Paused { left: std::time::Duration::from_secs(90) };
+        assert_eq!(
+            serde_json::to_value(&paused).unwrap(),
+            serde_json::json!({ "kind": "paused", "message": "Google asked the app to wait", "retryIn": 90_000 })
+        );
+        let almost = Error::Paused { left: std::time::Duration::from_micros(1_500) };
+        assert_eq!(serde_json::to_value(&almost).unwrap()["retryIn"], 2);
     }
 
     #[test]

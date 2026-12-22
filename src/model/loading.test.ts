@@ -1,8 +1,9 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
-import { allSettled, createWatch, fork, type Scope } from "effector";
+import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
+import { FEED_ACCOUNT } from "../shared/lib/feeds";
 import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
@@ -19,7 +20,7 @@ import {
   fetchCalendarsFx,
 } from "./calendars";
 import { $cachedCalendarsAt, $cachedEventsAt } from "./connection";
-import { $holidayRegion } from "./display";
+import { $feeds, $holidayRegion } from "./display";
 import {
   $conflicts,
   $events,
@@ -30,7 +31,9 @@ import {
   actionErrorClosed,
   actionFailed,
   actionStarted,
+  deletionSaved,
   eventShifted,
+  eventWritten,
   eventsHidden,
   eventsRestored,
   fetchEventsFx,
@@ -39,12 +42,12 @@ import {
   reloadRequested,
   type Hidden,
 } from "./events";
-import { deleteRequested } from "./editor";
+import { deleteFx, deleteRequested, fromEvent } from "./editor";
 import { $query, $results, queryChanged, searchFx } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
-import { $undo, persistDeleteFx, undoTimerFx } from "./undo";
-import { viewChanged } from "./view";
+import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
+import { $now, $range, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -94,7 +97,7 @@ describe("loading events from several calendars", () => {
       throw { kind: "not_signed_in", message: "expired" };
     });
     const { value } = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry, signedOut] }), params: { calendars: [personal, work], range, id: 7 } });
-    expect(value).toEqual({ events: [lunch], failed: ["work"], lost: true, id: 7 });
+    expect(value).toMatchObject({ events: [lunch], failed: ["work"], lost: true, id: 7 });
   });
 
   it("another kind of failure is not an expired sign-in", async () => {
@@ -114,7 +117,7 @@ describe("loading events from several calendars", () => {
 
   it("no calendars is an empty week, not a failure", async () => {
     const result = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry] }), params: { calendars: [], range, id: 1 } });
-    expect(result).toEqual({ status: "done", value: { events: [], failed: [], lost: false, id: 1 } });
+    expect(result).toEqual({ status: "done", value: { answers: {}, events: [], failed: [], lost: false, id: 1, range } });
   });
 
   it("of a meeting in two accounts the copy in an owned or writable calendar is kept", async () => {
@@ -156,11 +159,11 @@ describe("what the events store shows", () => {
     fork({ handlers: [noRetry, signedOut, [fetchEventsFx, ({ id }: { id: number }) => ({ events, failed: [], lost: false, id })], [signOutFx, async () => undefined]] });
   const a = ev("a", "c", "me@x");
   const copy = ev("a-copy", "d", "me@x", 9, { id: "a" });
-  const hidden: Hidden = { key: "del", calendarId: "c", id: "a" };
+  const hidden: Hidden = { key: "del", calendarId: "c", id: "a", copies: [] };
 
   it("an event deleted on screen stays hidden in a new load until restored, only in its own calendar", async () => {
     const scope = scopeWith([a, copy]);
-    await allSettled(eventsHidden, { scope, params: hidden });
+    await allSettled(eventsHidden, { scope, params: [hidden] });
     await load(scope);
     expect(scope.getState($events).map((e) => e.key)).toEqual(["a-copy"]);
     await allSettled(eventsRestored, { scope, params: { hidden, events: [a] } });
@@ -170,10 +173,10 @@ describe("what the events store shows", () => {
 
   it("restoring one deletion keeps the other hidden", async () => {
     const b = ev("b", "c", "me@x", 11);
-    const other: Hidden = { key: "del-b", calendarId: "c", id: "b" };
+    const other: Hidden = { key: "del-b", calendarId: "c", id: "b", copies: [] };
     const scope = scopeWith([a, b]);
-    await allSettled(eventsHidden, { scope, params: hidden });
-    await allSettled(eventsHidden, { scope, params: other });
+    await allSettled(eventsHidden, { scope, params: [hidden] });
+    await allSettled(eventsHidden, { scope, params: [other] });
     await allSettled(eventsRestored, { scope, params: { hidden, events: [a] } });
     await load(scope);
     expect(scope.getState($events).map((e) => e.key)).toEqual(["a"]);
@@ -181,11 +184,11 @@ describe("what the events store shows", () => {
 
   it("when the deletion reached Google, the list is taken as is", async () => {
     const scope = scopeWith([a]);
-    await allSettled(eventsHidden, { scope, params: hidden });
-    await allSettled(hidingEnded, { scope, params: "other" });
+    await allSettled(eventsHidden, { scope, params: [hidden] });
+    await allSettled(hidingEnded, { scope, params: ["other"] });
     await load(scope);
     expect(scope.getState($events)).toEqual([]);
-    await allSettled(hidingEnded, { scope, params: "del" });
+    await allSettled(hidingEnded, { scope, params: ["del"] });
     await load(scope);
     expect(scope.getState($events)).toEqual([a]);
   });
@@ -346,6 +349,667 @@ describe("an action error in the bar", () => {
   });
 });
 
+describe("a calendar Google refuses for a while", () => {
+  const busy = { kind: "google", status: 429, message: "Too many requests" };
+  const mine = cal("me@x\u0000mine", "me@x");
+  const team = cal("work@x\u0000team", "work@x");
+  const noon = (h: number) => new Date(new Date().setHours(h, 0, 0, 0));
+  const today = { start: noon(12), end: noon(13) };
+  const lunch = ev("lunch", mine.id, "me@x", 9, today);
+  const standup = ev("standup", team.id, "work@x", 9, today);
+
+  const loadedOnce = async () => {
+    const refused = new Set<string>();
+    const deletion = vi.fn(async () => undefined);
+    const accounts = new Set(["me@x", "work@x"]);
+    listAllCalendars.mockImplementation(async () => ({ calendars: [mine, team].filter((c) => accounts.has(c.account)), failed: [], lost: [] }));
+    listEvents.mockImplementation(async (id) => {
+      if (refused.has(id)) throw busy;
+      return id === mine.id ? [lunch] : [standup];
+    });
+    const scope = fork({ handlers: [noRetry, [persistDeleteFx, () => undefined], [undoTimerFx, () => -1],
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [...accounts].map((email) => ({ email, signedIn: true, features: [] })) })],
+      [signOutFx, async (account?: string) => void (account ? accounts.delete(account) : accounts.clear())],
+      [deleteFx, async () => deletion()]] });
+    await allSettled(fetchStatusFx, { scope });
+    const shown = () => scope.getState($events).map((e) => e.key).sort();
+    expect(shown()).toEqual(["lunch", "standup"]);
+    return { scope, refused, shown, deletion };
+  };
+
+  it("keeps its events on screen through every refusal, and is named", async () => {
+    const { scope, refused, shown } = await loadedOnce();
+    refused.add(team.id);
+    for (let i = 0; i < 2; i++) await allSettled(reloadRequested, { scope });
+    expect(shown()).toEqual(["lunch", "standup"]);
+    expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
+  });
+
+  it("keeps all of them when no calendar answers, and tells the reason", async () => {
+    const { scope, refused, shown } = await loadedOnce();
+    [mine, team].forEach((c) => refused.add(c.id));
+    await allSettled(reloadRequested, { scope });
+    expect(shown()).toEqual(["lunch", "standup"]);
+    expect(scope.getState($loadError)).toBe(busy.message);
+  });
+
+  it("does not show them in a period it has not answered for", async () => {
+    const { scope, refused, shown } = await loadedOnce();
+    refused.add(team.id);
+    await allSettled(viewChanged, { scope, params: "month" });
+    expect(shown()).toEqual(["lunch"]);
+  });
+
+  const raw = (e: CalendarEvent, over: Partial<api.RawEvent> = {}): api.RawEvent => ({
+    id: e.id, summary: e.title, iCalUID: e.iCalUID, start: { dateTime: e.start.toISOString() }, end: { dateTime: e.end.toISOString() }, ...over,
+  });
+  const at = (h: number) => ({ start: { dateTime: noon(h).toISOString() }, end: { dateTime: noon(h + 1).toISOString() } });
+
+  it("shows what Google took meanwhile: a new title, a new time, a new event", async () => {
+    const { scope, refused } = await loadedOnce();
+    [mine, team].forEach((c) => refused.add(c.id));
+    const seen = () => scope.getState($events).map((e) => `${e.title} ${e.start.getHours()}`).sort();
+    await allSettled(eventWritten, { scope, params: { calendarId: team.id, raw: raw(standup, { summary: "daily", ...at(15) }) } });
+    await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: { id: "new", summary: "new", ...at(16) } } });
+    await allSettled(reloadRequested, { scope });
+    expect(seen()).toEqual(["daily 15", "lunch 12", "new 16"]);
+    expect(scope.getState($loadError)).toBe(busy.message);
+    await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: raw(lunch, { start: { dateTime: "2030-01-01T10:00:00Z" }, end: { dateTime: "2030-01-01T11:00:00Z" } }) } });
+    await allSettled(reloadRequested, { scope });
+    expect(seen()).toEqual(["daily 15", "new 16"]);
+  });
+
+  it("a series that lost its rule is one event while Google refuses its calendar", async () => {
+    const { scope, refused, shown } = await loadedOnce();
+    const days = [9, 14].map((h) => ev(`s_${h}`, mine.id, mine.account, h, { ...today, id: `s_${h}`, recurringEventId: "s", iCalUID: "s@g", start: noon(h), end: noon(h + 1) }));
+    listEvents.mockImplementation(async (id) => {
+      if (refused.has(id)) throw busy;
+      return id === mine.id ? days : [];
+    });
+    await allSettled(reloadRequested, { scope });
+    expect(shown()).toEqual(["s_14", "s_9"]);
+    refused.add(mine.id);
+    await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: { id: "s", iCalUID: "s@g", ...at(10) } } });
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($events).map((e) => `${e.id} ${e.start.getHours()}`)).toEqual(["s 10"]);
+  });
+
+  it.each([["refuses it", true], ["answers from before the move", false]])("a meeting moved during a refresh stays one, though the other account %s", async (_, refuses) => {
+    const { scope } = await loadedOnce();
+    const copies = [mine, team].map((c) => ev(c.id, c.id, c.account, 9, { ...today, id: "m", iCalUID: "m@google" }));
+    listEvents.mockImplementation(async (id) => copies.filter((e) => e.calendarId === id));
+    await allSettled(reloadRequested, { scope });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    listEvents.mockImplementation(async (id) => {
+      await held;
+      if (id === mine.id) return [{ ...copies[0], start: noon(15), end: noon(16) }];
+      if (refuses) throw busy;
+      return [copies[1]];
+    });
+    const refresh = allSettled(reloadRequested, { scope });
+    void allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: raw(copies[0], at(15)) } });
+    answer();
+    await refresh;
+    expect(scope.getState($events).map((e) => [e.start.getHours(), e.alsoIn?.length])).toEqual([[15, 1]]);
+  });
+
+  it.each([["both accounts", [mine, team]], ["one of them", [team]]])("a meeting of two accounts moved while Google refuses %s stays one meeting", async (_, busyOnes) => {
+    const { scope, refused } = await loadedOnce();
+    const copies = [mine, team].map((c) => ev(c.id, c.id, c.account, 9, { ...today, id: "m", iCalUID: "m@google" }));
+    let answers = copies;
+    listEvents.mockImplementation(async (id) => {
+      if (refused.has(id)) throw busy;
+      return answers.filter((e) => e.calendarId === id);
+    });
+    await allSettled(reloadRequested, { scope });
+    busyOnes.forEach((c) => refused.add(c.id));
+    for (const h of [15, 12]) {
+      answers = copies.map((e) => ({ ...e, start: noon(h), end: noon(h + 1) }));
+      await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: raw(copies[0], at(h)) } });
+      await allSettled(reloadRequested, { scope });
+      expect(scope.getState($events).map((e) => e.start.getHours())).toEqual([h]);
+    }
+  });
+
+  it("a saved change it cannot show is told of until the calendar is read again", async () => {
+    const { scope, refused } = await loadedOnce();
+    const later = `${t.errors.calendarsFailed(team.name)} · ${t.errors.savedShownLater}`;
+    const series = (c: Calendar) => allSettled(eventWritten, { scope, params: { calendarId: c.id, raw: raw(standup, { recurrence: ["RRULE:FREQ=DAILY"] }) } });
+    refused.add(team.id);
+    await series(mine);
+    expect(scope.getState($loadError)).toBeNull();
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
+    await series(team);
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe(later);
+    const cut = { recurringEventId: "s", from: new Date() };
+    await allSettled(deletionSaved, { scope, params: { key: "k", calendarId: team.id, id: "other", copies: [] } });
+    await allSettled(deletionSaved, { scope, params: { key: "k", calendarId: mine.id, ...cut, copies: [] } });
+    expect(scope.getState($loadError)).toBe(later);
+    await allSettled(deletionSaved, { scope, params: { key: "k", calendarId: mine.id, ...cut, copies: [{ calendarId: team.id, ...cut }] } });
+    expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
+    await allSettled(viewChanged, { scope, params: "month" });
+    await allSettled(eventWritten, { scope, params: { calendarId: team.id, raw: raw(standup) } });
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe(later);
+    refused.clear();
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBeNull();
+    refused.add(team.id);
+    await allSettled(eventWritten, { scope, params: { calendarId: team.id, raw: raw(standup) } });
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
+  });
+
+  it("the event itself stays deleted when only its copy could not be deleted", async () => {
+    const { scope, refused, shown, deletion } = await loadedOnce();
+    refused.add(team.id);
+    const draft: EventDraft = { ...fromEvent(standup), id: standup.id, alsoIn: [{ calendarId: mine.id, id: lunch.id, own: true }] };
+    const failing = async (over: object) => {
+      deletion.mockRejectedValueOnce({ kind: "google", message: "", status: 403, ...over });
+      await allSettled(deleteFx, { scope, params: { draft, scope: "this" } });
+    };
+    await failing({});
+    expect(shown()).toEqual(["lunch", "standup"]);
+    await failing({ account: "me@x" });
+    expect(shown()).toEqual(["lunch"]);
+  });
+
+  describe("an old deletion that goes again while the events are being read", () => {
+    const leftover = (e: CalendarEvent) => ({ draft: { ...fromEvent(e), id: e.id, originalCalendarId: e.calendarId }, scope: "this" as const });
+
+    it.each([false, true])("is not brought back by the answer from before it (the next read is refused: %s)", async (refusedAfter) => {
+      const [a, b, c] = ["a", "b", "c"].map((id) => ev(id, mine.id, "me@x", 9, today));
+      let there = [a, b, c];
+      let refuse = false;
+      const gates: (() => void)[] = [];
+      const sent: (() => void)[] = [];
+      listAllCalendars.mockResolvedValue({ calendars: [mine], failed: [], lost: [] });
+      listEvents.mockImplementation(async () => {
+        if (refuse) throw busy;
+        const answer = there;
+        if (gates.length === 0) await new Promise<void>((done) => gates.push(done));
+        return answer;
+      });
+      const scope = fork({
+        values: [[$leftoverDeletes, [a, b].map(leftover)], [$deleteJournal, [a, b].map(leftover)]],
+        handlers: [noRetry, [persistDeleteFx, () => undefined], [undoTimerFx, () => -1], [fetchStatusFx, async () => signedIn],
+          [deleteFx, ({ draft }: { draft: EventDraft }) => new Promise<void>((done) => sent.push(() => { there = there.filter((e) => e.id !== draft.id); done(); }))]],
+      });
+      const shown = () => scope.getState($events).map((e) => e.id);
+      const all = allSettled(fetchStatusFx, { scope });
+      await vi.waitFor(() => expect([gates.length, sent.length]).toEqual([1, 1]));
+      sent[0]();
+      await vi.waitFor(() => expect(sent).toHaveLength(2));
+      gates[0]();
+      await vi.waitFor(() => expect(shown()).toEqual(["c"]));
+      refuse = refusedAfter;
+      sent[1]();
+      await all;
+      expect(shown()).toEqual(["c"]);
+    });
+  });
+
+  it("does not bring back an event deleted meanwhile", async () => {
+    const { scope, refused, shown } = await loadedOnce();
+    refused.add(team.id);
+    await allSettled(deleteFx, { scope, params: { draft: { ...fromEvent(standup), id: standup.id }, scope: "this" } });
+    await allSettled(reloadRequested, { scope });
+    expect(shown()).toEqual(["lunch"]);
+  });
+
+  it("does not keep the events of an account that was signed out", async () => {
+    const { scope, refused, shown } = await loadedOnce();
+    [mine, team].forEach((c) => refused.add(c.id));
+    await allSettled(signOutFx, { scope, params: "work@x" });
+    expect(shown()).toEqual(["lunch"]);
+    await allSettled(fetchEventsFx, { scope, params: { calendars: [mine, team], range, id: scope.getState($eventsRequestId) + 1 } });
+    expect(shown()).toEqual(["lunch"]);
+  });
+});
+
+describe("turning the pages", () => {
+  const team = Array.from({ length: 20 }, (_, i) => cal(`me@x\u0000${i}`, "me@x"));
+  const weekly = (range: { start: Date; end: Date }, id: string) => {
+    const days = Array.from({ length: 120 }, (_, i) => new Date(2026, 10, 2 + 7 * i, 10));
+    return days.filter((d) => d >= range.start && d < range.end).map((start) => ev(`${id} ${start.toDateString()}`, id, "me@x", 9, { start, end: new Date(start.getTime() + 3_600_000) }));
+  };
+
+  const opened = async (calendars = team, view: "week" | "month" | "day" = "week") => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 11, 9) });
+    let latency = 0;
+    listAllCalendars.mockImplementation(async () => ({ calendars, failed: [], lost: [] }));
+    const answer = async (id: string, range: { start: Date; end: Date }) => {
+      if (latency) await new Promise((done) => setTimeout(done, latency));
+      return weekly(range, id);
+    };
+    listEvents.mockImplementation(answer);
+    const scope = fork({ handlers: [noRetry, [fetchStatusFx, async () => signedIn], [persistDeleteFx, () => undefined], [undoTimerFx, () => -1],
+      [signOutFx, () => Promise.reject({ kind: "unavailable", message: "locked" })]] });
+    scopeBind(todayClicked, { scope })();
+    scopeBind(viewChanged, { scope })(view);
+    void allSettled(fetchStatusFx, { scope });
+    await vi.advanceTimersByTimeAsync(60_000);
+    listEvents.mockClear();
+    const [next, prev, reload] = [nextClicked, prevClicked, reloadRequested].map((unit) => scopeBind(unit, { scope }));
+    const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+    const right = () => {
+      const range = scope.getState($range);
+      const keys = (list: CalendarEvent[]) => list.map((e) => e.key).sort();
+      expect(keys(scope.getState($events))).toEqual(keys(calendars.flatMap((c) => weekly(range, c.id))));
+    };
+    return { scope, next, prev, reload, wait, right, slow: (ms: number) => void (latency = ms), asked: () => listEvents.mock.calls.length };
+  };
+  afterEach(() => void vi.useRealTimers());
+
+  it.each([0, 1_500])("60 weeks, one a second, with 20 calendars stay below the 600 requests Google allows a minute (an answer takes %s ms)", async (ms) => {
+    const { next, wait, right, slow, asked } = await opened();
+    slow(ms);
+    for (let step = 0; step < 60; step++) {
+      next();
+      await wait(1_000);
+      if (!ms) right();
+    }
+    await wait(ms);
+    right();
+    expect(asked()).toBeLessThan(600);
+  });
+
+  it("an arrow held for 2 s costs two loads at most", async () => {
+    const { next, wait, right, asked } = await opened();
+    for (let ms = 0; ms < 2_000; ms += 33) {
+      next();
+      await wait(33);
+    }
+    await wait(1_000);
+    right();
+    expect(asked()).toBeLessThanOrEqual(2 * team.length);
+  });
+
+  it("the week just seen and the ones beside it are there at once, without a request", async () => {
+    const { next, prev, wait, right, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(1);
+    for (const step of [prev, prev, next, next, next, next]) {
+      step();
+      right();
+      await wait(1_000);
+    }
+    expect(asked()).toBe(1);
+    next();
+    await wait(0);
+    expect(asked()).toBe(2);
+    right();
+  });
+
+  it("days are read two weeks around, a month alone", async () => {
+    const day = await opened(team.slice(0, 1), "day");
+    for (let i = 0; i < 15; i++) {
+      day.next();
+      await day.wait(1_000);
+      day.right();
+    }
+    expect(day.asked()).toBe(1);
+    vi.useRealTimers();
+    const month = await opened(team.slice(0, 1), "month");
+    month.next();
+    await month.wait(0);
+    expect(listEvents.mock.calls.map(([, range]) => range)).toEqual([month.scope.getState($range)]);
+  });
+
+  it("what was read a minute ago is read again", async () => {
+    const { next, prev, wait, right, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(59_000);
+    prev();
+    await wait(0);
+    expect(asked()).toBe(1);
+    await wait(1_000);
+    next();
+    right();
+    await wait(0);
+    expect(asked()).toBe(2);
+  });
+
+  it("a week beside the one still on its way is shown from the same answer", async () => {
+    const { next, wait, right, slow, asked } = await opened(team.slice(0, 2));
+    slow(1_500);
+    next();
+    await wait(1_000);
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(2);
+    right();
+  });
+
+  it("the calendars that have the week show it at once, the others when they answer", async () => {
+    const { scope, next, wait, right, slow } = await opened(team.slice(0, 2));
+    const answer = listEvents.getMockImplementation() as typeof api.listEvents;
+    listEvents.mockImplementation(async (id, range) => {
+      if (id === team[0].id) throw { kind: "google", status: 503, message: "busy" };
+      return weekly(range, id);
+    });
+    next();
+    await wait(1_000);
+    listEvents.mockImplementation(answer);
+    slow(500);
+    next();
+    expect(scope.getState($events).map((e) => e.calendarId)).toEqual([team[1].id]);
+    await wait(1_000);
+    right();
+  });
+
+  it("the old events stay until the new ones come when no calendar has the week", async () => {
+    const { scope, next, wait, right } = await opened(team.slice(0, 2));
+    const before = scope.getState($events);
+    next();
+    expect(scope.getState($events)).toBe(before);
+    await wait(0);
+    right();
+  });
+
+  it("a calendar closed for good does not make every step a request", async () => {
+    const { scope, next, prev, wait, asked } = await opened(team.slice(0, 2));
+    listEvents.mockImplementation(async (id, range) => {
+      if (id === team[0].id) throw { kind: "google", status: 403, message: "closed" };
+      return weekly(range, id);
+    });
+    next();
+    await wait(1_000);
+    prev();
+    const [shown] = scope.getState($events);
+    expect(shown.start >= scope.getState($range).start && shown.start < scope.getState($range).end).toBe(true);
+    await wait(1_000);
+    expect(asked()).toBe(2);
+  });
+
+  it("nothing is loaded while signed out", async () => {
+    const read = vi.fn();
+    const scope = fork({ values: [[$feeds, [{ id: "f", url: "https://example.com/a.ics", name: "Feed", color: "#000" }]]], handlers: [[fetchEventsFx, read]] });
+    expect(scope.getState($visibleCalendars)).not.toEqual([]);
+    await allSettled(nextClicked, { scope });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("after a change or a refresh only the week on screen is new: the one beside it is read again", async () => {
+    const { scope, next, reload, wait, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    listEvents.mockResolvedValue([]);
+    reload();
+    await wait(1_000);
+    expect(listEvents.mock.lastCall?.[1]).toEqual(scope.getState($range));
+    next();
+    await wait(0);
+    expect(asked()).toBe(3);
+    expect(scope.getState($events)).toEqual([]);
+  });
+
+  it("a week turned to while a change is being read again waits for its own answer", async () => {
+    const { next, reload, wait, right, slow, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    slow(500);
+    reload();
+    next();
+    right();
+    await wait(1_000);
+    expect(asked()).toBe(3);
+    right();
+  });
+
+  it("a read dropped by a sign-out that then failed does not count: the week beside it is asked for", async () => {
+    const { scope, next, wait, right, slow, asked } = await opened(team.slice(0, 1));
+    slow(500);
+    next();
+    await wait(100);
+    listAllCalendars.mockRejectedValue({ kind: "google", status: 403, message: "closed" });
+    void allSettled(signOutFx, { scope, params: "me@x" });
+    await wait(1_000);
+    expect(asked()).toBe(1);
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(2);
+    right();
+  });
+
+  it("only a calendar that failed is asked again at the next step", async () => {
+    const { next, prev, wait, asked } = await opened(team.slice(0, 3));
+    listEvents.mockImplementation(async (id, range) => {
+      if (id === team[0].id) throw { kind: "google", status: 503, message: "busy" };
+      return weekly(range, id);
+    });
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(3);
+    prev();
+    await wait(1_000);
+    expect(listEvents.mock.calls.slice(3).map(([id]) => id)).toEqual([team[0].id]);
+  });
+
+  it.each([
+    ["is always busy", { kind: "google", status: 500, message: "" }, "me@x"],
+    ["is in an account on pause", { kind: "paused", message: "", retryIn: 480_000 }, "work@x"],
+    ["is a subscription whose site does not answer", { kind: "network", message: "" }, FEED_ACCOUNT],
+    ["is closed for good", { kind: "google", status: 404, message: "" }, "me@x"],
+  ])("60 weeks, one a second, stay below 600 requests when one more calendar %s", async (_, failure, account) => {
+    const bad = cal(`${account}\u0000bad`, account);
+    const { next, wait, asked, scope } = await opened([...team, bad]);
+    listEvents.mockImplementation(async (id, range) => {
+      if (id === bad.id) throw failure;
+      return weekly(range, id);
+    });
+    for (let step = 0; step < 60; step++) {
+      next();
+      await wait(1_000);
+      expect(scope.getState($events)).toHaveLength(team.length);
+      expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(bad.name));
+    }
+    expect(asked()).toBeLessThan(600);
+  });
+
+  it("a step made while another week was on its way is asked for when that load did not bring it", async () => {
+    const { scope, next, wait, slow, asked } = await opened(team.slice(0, 1));
+    const saved = scope.getState($range);
+    listEvents.mockImplementation(async (id, range) => {
+      await new Promise((done) => setTimeout(done, 1_500));
+      if (range.end.getTime() - range.start.getTime() > 8 * 86_400_000 && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
+      return weekly(range, id);
+    });
+    slow(0);
+    next();
+    await wait(1_000);
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(2);
+    await wait(6_000);
+    expect(scope.getState($range)).not.toEqual(saved);
+    expect(scope.getState($events)).toHaveLength(1);
+    expect(scope.getState($events)[0].start >= scope.getState($range).start).toBe(true);
+    expect(asked()).toBe(3);
+  });
+
+  it("a step past what the other calendars have does not wait for the one still on its way", async () => {
+    const { next, wait, asked } = await opened(team.slice(0, 2));
+    let first = true;
+    listEvents.mockImplementation(async (id, range) => {
+      if (id !== team[0].id) return weekly(range, id);
+      if (first) {
+        first = false;
+        throw { kind: "google", status: 503, message: "busy" };
+      }
+      await new Promise((done) => setTimeout(done, 10_000));
+      return weekly(range, id);
+    });
+    for (let i = 0; i < 3; i++) {
+      next();
+      await wait(1_000);
+    }
+    expect(asked()).toBe(3);
+    next();
+    await wait(0);
+    expect(listEvents.mock.calls.slice(3).map(([id]) => id)).toEqual([team[0].id, team[1].id]);
+  });
+
+  it("the answer for the month does not empty the agenda just switched to, though it does not cover it", async () => {
+    const { scope, next, prev, wait, right, slow } = await opened(team.slice(0, 1), "month");
+    slow(200);
+    prev();
+    await wait(1_000);
+    const before = scope.getState($events);
+    next();
+    const month = scope.getState($range);
+    await wait(100);
+    scopeBind(viewChanged, { scope })("agenda");
+    await wait(150);
+    expect(scope.getState($range).end > month.end).toBe(true);
+    expect(before).not.toEqual([]);
+    expect(scope.getState($events)).toBe(before);
+    await wait(1_000);
+    right();
+  });
+
+  it("hiding the last calendar on screen leaves no events", async () => {
+    const { scope, wait } = await opened(team.slice(0, 1));
+    expect(scope.getState($events)).toHaveLength(1);
+    scopeBind(calendarToggled, { scope })(team[0].id);
+    await wait(1_000);
+    expect(scope.getState($visibleCalendars)).toEqual([]);
+    expect(scope.getState($events)).toEqual([]);
+  });
+
+  it("a calendar hidden while the only other one is on pause leaves the screen at once", async () => {
+    const work = cal("work@x\u0000w", "work@x");
+    const { scope, next, wait } = await opened([team[0], work], "month");
+    const shown = () => [...new Set(scope.getState($events).map((e) => e.calendarId))];
+    listEvents.mockImplementation(async (id, range) => {
+      if (id === work.id) throw { kind: "paused", message: "", retryIn: 480_000 };
+      return weekly(range, id);
+    });
+    next();
+    await wait(1_000);
+    expect(shown()).toEqual([team[0].id]);
+    scopeBind(calendarToggled, { scope })(team[0].id);
+    await wait(1_000);
+    expect(shown()).toEqual([]);
+  });
+
+  it("a load that failed takes nothing of the calendars still on screen away", async () => {
+    const { scope, next, wait } = await opened(team.slice(0, 2));
+    const before = scope.getState($events);
+    listEvents.mockRejectedValue({ kind: "google", status: 503, message: "busy" });
+    next();
+    await wait(1_000);
+    expect(scope.getState($loadError)).not.toBeNull();
+    expect(scope.getState($events)).toEqual(before);
+  });
+
+  it("a quick look at the agenda and back takes no event of the week off the screen, not even for a moment", async () => {
+    const { scope, wait, right, slow } = await opened(team.slice(0, 1));
+    const view = scopeBind(viewChanged, { scope });
+    const week = scope.getState($events);
+    expect(week.map((e) => e.start < scope.getState($now))).toEqual([true]);
+    const shown: CalendarEvent[][] = [];
+    const off = createWatch({ unit: $events, scope, fn: (events) => shown.push(events) });
+    slow(250);
+    view("agenda");
+    await wait(100);
+    view("week");
+    await wait(2_000);
+    off();
+    expect(shown.filter((events) => !events.some((e) => e.key === week[0].key))).toEqual([]);
+    right();
+  });
+
+  it("the answer for the week before shows what it has for the one on screen, though a calendar failed", async () => {
+    const { scope, next, wait } = await opened(team.slice(0, 2));
+    listEvents.mockImplementation(async (id, range) => {
+      await new Promise((done) => setTimeout(done, 1_500));
+      if (id === team[0].id) throw { kind: "google", status: 503, message: "busy" };
+      return weekly(range, id);
+    });
+    next();
+    await wait(1_000);
+    next();
+    await wait(600);
+    expect(scope.getState($events).map((e) => e.key)).toEqual(weekly(scope.getState($range), team[1].id).map((e) => e.key));
+  });
+
+  it("a calendar that failed in a refresh stays named at the next step, with the saved change it does not show, and is asked again", async () => {
+    const { scope, next, reload, wait } = await opened(team.slice(0, 2));
+    next();
+    await wait(1_000);
+    listEvents.mockImplementation(async (id, range) => {
+      if (id === team[0].id) throw { kind: "paused", message: "", retryIn: 480_000 };
+      return weekly(range, id);
+    });
+    const start = { dateTime: scope.getState($range).start.toISOString() };
+    scopeBind(eventWritten, { scope })({ calendarId: team[0].id, raw: { id: "s", start, end: start, recurrence: ["RRULE:FREQ=DAILY"] } });
+    reload();
+    await wait(1_000);
+    const banner = `${t.errors.calendarsFailed(team[0].name)} · ${t.errors.savedShownLater}`;
+    expect(scope.getState($loadError)).toBe(banner);
+    listEvents.mockClear();
+    next();
+    await wait(1_000);
+    expect(listEvents.mock.calls.map(([id]) => id)).toContain(team[0].id);
+    expect(scope.getState($loadError)).toBe(banner);
+  });
+
+  it("a load that ends while the pages are being turned asks for nothing until they stop", async () => {
+    const { next, wait, right, asked } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id, range) => {
+      await new Promise((done) => setTimeout(done, 300));
+      return weekly(range, id);
+    });
+    next();
+    for (let i = 0; i < 10; i++) {
+      await wait(100);
+      next();
+    }
+    expect(asked()).toBe(1);
+    await wait(2_000);
+    expect(asked()).toBe(2);
+    right();
+  });
+
+  it("a step back during a load for another week shows its events, and the late answer does not take them away", async () => {
+    const { next, prev, wait, right, slow, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    slow(4_000);
+    for (let i = 0; i < 3; i++) {
+      next();
+      await wait(500);
+    }
+    expect(asked()).toBe(2);
+    for (let i = 0; i < 4; i++) {
+      prev();
+      await wait(500);
+    }
+    right();
+    await wait(5_000);
+    right();
+    expect(asked()).toBe(2);
+  });
+
+  it("an event waiting for its deletion stays off a week shown without a request", async () => {
+    const { scope, next, prev, wait } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    const [gone] = scope.getState($events);
+    scopeBind(eventsHidden, { scope })([{ key: "k", calendarId: gone.calendarId, id: gone.id, copies: [] }]);
+    prev();
+    await wait(1_000);
+    expect(scope.getState($events)).toHaveLength(1);
+    next();
+    expect(scope.getState($events)).toEqual([]);
+  });
+});
+
 describe("what starts a load", () => {
   const personal = cal("personal", "me@x");
 
@@ -451,6 +1115,34 @@ describe("calendar list", () => {
     const scope = await loaded([owner, off]);
     await allSettled(calendarToggled, { scope, params: "off" });
     expect(scope.getState($visibleCalendars).map((c) => c.id)).toEqual(["owner", "off"]);
+  });
+
+  it("a held arrow turns the page at every step and loads only where it started and where it stopped", async () => {
+    const read = vi.fn(async ({ id }: { id: number; range: unknown }) => ({ events: [], failed: [], lost: false, id }));
+    const scope = fork({ handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars: [cal("personal", "me@x")], failed: [], lost: [] })], [fetchEventsFx, read]] });
+    await allSettled(fetchStatusFx, { scope });
+    vi.useFakeTimers();
+    try {
+      read.mockClear();
+      const next = scopeBind(nextClicked, { scope });
+      next();
+      const first = scope.getState($range);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(scope.getState($loading)).toBe(false);
+      for (let step = 0; step < 20; step++) {
+        const before = scope.getState($range);
+        next();
+        expect(scope.getState($range).start > before.start).toBe(true);
+        await vi.advanceTimersByTimeAsync(50);
+      }
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(scope.getState($loading)).toBe(true);
+      await vi.runAllTimersAsync();
+      expect(read.mock.calls.map(([p]) => p.range)).toEqual([first, scope.getState($range)]);
+      expect(scope.getState($loading)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sign-out makes a calendar answer on the way stale", async () => {

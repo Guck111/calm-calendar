@@ -31,7 +31,6 @@ test("Google answers 503: an error with Retry; Retry loads again", async ({ page
   await openApp(page);
   await outage(page, "503");
   await page.getByRole("button", { name: t.toolbar.forward }).click();
-  await page.getByRole("button", { name: t.toolbar.forward }).click();
   const banner = page.getByRole("status");
   await expect(banner).toContainText(t.errors.google(503));
   await outage(page, null);

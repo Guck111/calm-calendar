@@ -129,6 +129,7 @@ it("a setting saved in the window reaches the stores", () => {
 describe("the first day of the week", () => {
   it("moves the week on screen and loads the events of the new days; another format loads nothing", async () => {
     const scope = scopeWith();
+    await allSettled(refreshRequested, { scope });
     await allSettled(viewChanged, { scope, params: "week" });
     await allSettled(dateSelected, { scope, params: new Date(2026, 10, 11) });
     expect(toDateKey(scope.getState($range).start)).toBe("2026-11-09");

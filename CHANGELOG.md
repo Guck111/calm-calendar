@@ -2,6 +2,17 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **"Too many requests" no longer empties the calendar**: when Google asks the app to slow down, all its windows wait together, a minute at first and longer if Google goes on refusing, and then update by themselves. Until then the events already on screen stay, and what you change goes to Google and shows on screen as before. A change of a recurring event may show only after the wait, and the app says so.
+- **A deleted event no longer comes back when Google is busy with too many requests**: it stays off the screen, and the app deletes it in Google by itself after the wait. Before, the event returned and could then vanish at the next start without a word.
+- **Paging with a held arrow or quick clicks is lighter**: the page turns at every step, and the events are read for the one you stop on. A single press loads at once, as before. Days and weeks next to the one you turned to are read with it, so the next steps show their events without waiting.
+- **Your changes stay when the connection is lost**: without a network the calendar shows saved data, and now it has what you moved, added or deleted before. An event no longer returns to its old time, and a deleted one does not come back. A change of a whole recurring event may still show only once you are online.
+- After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy.
+- Deletions left from the last time the app was closed go to Google one after another, and their events are not shown meanwhile.
+
 ## 0.20.7 — 2026-12-22
 
 ### Fixed

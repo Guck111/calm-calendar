@@ -70,8 +70,9 @@ export const $failedAccounts = createStore<string[]>([])
   .on(calendarsLoaded, (_, r) => r.failed)
   .on(signOutFx.done, (failed, { params: account }) => (account ? failed.filter((a) => a !== account) : []));
 
-export const $retryCalendarList = createStore(false)
-  .on(calendarsLoaded, (_, r) => Boolean(r.temporarilyFailed?.length))
+/** the calendar list of some account waits for Google; retryIn: only for the end of a pause, in this many ms */
+export const $retryCalendarList = createStore<{ retryIn?: number } | null>(null)
+  .on(calendarsLoaded, (_, { temporarilyFailed, retryIn }) => (temporarilyFailed?.length ? { retryIn } : null))
   .reset([calendarsFailed, signOutFx.done]);
 
 const savedVisibility = (): Record<string, boolean> => {

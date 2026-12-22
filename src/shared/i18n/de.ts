@@ -49,6 +49,8 @@ export const de: Dict = {
     noAccess: "Dieses Google-Konto hat dafür keine Berechtigung erteilt",
     network: "Keine Verbindung zu Google. Prüfe deine Internetverbindung",
     unavailable: "Der Computer hat den Zugriff auf deine gespeicherte Anmeldung verweigert. Versuche es etwas später noch einmal",
+    paused: "Google bittet um eine kurze Pause, weil es zu viele Anfragen gab",
+    savedShownLater: "Die Änderung ist gespeichert und erscheint hier später",
     notSaved: "Der Computer hat das Speichern der Änderung an deinen Konten verweigert. Versuche es etwas später noch einmal",
     signOutFailed: "Abmelden nicht möglich: Der Computer hat das Entfernen des Kontos verweigert. Versuche es etwas später noch einmal. Wenn das wieder passiert, starte den Computer neu",
     google: (status: number) => `Google meldet Fehler ${status}`,

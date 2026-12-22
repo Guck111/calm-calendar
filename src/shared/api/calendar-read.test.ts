@@ -48,6 +48,13 @@ describe("app calendar ids", () => {
 });
 
 describe("calendar list", () => {
+  it("of an account Google refused for too many requests tells when to ask again, unless another failed otherwise", async () => {
+    const answers: Record<string, object> = { "b@x": { kind: "paused", message: "", retryIn: 60_000 }, "c@x": denied, "d@x": offline };
+    googleRequest.mockImplementation((account: string) => (answers[account] ? Promise.reject(answers[account]) : Promise.resolve({ items: [] })));
+    expect(await listAllCalendars(["a@x", "b@x", "c@x"])).toMatchObject({ temporarilyFailed: ["b@x"], retryIn: 60_000 });
+    expect((await listAllCalendars(["a@x", "b@x", "d@x"])).retryIn).toBeUndefined();
+  });
+
   it("asks for every calendar the account can read, across pages", async () => {
     googleRequest
       .mockResolvedValueOnce({ items: [{ id: "a", summary: "A", accessRole: "reader" }], nextPageToken: "p2" })
@@ -298,6 +305,98 @@ describe("event list", () => {
     const banner = offlineTimes();
     expect((await loadEvents([calendar("team"), calendar("work")], range)).cachedAt).toEqual({ [ME]: 3000 });
     expect(banner.stop()).toEqual([3000]);
+  });
+
+  describe("a week paged past without a request of its own", () => {
+    const path = "/calendar/v3/calendars/primary/events";
+    const asked = { singleEvents: "true", orderBy: "startTime", timeMin: range.start.toISOString(), timeMax: range.end.toISOString(), maxResults: "2500" };
+    const around = { ...asked, timeMin: addDays(range.start, -14).toISOString(), timeMax: addDays(range.end, 14).toISOString() };
+    const at = (id: string, start: Date, end: Date): RawEvent => ({ id, start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } });
+    const hour = (date: Date, hours: number) => new Date(date.getTime() + hours * 3_600_000);
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const save = (query: Record<string, string>, body: object, time = 1000, where = path) => remember(`${ME}|${cacheKey(where, query)}`, body, time);
+    beforeEach(() => void googleRequest.mockRejectedValue(offline));
+
+    it("shows its own events without a network, from the saved answer it was a part of", async () => {
+      const { start, end } = range;
+      save(around, { items: [
+        at("ended", hour(start, -1), start), at("over the start", hour(start, -1), hour(start, 1)), at("no length", start, start),
+        at("inside", hour(start, 30), hour(start, 31)), at("over the end", hour(end, -1), hour(end, 1)), at("later", end, hour(end, 1)),
+        { id: "whole day", start: { date: key(start) }, end: { date: key(addDays(start, 1)) } },
+        { id: "day before", start: { date: key(addDays(start, -1)) }, end: { date: key(start) } },
+        { id: "no end", start: { dateTime: hour(start, 5).toISOString() } }, { id: "cancelled", status: "cancelled" },
+      ] });
+      const banner = offlineTimes();
+      expect((await loadEvents([{ id: CAL } as Calendar], range)).events.map((e) => e.id).sort())
+        .toEqual(["inside", "no end", "no length", "over the end", "over the start", "whole day"]);
+      expect(banner.stop()).toEqual([1000]);
+    });
+
+    it.each([["starts", { ...asked, timeMax: around.timeMax }], ["ends", { ...asked, timeMin: around.timeMin }]])("is found in an answer that %s with it", async (_, query) => {
+      save(query, { items: [at("x", hour(range.start, 3), hour(range.start, 4))] });
+      expect((await listEvents(CAL, range)).map((e) => e.id)).toEqual(["x"]);
+    });
+
+    it("is looked for without a second request, and does not count as an answer of Google", async () => {
+      save(asked, { items: [at("own", hour(range.start, 3), hour(range.start, 4))] });
+      const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+      const loaded = await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read });
+      expect(loaded.events.map((e) => e.id)).toEqual(["own"]);
+      expect(loaded.cachedAt).toEqual({ [ME]: 1000 });
+      expect(loaded.answers?.[CAL]).toEqual({ range, events: loaded.events });
+      expect(googleRequest).toHaveBeenCalledTimes(1);
+      save(around, { items: [] });
+      expect((await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).answers?.[CAL]).toEqual({ range: read, events: [] });
+      clearCache();
+      await expect(loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).rejects.toEqual(offline);
+      googleRequest.mockResolvedValue({ items: [] });
+      expect((await loadEvents([{ id: CAL, account: ME } as Calendar], range)).answers?.[CAL]?.at).toEqual(expect.any(Number));
+    });
+
+    it("gives way to what is on screen: a change saved just before the network was lost is not in it", async () => {
+      save(asked, { items: [at("before the change", hour(range.start, 3), hour(range.start, 4))] });
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const changed = { range, events: [{ id: "changed", start: hour(range.start, 5), end: hour(range.start, 6) } as CalendarEvent], at: 7 };
+      const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+      for (const reading of [{}, { read }]) {
+        const loaded = await loadEvents(calendars, range, { [CAL]: changed }, reading);
+        expect(loaded.events.map((e) => e.id)).toEqual(["changed"]);
+        expect(loaded).toMatchObject({ cachedAt: { [ME]: 1000 }, failed: [], answers: { [CAL]: { ...changed, at: undefined } } });
+      }
+      const otherWeek = { start: addDays(range.start, 7), end: addDays(range.end, 7) };
+      expect((await loadEvents(calendars, range, { [CAL]: { ...changed, range: otherWeek } })).events.map((e) => e.id)).toEqual(["before the change"]);
+    });
+
+    it("a lost second page is not made up for with it: the first page came from Google", async () => {
+      save(around, { items: [at("a", hour(range.start, 3), hour(range.start, 4))] });
+      googleRequest.mockImplementation((_account: string, _method: string, _path: string, query: Record<string, string>) =>
+        query.pageToken ? Promise.reject(offline) : Promise.resolve({ items: [at("a", hour(range.start, 3), hour(range.start, 4))], nextPageToken: "p2" }));
+      await expect(listEvents(CAL, range)).rejects.toEqual(offline);
+    });
+
+    it("takes the newest of such answers, and its own one first", async () => {
+      const ids = async () => (await listEvents(CAL, range)).map((e) => e.id);
+      const one = (id: string) => ({ items: [at(id, hour(range.start, 3), hour(range.start, 4))] });
+      save(around, one("old"), 1000);
+      save({ ...around, timeMax: addDays(range.end, 20).toISOString() }, one("new"), 2000);
+      expect(await ids()).toEqual(["new"]);
+      save(asked, one("own"), 500);
+      expect(await ids()).toEqual(["own"]);
+    });
+
+    it("does not take an answer for another period, calendar or search, nor a part of one", async () => {
+      const body = { items: [at("x", hour(range.start, 3), hour(range.start, 4))] };
+      save({ ...around, timeMin: hour(range.start, 1).toISOString() }, body);
+      save({ ...around, timeMax: hour(range.end, -1).toISOString() }, body);
+      save(around, body, 1000, "/calendar/v3/calendars/team/events");
+      save({ ...around, q: "yoga" }, body);
+      save({ iCalUID: "x" }, body);
+      save({ ...around, pageToken: "2" }, body);
+      save({ ...around, maxResults: "2" }, { ...body, nextPageToken: "2" });
+      await expect(listEvents(CAL, range)).rejects.toEqual(offline);
+      save(around, {});
+      expect(await listEvents(CAL, range)).toEqual([]);
+    });
   });
 
   it("a subscription calendar doesn't go to Google", async () => {

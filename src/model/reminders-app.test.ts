@@ -8,7 +8,7 @@ import { t } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
-import { refreshRequested, reloadRequested } from "./events";
+import { deletionSaved, eventsHidden, eventsRestored, eventWritten, refreshRequested, reloadRequested } from "./events";
 import { localeChanged } from "./locale";
 import { retryFx } from "./sync";
 import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
@@ -211,7 +211,7 @@ describe("schedule sent to the app", () => {
   const HOME = "home@x";
   const twoAccounts = async (...more: string[]) => {
     const all = [ME, WORK, ...more];
-    const state = { accounts: all, expired: [] as string[], refused: [] as string[], busy: [] as string[], calendars: all.map((a) => of(a)), offline: false, held: null as Promise<void> | null, reads: 0 };
+    const state = { accounts: all, expired: [] as string[], refused: [] as string[], busy: [] as string[], calendars: all.map((a) => of(a)), offline: false, held: null as Promise<void> | null, reads: 0, events: meetings };
     const listed = (account: string) => state.accounts.includes(account) && !state.expired.includes(account);
     const send = vi.fn(async (_: { events: CalendarEvent[]; calendars: Calendar[] }) => 1);
     const scope = fork({ handlers: [
@@ -228,7 +228,7 @@ describe("schedule sent to the app", () => {
           await state.held;
         }
         const read = calendars.filter((c) => !state.offline && !state.busy.includes(c.account));
-        return { byCalendar: Object.fromEntries(read.map((c) => [c.id, [meetings[c.account]]])), failed: [] };
+        return { byCalendar: Object.fromEntries(read.map((c) => [c.id, [state.events[c.account]]])), failed: [] };
       }],
       [sendRemindersFx, send],
       [signOutFx, async (account: string) => {
@@ -276,6 +276,63 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([WORK]);
     await allSettled(signOutFx, { scope, params: WORK });
     expect(sent()).toEqual([]);
+  });
+
+  it("an event being deleted is not reminded of, 'Undo' brings the reminder back, and a deleted one stays off without a reload", async () => {
+    const { scope, sent } = await twoAccounts();
+    const hidden = { key: "k", calendarId: WORK, id: "e", copies: [] };
+    await allSettled(eventsHidden, { scope, params: [hidden] });
+    expect(sent()).toEqual([ME]);
+    await allSettled(reloadRequested, { scope });
+    expect(sent()).toEqual([ME]);
+    await allSettled(localeChanged, { scope });
+    expect(sent()).toEqual([ME]);
+    await allSettled(eventsRestored, { scope, params: { hidden, events: [] } });
+    expect(sent()).toEqual([ME, WORK]);
+    await allSettled(deletionSaved, { scope, params: hidden });
+    await allSettled(localeChanged, { scope });
+    expect(sent()).toEqual([ME]);
+  });
+
+  it("changes Google took while the events were being read, or cannot be read, are in the schedule", async () => {
+    const { state, scope, send } = await twoAccounts();
+    const starts = () => send.mock.lastCall?.[0].events.map((e) => `${e.calendarId} ${e.start.getHours()}`).sort();
+    const moved = (h: number) => ({
+      calendarId: ME, raw: { id: "e", start: { dateTime: new Date(2026, 10, 4, h).toISOString() }, end: { dateTime: new Date(2026, 10, 4, h + 1).toISOString() } },
+    });
+    let answer = () => {};
+    state.held = new Promise<void>((done) => (answer = done));
+    const reading = allSettled(reloadRequested, { scope });
+    void allSettled(deletionSaved, { scope, params: { key: "k", calendarId: WORK, id: "e", copies: [] } });
+    void allSettled(eventWritten, { scope, params: moved(20) });
+    answer();
+    await reading;
+    expect(starts()).toEqual([`${ME} 20`]);
+    state.busy = [ME];
+    await allSettled(eventWritten, { scope, params: moved(22) });
+    await allSettled(reloadRequested, { scope });
+    expect(starts()).toEqual([`${ME} 22`, `${WORK} ${meetings[WORK].start.getHours()}`]);
+  });
+
+  it("a meeting of two accounts moved while the events were being read: a copy that came as it was before is reminded of at the new time", async () => {
+    const { state, scope, send } = await twoAccounts();
+    const copies = [ME, WORK].map((account) => ({ ...meetings[account], id: "m", iCalUID: "m@google", start: new Date(2026, 10, 4, 14), end: new Date(2026, 10, 4, 15) }));
+    const hours = () => send.mock.lastCall?.[0].events.map((e) => e.start.getHours());
+    const settle = () => new Promise((done) => setTimeout(done));
+    const time = { start: new Date(2026, 10, 4, 20), end: new Date(2026, 10, 4, 21) };
+    state.events = { [ME]: copies[0], [WORK]: copies[1] };
+    await allSettled(reloadRequested, { scope });
+    expect(hours()).toEqual([14, 14]);
+    let answer = () => {};
+    state.held = new Promise<void>((done) => (answer = done));
+    state.events = { [ME]: { ...copies[0], ...time }, [WORK]: copies[1] };
+    void allSettled(reloadRequested, { scope });
+    void allSettled(eventWritten, { scope, params: {
+      calendarId: ME, raw: { id: "m", iCalUID: "m@google", start: { dateTime: time.start.toISOString() }, end: { dateTime: time.end.toISOString() } },
+    } });
+    answer();
+    await settle();
+    expect(hours()).toEqual([20, 20]);
   });
 
   it("an account that expired and signed in again without a network in between keeps its reminders", async () => {

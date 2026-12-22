@@ -4,6 +4,7 @@
 
 const KEY = "calm.cache.v1";
 const CLEARED_KEY = "calm.cache.cleared";
+const CHANGES_KEY = "calm.cache.changes";
 /** how many recent requests we remember: views over several weeks and months for all calendars */
 const MAX_ENTRIES = 80;
 
@@ -92,6 +93,31 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
+export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current());
+
+/** the answers saved for one path of an account, with what was asked, newest first */
+export const recallAll = (pathKey: string): { asked: URLSearchParams; saved: CacheEntry }[] =>
+  savedAnswers()
+    .filter(([key]) => key.startsWith(`${pathKey}?`))
+    .map(([key, saved]) => ({ asked: new URLSearchParams(key.split("?")[1]), saved }))
+    .sort((a, b) => b.saved.at - a.saved.at);
+
+type Amend = (key: string, body: unknown) => unknown;
+/** the changes this window made while each read is on its way: its answer may be from before them */
+const amendedMeanwhile = new Set<Amend[]>();
+/** how many changes all windows have made */
+const changesMade = (): number => Number(storage()?.getItem(CHANGES_KEY));
+
+/** Changes the saved answers, and those on their way to be saved. They keep their age */
+export const amendSaved = (amend: Amend): void => {
+  amendedMeanwhile.forEach((changes) => changes.push(amend));
+  try {
+    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
+    storage()?.setItem(CHANGES_KEY, String(changesMade() + 1));
+  } catch {}
+  save(Object.fromEntries(savedAnswers().map(([key, saved]) => [key, { ...saved, body: amend(key, saved.body) }])));
+};
+
 const overlappingReads = new Map<string, { nextVersion: number; oldestWritable: number; inFlight: number }>();
 
 export const rememberResponse = async <T>(key: string, read: () => Promise<T>): Promise<T> => {
@@ -100,14 +126,21 @@ export const rememberResponse = async <T>(key: string, read: () => Promise<T>): 
   const version = page.nextVersion++;
   page.inFlight++;
   const at = Date.now();
+  const changes: Amend[] = [];
+  const madeBefore = changesMade();
+  // what another window changed is not known here, so an answer from before it is not saved
+  const changedElsewhere = () => storage() !== null && changesMade() - madeBefore !== changes.length;
+  amendedMeanwhile.add(changes);
   try {
     const body = await read();
-    if (overlappingReads.get(key) === page && version >= page.oldestWritable) {
-      remember(key, body, at);
+    if (overlappingReads.get(key) === page && version >= page.oldestWritable && !changedElsewhere()) {
+      remember(key, changes.reduce((changed, amend) => amend(key, changed), body as unknown), at);
       page.oldestWritable = version + 1;
     }
     return body;
   } finally {
+    // Stryker disable next-line CallExpression: the changes of a finished read are of no use, they only take memory
+    amendedMeanwhile.delete(changes);
     if (--page.inFlight === 0 && overlappingReads.get(key) === page) overlappingReads.delete(key);
   }
 };
