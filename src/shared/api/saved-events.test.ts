@@ -2,8 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromEvent } from "../../model/editor";
 import { eventWritten } from "../../model/events";
-import { addDays } from "../lib/date";
-import { cacheKey, clearCache, remember } from "./cache";
+import { addDays, toDateKey, toTimeKey } from "../lib/date";
+import { wallClock } from "../lib/tz";
+import { amendSaved, cacheKey, clearCache, remember } from "./cache";
 import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
 import type { CalendarEvent, Scope } from "./types";
 
@@ -222,6 +223,18 @@ describe("without a network after a change", () => {
     expect(seen(await reading)).toEqual(["a 13", "b 11"]);
     googleRequest.mockRejectedValue(offline);
     expect(seen(await listEvents(MINE, range))).toEqual(["a 13", "b 11"]);
+  });
+
+  it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("times without an offset are in the zone of the event or its calendar, for the period and for the copy: %s", async (zone) => {
+    const time = (d: number, h: number) => {
+      const wall = wallClock(new Date(2026, 10, d, h), zone);
+      return { dateTime: `${toDateKey(wall)}T${toTimeKey(wall)}` };
+    };
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
+    amendSaved((key, body) => (key.startsWith("work@x|") ? { ...(body as object), timeZone: zone, items: [{ id: "gone", status: "cancelled", iCalUID: "a@g" }, ...(body as { items: RawEvent[] }).items.map((e) => ({ ...e, start: time(10, 9), end: time(10, 10) }))] } : body));
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 15, 12, { start: { ...time(15, 12), timeZone: zone }, end: { ...time(15, 13), timeZone: zone } }) });
+    expect(await shown(MINE)).toEqual(["a 15/12"]);
+    expect(await shown(WORK)).toEqual(["copy 15/12"]);
   });
 
   it("an answer on its way during the change, from before it, is saved with the change, and shown as it came", async () => {

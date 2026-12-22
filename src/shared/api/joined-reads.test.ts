@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "./cache";
+import { toDateKey, toTimeKey } from "../lib/date";
+import { wallClock } from "../lib/tz";
 import { calendarRef, listCalendars, listEvents, readFresh, type RawEvent } from "./calendar";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -61,12 +63,26 @@ describe("reads of one calendar at the same moment", () => {
     }
   });
 
-  it("each get the all-day events of their own days, by the day here", async () => {
+  it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("each get the all-day events of their own days, by the day here: calendar in %s", async (timeZone) => {
     const allDay = (d: number): RawEvent => ({ id: `day ${d}`, summary: "", start: { date: `2026-11-${d}` }, end: { date: `2026-11-${d + 1}` } });
-    googleRequest.mockResolvedValue({ items: [11, 12, 13, 14, 15].map(allDay) });
+    googleRequest.mockResolvedValue({ timeZone, items: [11, 12, 13, 14, 15].map(allDay) });
     const [all, some] = await Promise.all([listEvents(MINE, days(11, 16)), listEvents(MINE, days(12, 15))]);
     expect(ids(all)).toEqual(["day 11", "day 12", "day 13", "day 14", "day 15"]);
     expect(ids(some)).toEqual(["day 12", "day 13", "day 14"]);
+  });
+
+  it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("each get the events without an offset by the zone of the event, else of the calendar: %s", async (zone) => {
+    const here = (d: number, h: number) => {
+      const wall = wallClock(day(d, h), zone);
+      return `${toDateKey(wall)}T${toTimeKey(wall)}`;
+    };
+    const at = (d: number, timeZone?: string): RawEvent => ({ id: `${d} ${timeZone ? "own" : "calendar"}`, summary: "", start: { dateTime: here(d, 12), timeZone }, end: { dateTime: here(d, 13) } });
+    for (const [items, timeZone] of [[[at(11, zone), at(12, zone)], "UTC"], [[at(11), at(12)], zone]] as const) {
+      googleRequest.mockResolvedValue({ timeZone, items });
+      const [first, second] = await Promise.all([listEvents(MINE, days(11, 12)), listEvents(MINE, days(12, 13))]);
+      expect([ids(first), ids(second)]).toEqual([[items[0].id], [items[1].id]]);
+      expect(first[0].start).toEqual(day(11, 12));
+    }
   });
 
   it("get nothing from an answer without events", async () => {
