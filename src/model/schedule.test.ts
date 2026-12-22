@@ -285,6 +285,36 @@ describe("events for the small windows", () => {
     expect(titles(last().events)).toEqual(["Dinner", "Planning"]);
   });
 
+  it("are all read again for a window shown after a refresh it missed while an earlier read was on its way", async () => {
+    const scope = await started();
+    const { answer, freed } = held();
+    await run(() => scopeBind(refreshRequested, { scope })());
+    scopeBind(windowsShown, { scope })(HIDDEN);
+    freed();
+    events = { team: [raw("Planning", at(12))], home: [raw("Lunch", at(13))] };
+    await run(() => scopeBind(refreshRequested, { scope })());
+    await run(answer);
+    forget();
+    vi.setSystemTime(+NOW + 30_000);
+    await run(() => scopeBind(windowsShown, { scope })(SHOWN));
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+    expect(titles(last().events)).toEqual(["Lunch", "Planning"]);
+  });
+
+  it("are not read again for a window shown after a change in one calendar it missed, but for that calendar", async () => {
+    const scope = await started();
+    const { answer, freed } = held();
+    await run(() => scopeBind(refreshRequested, { scope })());
+    scopeBind(windowsShown, { scope })(HIDDEN);
+    freed();
+    scopeBind(calendarsTouched, { scope })({ calendarIds: [id("team")] });
+    await run(() => scopeBind(rereadRequested, { scope })());
+    await run(answer);
+    forget();
+    await run(() => scopeBind(windowsShown, { scope })(SHOWN));
+    expect(readsOf("coming")).toEqual(["team"]);
+  });
+
   it("follow the last word of Rust about the windows, though an older one comes after it", async () => {
     const scope = await started({ ...HIDDEN, number: 2 });
     await run(() => scopeBind(windowsShown, { scope })({ ...SHOWN, number: 1 }));
@@ -602,6 +632,33 @@ describe("a start without a network", () => {
     await offlineAt(new Date(+NOW + 60_000));
     expect(received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start]).sort()).toEqual([["Late", at(20, 11)], ["moved", at(12)]]);
     expect(last().failed).toBe(false);
+  });
+
+  describe("an event over the days of two answers", () => {
+    const long = (from: Date, to: Date): Raw => ({ ...raw("Trip", from), end: { dateTime: to.toISOString() } });
+    const [older, newer] = [new Date(+NOW - DAY), NOW];
+    const early = { start: grid.start, end: addDays(today, 5) };
+    const late = { start: today, end: addDays(today, 60) };
+    const shown = async (saved: [DateRange, Raw[], Date][]) => {
+      listed();
+      saved.forEach(([period, list, when]) => save("team", period, list, when));
+      await offlineAt(new Date(+NOW + 60_000));
+      return received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start.getDate(), e.end.getDate()]);
+    };
+    const trip = long(at(10), at(13));
+
+    it.each([
+      ["is gone when the newer one of the later days has it no more", [[early, [trip], older], [late, [], newer]], []],
+      ["is gone when the newer one of the earlier days has it no more", [[late, [long(at(15), at(18))], older], [early, [], newer]], []],
+      ["is where the newer one has it, within its days", [[early, [trip], older], [late, [long(at(20), at(22))], newer]], [["Trip", 20, 22]]],
+      ["is where the newer one has it, over the edge of its days", [[early, [long(at(10), at(12))], older], [late, [trip], newer]], [["Trip", 10, 13]]],
+      ["stays when it is only in days the newer one does not have", [[early, [long(at(8), at(10))], older], [late, [], newer]], [["Trip", 8, 10]]],
+      ["stays when it ends as the newer one begins", [[early, [long(at(8), today)], older], [late, [], newer]], [["Trip", 8, 11]]],
+      ["stays when it begins as the newer one ends", [[late, [long(early.end, at(18))], older], [early, [], newer]], [["Trip", 16, 18]]],
+      ["stays when only an older one of its days does not have it", [[early, [trip], newer], [late, [], older]], [["Trip", 10, 13]]],
+    ] as [string, [DateRange, Raw[], Date][], unknown[]][])("%s", async (_, saved, expected) => {
+      expect(await shown(saved)).toEqual(expected);
+    });
   });
 
   it("does not take a page of an answer for all of it, but an older whole one", async () => {
