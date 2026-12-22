@@ -30,6 +30,11 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 - Moving code and changing behavior are separate PRs.
 - A second serious bug in the same place: stop patching, explain which design allows it and propose a change.
 
+## Changing the rules
+
+- Rules for one part of the code are in `.claude/rules/`. A change that makes a rule untrue updates it in the same PR.
+- A new rule only for a mistake that repeated, two lines per release at most. First try to replace an old line; a file stays under 40 lines. What CI checks needs no rule.
+
 ## Documents
 
 - `docs/features.md`: what the app does. `docs/regression.md`: every check before a release. Both are long: search for the section. A changed feature updates both and "Unreleased" in `CHANGELOG.md`.
