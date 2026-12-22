@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepOnly, strykerPlugins } from "./changed-lines-only.mjs";
 import { changedSince } from "./changed-since.mjs";
-import { nearestTests } from "./mutate-changed.mjs";
+import { nearestTests, testChangedLines } from "./mutate-changed.mjs";
 
 let folder;
 const write = (file, text) => {
@@ -17,12 +17,12 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true }));
 
-describe("the changed lines", () => {
-  const git = (...args) => {
-    const { status, stderr } = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: folder, encoding: "utf8" });
-    if (status !== 0) throw new Error(stderr);
-  };
+const git = (...args) => {
+  const { status, stderr } = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: folder, encoding: "utf8" });
+  if (status !== 0) throw new Error(stderr);
+};
 
+describe("the changed lines", () => {
   it("are those of the branch, of files not committed yet and of files git does not know yet, but not those of the base", () => {
     write("src/a.ts", "1\n2\n3\n");
     write("src/b.ts", "1\n2\n");
@@ -62,6 +62,76 @@ describe("the nearest tests of a changed file", () => {
     write("src/lib/ab.test.ts", 'import { ab } from "./ab";');
 
     expect(nearestTests(["src/lib/a.ts"], folder)).toEqual(["src/lib/a.test.ts", "src/ui/View.test.tsx"]);
+  });
+});
+
+describe("the run over the changed lines", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    write("stryker.config.json", JSON.stringify({ mutate: ["src/**/*.ts", "!src/**/*.test.ts"], thresholds: {} }));
+    write("src/a.test.ts", 'import { a } from "./a";');
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("commit", "-qm", "start");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Stryker, giving the one mutant of src/a.ts the next status at each run */
+  const stryker = (...statuses) => {
+    const runs = [];
+    const run = async (options) => {
+      const start = existsSync(options.incrementalFile) ? JSON.parse(readFileSync(options.incrementalFile, "utf8")) : undefined;
+      runs.push({ options, start });
+      const status = statuses[runs.length - 1];
+      if (!status) throw new Error("Stryker failed");
+      const mutant = { status, static: true, mutatorName: "M", replacement: "x", location: { start: { line: 1 }, end: { line: 1 } } };
+      writeFileSync(options.incrementalFile, JSON.stringify({ files: { "src/a.ts": { mutants: [mutant] } } }));
+    };
+    return { runs, code: () => testChangedLines(["--since", "main"], folder, run) };
+  };
+  const leftovers = ({ runs }) => runs.filter(({ options }) => existsSync(dirname(options.incrementalFile)));
+
+  it("passes after the nearest tests alone when they catch every mutant", async () => {
+    write("src/a.ts", "1\n");
+    const run = stryker("Killed");
+
+    expect(await run.code()).toBe(0);
+    expect(run.runs.map(({ options }) => [options.mutate, options.testFiles])).toEqual([[["src/a.ts"], ["src/a.test.ts"]]]);
+    expect(leftovers(run)).toEqual([]);
+  });
+
+  it("tries a survivor again on all the related tests, not trusting its first result, and passes when they catch it", async () => {
+    write("src/a.ts", "1\n");
+    const run = stryker("Survived", "Killed");
+
+    expect(await run.code()).toBe(0);
+    expect(run.runs[1].options.testFiles).toBeUndefined();
+    expect(run.runs[1].start.files["src/a.ts"].mutants).toEqual([]);
+  });
+
+  it("fails and names the mutant that survived them all", async () => {
+    write("src/a.ts", "1\n");
+    const run = stryker("Survived", "Survived");
+
+    expect(await run.code()).toBe(1);
+    expect(console.log).toHaveBeenCalledWith("src/a.ts:1 M: x");
+    expect(leftovers(run)).toEqual([]);
+  });
+
+  it("leaves nothing behind when Stryker fails, and does not pass", async () => {
+    write("src/a.ts", "1\n");
+    const run = stryker();
+
+    await expect(run.code()).rejects.toThrow("Stryker failed");
+    expect(leftovers(run)).toEqual([]);
+  });
+
+  it("does not start Stryker when only files that are not mutated changed", async () => {
+    write("src/b.test.ts", "1\n");
+    const run = stryker("Survived");
+
+    expect(await run.code()).toBe(0);
+    expect(run.runs).toEqual([]);
   });
 });
 

@@ -39,6 +39,17 @@ describe("the results of the four old shards as a start for the new ones", () =>
     expect(killed.killedBy).not.toEqual(seeds(old)[shardOf(UI)].files[UI].mutants[0].killedBy);
   });
 
+  it("does not take a test for unchanged when two old shards saved different versions of its file", () => {
+    const shared = SHARDS.find((files) => ["src/ui/", "src/model/"].every((folder) => files.some((name) => name.startsWith(folder))));
+    const [ui, model] = ["src/ui/", "src/model/"].map((folder) => shared.find((name) => name.startsWith(folder)));
+    const at = (source, name) => report({ [name]: file(mutant("1", "0")) }, { "src/a.test.ts": { ...tests("0"), source } });
+
+    const seed = seeds([at("strong", ui), at("weakened", model)])[shardOf(ui)];
+
+    expect(Object.keys(seed.files)).toEqual([ui, model]);
+    expect(seed.testFiles["src/a.test.ts"]).toMatchObject({ source: "strong", tests: [{ id: "0-0" }] });
+  });
+
   it("goes on without an old shard whose results are gone", () => {
     expect(seeds([old[0], undefined]).flatMap(({ files }) => Object.keys(files))).toEqual([UI]);
   });

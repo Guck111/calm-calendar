@@ -68,8 +68,8 @@ jobs:
           node scripts/mutation-plan.mjs rust.diff | tee -a "$GITHUB_OUTPUT"
 
   # Only for the change from 4 shards to 18: the results the old ones saved, given to the new ones by file.
-  # Delete this job, the step "Start from the results of the old shards" and scripts/seed-shards.mjs with its test
-  # once a run on main has saved the results of all 18
+  # Once a run on main has saved the results of all 18, delete: this job, "seed" in "needs" and "if" of ts-shard, the step
+  # "Start from the results of the old shards", scripts/seed-shards.mjs with its test and its line in "paths" above
   seed:
     needs: changes
     if: needs.changes.outputs.app != 'false'
@@ -121,7 +121,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  # The files of each shard are in scripts/stryker-shards.json, balanced for a full run of under an hour each
+  # The files of each shard are in scripts/stryker-shards.json, balanced for a full run of about an hour or less each
   ts-shard:
     needs: [changes, seed]
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' && needs.seed.result == 'success' }}

@@ -38,8 +38,10 @@ export function seeds(oldReports) {
       for (const [shard, ids] of needed.entries()) {
         const tests = testFile.tests.map((test) => ({ ...test, id: `${oldShard}-${test.id}` })).filter(({ id }) => ids.has(id));
         if (tests.length === 0) continue;
-        const known = seeded[shard].testFiles[file]?.tests ?? [];
-        seeded[shard].testFiles[file] = { ...testFile, tests: [...known, ...tests] };
+        const known = seeded[shard].testFiles[file];
+        // Stryker compares a test with one saved version of its file: without its test a mutant is tested again
+        if (known && known.source !== testFile.source) continue;
+        seeded[shard].testFiles[file] = { ...testFile, tests: [...(known?.tests ?? []), ...tests] };
       }
     }
   }

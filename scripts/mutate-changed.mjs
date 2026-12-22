@@ -22,17 +22,15 @@ export function nearestTests(files, root = ".") {
 }
 
 /** Tests the mutants of the changed lines and returns those that lived */
-async function survivors(changed, files, options) {
+async function survivors({ changed, files, nearest, runStryker }) {
   const folder = mkdtempSync(join(tmpdir(), "mutate-changed-"));
   const incrementalFile = join(folder, "results.json");
-  keepOnly(changed);
-  const run = async (extra) => {
-    await new Stryker({ ...options, mutate: files, incremental: true, incrementalFile, ...extra }).runMutationTest();
+  const run = async (options) => {
+    await runStryker({ mutate: files, incremental: true, incrementalFile, ...options });
     const report = JSON.parse(readFileSync(incrementalFile, "utf8"));
     return { report, alive: mutantsInDiff([report], changed) };
   };
   try {
-    const nearest = nearestTests(files);
     if (nearest.length > 0) {
       const { report, alive } = await run({ testFiles: nearest });
       if (alive.length === 0) return alive;
@@ -45,24 +43,29 @@ async function survivors(changed, files, options) {
   }
 }
 
-if (process.argv[1]?.endsWith("mutate-changed.mjs")) {
-  const { values } = parseArgs({ options: { concurrency: { type: "string", default: "3" }, since: { type: "string", default: "origin/main" } } });
-  const { mutate, thresholds } = JSON.parse(readFileSync("stryker.config.json", "utf8"));
-  const changed = changedSince(values.since);
+/** The exit code: 1 when a mutant of the changed lines survived */
+export async function testChangedLines(args, root = ".", runStryker = (options) => new Stryker(options).runMutationTest()) {
+  const { values } = parseArgs({ args, options: { concurrency: { type: "string", default: "3" }, since: { type: "string", default: "origin/main" } } });
+  const { mutate, thresholds } = JSON.parse(readFileSync(join(root, "stryker.config.json"), "utf8"));
+  const changed = changedSince(values.since, root);
   const files = [...changed].filter(([file, { size }]) => size > 0 && isMutated(file, mutate)).map(([file]) => file);
   if (files.length === 0) {
     console.log(`No changed lines to test since ${values.since}`);
-  } else {
-    const alive = await survivors(changed, files, {
-      concurrency: Number(values.concurrency),
-      plugins: ["@stryker-mutator/*", "./scripts/changed-lines-only.mjs"],
-      ignorers: ["changed-lines-only"],
-      reporters: ["progress"],
-      thresholds: { ...thresholds, break: null },
-      cleanTempDir: "always",
-    });
-    for (const mutant of alive) console.log(describeMutant(mutant));
-    console.log(`${alive.length} mutant(s) in the changed lines survived or have no test`);
-    if (alive.length > 0) process.exitCode = 1;
+    return 0;
   }
+  keepOnly(changed);
+  const options = {
+    concurrency: Number(values.concurrency),
+    plugins: ["@stryker-mutator/*", "./scripts/changed-lines-only.mjs"],
+    ignorers: ["changed-lines-only"],
+    reporters: ["progress"],
+    thresholds: { ...thresholds, break: null },
+    cleanTempDir: "always",
+  };
+  const alive = await survivors({ changed, files, nearest: nearestTests(files, root), runStryker: (extra) => runStryker({ ...options, ...extra }) });
+  for (const mutant of alive) console.log(describeMutant(mutant));
+  console.log(`${alive.length} mutant(s) in the changed lines survived or have no test`);
+  return alive.length > 0 ? 1 : 0;
 }
+
+if (process.argv[1]?.endsWith("mutate-changed.mjs")) process.exitCode = await testChangedLines(process.argv.slice(2));
