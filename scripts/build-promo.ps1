@@ -11,6 +11,8 @@
 # language. It also picks the demo data: Russian for a Russian interface, English for any other.
 # -Lang translates only the English data, so choose a non-Russian interface (for -Lang ja: Japanese).
 #
+# The app goes to src-tauri/target/promo, and nothing of it stays where the app tests and the other builds look.
+#
 # New language: add promo/dictionaries/<code>.ts exporting "exact" (whole strings) and "prefixes"
 # (beginnings of long strings) with the same keys as ja.ts.
 
@@ -18,7 +20,8 @@ param([switch]$Run, [string]$Lang)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $root "src-tauri\target\debug\calm-calendar.exe"
+$built = Join-Path $root "src-tauri\target\debug\calm-calendar.exe"
+$exe = Join-Path $root "src-tauri\target\promo\calm-calendar.exe"
 
 Get-Process calm-calendar -ErrorAction SilentlyContinue |
   Where-Object { $_.Path -eq $exe } | Stop-Process -Force
@@ -43,7 +46,10 @@ try {
     cargo build --features tauri/custom-protocol
     if ($LASTEXITCODE) { throw "cargo build failed" }
   } finally { Pop-Location }
+  New-Item -ItemType Directory -Force (Split-Path -Parent $exe) | Out-Null
+  Move-Item -Force $built $exe
 } finally {
+  Remove-Item -Recurse -Force (Join-Path $root "dist") -ErrorAction SilentlyContinue
   Remove-Item Env:PROMO_LANG, Env:TAURI_CONFIG -ErrorAction SilentlyContinue
   Pop-Location
 }
