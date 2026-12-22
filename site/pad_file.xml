@@ -25,9 +25,9 @@
   </Company_Info>
   <Program_Info>
     <Program_Name>Calm Calendar</Program_Name>
-    <Program_Version>0.20.6</Program_Version>
+    <Program_Version>0.20.7</Program_Version>
     <Program_Release_Month>12</Program_Release_Month>
-    <Program_Release_Day>21</Program_Release_Day>
+    <Program_Release_Day>22</Program_Release_Day>
     <Program_Release_Year>2026</Program_Release_Year>
     <Program_Cost_Dollars>0.00</Program_Cost_Dollars>
     <Program_Type>Freeware</Program_Type>
@@ -35,14 +35,14 @@
     <Program_Install_Support>Install and Uninstall</Program_Install_Support>
     <Program_OS_Support>WinOther</Program_OS_Support>
     <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Hindi,Bengali,Arabic</Program_Language>
-    <Program_Change_Info>You can turn off the blur on the desktop widget and keep the calendar translucent. Turning glass off makes the widget fully opaque. In the Microsoft Store version, a missing WebView2 Runtime is now installed automatically.</Program_Change_Info>
+    <Program_Change_Info>The desktop widget no longer disappears with Win+D and "minimize all windows": it stays on the desktop, and you can click it, drag it and add events there.</Program_Change_Info>
     <Program_Specific_Category>Business</Program_Specific_Category>
     <Program_Category_Class>Business::PIMS &amp; Calendars</Program_Category_Class>
     <Program_System_Requirements>Windows 10 1809 or later or Windows 11 (x64). Google account and internet for sign-in and sync.</Program_System_Requirements>
     <File_Info>
-      <File_Size_Bytes>5214674</File_Size_Bytes>
-      <File_Size_K>5092.46</File_Size_K>
-      <File_Size_MB>4.97</File_Size_MB>
+      <File_Size_Bytes>5217089</File_Size_Bytes>
+      <File_Size_K>5094.81</File_Size_K>
+      <File_Size_MB>4.98</File_Size_MB>
     </File_Info>
     <Expire_Info>
       <Has_Expire_Info>N</Has_Expire_Info>
@@ -77,8 +77,8 @@ Choose from six visual styles, each with light and dark modes. Calm Calendar has
       <Application_XML_File_URL>https://calmcalendar.co.uk/pad_file.xml</Application_XML_File_URL>
     </Application_URLs>
     <Download_URLs>
-      <Primary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.20.6/Calm.Calendar_0.20.6_x64-setup.exe</Primary_Download_URL>
-      <Secondary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.20.6/Calm.Calendar_0.20.6_x64_en-US.msi</Secondary_Download_URL>
+      <Primary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.20.7/Calm.Calendar_0.20.7_x64-setup.exe</Primary_Download_URL>
+      <Secondary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.20.7/Calm.Calendar_0.20.7_x64_en-US.msi</Secondary_Download_URL>
     </Download_URLs>
   </Web_Info>
   <Permissions>
