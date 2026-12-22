@@ -19,6 +19,11 @@ const weeks = [{ start: day(9), end: day(16) }, { start: day(16), end: day(23) }
 const month = { start: day(1), end: addDays(day(1), 35) };
 const time = (d: number, h: number) => ({ dateTime: new Date(2026, 10, d, h).toISOString() });
 const raw = (id: string, d: number, h: number, over: Partial<RawEvent> = {}): RawEvent => ({ id, summary: id, iCalUID: `${id}@g`, start: time(d, h), end: time(d, h + 1), ...over });
+/** the clock of the zone at the hour here */
+const offsetFree = (d: number, h: number, zone: string) => {
+  const wall = wallClock(new Date(2026, 10, d, h), zone);
+  return { dateTime: `${toDateKey(wall)}T${toTimeKey(wall)}` };
+};
 const occurrence = (d: number, over: Partial<RawEvent> = {}) =>
   raw(`s_${d}`, d, 9, { recurringEventId: "s", iCalUID: "s@g", originalStartTime: time(d, 9), ...over });
 const master = (over: Partial<RawEvent> = {}) => raw("s", 10, 9, { recurrence: ["RRULE:FREQ=DAILY;COUNT=10"], ...over });
@@ -226,15 +231,42 @@ describe("without a network after a change", () => {
   });
 
   it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("times without an offset are in the zone of the event or its calendar, for the period and for the copy: %s", async (zone) => {
-    const time = (d: number, h: number) => {
-      const wall = wallClock(new Date(2026, 10, d, h), zone);
-      return { dateTime: `${toDateKey(wall)}T${toTimeKey(wall)}` };
-    };
+    const time = (d: number, h: number) => offsetFree(d, h, zone);
     const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
     amendSaved((key, body) => (key.startsWith("work@x|") ? { ...(body as object), timeZone: zone, items: [{ id: "gone", status: "cancelled", iCalUID: "a@g" }, ...(body as { items: RawEvent[] }).items.map((e) => ({ ...e, start: time(10, 9), end: time(10, 10) }))] } : body));
     await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 15, 12, { start: { ...time(15, 12), timeZone: zone }, end: { ...time(15, 13), timeZone: zone } }) });
     expect(await shown(MINE)).toEqual(["a 15/12"]);
     expect(await shown(WORK)).toEqual(["copy 15/12"]);
+  });
+
+  it.each([["Pacific/Kiritimati", 15, 23], ["Pacific/Pago_Pago", 16, 1]])("a new time without an offset and a zone is in the zone of its calendar, also in the copy in a calendar of another zone: %s", async (zone, d, h) => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
+    amendSaved((key, body) => ({ ...(body as object), timeZone: key.includes("/mine/") ? zone : "Asia/Tokyo" }));
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", d, h, { start: offsetFree(d, h, zone), end: offsetFree(d, h + 1, zone) }) });
+    expect(await shown(MINE)).toEqual([`a ${d}/${h}`]);
+    expect(await shown(WORK)).toEqual([`copy ${d}/${h}`]);
+    await change(async () => eventWritten({ calendarId: TEAM, raw: raw("in an empty calendar", d, h, { start: offsetFree(d, h, "Asia/Tokyo"), end: offsetFree(d, h + 1, "Asia/Tokyo") }) }), {});
+    expect(await shown(TEAM)).toEqual([`in an empty calendar ${d}/${h}`]);
+    for (const calendar of [MINE, WORK]) {
+      const [e] = (await Promise.all(weeks.map((range) => listEvents(calendar, range)))).flat();
+      expect([e.end, e.timeZone]).toEqual([new Date(2026, 10, d, h + 1), zone]);
+    }
+  });
+
+  it("a new time with an offset but no zone leaves the copy in the zone of its own calendar", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
+    amendSaved((key, body) => ({ ...(body as object), timeZone: key.includes("/mine/") ? "Europe/London" : "Asia/Tokyo" }));
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 11, 9) });
+    expect(await shown(WORK)).toEqual(["copy 11/9"]);
+    expect((await listEvents(WORK, weeks[0]))[0].timeZone).toBe("Asia/Tokyo");
+  });
+
+  it("an event is gone once Google answers that it is cancelled, without a time, or moved to a calendar never read", async () => {
+    const { change, shown } = await saved({ [MINE]: [raw("a", 10, 9), raw("b", 11, 9), raw("c", 12, 9)] });
+    await change(async () => eventWritten({ calendarId: MINE, raw: { id: "a", status: "cancelled" } }), {});
+    expect(await shown(MINE)).toEqual(["b 11/9", "c 12/9"]);
+    await change(async () => eventWritten({ calendarId: calendarRef("me@x", "never read"), raw: raw("b", 11, 9), from: MINE }), {});
+    expect(await shown(MINE)).toEqual(["c 12/9"]);
   });
 
   it("an answer on its way during the change, from before it, is saved with the change, and shown as it came", async () => {

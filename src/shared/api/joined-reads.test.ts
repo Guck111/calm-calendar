@@ -85,6 +85,13 @@ describe("reads of one calendar at the same moment", () => {
     }
   });
 
+  it("each get the events that touch their days, one without a length at the first midnight too, as the screen shows it", async () => {
+    const at = (id: string, start: Date, end: Date): RawEvent => ({ id, summary: "", start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } });
+    googleRequest.mockResolvedValue({ items: [at("till the 12th", day(11, 9), day(12, 0)), at("no length", day(12, 0), day(12, 0)), at("from the 12th", day(12, 0), day(12, 1)), at("over it", day(11, 23), day(12, 1))] });
+    const [first, second] = await Promise.all([listEvents(MINE, days(11, 12)), listEvents(MINE, days(12, 13))]);
+    expect([ids(first), ids(second)]).toEqual([["till the 12th", "over it"], ["no length", "from the 12th", "over it"]]);
+  });
+
   it("get nothing from an answer without events", async () => {
     googleRequest.mockResolvedValue({});
     expect(await Promise.all([listEvents(MINE, days(9, 16)), listEvents(MINE, days(12, 14))])).toEqual([[], []]);
