@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### Changed
+
+- **Long task titles can be read in the side panel**: the panel is wider, a long title wraps to a second line instead of being cut to a fragment, clicking a task opens it as a card like an event, and a new task is created in a form with name, notes and date. Spacing and corner radii follow one scale.
+
 ### Fixed
 
 - **"Too many requests" no longer empties the calendar**: when Google asks the app to slow down, all its windows wait together, a minute at first and longer if Google goes on refusing, and then update by themselves. Until then the events already on screen stay, and what you change goes to Google and shows on screen as before. A change of a recurring event may show only after the wait, and the app says so.

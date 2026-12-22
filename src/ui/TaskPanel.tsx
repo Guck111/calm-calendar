@@ -1,6 +1,7 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { $accounts } from "../model/auth";
 import {
   $movingTasks,
@@ -51,7 +52,7 @@ export const dueText = (due: string, today: Date): string => {
 
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */
-const TaskEditor = ({ task }: { task: Task }) => {
+const TaskEditor = ({ task, onDone }: { task: Task; onDone?: () => void }) => {
   const [change, remove, open, move, startSubtask, tasks, movingTasks] = useUnit([
     taskChanged,
     taskDeleted,
@@ -75,6 +76,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const save = () => {
     store();
     open(null);
+    onDone?.();
   };
   const saveAnd = (next: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
     if (!(e.currentTarget.form as HTMLFormElement).reportValidity()) return;
@@ -90,6 +92,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
     // the pulled-out panel stays: Esc only closes the task
     e.stopPropagation();
     open(null);
+    onDone?.();
   };
   const onBlur = (e: FocusEvent<HTMLFormElement>) => {
     // the focus went to another window or stays inside the editor, its date's calendar included: nothing to save yet
@@ -177,6 +180,71 @@ const TaskEditor = ({ task }: { task: Task }) => {
   );
 };
 
+/** a task as a card over the app, like an event's card: title, due, notes, actions */
+const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?: string; onEdit: () => void; onClose: () => void }) => {
+  const [toggle, remove, today] = useUnit([taskToggled, taskDeleted, $today]);
+  return createPortal(
+    <div className={s.overlay} onClick={onClose}>
+      <div className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
+        <div className={s.cardHead}>
+          <h3 className={s.cardTitle}>{titleOf(task)}</h3>
+          <button type="button" className={s.remove} onClick={onClose} aria-label={t.common.close}>
+            <Close size={14} />
+          </button>
+        </div>
+        {task.due && <p className={s.cardMeta}>{dueText(task.due, today)}</p>}
+        {listTitle && <p className={s.cardMeta}>{listTitle}</p>}
+        {task.notes && <p className={s.cardNotes}>{task.notes}</p>}
+        <div className={s.cardActions}>
+          <button type="button" className={s.textButton} onClick={() => { toggle(task.key); onClose(); }}>
+            {t.tasks.completed(1).replace(/\s*\(1\)/, "")}
+          </button>
+          <ConfirmButton label={t.tasks.delete} question={t.tasks.confirmDelete} onConfirm={() => { remove(task.key); onClose(); }} className={cx(s.textButton, s.danger)} askingClassName={s.danger} />
+          <button type="button" className={cx(s.textButton, s.save)} onClick={onEdit}>{t.editor.edit}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
+
+/** the task form, like the event editor but only name, notes and due */
+const TaskForm = ({ initial, onSave, onClose }: {
+  initial: { title: string; notes: string; due: string };
+  onSave: (v: { title: string; notes: string; due: string }) => void;
+  onClose: () => void;
+}) => {
+  const [title, setTitle] = useState(initial.title);
+  const [notes, setNotes] = useState(initial.notes);
+  const [due, setDue] = useState(initial.due);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  return createPortal(
+    <div className={s.overlay} onClick={onClose}>
+      <form className={s.card} role="dialog" aria-label={t.tasks.name}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => { e.preventDefault(); if (title.trim()) { onSave({ title, notes, due }); onClose(); } }}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+        <div className={s.cardHead}>
+          <input ref={input} className={cx(s.field, s.formTitle)} value={title} onChange={(e) => setTitle(e.target.value)}
+            aria-label={t.tasks.name} placeholder={t.tasks.name} />
+          <button type="button" className={s.remove} onClick={onClose} aria-label="Close"><Close size={14} /></button>
+        </div>
+        <label className={s.formLabel}>{t.tasks.notes}
+          <textarea className={cx(s.field, s.notes)} value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} />
+        </label>
+        <label className={s.formLabel}>{t.tasks.due}
+          <DateField className={cx(s.field, s.date)} value={due} optional onChange={setDue} aria-label={t.tasks.due} />
+        </label>
+        <div className={s.cardActions}>
+          <button type="submit" className={cx(s.textButton, s.save)}>{t.common.save}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+};
+
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
   const [toggle, open, showOpenTask, openKey, today, movingTasks] = useUnit([
     taskToggled,
@@ -187,8 +255,10 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
     $movingTasks,
   ]);
   const moving = movingTasks.includes(task.key);
+  const [view, setView] = useState<"card" | "form" | null>(null);
+  const lists = useUnit($taskLists);
   // opened from the widget or its day while it moves: the editor waits for Google's answer
-  const editing = openKey === task.key && !moving;
+  const editing = openKey === task.key && !moving && view === null;
   const startDrag = useTaskDrag();
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
@@ -202,7 +272,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             disabled={moving}
-            onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
+            onClick={() => (openTaskIsValid() ? setView("card") : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
             title={titleOf(task)}
           >
@@ -214,6 +284,18 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             </span>
           )}
         </>
+      )}
+      {view === "card" && (
+        <TaskCard task={task} listTitle={lists.find((l) => l.id === task.listId)?.title}
+          onEdit={() => { open(task.key); setView("form"); }} onClose={() => setView(null)} />
+      )}
+      {view === "form" && createPortal(
+        <div className={s.overlay} onClick={() => setView(null)}>
+          <div className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
+            <TaskEditor task={task} onDone={() => setView(null)} />
+          </div>
+        </div>,
+        document.body,
       )}
     </li>
   );
@@ -259,23 +341,19 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const create = useUnit(taskCreated);
-  const [title, setTitle] = useState("");
+  const [open, setOpen] = useState(false);
   return (
-    <label className={s.add}>
-      <Plus size={12} />
-      <input
-        className={s.addInput}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || !title.trim()) return;
-          create({ listId: list.id, title });
-          setTitle("");
-        }}
-        placeholder={t.tasks.add}
-        aria-label={t.tasks.add}
-      />
-    </label>
+    <>
+      <button type="button" className={cx(s.add, s.addButton)} onClick={() => setOpen(true)}>
+        <Plus size={12} />
+        {t.tasks.add}
+      </button>
+      {open && (
+        <TaskForm initial={{ title: "", notes: "", due: "" }}
+          onSave={(v) => create({ listId: list.id, title: v.title, notes: v.notes || undefined, due: v.due || undefined })}
+          onClose={() => setOpen(false)} />
+      )}
+    </>
   );
 };
 

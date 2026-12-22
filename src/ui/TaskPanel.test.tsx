@@ -179,27 +179,22 @@ describe("ticking and adding", () => {
     expect(check("Mark “Fix the tap” as not done").getAttribute("aria-checked")).toBe("true");
   });
 
-  it("Enter adds a task to its list and empties the field", async () => {
+  it("the form adds a task to its list", async () => {
     const { sent } = await show();
-    const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
-    expect(field.value).toBe("");
+    await click(within(list("Home")).getByRole("button", { name: "New task" }));
+    const field = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Water the plants" } });
-    fireEvent.keyDown(field, { key: "a" });
-    expect(field.value).toBe("Water the plants");
-    fireEvent.keyDown(field, { key: "Enter" });
-    await settle();
+    await click(button("Save"));
     expect(sent.created).toEqual([["home", "Water the plants"]]);
-    expect(field.value).toBe("");
   });
 
-  it("a blank line adds nothing", async () => {
+  it("a blank title adds nothing", async () => {
     const { sent } = await show();
-    const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    await click(within(list("Home")).getByRole("button", { name: "New task" }));
+    const field = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "   " } });
-    fireEvent.keyDown(field, { key: "Enter" });
-    await settle();
+    await click(button("Save"));
     expect(sent.created).toEqual([]);
-    expect(field.value).toBe("   ");
   });
 });
 
@@ -207,6 +202,7 @@ describe("editing a task", () => {
   const open = async (name = "Call the bank") => {
     const shown = await show();
     await click(button(name));
+    await click(button("Edit"));
     const title = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
     const notes = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
     const date = screen.getByLabelText("Date") as HTMLInputElement;
@@ -215,12 +211,11 @@ describe("editing a task", () => {
   };
   const editor = () => screen.queryByRole("textbox", { name: "Title" });
 
-  it("opens in place of its line with what the task has, the cursor in the title", async () => {
+  it("opens in a card with what the task has, the cursor in the title", async () => {
     const { scope, title, notes, date } = await open();
     expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "11/09/2026"]);
     expect(document.activeElement).toBe(title);
     expect(scope.getState($openTask)).toBe(bank.key);
-    expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
   });
 
   it("Save sends only what changed and closes", async () => {
@@ -319,7 +314,7 @@ describe("editing a task", () => {
     await waitFor(() => expect(report.mock.results.map((r) => r.value)).toEqual([false]));
     type(date, "11/30/2026");
     await click(button("Buy a gift"));
-    expect(scope.getState($openTask)).toBe(gift.key);
+    expect(screen.getByRole("dialog", { name: "Buy a gift" })).toBeTruthy();
   });
 
   it("a task closed before its wrong date could be shown asks for nothing", async () => {
@@ -368,6 +363,7 @@ describe("subtasks", () => {
   const edit = async (name: string) => {
     const shown = await show();
     await click(button(name));
+    await click(button("Edit"));
     return shown;
   };
   const titles = () => openRows("My Tasks").map((r) => r.querySelector("[data-task-title]")?.textContent ?? r.querySelector("input")?.getAttribute("aria-label"));
@@ -437,6 +433,7 @@ describe("subtasks", () => {
     let answer!: (t: Task) => void;
     await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
     await click(button("Fix the tap"));
+    await click(button("Edit"));
     await click(button("Make a subtask of “Call the bank”"));
     expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", true);
     expect(button("Fix the tap")).toHaveProperty("disabled", true);
@@ -450,6 +447,7 @@ describe("subtasks", () => {
     let answer!: (t: Task) => void;
     const { scope } = await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
     await click(button("Fix the tap"));
+    await click(button("Edit"));
     await click(button("Make a subtask of “Call the bank”"));
     await act(() => void allSettled(taskOpened, { scope, params: tap.key }));
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
@@ -467,6 +465,7 @@ describe("subtasks", () => {
     await click(button("Take out of “Call the bank”"));
     expect(sent.moved).toEqual([["papers", { previous: "bank" }]]);
     await click(button("Call the bank"));
+    await click(button("Edit"));
     expect(screen.queryByRole("button", { name: /^Make a subtask of/ })).toBeNull();
     expect(button("Add a subtask")).toBeTruthy();
   });

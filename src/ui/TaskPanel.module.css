@@ -84,6 +84,15 @@
   cursor: pointer;
 }
 
+/* a long title wraps to a second line instead of being cut to a fragment */
+.row .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-align: start;
+}
+
 .title:disabled {
   opacity: 0.5;
   cursor: default;
@@ -322,4 +331,82 @@
   overflow-wrap: anywhere;
   white-space: normal;
   text-align: start;
+}
+
+/* task card and form over the app, spacing on the 4/8/12/16/24 scale */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.32);
+}
+.card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--panel-bg, var(--bg, #fff));
+  color: var(--text);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.28);
+}
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.cardTitle {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  line-height: 24px;
+}
+.cardMeta {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.cardNotes {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cardActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.formTitle {
+  flex: 1;
+  font-size: 20px;
+}
+.formLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.addButton {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--task-title-size);
+  text-align: start;
+  cursor: pointer;
+}
+.cardHead .remove {
+  opacity: 1;
+  flex: none;
+}
+
+/* concentric corners: card 16, fields inside it 8 */
+.card .field {
+  border-radius: 8px;
 }
