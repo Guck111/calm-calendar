@@ -49,6 +49,8 @@ export const fr: Dict = {
     noAccess: "Ce compte Google n’a pas donné l’autorisation pour cela",
     network: "Impossible de joindre Google. Vérifiez votre connexion internet",
     unavailable: "L’ordinateur n’a pas donné accès à votre connexion enregistrée. Réessayez un peu plus tard",
+    paused: "Google demande de patienter un peu, car il y a eu trop de requêtes",
+    savedShownLater: "La modification est enregistrée et s’affichera ici plus tard",
     notSaved: "L’ordinateur n’a pas permis d’enregistrer la modification de vos comptes. Réessayez un peu plus tard",
     signOutFailed: "Impossible de se déconnecter : l’ordinateur n’a pas permis de retirer le compte. Réessayez un peu plus tard. Si cela se reproduit, redémarrez l’ordinateur",
     google: (status: number) => `Google a renvoyé l’erreur ${status}`,

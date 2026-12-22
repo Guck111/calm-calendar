@@ -44,6 +44,8 @@ export const zh: Dict = {
     noAccess: "此 Google 账号尚未授予这项权限",
     network: "无法连接 Google，请检查网络连接",
     unavailable: "电脑未能读取已保存的登录信息，请稍后重试",
+    paused: "请求过多，Google 要求稍等片刻",
+    savedShownLater: "更改已保存，稍后会显示在这里",
     notSaved: "电脑未能保存账号的更改，请稍后重试",
     signOutFailed: "无法退出登录：电脑未能移除账号。请稍后重试，如果再次出现，请重启电脑",
     google: (status: number) => `Google 返回错误 ${status}`,

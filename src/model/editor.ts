@@ -13,6 +13,7 @@ import {
   laterOccurrence,
   loadSeries,
   moveEvent,
+  occurrenceStart,
   movedTo,
   onlyCopiesFailed,
   patchEvent,
@@ -43,10 +44,11 @@ import {
   toTimeKey,
 } from "../shared/lib/date";
 import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
+import { overLimit } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
-import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
+import { actionFailed, actionStarted, deleteKey, deletionSaved, eventShifted, reloadRequested, type Hidden, type HiddenCopy } from "./events";
 import { languageChanged } from "./locale";
 
 export const eventOpened = createEvent<CalendarEvent>();
@@ -97,7 +99,9 @@ export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: 
 export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, void, AppError>(
   ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
 );
-export const deleteFx = createEffect<Change, DeleteResult | undefined, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
+/** resent: one of the deletions left from before, sent one after another: the events are read again after the last one */
+type Deletion = Change & { resent?: true };
+export const deleteFx = createEffect<Deletion, DeleteResult | undefined, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
 /** Deletion chosen: the card closes, the event disappears from the screen, and goes to Google
  *  when the "Undo" bar disappears (model/undo.ts) */
 export const deleteRequested = createEvent<Change & { event: CalendarEvent }>();
@@ -627,14 +631,40 @@ sample({
   fn: notMarkedText,
   target: actionFailed,
 });
-// on delete error the event returns to the screen after reloading
+// on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again
+// by itself (model/undo.ts), so nothing failed yet
 export const deleteFailure = (e: AppError): string => {
   if (e.kind === "series_changed") return e.account ? t.errors.copySeriesChanged(e.account, e.message) : e.message;
   return e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
 };
+/** deletion of one event in one calendar: key for the log, retry and hidden-on-screen */
+export const deletionKey = (c: Change): string => deleteKey(c.draft.originalCalendarId ?? c.draft.calendarId, c.draft.id as string);
+
+/** what to hide on screen: a single event or series occurrences from this time on, with the copies deleted along */
+export const hiddenFor = ({ draft, scope }: Change): Hidden => {
+  const inCalendar = (calendarId: string, id: string, recurringEventId?: string): HiddenCopy =>
+    scope === "following" && recurringEventId
+      ? { calendarId, recurringEventId, from: occurrenceStart({ start: draftStart(draft), originalStart: draft.originalStart, timeZone: draft.timeZone }) }
+      : { calendarId, id };
+  return {
+    key: deletionKey({ draft, scope }),
+    ...inCalendar(draft.originalCalendarId ?? draft.calendarId, draft.id as string, draft.recurringEventId),
+    copies: deletedCopies(draft).map((copy) => inCalendar(copy.calendarId, copy.id, copy.recurringEventId)),
+  };
+};
+
 const toldBySplit = (e: AppError): boolean => e.splitHere === true;
-sample({ clock: deleteFx.failData.filter({ fn: (e) => !toldBySplit(e) }), fn: deleteFailure, target: actionFailed });
-sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
+sample({ clock: deleteFx.failData.filter({ fn: (e) => !toldBySplit(e) && !overLimit(e) }), fn: deleteFailure, target: actionFailed });
+// before the reload: it takes the events as they are now
+sample({ clock: deleteFx.done, fn: ({ params }) => hiddenFor(params), target: deletionSaved });
+sample({
+  clock: deleteFx.fail.filter({ fn: ({ error }) => onlyCopiesFailed(error) }),
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is a copy in no calendar, so it hides nothing
+  fn: ({ params }) => ({ ...hiddenFor(params), copies: [] }),
+  target: deletionSaved,
+});
+const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
+sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
 const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
 sample({ clock: mayHaveChanged, fn: () => undefined, target: reloadRequested });
 mayHaveChanged.watch(() => broadcast("events-changed", { from: "main" }));
@@ -662,7 +692,7 @@ deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_dele
 deleteFx.failData
   .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !toldBySplit(e) })
   .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
-deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+deleteFx.done.filter({ fn: sentAlone }).watch(() => broadcast("events-changed", { from: "main" }));
 const someCopyMayBeGone = ({ params }: { params: Change }): boolean => deletedCopies(params.draft).length > 0;
 deleteFx.fail.filter({ fn: someCopyMayBeGone }).watch(() => broadcast("events-changed", { from: "main" }));
 

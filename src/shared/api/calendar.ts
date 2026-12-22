@@ -2,9 +2,10 @@ import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
 import { isRemoved } from "./active-account";
 import { DEMO } from "./demo";
-import { firstFailure, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
+import { firstFailure, pauseOf, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOnline, recall, rememberResponse, savedAnswerShown } from "./cache";
+import { forgetSaved, keepWritten, recallLonger } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import { locale, t } from "../i18n";
@@ -40,7 +41,7 @@ export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date =>
 };
 
 /** Google also gives the calendar time zone with the event list */
-type Page<T> = { items?: T[]; nextPageToken?: string; timeZone?: string };
+export type Page<T> = { items?: T[]; nextPageToken?: string; timeZone?: string };
 
 type RawCalendar = {
   id: string;
@@ -97,6 +98,7 @@ export type RawEvent = {
   recurringEventId?: string;
   originalStartTime?: RawTime;
   recurrence?: string[];
+  attendeesOmitted?: boolean;
   reminders?: { useDefault?: boolean; overrides?: RawReminder[] };
   iCalUID?: string;
   transparency?: string;
@@ -164,13 +166,22 @@ export const readWithCache = async <T>(
     markOnline();
     return body;
   } catch (e) {
-    const offline = isAppError(e) && e.kind === "network";
-    const saved = offline || (isAppError(e) && e.kind === "unavailable") ? recall(key) : undefined;
-    if (!saved) throw e;
-    if (onSaved) onSaved(saved.at, offline);
-    else savedAnswerShown(account, saved.at, offline);
-    return saved.body as T;
+    return savedAnswer(e, account, path, query, onSaved);
   }
+};
+
+/** a failure after which the last saved answer is shown */
+export const savedAnswerHelps = (e: unknown): boolean => isAppError(e) && (e.kind === "network" || e.kind === "unavailable");
+
+const savedAnswer = <T>(
+  failure: unknown, account: string, path: string, query: Record<string, string>, onSaved?: (at: number, offline: boolean) => void,
+): T => {
+  const saved = savedAnswerHelps(failure) ? recall(`${account}|${cacheKey(path, query)}`) ?? recallLonger(`${account}|${path}`, query) : undefined;
+  if (!saved) throw failure;
+  const offline = (failure as AppError).kind === "network";
+  if (onSaved) onSaved(saved.at, offline);
+  else savedAnswerShown(account, saved.at, offline);
+  return saved.body as T;
 };
 
 /** reads one page of an answer */
@@ -180,15 +191,20 @@ export const readFresh: PageReader = (account, path, query) => googleRequest(acc
 
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
-  /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown */
-  const whole = async <T>(load: (read: PageReader) => Promise<T>): Promise<T> => {
+  /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown
+   *  @param failure why Google was not reached a moment ago: only the saved pages are looked at, without a request */
+  const whole = async <T>(load: (read: PageReader) => Promise<T>, failure?: AppError, onSaved?: () => void): Promise<T> => {
     const saved: [string, number, boolean][] = [];
-    const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at, offline) => saved.push([account, at, offline]));
+    const read: PageReader = async (account, path, query) => {
+      const note = (at: number, offline: boolean) => void saved.push([account, at, offline]);
+      return failure ? savedAnswer(failure, account, path, query, note) : readWithCache(account, path, query, note);
+    };
     const result = await load(read);
     for (const [account, at, offline] of saved) {
       oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
       savedAnswerShown(account, at, offline);
     }
+    if (saved.length) onSaved?.();
     return result;
   };
   return {
@@ -265,6 +281,8 @@ export type AllCalendars = {
   /** accounts whose calendars failed to load */
   failed: string[];
   temporarilyFailed?: string[];
+  /** those of temporarilyFailed only wait for the end of a pause: the first ends in this many ms */
+  retryIn?: number;
   /** accounts where Google no longer accepts the sign-in */
   lost: string[];
 };
@@ -282,7 +300,7 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
     ...pages.ageByAccount(),
-    ...(temporarilyFailed.length ? { temporarilyFailed } : {}),
+    ...(temporarilyFailed.length ? { temporarilyFailed, retryIn: pauseOf(temporarilyFailed.map((a) => toAppError(reason(accounts.indexOf(a))))) } : {}),
     failed: accounts.filter((_, i) => rejected(i)),
     lost: accounts.filter((_, i) => rejected(i) && isAppError(reason(i)) && (reason(i) as AppError).kind === "not_signed_in"),
   };
@@ -359,8 +377,23 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
 
 const eventsPath = (googleId: string) => `/calendar/v3/calendars/${enc(googleId)}/events`;
 
+/** An event as Google has it after a change; from: the calendar it was moved from */
+export type WrittenEvent = { calendarId: string; raw: RawEvent; from?: string };
+const writeListeners = new Set<(written: WrittenEvent) => void>();
+/** each event this window created or changed in Google */
+export const onEventWritten = (listener: (written: WrittenEvent) => void): (() => void) => {
+  writeListeners.add(listener);
+  return () => writeListeners.delete(listener);
+};
+
+/** the start of the keys of a calendar's saved answers */
+const savedOf = (calendar: string): string => {
+  const { account, googleId } = splitRef(calendar);
+  return `${account}|${eventsPath(googleId)}`;
+};
+
 /** Request to a calendar's events: account and Google id come from the app calendar id */
-const api = <T = unknown>(
+const api = async <T = unknown>(
   calendar: string,
   method: HttpMethod,
   suffix: string,
@@ -368,7 +401,22 @@ const api = <T = unknown>(
   body?: unknown,
 ): Promise<T> => {
   const { account, googleId } = splitRef(calendar);
-  return googleRequest<T>(account, method, `${eventsPath(googleId)}${suffix}`, query, body);
+  const saved = savedOf(calendar);
+  const id = decodeURIComponent(suffix.slice(1));
+  const forgetDeleted = () => method === "DELETE" && forgetSaved(saved, (e) => e.id === id || e.recurringEventId === id);
+  const answer = await googleRequest<T>(account, method, `${eventsPath(googleId)}${suffix}`, query, body).catch((e: unknown) => {
+    if (alreadyGone(toAppError(e))) forgetDeleted();
+    throw e;
+  });
+  forgetDeleted();
+  const raw = answer as RawEvent | null | undefined;
+  if ((method === "POST" || method === "PATCH") && raw?.id) {
+    const movedTo = query?.destination;
+    keepWritten(raw, movedTo ? savedOf(calendarRef(account, movedTo)) : saved, saved);
+    const written = movedTo ? { calendarId: calendarRef(account, movedTo), raw, from: calendar } : { calendarId: calendar, raw };
+    writeListeners.forEach((l) => l(written));
+  }
+  return answer;
 };
 
 /** path of a single event relative to the calendar's events */
@@ -385,7 +433,9 @@ export const listEvents = async (calendarId: string, range: DateRange, read?: Pa
     timeMax: range.end.toISOString(),
     maxResults: "2500",
   }, read);
-  return items.flatMap((e) => toCalendarEvent(calendarId, e, timeZone) ?? []);
+  // an event moved between two pages comes with both, the later one has its new time
+  const once = [...new Map(items.map((e) => [e.id, e])).values()];
+  return once.flatMap((e) => toCalendarEvent(calendarId, e, timeZone) ?? []);
 };
 
 const SEARCH_SPAN_DAYS = 730;
@@ -1566,6 +1616,7 @@ const deleteInSeries = async (
   const recurrence = trimBefore(master, split, zone, last);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
+  forgetSaved(savedOf(calendarId), (e) => e.recurringEventId === master.id && split <= (instant(e.originalStartTime, zone) as Date));
   cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
   return changedSinceChosen(draft, master);
 };

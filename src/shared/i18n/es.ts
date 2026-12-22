@@ -49,6 +49,8 @@ export const es: Dict = {
     noAccess: "Esta cuenta de Google no ha dado permiso para esto",
     network: "No hay conexión con Google. Revisa tu conexión a internet",
     unavailable: "El equipo no permitió leer tu inicio de sesión guardado. Inténtalo de nuevo en un momento",
+    paused: "Google pide esperar un poco porque hubo demasiadas solicitudes",
+    savedShownLater: "El cambio está guardado y aparecerá aquí más tarde",
     notSaved: "El equipo no permitió guardar el cambio en tus cuentas. Inténtalo de nuevo en un momento",
     signOutFailed: "No se pudo cerrar la sesión: el equipo no permitió quitar la cuenta. Inténtalo de nuevo en un momento. Si vuelve a pasar, reinicia el equipo",
     google: (status: number) => `Google devolvió el error ${status}`,

@@ -8,9 +8,9 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
-import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
-import { isTransient, triedAgainLater } from "../shared/api/bridge";
+import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, fromEvent, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
+import { deletedCopies, laterOccurrence, moveEvent, sendsNothing, splitRef } from "../shared/api/calendar";
+import { isTransient, overLimit, triedAgainLater } from "../shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
@@ -54,19 +54,8 @@ const $pending = createStore<Pending | null>(null);
 /** "Undo" bar: id changes with each new timer */
 export const $undo = $pending.map((p) => (p ? { id: p.token, kind: p.kind, title: p.title } : null));
 
-/** deletion of one event in one calendar: key for the log, retry and hidden-on-screen */
-const keyOf = (c: Change) => deleteKey(c.draft.originalCalendarId ?? c.draft.calendarId, c.draft.id ?? "");
-
 const eventAccount = (p: Pending): string =>
   p.kind === "moved" ? p.event.account : splitRef(p.hidden.calendarId).account;
-
-/** what to hide on screen: a single event or series occurrences from this time on */
-const hiddenFor = ({ draft, scope, event }: Change & { event: CalendarEvent }): Hidden => {
-  const base = { key: deleteKey(event.calendarId, draft.id ?? event.id), calendarId: event.calendarId };
-  return scope === "following" && event.recurringEventId
-    ? { ...base, recurringEventId: event.recurringEventId, from: occurrenceStart(event) }
-    : { ...base, id: event.id };
-};
 
 // new action: the previous deletion can no longer be undone — send it to Google now
 const committed = createEvent<Pending | null>();
@@ -119,7 +108,7 @@ $pending.on(started, (_, { next }) => next);
 $token.on(started, (n) => n + 1);
 sample({
   clock: deleteStarted,
-  fn: ({ next }) => (next as Deleted).hidden,
+  fn: ({ next }) => [(next as Deleted).hidden],
   target: eventsHidden,
 });
 sample({ clock: started, fn: ({ next }) => ({ ms: UNDO_MS, token: next.token }), target: undoTimerFx });
@@ -186,14 +175,16 @@ sample({
 });
 
 // after undoing a move the list is reloaded: the screen shows what is in Google; the widget and tray agenda too
+// before the reload: it takes the events as they are now
 sample({ clock: restoreMoveFx.finally, target: reloadRequested });
 restoreMoveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 restoreMoveFx.failData.watch((e) => e.kind === "other" && logError("undo move failed", e));
 sample({ clock: restoreMoveFx, fn: () => undefined, target: actionStarted });
 sample({ clock: restoreMoveFx.failData, fn: (e) => t.errors.moveFailed(e.message), target: actionFailed });
 
-// the deletion reached Google or didn't: stop hiding the hidden ones, the list will be reloaded
-sample({ clock: deleteFx.finally, fn: ({ params }) => keyOf(params), target: hidingEnded });
+// the deletion didn't reach Google: stop hiding the event, the list will be reloaded. One refused for too many requests
+// stays hidden: it goes again by itself once Google answers
+sample({ clock: deleteFx.fail.filter({ fn: ({ error }) => !overLimit(error) }), fn: ({ params }) => [keyOf(params)], target: hidingEnded });
 
 // --- deletion is not lost ---
 
@@ -306,7 +297,6 @@ const barRetired = sample({
   filter: (p, retired) => p?.kind === "deleted" && retired.some((c) => keyOf(c) === keyOf(p.change)),
 });
 $pending.reset(barRetired);
-sample({ clock: barRetired, fn: (p) => keyOf((p as Deleted).change), target: hidingEnded });
 
 /** Google gave a final answer or the person chose to keep the event. */
 const settled = merge([
@@ -315,6 +305,8 @@ const settled = merge([
   deletionConfirmed.map(({ key, covered }) => [key, ...covered.map(keyOf)]),
   deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
 ]);
+
+sample({ clock: settled, target: hidingEnded });
 
 const withoutKeys = (list: Change[], keys: string[]) =>
   list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
@@ -357,16 +349,16 @@ const holdEnded = merge([
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
   undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
 ]);
-// One that did not reach Google goes once Google gives the calendars of its accounts again. A reload of the events alone
-// does not send it: every deletion that fails asks for one
+// One that did not reach Google, or that Google refused for too many requests, goes once Google gives the calendars of
+// its accounts again. A reload of the events alone does not send it: every deletion that fails asks for one
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the key of no deletion
-const $didNotReachGoogle = createStore<string[]>([]).on(deleteFx.fail, (keys, { params, error }) => {
+const $sentOnceAnswered = createStore<string[]>([]).on(deleteFx.fail, (keys, { params, error }) => {
   const others = keys.filter((key) => key !== keyOf(params));
-  return isTransient(error) && error.kind !== "google" ? [...others, keyOf(params)] : others;
+  return overLimit(error) || (isTransient(error) && error.kind !== "google") ? [...others, keyOf(params)] : others;
 });
 const leftoverDue = sample({
   clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => undefined), accountsAnswered],
-  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $didNotReachGoogle },
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $sentOnceAnswered },
   fn: ({ left, journal, accounts, active, failed }, answered) =>
     left
       .filter((c) => !answered || failed.includes(keyOf(c)))
@@ -375,21 +367,48 @@ const leftoverDue = sample({
       .filter((c) => accountsOf(c).every((a) => (answered ?? active).includes(a))),
 }).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
+// They go one after another, so many of them do not use up Google's limit at once; the events are read again after the last.
+// Once Google refuses one for too many requests, the rest of its account waits with it
+const refusedByLimit = sample({
+  clock: deleteFx.fail.filter({ fn: ({ error }) => overLimit(error) }),
+  source: $resending,
+  fn: (list, { params }) => list.filter((c) => accountsOf(c).some((a) => accountsOf(params).includes(a))),
+});
 $resending
   .on(leftoverDue, (list, due) => [...list, ...due])
-  .on(deleteFx.finally, (list, { params }) => list.filter((c) => keyOf(c) !== keyOf(params)));
-const replayFx = createEffect<Change[], void>(async (due) => {
-  await Promise.allSettled(due.map((c) => deleteFx(c)));
+  .on(settled, withoutKeys)
+  .on(refusedByLimit, (list, waiting) => withoutKeys(list, waiting.map(keyOf)))
+  .on(deleteFx.finally, (list, { params }) => withoutKeys(list, [keyOf(params)]));
+$leftoverDeletes.on(refusedByLimit, (left, waiting) => [...left, ...waiting]);
+$sentOnceAnswered.on(refusedByLimit, (keys, waiting) => [...keys, ...waiting.map(keyOf)]);
+sample({ clock: leftoverDue, fn: (due) => due.map(hiddenFor), target: eventsHidden });
+
+const $resend = createStore<Change | null>(null).on(deleteFx.finally, (sent, { params }) => (params.resent ? null : sent));
+const nextResend = sample({
+  clock: [$resending, $resend],
+  source: { list: $resending, sent: $resend },
+  filter: ({ list, sent }) => !sent && list.length > 0,
+  fn: ({ list }) => list[0],
 });
-sample({ clock: leftoverDue, target: replayFx });
-// didn't go through (offline, sign-in expired): waits as above. A final answer has already taken the deletion out of
-// the log
+$resend.on(nextResend, (_, c) => c);
+sample({ clock: nextResend, fn: (c) => ({ ...c, resent: true as const }), target: deleteFx });
+const allResent = sample({
+  clock: deleteFx.finally,
+  source: $resending,
+  filter: (list, { params }) => Boolean(params.resent) && !list.length,
+  fn: () => undefined,
+});
+sample({ clock: allResent, target: reloadRequested });
+allResent.watch(() => broadcast("events-changed", { from: "main" }));
+
+// didn't go through (offline, sign-in expired, too many requests): waits as above. A final answer has already taken the
+// deletion out of the log
 sample({
   clock: deleteFx.fail,
   source: { left: $leftoverDeletes, journal: $deleteJournal },
   filter: ({ left, journal }, { params }) =>
     journal.some((c) => keyOf(c) === keyOf(params)) && !left.some((c) => keyOf(c) === keyOf(params)),
-  fn: ({ left }, { params }) => [...left, params],
+  fn: ({ left }, { params: { draft, scope } }) => [...left, { draft, scope }],
   target: $leftoverDeletes,
 });
 

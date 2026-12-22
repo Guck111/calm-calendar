@@ -238,6 +238,7 @@ type AppErrorKind =
   | "google"
   | "network"
   | "unavailable"
+  | "paused"
   | "not_saved"
   | "series_changed"
   | "other";
@@ -245,8 +246,9 @@ type AppErrorKind =
 /** status: Google response code for errors of kind "google"; account: the other account whose copy of a meeting failed;
  *  draft: what the failed save has already done or may have done, the next save of the draft starts from it;
  *  retry: another part of the same load failed only for a while, so trying again may load it;
+ *  retryIn: Google refused the account for too many requests, its calendars are read again in this many ms;
  *  splitHere: a deletion found its days gone because this app split the series before it, and said so then */
 export type AppError = {
   kind: AppErrorKind; message: string; status?: number; reason?: string; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
-  splitHere?: true;
+  splitHere?: true; retryIn?: number;
 };

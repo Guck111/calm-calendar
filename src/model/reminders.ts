@@ -13,7 +13,7 @@ import { titleOf } from "../shared/lib/title";
 import { DEMO } from "../shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { reloadRequested } from "./events";
+import { $hidden, changeSaved, changesDuring, reloadRequested, withoutHidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -199,13 +199,13 @@ const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>)
 
 const loaded = sample({
   clock: loadReminderEventsFx.done,
-  source: { latest: $requestId, known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts, listed: $calendarById },
+  source: { latest: $requestId, known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts, listed: $calendarById, changes: changesDuring(loadReminderEventsFx, $reminderEvents) },
   filter: ({ latest }, { params }) => params.id === latest,
   // calendars no longer shown are dropped; failed ones keep what was known
-  fn: ({ known, reminded, silent, listed }, { params, result }) =>
+  fn: ({ known, reminded, silent, listed, changes }, { params, result }) =>
     eventsOf(
       [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id))],
-      { ...known, ...result.byCalendar },
+      changes.reduce((events, change) => change(events), { ...known, ...result.byCalendar }),
     ),
 });
 
@@ -217,21 +217,25 @@ const signedOut = sample({
 });
 
 const changed = merge([loaded, signedOut]);
-$reminderEvents.on(changed, (_, r) => r.known);
+$reminderEvents
+  .on(changed, (_, r) => r.known)
+  .on(changeSaved, (known, change) => change(known));
 $remindedCalendars.on(changed, (_, r) => r.calendars);
 
+// an event whose deletion still waits for Google is not on screen: no reminder of it either
 sample({
   clock: changed,
-  fn: ({ calendars, known }) => ({ calendars, events: Object.values(known).flat() }),
+  source: $hidden,
+  fn: (hidden, { calendars, known }) => ({ calendars, events: withoutHidden(Object.values(known).flat(), hidden) }),
   target: sendRemindersFx,
 });
 
-// Rust keeps the texts ready to show
+// Rust keeps the texts ready to show; "Undo" of a deletion brings the reminder back
 sample({
-  clock: localeChanged,
-  source: { calendars: $remindedCalendars, known: $reminderEvents },
+  clock: [localeChanged, $hidden.updates],
+  source: { calendars: $remindedCalendars, known: $reminderEvents, hidden: $hidden },
   filter: ({ known }) => Object.keys(known).length > 0,
-  fn: ({ calendars, known }) => ({ calendars, events: Object.values(known).flat() }),
+  fn: ({ calendars, known, hidden }) => ({ calendars, events: withoutHidden(Object.values(known).flat(), hidden) }),
   target: sendRemindersFx,
 });
 

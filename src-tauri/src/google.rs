@@ -3,9 +3,10 @@
 
 use crate::error::{Error, Result};
 use crate::oauth::{Auth, Feature};
+use crate::traffic::{Purpose, Traffic};
 use reqwest::Method;
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use url::Url;
 
 const API_BASE: &str = "https://www.googleapis.com";
@@ -31,6 +32,24 @@ fn feature_for(path: &str) -> Option<Feature> {
     } else {
         None
     }
+}
+
+/// The lists of calendars, events and tasks fill the windows. A list of events by iCalUID is a step of changing a series
+fn purpose(method: &Method, url: &Url) -> Purpose {
+    let path = url.path();
+    let events = path.ends_with("/events") && !url.query_pairs().any(|(name, _)| name == "iCalUID");
+    let list = events || path.ends_with("/users/me/calendarList") || path.starts_with(TASKS_PREFIX);
+    if method == Method::GET && list { Purpose::Screen } else { Purpose::Action }
+}
+
+/// Whether the failure is Google's or the network's: a request the app held back did not fail
+pub fn counts(error: &Error) -> bool {
+    !matches!(error, Error::Paused { .. })
+}
+
+/// The failure for the window. A calendar read Google refused for too many requests waits like the ones held back after it
+pub fn for_window(traffic: &Traffic, account: &str, method: &str, path: &str, error: Error) -> Error {
+    if method.eq_ignore_ascii_case("GET") && path.starts_with(CALENDAR_PREFIX) { traffic.with_pause(account, error) } else { error }
 }
 
 fn parse_method(method: &str) -> Result<Method> {
@@ -158,9 +177,12 @@ pub async fn request(
         return Err(Error::NoAccess);
     }
 
+    let traffic = app.state::<Traffic>();
+    let purpose = purpose(&method, &url);
+    let limited = path.starts_with(CALENDAR_PREFIX).then_some(account);
     let send = |token: String| {
         let request = prepared(auth.http(), &method, &url, &token, body.as_ref());
-        async { read(request.send().await?).await }
+        traffic.send(purpose, limited, async { read(request.send().await?).await })
     };
     authorized(auth, account, || auth.access_token(app, account), send).await
 }
@@ -225,6 +247,45 @@ mod tests {
         assert_eq!(answered("204 No Content", "").await.unwrap(), Value::Null);
         assert!(matches!(answered("410 Gone", "{}").await, Err(Error::Google { status: 410, .. })));
         assert!(matches!(answered("200 OK", "x").await, Err(Error::Other { .. })));
+    }
+
+    #[test]
+    fn only_the_lists_the_windows_show_wait_out_a_pause() {
+        let of = |method, path: &str, query: &[(&str, &str)]| {
+            let query: Vec<_> = query.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+            purpose(&method, &build_url(path, &query).unwrap())
+        };
+        for path in ["/calendar/v3/users/me/calendarList", "/calendar/v3/calendars/me%40gmail.com/events", "/tasks/v1/lists/MTIz/tasks"] {
+            assert_eq!(of(Method::GET, path, &[("maxResults", "2500")]), Purpose::Screen, "{path}");
+        }
+        for (method, path) in [
+            (Method::POST, "/calendar/v3/calendars/primary/events"),
+            (Method::GET, "/calendar/v3/calendars/primary/events/abc"),
+            (Method::GET, "/calendar/v3/calendars/primary/events/abc/instances"),
+            (Method::DELETE, "/calendar/v3/calendars/primary/events/abc"),
+            (Method::POST, "/calendar/v3/freeBusy"),
+            (Method::PATCH, "/tasks/v1/lists/MTIz/tasks/abc"),
+        ] {
+            assert_eq!(of(method, path, &[]), Purpose::Action, "{path}");
+        }
+        assert_eq!(of(Method::GET, "/calendar/v3/calendars/primary/events", &[("iCalUID", "abc@google.com")]), Purpose::Action);
+    }
+
+    #[test]
+    fn a_request_the_app_held_back_is_no_failure() {
+        assert!(!counts(&Error::Paused { left: std::time::Duration::from_secs(1) }));
+        assert!(counts(&Error::Google { status: 403, message: String::new(), reason: Some("rateLimitExceeded".into()) }));
+    }
+
+    #[tokio::test]
+    async fn a_refused_calendar_read_tells_the_window_how_long_to_wait_and_a_change_or_a_task_list_its_own_reason() {
+        let traffic = Traffic::default();
+        let refused = || Error::Google { status: 429, message: String::new(), reason: None };
+        assert!(traffic.send(Purpose::Screen, Some("me@gmail.com"), std::future::ready(Err::<(), _>(refused()))).await.is_err());
+        let kind = |method, path| for_window(&traffic, "me@gmail.com", method, path, refused()).kind();
+        assert_eq!(kind("get", "/calendar/v3/calendars/primary/events"), "paused");
+        assert_eq!(kind("PATCH", "/calendar/v3/calendars/primary/events/e"), "google");
+        assert_eq!(kind("GET", "/tasks/v1/users/@me/lists"), "google");
     }
 
     #[test]
