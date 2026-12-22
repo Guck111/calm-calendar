@@ -7,10 +7,12 @@ import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, CalendarEvent, Feature } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
+import { ME, event } from "../ui/app-scope.test-utils";
 import { broadcast } from "../shared/api/bus";
 import { connectionChanged, offlineText, savedDataText } from "../model/connection";
-import { $now, $today, completeTaskFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
+import { $now, $today, askScheduleFx, completeTaskFx, fetchStatusFx, widgetStarted } from "../widget/model";
+import { schedule } from "../widget/schedule.test-utils";
+import type { SharedSchedule } from "../shared/api/schedule";
 import { AgendaWindow } from "./AgendaWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -59,16 +61,19 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "", calendars = async () => CALENDARS, events = async (): Promise<object> => ({ events: upcoming }) } = {}) => {
+const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "", sent = (): Partial<SharedSchedule> => ({}) } = {}) => {
   const loads = vi.fn();
-  const monthReads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
     handlers: [
       [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
-      [fetchCalendarsFx, calendars],
-      [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : events())],
-      [fetchMonthFx, async ({ month }: { month: Date }) => (monthReads(), { month, events: [] })],
+      [
+        askScheduleFx,
+        async (asked: { accounts: string[] }) => {
+          loads(asked);
+          return pending || !asked.accounts.length ? null : schedule({ accounts: asked.accounts, events: upcoming, ...sent() });
+        },
+      ],
       [
         completeTaskFx,
         async (t: Task) => {
@@ -86,7 +91,7 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
   );
   await flush();
   if (tasks.length) await send(tasks);
-  return { scope, loads, monthReads };
+  return { scope, loads };
 };
 
 /** the main window sends its tasks */
@@ -140,11 +145,8 @@ describe("tray agenda", () => {
 
   it.each([[[] as Feature[]], [["tasks"] as Feature[]]])("calendars that did not load are not an empty day: the window says so and tries again at a click (features: %s)", async (features) => {
     let locked = true;
-    const calendars = async () => {
-      if (locked) throw { kind: "unavailable", message: "locked" };
-      return CALENDARS;
-    };
-    await show({ status: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features }] }, calendars });
+    const sent = () => (locked ? { calendars: null, events: null, failed: true } : {});
+    await show({ status: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features }] }, sent });
     const retry = () => screen.queryByRole("button", { name: "Couldn't load events. Retry" });
     expect(retry()).toBeTruthy();
     expect(headings()).toHaveLength(2);
@@ -159,7 +161,7 @@ describe("tray agenda", () => {
 
   it("says how old the events are while saved ones are shown", async () => {
     const saved = at(11, 9).getTime();
-    await show({ events: async () => ({ events: [event({})], cachedAt: { "me@x": saved } }) });
+    await show({ upcoming: [event({})], sent: () => ({ eventsSavedAt: saved }) });
     expect(screen.getByText(savedDataText(saved, new Date()))).toBeTruthy();
   });
 
@@ -175,14 +177,14 @@ describe("tray agenda", () => {
 
   it("says that the calendar of another account did not load also beside events on both days", async () => {
     const both = [event({ start: at(11, 20), end: at(11, 21) }), event({ key: "k2", id: "e2", start: at(12, 9), end: at(12, 10) })];
-    await show({ events: async () => ({ events: both, failed: ["Work"], temporarilyFailed: ["Work"] }) });
+    await show({ upcoming: both, sent: () => ({ failed: true }) });
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Couldn't load events. Retry" })).toBeTruthy();
   });
 
   it("a day without events is not called empty while the calendar of another account did not load", async () => {
     let locked = true;
-    const { scope } = await show({ events: async () => ({ events: [event({ start: at(12, 9), end: at(12, 10) })], ...(locked ? { failed: ["Work"], temporarilyFailed: ["Work"] } : {}) }) });
+    const { scope } = await show({ upcoming: [event({ start: at(12, 9), end: at(12, 10) })], sent: () => ({ failed: locked }) });
     expect(screen.queryByText("Nothing planned")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     locked = false;
@@ -264,32 +266,40 @@ describe("tray agenda", () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
-  it("each show refreshes it and moves the clock; a change in another window refreshes it", async () => {
-    const { loads } = await show();
-    const n = loads.mock.calls.length;
-    vi.setSystemTime(at(11, 13));
-    await act(async () => mocks.listeners.get("agenda-shown")?.());
-    await flush();
-    expect(loads.mock.calls.length).toBe(n + 1);
-    await act(async () => mocks.listeners.get("events-changed")?.());
-    await flush();
-    expect(loads.mock.calls.length).toBe(n + 2);
-  });
-
-  it("reads the coming days, not the month grid it does not show", async () => {
-    const { loads, monthReads } = await show();
-    await act(async () => mocks.listeners.get("agenda-shown")?.());
-    await flush();
-    expect(loads).toHaveBeenCalled();
-    expect(monthReads).not.toHaveBeenCalled();
-  });
-
-  it("a calendar hidden in the calendar window does not make it read: it reads on every show", async () => {
-    const { loads } = await show({ status: withTasks });
+  it("shows what the main window sends, and asks for nothing more on a show", async () => {
+    const { loads } = await show({ pending: true });
+    await act(async () => mocks.listeners.get("events-shared")?.(JSON.parse(JSON.stringify(schedule({ events: [event({ title: "Standup", start: at(11, 13), end: at(11, 14) })] })))));
+    expect(screen.getByRole("listitem").textContent).toBe(`${formatTime(at(11, 13))}–${formatTime(at(11, 14))}Standup`);
     const before = loads.mock.calls.length;
-    await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" })));
+    await act(async () => mocks.listeners.get("agenda-shown")?.());
     await flush();
     expect(loads.mock.calls.length).toBe(before);
+    expect(broadcast).not.toHaveBeenCalledWith("refresh-asked");
+  });
+
+  it("asks for what the main window has as soon as it listens, before the accounts are read", async () => {
+    const asked = vi.fn();
+    const scope = fork({ handlers: [[fetchStatusFx, () => new Promise(() => {})], [askScheduleFx, asked]] as never });
+    render(<Provider value={scope}><AgendaWindow /></Provider>);
+    await flush();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("a show reads the accounts again after a read that failed", async () => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    locked = false;
+    await act(async () => mocks.listeners.get("agenda-shown")?.());
+    await flush();
+    expect(headings()).toHaveLength(2);
+  });
+
+  it("asks for no month: it shows no grid", async () => {
+    const { loads } = await show();
+    expect(loads.mock.calls.every(([asked]) => !("month" in asked))).toBe(true);
   });
 
   it("the clock moves every half minute, so a meeting turns current", async () => {

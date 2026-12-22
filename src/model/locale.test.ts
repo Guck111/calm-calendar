@@ -78,10 +78,11 @@ afterEach(() => {
 
 it("excludes saved subscriptions from preview loads and restores them with the account", async () => {
   const values: [unknown, unknown][] = [[$feeds, [{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]], [$holidayRegion, "PL"]];
-  const demo = scopeWith([...values, [$status, { clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: [] }] }]],
-    [[fetchCalendarsFx, () => ({ calendars: [{ ...calendar, id: "demo\u0000sample", account: "demo" }], failed: [], lost: [] })]]);
+  const demo = scopeWith(values,
+    [[fetchStatusFx, () => ({ clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
+    [fetchCalendarsFx, () => ({ calendars: [{ ...calendar, id: "demo\u0000sample", account: "demo" }], failed: [], lost: [] })]]);
   const loads = calls(demo, fetchEventsFx);
-  await allSettled(fetchCalendarsFx, { scope: demo, params: { accounts: ["demo"], id: 1 } });
+  await allSettled(fetchStatusFx, { scope: demo });
   expect(demo.getState($calendars).map((c) => c.account)).toEqual(["demo"]);
   expect(loads).toHaveBeenCalled();
   for (const [{ calendars }] of loads.mock.calls) expect(calendars.map((c: Calendar) => c.account)).toEqual(["demo"]);

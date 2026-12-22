@@ -179,7 +179,7 @@ describe("stored view and display settings", () => {
     }
   });
 
-  it("display settings are saved and the other windows told", async () => {
+  it("display settings are saved", async () => {
     const m = await freshDisplay();
     const scope = fork();
     await allSettled(m.weekNumbersToggled, { scope, params: true });
@@ -193,7 +193,6 @@ describe("stored view and display settings", () => {
     await allSettled(m.holidayRegionChanged, { scope, params: "nowhere" });
     await allSettled(m.holidayRegionChanged, { scope, params: "PL" });
     expect(stored.get("calm.holidays")).toBe(JSON.stringify("PL"));
-    expect(vi.mocked(broadcast).mock.calls).toEqual(Array(5).fill(["events-changed", { from: "main" }]));
   });
 
   it("settings changed in another window are read again", async () => {

@@ -287,3 +287,22 @@ describe("offline notice", () => {
     expect(seen).toEqual([1500]);
   });
 });
+
+describe("a change made while a read is on its way", () => {
+  it.each([["with a storage", true], ["without one", false]])("goes into the answer it brings, which may be from before it (%s)", async (_, storage) => {
+    vi.stubGlobal("localStorage", storage ? storageWith() : undefined);
+    const cache = await freshCache();
+    let answer = (_: string) => {};
+    const read = cache.rememberResponse("page", () => new Promise<string>((done) => (answer = done)));
+    cache.amendSaved((_, body) => `${body}, changed`);
+    answer("before");
+    expect(await read).toBe("before");
+    expect(cache.recall("page")?.body).toBe("before, changed");
+  });
+
+  it("does not fail when the storage takes nothing more", async () => {
+    vi.stubGlobal("localStorage", storageWith({ setItem: () => { throw new Error("full"); } }));
+    const cache = await freshCache();
+    expect(() => cache.amendSaved((_, body) => body)).not.toThrow();
+  });
+});

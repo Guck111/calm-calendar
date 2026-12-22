@@ -1,6 +1,7 @@
 // Events without a network: what Google has taken since is in the answers saved before it
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromEvent } from "../../model/editor";
+import { eventWritten } from "../../model/events";
 import { addDays } from "../lib/date";
 import { cacheKey, clearCache, remember } from "./cache";
 import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
@@ -62,6 +63,14 @@ describe("without a network after a change", () => {
     await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 18, 15) });
     expect(await shown(MINE)).toEqual(["a 18/15", "b 11/9"]);
     expect(await shown(TEAM)).toEqual([]);
+  });
+
+  it("a change made in another window is kept too, as that window tells of it", async () => {
+    const { change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [TEAM]: [raw("b", 10, 9)] });
+    await change(async () => eventWritten({ calendarId: MINE, raw: raw("new", 12, 9) }), {});
+    await change(async () => eventWritten({ calendarId: TEAM, raw: raw("a", 11, 9), from: MINE }), {});
+    expect(await shown(MINE)).toEqual(["new 12/9"]);
+    expect(await shown(TEAM)).toEqual(["a 11/9", "b 10/9"]);
   });
 
   it("a new event is there, and one refused is not", async () => {

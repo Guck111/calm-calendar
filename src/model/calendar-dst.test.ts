@@ -9,7 +9,7 @@ import { freeSlots } from "../shared/lib/free";
 import { expandIcs, parseIcs } from "../shared/lib/ics";
 import { eventsForDay, layoutDay } from "../shared/lib/layout";
 import { parseQuick, quickToDraft } from "../shared/lib/quick";
-import { $month, $status, fetchCalendarsFx, fetchMonthFx, minuteTicked, monthShifted, monthShown } from "../widget/model";
+import { $month, $status, askScheduleFx, minuteTicked, monthShifted, monthShown } from "../widget/model";
 
 const WARSAW = "Europe/Warsaw";
 const NEW_YORK = "America/New_York";
@@ -123,14 +123,10 @@ describe("calendar DST regressions", () => {
     expect.soft(eventsForDay([event(addDays(day, -1), day)], day)).toEqual([]);
   });
 
-  it("7. keeps the selected month and avoids reloading until the date changes", async () => {
+  it("7. keeps the selected month until the date changes", async () => {
     const statuses = { clientSource: "build" as const, accounts: [{ email: "user@example.com", signedIn: true, features: [] }] };
-    const loadCalendars = vi.fn(async () => []);
-    const loadMonth = vi.fn(async ({ month }: { month: Date }) => ({ month, events: [] }));
-    const scope = fork({
-      values: [[$status, statuses]],
-      handlers: [[fetchCalendarsFx, loadCalendars], [fetchMonthFx, loadMonth]],
-    });
+    const ask = vi.fn(async (_: { accounts: string[]; month?: Date }) => null);
+    const scope = fork({ values: [[$status, statuses]], handlers: [[askScheduleFx, ask]] });
     await allSettled(monthShown, { scope });
     const today = startOfDay(new Date());
     const tick = (date: Date) => allSettled(minuteTicked, { scope, params: date });
@@ -140,29 +136,18 @@ describe("calendar DST regressions", () => {
     await tick(morning);
     await allSettled(monthShifted, { scope, params: 1 });
     const selected = scope.getState($month);
-    loadCalendars.mockClear();
-    loadMonth.mockClear();
+    ask.mockClear();
 
     const later = new Date(morning);
     later.setMinutes(1);
     await tick(later);
     expect.soft(scope.getState($month)).toEqual(selected);
-    expect.soft(loadCalendars).not.toHaveBeenCalled();
-    expect.soft(loadMonth).not.toHaveBeenCalled();
+    expect.soft(ask).not.toHaveBeenCalled();
 
-    loadCalendars.mockClear();
-    loadMonth.mockClear();
     const tomorrow = addDays(today, 1);
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(tomorrow);
-    try {
-      await tick(tomorrow);
-      expect.soft(scope.getState($month)).toEqual(startOfMonth(tomorrow));
-      expect.soft(loadCalendars).toHaveBeenCalledTimes(1);
-      expect.soft(loadMonth).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    await tick(tomorrow);
+    expect.soft(scope.getState($month)).toEqual(startOfMonth(tomorrow));
+    expect.soft(ask).toHaveBeenLastCalledWith({ accounts: ["user@example.com"], month: startOfMonth(tomorrow) });
   });
 
   it("8. chooses the next leap day and rejects an impossible explicit date", () => {

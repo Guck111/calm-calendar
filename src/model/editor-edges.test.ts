@@ -2,7 +2,6 @@
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
-import { broadcast } from "../shared/api/bus";
 import type { AppError, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
@@ -44,7 +43,7 @@ import {
   slotClicked,
   validate,
 } from "./editor";
-import { $actionError, actionFailed, fetchEventsFx, rereadRequested } from "./events";
+import { $actionError, actionFailed, calendarsTouched, fetchEventsFx, rereadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -53,7 +52,6 @@ vi.mock("../shared/api/calendar", async (original) => ({
   respondToEvent: vi.fn(async () => undefined),
   loadSeries: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
 }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
@@ -616,32 +614,24 @@ describe("what follows each action", () => {
     expect(scope.getState($actionError)).toBe(t.errors.copySeriesChanged("work@x", cut));
   });
 
-  it("a failed deletion of a meeting with copies in other accounts tells the other windows: some copies may be gone", async () => {
-    const meeting: EventDraft = { ...base, alsoIn: [{ calendarId: "work@x\u0000primary", id: "w1", own: true }] };
-    const failures: AppError[] = [
-      { kind: "network", message: "offline", account: "work@x" },
-      { kind: "google", message: "404", status: 404 },
-      { kind: "network", message: "offline" },
-      { kind: "network", message: "offline" },
-    ];
-    const scope = fork({ handlers: [[deleteFx, () => Promise.reject(failures.shift())]] });
-    await allSettled(deleteFx, { scope, params: { draft: meeting, scope: "this" } });
-    await allSettled(deleteFx, { scope, params: { draft: meeting, scope: "this" } });
-    expect(vi.mocked(broadcast).mock.calls).toEqual(Array(2).fill(["events-changed", { from: "main" }]));
-    await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    const othersCopy: EventDraft = { ...base, alsoIn: [{ calendarId: "work@x\u0000kate@x", id: "k1" }] };
-    await allSettled(deleteFx, { scope, params: { draft: othersCopy, scope: "this" } });
-    expect(vi.mocked(broadcast)).toHaveBeenCalledTimes(2);
+  it("a deletion reads the events again also when it failed, and the calendars of the copies: some may be gone", async () => {
+    const copy = { calendarId: "work@x\u0000primary", id: "w1", own: true as const };
+    const scope = fork({ handlers: [[deleteFx, () => Promise.reject({ kind: "network", message: "offline", account: "work@x" })]] });
+    const [reload, touched] = [watch(scope, rereadRequested), watch(scope, calendarsTouched)];
+    await allSettled(deleteFx, { scope, params: { draft: { ...base, alsoIn: [copy] }, scope: "this" } });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(touched).toHaveBeenCalledWith({ calendarIds: [copy.calendarId] });
   });
 
-  it("every successful change tells the other windows", async () => {
+  it("every successful change reads the events again", async () => {
     const scope = fork({ handlers: [[moveFx, async () => undefined], [patchFx, async () => undefined], [deleteFx, async () => undefined], [saveFx, async () => undefined], [rsvpFx, async () => undefined]] });
+    const reload = watch(scope, rereadRequested);
     await allSettled(moveFx, { scope, params: { event: ev(), start: new Date(), end: new Date() } });
     await allSettled(patchFx, { scope, params: { draft: { ...base, id: "e1" }, patch: { colorId: "1" } } });
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "declined" } });
-    expect(vi.mocked(broadcast).mock.calls).toEqual(Array(5).fill(["events-changed", { from: "main" }]));
+    expect(reload).toHaveBeenCalledTimes(5);
   });
 
   it("failures of the app itself are logged by action, an expired sign-in from any action ends the session", async () => {
@@ -719,14 +709,11 @@ describe("a save whose answer is lost", () => {
 
   it("the calendar shows what did reach Google; a plain refusal changes nothing", async () => {
     for (const [error, reloads] of [[lost, 1], [{ kind: "google", status: 403, message: "no" } as AppError, 0]] as const) {
-      vi.mocked(broadcast).mockClear();
       const scope = failing(error);
       const reload = watch(scope, rereadRequested);
       await allSettled(draftOpened, { scope, params: base });
       await allSettled(saveClicked, { scope });
       expect(reload).toHaveBeenCalledTimes(reloads);
-      expect(broadcast).toHaveBeenCalledTimes(reloads);
-      if (reloads) expect(broadcast).toHaveBeenCalledWith("events-changed", { from: "main" });
     }
   });
 
