@@ -246,8 +246,6 @@ jobs:
     env:
       CALM_GOOGLE_CLIENT_ID: ci.apps.googleusercontent.com
       CALM_GOOGLE_CLIENT_SECRET: ci-secret
-      # The slowest tests only wait (a refused connection takes Windows 2 seconds), so more of them than cores run at once
-      RUST_TEST_THREADS: 16
     strategy:
       fail-fast: false
       max-parallel: 3
