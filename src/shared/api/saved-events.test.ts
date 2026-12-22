@@ -229,6 +229,7 @@ describe("without a network after a change", () => {
     let answer = (_: unknown) => {};
     googleRequest.mockImplementation(() => new Promise((done) => (answer = done)));
     const reading = listEvents(MINE, weeks[0]);
+    await vi.waitFor(() => expect(googleRequest).toHaveBeenCalled());
     await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 11, 15) });
     answer({ items: [raw("a", 10, 9)] });
     expect((await reading).map((e) => e.start.getDate())).toEqual([10]);

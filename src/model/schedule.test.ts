@@ -10,7 +10,7 @@ import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
 import { calendarsTouched, copiesLagFx, eventWritten, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
 import { retryFx } from "./sync";
-import { $now, $today, minuteTicked } from "./view";
+import { $now, $today, dateSelected, minuteTicked } from "./view";
 import { scheduleAsked, windowsShown } from "./schedule";
 
 const google = vi.hoisted(() => vi.fn());
@@ -88,8 +88,11 @@ const opened = (retry: (ms: number) => unknown = () => new Promise(() => {})): S
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)]] as never,
     handlers: [[copiesLagFx, () => {}], [retryFx, retry]] as never,
   });
-const started = async (shown = SHOWN, retry?: (ms: number) => unknown): Promise<Scope> => {
+/** a week far from the coming days: on screen, its events are a request of their own */
+const FAR = new Date(2027, 5, 9);
+const started = async (shown = SHOWN, retry?: (ms: number) => unknown, screen = NOW): Promise<Scope> => {
   const scope = opened(retry);
+  scopeBind(dateSelected, { scope })(screen);
   void allSettled(windowsShown, { scope, params: shown });
   scopeBind(appStarted, { scope })();
   await settle();
@@ -421,7 +424,7 @@ describe("what could not be read for the small windows", () => {
   });
 
   it("checks the sign-in when Google no longer takes it, for one calendar or for all; not when Google is busy", async () => {
-    const scope = await started();
+    const scope = await started(SHOWN, undefined, FAR);
     const lost = vi.fn();
     createWatch({ unit: sessionLost, scope, fn: lost });
     for (const [what, error, times] of [["coming", BUSY, 0], ["team coming", BUSY, 0], ["coming", { kind: "not_signed_in", message: "" }, 1], ["team coming", { kind: "not_signed_in", message: "" }, 1]] as const) {
@@ -460,7 +463,7 @@ describe("a retry", () => {
   it("comes with growing delays when only the small windows wait for Google, and starts over once they have their events", async () => {
     const waits: number[] = [];
     refused.coming = BUSY;
-    const scope = await started(SHOWN, (ms) => void waits.push(ms));
+    const scope = await started(SHOWN, (ms) => void waits.push(ms), FAR);
     expect(waits).toEqual([5_000, 15_000, 60_000]);
     refused = {};
     await run(() => scopeBind(refreshRequested, { scope })());
@@ -471,7 +474,7 @@ describe("a retry", () => {
 
   it("goes on growing while the calendar on screen fails and the small windows have their events", async () => {
     const waits: number[] = [];
-    const scope = await started(SHOWN, (ms) => void waits.push(ms));
+    const scope = await started(SHOWN, (ms) => void waits.push(ms), FAR);
     refused = { other: BUSY };
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(waits).toEqual([5_000, 15_000, 60_000]);
@@ -483,7 +486,7 @@ describe("a retry", () => {
     await started(SHOWN, (ms) => {
       waits.push(ms);
       refused = {};
-    });
+    }, FAR);
     expect(waits).toEqual([90_000]);
   });
 
@@ -493,13 +496,13 @@ describe("a retry", () => {
     await started(SHOWN, (ms) => {
       waits.push(ms);
       refused = {};
-    });
+    }, FAR);
     expect(waits).toEqual([90_000]);
   });
 
   it("comes when only the small windows were given saved data", async () => {
     const waits: number[] = [];
-    const scope = await started(SHOWN, (ms) => void waits.push(ms));
+    const scope = await started(SHOWN, (ms) => void waits.push(ms), FAR);
     refused.coming = { kind: "network", message: "offline" };
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(waits).toEqual([5_000, 15_000, 60_000]);
@@ -507,7 +510,7 @@ describe("a retry", () => {
 
   it("starts over once the calendar on screen loads, while the small windows had their events all along", async () => {
     const waits: number[] = [];
-    const scope = await started(SHOWN, (ms) => void waits.push(ms));
+    const scope = await started(SHOWN, (ms) => void waits.push(ms), FAR);
     for (let i = 0; i < 2; i++) {
       refused = { other: BUSY };
       await run(() => scopeBind(refreshRequested, { scope })());
@@ -523,7 +526,7 @@ describe("a retry", () => {
     const scope = await started(SHOWN, (ms) => {
       waits.push(ms);
       delete refused.coming;
-    });
+    }, FAR);
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(waits).toEqual([5_000, 15_000, 60_000]);
   });
@@ -531,7 +534,7 @@ describe("a retry", () => {
   it("starts over for the small windows while the calendar on screen is refused for good", async () => {
     const waits: number[] = [];
     refused.other = { kind: "google", status: 403, message: "" };
-    const scope = await started(SHOWN, (ms) => void waits.push(ms));
+    const scope = await started(SHOWN, (ms) => void waits.push(ms), FAR);
     expect(waits).toEqual([]);
     for (let i = 0; i < 2; i++) {
       refused.coming = BUSY;
@@ -545,7 +548,7 @@ describe("a retry", () => {
   it("is not for events no window shows any more", async () => {
     const waits: number[] = [];
     refused.coming = BUSY;
-    const scope = await started(SHOWN, (ms) => void waits.push(ms));
+    const scope = await started(SHOWN, (ms) => void waits.push(ms), FAR);
     waits.length = 0;
     await run(() => scopeBind(windowsShown, { scope })(HIDDEN));
     // the calendar on screen loads: the count of the retries starts over

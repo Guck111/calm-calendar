@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearCache } from "./cache";
+import { calendarRef, listCalendars, listEvents, readFresh, type RawEvent } from "./calendar";
+
+const googleRequest = vi.hoisted(() => vi.fn());
+vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
+
+const [MINE, WORK, FULL] = [calendarRef("me@x", "mine"), calendarRef("work@x", "mine"), calendarRef("me@x", "full")];
+const day = (d: number, h = 0) => new Date(2026, 10, d, h);
+const days = (from: number, to: number) => ({ start: day(from), end: day(to) });
+const raw = (id: string, d: number, h = 9, hours = 1): RawEvent => ({ id, summary: id, start: { dateTime: day(d, h).toISOString() }, end: { dateTime: day(d, h + hours).toISOString() } });
+const events = [raw("before", 8), raw("monday", 9), raw("over midnight", 11, 23, 3), raw("thursday", 12), raw("late", 25)];
+
+/** Google: gives the events of the period asked for, like the real one */
+const google = (over: { pageSize?: number; items?: RawEvent[] } = {}) => {
+  const { pageSize = 2500, items = events } = over;
+  googleRequest.mockImplementation(async (_a: string, method: string, _p: string, q: Record<string, string>) => {
+    if (method !== "GET") throw new Error(method);
+    const found = items.filter((e) => (e.start!.dateTime as string) < q.timeMax && (e.end!.dateTime as string) > q.timeMin);
+    const from = Number(q.pageToken ?? 0);
+    return { timeZone: "UTC", items: found.slice(from, from + pageSize), ...(found.length > from + pageSize ? { nextPageToken: String(from + pageSize) } : {}) };
+  });
+};
+const asked = () => googleRequest.mock.calls.map(([account, , , q]) => [account, new Date(q.timeMin), new Date(q.timeMax)]);
+const ids = (list: { id: string }[]) => list.map((e) => e.id);
+
+beforeEach(() => {
+  clearCache();
+  googleRequest.mockReset();
+  google();
+});
+
+describe("reads of one calendar at the same moment", () => {
+  it("go as one request when their days overlap or touch, and each gets its own days", async () => {
+    const [week, soon, next] = await Promise.all([listEvents(MINE, days(9, 16)), listEvents(MINE, days(12, 14), readFresh), listEvents(MINE, days(16, 30))]);
+    expect(asked()).toEqual([["me@x", day(9), day(30)]]);
+    expect(ids(week)).toEqual(["monday", "over midnight", "thursday"]);
+    expect(ids(soon)).toEqual(["over midnight", "thursday"]);
+    expect(ids(next)).toEqual(["late"]);
+    expect(week[0].timeZone).toBe("UTC");
+  });
+
+  it("stay apart when there are days between them that nobody asked for, whatever the order", async () => {
+    await Promise.all([listEvents(MINE, days(20, 30)), listEvents(MINE, days(9, 11)), listEvents(MINE, days(10, 12))]);
+    expect(asked()).toEqual([["me@x", day(9), day(12)], ["me@x", day(20), day(30)]]);
+  });
+
+  it("of other calendars, or a little later, are requests of their own", async () => {
+    await Promise.all([listEvents(MINE, days(9, 16)), listEvents(WORK, days(9, 16))]);
+    await listEvents(MINE, days(9, 16));
+    expect(asked()).toEqual([["me@x", day(9), day(16)], ["work@x", day(9), day(16)], ["me@x", day(9), day(16)]]);
+  });
+
+  it("that did not fit on one page are made one by one, and so are the next ones of that calendar", async () => {
+    google({ pageSize: 2 });
+    const both = () => Promise.all([listEvents(FULL, days(9, 30)), listEvents(FULL, days(12, 14), readFresh)]);
+    for (const requests of [4, 3]) {
+      googleRequest.mockClear();
+      expect((await both()).map(ids)).toEqual([["monday", "over midnight", "thursday", "late"], ["over midnight", "thursday"]]);
+      expect(googleRequest).toHaveBeenCalledTimes(requests);
+    }
+  });
+
+  it("each get the all-day events of their own days, by the day here", async () => {
+    const allDay = (d: number): RawEvent => ({ id: `day ${d}`, summary: "", start: { date: `2026-11-${d}` }, end: { date: `2026-11-${d + 1}` } });
+    googleRequest.mockResolvedValue({ items: [11, 12, 13, 14, 15].map(allDay) });
+    const [all, some] = await Promise.all([listEvents(MINE, days(11, 16)), listEvents(MINE, days(12, 15))]);
+    expect(ids(all)).toEqual(["day 11", "day 12", "day 13", "day 14", "day 15"]);
+    expect(ids(some)).toEqual(["day 12", "day 13", "day 14"]);
+  });
+
+  it("get nothing from an answer without events", async () => {
+    googleRequest.mockResolvedValue({});
+    expect(await Promise.all([listEvents(MINE, days(9, 16)), listEvents(MINE, days(12, 14))])).toEqual([[], []]);
+  });
+
+  it("without a period, as of the calendar list, are as they were", async () => {
+    googleRequest.mockResolvedValue({ items: [{ id: "mine", summary: "Mine", accessRole: "owner" }] });
+    const lists = await Promise.all([listCalendars("me@x"), listCalendars("me@x")]);
+    expect(lists.map((l) => l.map((c) => c.name))).toEqual([["Mine"], ["Mine"]]);
+  });
+
+  it("a single one with several pages asks for the first page once", async () => {
+    google({ pageSize: 2 });
+    expect(ids(await listEvents(MINE, days(9, 30)))).toEqual(["monday", "over midnight", "thursday", "late"]);
+    expect(googleRequest).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a joined read that failed", () => {
+  const offline = { kind: "network", message: "offline" };
+
+  it("is one request for all; each shows its own saved days, the one that wants no saved ones gets the failure", async () => {
+    await listEvents(MINE, days(9, 16));
+    await listEvents(MINE, days(14, 30));
+    googleRequest.mockClear();
+    googleRequest.mockRejectedValue(offline);
+    const [week, month, soon] = await Promise.allSettled([listEvents(MINE, days(9, 16)), listEvents(MINE, days(14, 30)), listEvents(MINE, days(12, 14), readFresh)]);
+    expect(googleRequest).toHaveBeenCalledTimes(1);
+    expect(week).toMatchObject({ value: [{ id: "monday" }, { id: "over midnight" }, { id: "thursday" }] });
+    expect(month).toMatchObject({ value: [{ id: "late" }] });
+    expect(soon).toEqual({ status: "rejected", reason: offline });
+  });
+
+  it("each finds without a network what a joined one brought, by the days it asked for itself", async () => {
+    await Promise.all([listEvents(MINE, days(9, 16)), listEvents(MINE, days(12, 30))]);
+    googleRequest.mockRejectedValue(offline);
+    expect(ids(await listEvents(MINE, days(9, 16)))).toEqual(["monday", "over midnight", "thursday"]);
+    expect(ids(await listEvents(MINE, days(12, 30)))).toEqual(["over midnight", "thursday", "late"]);
+    expect(ids(await listEvents(MINE, days(24, 26)))).toEqual(["late"]);
+  });
+
+  it("days read only for the reminders are not saved", async () => {
+    await Promise.all([listEvents(MINE, days(9, 11)), listEvents(MINE, days(10, 14), readFresh)]);
+    googleRequest.mockRejectedValue(offline);
+    await expect(listEvents(MINE, days(10, 14))).rejects.toEqual(offline);
+  });
+});
