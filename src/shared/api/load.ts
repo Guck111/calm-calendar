@@ -82,7 +82,7 @@ export const oneCopyPerMeeting = (events: CalendarEvent[], calendars: Calendar[]
 
 export const covers = (loaded: DateRange, range: DateRange): boolean => loaded.start <= range.start && loaded.end >= range.end;
 
-export const isIn = ({ start, end }: DateRange) => (e: CalendarEvent): boolean => e.start < end && (e.end > start || e.start >= start);
+export const isIn = ({ start, end }: DateRange) => (e: Pick<CalendarEvent, "start" | "end">): boolean => e.start < end && (e.end > start || e.start >= start);
 
 /** the calendar gave its events for the whole period */
 export const hasEventsFor = (answer: CalendarRange | undefined, range: DateRange): boolean =>

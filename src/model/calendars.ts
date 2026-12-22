@@ -53,6 +53,9 @@ const $listed = createStore(NOTHING_LISTED)
   .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
   .on(signOutFx.done, (listed, { params: account }) => (account ? withoutAccount(listed, account) : NOTHING_LISTED));
 
+/** accounts that did not answer for a while and have no earlier calendars to show */
+export const $missingAccounts = $listed.map(({ missing = [] }) => missing);
+
 const $googleCalendars = $listed.map((listed) => listed.calendars);
 
 sample({ source: $listed, fn: (listed) => oldest(...Object.values(listed.cachedAt)), target: $cachedCalendarsAt });

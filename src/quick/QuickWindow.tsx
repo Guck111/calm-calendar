@@ -11,7 +11,7 @@ import { t } from "../shared/i18n";
 import { cx } from "../ui/Button";
 import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
 import g from "../ui/WindowGlass.module.css";
-import { $calendars, $signedIn, $status, $statusUnread, $calendarsTried, refreshRequested } from "../widget/model";
+import { $calendars, $signedIn, $status, $statusUnread, $calendarsTried, refreshRequested, windowShown } from "../widget/model";
 import { useSmallWindow } from "../widget/useSmallWindow";
 import s from "./Quick.module.css";
 
@@ -20,7 +20,7 @@ const hide = () => {
 };
 
 export const QuickWindow = () => {
-  const refresh = useUnit(refreshRequested);
+  const [refresh, shown] = useUnit([refreshRequested, windowShown]);
   const [status, unread, signedIn, calendars, calendarsTried] = useUnit([$status, $statusUnread, $signedIn, $calendars, $calendarsTried]);
   const quick = useRef<QuickAddHandle>(null);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
@@ -28,9 +28,9 @@ export const QuickWindow = () => {
   useSmallWindow({ schedule: false });
 
   useEffect(() => {
-    // on every show — a fresh calendar list and the cursor in the input
+    // on every show the cursor is in the input
     const off = subscribe("quick-shown", () => {
-      refresh();
+      shown();
       quick.current?.focus();
     });
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
@@ -39,7 +39,9 @@ export const QuickWindow = () => {
       off();
       window.removeEventListener("keydown", onKey);
     };
-  }, [refresh]);
+  },
+  // Stryker disable next-line ArrayDeclaration: the unit never changes, so any list runs the effect once
+  [shown]);
 
   // on first open calendars are still loading: without them the input would answer "no calendar"
   const ready = signedIn && (calendars.length > 0 || calendarsTried);
@@ -68,7 +70,7 @@ export const QuickWindow = () => {
           variant="popup"
           calendars={writable}
           onCreate={async (draft) => {
-            await createAndShow(draft, () => broadcast("events-changed", { from: "quick", calendarId: draft.calendarId }));
+            await createAndShow(draft, () => broadcast("events-changed", { calendarId: draft.calendarId }));
             track("event_created", { via: "quick_add" });
             hide();
           }}

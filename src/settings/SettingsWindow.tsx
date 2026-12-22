@@ -11,7 +11,7 @@ const close = () => {
 };
 
 /** the calendar window will reload events and reschedule reminders */
-const reschedule = () => broadcast("events-changed", { from: "settings" });
+const reschedule = () => broadcast("events-changed");
 
 const drag = (e: ReactPointerEvent<HTMLElement>) => {
   if (e.button !== 0 || !inTauri) return;

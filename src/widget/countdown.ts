@@ -1,4 +1,4 @@
-import type { CalendarEvent } from "../shared/api/types";
+import type { ShownEvent } from "../shared/api/schedule";
 import { t } from "../shared/i18n";
 
 const LOOK_AHEAD_MS = 12 * 60 * 60_000;
@@ -11,9 +11,9 @@ const span = (ms: number): string => {
 };
 
 /** «Muay Thai через 25 мин» or «Сейчас: Работа · ещё 2 ч 10 мин»; all-day events are not counted */
-export type Countdown = { title: string; text: string; event: CalendarEvent };
+export type Countdown = { title: string; text: string; event: ShownEvent };
 
-export const countdown = (events: CalendarEvent[], now: Date): Countdown | null => {
+export const countdown = (events: ShownEvent[], now: Date): Countdown | null => {
   const timed = events
     .filter((e) => !e.allDay && e.end > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime());

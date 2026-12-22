@@ -1,10 +1,9 @@
 // Last Google responses to read requests. Without network the calendar and widget show them,
 // and the UI says how old this data is.
-// Stored in localStorage (shared by the main window and widget); a sign-out erases those of its account.
+// Stored in localStorage by the main window, which reads for all of them; a sign-out in any window erases those of its account.
 
 const KEY = "calm.cache.v1";
 const CLEARED_KEY = "calm.cache.cleared";
-const CHANGES_KEY = "calm.cache.changes";
 /** how many recent requests we remember: views over several weeks and months for all calendars */
 const MAX_ENTRIES = 80;
 
@@ -103,18 +102,12 @@ export const recallAll = (pathKey: string): { asked: URLSearchParams; saved: Cac
     .sort((a, b) => b.saved.at - a.saved.at);
 
 type Amend = (key: string, body: unknown) => unknown;
-/** the changes this window made while each read is on its way: its answer may be from before them */
+/** the changes made while each read is on its way: its answer may be from before them */
 const amendedMeanwhile = new Set<Amend[]>();
-/** how many changes all windows have made */
-const changesMade = (): number => Number(storage()?.getItem(CHANGES_KEY));
 
 /** Changes the saved answers, and those on their way to be saved. They keep their age */
 export const amendSaved = (amend: Amend): void => {
   amendedMeanwhile.forEach((changes) => changes.push(amend));
-  try {
-    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
-    storage()?.setItem(CHANGES_KEY, String(changesMade() + 1));
-  } catch {}
   save(Object.fromEntries(savedAnswers().map(([key, saved]) => [key, { ...saved, body: amend(key, saved.body) }])));
 };
 
@@ -127,13 +120,10 @@ export const rememberResponse = async <T>(key: string, read: () => Promise<T>): 
   page.inFlight++;
   const at = Date.now();
   const changes: Amend[] = [];
-  const madeBefore = changesMade();
-  // what another window changed is not known here, so an answer from before it is not saved
-  const changedElsewhere = () => storage() !== null && changesMade() - madeBefore !== changes.length;
   amendedMeanwhile.add(changes);
   try {
     const body = await read();
-    if (overlappingReads.get(key) === page && version >= page.oldestWritable && !changedElsewhere()) {
+    if (overlappingReads.get(key) === page && version >= page.oldestWritable) {
       remember(key, changes.reduce((changed, amend) => amend(key, changed), body as unknown), at);
       page.oldestWritable = version + 1;
     }

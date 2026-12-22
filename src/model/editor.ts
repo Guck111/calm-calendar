@@ -45,7 +45,6 @@ import {
 } from "../shared/lib/date";
 import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
 import { overLimit } from "../shared/api/bridge";
-import { broadcast } from "../shared/api/bus";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
 import { actionFailed, actionStarted, calendarsTouched, deleteKey, deletionSaved, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";
@@ -673,10 +672,6 @@ const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
 sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
 const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
 sample({ clock: mayHaveChanged, fn: () => undefined, target: rereadRequested });
-mayHaveChanged.watch(() => broadcast("events-changed", { from: "main" }));
-patchFx.done.watch(() => broadcast("events-changed", { from: "main" }));
-rsvpFx.done.watch(() => broadcast("events-changed", { from: "main" }));
-moveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 // UI errors during save (Rust logs Google responses) go to the log
 for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveFx]] as const) {
   fx.failData.watch((e) => e.kind === "other" && logError(`${name} event failed`, e));
@@ -685,8 +680,6 @@ copiesNotMarked.watch((failed) => {
   for (const { error } of failed) if (error.kind === "other") logError("mark of a meeting copy failed", error);
 });
 
-// the widget will reload events
-saveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 saveFx.done.watch(({ params }) => {
   if (!params.draft.id) track("event_created", { via: "form" });
   else if (!sendsNothing(params.draft, params.scope)) track("event_changed", {});
@@ -698,9 +691,6 @@ deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_dele
 deleteFx.failData
   .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !toldBySplit(e) })
   .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
-deleteFx.done.filter({ fn: sentAlone }).watch(() => broadcast("events-changed", { from: "main" }));
-const someCopyMayBeGone = ({ params }: { params: Change }): boolean => deletedCopies(params.draft).length > 0;
-deleteFx.fail.filter({ fn: someCopyMayBeGone }).watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({
   clock: [saveFx.failData, markCopyError, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],

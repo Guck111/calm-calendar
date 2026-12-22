@@ -1,7 +1,6 @@
 // A task dragged from the side panel or from its day in the calendar. Dropped on a day, it gets that day;
 // dropped on a time, an event is made from it and the task gets the day of the event.
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import type { Task } from "../shared/api/tasks";
 import type { AppError, EventDraft } from "../shared/api/types";
@@ -78,7 +77,6 @@ sample({
 });
 const mayBeInGoogle = merge([scheduleTaskFx.done, scheduleTaskFx.failData.filter({ fn: (e) => Boolean(e.draft) })]);
 sample({ clock: mayBeInGoogle, fn: () => undefined, target: rereadRequested });
-mayBeInGoogle.watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({
   clock: scheduleTaskFx.failData,

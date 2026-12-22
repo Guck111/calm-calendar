@@ -395,6 +395,10 @@ const savedOf = (calendar: string): string => {
   return `${account}|${eventsPath(googleId)}`;
 };
 
+/** Puts a change into the saved answers. Only the main window, which reads them, does it, for every window */
+export const keepInSaved = ({ calendarId, raw, from = calendarId }: WrittenEvent): void =>
+  keepWritten(raw, savedOf(calendarId), savedOf(from));
+
 /** Calendars this window asked Google to change an event in, when no event came back: it was deleted, or the request
  *  failed and may still have gone through; id: the event, or the series, if it is known; guests: the ones it was sent with */
 export type TouchedCalendars = { calendarIds: string[]; id?: string; guests?: string[] };
@@ -431,7 +435,6 @@ const api = async <T = unknown>(
   const raw = answer as RawEvent | null | undefined;
   if (!raw?.id) tellTouched();
   else {
-    keepWritten(raw, movedTo ? savedOf(movedTo) : saved, saved);
     const written = movedTo ? { calendarId: movedTo, raw, from: calendar } : { calendarId: calendar, raw };
     writeListeners.forEach((l) => l(written));
   }

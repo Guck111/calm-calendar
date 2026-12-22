@@ -85,6 +85,6 @@ describe("settings window", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Reminders" }));
     fireEvent.click(screen.getByRole("switch", { name: /^Event notifications/ }));
     await act(async () => {});
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "settings" });
+    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed");
   });
 });

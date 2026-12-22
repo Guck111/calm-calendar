@@ -2,7 +2,6 @@
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
-import { broadcast } from "../shared/api/bus";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
@@ -17,7 +16,6 @@ vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
   moveEvent: vi.fn(async () => undefined),
 }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
@@ -106,15 +104,13 @@ describe("undoing a move", () => {
     return { scope, restored, deleted, move };
   };
 
-  it("restores the moved event, not another one, reloads once and tells the other windows", async () => {
+  it("restores the moved event, not another one, and reloads once", async () => {
     const { scope, restored, move } = setup();
     await move(dentist);
     const reloads = watch(scope, rereadRequested);
-    vi.mocked(broadcast).mockClear();
     await allSettled(undoClicked, { scope });
     expect(restored.map((r) => r.event.key)).toEqual([dentist.key]);
     expect(reloads).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(broadcast)).toHaveBeenCalledWith("events-changed", { from: "main" });
   });
 
   it("a move over another move's bar sends no deletion", async () => {
@@ -358,7 +354,6 @@ describe("deletion log edge cases", () => {
       expect(state.most).toBe(1);
       expect(shown()).toEqual(["tea"]);
       expect(read).toHaveBeenCalledTimes(2);
-      expect(vi.mocked(broadcast).mock.calls.filter(([name]) => name === "events-changed")).toEqual([["events-changed", { from: "main" }]]);
     });
 
     it("a meeting with a copy in the account Google refused waits too", async () => {

@@ -7,6 +7,7 @@ import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, f
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
 import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
+import { scheduleAsked, windowsShown } from "../model/schedule";
 import { actionFailed, calendarsTouched, eventWritten, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
@@ -28,17 +29,21 @@ vi.hoisted(() => {
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
   track: vi.fn(),
+  tauri: true,
+  invoke: vi.fn(async (_command: string) => undefined),
 }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
 const testMode = vi.hoisted(() => ({ demo: false }));
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
-    return true;
+    return mocks.tauri;
   },
-  subscribe: (name: string, handler: (payload: unknown) => void) => {
+  subscribe: (name: string, handler: (payload: unknown) => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
+    listening?.();
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -70,6 +75,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   testMode.demo = false;
+  mocks.tauri = true;
   vi.unstubAllGlobals();
   cleanup();
   vi.useRealTimers();
@@ -657,24 +663,43 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("reloads events changed elsewhere, but not its own changes", async () => {
+  it("reads all again after a change in the settings, and only the calendar of an event created in a small window", async () => {
     const scope = await signedInApp();
     const calls = watch(scope, { reloadRequested, rereadRequested, calendarsTouched });
     show(scope);
-    send("events-changed", { from: "main" });
-    expect(calls).toEqual([]);
-    send("events-changed", { from: "settings" });
     send("events-changed");
-    expect(calls).toEqual([
-      ["reloadRequested", undefined],
-      ["reloadRequested", undefined],
-    ]);
+    expect(calls).toEqual([["reloadRequested", undefined]]);
     calls.length = 0;
-    send("events-changed", { from: "widget", calendarId: "work" });
+    send("events-changed", { calendarId: "work" });
     expect(calls).toEqual([
       ["calendarsTouched", { calendarIds: ["work"] }],
       ["rereadRequested", undefined],
     ]);
+  });
+
+  it("reads the events of the small windows on screen, sends them when asked, and reads all again when one asks for it", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested });
+    show(scope);
+    calls.length = 0;
+    send("windows-shown", { widget: true, agenda: false });
+    send("events-asked", { month: "2026-12-01" });
+    send("refresh-asked");
+    expect(calls).toEqual([
+      ["windowsShown", { widget: true, agenda: false }],
+      ["scheduleAsked", { month: "2026-12-01" }],
+      ["refreshRequested", undefined],
+    ]);
+  });
+
+  it("asks Rust which small windows are on screen once it listens; in a browser there is nobody to ask", async () => {
+    const asked = () => mocks.invoke.mock.calls.filter(([command]) => command === "ask_shown_windows").length;
+    show(await signedInApp());
+    expect(asked()).toBe(1);
+    cleanup();
+    mocks.tauri = false;
+    show(await signedInApp());
+    expect(asked()).toBe(1);
   });
 
   it("takes an event written in a small window as Google answered with it", async () => {
@@ -739,7 +764,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-written", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-written", "events-asked", "events-changed", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "windows-shown"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

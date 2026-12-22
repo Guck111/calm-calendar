@@ -194,7 +194,7 @@ describe.each(ORDERS)("two quick changes in the settings window, windows hear of
 });
 
 describe("a setting read back from storage", () => {
-  it("is neither saved nor sent again, so only the window where it was changed tells the others", async () => {
+  it("is not saved again", async () => {
     const { settings } = await openDisplay();
     settings((m) => {
       m.feedAdded({ url: "https://a.example/x.ics", name: "A" });
@@ -204,9 +204,8 @@ describe("a setting read back from storage", () => {
       m.broadcast("display-changed");
     });
     desktop.deliver(["write", "write", "write", "write"]);
-    expect(desktop.sent("events-changed")).toBe(2);
-    desktop.deliver(["message", "message", "message"]);
-    expect([desktop.sent("events-changed"), desktop.writesLeft()]).toEqual([0, 0]);
+    desktop.deliver(["message"]);
+    expect(desktop.writesLeft()).toBe(0);
   });
 
   it("the same value does not reach the calendar again", async () => {

@@ -380,6 +380,12 @@ fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
     desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
 }
 
+/// The main window listens for "windows-shown" now: what it missed is told again
+#[tauri::command]
+fn ask_shown_windows(app: AppHandle) {
+    desktop::tell_shown(&app);
+}
+
 /// Returns whether autostart is on after the attempt
 #[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> bool {
@@ -676,6 +682,11 @@ pub fn run() {
                     quick::lost_focus(window.app_handle());
                 }
             }
+            if let WindowEvent::Destroyed = event
+                && [desktop::WIDGET, desktop::AGENDA].contains(&window.label())
+            {
+                desktop::tell_shown(window.app_handle());
+            }
             // however the settings were closed, a sound being tried out in them must not play on or start late
             if let WindowEvent::Destroyed = event
                 && window.label() == settings::SETTINGS
@@ -711,6 +722,7 @@ pub fn run() {
             get_settings,
             get_desktop,
             set_widget,
+            ask_shown_windows,
             set_autostart,
             set_glass,
             set_solid_main,
