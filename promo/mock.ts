@@ -2,7 +2,7 @@ import { exact, prefixes } from "promo-dictionary";
 import { mockInvoke as realMockInvoke } from "../src/shared/api/mock";
 
 const translate = (text: string): string => {
-  if (text in exact) return exact[text];
+  if (Object.hasOwn(exact, text)) return exact[text];
   const prefix = Object.keys(prefixes).find((p) => text.startsWith(p));
   return prefix ? prefixes[prefix] + text.slice(prefix.length) : text;
 };
@@ -15,4 +15,16 @@ const translateDeep = (value: unknown): unknown => {
   return value;
 };
 
-export const mockInvoke = async (cmd: string, args?: Record<string, unknown>) => translateDeep(await realMockInvoke(cmd, args));
+const translatedInvoke = async (cmd: string, args?: Record<string, unknown>) => translateDeep(await realMockInvoke(cmd, args));
+
+type Query = [string, string][];
+type Item = { summary?: string; location?: string; description?: string };
+
+export const mockInvoke = async (cmd: string, args?: Record<string, unknown>) => {
+  const query = args?.query as Query | undefined;
+  const search = query?.find(([key]) => key === "q")?.[1].toLowerCase();
+  if (!search) return translatedInvoke(cmd, args);
+  const found = (await translatedInvoke(cmd, { ...args, query: query?.filter(([key]) => key !== "q") })) as { items: Item[] };
+  const matches = (e: Item) => [e.summary, e.location, e.description].join("\n").toLowerCase().includes(search);
+  return { ...found, items: found.items.filter(matches) };
+};

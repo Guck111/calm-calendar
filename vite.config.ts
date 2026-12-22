@@ -38,7 +38,7 @@ export default defineConfig(() => ({
   },
 
   // the statistics Worker has its own tests that run inside the Workers runtime: cd analytics && npm test
-  test: { exclude: [...configDefaults.exclude, "analytics/**"], css: { include: [/(styles|global|(EventEditor|FindTime|ScheduleView|TaskChip|Settings|Popup|CommandMenu|Search|Welcome|AuthScreen|App|ErrorBoundary|Shortcuts|FreeSlots|Button|SignInActions|Rise|QuickAdd|TimeField|DateField)\.module)\.css/] } },
+  test: { exclude: [...configDefaults.exclude, "analytics/**"], alias: { "promo-dictionary": "/promo/dictionaries/ja.ts" }, css: { include: [/(styles|global|(EventEditor|FindTime|ScheduleView|TaskChip|Settings|Popup|CommandMenu|Search|Welcome|AuthScreen|App|ErrorBoundary|Shortcuts|FreeSlots|Button|SignInActions|Rise|QuickAdd|TimeField|DateField)\.module)\.css/] } },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
