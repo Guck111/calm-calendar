@@ -9,10 +9,10 @@ use std::ptr::null_mut;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, HWND, LPARAM, RECT, SetLastError};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
+use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, EVENT_OBJECT_REORDER, EnumWindows, FindWindowExW, GWL_EXSTYLE, GetDesktopWindow, GetForegroundWindow,
-    GetWindowLongW, GetWindowRect, HWND_TOP, HWND_TOPMOST, IsIconic, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowLongW, SetWindowPos,
+    CreateWindowExW, DestroyWindow, EVENT_OBJECT_REORDER, EnumWindows, FindWindowExW, GWL_EXSTYLE, GetDesktopWindow, GetForegroundWindow,
+    GetWindowLongW, GetWindowRect, HWND_TOP, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowLongW, SetWindowPos,
     WINEVENT_OUTOFCONTEXT, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows_sys::core::{BOOL, PCWSTR, w};
@@ -24,6 +24,7 @@ struct Watch {
     widget: HWND,
     /// a window never shown or moved: the desktop is above it only while Show Desktop lasts
     mark: HWND,
+    hook: HWINEVENTHOOK,
     desktop: fn() -> Option<HWND>,
     active: fn() -> HWND,
     show: Cell<Show>,
@@ -83,13 +84,17 @@ pub fn keep_visible(widget: HWND) -> Result<(), Error> {
 }
 
 fn watch(widget: HWND, desktop: fn() -> Option<HWND>, active: fn() -> HWND) -> Result<(), Error> {
-    let watch = Watch::new(widget, desktop, active)?;
+    let mut watch = Watch::new(widget, desktop, active)?;
     watch.follow(Instant::now());
-    WATCH.set(Some(watch));
-    let hook = unsafe {
+    watch.hook = unsafe {
         SetWinEventHook(EVENT_OBJECT_REORDER, EVENT_OBJECT_REORDER, null_mut(), Some(reordered), 0, 0, WINEVENT_OUTOFCONTEXT)
     };
-    if hook.is_null() { Err(Error::other("Windows refused the window order hook")) } else { Ok(()) }
+    if watch.hook.is_null() {
+        watch.stop();
+        return Err(Error::other("Windows refused the window order hook"));
+    }
+    WATCH.set(Some(watch));
+    Ok(())
 }
 
 fn mark() -> Result<HWND, Error> {
@@ -101,14 +106,29 @@ fn mark() -> Result<HWND, Error> {
 
 unsafe extern "system" fn reordered(_: HWINEVENTHOOK, _: u32, parent: HWND, _: i32, _: i32, _: u32, _: u32) {
     if parent == unsafe { GetDesktopWindow() } {
+        if let Some(closed) = take_closed() {
+            closed.stop();
+        }
         WATCH.with_borrow(|watch| watch.iter().for_each(|watch| watch.follow(Instant::now())));
     }
+}
+
+/// The widget closed with Alt+F4. Windows may call the hook again while it moves the widget: the next call takes it then
+fn take_closed() -> Option<Watch> {
+    WATCH.with(|watch| watch.try_borrow_mut().ok()?.take_if(|watch| unsafe { IsWindow(watch.widget) } == 0))
 }
 
 impl Watch {
     fn new(widget: HWND, desktop: fn() -> Option<HWND>, active: fn() -> HWND) -> Result<Self, Error> {
         let before = Settled::new(neighbours(widget, &windows_in_order()), Instant::now());
-        Ok(Self { widget, mark: mark()?, desktop, active, show: Cell::new(Show::Never), before: Cell::new(before) })
+        Ok(Self { widget, mark: mark()?, hook: null_mut(), desktop, active, show: Cell::new(Show::Never), before: Cell::new(before) })
+    }
+
+    fn stop(self) {
+        unsafe {
+            UnhookWinEvent(self.hook);
+            DestroyWindow(self.mark);
+        }
     }
 
     fn follow(&self, now: Instant) {
@@ -269,7 +289,7 @@ mod tests {
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SWP_NOZORDER, ShowWindow, WNDCLASSW,
+        DefWindowProcW, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, SW_HIDE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SWP_NOZORDER, ShowWindow, WNDCLASSW,
         WS_CHILD, WS_EX_NOACTIVATE, WS_POPUP, WS_VISIBLE,
     };
 
@@ -460,15 +480,25 @@ mod tests {
     }
 
     #[test]
+    fn a_visible_widget_is_not_a_neighbour_of_itself() {
+        let screen = Screen::new();
+        unsafe { ShowWindow(screen.widget.0, SW_SHOWNOACTIVATE) };
+        let order = [screen.cover.0, screen.widget.0, screen.behind.0];
+        let neighbours = neighbours(screen.widget.0, &order);
+        assert_eq!((neighbours.cover, neighbours.covered), (Some(screen.cover.0), Some(screen.behind.0)));
+    }
+
+    #[test]
     fn a_window_nobody_sees_or_beside_the_widget_does_not_cover_it() {
         let cloak = |window: &Window| unsafe { DwmSetWindowAttribute(window.0, DWMWA_CLOAK as u32, &TRUE as *const _ as _, 4) };
         let resize = |window: &Window, [x, y, width, height]: [i32; 4]| {
             assert!(unsafe { SetWindowPos(window.0, null_mut(), OFF_SCREEN + x, OFF_SCREEN + y, width, height, SWP_NOZORDER | SWP_NOACTIVATE) } != 0);
         };
-        for place in [None, Some([10, 0, 10, 10]), Some([0, 10, 10, 10]), Some([-10, 0, 10, 10]), Some([0, -10, 10, 10]), Some([5, 5, 0, 0]), Some([5, 0, 0, 10]), Some([0, 5, 10, 0])] {
+        for place in [None, Some([0; 4]), Some([10, 0, 10, 10]), Some([0, 10, 10, 10]), Some([-10, 0, 10, 10]), Some([0, -10, 10, 10]), Some([5, 5, 0, 0]), Some([5, 0, 0, 10]), Some([0, 5, 10, 0])] {
             let screen = Screen::new();
             let unseen = Window::app();
             match place {
+                Some([0, 0, 0, 0]) => _ = unsafe { ShowWindow(unseen.0, SW_HIDE) },
                 Some(place) => resize(&unseen, place),
                 None => assert_eq!(cloak(&unseen), 0),
             }
@@ -626,6 +656,36 @@ mod tests {
         assert!(screen.order().starts_with("wD"), "{}", screen.order());
     }
 
+    fn pump_until(done: impl Fn() -> bool) {
+        let end = Instant::now() + Duration::from_secs(5);
+        while !done() && Instant::now() < end {
+            let mut message: MSG = unsafe { std::mem::zeroed() };
+            while unsafe { PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) } != 0 {
+                unsafe { DispatchMessageW(&message) };
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_closed_widget_is_not_followed_any_more() {
+        let screen = Screen::new();
+        let widget = Window::widget();
+        unsafe { ShowWindow(widget.0, SW_SHOWNOACTIVATE) };
+        watch(widget.0, || DESKTOP.get(), || ACTIVE.get()).unwrap();
+        let (mark, hook) = WATCH.with_borrow(|watch| watch.as_ref().map(|watch| (watch.mark, watch.hook)).unwrap());
+        put_in_order(&[screen.behind.0, screen.cover.0]);
+        let start = Instant::now();
+        pump_until(|| start.elapsed() > Duration::from_millis(200));
+        assert!(WATCH.with_borrow(Option::is_some));
+
+        drop(widget);
+        put_in_order(&[screen.cover.0, screen.behind.0]);
+        pump_until(|| WATCH.with_borrow(Option::is_none));
+        assert!(WATCH.with_borrow(Option::is_none));
+        assert_eq!(unsafe { (IsWindow(mark), UnhookWinEvent(hook)) }, (0, 0));
+    }
+
     #[test]
     fn windows_tells_about_the_shown_desktop_by_itself() {
         let screen = Screen::new();
@@ -633,14 +693,7 @@ mod tests {
         let mark = WATCH.with_borrow(|watch| watch.as_ref().unwrap().mark);
         put_in_order(&[screen.behind.0, mark, screen.desktop.0]);
         screen.lift_desktop();
-        let end = Instant::now() + Duration::from_secs(5);
-        while !screen.order().starts_with("wD") && Instant::now() < end {
-            let mut message: MSG = unsafe { std::mem::zeroed() };
-            while unsafe { PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) } != 0 {
-                unsafe { DispatchMessageW(&message) };
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        pump_until(|| screen.order().starts_with("wD"));
         assert_eq!(screen.order(), "wDcb");
     }
 
