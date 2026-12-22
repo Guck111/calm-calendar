@@ -1,14 +1,15 @@
 # Builds the debug app on demo data for promo screenshots and videos.
 #
-#   npm run build:promo                        demo data as in the mock (English)
+#   npm run build:promo                        demo data as in the mock
 #   npm run build:promo -- -Lang ja            demo data translated to Japanese
 #   npm run build:promo -- -Lang ja -Run       the same, then start the app
 #
 # Without npm: .\scripts\build-promo.ps1 -Lang ja -Run
 #
 # -Lang takes a file name from promo/dictionaries, so far only "ja".
-# It translates the demo data only: the interface language is the one chosen in the app settings
-# or, by default, the Windows language.
+# The interface language is the one chosen in the app settings or, by default, the Windows
+# language. It also picks the demo data: Russian for a Russian interface, English for any other.
+# -Lang translates only the English data, so choose a non-Russian interface (for -Lang ja: Japanese).
 #
 # New language: add promo/dictionaries/<code>.ts exporting "exact" (whole strings) and "prefixes"
 # (beginnings of long strings) with the same keys as ja.ts.
@@ -42,7 +43,10 @@ try {
     cargo build --features tauri/custom-protocol
     if ($LASTEXITCODE) { throw "cargo build failed" }
   } finally { Pop-Location }
-} finally { Pop-Location }
+} finally {
+  Remove-Item Env:PROMO_LANG, Env:TAURI_CONFIG -ErrorAction SilentlyContinue
+  Pop-Location
+}
 
 Write-Host "Built: $exe"
 if ($Run) { Start-Process $exe }
