@@ -66,12 +66,13 @@ test("a subtask stands indented under its task; a task shows its day, an overdue
 
 test("Enter in \"New task\" adds the task first in its list", async ({ page, t }) => {
   await openTasks(page, t);
-  const field = list(page, "Home").getByPlaceholder(t.tasks.add);
+  await list(page, "Home").getByRole("button", { name: t.tasks.add }).click();
+  const field = page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name });
   await field.fill("Water the plants");
   await field.press("Enter");
-  await expect(field).toHaveValue("");
   await expect.poll(() => openTitles(page, "Home")).toEqual(["Water the plants", "Buy groceries", "Fix the kitchen tap"]);
   // the keys of the calendar do not fire while typing a task
+  await list(page, "Home").getByRole("button", { name: t.tasks.add }).click();
   await field.pressSequentially("dm");
   await expect(page.getByRole("tab", { name: t.toolbar.views.week })).toHaveAttribute("aria-selected", "true");
 });
@@ -96,31 +97,34 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await openTasks(page, t);
   const mine = list(page, "My Tasks");
   await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
-  const title = mine.getByRole("textbox", { name: t.tasks.name });
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  const title = page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name });
   await expect(title).toBeFocused();
   await expect(title).toHaveValue("Renew passport");
-  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
   await title.fill("Renew the passport");
   // the date's calendar stands over the panel and keeps the task open while a day is chosen in it
-  await mine.getByRole("button", { name: t.common.chooseDate }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.common.chooseDate }).click();
   const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await calendar.locator('[data-day="2026-11-10"]').click();
   await expect(calendar).toHaveCount(0);
-  await expect(mine.getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
-  await mine.getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
+  await expect(page.getByRole("dialog").getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
+  await page.getByRole("dialog").getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
   await title.press("Enter");
   const changed = row(mine, "Renew the passport");
   await expect(changed.locator("[data-task-due]")).toHaveText(t.common.today);
-  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 
   // Esc leaves the task as it was; "No date" takes the day away
   await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
-  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Something else");
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name }).fill("Something else");
   await page.keyboard.press("Escape");
   await expect(row(mine, "Renew the passport")).toBeVisible();
   await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
-  await mine.getByRole("button", { name: t.tasks.noDue }).click();
-  await mine.getByRole("button", { name: t.common.save }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.tasks.noDue }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.common.save }).click();
   await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
 });
 
@@ -128,8 +132,9 @@ test("with the date's calendar open, keys stay in it and a click elsewhere in th
   await openTasks(page, t);
   const mine = list(page, "My Tasks");
   await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
-  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
-  await mine.getByRole("button", { name: t.common.chooseDate }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
+  await page.getByRole("dialog").getByRole("button", { name: t.common.chooseDate }).click();
   const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await expect(calendar).toBeVisible();
   // M is the Month view's key everywhere else
@@ -139,16 +144,17 @@ test("with the date's calendar open, keys stay in it and a click elsewhere in th
   await mine.getByRole("button", { name: "Call the bank", exact: true }).click();
   await expect(calendar).toHaveCount(0);
   await expect(row(mine, "Renew the passport")).toBeVisible();
-  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("Delete asks a second time", async ({ page, t }) => {
   await openTasks(page, t);
   const home = list(page, "Home");
   await home.getByRole("button", { name: "Fix the kitchen tap", exact: true }).click();
-  await home.getByRole("button", { name: t.tasks.delete, exact: true }).click();
-  await expect(home.getByRole("textbox", { name: t.tasks.name })).toHaveValue("Fix the kitchen tap");
-  await home.getByRole("button", { name: t.tasks.confirmDelete, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.tasks.delete, exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveValue("Fix the kitchen tap");
+  await page.getByRole("dialog").getByRole("button", { name: t.tasks.confirmDelete, exact: true }).click();
   await expect.poll(() => openTitles(page, "Home")).toEqual(["Buy groceries"]);
 });
 
@@ -340,7 +346,7 @@ test("a task from the panel dropped on a day of the all-day row gets that day", 
   await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveText("Fri 13 Nov");
   expect(await dayOfBlock(page, chip(page, "Renew passport"))).toBe("13");
   // the drag was not a click: the task is not open for editing
-  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("the all-day row is there to drop on even when the week has nothing in it", async ({ page, t }) => {
@@ -407,7 +413,7 @@ test("Esc while dragging leaves everything as it was", async ({ page, t }) => {
   await page.mouse.up();
   await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveCount(0);
   await expect(chip(page, "Renew passport")).toHaveCount(0);
-  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("a completed task stays where it is", async ({ page }) => {

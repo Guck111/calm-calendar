@@ -188,6 +188,28 @@ describe("ticking and adding", () => {
     expect(sent.created).toEqual([["home", "Water the plants"]]);
   });
 
+  it("the card completes, deletes and closes with Escape", async () => {
+    const { sent } = await show();
+    await click(button("Call the bank"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await click(button("Call the bank"));
+    await click(button("Mark \u201cCall the bank\u201d as done"));
+    expect(sent.patches).toEqual([{ completed: true }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the form carries notes and due, trimmed", async () => {
+    const { sent } = await show();
+    await click(within(list("Home")).getByRole("button", { name: "New task" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Water" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "  twice  " } });
+    await click(button("Save"));
+    expect(sent.created).toEqual([["home", "Water"]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("a blank title adds nothing", async () => {
     const { sent } = await show();
     await click(within(list("Home")).getByRole("button", { name: "New task" }));

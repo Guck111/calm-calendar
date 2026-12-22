@@ -183,9 +183,11 @@ const TaskEditor = ({ task, onDone }: { task: Task; onDone?: () => void }) => {
 /** a task as a card over the app, like an event's card: title, due, notes, actions */
 const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?: string; onEdit: () => void; onClose: () => void }) => {
   const [toggle, remove, today] = useUnit([taskToggled, taskDeleted, $today]);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => { const back = document.activeElement as HTMLElement | null; card.current?.focus(); return () => back?.focus?.(); }, []);
   return createPortal(
-    <div className={s.overlay} onClick={onClose}>
-      <div className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
+    <div className={s.overlay} onClick={onClose} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div ref={card} tabIndex={-1} className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
         <div className={s.cardHead}>
           <h3 className={s.cardTitle}>{titleOf(task)}</h3>
           <button type="button" className={s.remove} onClick={onClose} aria-label={t.common.close}>
@@ -197,7 +199,7 @@ const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?
         {task.notes && <p className={s.cardNotes}>{task.notes}</p>}
         <div className={s.cardActions}>
           <button type="button" className={s.textButton} onClick={() => { toggle(task.key); onClose(); }}>
-            {t.tasks.completed(1).replace(/\s*\(1\)/, "")}
+            {t.tasks.done(titleOf(task))}
           </button>
           <ConfirmButton label={t.tasks.delete} question={t.tasks.confirmDelete} onConfirm={() => { remove(task.key); onClose(); }} className={cx(s.textButton, s.danger)} askingClassName={s.danger} />
           <button type="button" className={cx(s.textButton, s.save)} onClick={onEdit}>{t.editor.edit}</button>
@@ -228,7 +230,7 @@ const TaskForm = ({ initial, onSave, onClose }: {
         <div className={s.cardHead}>
           <input ref={input} className={cx(s.field, s.formTitle)} value={title} onChange={(e) => setTitle(e.target.value)}
             aria-label={t.tasks.name} placeholder={t.tasks.name} />
-          <button type="button" className={s.remove} onClick={onClose} aria-label="Close"><Close size={14} /></button>
+          <button type="button" className={s.remove} onClick={onClose} aria-label={t.common.close}><Close size={14} /></button>
         </div>
         <label className={s.formLabel}>{t.tasks.notes}
           <textarea className={cx(s.field, s.notes)} value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} />
@@ -290,7 +292,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
           onEdit={() => { open(task.key); setView("form"); }} onClose={() => setView(null)} />
       )}
       {view === "form" && createPortal(
-        <div className={s.overlay} onClick={() => setView(null)}>
+        <div className={s.overlay} onClick={(e) => e.currentTarget.querySelector("form")?.requestSubmit()}>
           <div className={s.card} role="dialog" aria-label={titleOf(task)} onClick={(e) => e.stopPropagation()}>
             <TaskEditor task={task} onDone={() => setView(null)} />
           </div>

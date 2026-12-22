@@ -344,6 +344,8 @@
   background: rgb(0 0 0 / 0.32);
 }
 .card {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
   width: min(420px, 100%);
   display: flex;
   flex-direction: column;
@@ -360,6 +362,8 @@
   gap: 12px;
 }
 .cardTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
   margin: 0;
   font-size: 20px;
@@ -371,6 +375,7 @@
   font-size: 14px;
 }
 .cardNotes {
+  overflow-wrap: anywhere;
   margin: 0;
   white-space: pre-wrap;
   font-size: 14px;

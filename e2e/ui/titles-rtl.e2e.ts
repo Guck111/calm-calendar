@@ -124,13 +124,15 @@ for (const lang of ["ar", "en", "ja", "uk"] as const) {
       await page.getByRole("tab", { name: t.tasks.title }).click();
       const side = page.locator("aside");
       await side.locator("[data-task-title]").filter({ hasText: "Call the bank" }).click();
-      const into = side.getByRole("button", { name: t.tasks.moveUnder("Renew passport") });
+      await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+      const into = page.getByRole("dialog").getByRole("button", { name: t.tasks.moveUnder("Renew passport") });
       await expect(into).toBeVisible();
       await expectTitleFromStart(into.locator('[class*="phrase"]'), "Make a subtask");
       await page.keyboard.press("Escape");
       await expect(into).toBeHidden();
       await side.locator("[data-task-title]").filter({ hasText: "Order the cake" }).click();
-      const out = side.getByRole("button", { name: t.tasks.moveOut("Plan the birthday party") });
+      await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
+      const out = page.getByRole("dialog").getByRole("button", { name: t.tasks.moveOut("Plan the birthday party") });
       await expectTitleFromStart(out.locator('[class*="phrase"]'), "Take out");
     });
   });

@@ -460,7 +460,7 @@ const creation = sample({
   fn: (lists, { listId, title, notes, due, parent }): Creation | null => {
     const list = lists.find((l) => l.id === listId);
     const clean = title.trim();
-    return list && clean ? { list, title: clean, notes, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
+    return list && clean ? { list, title: clean, notes: notes?.trim() || undefined, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
   },
 }).filterMap((c) => c ?? undefined);
 
