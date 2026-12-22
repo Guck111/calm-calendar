@@ -1,10 +1,11 @@
 // The events in the saved answers of Google. They are shown without a network, so each change Google takes goes into them
 import { amendSaved, recallAll, savedAnswers, type CacheEntry } from "./cache";
 import type { Page, RawEvent } from "./calendar";
-import { eventTimes } from "./event-time";
+import { eventTimes, inItsZone } from "./event-time";
 import type { Attendee } from "./types";
 
-/** zone: the time zone of the calendar */
+/** Google leaves out an event without a length at the very start of a period; one that is there is kept, as the screen
+ *  shows it (isIn in load.ts). zone: the time zone of the calendar */
 const isAsked = (asked: URLSearchParams, zone?: string) => {
   const [from, to] = ["timeMin", "timeMax"].map((bound) => new Date(asked.get(bound) as string));
   return (e: RawEvent): boolean => {
@@ -47,7 +48,7 @@ const amendEvents = (change: (calendar: string) => { goes: (e: RawEvent, zone?: 
     const { goes, comes } = made;
     const zone = zoneOf(body);
     const rest = eventsIn(body).filter((e) => !goes(e, zone));
-    return { ...(body as Page<RawEvent>), items: comes && isAsked(new URLSearchParams(query), zone)(comes) ? [...rest, comes] : rest };
+    return { ...(body as Page<RawEvent>), items: comes && isAsked(new URLSearchParams(query))(comes) ? [...rest, comes] : rest };
   });
 
 /** the same calendar, maybe of another account: the keys are "account|path" */
@@ -61,14 +62,17 @@ export const forgetSaved = (calendar: string, goes: (e: RawEvent) => boolean): v
  *  rule is a single event */
 export const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => {
   if (raw.recurrence?.length) return;
-  const saved = savedAnswers().flatMap(([key, { body }]) => eventsIn(body).map((event) => ({ calendar: key.split("?")[0], event, zone: zoneOf(body) })));
+  const answers = savedAnswers().map(([key, { body }]) => ({ calendar: key.split("?")[0], body, zone: zoneOf(body) }));
+  const saved = answers.flatMap(({ body, ...at }) => eventsIn(body).map((event) => ({ ...at, event })));
   const isIt = (e: RawEvent) => e.id === raw.id || e.recurringEventId === raw.id;
   const before = saved.filter((s) => s.calendar === from && isIt(s.event));
   const old = before[0]?.event;
   const [uid, wasSeries, starts] = [old?.iCalUID, old?.recurringEventId === raw.id, before.map((s) => startOf(s.event, s.zone))];
   const isMeeting = (e: RawEvent) => uid !== undefined && e.iCalUID === uid;
   const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && starts.includes(startOf(e, zone));
-  const comes = { ...raw, attendees: guestsAfter(raw, old?.attendees) };
+  const zone = answers.find((a) => a.calendar === calendar)?.zone;
+  const [start, end] = [inItsZone(raw.start, zone), inItsZone(raw.end, raw.start?.timeZone, zone)];
+  const comes = { ...raw, start, end, attendees: guestsAfter(raw, old?.attendees) };
   amendEvents((other) => {
     if (other === calendar) return { goes: isIt, comes };
     if (isSame(other, calendar)) {
@@ -76,6 +80,6 @@ export const keepWritten = (raw: RawEvent, calendar: string, from = calendar): v
     }
     if (isSame(other, from)) return { goes: isIt };
     const copy = saved.find((s) => s.calendar === other && isCopy(s.event, s.zone))?.event;
-    return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start: raw.start, end: raw.end } };
+    return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start, end } };
   });
 };

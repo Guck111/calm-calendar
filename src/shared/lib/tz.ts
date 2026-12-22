@@ -103,7 +103,7 @@ const allTimeZones = (): string[] => {
 export const isTimeZone = (zone: unknown): zone is string => {
   if (typeof zone !== "string" || !zone) return false;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    partsFormat(zone);
     return true;
   } catch {
     return false;

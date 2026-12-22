@@ -8,14 +8,20 @@ const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d
 /** a zone name the system doesn't know (newer than its time zone data) is treated as absent */
 export const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
 
-/** zones: the ones to read a time without an offset in when it has none of its own: the first known one, else the
- *  computer's. They are looked at only for such a time: the check of a zone is slow for all the saved events */
+/** the zone a time without an offset is in: its own, else the first known one of zones, else the computer's */
+const zoneOf = (t: EventTime, zones: (string | undefined)[]): string => [t.timeZone, ...zones].find(isTimeZone) ?? localTimeZone();
+
+/** the time as it is in a calendar of any zone: one without an offset is given the zone it is in */
+export const inItsZone = (t: EventTime | undefined, ...zones: (string | undefined)[]): EventTime | undefined =>
+  t?.dateTime && OFFSET_FREE.test(t.dateTime) ? { ...t, timeZone: zoneOf(t, zones) } : t;
+
+/** zones: where a time without an offset is when it has no zone of its own */
 export const parseTime = (t: EventTime | undefined, ...zones: (string | undefined)[]): { date: Date; allDay: boolean } | null => {
   if (t?.dateTime) {
     const local = OFFSET_FREE.exec(t.dateTime);
     if (!local) return { date: new Date(t.dateTime), allDay: false };
     const [, y, mo, d, h, mi, s = 0, fraction = ""] = local;
-    const date = fromZonedParts(+y, +mo, +d, +h, +mi, +s, [t.timeZone, ...zones].find(isTimeZone) ?? localTimeZone());
+    const date = fromZonedParts(+y, +mo, +d, +h, +mi, +s, zoneOf(t, zones));
     date.setUTCMilliseconds(Number(fraction.padEnd(3, "0").slice(0, 3)));
     return { date, allDay: false };
   }
