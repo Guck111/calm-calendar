@@ -4,7 +4,7 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store } from "effector";
 import { worthRetrying } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
-import { covers, isIn, loadEvents, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "../shared/api/load";
+import { covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "../shared/api/load";
 import { gridOf, schedulePeriod, shownPart, type ScheduleAsked, type SharedSchedule } from "../shared/api/schedule";
 import type { AppError, Calendar } from "../shared/api/types";
 import { fromDateKey, type DateRange } from "../shared/lib/date";
@@ -15,14 +15,17 @@ import { $hidden, affected, affectedDuring, changeSaved, changed, changesDuring,
 import { $weekStart } from "./locale";
 import { $today } from "./view";
 
-export type WindowsShown = { widget: boolean; agenda: boolean };
+/** number: they grow while the app runs, as a message may overtake the one before it */
+export type WindowsShown = { widget: boolean; agenda: boolean; number: number };
 /** Rust tells which of the windows are on screen: a page cannot see that its own window is hidden */
 export const windowsShown = createEvent<WindowsShown>();
 /** a small window listens now, or the widget is turned to another month */
 export const scheduleAsked = createEvent<ScheduleAsked>();
 
-const $widgetShown = createStore(false).on(windowsShown, (_, { widget }) => widget);
-const $agendaShown = createStore(false).on(windowsShown, (_, { agenda }) => agenda);
+const $windows = createStore<WindowsShown>({ widget: false, agenda: false, number: 0 })
+  .on(windowsShown, (last, next) => (next.number < last.number ? last : next));
+const $widgetShown = $windows.map(({ widget }) => widget);
+const $agendaShown = $windows.map(({ agenda }) => agenda);
 const cameOnScreen = merge([$widgetShown.updates, $agendaShown.updates]).filter({ fn: Boolean });
 
 /** a window that comes on screen gets the events read this recently as they are, ms */
@@ -36,7 +39,7 @@ type Request = { calendars: Calendar[]; range: DateRange; earlier: CalendarAnswe
 
 /** The events of the shown calendars for a period, read while they are needed. A change made in the app goes into them
  *  at once, and then only the calendars it may have altered are read again, as for the screen (model/events.ts) */
-const keptEvents = ($period: Store<DateRange | null>, $needed: Store<boolean>) => {
+const keptEvents = ($period: Store<DateRange | null>, $shown: Store<boolean>, $neededDay: Store<Date | null>) => {
   const fetchFx = createEffect<Request, LoadedEvents, AppError>(({ calendars, range, earlier, reading }) =>
     loadEvents(calendars, range, earlier, reading),
   );
@@ -53,27 +56,31 @@ const keptEvents = ($period: Store<DateRange | null>, $needed: Store<boolean>) =
   const failed = sample({ clock: fetchFx.fail, source: $latest, filter: (latest, { params }) => params === latest, fn: (_, { error }) => error });
 
   const mayHaveChanged = merge([$visibleCalendars.updates, reloadRequested]);
+  const toRead = merge([mayHaveChanged, rereadRequested, $period.updates]);
+  /** something was to be read again while no window showed the events, and the read on its way began before that */
+  const $overdue = createStore(false).on(sample({ clock: toRead, source: $shown, filter: (shown) => !shown }), () => true).reset(fetchFx);
   $answers
     .on(mayHaveChanged, (answers) => outdated(answers, Object.keys(answers)))
     .on(loaded, (_, r) => r.answers)
     .on(changeSaved, changed)
     .on(affected, outdated)
+    .on(signOutFx.done, (answers, { params }) => withoutAnswersOf(answers, params))
     .reset(noAccounts);
 
   const asked = sample({
     clock: merge([
-      merge([mayHaveChanged, rereadRequested, $period.updates]).map(() => Infinity),
-      // the events on their way are new enough
-      sample({ clock: cameOnScreen, source: fetchFx.pending, filter: (pending) => !pending, fn: () => FRESH_MS }),
+      toRead.map(() => Infinity),
+      // else the events on their way are new enough
+      sample({ clock: cameOnScreen, source: { pending: fetchFx.pending, overdue: $overdue }, filter: ({ pending, overdue }) => !pending || overdue, fn: () => FRESH_MS }),
     ]),
-    source: { needed: $needed, listed: $listed, range: $period, calendars: $visibleCalendars, earlier: $answers },
-    fn: ({ needed, listed, range, calendars, earlier }, maxAge) => {
-      if (!needed || !listed || !range) return null;
+    source: { shown: $shown, needed: $neededDay, listed: $listed, range: $period, calendars: $visibleCalendars, earlier: $answers },
+    fn: ({ shown, needed, listed, range, calendars, earlier }, maxAge) => {
+      if (!shown || !listed || !range) return null;
       const isFresh = (calendar: string) => {
         const answer = earlier[calendar];
-        return answer?.at !== undefined && covers(answer.range, range) && Date.now() - answer.at < maxAge;
+        return answer !== undefined && covers(answer.range, range) && isRecent(answer.at, maxAge);
       };
-      return { calendars, range, earlier, reading: { fresh: calendars.map((c) => c.id).filter(isFresh) } };
+      return { calendars, range, earlier, reading: { fresh: calendars.map((c) => c.id).filter(isFresh), needed: needed ?? undefined } };
     },
   });
   sample({ clock: asked.filterMap((request) => request ?? undefined), target: fetchFx });
@@ -102,8 +109,8 @@ const $monthPeriod = combine($month, $upcomingPeriod, (month, upcoming) => {
 });
 
 const $scheduleShown = combine($widgetShown, $agendaShown, (widget, agenda) => widget || agenda);
-const upcoming = keptEvents($upcomingPeriod, $scheduleShown);
-const month = keptEvents($monthPeriod, $widgetShown);
+const upcoming = keptEvents($upcomingPeriod, $scheduleShown, $today);
+const month = keptEvents($monthPeriod, $widgetShown, createStore(null));
 month.$savedAt.reset($monthPeriod.updates);
 
 const $read = createStore(false).on(upcoming.loaded, () => true).reset(noAccounts);

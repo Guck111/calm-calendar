@@ -2,7 +2,7 @@ import { combine, createEffect, createEvent, createStore, merge, sample, type St
 import { t } from "../shared/i18n";
 import { keepInSaved, occurrenceStart, onCalendarsTouched, onEventWritten, sameCalendar, type TouchedCalendars, type WrittenEvent } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { covers, eventsFor, hasEventsFor, isIn, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
+import { covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
 import { affectedBy, inEach, isSeries, withWritten, type EventsByCalendar } from "../shared/api/written";
 import { addDays, type DateRange } from "../shared/lib/date";
@@ -133,7 +133,8 @@ export const outdated = (answers: CalendarAnswers, ids: string[]): CalendarAnswe
   Object.fromEntries(entriesOf(answers).map(([id, a]) => [id, ids.includes(id) ? { ...a, at: undefined } : a]));
 
 export const $hidden = createStore<Hidden[]>([])
-  .on(eventsHidden, (list, hidden) => [...list, ...hidden])
+  // a deletion sent again hides the same events
+  .on(eventsHidden, (list, hidden) => [...list.filter(({ key }) => !hidden.some((h) => h.key === key)), ...hidden])
   .on(eventsRestored, (list, { hidden }) => list.filter(({ key }) => key !== hidden.key))
   .on(hidingEnded, (list, keys) => list.filter(({ key }) => !keys.includes(key)));
 
@@ -181,7 +182,7 @@ type Asked = Pick<CalendarRange, "range" | "at">;
 /** Google gave the period, and nothing the app knows of has changed there since */
 const isAnswered = (asked: Asked | undefined, range: DateRange): asked is Asked & { at: number } =>
   asked?.at !== undefined && covers(asked.range, range);
-const isFresh = (asked: Asked | undefined, range: DateRange): boolean => isAnswered(asked, range) && Date.now() - asked.at < FRESH_MS;
+const isFresh = (asked: Asked | undefined, range: DateRange): boolean => isAnswered(asked, range) && isRecent(asked.at, FRESH_MS);
 
 /** what the load on its way will give for each calendar; null: none is */
 const $onTheWay = createStore<Record<string, Asked> | null>(null)

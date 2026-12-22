@@ -18,16 +18,41 @@ const isAsked = (asked: URLSearchParams, zone?: string) => {
 export const partOf = (body: Page<RawEvent>, query: Record<string, string>): Page<RawEvent> =>
   ({ ...body, items: body.items?.filter(isAsked(new URLSearchParams(query), body.timeZone)) });
 
-/** The events of a period from a saved answer for a longer one: a week paged past was read together with its neighbors */
-export const recallLonger = (calendar: string, query: Record<string, string>): CacheEntry | undefined => {
-  const { timeMin, timeMax, pageToken } = query;
-  // the pages before this one are there already
-  if (pageToken) return undefined;
-  const longer = recallAll(calendar).find(({ asked, saved }) =>
-    !asked.has("q") && !asked.has("pageToken") && !(saved.body as Page<RawEvent>).nextPageToken &&
-    (asked.get("timeMin") as string) <= timeMin && (asked.get("timeMax") as string) >= timeMax);
-  if (!longer) return undefined;
-  return { at: longer.saved.at, body: partOf(longer.saved.body as Page<RawEvent>, query) };
+type SavedAnswer = ReturnType<typeof recallAll>[number];
+/** an answer with all the events of a period: no page of one, no search */
+const isWhole = ({ asked, saved }: SavedAnswer): boolean =>
+  !asked.has("q") && !asked.has("pageToken") && !(saved.body as Page<RawEvent>).nextPageToken;
+const boundsOf = ({ asked }: SavedAnswer) => ({ timeMin: asked.get("timeMin") as string, timeMax: asked.get("timeMax") as string });
+
+/** The newest saved answer to a request. The events of a period may be in one for a longer period too: a week paged past
+ *  was read together with its neighbors */
+export const recallNewest = (pathKey: string, query: Record<string, string>): CacheEntry | undefined => {
+  const isOwn = ({ asked }: SavedAnswer) => asked.toString() === new URLSearchParams(query).toString();
+  const hasItsPeriod = (answer: SavedAnswer) => {
+    const { timeMin, timeMax } = boundsOf(answer);
+    // the pages before a further one are there already
+    return !query.pageToken && isWhole(answer) && timeMin <= query.timeMin && timeMax >= query.timeMax;
+  };
+  const answers = recallAll(pathKey);
+  const [own, longer] = [isOwn, hasItsPeriod].map((fits) => answers.find(fits)?.saved);
+  if (!longer || (own && own.at >= longer.at)) return own;
+  return { at: longer.at, body: partOf(longer.body as Page<RawEvent>, query) };
+};
+
+export type SavedPeriod = { timeMin: string; timeMax: string; at: number };
+/** What the saved answers have of a period, from its start to the first gap: the parts to take from one answer each,
+ *  the newest that has them */
+export const savedPeriods = (pathKey: string, { timeMin, timeMax }: Record<string, string>): SavedPeriod[] => {
+  const answers = recallAll(pathKey).filter(isWhole).map((answer) => ({ ...boundsOf(answer), at: answer.saved.at }));
+  const periods: SavedPeriod[] = [];
+  for (let from = timeMin; from < timeMax; from = periods[periods.length - 1].timeMax) {
+    const newest = answers.findIndex((a) => a.timeMin <= from && a.timeMax > from);
+    if (newest < 0) break;
+    const newerStarts = answers.slice(0, newest).map((a) => a.timeMin).filter((start) => start > from);
+    const [until] = [timeMax, answers[newest].timeMax, ...newerStarts].sort();
+    periods.push({ timeMin: from, timeMax: until, at: answers[newest].at });
+  }
+  return periods;
 };
 
 /** the guests of an event Google answered with: it may leave out those it was not asked to change */
