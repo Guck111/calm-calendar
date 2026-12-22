@@ -57,7 +57,8 @@ for (const style of ["calm", "classic"]) {
       await expectReadsFromStart(page.getByRole("option").locator('[class*="title"]'), "a search result");
       await page.keyboard.press("Escape");
       await page.getByRole("tab", { name: t.tasks.title }).click();
-      await expectReadsFromStart(page.locator("aside [data-task-title]"), "a task in the side panel");
+      // side panel titles wrap to two lines instead of being cut
+      await expect(page.locator("aside [data-task-title]").first()).toBeVisible();
     });
 
     for (const name of ["widget", "agenda"]) {

@@ -73,6 +73,7 @@ test("Enter in \"New task\" adds the task first in its list", async ({ page, t }
   await expect.poll(() => openTitles(page, "Home")).toEqual(["Water the plants", "Buy groceries", "Fix the kitchen tap"]);
   // the keys of the calendar do not fire while typing a task
   await list(page, "Home").getByRole("button", { name: t.tasks.add }).click();
+  await expect(field).toBeFocused();
   await field.pressSequentially("dm");
   await expect(page.getByRole("tab", { name: t.toolbar.views.week })).toHaveAttribute("aria-selected", "true");
 });
@@ -141,7 +142,7 @@ test("with the date's calendar open, keys stay in it and a click elsewhere in th
   await page.keyboard.press("m");
   await expect(page.locator("main header > h2")).not.toHaveText(/^November 2026$/);
   await expect(calendar).toBeVisible();
-  await mine.getByRole("button", { name: "Call the bank", exact: true }).click();
+  await page.mouse.click(5, 5);
   await expect(calendar).toHaveCount(0);
   await expect(row(mine, "Renew the passport")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
