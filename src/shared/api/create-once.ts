@@ -6,7 +6,7 @@ import type { AppError, Creation, EventDraft } from "./types";
 
 type Body = Record<string, unknown>;
 type Query = Record<string, string>;
-type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: Query, body?: Body) => Promise<T>;
+export type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: Query, body?: Body) => Promise<T>;
 
 /** Google may have done the request: its answer did not come, or could not be read. Without the saved sign-in the request
  *  never left the computer */
