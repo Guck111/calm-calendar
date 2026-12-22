@@ -41,6 +41,7 @@ export type SharedSchedule = {
   offlineSince: number | null;
   calendarsSavedAt: number | null;
   eventsSavedAt: number | null;
+  monthSavedAt: number | null;
   /** Tauri may bring two messages sent at once in the other order. The numbers grow within one run of the main window;
    *  none in a browser, where nothing is sent */
   order?: { run: number; number: number };

@@ -1,7 +1,7 @@
 // The model of the small windows: the widget, the tray agenda and quick add. Each is a page of its own. The main window
 // reads the calendars, the events and the tasks from Google and sends them here
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { $cachedCalendarsAt, $cachedEventsAt, $offlineSince } from "../model/connection";
+import { $cachedCalendarsAt, $cachedEventsAt, $offlineSince, oldest } from "../model/connection";
 import { languageChanged, localeChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { DEMO, isDemo } from "../shared/api/demo";
@@ -99,7 +99,7 @@ const readHere = async (accounts: string[], month?: Date): Promise<SharedSchedul
   const { events, temporarilyFailed = [] } = await loadEvents(calendars, schedulePeriod(startOfDay(new Date())));
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is an event of no account, so it is left out
   const monthEvents = month ? (await loadEvents(calendars, gridOf(month))).events : [];
-  return { accounts, calendars, events, monthEvents, failed: temporarilyFailed.length > 0, offlineSince: null, calendarsSavedAt: null, eventsSavedAt: null };
+  return { accounts, calendars, events, monthEvents, failed: temporarilyFailed.length > 0, offlineSince: null, calendarsSavedAt: null, eventsSavedAt: null, monthSavedAt: null };
 };
 
 type Asked = { accounts: string[]; month?: Date };
@@ -171,7 +171,11 @@ export const $loading = combine($schedule, $signedIn, (schedule, signedIn) => si
 
 sample({ source: $schedule, fn: (schedule) => schedule?.offlineSince ?? null, target: $offlineSince });
 sample({ source: $schedule, fn: (schedule) => schedule?.calendarsSavedAt ?? null, target: $cachedCalendarsAt });
-sample({ source: $schedule, fn: (schedule) => schedule?.eventsSavedAt ?? null, target: $cachedEventsAt });
+sample({
+  source: { schedule: $schedule, showsMonth: $showsMonth },
+  fn: ({ schedule, showsMonth }) => oldest(schedule?.eventsSavedAt, showsMonth ? schedule?.monthSavedAt : null),
+  target: $cachedEventsAt,
+});
 
 // --- tasks: open ones due by tomorrow, for the widget (today and overdue) and the tray agenda (today, tomorrow).
 // Google limits the Tasks requests of the whole app a day, so only the main window reads them: it sends them here

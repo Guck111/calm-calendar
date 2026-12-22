@@ -86,7 +86,10 @@ const keptEvents = ($period: Store<DateRange | null>, $needed: Store<boolean>) =
     // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is in no period, so the filter drops it
     range ? withoutHidden(oneCopyPerMeeting(calendars.flatMap(({ id }) => answers[id]?.events ?? []), calendars).filter(isIn(range)), hidden) : [],
   );
-  return { loaded, failed, $events };
+  const $savedAt = createStore<LoadedEvents["cachedAt"]>({})
+    .on(loaded, (_, { cachedAt = {} }) => cachedAt)
+    .on(signOutFx.done, (ages, { params: account }) => (account ? { ...ages, [account]: undefined } : {}));
+  return { loaded, failed, $events, $savedAt };
 };
 
 const $upcomingPeriod = combine($today, $weekStart, schedulePeriod);
@@ -101,11 +104,9 @@ const $monthPeriod = combine($month, $upcomingPeriod, (month, upcoming) => {
 const $scheduleShown = combine($widgetShown, $agendaShown, (widget, agenda) => widget || agenda);
 const upcoming = keptEvents($upcomingPeriod, $scheduleShown);
 const month = keptEvents($monthPeriod, $widgetShown);
+month.$savedAt.reset($monthPeriod.updates);
 
 const $read = createStore(false).on(upcoming.loaded, () => true).reset(noAccounts);
-const $savedAt = createStore<LoadedEvents["cachedAt"]>({})
-  .on(upcoming.loaded, (_, { cachedAt = {} }) => cachedAt)
-  .on(signOutFx.done, (ages, { params: account }) => (account ? { ...ages, [account]: undefined } : {}));
 
 type Waiting = { retryIn?: number };
 /** the last read left something to try again soon: a calendar refused for a while, or saved data without a network */
@@ -137,9 +138,11 @@ const $shared = combine(
     eventsFailed: $eventsFailed,
     offlineSince: $offlineSince,
     calendarsSavedAt: $cachedCalendarsAt,
-    savedAt: $savedAt,
+    savedAt: upcoming.$savedAt,
+    monthSavedAt: month.$savedAt,
+    monthPeriod: $monthPeriod,
   },
-  ({ accounts, listed, calendars, read, events, monthEvents, listFailed, missing, eventsFailed, offlineSince, calendarsSavedAt, savedAt }): SharedSchedule => ({
+  ({ accounts, listed, calendars, read, events, monthEvents, listFailed, missing, eventsFailed, offlineSince, calendarsSavedAt, savedAt, monthSavedAt, monthPeriod }): SharedSchedule => ({
     accounts,
     calendars: listed ? calendars : null,
     events: read ? events.map(shownPart) : null,
@@ -148,6 +151,8 @@ const $shared = combine(
     offlineSince,
     calendarsSavedAt,
     eventsSavedAt: oldest(...Object.values(savedAt ?? {})),
+    // a read may end after the widget is back at the current month
+    monthSavedAt: monthPeriod && oldest(...Object.values(monthSavedAt ?? {})),
   }),
 );
 
