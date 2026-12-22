@@ -355,7 +355,7 @@ export const Widget = () => {
             onCreate={async (draft) => {
               await createAndShow(draft, () => {
                 refresh();
-                broadcast("events-changed", { from: "widget" });
+                broadcast("events-changed", { from: "widget", calendarId: draft.calendarId });
               });
               track("event_created", { via: "quick_add" });
             }}

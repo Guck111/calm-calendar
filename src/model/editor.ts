@@ -48,7 +48,7 @@ import { overLimit } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
-import { actionFailed, actionStarted, deleteKey, deletionSaved, eventShifted, reloadRequested, type Hidden, type HiddenCopy } from "./events";
+import { actionFailed, actionStarted, calendarsTouched, deleteKey, deletionSaved, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";
 import { languageChanged } from "./locale";
 
 export const eventOpened = createEvent<CalendarEvent>();
@@ -663,10 +663,16 @@ sample({
   fn: ({ params }) => ({ ...hiddenFor(params), copies: [] }),
   target: deletionSaved,
 });
+// Google may take the copies in the user's other accounts away too, and no event tells of it
+sample({
+  clock: deleteFx.finally,
+  fn: ({ params }) => ({ calendarIds: (params.draft.alsoIn ?? []).map((copy) => copy.calendarId) }),
+  target: calendarsTouched,
+});
 const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
-sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
+sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
 const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
-sample({ clock: mayHaveChanged, fn: () => undefined, target: reloadRequested });
+sample({ clock: mayHaveChanged, fn: () => undefined, target: rereadRequested });
 mayHaveChanged.watch(() => broadcast("events-changed", { from: "main" }));
 patchFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 rsvpFx.done.watch(() => broadcast("events-changed", { from: "main" }));

@@ -14,7 +14,7 @@ import { isTransient, overLimit, triedAgainLater } from "../shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
-import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -138,7 +138,7 @@ sample({
   }),
   target: eventsRestored,
 });
-sample({ clock: undone, filter: (p) => p.kind === "deleted", target: reloadRequested });
+sample({ clock: undone, filter: (p) => p.kind === "deleted", target: rereadRequested });
 // undo move: of the current event only the time (and its time zone) changes — edits made
 // after the move (color, place) stay
 const restoredMove = sample({
@@ -176,7 +176,7 @@ sample({
 
 // after undoing a move the list is reloaded: the screen shows what is in Google; the widget and tray agenda too
 // before the reload: it takes the events as they are now
-sample({ clock: restoreMoveFx.finally, target: reloadRequested });
+sample({ clock: restoreMoveFx.finally, target: rereadRequested });
 restoreMoveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 restoreMoveFx.failData.watch((e) => e.kind === "other" && logError("undo move failed", e));
 sample({ clock: restoreMoveFx, fn: () => undefined, target: actionStarted });
@@ -398,7 +398,7 @@ const allResent = sample({
   filter: (list, { params }) => Boolean(params.resent) && !list.length,
   fn: () => undefined,
 });
-sample({ clock: allResent, target: reloadRequested });
+sample({ clock: allResent, target: rereadRequested });
 allResent.watch(() => broadcast("events-changed", { from: "main" }));
 
 // didn't go through (offline, sign-in expired, too many requests): waits as above. A final answer has already taken the

@@ -68,7 +68,7 @@ export const QuickWindow = () => {
           variant="popup"
           calendars={writable}
           onCreate={async (draft) => {
-            await createAndShow(draft, () => broadcast("events-changed", { from: "quick" }));
+            await createAndShow(draft, () => broadcast("events-changed", { from: "quick", calendarId: draft.calendarId }));
             track("event_created", { via: "quick_add" });
             hide();
           }}

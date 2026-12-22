@@ -153,6 +153,9 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
   return at < 0 ? { account: "", googleId: ref } : { account: ref.slice(0, at), googleId: ref.slice(at + 1) };
 };
 
+/** a calendar shared between two accounts of the app has an id in each of them, but its events are the same ones */
+export const sameCalendar = (a: string, b: string): boolean => splitRef(a).googleId === splitRef(b).googleId;
+
 /** Read with a fallback: remember the response, and without network, or while the computer does not give out the saved
  *  sign-in, return the last saved one.
  *  onSaved: the caller takes the saved answer's time and tells of it itself once it shows the answer */
@@ -392,6 +395,15 @@ const savedOf = (calendar: string): string => {
   return `${account}|${eventsPath(googleId)}`;
 };
 
+/** Calendars this window asked Google to change an event in, when no event came back: it was deleted, or the request
+ *  failed and may still have gone through; id: the event, or the series, if it is known; guests: the ones it was sent with */
+export type TouchedCalendars = { calendarIds: string[]; id?: string; guests?: string[] };
+const touchListeners = new Set<(touched: TouchedCalendars) => void>();
+export const onCalendarsTouched = (listener: (touched: TouchedCalendars) => void): (() => void) => {
+  touchListeners.add(listener);
+  return () => touchListeners.delete(listener);
+};
+
 /** Request to a calendar's events: account and Google id come from the app calendar id */
 const api = async <T = unknown>(
   calendar: string,
@@ -402,18 +414,25 @@ const api = async <T = unknown>(
 ): Promise<T> => {
   const { account, googleId } = splitRef(calendar);
   const saved = savedOf(calendar);
-  const id = decodeURIComponent(suffix.slice(1));
+  const id = decodeURIComponent(suffix.split("/")[1] ?? "");
+  const request = googleRequest<T>(account, method, `${eventsPath(googleId)}${suffix}`, query, body);
+  if (method === "GET") return request;
+  const movedTo = query?.destination && calendarRef(account, query.destination);
   const forgetDeleted = () => method === "DELETE" && forgetSaved(saved, (e) => e.id === id || e.recurringEventId === id);
-  const answer = await googleRequest<T>(account, method, `${eventsPath(googleId)}${suffix}`, query, body).catch((e: unknown) => {
+  const guests = (body as Partial<RawEvent> | undefined)?.attendees?.map(({ email }) => email) ?? [];
+  const tellTouched = () =>
+    touchListeners.forEach((l) => l({ calendarIds: movedTo ? [calendar, movedTo] : [calendar], ...(id ? { id } : {}), ...(guests.length ? { guests } : {}) }));
+  const answer = await request.catch((e: unknown) => {
     if (alreadyGone(toAppError(e))) forgetDeleted();
+    tellTouched();
     throw e;
   });
   forgetDeleted();
   const raw = answer as RawEvent | null | undefined;
-  if ((method === "POST" || method === "PATCH") && raw?.id) {
-    const movedTo = query?.destination;
-    keepWritten(raw, movedTo ? savedOf(calendarRef(account, movedTo)) : saved, saved);
-    const written = movedTo ? { calendarId: calendarRef(account, movedTo), raw, from: calendar } : { calendarId: calendar, raw };
+  if (!raw?.id) tellTouched();
+  else {
+    keepWritten(raw, movedTo ? savedOf(movedTo) : saved, saved);
+    const written = movedTo ? { calendarId: movedTo, raw, from: calendar } : { calendarId: calendar, raw };
     writeListeners.forEach((l) => l(written));
   }
   return answer;
@@ -1494,7 +1513,7 @@ export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): 
 };
 
 const sameGoogleEvent = (copy: MeetingCopy, e: CalendarEvent): boolean =>
-  copy.id === e.id && splitRef(copy.calendarId).googleId === splitRef(e.calendarId).googleId;
+  copy.id === e.id && sameCalendar(copy.calendarId, e.calendarId);
 
 /** the same event with our new response */
 export const withResponse = (e: CalendarEvent, status: ResponseStatus): CalendarEvent => ({
