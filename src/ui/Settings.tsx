@@ -92,9 +92,11 @@ const THEMES: Theme[] = ["system", "light", "dark"];
 const ALERT_MODES: AlertMode[] = ["off", "calls", "all"];
 const SOUNDS = ["off", "windows", "chime", "bell", "marimba"] as const;
 /** the last line of the sound list: opens the file dialog */
+// Stryker disable next-line StringLiteral: any value that is no sound's own tells the last line apart
 const CHOOSE_SOUND = "choose";
 
 const soundError = (e: unknown): string => {
+  // Stryker disable next-line StringLiteral: only the two kinds below are told apart from the rest
   const kind = isAppError(e) ? e.kind : "other";
   if (kind === "file_too_large") return t.sound.tooLarge;
   return kind === "unsupported_file" ? t.sound.badFile : t.errors.settingFailed;
@@ -194,6 +196,7 @@ const FeedsSection = () => {
 
   const add = async (e: SubmitEvent) => {
     e.preventDefault();
+    // Stryker disable next-line MethodExpression: the browser gives the value of a link field without spaces around it
     const link = url.trim();
     if (!link) return;
     if (!looksLikeUrl(link)) return setError(t.settings.feedFailed);
@@ -253,7 +256,7 @@ const FeedsSection = () => {
             setError(null);
           }}
         />
-        <Button type="submit" disabled={busy || !url.trim()}>
+        <Button type="submit" disabled={/* Stryker disable next-line MethodExpression: the browser gives the value of a link field without spaces around it */ busy || !url.trim()}>
           {t.settings.feedAdd}
         </Button>
       </form>
@@ -336,6 +339,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [glass, setGlassState] = useState(false);
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
+  // Stryker disable next-line StringLiteral: a list with a value it does not have shows its first line, which is Off
   const [alerts, setAlertsState] = useState<AlertMode>("off");
   const [sound, setSoundState] = useState<ReminderSound>("windows");
   const [customSound, setCustomSound] = useState<string | null>(null);
@@ -343,6 +347,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
   const [hotkeyError, setHotkeyError] = useStateFor<string>(() => lang);
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
+  // Stryker disable next-line ObjectLiteral: a switch without a value is drawn off
   const [desktop, setDesktop] = useState<DesktopState>({ widget: false, on_top: false, autostart: false });
   const [error, setError] = useStateFor<string>(() => lang);
   const [section, setSection] = useState<SectionId>("look");
@@ -357,6 +362,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     e.preventDefault();
     const next = SECTIONS[(SECTIONS.indexOf(section) + step + SECTIONS.length) % SECTIONS.length];
     openSection(next);
+    // Stryker disable next-line OptionalChaining: the list always has the tab of every section
     e.currentTarget.querySelector<HTMLElement>(`#settings-tab-${next}`)?.focus();
   };
   const reschedule = onReschedule;
@@ -396,10 +402,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
         autostart: untouched("autostart") ? read.autostart : d.autostart,
       })),
     );
-  }, []);
+  }, /* Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one */ []);
 
   const toggleWidget = async (visible: boolean) => {
     const isLatest = changeStarted("widget");
+    // Stryker disable next-line ObjectLiteral: a switch left without a value stays on the screen as it was, the pressed one too
     setDesktop((d) => ({ ...d, widget: visible }));
     try {
       await setWidget({ visible });
@@ -411,6 +418,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
   const toggleOnTop = async (onTop: boolean) => {
     const isLatest = changeStarted("on_top");
+    // Stryker disable next-line ObjectLiteral: a switch left without a value stays on the screen as it was, the pressed one too
     setDesktop((d) => ({ ...d, on_top: onTop }));
     try {
       await setWidget({ onTop });
@@ -423,6 +431,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   // autostart can be disabled in Task Manager: the toggle shows what actually happened
   const toggleAutostart = async (enabled: boolean) => {
     const isLatest = changeStarted("autostart");
+    // Stryker disable next-line ObjectLiteral: a switch left without a value stays on the screen as it was, the pressed one too
     setDesktop((d) => ({ ...d, autostart: enabled }));
     try {
       const actual = await setAutostart(enabled);
@@ -446,7 +455,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (untouched("hotkey")) setHotkeyState(st.quick_hotkey ?? OFF);
       if (untouched("stats")) setUsageStatsState(st.usage_stats);
     });
-  }, []);
+  }, /* Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one */ []);
 
   const pickHotkey = async (value: string) => {
     const isLatest = changeStarted("hotkey");
@@ -549,7 +558,9 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
     [],
   );
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => followTheme(setTheme), []);
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => followAppearance(setAppearance), []);
   useEffect(
     () => initGlass((calendar, widget) => {
@@ -848,6 +859,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             <select
               className={s.select}
               aria-label={t.settings.holidays}
+              // Stryker disable next-line StringLiteral: a list with a value it does not have shows its first line, which is None
               value={holidayRegion ?? ""}
               onChange={(e) => changeHolidays(e.target.value || null)}
             >
