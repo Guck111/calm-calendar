@@ -15,7 +15,10 @@ vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()
 vi.mock("../shared/api/bridge", async (original) => ({
   ...(await original<object>()),
   googleRequest: mocks.google,
-  signOut: async (account: string) => void (mocks.accounts = mocks.accounts.filter((a) => a !== account)),
+  signOut: async (account: string) => {
+    mocks.accounts = mocks.accounts.filter((a) => a !== account);
+    (await import("../shared/api/cache")).clearCache(account);
+  },
   getAuthStatus: async () => ({ clientSource: "file", accounts: mocks.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
 }));
 
@@ -332,6 +335,21 @@ describe("this and following", () => {
     await everywhere(app, () => app.remove(app.find("Daily", 9), "following"), []);
   });
 
+  it("deleted, after the series lost its rule elsewhere: the chosen days go though Google was asked for nothing", async () => {
+    const app = await started();
+    const day = app.find("Daily", 11);
+    const draft = { ...app.draftOf(day, {}), id: day.id };
+    delete events[ME][0].recurrence;
+    reads = () => PAUSED;
+    app.editor.deleteRequested({ draft, scope: "following", event: day });
+    app.undo.undoDismissed();
+    await wait();
+    await app.refresh();
+    expect(requests).toEqual([]);
+    expect(app.screen()).toEqual(days(10, 9));
+    expect(app.widget()).toEqual(days(10, 9));
+  });
+
   it("of an all-day series deleted, waiting for Google: the chosen day stays away also after Windows changed its time zone", async () => {
     const zone = localTimeZone();
     onTestFinished(() => void vi.stubEnv("TZ", zone));
@@ -414,6 +432,29 @@ describe("a meeting of two accounts", () => {
     await app.refresh();
     expect([app.screen(), app.widget(), app.reminders()]).toEqual([[], [], []]);
   });
+});
+
+it("an answer that comes after the sign-out of its account leaves nothing behind", async () => {
+  mocks.accounts = [ME, WORK];
+  events[ME] = [single("Lunch", 10)];
+  const app = await started();
+  held = [];
+  app.editor.eventPatched({ event: app.find("Lunch", 10), patch: { colorId: "5" } });
+  await vi.waitFor(() => expect(held).toHaveLength(1));
+  const [{ answer }] = held;
+  app.auth.signOutClicked(ME);
+  await wait();
+  answer();
+  await wait();
+  expect([app.screen(), app.widget()]).toEqual([[], []]);
+  expect(Object.values(localStorage).join()).not.toContain("Lunch");
+  // the event as the answer had it is not measured against after a new sign-in: an older state read then counts
+  mocks.accounts = [ME, WORK];
+  events[ME] = [single("Lunch", 11, 12, { updated: new Date(+NOW - 1000).toISOString() })];
+  app.auth.appStarted();
+  await wait();
+  app.model.eventsChanged({ goes: [], touched: [], comes: [{ calendarId: `${ME}\u0000${ME}`, raw: single("Lunch", 12) as never, sent: [], began: Date.now(), at: Date.now() }] });
+  expect(app.widget()).toEqual(["Lunch 12/12"]);
 });
 
 it("an answer that comes after a sign-out and a new sign-in is not measured by what was known before them", async () => {

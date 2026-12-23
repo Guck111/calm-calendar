@@ -1,7 +1,7 @@
 // The order of answers: Google does the changes one after another, the answers may come in any order
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef, toCalendarEvent, type RawEvent } from "./calendar";
-import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, withoutVersionsOf, type Come, type EventsChanged, type Versions } from "./changes";
+import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type Versions } from "./changes";
 import type { CalendarEvent } from "./types";
 import { withChange, type EventsByCalendar } from "./written";
 
@@ -175,11 +175,19 @@ describe("an event deleted, moved away or cut off", () => {
     expect(after(gone, come({ calendarId: OTHER }))).toBe(1);
     expect(after(gone, come({ raw: raw({ id: "f" }) }))).toBe(1);
     expect(after({ goes: [{ calendarId: MINE, id: "s", at: NOW }] }, come({ raw: day(11) }))).toBe(0);
+    expect(after({ goes: [{ calendarId: MINE, id: "s", alone: true, at: NOW }] }, come({ raw: day(11) }))).toBe(1);
   });
 
   it("comes back with a change begun after it, or once the clock was set back before it", () => {
     expect(after({ goes: [{ calendarId: MINE, id: "e", at: NOW }] }, come({ began: NOW }))).toBe(1);
     expect(after({ goes: [{ calendarId: MINE, id: "e", at: NOW + 1 }] }, come())).toBe(1);
+  });
+
+  it("is remembered as long as an answer can be late, not longer", () => {
+    const events = (versions: Versions) => [Object.keys(versions.events).length, versions.gone.length];
+    const { versions } = settled(NO_VERSIONS, message({ goes: [{ calendarId: MINE, id: "f", at: NOW }], comes: [come()] }), nothingSaved);
+    expect(events(settled(versions, message({}), nothingSaved, NOW + 3_599_999).versions)).toEqual([1, 1]);
+    expect(events(settled(versions, message({}), nothingSaved, NOW + 3_600_000).versions)).toEqual([0, 0]);
   });
 
   it("moved to another calendar, is not put back into the first one", () => {
@@ -201,16 +209,16 @@ describe("an event deleted, moved away or cut off", () => {
     const written = settled(NO_VERSIONS, message({ comes: [come()] }), nothingSaved).versions;
     expect(Object.keys(written.events)).toHaveLength(1);
     const mine = settled(written, message({ goes: [{ calendarId: MINE, id: "e", at: NOW }, { calendarId: MINE, series: "s", from: { at: NOW }, at: NOW }] }), nothingSaved).versions;
-    expect(withoutVersionsOf(mine, ME)).toEqual(NO_VERSIONS);
-    expect(withoutVersionsOf(mine, undefined)).toEqual(NO_VERSIONS);
-    expect(withoutVersionsOf(mine, WORK)).toEqual(mine);
+    expect(versionsOf(mine, [])).toEqual(NO_VERSIONS);
+    expect(versionsOf(mine, [WORK])).toEqual(NO_VERSIONS);
+    expect(versionsOf(mine, [ME])).toEqual(mine);
     const [remind, drag] = atGoogle([{ body: { reminders: popup(10) } }, { body: { summary: "x" }, account: WORK }], false).answers;
     const both = [remind, drag].reduce((versions, c) => settled(versions, message({ comes: [c] }), nothingSaved).versions, NO_VERSIONS);
-    expect(JSON.stringify(withoutVersionsOf(both, ME))).not.toContain(ME);
-    expect(Object.keys(withoutVersionsOf(both, ME).events)).toHaveLength(1);
+    expect(JSON.stringify(versionsOf(both, [WORK]))).not.toContain(ME);
+    expect(Object.keys(versionsOf(both, [WORK]).events)).toHaveLength(1);
     const { answers } = atGoogle([{ body: { reminders: popup(10) } }, { body: { reminders: popup(20) }, account: WORK }], false);
     const each = answers.reduce((versions, c) => settled(versions, message({ comes: [c] }), nothingSaved).versions, NO_VERSIONS);
-    expect(Object.values(withoutVersionsOf(each, ME).events).flatMap(({ reminders }) => Object.keys(reminders))).toEqual([WORK]);
+    expect(Object.values(versionsOf(each, [WORK]).events).flatMap(({ reminders }) => Object.keys(reminders))).toEqual([WORK]);
   });
 });
 
@@ -282,8 +290,8 @@ describe("one write of several requests", () => {
     const gone = async (method: "PATCH" | "DELETE" | "POST", suffix: string, status: number, destination?: string) =>
       (await heard(({ send }) => send(MINE, method, suffix, destination ? { destination } : undefined, {}), () => new Error(String(status)))).messages[0];
     for (const status of [404, 410]) {
-      expect((await gone("PATCH", "/a%2Fb", status)).goes).toMatchObject([{ calendarId: MINE, id: "a/b" }]);
-      expect((await gone("DELETE", "/e", status)).goes).toMatchObject([{ calendarId: MINE, id: "e" }]);
+      expect((await gone("PATCH", "/a%2Fb", status)).goes).toMatchObject([{ calendarId: MINE, id: "a/b", alone: true }]);
+      expect((await gone("DELETE", "/e", status)).goes).toEqual([{ calendarId: MINE, id: "e", at: expect.any(Number) as number }]);
       expect((await gone("POST", "/e/move", status, "other"))).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE, OTHER], id: "e" }] });
       expect((await gone("POST", "", status))).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE] }] });
     }

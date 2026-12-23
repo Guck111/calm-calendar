@@ -252,6 +252,17 @@ describe("what is told about a write", () => {
     expect((await touched(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toEqual({ calendarIds: [MINE, team], id: "m" });
   });
 
+  it("a day deleted is gone by the id it had on screen too, when the series was moved and its days have new ones", async () => {
+    const series = raw("s", 12, { recurrence: ["RRULE:FREQ=DAILY"] });
+    googleRequest.mockImplementation(async (_account: string, method: string, path: string) =>
+      (method === "DELETE" ? null : path.endsWith("/instances") ? { items: [raw("s_new", 12, { recurringEventId: "s", originalStartTime: time(12) })] } : series));
+    const heard = vi.fn<(change: EventsChanged) => void>();
+    const stop = onEventsChanged(heard);
+    await deleteOccurrence({ ...draft(), id: "s_old", recurringEventId: "s", originalStart: time(9), answersBack: [] }, "this");
+    stop();
+    expect(heard.mock.calls[0][0].goes.map((gone) => "id" in gone && gone.id)).toEqual(["s_new", "s_old"]);
+  });
+
   it("the guests are told too: they may be invited already, and no event on screen names them", async () => {
     const invited: EventDraft = { ...draft(), guests: [{ email: "Work@x" }] };
     googleRequest.mockRejectedValue({ kind: "network", message: "" });
