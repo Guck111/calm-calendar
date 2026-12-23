@@ -154,7 +154,7 @@ export function lint(root, { update = false, moved = false, show = console.log }
   if (update) {
     const files = listOf(found);
     const extra = added(files, old.files);
-    if (extra.length > 0 && !moved) return [...problems, ...extra, "The list was not changed: fix these, or, if the code only moved, add --moved"];
+    if (extra.length > 0 && !moved) return [...problems, ...extra, "The list was not changed: fix these, or, if the code only moved or the message changed after a partial fix, add --moved"];
     const more = grown(files, old.files);
     if (more.length > 0) return [...problems, `The list was not changed, it would allow more of: ${more.join(", ")}`];
     const list = { nestedTernaries: Math.min(nested.length, old.nestedTernaries), files };

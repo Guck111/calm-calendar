@@ -199,7 +199,7 @@ describe("the check with the project's settings", () => {
     writeList({ "src/model/old.ts": { [DUE]: 1 } });
     const before = readFileSync(join(root, LIST), "utf8");
     const line = `src/model/new.ts: ${DUE}`;
-    expect(lint(root, { update: true })).toEqual([`${line}`, "The list was not changed: fix these, or, if the code only moved, add --moved"]);
+    expect(lint(root, { update: true })).toEqual([`${line}`, "The list was not changed: fix these, or, if the code only moved or the message changed after a partial fix, add --moved"]);
     expect(readFileSync(join(root, LIST), "utf8")).toBe(before);
     const shown = [];
     expect(lint(root, { update: true, moved: true, show: (text) => shown.push(text) })).toEqual([]);
