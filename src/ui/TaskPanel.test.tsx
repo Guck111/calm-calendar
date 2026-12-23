@@ -687,6 +687,53 @@ describe("typed text", () => {
     expect(screen.queryByRole("button", { name: "Fix the tap" })).toBeNull();
   });
 
+  it("of a new subtask is seen at once after the next sign-in, and does not take the focus from where it is", async () => {
+    const { accountsAre, sent, scope } = await signing();
+    const typing = async () => {
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+    };
+    await typing();
+    await accountsAre(...mail(false));
+    expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+    await accountsAre(...mail(true));
+    expect(field("New subtask").value).toBe("Buy a washer");
+    expect(document.activeElement).toBe(field("New subtask"));
+    await accountsAre(...mail(false));
+    const other = document.body.appendChild(document.createElement("input"));
+    other.focus();
+    await accountsAre(...mail(true));
+    expect(field("New subtask").value).toBe("Buy a washer");
+    expect(document.activeElement).toBe(other);
+    other.remove();
+    field("New subtask").focus();
+    fireEvent.keyDown(field("New subtask"), { key: "Enter" });
+    await settle();
+    expect(sent.created).toEqual([["mine", "Buy a washer", "tap"]]);
+    fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+    await settle();
+    // a later read opens nothing by itself
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+  });
+
+  it("of a new subtask waits when a line for another subtask is open after the sign-in", async () => {
+    const office: TaskList = { id: "office", googleId: "office", account: WORK, title: "Office" };
+    const report = task("report", { title: "Send the report", listId: "office", account: WORK });
+    const { accountsAre } = await signing([tap, report], [mine, home, office]);
+    const line = async (name: string, text: string) => {
+      await click(button(name));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), text);
+    };
+    await line("Fix the tap", "Buy a washer");
+    await accountsAre(...mail(false));
+    await line("Send the report", "Ask Anna");
+    await accountsAre(...mail(true));
+    expect(screen.getAllByRole("textbox", { name: "New subtask" }).map((x) => (x as HTMLInputElement).value)).toEqual(["Ask Anna"]);
+  });
+
   it("of a new task and a new subtask outlives an expired sign-in", async () => {
     const { accountsAre } = await signing();
     const line = () => within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;

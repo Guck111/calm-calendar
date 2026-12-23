@@ -55,9 +55,9 @@ const onOneLine = (field: HTMLTextAreaElement): string => {
   return field.value;
 };
 
-/** The cursor where it stands in a field of one line. A task opened again after a sign-in does not take the focus from
- *  where it is now */
-const focusAtEnd = (field: HTMLTextAreaElement, resumed: boolean) => {
+/** The cursor where it stands in a field of one line. A task or a line opened again after a sign-in does not take the
+ *  focus from where it is now */
+const focusAtEnd = (field: HTMLTextAreaElement | HTMLInputElement, resumed: boolean) => {
   if (!resumed || document.activeElement === document.body) field.focus();
   field.setSelectionRange(-1, -1);
 };
@@ -291,6 +291,10 @@ const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
   const title = lines[task.key]?.text ?? "";
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
+  const input = useRef<HTMLInputElement>(null);
+  const resumed = useRef(title !== "");
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+  useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
   const add = () => {
     if (title.trim()) create({ listId: task.listId, title, parent: task.id });
     setTitle("");
@@ -300,7 +304,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
       <label className={s.add}>
         <Plus size={12} />
         <input
-          autoFocus
+          ref={input}
           className={s.addInput}
           value={title}
           maxLength={TITLE_MAX}

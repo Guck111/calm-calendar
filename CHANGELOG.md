@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **What you type in a task is no longer lost** when your Google sign-in expires, when you click another task in the widget, or when Google is only just answering about a new task.
+- A subtask you were typing is there at once after you sign in again.
 - When Google does not give the tasks of one of your accounts, they stay on screen, with the task you are editing, and are read again later.
 - Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it.
 - After you save or close a task, the keyboard stays on it.

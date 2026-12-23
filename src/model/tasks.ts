@@ -20,6 +20,8 @@ export const taskOpened = createEvent<string | null>();
 export const openTaskRequested = createEvent();
 /** a task with unsaved text is back after a new sign-in: its editor opens again, the panel stays as it is */
 export const taskResumed = createEvent<string>();
+/** the same for the line of a new subtask: its task's key */
+export const subtaskResumed = createEvent<string>();
 
 /** accounts with a valid sign-in that allowed tasks, as one text: the tasks are read again only when it changes */
 export const $taskAccountsKey = $accounts.map((list) =>
@@ -183,7 +185,7 @@ const closedIfNotRead = (key: string | null, { tasks }: { tasks: Task[] }) =>
   tasks.some((x) => x.key === key && !x.completed) ? key : null;
 
 export const $newSubtaskOf = createStore<string | null>(null)
-  .on(subtaskStarted, (_, key) => key)
+  .on([subtaskStarted, subtaskResumed], (_, key) => key)
   .on(taskOpened, () => null)
   .on(tasksRemoved, closedIfRemoved)
   .on([tasksLoaded, tasksMerged], closedIfNotRead)

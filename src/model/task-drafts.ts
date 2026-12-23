@@ -3,7 +3,7 @@
 import { createEvent, createStore, sample } from "effector";
 import type { Task } from "@/shared/api/tasks";
 import { $accounts } from "./auth";
-import { $openTask, $taskAccounts, $tasks, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
+import { $newSubtaskOf, $openTask, $taskAccounts, $tasks, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
 export type TaskDraft = { title?: string; notes?: string; due?: string };
@@ -36,15 +36,17 @@ const $away = createStore<string[]>([]).on($accounts, (away, accounts) =>
   accounts.filter((a) => !a.signedIn || away.includes(a.email)).map((a) => a.email),
 );
 
-/** The first read of an account after its new sign-in brings the open task back, unless another one is open. After that
- *  the text waits until its task is opened: a later read must not open anything by itself */
+/** The first read of an account after its new sign-in brings the open task and the line of a new subtask back, unless
+ *  another one is open. After that the text waits until its place is opened: a later read must not open anything by itself */
 const back = sample({
   clock: [tasksLoaded, tasksMerged],
-  source: { away: $away, accounts: $taskAccounts, drafts: $taskDrafts, open: $openTask, tasks: $tasks },
-  fn: ({ away, accounts, drafts, open, tasks }, { failed }) => {
+  source: { away: $away, accounts: $taskAccounts, drafts: $taskDrafts, lines: $typedLines, open: $openTask, lineOf: $newSubtaskOf, tasks: $tasks },
+  fn: ({ away, accounts, drafts, lines, open, lineOf, tasks }, { failed }) => {
     const read = accounts.filter((a) => away.includes(a) && !failed.includes(a));
-    return { read, task: open === null ? tasks.find((x) => !x.completed && x.key in drafts && read.includes(x.account)) : undefined };
+    const waiting = (typed: Record<string, unknown>) => tasks.find((x) => !x.completed && x.key in typed && read.includes(x.account))?.key;
+    return { read, task: open === null ? waiting(drafts) : undefined, line: lineOf === null ? waiting(lines) : undefined };
   },
 });
 $away.on(back, (away, { read }) => away.filter((a) => !read.includes(a)));
-sample({ clock: back.filterMap(({ task }) => task?.key), target: taskResumed });
+sample({ clock: back.filterMap(({ task }) => task), target: taskResumed });
+sample({ clock: back.filterMap(({ line }) => line), target: subtaskResumed });
