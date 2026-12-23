@@ -188,7 +188,10 @@
     "src/main.tsx",
     "src/shared/lib/quick.ts",
     "src/ui/StatsNotice.tsx",
-    "src/shared/api/store.ts"
+    "src/shared/api/store.ts",
+    "src/ui/SettingsFeeds.tsx",
+    "src/ui/SettingsFormat.tsx",
+    "src/ui/FontSelect.tsx"
   ],
   [
     "src/ui/EventEditor.tsx",
