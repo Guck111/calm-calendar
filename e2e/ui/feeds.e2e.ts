@@ -3,7 +3,7 @@
 // "Football: City vs United" on Saturday; a link with "broken" is a web page, not a calendar.
 import type { Page } from "@playwright/test";
 import { test, expect, openApp, openSettings as openSection, eventBlock, dialog } from "./fixtures";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 const openSettings = (page: Page, t: typeof en) => openSection(page, t, "groupCalendar");
 

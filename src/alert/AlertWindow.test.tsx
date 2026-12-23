@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLang } from "../shared/i18n";
-import { eventColor } from "../shared/lib/colors";
-import { formatTime } from "../shared/lib/date";
+import { setLang } from "@/shared/i18n";
+import { eventColor } from "@/shared/lib/colors";
+import { formatTime } from "@/shared/lib/date";
 import { AlertWindow, alertStatus, type AlertItem } from "./AlertWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   setSize: vi.fn(async (_size: unknown) => {}),
   startDragging: vi.fn(async () => {}),
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -26,7 +26,7 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ setSize: mocks.setSize, startDragging: mocks.startDragging }),
   LogicalSize: class {

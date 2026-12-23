@@ -1,7 +1,7 @@
 // The four views as one button with a menu: takes the place of the tabs when the window is narrow.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { t } from "../shared/i18n";
-import type { ViewMode } from "../shared/lib/date";
+import { t } from "@/shared/i18n";
+import type { ViewMode } from "@/shared/lib/date";
 import { cx } from "./Button";
 import { ChevronDown } from "./icons";
 import s from "./ViewMenu.module.css";

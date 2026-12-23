@@ -1,6 +1,6 @@
 import { allSettled, createWatch, fork, scopeBind } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { clearCache, markOnline, onConnectionChange } from "../shared/api/cache";
+import { clearCache, markOnline, onConnectionChange } from "@/shared/api/cache";
 import { fetchStatusFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { $displayedOfflineSince, $offlineText, connectionChanged, savedDataText } from "./connection";
@@ -9,8 +9,8 @@ import { sendRemindersFx } from "./reminders";
 import { $lastSynced, retryFx } from "./sync";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("../shared/api/bridge", async (original) => ({
-  ...(await original<typeof import("../shared/api/bridge")>()),
+vi.mock("@/shared/api/bridge", async (original) => ({
+  ...(await original<typeof import("@/shared/api/bridge")>()),
   googleRequest: request,
 }));
 

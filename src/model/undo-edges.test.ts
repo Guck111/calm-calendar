@@ -1,22 +1,23 @@
 // "Undo" edge cases: timers, the bar's token, undoing a move, the deletion log and sign-out during a deletion
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { logError } from "../shared/lib/log";
+import * as api from "@/shared/api/event-save";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, saveFx } from "./editor";
+import { deleteFx, deleteRequested, eventMoved, moveFx, saveFx } from "./editor";
+import { fromEvent } from "./event-draft";
 import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo";
 
-vi.mock("../shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("../shared/api/calendar")>()),
+vi.mock("@/shared/api/event-save", async (original) => ({
+  ...(await original<typeof import("@/shared/api/event-save")>()),
   moveEvent: vi.fn(async () => undefined),
 }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();

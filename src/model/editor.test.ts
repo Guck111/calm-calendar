@@ -1,6 +1,6 @@
 import { allSettled, createWatch, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { $actionError } from "./events";
 import {
   $askScope,
@@ -9,7 +9,6 @@ import {
   $editorOpen,
   $mode,
   $recurrenceEdited,
-  applyChange,
   deleteClicked,
   deleteRequested,
   draftChanged,
@@ -23,8 +22,8 @@ import {
   saveFx,
   scopeCancelled,
   scopeChosen,
-  validate,
 } from "./editor";
+import { applyChange, validate } from "./event-draft";
 
 const base: EventDraft = {
   calendarId: "primary",

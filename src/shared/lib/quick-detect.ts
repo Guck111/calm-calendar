@@ -1,6 +1,6 @@
 // Quick add phrase language by its letters: a Russian phrase with an English UI
 // is read by the Russian parser. The UI language comes first: Latin script with a Spanish UI stays Spanish.
-import type { Lang } from "../i18n";
+import type { Lang } from "@/shared/i18n";
 
 const LATIN = /\p{Script=Latin}/u;
 const CYRILLIC = /\p{Script=Cyrillic}/u;

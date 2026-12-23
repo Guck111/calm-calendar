@@ -4,14 +4,14 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 
 ## Layout
 
-- `src/shared/lib`: pure logic (dates, recurrence rules, quick add parser). `src/shared/api`: Google, the bridge to Rust, events between windows.
+- `@/` in an import is `src/`. `src/shared/lib`: pure logic (dates, recurrence rules, quick add parser). `src/shared/api`: Google (reading: `calendar.ts`; saving and deleting: `event-*.ts`; "this and following": `series/`), the bridge to Rust, events between windows.
 - `src/model`: state (Effector). `src/ui`: components. `src/app`, `src/widget`, `src/agenda`, `src/quick`, `src/settings`, `src/alert`: the windows.
 - `src-tauri/src`: sign-in, the proxy to Google, windows, reminders, statistics. `analytics/`: the statistics service (Cloudflare Worker, D1). `site/*.html` is built by `scripts/build-site.mjs`: change the sources, not the pages.
 
 ## Commands
 
 - `npx vitest run <file>`: tests of one file. `npm test`: all unit tests.
-- `npx tsc --noEmit`, `npx tsc -p e2e`: types. `npm run lint`: code rules; `-- --update` after fixing an old violation. `npm run knip`: unused code. `npm run test:ui -- <file>`: interface tests on mock data.
+- `npm run typecheck`, `npx tsc -p e2e`: types (the first one also learns the classes of a changed `.module.css`). `npm run lint`: code rules; `-- --update` after fixing an old violation. `npm run knip`: unused code. `npm run test:ui -- <file>`: interface tests on mock data.
 - In `src-tauri`: `cargo test`, `cargo clippy --all-targets -- -D warnings`. In `analytics`: `npm test`, `npm run typecheck`.
 
 ## Rules

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import globalRaw from "./global.css?raw";
 import stylesRaw from "./styles.css?raw";
-import scheduleRaw from "../ui/ScheduleView.module.css?raw";
-import taskChipRaw from "../ui/TaskChip.module.css?raw";
+import scheduleRaw from "@/ui/ScheduleView.module.css?raw";
+import taskChipRaw from "@/ui/TaskChip.module.css?raw";
 
 const declarations = (raw: string, selector: string): Map<string, string> => {
   const css = raw.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");

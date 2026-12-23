@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { expandIcs, parseDuration, parseIcs, parseRule, parseTime, zoneOf } from "./ics";
+import { expandIcs } from "./ics/expand";
+import { parseDuration, parseTime, zoneOf } from "./ics/time";
+import { parseIcs } from "./ics/parse";
+import { parseRule } from "./ics/rule";
 
 const ics = (...parts: string[]) =>
   ["BEGIN:VCALENDAR", "VERSION:2.0", "X-WR-CALNAME:Schedule", ...parts, "END:VCALENDAR"].join("\r\n");
@@ -383,6 +386,20 @@ describe(".ics recurrence expansion", () => {
   it("an occurrence that started before the range and lasts into it is shown", () => {
     expect(starts(series("FREQ=WEEKLY;COUNT=3", "20261102T090000Z", "DURATION:P4D"), "2026-11-13T00:00:00Z", "2026-11-14T00:00:00Z"))
       .toEqual(["2026-11-09T09:00:00.000Z"]);
+  });
+
+  it("a rule that fits no day gives only the first one, and the days past the range are not looked at", () => {
+    const { getUTCDay } = Date.prototype;
+    let looked = 0;
+    const days = vi.spyOn(Date.prototype, "getUTCDay").mockImplementation(function (this: Date) {
+      if (++looked > 10_000) throw new Error("the rule is followed past the range");
+      return getUTCDay.call(this);
+    });
+    try {
+      expect(dates(series("FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30"), "2026-11-01T00:00:00Z", "2027-04-01T00:00:00Z")).toEqual(["2026-11-02"]);
+    } finally {
+      days.mockRestore();
+    }
   });
 
   it("at most 5000 occurrences are returned, an old first one not counted", () => {

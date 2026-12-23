@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 import { markOnline, onConnectionChange, recall, remember, savedAnswerShown } from "./cache";
 import { callSite } from "./invoke";
 import type { AppError } from "./types";
@@ -14,7 +14,7 @@ vi.mock("./bus", () => ({
     return host.tauri;
   },
 }));
-vi.mock("../lib/log", () => ({ logWarn }));
+vi.mock("@/shared/lib/log", () => ({ logWarn }));
 
 const bridge = await import("./bridge");
 const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, pickAndUpload, reopenSignIn, saveClientConfig, signIn, copySignInLink, signOut, toAppError } =

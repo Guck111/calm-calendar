@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { listEvents } from "./calendar";
 import { savedAt } from "./saved-parts";
 import { composeCalendars, hasEventsFor, loadEvents, type CalendarAnswers, type CalendarRange } from "./load";
-import { FEED_ACCOUNT } from "../lib/feeds";
+import { FEED_ACCOUNT } from "@/shared/lib/feeds";
 import type { AppError, Calendar, CalendarEvent } from "./types";
 
 vi.mock("./calendar", async (original) => ({

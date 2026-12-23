@@ -1,9 +1,11 @@
 // What the saved answers have of a period: which one is the newest, and parts of it when none has it whole
 import { ageOrder } from "./cache";
-import { eventsQuery, listEvents, savedOf, type PageReader } from "./calendar";
+import { eventsQuery, listEvents } from "./calendar";
+import { savedOf } from "./event-requests";
+import type { PageReader } from "./pages";
 import { recallNewest, savedPeriods } from "./saved-events";
 import type { CalendarEvent } from "./types";
-import type { DateRange } from "../lib/date";
+import type { DateRange } from "@/shared/lib/date";
 
 /** when Google gave the saved answer that has the events of the period */
 export const savedAt = (calendarId: string, range: DateRange): number | undefined => recallNewest(savedOf(calendarId), eventsQuery(range))?.at;

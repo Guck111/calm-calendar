@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { locale, localeVersion, t } from "../shared/i18n";
+import { locale, localeVersion, t } from "@/shared/i18n";
 import {
   addDays,
   addMonths,
@@ -16,8 +16,8 @@ import {
   startOfWeek,
   toDateKey,
   weekdayLabels,
-} from "../shared/lib/date";
-import { displayDate, parseDate } from "../shared/lib/date-input";
+} from "@/shared/lib/date";
+import { displayDate, parseDate } from "@/shared/lib/date-input";
 import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight } from "./icons";
 import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";

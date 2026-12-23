@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
-import { $signInActionsFocused, type AccessBlock, blockKey, copySignInLinkFx, signInCancelClicked, signInReopenClicked } from "../model/auth";
-import { t } from "../shared/i18n";
+import { $signInActionsFocused, type AccessBlock, blockKey, copySignInLinkFx, signInCancelClicked, signInReopenClicked } from "@/model/auth";
+import { t } from "@/shared/i18n";
 import s from "./SignInActions.module.css";
 
 /** While waiting for the browser with sign-in: the tab could have got lost or the person changed their mind — without a way out they'd wait 5 minutes.

@@ -8,7 +8,7 @@ import { displayDate, parseDate } from "./date-input";
 import { describeRule, weekdayLabel, weekdayLongName } from "./rrule";
 import { parseTime } from "./time-input";
 import { dateFormat } from "./date-format";
-import { regionUses12h, setFormat, setLang } from "../i18n";
+import { regionUses12h, setFormat, setLang } from "@/shared/i18n";
 
 const Real = Intl.DateTimeFormat;
 const plain = (s: string): string => s.replace(/[\u00a0\u202f\u2009]/g, " ");

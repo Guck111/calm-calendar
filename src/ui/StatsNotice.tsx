@@ -1,9 +1,9 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { $statsNoticeOpen, $turnOffFailed, noticeAnsweredInSettings, noticeKept, noticeTurnedOff } from "../model/stats-notice";
-import { $offeredUpdate } from "../model/update";
-import { subscribe } from "../shared/api/bus";
-import { t } from "../shared/i18n";
+import { $statsNoticeOpen, $turnOffFailed, noticeAnsweredInSettings, noticeKept, noticeTurnedOff } from "@/model/stats-notice";
+import { $offeredUpdate } from "@/model/update";
+import { subscribe } from "@/shared/api/bus";
+import { t } from "@/shared/i18n";
 import { Button } from "./Button";
 // the same corner card as "What else Calm Calendar can do"
 import s from "./Welcome.module.css";

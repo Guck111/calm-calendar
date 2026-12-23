@@ -1,13 +1,15 @@
 // What one write of the user did at Google, told once, when its outcome is known. Every place that keeps events (the
 // screen, the reminders, the small windows, the saved answers) puts in the same message, so none of them can miss a part
-import { calendarRef, deletedBefore, sameCalendar, splitRef, type RawEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
+import { calendarRef, sameCalendar, splitRef } from "./ref";
+import { deletedBefore, type TouchedCalendars, type WrittenEvent } from "./event-requests";
+import type { RawEvent } from "./google-events";
 import { toAppError, type HttpMethod } from "./bridge";
 import type { Send } from "./create-once";
 import { parseTime } from "./event-time";
-import { guestsAfter } from "./saved-events";
+import { guestsAfter } from "./guest-lists";
 import type { EventTime } from "./types";
-import { toDateKey } from "../lib/date";
-import { logError } from "../lib/log";
+import { toDateKey } from "@/shared/lib/date";
+import { logError } from "@/shared/lib/log";
 
 /** Where a series is cut. An all-day one at a day, the same in every time zone of the computer, any other at an instant, ms */
 export type From = { day: string } | { at: number };

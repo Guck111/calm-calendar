@@ -1,9 +1,11 @@
 // The events in the saved answers of Google. They are shown without a network, so each change Google takes goes into them
 import { ageOrder, amendSaved, recallAll, savedAnswers, type CacheEntry } from "./cache";
-import { savedOf, type Page, type RawEvent } from "./calendar";
+import { savedOf } from "./event-requests";
+import type { Page } from "./pages";
+import type { RawEvent } from "./google-events";
+import { guestsAfter } from "./guest-lists";
 import { isOlder, placedRaw, staying, type EventsChanged } from "./changes";
 import { eventTimes, inItsZone } from "./event-time";
-import type { Attendee } from "./types";
 
 /** Google leaves out an event without a length at the very start of a period; one that is there is kept, as the screen
  *  shows it (isIn in load.ts). zone: the time zone of the calendar */
@@ -83,10 +85,6 @@ export const savedPeriods = (pathKey: string, { timeMin, timeMax }: Record<strin
   }
   return periods;
 };
-
-/** the guests of an event Google answered with: it may leave out those it was not asked to change */
-export const guestsAfter = ({ attendees, attendeesOmitted }: Pick<RawEvent, "attendees" | "attendeesOmitted">, before?: Attendee[]): Attendee[] | undefined =>
-  attendeesOmitted ? before?.map((a) => attendees?.find(({ email }) => email === a.email) ?? a) : attendees;
 
 const eventsIn = (body: unknown): RawEvent[] => (body as Page<RawEvent>).items ?? [];
 const zoneOf = (body: unknown): string | undefined => (body as Page<RawEvent>).timeZone;

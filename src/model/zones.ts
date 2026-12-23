@@ -1,6 +1,6 @@
 // Second time zone: an extra hours column in the "Week" and "Day" views
 import { createEvent } from "effector";
-import { isTimeZone } from "../shared/lib/tz";
+import { isTimeZone } from "@/shared/lib/tz";
 import { createStoredSetting } from "./stored-setting";
 
 /** the chosen time zone is remembered even when the column is off */

@@ -1,0 +1,46 @@
+// A save repeated after a lost answer: what Google already has is not sent again.
+import { type FullEvent, instant } from "./google-events";
+import { addressOf } from "./guest-lists";
+import { sameLines } from "./series/plan";
+import type { Attendee, EventTime } from "./types";
+
+/** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
+const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
+  const optional = new Map(now.map((a) => [addressOf(a), Boolean(a.optional)]));
+  return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
+};
+
+const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
+  sent.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
+
+/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order */
+const sameRecurrence = (sent: string[], now: string[]): boolean => {
+  const values = (part: string) => part.split(/[=,]/).sort().join();
+  const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
+  return sameLines(parts(sent), parts(now));
+};
+
+/** Google leaves out what is empty, adds fields of its own and keeps a list, of reminders or files, in its own order */
+const holds = (now: unknown, sent: unknown): boolean => {
+  if (!sent || typeof sent !== "object") return (now || null) === (sent || null);
+  if (Array.isArray(sent)) {
+    const list = (now ?? []) as unknown[];
+    return list.length === sent.length && sent.every((v) => list.some((kept) => holds(kept, v)));
+  }
+  return Object.entries(sent).every(([k, v]) => holds((now as Record<string, unknown> | undefined)?.[k], v));
+};
+
+/** a field the series or the day already has, as after a change Google applied while its answer was lost, is not sent
+ *  again. Only for a repeated save: on a first one the opened day may differ from the series in that field. Start
+ *  and end go together; a video meeting is asked for by a new id every time, so any Google has is the one */
+export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent, patch: T): Partial<T> => {
+  const { start, end } = patch as unknown as { start: EventTime; end: EventTime };
+  const has = (k: string, v: unknown): boolean => {
+    if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
+    if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? []);
+    if (k === "start" || k === "end") return sameTime(start, event.start) && sameTime(end, event.end);
+    if (k === "conferenceData") return Boolean(event.conferenceData);
+    return holds(event[k], v);
+  };
+  return Object.fromEntries(Object.entries(patch).filter(([k, v]) => !has(k, v))) as Partial<T>;
+};

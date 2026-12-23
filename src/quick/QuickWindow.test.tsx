@@ -3,11 +3,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthStatus, Calendar } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { CALENDARS, ME, MINE, SHARED } from "../ui/app-scope.test-utils";
-import { askScheduleFx, askTasksFx, fetchStatusFx } from "../widget/model";
-import { schedule } from "../widget/schedule.test-utils";
+import type { AuthStatus, Calendar } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { CALENDARS, ME, MINE, SHARED } from "@/ui/app-scope.test-utils";
+import { askScheduleFx, askTasksFx, fetchStatusFx } from "@/widget/model";
+import { schedule } from "@/widget/schedule.test-utils";
 import { QuickWindow } from "./QuickWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   saveEvent: vi.fn(async (_draft: object) => {}),
   listeners: new Map<string, (payload?: unknown) => void>(),
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -32,8 +32,8 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
-vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+vi.mock("@/shared/api/event-save", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
@@ -269,7 +269,7 @@ describe("an expired sign-in", () => {
 
   it("asks to sign in: nothing typed can land in the examples", async () => {
     mocks.invoke.mockResolvedValue(raw(expired) as never);
-    const { getAuthStatus } = await import("../shared/api/bridge");
+    const { getAuthStatus } = await import("@/shared/api/bridge");
     await show({ status: await getAuthStatus() });
     expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
     expect(screen.queryByText("This is an example")).toBeNull();

@@ -31,7 +31,7 @@ Push-Location $root
 try {
   if ($Lang) {
     $env:PROMO_LANG = $Lang
-    npx tsc
+    npm run typecheck
     if ($LASTEXITCODE) { throw "tsc failed" }
     npx vite build --mode e2e --config promo/vite.config.ts
   } else {

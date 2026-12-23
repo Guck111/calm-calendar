@@ -1,9 +1,9 @@
-import { isDemo } from "../shared/api/demo";
+import { isDemo } from "@/shared/api/demo";
 import { useUnit } from "effector-react";
-import { t } from "../shared/i18n";
+import { t } from "@/shared/i18n";
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from "react";
-import { openMain, inTauri } from "../shared/api/bus";
-import type { ShownEvent } from "../shared/api/schedule";
+import { openMain, inTauri } from "@/shared/api/bus";
+import type { ShownEvent } from "@/shared/api/schedule";
 import {
   formatDayNumber,
   addDays,
@@ -18,23 +18,23 @@ import {
   monthGrid,
   toDateKey,
   weekdayLabels,
-} from "../shared/lib/date";
-import { overlapsDay } from "../shared/lib/layout";
-import { readJson, writeJson } from "../shared/lib/storage";
-import { cx } from "../ui/Button";
-import { ChevronLeft, ChevronRight, Grow, Shrink, Tasks, Video } from "../ui/icons";
-import { openExternal } from "../shared/api/open";
-import { isJoinable } from "../shared/lib/meeting";
-import { titleOf } from "../shared/lib/title";
-import { QuickAdd } from "../ui/QuickAdd";
-import { broadcast } from "../shared/api/bus";
-import { createAndShow } from "../shared/api/quick-create";
-import { track } from "../shared/telemetry";
+} from "@/shared/lib/date";
+import { overlapsDay } from "@/shared/lib/layout";
+import { readJson, writeJson } from "@/shared/lib/storage";
+import { cx } from "@/ui/Button";
+import { ChevronLeft, ChevronRight, Grow, Shrink, Tasks, Video } from "@/ui/icons";
+import { openExternal } from "@/shared/api/open";
+import { isJoinable } from "@/shared/lib/meeting";
+import { titleOf } from "@/shared/lib/title";
+import { QuickAdd } from "@/ui/QuickAdd";
+import { broadcast } from "@/shared/api/bus";
+import { createAndShow } from "@/shared/api/quick-create";
+import { track } from "@/shared/telemetry";
 import { countdown } from "./countdown";
 import { resizedPlace, type Held } from "./placement";
 import { useCompact } from "./useCompact";
-import { EVENT_COLORS } from "../shared/lib/colors";
-import { $offlineText } from "../model/connection";
+import { EVENT_COLORS } from "@/shared/lib/colors";
+import { $offlineText } from "@/model/connection";
 import {
   $calendars,
   $colors,

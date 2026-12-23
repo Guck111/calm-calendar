@@ -1,13 +1,13 @@
 import { useUnit } from "effector-react";
-import { isRtl, t, uses12h } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import { isRtl, t, uses12h } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
-import { $calendarById, $writableCalendars } from "../model/calendars";
-import type { CalendarEvent } from "../shared/api/types";
-import { shiftEvent, snap, type DragMode } from "../shared/lib/drag";
-import { $opened, eventMoved, eventOpened, slotClicked } from "../model/editor";
-import { $conflicts, $events } from "../model/events";
-import { $cursor, $now, $today, $view, dayOpened } from "../model/view";
+import { $calendarById, $writableCalendars } from "@/model/calendars";
+import type { CalendarEvent } from "@/shared/api/types";
+import { shiftEvent, snap, type DragMode } from "@/shared/lib/drag";
+import { $opened, eventMoved, eventOpened, slotClicked } from "@/model/editor";
+import { $conflicts, $events } from "@/model/events";
+import { $cursor, $now, $today, $view, dayOpened } from "@/model/view";
 import {
   formatDayNumber,
   formatHour,
@@ -23,18 +23,18 @@ import {
   viewDays,
   toDateKey,
   addMinutes,
-} from "../shared/lib/date";
-import { travelOf } from "../shared/lib/conflicts";
-import { eventsForDay, isAllDayLike, layoutDay } from "../shared/lib/layout";
-import { tasksForDay } from "../shared/lib/tasks";
-import { isWeekend } from "../shared/lib/free";
-import { $gridTasks } from "../model/tasks";
-import { $taskDragging, $taskDrop } from "../model/task-drag";
-import { soundPlayed } from "../model/ui-sound";
-import { TASK_EVENT_MINUTES } from "../shared/lib/task-drop";
+} from "@/shared/lib/date";
+import { travelOf } from "@/shared/lib/conflicts";
+import { eventsForDay, isAllDayLike, layoutDay } from "@/shared/lib/layout";
+import { tasksForDay } from "@/shared/lib/tasks";
+import { isWeekend } from "@/shared/lib/free";
+import { $gridTasks } from "@/model/tasks";
+import { $taskDragging, $taskDrop } from "@/model/task-drag";
+import { soundPlayed } from "@/model/ui-sound";
+import { TASK_EVENT_MINUTES } from "@/shared/lib/task-drop";
 import { TaskChip, byDone } from "./TaskChip";
-import { zoneHours, zoneLabel, zoneShort } from "../shared/lib/tz";
-import { $secondZone } from "../model/zones";
+import { zoneHours, zoneLabel, zoneShort } from "@/shared/lib/tz";
+import { $secondZone } from "@/model/zones";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import { EventTitle } from "./EventTitle";

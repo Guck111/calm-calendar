@@ -1,9 +1,9 @@
 // Belarusian UI strings. Same keys as in ru.ts, checked by the compiler.
-import type { DateNames } from "../lib/date-format";
-import type { OwnWords } from "../lib/own-words";
-import type { Unit } from "../lib/reminder-options";
+import type { DateNames } from "@/shared/lib/date-format";
+import type { OwnWords } from "@/shared/lib/own-words";
+import type { Unit } from "@/shared/lib/reminder-options";
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 /** 1 day, 2 days, 5 days */
 const bePlural = (n: number, [one, few, many]: string[]): string => {

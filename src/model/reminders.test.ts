@@ -1,9 +1,9 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import { oneCopyPerMeeting } from "../shared/api/load";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
+import { oneCopyPerMeeting } from "@/shared/api/load";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRemindersFx } from "./reminders";
-import { setFormat } from "../shared/i18n";
+import { setFormat } from "@/shared/i18n";
 
 const now = new Date(2026, 10, 4, 18, 0);
 const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({

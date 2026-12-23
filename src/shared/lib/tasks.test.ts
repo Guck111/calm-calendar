@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "../api/tasks";
+import type { Task } from "@/shared/api/tasks";
 import { isOverdue, lastOpenSubtask, mergeTasks, nesting, orderTasks, tasksForDay } from "./tasks";
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({

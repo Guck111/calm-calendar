@@ -4,9 +4,9 @@
 // however many there were.
 // Accounts that could not be read are tried every minute: the regular refresh runs only once the calendar is shown.
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { worthRetrying } from "../shared/api/bridge";
-import { t } from "../shared/i18n";
-import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
+import { worthRetrying } from "@/shared/api/bridge";
+import { t } from "@/shared/i18n";
+import { formatShortDate, formatTime, isSameDay } from "@/shared/lib/date";
 import { $statusUnread, fetchStatusFx } from "./auth";
 import { $retryCalendarList, calendarsFailed } from "./calendars";
 import { $displayedOfflineSince, oldest } from "./connection";

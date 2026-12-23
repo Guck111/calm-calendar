@@ -1,7 +1,7 @@
 // The command menu on Ctrl+K: go to a date, create, search, switch the view.
 import { test, expect, openApp, dialog, shownDate } from "./fixtures";
 import type { Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 const open = async (page: Page, t: typeof en) => {
   await page.keyboard.press("Control+k");

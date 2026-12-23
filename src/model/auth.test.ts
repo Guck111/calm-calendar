@@ -1,6 +1,6 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
-import type { Account, AuthStatus } from "../shared/api/types";
+import type { Account, AuthStatus } from "@/shared/api/types";
 import {
   $accounts,
   $activeAccounts,

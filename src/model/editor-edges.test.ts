@@ -1,10 +1,13 @@
 // Event card and form edge cases: real request handlers, drafts, validation and what follows each action
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import type { AppError, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { logError } from "../shared/lib/log";
+import { respondToEvent } from "@/shared/api/attendance";
+import { deleteOccurrence } from "@/shared/api/event-delete";
+import { saveEditedEvent } from "@/shared/api/event-save";
+import { loadSeries, type SeriesInfo } from "@/shared/api/series/read";
+import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import {
@@ -18,7 +21,6 @@ import {
   $recurrenceEdited,
   $series,
   $sharedOccurrence,
-  applyChange,
   createClicked,
   deleteClicked,
   deleteFx,
@@ -26,12 +28,10 @@ import {
   draftChanged,
   draftOpened,
   duplicateClicked,
-  duplicateDraft,
   editCancelled,
   editClicked,
   editorClosed,
   eventOpened,
-  fromEvent,
   loadSeriesFx,
   moveFx,
   patchFx,
@@ -41,18 +41,27 @@ import {
   saveFx,
   scopeChosen,
   slotClicked,
-  validate,
 } from "./editor";
+import { applyChange, duplicateDraft, fromEvent, validate } from "./event-draft";
 import { $actionError, actionFailed, calendarsTouched, fetchEventsFx, rereadRequested } from "./events";
 
-vi.mock("../shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("../shared/api/calendar")>()),
+vi.mock("@/shared/api/event-save", async (original) => ({
+  ...(await original<typeof import("@/shared/api/event-save")>()),
   saveEditedEvent: vi.fn(async () => undefined),
+}));
+vi.mock("@/shared/api/event-delete", async (original) => ({
+  ...(await original<typeof import("@/shared/api/event-delete")>()),
   deleteOccurrence: vi.fn(async () => undefined),
+}));
+vi.mock("@/shared/api/attendance", async (original) => ({
+  ...(await original<typeof import("@/shared/api/attendance")>()),
   respondToEvent: vi.fn(async () => undefined),
+}));
+vi.mock("@/shared/api/series/read", async (original) => ({
+  ...(await original<typeof import("@/shared/api/series/read")>()),
   loadSeries: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
 }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
@@ -81,15 +90,15 @@ describe("real request handlers", () => {
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "following" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "accepted" } });
     await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
-    expect(vi.mocked(api.saveEditedEvent)).toHaveBeenCalledWith(base, "this");
-    expect(vi.mocked(api.deleteOccurrence)).toHaveBeenCalledWith(base, "following");
-    expect(vi.mocked(api.respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
-    expect(vi.mocked(api.loadSeries)).toHaveBeenCalledWith(CAL, "s");
+    expect(vi.mocked(saveEditedEvent)).toHaveBeenCalledWith(base, "this");
+    expect(vi.mocked(deleteOccurrence)).toHaveBeenCalledWith(base, "following");
+    expect(vi.mocked(respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
+    expect(vi.mocked(loadSeries)).toHaveBeenCalledWith(CAL, "s");
   });
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {
     const offline = { kind: "network", message: "Can't reach Google" } as const;
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }] });
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }] });
     const scope = fork();
     const session = watch(scope, sessionLost);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
@@ -98,7 +107,7 @@ describe("real request handlers", () => {
 
     const odd = { kind: "other", message: "Bad body" } as const;
     const expired = { kind: "not_signed_in", message: "expired" } as const;
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }, { account: "team@x", error: odd }] });
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }, { account: "team@x", error: odd }] });
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     expect(scope.getState($actionError)?.split(" · ")).toEqual([
       t.errors.markNotCopied(["work@x"], "Can't reach Google", 1),
@@ -109,7 +118,7 @@ describe("real request handlers", () => {
 
     // an expired sign-in behind another error still asks to sign in again
     const bar = watch(scope, actionFailed);
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }, { account: "team@x", error: expired }] });
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }, { account: "team@x", error: expired }] });
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     expect(session).toHaveBeenCalledTimes(1);
     expect(bar).toHaveBeenCalledWith(
@@ -119,7 +128,7 @@ describe("real request handlers", () => {
 
   it("two copies in one account that kept the old mark are named as copies, the account once", async () => {
     const offline = { kind: "network", message: "Can't reach Google" } as const;
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({
       notMarked: [
         { account: "work@x", error: offline },
         { account: "work@x", error: offline },
@@ -133,10 +142,10 @@ describe("real request handlers", () => {
 
 describe("series rule of the open occurrence", () => {
   it("is empty while loading, filled or failed only for its own series", async () => {
-    let answer!: (series: api.SeriesInfo) => void;
+    let answer!: (series: SeriesInfo) => void;
     let fail!: () => void;
     const scope = fork({ handlers: [[loadSeriesFx, ({ id }: { id: string }) =>
-      new Promise<api.SeriesInfo>((ok, no) => (id === "s" ? (answer = ok) : (fail = () => no({ kind: "network", message: "x" }))))]] });
+      new Promise<SeriesInfo>((ok, no) => (id === "s" ? (answer = ok) : (fail = () => no({ kind: "network", message: "x" }))))]] });
     const own = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
     expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "s", lines: null, start: null, failed: false });
     answer({ recurrence: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
@@ -149,9 +158,9 @@ describe("series rule of the open occurrence", () => {
   });
 
   it("a late answer for another series or another calendar's copy changes nothing", async () => {
-    const waiting = new Map<string, { ok: (l: api.SeriesInfo) => void; no: (e: unknown) => void }>();
+    const waiting = new Map<string, { ok: (l: SeriesInfo) => void; no: (e: unknown) => void }>();
     const scope = fork({ handlers: [[loadSeriesFx, ({ calendarId, id }: { calendarId: string; id: string }) =>
-      new Promise<api.SeriesInfo>((ok, no) => waiting.set(`${calendarId}|${id}`, { ok, no }))]] });
+      new Promise<SeriesInfo>((ok, no) => waiting.set(`${calendarId}|${id}`, { ok, no }))]] });
     const load = (calendarId: string, id: string) => allSettled(loadSeriesFx, { scope, params: { calendarId, id } });
     const first = load(CAL, "s");
     const failing = load(CAL, "u");
@@ -367,8 +376,8 @@ describe("the card and the form", () => {
   });
 
   it("the series rule fills the form also when another calendar was chosen while it loaded", async () => {
-    let answer!: (series: api.SeriesInfo) => void;
-    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => (answer = ok))]]) });
+    let answer!: (series: SeriesInfo) => void;
+    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<SeriesInfo>((ok) => (answer = ok))]]) });
     const opening = allSettled(eventOpened, { scope, params: occurrence });
     scopeBind(draftChanged, { scope })({ calendarId: "me@x\u0000home" });
     answer({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
@@ -377,8 +386,8 @@ describe("the card and the form", () => {
   });
 
   it("'Cancel' does not bring back the rule of the series opened before, which came while this one still loads", async () => {
-    const answers: ((series: api.SeriesInfo) => void)[] = [];
-    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => answers.push(ok))]]) });
+    const answers: ((series: SeriesInfo) => void)[] = [];
+    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<SeriesInfo>((ok) => answers.push(ok))]]) });
     const all = [occurrence, ev({ key: "t", id: "t_1", recurringEventId: "t", recurring: true })].map((e) => allSettled(eventOpened, { scope, params: e }));
     answers[0]({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
     await new Promise((done) => setTimeout(done, 0));
@@ -390,8 +399,8 @@ describe("the card and the form", () => {
 
   it("the series rule that comes after the card closed opens nothing and breaks nothing", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    let answer!: (series: api.SeriesInfo) => void;
-    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => (answer = ok))]]) });
+    let answer!: (series: SeriesInfo) => void;
+    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<SeriesInfo>((ok) => (answer = ok))]]) });
     const opening = allSettled(eventOpened, { scope, params: occurrence });
     scopeBind(editorClosed, { scope })();
     answer({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
@@ -763,14 +772,14 @@ describe("a save whose answer is lost", () => {
   const lost: AppError = { kind: "network", message: "offline", draft: { creation } };
 
   it("the form keeps what the person wrote and what was asked of Google, the next Save sends both", async () => {
-    vi.mocked(api.saveEditedEvent).mockRejectedValueOnce(lost);
+    vi.mocked(saveEditedEvent).mockRejectedValueOnce(lost);
     const scope = fork();
     await allSettled(draftOpened, { scope, params: base });
     await allSettled(saveClicked, { scope });
     expect(scope.getState($draft)).toEqual({ ...base, creation });
     expect(scope.getState($editorError)).toBe("offline");
     await allSettled(saveClicked, { scope });
-    expect(vi.mocked(api.saveEditedEvent)).toHaveBeenLastCalledWith({ ...base, creation }, "this");
+    expect(vi.mocked(saveEditedEvent)).toHaveBeenLastCalledWith({ ...base, creation }, "this");
     expect(scope.getState($draft)).toBeNull();
   });
 

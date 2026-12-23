@@ -1,10 +1,10 @@
 // Separate settings window (?window=settings): frameless, can be dragged by its header anywhere,
 // including outside the calendar window. Closes with the cross or Esc.
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { invoke } from "../shared/api/invoke";
+import { invoke } from "@/shared/api/invoke";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { broadcast, inTauri } from "../shared/api/bus";
-import { SettingsDialog } from "../ui/Settings";
+import { broadcast, inTauri } from "@/shared/api/bus";
+import { SettingsDialog } from "@/ui/Settings";
 
 const close = () => {
   if (inTauri) void invoke("close_settings");

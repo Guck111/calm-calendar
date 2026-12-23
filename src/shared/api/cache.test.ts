@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 }));
 
 const { cacheKey, clearCache, markOnline, onConnectionChange, recall, remember, savedAnswersShown } = await import("./cache");
-const { pageBatch, readWithCache } = await import("./calendar");
+const { pageBatch, readWithCache } = await import("./pages");
 
 const network: AppError = { kind: "network", message: "offline" };
 

@@ -1,7 +1,7 @@
 // The side panel (create, quick add, mini month, calendars). In a wide window its button hides it and the choice
 // is remembered; in a narrow one it is hidden and the button pulls it out over the calendar.
 import { createEvent, createStore, sample } from "effector";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { readJson, writeJson } from "@/shared/lib/storage";
 import { quickFocusRequested } from "./quick";
 import { openTaskRequested, taskOpened } from "./tasks";
 

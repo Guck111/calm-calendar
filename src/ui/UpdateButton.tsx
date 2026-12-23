@@ -1,8 +1,8 @@
 import { useUnit } from "effector-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { $installing, $updateVersion, updateInstallClicked } from "../model/update";
-import { t } from "../shared/i18n";
+import { $installing, $updateVersion, updateInstallClicked } from "@/model/update";
+import { t } from "@/shared/i18n";
 import { Button } from "./Button";
 import p from "./Popup.module.css";
 import s from "./UpdateButton.module.css";

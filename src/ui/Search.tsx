@@ -1,9 +1,9 @@
 import { useUnit } from "effector-react";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { $calendarById } from "../model/calendars";
-import { eventOpened } from "../model/editor";
+import { $calendarById } from "@/model/calendars";
+import { eventOpened } from "@/model/editor";
 import {
   $query,
   $results,
@@ -13,10 +13,10 @@ import {
   searchClosed,
   searchFocusRequested,
   searchRequested,
-} from "../model/search";
-import { dayOpened } from "../model/view";
-import type { CalendarEvent } from "../shared/api/types";
-import { formatShortDate, formatTime } from "../shared/lib/date";
+} from "@/model/search";
+import { dayOpened } from "@/model/view";
+import type { CalendarEvent } from "@/shared/api/types";
+import { formatShortDate, formatTime } from "@/shared/lib/date";
 import { eventStyle } from "./eventColor";
 import { isTyping } from "./isTyping";
 import s from "./Search.module.css";

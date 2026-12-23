@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { $taskDrag } from "../model/task-drag";
-import { titleOf } from "../shared/lib/title";
+import { $taskDrag } from "@/model/task-drag";
+import { titleOf } from "@/shared/lib/title";
 import s from "./TaskChip.module.css";
 
 /** The task that follows the pointer while it is dragged */

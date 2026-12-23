@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveFormatSetting, setFormat, setLang } from "../shared/i18n";
+import { saveFormatSetting, setFormat, setLang } from "@/shared/i18n";
 import { TimeField } from "./TimeField";
 import s from "./TimeField.module.css";
 import { renderRedrawn } from "./redraw.test-utils";

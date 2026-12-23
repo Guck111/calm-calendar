@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { $today, minuteTicked, viewChanged } from "./view";
 
 const mocks = vi.hoisted(() => ({ demo: false, track: vi.fn() }));
-vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => mocks.demo }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+vi.mock("@/shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => mocks.demo }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 
 describe("changing the view", () => {
   beforeEach(() => void mocks.track.mockClear());

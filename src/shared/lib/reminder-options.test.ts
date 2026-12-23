@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setLang } from "../i18n";
+import { setLang } from "@/shared/i18n";
 import {
   ALL_DAY_PRESETS,
   MAX_MINUTES,

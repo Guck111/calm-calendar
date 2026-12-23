@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { createContext, type RefObject, useContext, useEffect, useId, useRef } from "react";
-import { $calendarAccessFocused, calendarAccessClosed, calendarAccessFocused, calendarAccessRetryClicked } from "../model/auth";
-import { t } from "../shared/i18n";
+import { $calendarAccessFocused, calendarAccessClosed, calendarAccessFocused, calendarAccessRetryClicked } from "@/model/auth";
+import { t } from "@/shared/i18n";
 import { Button } from "./Button";
 import { CalendarDays, Check, Close } from "./icons";
 import s from "./MissingCalendarAccess.module.css";

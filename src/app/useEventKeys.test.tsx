@@ -3,10 +3,10 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { Provider } from "effector-react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, describe, expect, it } from "vitest";
-import { editorClosed, eventOpened } from "../model/editor";
-import { eventKeyPressed } from "../model/keyboard";
-import { appScope, event, renderIn } from "../ui/app-scope.test-utils";
-import { eventElement } from "../ui/eventElement";
+import { editorClosed, eventOpened } from "@/model/editor";
+import { eventKeyPressed } from "@/model/keyboard";
+import { appScope, event, renderIn } from "@/ui/app-scope.test-utils";
+import { eventElement } from "@/ui/eventElement";
 import { useEventKeys } from "./useEventKeys";
 
 const Keys = ({ signedIn }: { signedIn: boolean }) => {

@@ -14,17 +14,18 @@ import { ALLOWED, allowedGrowth, allowedProblems, readAllowed } from "./allowed-
 const FOLDERS = ["src", "e2e", "analytics/src", "scripts"];
 const LIST = "scripts/lint-old-violations.json";
 const NESTED_TERNARY = "eslint(no-nested-ternary)";
+const IMPORTS = "eslint(no-restricted-imports)";
 const NUMBERS_ONLY = "typescript(strict-boolean-expressions)";
 
-/** The violations oxlint finds. The rule on conditions has no option for objects and mixed unions: only numbers count */
+/** The violations oxlint finds; for an import it says what is wrong only in its help. The rule on conditions has no option for objects and mixed unions: only numbers count */
 export function violations(diagnostics) {
   return diagnostics
     .filter(({ code, message }) => code !== NUMBERS_ONLY || message.includes("number"))
-    .map(({ code = "oxlint", message, filename, labels }) => ({
+    .map(({ code = "oxlint", message, help, filename, labels }) => ({
       file: filename.replaceAll("\\", "/"),
       line: labels[0]?.span.line ?? 1,
       rule: code,
-      message: message.split("\n")[0],
+      message: message.split("\n")[0] + (code === IMPORTS ? ` ${help}` : ""),
     }));
 }
 
@@ -107,6 +108,17 @@ export function unexplained(text) {
   });
 }
 
+/** Lines where vi.mock("../x"), vi.importActual("../x") or a type import("../x") reaches src/ past its alias: the rule on
+ *  imports does not see these. In e2e/ a path between its own files stays relative */
+export function pastAlias(file, text) {
+  const path = file.startsWith("src/") ? /^(?:.*\/)?\.\.\/|^@root\/src\// : /^(?:(?:\.\.\/)+|@root\/)src\//;
+  return [...text.matchAll(/(?:\bvi\.\w+|\bimport)(?:<.*?>)?\(\s*["'`]([^"'`\n]+)/g)].flatMap(({ 1: target, index }) => {
+    const before = text.slice(0, index).split("\n");
+    const isExample = before.at(-1).split(/["'`]/).length % 2 === 0;
+    return path.test(target) && !isExample ? [before.length] : [];
+  });
+}
+
 function violationGrowth(now, before) {
   const more = grown(now.files, before.files);
   return now.nestedTernaries > before.nestedTernaries ? [...more, NESTED_TERNARY] : more;
@@ -150,9 +162,13 @@ export function lint(root, { update = false, moved = false, show = console.log }
   const nested = all.filter(({ rule }) => rule === NESTED_TERNARY);
   const found = all.filter(({ rule }) => rule !== NESTED_TERNARY);
   const old = JSON.parse(readFileSync(join(root, LIST), "utf8"));
-  const problems = codeFiles(root).flatMap((file) =>
-    unexplained(readFileSync(join(root, file), "utf8")).map((line) => `${file}:${line} an exception without a reason: add " -- why" after the rule`),
-  );
+  const problems = codeFiles(root).flatMap((file) => {
+    const text = readFileSync(join(root, file), "utf8");
+    return [
+      ...unexplained(text).map((line) => `${file}:${line} an exception without a reason: add " -- why" after the rule`),
+      ...(/^(src|e2e)\//.test(file) ? pastAlias(file, text) : []).map((line) => `${file}:${line} write @/ for src/: @/shared/..., @/model/...`),
+    ];
+  });
   problems.push(...allowedProblems(root));
 
   if (nested.length > old.nestedTernaries) {

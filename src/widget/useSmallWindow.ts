@@ -2,10 +2,10 @@
 // when it opens and follows the other windows. A sign-in or sign-out is followed by each of them.
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { broadcast, subscribe } from "../shared/api/bus";
-import { onEventsChanged } from "../shared/api/changes";
-import { received, type SharedSchedule } from "../shared/api/schedule";
-import type { SharedTasks } from "../shared/api/tasks";
+import { broadcast, subscribe } from "@/shared/api/bus";
+import { onEventsChanged } from "@/shared/api/changes";
+import { received, type SharedSchedule } from "@/shared/api/schedule";
+import type { SharedTasks } from "@/shared/api/tasks";
 import { authChanged, monthShown, scheduleAsked, scheduleShared, scheduleShown, tasksAsked, tasksShared, widgetStarted } from "./model";
 
 type Follows = {

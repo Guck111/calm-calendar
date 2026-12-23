@@ -1,15 +1,17 @@
 import { allSettled, fork } from "effector";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { applyChange, draftOpened, saveClicked, saveFx } from "../model/editor";
-import { draftToBody } from "../shared/api/calendar";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
-import { addDays, localTimeZone, startOfDay, startOfMonth } from "../shared/lib/date";
-import { shiftEvent } from "../shared/lib/drag";
-import { freeSlots } from "../shared/lib/free";
-import { expandIcs, parseIcs } from "../shared/lib/ics";
-import { eventsForDay, layoutDay } from "../shared/lib/layout";
-import { parseQuick, quickToDraft } from "../shared/lib/quick";
-import { $month, $status, askScheduleFx, minuteTicked, monthShifted, monthShown } from "../widget/model";
+import { applyChange } from "./event-draft";
+import { draftOpened, saveClicked, saveFx } from "./editor";
+import { draftToBody } from "@/shared/api/google-events";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
+import { addDays, localTimeZone, startOfDay, startOfMonth } from "@/shared/lib/date";
+import { shiftEvent } from "@/shared/lib/drag";
+import { freeSlots } from "@/shared/lib/free";
+import { expandIcs } from "@/shared/lib/ics/expand";
+import { parseIcs } from "@/shared/lib/ics/parse";
+import { eventsForDay, layoutDay } from "@/shared/lib/layout";
+import { parseQuick, quickToDraft } from "@/shared/lib/quick";
+import { $month, $status, askScheduleFx, minuteTicked, monthShifted, monthShown } from "@/widget/model";
 
 const WARSAW = "Europe/Warsaw";
 const NEW_YORK = "America/New_York";

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-import type { EventsChanged } from "../shared/api/changes";
-import { written } from "../shared/api/changes.test-utils";
+import type { EventsChanged } from "@/shared/api/changes";
+import { written } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "../shared/api/tasks";
-import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
-import { CALENDARS, ME, MINE, SHARED, event } from "../ui/app-scope.test-utils";
+import type { Task } from "@/shared/api/tasks";
+import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
+import { CALENDARS, ME, MINE, SHARED, event } from "@/ui/app-scope.test-utils";
 import { schedule } from "./schedule.test-utils";
 import {
   $month,
@@ -42,8 +42,8 @@ const mocks = vi.hoisted(() => ({
   monitor: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1000 } } as object | null,
 }));
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -56,9 +56,9 @@ vi.mock("../shared/api/bus", async (real) => ({
     return () => mocks.listeners.delete(name);
   },
 }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
-vi.mock("../shared/api/changes", async (real) => ({ ...(await real<object>()), onEventsChanged: mocks.onEventsChanged }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/event-save", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("@/shared/api/changes", async (real) => ({ ...(await real<object>()), onEventsChanged: mocks.onEventsChanged }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     setSize: mocks.setSize,

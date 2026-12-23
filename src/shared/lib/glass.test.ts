@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   register: vi.fn((ready: () => void) => ready()),
   listeners: new Map<string, (payload: unknown) => void>(),
 }));
-vi.mock("../api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;

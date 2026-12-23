@@ -2,9 +2,9 @@
 // A style is a set of CSS variables in styles/styles.css (data-style attribute on <html>), each
 // style has a light and a dark variant. Default fonts come from the style; a manually chosen
 // font is set by the --font-display or --font-text variable directly on <html>.
-import { broadcast } from "../api/bus";
-import type { Lang } from "../i18n";
-import { inTauri, invoke } from "../api/invoke";
+import { broadcast } from "@/shared/api/bus";
+import type { Lang } from "@/shared/i18n";
+import { inTauri, invoke } from "@/shared/api/invoke";
 import { followStored } from "./follow-stored";
 import { readJson, writeJson } from "./storage";
 

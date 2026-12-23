@@ -1,7 +1,7 @@
 import { createEffect, createEvent, merge, sample } from "effector";
-import { saveEvent } from "../shared/api/calendar";
-import type { AppError, EventDraft } from "../shared/api/types";
-import { track } from "../shared/telemetry";
+import { saveEvent } from "@/shared/api/event-save";
+import type { AppError, EventDraft } from "@/shared/api/types";
+import { track } from "@/shared/telemetry";
 import { sessionLost } from "./auth";
 import { actionStarted, rereadRequested } from "./events";
 

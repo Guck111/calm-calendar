@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadSeries } from "../../../src/shared/api/calendar";
+import { loadSeries } from "@/shared/api/series/read";
 import { createSeries, testCalendars } from "../kit";
 import { failureUnlessLimited } from "../limits";
 

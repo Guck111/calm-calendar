@@ -2,24 +2,25 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { moment } from "../shared/api/changes.test-utils";
-import { flatten, memoryEvents } from "../shared/api/memory";
-import type { SharedSchedule } from "../shared/api/schedule";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
-import { localTimeZone } from "../shared/lib/date";
+import { moment } from "@/shared/api/changes.test-utils";
+import { flatten, memoryEvents } from "@/shared/api/memory";
+import type { SharedSchedule } from "@/shared/api/schedule";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import { localTimeZone } from "@/shared/lib/date";
+import { fromEvent, remindInQuietChange } from "./event-draft";
 
 const mocks = vi.hoisted(() => ({
   google: vi.fn(), logError: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[],
 }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast: mocks.broadcast }));
-vi.mock("../shared/api/bridge", async (original) => ({
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast: mocks.broadcast }));
+vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<object>()),
   googleRequest: mocks.google,
   signOut: async (account: string) => {
     mocks.accounts = mocks.accounts.filter((a) => a !== account);
-    (await import("../shared/api/cache")).clearCache(account);
+    (await import("@/shared/api/cache")).clearCache(account);
   },
   getAuthStatus: async () => ({ clientSource: "file", accounts: mocks.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
 }));
@@ -146,7 +147,7 @@ const started = async () => {
   };
   const draftOf = (e: CalendarEvent, over: Partial<EventDraft>): EventDraft => {
     const series = events[e.calendarId.split("\u0000")[1]].find(({ id }) => id === e.recurringEventId);
-    return { ...editor.fromEvent(e, series?.recurrence as string[] | undefined), ...over };
+    return { ...fromEvent(e, series?.recurrence as string[] | undefined), ...over };
   };
   const save = async (e: CalendarEvent, over: Partial<EventDraft>, scope: Scope = "this") => {
     const saved = editor.saveFx({ draft: draftOf(e, over), scope }).then(() => undefined, (error: AppError) => error);
@@ -529,7 +530,7 @@ describe("an event", () => {
     const first = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
     lost = () => false;
     const left = { ...draft, ...first.draft };
-    await app.editor.saveFx({ draft: { ...left, ...app.editor.remindInQuietChange(left, false) }, scope: "this" });
+    await app.editor.saveFx({ draft: { ...left, ...remindInQuietChange(left, false) }, scope: "this" });
     await wait();
     expect(events[ME].at(-1)).toMatchObject({ summary: "New", extendedProperties: { private: {} } });
     expect(app.find("New", 11).remindInQuiet).toBeUndefined();
@@ -826,7 +827,7 @@ describe("answers to changes made at once", () => {
       const lunch = app.find("Lunch", 10);
       color(app, "5");
       await wait(5);
-      void app.editor.deleteFx({ draft: { ...app.editor.fromEvent(lunch), id: lunch.id }, scope: "this" });
+      void app.editor.deleteFx({ draft: { ...fromEvent(lunch), id: lunch.id }, scope: "this" });
     }, (app) => expect(app.screen()).toEqual([]));
   });
 });

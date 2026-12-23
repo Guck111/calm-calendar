@@ -1,12 +1,17 @@
 // Events without a network: what Google has taken since is in the answers saved before it
 import { written } from "./changes.test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fromEvent } from "../../model/editor";
-import { eventsChanged } from "../../model/events";
-import { addDays, toDateKey, toTimeKey } from "../lib/date";
-import { wallClock } from "../lib/tz";
+import { fromEvent } from "@/model/event-draft";
+import { eventsChanged } from "@/model/events";
+import { addDays, toDateKey, toTimeKey } from "@/shared/lib/date";
+import { wallClock } from "@/shared/lib/tz";
 import { amendSaved, cacheKey, clearCache, remember } from "./cache";
-import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
+import { calendarRef } from "./ref";
+import { deleteOccurrence } from "./event-delete";
+import { listEvents } from "./calendar";
+import { moveEvent, patchEvent, saveEvent } from "./event-save";
+import { respondToEvent } from "./attendance";
+import { toCalendarEvent, type RawEvent } from "./google-events";
 import { savedEvent } from "./saved-events";
 import type { CalendarEvent, Scope } from "./types";
 

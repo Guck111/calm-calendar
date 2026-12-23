@@ -1,8 +1,8 @@
 // When people are busy, as Google Calendar tells it: only the stretches of time, never what the events are.
 // Needs the optional "freebusy" feature of the account (calendar.events.freebusy).
 import { googleRequest } from "./bridge";
-import type { DateRange } from "../lib/date";
-import type { Busy } from "../lib/find-time";
+import type { DateRange } from "@/shared/lib/date";
+import type { Busy } from "@/shared/lib/find-time";
 
 type RawBusy = { start: string; end: string };
 type Response = { calendars?: Record<string, { busy?: RawBusy[]; errors?: unknown[] }> };

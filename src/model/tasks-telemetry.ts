@@ -1,20 +1,12 @@
 import { createEffect, createStore, sample } from "effector";
-import { savedAnswersShown } from "../shared/api/cache";
-import type { ClearRefused, Task } from "../shared/api/tasks";
-import { track } from "../shared/telemetry";
+import { savedAnswersShown } from "@/shared/api/cache";
+import type { ClearRefused, Task } from "@/shared/api/tasks";
+import { track } from "@/shared/telemetry";
 import { $offlineSince } from "./connection";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
-import {
-  clearCompletedFx,
-  createTaskFx,
-  deleteTaskFx,
-  fetchTasksFx,
-  moveTaskFx,
-  patchTaskFx,
-  syncTasksFx,
-  tasksLoaded,
-  tasksMerged,
-} from "./tasks";
+import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "./tasks-changes";
+import { fetchTasksFx, syncTasksFx } from "./tasks-requests";
+import { tasksLoaded, tasksMerged } from "./tasks";
 
 createTaskFx.done.watch(({ params }) => track("task_created", { kind: params.parent ? "subtask" : "task" }));
 

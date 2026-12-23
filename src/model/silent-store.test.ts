@@ -3,20 +3,23 @@
 // Only Google is faked, so the saved answers, the main window and the widget are the real ones
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache, markOnline } from "../shared/api/cache";
-import { googleRequest } from "../shared/api/bridge";
-import { received } from "../shared/api/schedule";
-import type { AppError, Feature } from "../shared/api/types";
-import { $loadFailed, $upcoming, fetchStatusFx as widgetStatusFx, scheduleShared } from "../widget/model";
+import { clearCache, markOnline } from "@/shared/api/cache";
+import { googleRequest } from "@/shared/api/bridge";
+import { received } from "@/shared/api/schedule";
+import type { AppError, Feature } from "@/shared/api/types";
+import { $loadFailed, $upcoming, fetchStatusFx as widgetStatusFx, scheduleShared } from "@/widget/model";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { $cachedEventsAt, $offlineSince, $offlineText, savedDataText } from "./connection";
 import { $events, $loadError, refreshRequested } from "./events";
 import { scheduleAsked, shareScheduleFx, windowsShown } from "./schedule";
 import { retryFx } from "./sync";
-import { $taskLists, $tasks, fetchTasksFx, syncTasksFx, taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks";
+import { $taskLists, $tasks } from "./tasks";
+import { fetchTasksFx, syncTasksFx } from "./tasks-requests";
+import { taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks-reading";
+import "./tasks-shared";
 
-vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest: vi.fn() }));
 
 const ME = "me@x";
 const WORK = "work@x";
@@ -215,7 +218,7 @@ describe("the tasks of two accounts, one of them silent", () => {
   it.each(["done", "failed"] as const)("stay as they were changed since the morning, when the other one signs out without a network (%s)", async (how) => {
     const scope = await opened([[tasksRetryFx, () => Promise.reject(new Error("no second try here"))], [signOutFx, async (account: string) => {
       if (how === "failed") throw { kind: "unavailable", message: "locked" };
-      const { signOut } = await import("../shared/api/bridge");
+      const { signOut } = await import("@/shared/api/bridge");
       accounts = accounts.filter((a) => a.email !== account);
       await signOut(account);
     }]]);
@@ -278,7 +281,7 @@ describe("saved tasks of one account beside a refusal of another", () => {
 describe("signing out of one account without a network", () => {
   it("leaves the events of the others on screen, saved and dated", async () => {
     const scope = await opened([[signOutFx, async (account: string) => {
-      const { signOut } = await import("../shared/api/bridge");
+      const { signOut } = await import("@/shared/api/bridge");
       accounts = accounts.filter((a) => a.email !== account);
       await signOut(account);
     }]]);

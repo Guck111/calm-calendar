@@ -1,18 +1,18 @@
 // Quick add window: opens with a system-wide Windows hotkey (Ctrl+Alt+Space)
 // on top of any windows. The input is the same as in the sidebar and the widget; data is the widget's model.
-import { isDemo } from "../shared/api/demo";
+import { isDemo } from "@/shared/api/demo";
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
-import { invoke } from "../shared/api/invoke";
-import { broadcast, inTauri, openMain, subscribe } from "../shared/api/bus";
-import { createAndShow } from "../shared/api/quick-create";
-import { track } from "../shared/telemetry";
-import { t } from "../shared/i18n";
-import { cx } from "../ui/Button";
-import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
-import g from "../ui/WindowGlass.module.css";
-import { $calendars, $signedIn, $status, $statusUnread, $calendarsTried, refreshRequested, windowShown } from "../widget/model";
-import { useSmallWindow } from "../widget/useSmallWindow";
+import { invoke } from "@/shared/api/invoke";
+import { broadcast, inTauri, openMain, subscribe } from "@/shared/api/bus";
+import { createAndShow } from "@/shared/api/quick-create";
+import { track } from "@/shared/telemetry";
+import { t } from "@/shared/i18n";
+import { cx } from "@/ui/Button";
+import { QuickAdd, type QuickAddHandle } from "@/ui/QuickAdd";
+import g from "@/ui/WindowGlass.module.css";
+import { $calendars, $signedIn, $status, $statusUnread, $calendarsTried, refreshRequested, windowShown } from "@/widget/model";
+import { useSmallWindow } from "@/widget/useSmallWindow";
 import s from "./Quick.module.css";
 
 const hide = () => {

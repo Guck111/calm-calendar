@@ -1,6 +1,6 @@
 // Dates in the app language. A language the window has no dates for (Belarusian in WebView2) brings its own names:
 // the order and the separators come from `pattern`, a language that writes dates the same way, the names from the dictionary.
-import { locale, ownWords } from "../i18n";
+import { locale, ownWords } from "@/shared/i18n";
 
 type Twelve = readonly [string, string, string, string, string, string, string, string, string, string, string, string];
 type Seven = readonly [string, string, string, string, string, string, string];

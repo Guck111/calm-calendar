@@ -2,29 +2,19 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  $openTask,
-  $taskListVisibility,
-  $taskLists,
-  $tasks,
-  $tasksError,
-  clearCompletedFx,
-  createTaskFx,
-  deleteTaskFx,
-  fetchTasksFx,
-  moveTaskFx,
-  openTaskRequested,
-  patchTaskFx,
-  taskOpened,
-} from "../model/tasks";
-import { $taskDrag } from "../model/task-drag";
-import { signInFx } from "../model/auth";
-import { $today } from "../model/view";
-import type { Task, TaskList } from "../shared/api/tasks";
-import { setLang, t } from "../shared/i18n";
-import { formatShortDate } from "../shared/lib/date";
+import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, taskOpened } from "@/model/tasks";
+import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "@/model/tasks-changes";
+import { fetchTasksFx } from "@/model/tasks-requests";
+import { $taskDrag } from "@/model/task-drag";
+import { signInFx } from "@/model/auth";
+import { $today } from "@/model/view";
+import type { Task, TaskList } from "@/shared/api/tasks";
+import { setLang, t } from "@/shared/i18n";
+import { formatShortDate } from "@/shared/lib/date";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskPanel, dueText } from "./TaskPanel";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 // Wednesday, November 11, 2026
 const TODAY = new Date(2026, 10, 11);

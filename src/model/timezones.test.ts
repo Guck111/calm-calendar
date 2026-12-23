@@ -1,18 +1,21 @@
 // Event time zone: read from Google, kept on edit, drag and series edit
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 
 const googleRequest = vi.fn();
-vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   ...(await importOriginal()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { draftToBody, followingRecurrence, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
-const { applyChange, fromEvent, moveFx } = await import("./editor");
-const { buildRecurrence, parseRecurrence } = await import("../shared/lib/rrule");
-const { localTimeZone } = await import("../shared/lib/date");
+const { draftToBody, toCalendarEvent } = await import("@/shared/api/google-events");
+const { followingRecurrence } = await import("@/shared/api/series/plan");
+const { saveEvent } = await import("@/shared/api/event-save");
+const { applyChange, fromEvent } = await import("./event-draft");
+const { moveFx } = await import("./editor");
+const { buildRecurrence, parseRecurrence } = await import("@/shared/lib/rrule");
+const { localTimeZone } = await import("@/shared/lib/date");
 
 beforeEach(() => {
   googleRequest.mockReset();

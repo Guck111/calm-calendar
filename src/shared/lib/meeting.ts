@@ -1,7 +1,7 @@
 // Video meeting link in an event: Google Meet from conferenceData or hangoutLink,
 // and Zoom, Teams and the rest — as a link in the location or description (that's how add-ons and invitations add them).
 
-import { DEMO } from "../api/active-account";
+import { DEMO } from "@/shared/api/active-account";
 
 export type Meeting = { url: string; provider: string };
 

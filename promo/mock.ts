@@ -1,5 +1,5 @@
 import { exact, prefixes } from "promo-dictionary";
-import { mockInvoke as realMockInvoke } from "../src/shared/api/mock";
+import { mockInvoke as realMockInvoke } from "@/shared/api/mock";
 
 const translate = (text: string): string => {
   if (Object.hasOwn(exact, text)) return exact[text];

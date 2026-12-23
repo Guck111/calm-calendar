@@ -2,12 +2,12 @@
 // main one, reads them, and only while one of those windows is on screen. It sends them whenever they change and when
 // a small window asks; quick add gets its calendars the same way.
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
-import { worthRetrying } from "../shared/api/bridge";
-import { broadcast } from "../shared/api/bus";
-import { changeEvents, covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "../shared/api/load";
-import { gridOf, schedulePeriod, shownPart, type ScheduleAsked, type SharedSchedule } from "../shared/api/schedule";
-import type { AppError, Calendar } from "../shared/api/types";
-import { fromDateKey, type DateRange } from "../shared/lib/date";
+import { worthRetrying } from "@/shared/api/bridge";
+import { broadcast } from "@/shared/api/bus";
+import { changeEvents, covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "@/shared/api/load";
+import { gridOf, schedulePeriod, shownPart, type ScheduleAsked, type SharedSchedule } from "@/shared/api/schedule";
+import type { AppError, Calendar } from "@/shared/api/types";
+import { fromDateKey, type DateRange } from "@/shared/lib/date";
 import { $activeAccounts, sessionLost, signOutFx } from "./auth";
 import { $missingAccounts, $visibleCalendars, accountsListed, calendarsFailed } from "./calendars";
 import { $cachedCalendarsAt, $offlineSince, oldest } from "./connection";

@@ -2,10 +2,10 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, $editingClient, $status, $statusError, calendarAccessClosed, saveClientFx, signInFx } from "../model/auth";
-import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
-import type { AuthStatus } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { $authError, $editingClient, $status, $statusError, calendarAccessClosed, saveClientFx, signInFx } from "@/model/auth";
+import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "@/model/stats-notice";
+import type { AuthStatus } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { AuthScreen } from "./AuthScreen";
 
@@ -13,8 +13,8 @@ const mocks = vi.hoisted(() => ({
   readSettings: vi.fn(async () => ({ usage_stats: false })),
   setUsageStats: vi.fn(async (_on: boolean, _from: string) => {}),
 }));
-vi.mock("../shared/lib/glass", () => ({ readSettings: mocks.readSettings }));
-vi.mock("../shared/telemetry", async (real) => ({
+vi.mock("@/shared/lib/glass", () => ({ readSettings: mocks.readSettings }));
+vi.mock("@/shared/telemetry", async (real) => ({
   ...(await real<object>()),
   setUsageStats: mocks.setUsageStats,
   readStatsNotice: async () => false,

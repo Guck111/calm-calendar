@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { lineRoom, type LineRoom } from "../shared/lib/month";
+import { lineRoom, type LineRoom } from "@/shared/lib/month";
 
 /** Reports how many lines a cell of the grid holds, now and whenever the grid or the style changes its sizes */
 const watchCells = (grid: HTMLElement, report: (room: LineRoom) => void) => {

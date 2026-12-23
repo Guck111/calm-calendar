@@ -1,9 +1,9 @@
 import { combine, createEvent, createStore, sample } from "effector";
-import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "../shared/lib/date";
-import { sameClock } from "../shared/lib/tz";
-import { inDemo } from "../shared/api/active-account";
-import { track } from "../shared/telemetry";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "@/shared/lib/date";
+import { sameClock } from "@/shared/lib/tz";
+import { inDemo } from "@/shared/api/active-account";
+import { track } from "@/shared/telemetry";
+import { readJson, writeJson } from "@/shared/lib/storage";
 import { $weekStart } from "./locale";
 
 const VIEW_KEY = "calm.view";

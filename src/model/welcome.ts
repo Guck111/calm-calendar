@@ -1,6 +1,6 @@
 // "What else Calm Calendar can do" card: once after the first sign-in, then from the Ctrl+K menu
 import { createEvent, createStore } from "effector";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { readJson, writeJson } from "@/shared/lib/storage";
 
 const KEY = "calm.welcome";
 

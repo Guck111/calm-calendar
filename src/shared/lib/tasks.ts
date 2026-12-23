@@ -1,5 +1,5 @@
 // Tasks on screen: their order in a list and their day in the calendar.
-import type { Task } from "../api/tasks";
+import type { Task } from "@/shared/api/tasks";
 import { toDateKey } from "./date";
 
 export type TaskRow = { task: Task; depth: 0 | 1 };

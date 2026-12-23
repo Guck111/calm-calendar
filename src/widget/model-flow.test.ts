@@ -2,17 +2,17 @@
 // The small windows' model: the main window sends the calendars and events, only the accounts are read here
 import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $offlineText, offlineText, savedDataText } from "../model/connection";
-import { localeChanged } from "../model/locale";
-import { getAuthStatus, googleRequest } from "../shared/api/bridge";
-import { broadcast } from "../shared/api/bus";
-import { VISIBILITY_KEY, listAllCalendars, listEvents } from "../shared/api/calendar";
-import type { SharedSchedule } from "../shared/api/schedule";
-import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { addDays, monthGrid } from "../shared/lib/date";
-import { FEEDS_KEY, FEED_ACCOUNT } from "../shared/lib/feeds";
-import { HOLIDAYS_KEY } from "../shared/lib/holidays";
+import { $offlineText, offlineText, savedDataText } from "@/model/connection";
+import { localeChanged } from "@/model/locale";
+import { getAuthStatus, googleRequest } from "@/shared/api/bridge";
+import { broadcast } from "@/shared/api/bus";
+import { VISIBILITY_KEY, listAllCalendars, listEvents } from "@/shared/api/calendar";
+import type { SharedSchedule } from "@/shared/api/schedule";
+import type { AppError, AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { addDays, monthGrid } from "@/shared/lib/date";
+import { FEEDS_KEY, FEED_ACCOUNT } from "@/shared/lib/feeds";
+import { HOLIDAYS_KEY } from "@/shared/lib/holidays";
 import {
   $accounts,
   $calendars,
@@ -42,16 +42,16 @@ import {
 } from "./model";
 import { schedule } from "./schedule.test-utils";
 
-vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn(), googleRequest: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn(), googleRequest: vi.fn() }));
 const tauri = vi.hoisted(() => ({ on: true }));
-vi.mock("../shared/api/bus", async (original) => ({
+vi.mock("@/shared/api/bus", async (original) => ({
   ...(await original()),
   broadcast: vi.fn(),
   get inTauri() {
     return tauri.on;
   },
 }));
-vi.mock("../shared/api/calendar", async (original) => ({ ...(await original()), listAllCalendars: vi.fn(), listEvents: vi.fn() }));
+vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original()), listAllCalendars: vi.fn(), listEvents: vi.fn() }));
 
 const ME = "me@example.com";
 const OTHER = "other@example.com";

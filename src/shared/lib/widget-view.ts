@@ -1,4 +1,4 @@
-import { broadcast } from "../api/bus";
+import { broadcast } from "@/shared/api/bus";
 import { readJson, writeJson } from "./storage";
 
 export const WIDGET_VIEW_KEY = "calm.widgetCompact";

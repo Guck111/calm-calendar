@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { t } from "../shared/i18n";
+import { t } from "@/shared/i18n";
 import {
   UNITS,
   describeReminder,
@@ -11,7 +11,7 @@ import {
   splitTimed,
   unitName,
   type Unit,
-} from "../shared/lib/reminder-options";
+} from "@/shared/lib/reminder-options";
 import { Close } from "./icons";
 import { TimeField } from "./TimeField";
 import s from "./EventEditor.module.css";

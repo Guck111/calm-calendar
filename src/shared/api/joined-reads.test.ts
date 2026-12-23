@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "./cache";
-import { toDateKey, toTimeKey } from "../lib/date";
-import { wallClock } from "../lib/tz";
-import { calendarRef, listCalendars, listEvents, readFresh, type RawEvent } from "./calendar";
+import { toDateKey, toTimeKey } from "@/shared/lib/date";
+import { wallClock } from "@/shared/lib/tz";
+import { calendarRef } from "./ref";
+import { listCalendars, listEvents } from "./calendar";
+import { readFresh } from "./pages";
+import type { RawEvent } from "./google-events";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));

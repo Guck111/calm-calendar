@@ -1,24 +1,24 @@
 // Agenda for today and tomorrow: opens on left click on the tray icon
 // (Windows 11 removed events from the taskbar clock). Data is the same model as the widget's.
-import { isDemo } from "../shared/api/demo";
+import { isDemo } from "@/shared/api/demo";
 import { useUnit } from "effector-react";
 import { useEffect, type CSSProperties } from "react";
-import { invoke } from "../shared/api/invoke";
-import { inTauri, openMain, subscribe } from "../shared/api/bus";
-import { openExternal } from "../shared/api/open";
-import type { ShownEvent } from "../shared/api/schedule";
-import { t } from "../shared/i18n";
-import { formatTime, formatWeekdayDayMonth, toDateKey } from "../shared/lib/date";
-import { isJoinable } from "../shared/lib/meeting";
-import { titleOf } from "../shared/lib/title";
-import { cx } from "../ui/Button";
-import { Video } from "../ui/icons";
-import g from "../ui/WindowGlass.module.css";
-import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $loadFailed, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
-import { $offlineText } from "../model/connection";
-import { DueTasks, TaskError } from "../widget/DueTasks";
-import { useSmallWindow } from "../widget/useSmallWindow";
+import { invoke } from "@/shared/api/invoke";
+import { inTauri, openMain, subscribe } from "@/shared/api/bus";
+import { openExternal } from "@/shared/api/open";
+import type { ShownEvent } from "@/shared/api/schedule";
+import { t } from "@/shared/i18n";
+import { formatTime, formatWeekdayDayMonth, toDateKey } from "@/shared/lib/date";
+import { isJoinable } from "@/shared/lib/meeting";
+import { titleOf } from "@/shared/lib/title";
+import { cx } from "@/ui/Button";
+import { Video } from "@/ui/icons";
+import g from "@/ui/WindowGlass.module.css";
+import { EVENT_COLORS } from "@/shared/lib/colors";
+import { $colors, $loadFailed, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "@/widget/model";
+import { $offlineText } from "@/model/connection";
+import { DueTasks, TaskError } from "@/widget/DueTasks";
+import { useSmallWindow } from "@/widget/useSmallWindow";
 import { agendaDays, isNow, isPast } from "./agenda";
 import s from "./Agenda.module.css";
 

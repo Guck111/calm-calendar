@@ -1,11 +1,11 @@
 // Window with all keyboard shortcuts: "?" anywhere except an input field, or a command in the Ctrl+K menu.
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useState } from "react";
-import { t } from "../shared/i18n";
-import { shortcutsRequested } from "../model/shortcuts";
-import { DEFAULT_QUICK_HOTKEY } from "../shared/lib/hotkeys";
-import { readSettings } from "../shared/lib/glass";
-import { shortcutGroups } from "../shared/lib/shortcuts";
+import { t } from "@/shared/i18n";
+import { shortcutsRequested } from "@/model/shortcuts";
+import { DEFAULT_QUICK_HOTKEY } from "@/shared/lib/hotkeys";
+import { readSettings } from "@/shared/lib/glass";
+import { shortcutGroups } from "@/shared/lib/shortcuts";
 import { Button } from "./Button";
 import { Close } from "./icons";
 import { isTyping } from "./isTyping";

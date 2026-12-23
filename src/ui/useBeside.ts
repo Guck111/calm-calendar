@@ -1,7 +1,7 @@
 // Keeps the event card next to the block of its event while the card, the window or the block change size.
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { localeVersion } from "../shared/i18n";
-import { placeBeside, placeUnder, type Place, type UnderPlace } from "../shared/lib/beside";
+import { localeVersion } from "@/shared/i18n";
+import { placeBeside, placeUnder, type Place, type UnderPlace } from "@/shared/lib/beside";
 
 const onScreen = (el: HTMLElement) => {
   const r = el.getBoundingClientRect();

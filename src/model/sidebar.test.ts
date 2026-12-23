@@ -13,6 +13,8 @@ import {
   signInPanelRequested,
 } from "./sidebar";
 import { taskOpened } from "./tasks";
+import "./tasks-reading";
+import "./tasks-shared";
 
 it("a widget sign-in request reveals calendars even on a narrow screen with tasks selected", async () => {
   const { scope } = await setup(true);

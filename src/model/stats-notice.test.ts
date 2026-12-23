@@ -9,9 +9,9 @@ import { $statsNoticeOpen, $turnOffFailed, answerFx, checkNoticeFx, noticeKept, 
 import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";
 
-vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 const setUsageStats = vi.hoisted(() => vi.fn(async (_on: boolean, _from: string) => {}));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), setUsageStats }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), setUsageStats }));
 
 const setup = async ({ pending = true, turnOff = async () => {} } = {}) => {
   const calls: string[] = [];

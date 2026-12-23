@@ -1,8 +1,8 @@
 // Month and Schedule views, week numbers, holidays, search.
 import { test, expect, setup, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
-import { STYLES } from "../../src/shared/lib/appearance";
+import type { en } from "@/shared/i18n/en";
+import { STYLES } from "@/shared/lib/appearance";
 
 const openSettings = (page: Page, t: typeof en) => openSection(page, t, "groupCalendar");
 

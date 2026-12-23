@@ -1,10 +1,10 @@
 import { useUnit } from "effector-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { locale, t } from "../shared/i18n";
-import { $events, $loadError, $loading } from "../model/events";
-import { freeSlotsRequested } from "../model/free";
-import { $cursor, $now, $view, nextClicked } from "../model/view";
-import { formatWeekdayDayMonth, toTimeKey, viewDays } from "../shared/lib/date";
+import { locale, t } from "@/shared/i18n";
+import { $events, $loadError, $loading } from "@/model/events";
+import { freeSlotsRequested } from "@/model/free";
+import { $cursor, $now, $view, nextClicked } from "@/model/view";
+import { formatWeekdayDayMonth, toTimeKey, viewDays } from "@/shared/lib/date";
 import {
   FREE_KEY as KEY,
   FREE_LENGTHS as LENGTHS,
@@ -14,9 +14,9 @@ import {
   freeTimes,
   readFreeOptions as readOptions,
   type FreeOptions,
-} from "../shared/lib/free";
-import { writeJson } from "../shared/lib/storage";
-import { copyText } from "../shared/lib/clipboard";
+} from "@/shared/lib/free";
+import { writeJson } from "@/shared/lib/storage";
+import { copyText } from "@/shared/lib/clipboard";
 import { Button, cx } from "./Button";
 import { Clock, Close } from "./icons";
 import { TimeField } from "./TimeField";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LANGS } from "../i18n";
+import { LANGS } from "@/shared/i18n";
 import {
   ACCENTS,
   DEFAULT_APPEARANCE,

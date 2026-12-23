@@ -1,39 +1,31 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { broadcast } from "../shared/api/bus";
-import type { Task, TaskList } from "../shared/api/tasks";
-import type { Account } from "../shared/api/types";
-import { orderTasks } from "../shared/lib/tasks";
+import { broadcast } from "@/shared/api/bus";
+import type { Task, TaskList } from "@/shared/api/tasks";
+import type { Account } from "@/shared/api/types";
+import { orderTasks } from "@/shared/lib/tasks";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $actionError } from "./events";
+import { $gridTasks, $newSubtaskOf, $openTask, $taskLists, $tasks, $tasksError, subtaskStarted, taskListToggled, taskOpened } from "./tasks";
 import {
-  $gridTasks,
   $movingTasks,
-  $newSubtaskOf,
-  $openTask,
-  $taskLists,
-  $tasks,
-  $tasksError,
   clearCompletedFx,
   completedCleared,
   createTaskFx,
   deleteTaskFx,
-  fetchTasksFx,
-  syncTasksFx,
   moveTaskFx,
   patchTaskFx,
-  subtaskStarted,
   taskChanged,
   taskCreated,
   taskDeleted,
-  taskListToggled,
   taskMoved,
-  taskOpened,
   taskToggled,
-  tasksRequested,
-} from "./tasks";
+} from "./tasks-changes";
+import { fetchTasksFx, syncTasksFx } from "./tasks-requests";
+import { tasksRequested } from "./tasks-reading";
+import "./tasks-shared";
 
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<typeof import("@/shared/api/bus")>()), broadcast: vi.fn() }));
 
 const ME = "me@gmail.com";
 const WORK = "work@company.com";

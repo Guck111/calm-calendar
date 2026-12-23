@@ -1,6 +1,6 @@
 // Quick add in every language: the phrase from docs/features.md, the preview, Enter creates the event
 // tomorrow (Thursday 12 November) at 19:00 for 50 minutes.
-import type { Lang } from "../../src/shared/i18n";
+import type { Lang } from "@/shared/i18n";
 import { test, expect, openApp, eventBlock, rangeText, dayOfBlock, dayNumber, escapeRe, shownDate } from "./fixtures";
 
 const EXAMPLES: Record<Lang, { text: string; title: string }> = {

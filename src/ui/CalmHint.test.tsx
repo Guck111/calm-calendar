@@ -2,17 +2,17 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $calmHintDue } from "../model/calm-hint";
-import { openSettingsFx } from "../model/settings-window";
-import { $statsNoticeKnown } from "../model/stats-notice";
-import { $welcomeOpen, welcomeClosed } from "../model/welcome";
-import { setLang } from "../shared/i18n";
+import { $calmHintDue } from "@/model/calm-hint";
+import { openSettingsFx } from "@/model/settings-window";
+import { $statsNoticeKnown } from "@/model/stats-notice";
+import { $welcomeOpen, welcomeClosed } from "@/model/welcome";
+import { setLang } from "@/shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { CalmHint } from "./CalmHint";
 
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), inTauri: true }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), inTauri: true }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 
 const visibility = (state: DocumentVisibilityState) => {
   Object.defineProperty(document, "visibilityState", { value: state, configurable: true });

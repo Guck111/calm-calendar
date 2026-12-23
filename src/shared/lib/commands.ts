@@ -1,7 +1,7 @@
 // Command menu (Ctrl+K): jump to a date, create, search and views from one input,
 // and if an event is selected — actions on it: to tomorrow, an hour later, Google Meet, color.
 // The date is understood by the same parser as quick add — in all 11 languages.
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 import { COLOR_IDS } from "./colors";
 import { formatWeekdayDayMonth, startOfDay, type ViewMode } from "./date";
 import { hasValidQuickDate, parseQuick } from "./quick";

@@ -1,10 +1,10 @@
 // Settings → Help: a suggestion, a problem or a question as a letter in the user's own mail app
 import { useEffect, useState, type SubmitEvent } from "react";
-import { inTauri } from "../shared/api/bus";
-import { openExternal } from "../shared/api/open";
-import { isStoreBuild } from "../shared/api/store";
-import { lang, t } from "../shared/i18n";
-import { copyText } from "../shared/lib/clipboard";
+import { inTauri } from "@/shared/api/bus";
+import { openExternal } from "@/shared/api/open";
+import { isStoreBuild } from "@/shared/api/store";
+import { lang, t } from "@/shared/i18n";
+import { copyText } from "@/shared/lib/clipboard";
 import {
   FEEDBACK_KINDS,
   SUPPORT_EMAIL,
@@ -12,8 +12,8 @@ import {
   feedbackMail,
   letterText,
   type FeedbackKind,
-} from "../shared/lib/feedback";
-import { APP_VERSION } from "../shared/lib/version";
+} from "@/shared/lib/feedback";
+import { APP_VERSION } from "@/shared/lib/version";
 import { Button, cx } from "./Button";
 import { useStateFor } from "./useStateFor";
 import s from "./Settings.module.css";

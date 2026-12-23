@@ -1,8 +1,8 @@
 // A change of one field without the form (Ctrl+K: Google Meet, color): the event is saved with it
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
-import { toCalendarEvent } from "../shared/api/calendar";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
+import { toCalendarEvent } from "@/shared/api/google-events";
 import { eventPatched, patchFx } from "./editor";
 
 const dentist = toCalendarEvent("me@example.com\u0000primary", {

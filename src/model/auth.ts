@@ -1,8 +1,8 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { isDemo } from "../shared/api/demo";
-import * as bridge from "../shared/api/bridge";
-import { broadcast } from "../shared/api/bus";
-import type { Account, AppError, AuthStatus, Feature } from "../shared/api/types";
+import { isDemo } from "@/shared/api/demo";
+import * as bridge from "@/shared/api/bridge";
+import { broadcast } from "@/shared/api/bus";
+import type { Account, AppError, AuthStatus, Feature } from "@/shared/api/types";
 import { languageChanged } from "./locale";
 
 export const appStarted = createEvent();

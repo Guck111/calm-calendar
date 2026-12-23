@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventDraft } from "../shared/api/types";
+import type { EventDraft } from "@/shared/api/types";
 import { useState } from "react";
-import { setFormat, setLang } from "../shared/i18n";
+import { setFormat, setLang } from "@/shared/i18n";
 import { RepeatField } from "./RepeatField";
 
 /** RRULE UNTIL of the end of this local day: "20261230T225959Z" in Warsaw */

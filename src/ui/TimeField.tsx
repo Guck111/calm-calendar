@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { locale, localeVersion, t, uses12h } from "../shared/i18n";
+import { locale, localeVersion, t, uses12h } from "@/shared/i18n";
 import {
   displayTime,
   keyOfMinutes,
@@ -10,7 +10,7 @@ import {
   stepTime,
   withPart,
   type PickerColumn,
-} from "../shared/lib/time-input";
+} from "@/shared/lib/time-input";
 import { cx } from "./Button";
 import { Clock } from "./icons";
 import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";

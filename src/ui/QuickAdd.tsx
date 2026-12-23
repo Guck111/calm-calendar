@@ -1,10 +1,10 @@
 import { useUnit } from "effector-react";
 import { forwardRef, useImperativeHandle, useRef, type KeyboardEvent } from "react";
-import { $quickError, $quickLine, $quickSaving, quickFailed, quickRefused, quickSaving, quickTyped } from "../model/quick-line";
-import { t } from "../shared/i18n";
-import { toAppError } from "../shared/api/bridge";
-import type { EventDraft } from "../shared/api/types";
-import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
+import { $quickError, $quickLine, $quickSaving, quickFailed, quickRefused, quickSaving, quickTyped } from "@/model/quick-line";
+import { t } from "@/shared/i18n";
+import { toAppError } from "@/shared/api/bridge";
+import type { EventDraft } from "@/shared/api/types";
+import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "@/shared/lib/quick";
 import { cx } from "./Button";
 import { Sparkle } from "./icons";
 import s from "./QuickAdd.module.css";

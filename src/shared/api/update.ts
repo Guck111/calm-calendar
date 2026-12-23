@@ -1,7 +1,7 @@
 // Updates of the installers from GitHub releases, and of the Store build from Microsoft Store (src-tauri/src/updater.rs)
 import { invoke } from "./invoke";
 import { inTauri } from "./bus";
-import { readJson } from "../lib/storage";
+import { readJson } from "@/shared/lib/storage";
 
 /** in the browser (npm run dev, interface tests) a version found on GitHub is played by this localStorage switch */
 const MOCK_KEY = "calm.mockUpdate";

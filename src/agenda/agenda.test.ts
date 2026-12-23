@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "../shared/api/tasks";
-import type { CalendarEvent } from "../shared/api/types";
+import type { Task } from "@/shared/api/tasks";
+import type { CalendarEvent } from "@/shared/api/types";
 import { agendaDays, isNow, isPast } from "./agenda";
 
 const now = new Date(2026, 10, 4, 12, 0);

@@ -2,9 +2,9 @@
 // and passed to Rust for the tray menu and the sign-in page in the browser.
 // A changed setting is applied at once, without a reload: a request on its way would be cut off and sent again.
 // New language: dictionary in ./xx.ts, a line in LANGUAGES below, phrase parsing in lib/quick-xx.ts.
-import { broadcast, inTauri, subscribe } from "../api/bus";
-import { readJson, writeJson } from "../lib/storage";
-import type { OwnWords } from "../lib/own-words";
+import { broadcast, inTauri, subscribe } from "@/shared/api/bus";
+import { readJson, writeJson } from "@/shared/lib/storage";
+import type { OwnWords } from "@/shared/lib/own-words";
 import { en } from "./en";
 import { ru, type Dict } from "./ru";
 import { uk } from "./uk";
@@ -135,7 +135,7 @@ setLang(import.meta.env.MODE === "test" ? "ru" : resolve(readLangSetting()));
 /** Tell the Rust side the language: tray menu and sign-in page in the browser */
 export const syncLangToRust = async (): Promise<void> => {
   if (!inTauri) return;
-  const { invoke } = await import("../api/invoke");
+  const { invoke } = await import("@/shared/api/invoke");
   await invoke("set_language", { language: lang }).catch(() => {});
 };
 

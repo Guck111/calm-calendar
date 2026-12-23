@@ -1,7 +1,7 @@
 // The list of keyboard shortcuts on "?": groups, keys, the global quick add shortcut as set in Settings
 import { describe, expect, it } from "vitest";
 import { shortcutGroups } from "./shortcuts";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 
 const keysOf = (hotkey: string | null) => shortcutGroups(hotkey).flatMap((g) => g.items.flatMap((i) => i.keys.flat()));
 

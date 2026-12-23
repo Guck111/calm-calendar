@@ -7,7 +7,7 @@ vi.mock("./bus", async (real) => ({ ...(await real<object>()), broadcast: ipc.br
 
 it.each([true, false])("a saved account without a client is never the preview, and restoring the client informs the other windows (signed in: %s)", async (signedIn) => {
   vi.resetModules();
-  const { fetchStatusFx, saveClientFx } = await import("../../model/auth");
+  const { fetchStatusFx, saveClientFx } = await import("@/model/auth");
   const { sessionStatus } = await import("./session");
   const account = { email: "saved@example.com", signedIn, features: [] };
   const reload = vi.fn();
@@ -107,7 +107,7 @@ describe("a sign-in that ends", () => {
   afterEach(() => void vi.unstubAllGlobals());
 
   it("keeps the text of an open event form through an expired sign-in and a new one, and tells the other windows each time", async () => {
-    const { $draft, draftOpened, editorClosed } = await import("../../model/editor");
+    const { $draft, draftOpened, editorClosed } = await import("@/model/editor");
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedIn);
     draftOpened(form);
@@ -125,7 +125,7 @@ describe("a sign-in that ends", () => {
   });
 
   it("keeps the form of a signed-out window and switches to the preview once the form is gone", async () => {
-    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { draftOpened, editorClosed } = await import("@/model/editor");
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedIn);
     draftOpened(form);
@@ -137,7 +137,7 @@ describe("a sign-in that ends", () => {
   });
 
   it("no window shows examples while the main one keeps the form: the others hear of it, also once the form is gone", async () => {
-    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { draftOpened, editorClosed } = await import("@/model/editor");
     const main = await import("./session");
     const heard = () => ipc.broadcast.mock.calls.splice(0);
     const inWindow = (search: string) => vi.stubGlobal("window", { location: { reload, search } });
@@ -148,7 +148,7 @@ describe("a sign-in that ends", () => {
     expect(heard().filter(([, payload]) => !payload)).toEqual([["auth-changed"]]);
     inWindow("?window=widget");
     vi.resetModules();
-    await import("../../model/editor");
+    await import("@/model/editor");
     const small = await import("./session");
     expect(await small.sessionStatus(signedOut)).toBe(signedOut);
     expect(await small.sessionStatus(signedOut)).toBe(signedOut);
@@ -163,7 +163,7 @@ describe("a sign-in that ends", () => {
   });
 
   it("a form open over the examples does not end them", async () => {
-    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { draftOpened, editorClosed } = await import("@/model/editor");
     const { sessionStatus } = await import("./session");
     const examples = await sessionStatus(signedOut);
     draftOpened({ ...form, calendarId: "demo\u0000sample" });
@@ -175,14 +175,14 @@ describe("a sign-in that ends", () => {
 
   it("a main window that starts holds nothing: a form lost with the last run does not keep the examples away", async () => {
     stored.set("calm.formKept", "true");
-    await import("../../model/editor");
+    await import("@/model/editor");
     const { sessionStatus } = await import("./session");
     expect((await sessionStatus(signedOut)).accounts).toHaveLength(1);
     expect(stored.has("calm.formKept")).toBe(false);
   });
 
   it("a new sign-in with the form kept lets the next sign-out show the examples", async () => {
-    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { draftOpened, editorClosed } = await import("@/model/editor");
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedIn);
     draftOpened(form);
@@ -201,7 +201,7 @@ describe("a sign-in that ends", () => {
   });
 
   it("switches to the preview under the card of an event that is only looked at", async () => {
-    const { eventOpened } = await import("../../model/editor");
+    const { eventOpened } = await import("@/model/editor");
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedIn);
     eventOpened({

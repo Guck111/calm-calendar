@@ -1,6 +1,6 @@
 import { invoke } from "./invoke";
 import { inTauri } from "./bus";
-import { readJson } from "../lib/storage";
+import { readJson } from "@/shared/lib/storage";
 
 const MOCK_KEY = "calm.mockEarlierRun";
 

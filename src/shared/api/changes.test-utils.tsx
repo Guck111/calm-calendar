@@ -1,5 +1,5 @@
 // What a write told, as the models get it
-import type { WrittenEvent } from "./calendar";
+import type { WrittenEvent } from "./event-requests";
 import type { EventsChanged, Moment } from "./changes";
 
 /** a time in one window, or in another one; the count goes with the clock unless it is given */

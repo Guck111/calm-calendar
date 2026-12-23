@@ -7,6 +7,7 @@ const literally = (name: string): string => name.replace(/[\\^$.*+?()[\]{}|]/g, 
 const only = process.env.CALM_LIVE_ONLY ? (JSON.parse(process.env.CALM_LIVE_ONLY) as string[]) : undefined;
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   test: {
     include: ["e2e/live/*.live.ts"],
     environment: "jsdom",

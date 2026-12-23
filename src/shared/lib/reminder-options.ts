@@ -1,6 +1,6 @@
 // Choices of the "Reminder" field in the event form. A reminder is minutes before the start, as Google keeps it;
 // for an all-day event the start is the midnight its first day begins with.
-import { locale, ownWords, t } from "../i18n";
+import { locale, ownWords, t } from "@/shared/i18n";
 import { MINUTES_IN_DAY, formatTime } from "./date";
 
 /** Google keeps at most five reminders on an event, each up to four weeks before the start */

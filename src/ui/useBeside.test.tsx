@@ -3,8 +3,8 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveFormatSetting, saveLangSetting, setFormat, setLang } from "../shared/i18n";
-import { placeBeside, placeUnder } from "../shared/lib/beside";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang } from "@/shared/i18n";
+import { placeBeside, placeUnder } from "@/shared/lib/beside";
 import { renderRedrawn } from "./redraw.test-utils";
 import { useBeside, useUnder } from "./useBeside";
 

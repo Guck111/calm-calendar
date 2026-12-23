@@ -1,0 +1,83 @@
+// What Google has of a series: its rule, its days, the ones changed one by one.
+import { toAppError } from "@/shared/api/bridge";
+import { alreadyGone, api, eventsPath, getEvent, one } from "@/shared/api/event-requests";
+import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
+import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
+import { splitRef } from "@/shared/api/ref";
+import type { EventDraft, EventTime } from "@/shared/api/types";
+import { addDays } from "@/shared/lib/date";
+import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
+
+/** series recurrence rule and when the series starts: both are stored on the master event, occurrences don't have them */
+export type SeriesInfo = { recurrence: string[]; start: EventTime | null };
+
+export const loadSeries = async (calendarId: string, recurringEventId: string): Promise<SeriesInfo> => {
+  const master = await getEvent(calendarId, recurringEventId);
+  return { recurrence: master.recurrence ?? [], start: master.start ?? null };
+};
+
+/** Where the occurrences of the series' rule were planned, deleted ones too: they count in COUNT. Dates added to the
+ *  series (RDATE) do not */
+export const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: string): Promise<Date[]> => {
+  const added = new Set(rdateInstants(master.recurrence as string[], zone).map((at) => at.getTime()));
+  const starts: Date[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(master.id)}/instances`, {
+      showDeleted: "true",
+      maxResults: "2500",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    page.items?.forEach((e) => {
+      // Stryker disable next-line OptionalChaining: occurrences are asked for only of a series whose start was read
+      const at = instant(e.originalStartTime ?? e.start, master.start?.timeZone ?? page.timeZone ?? zone);
+      if (at && !added.has(at.getTime())) starts.push(at);
+    });
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return starts;
+};
+
+/** a rule Google gives no occurrence of, every day of it excluded, ends before any day */
+export const NO_OCCURRENCE = new Date(-8.64e15);
+
+export const lastOf = (starts: Date[]): Date => (starts.length ? new Date(Math.max(...starts.map(Number))) : NO_OCCURRENCE);
+
+export const countFromGoogle = (master: FullEvent, zone: string): boolean => {
+  const start = instant(master.start, zone);
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule has no count, like no lines
+  return Boolean(start) && countBeyondRule(master.recurrence ?? [], start as Date, Boolean((master.start as EventTime).date), zone);
+};
+
+/** The last occurrence of a counted rule this app cannot follow, by Google; undefined for any other series */
+export const lastFromGoogle = async (calendarId: string, master: FullEvent, zone: string): Promise<Date | undefined> =>
+  countFromGoogle(master, zone) ? lastOf(await ruleOccurrences(calendarId, master, zone)) : undefined;
+
+export const changedDaysFrom = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<FullEvent[]> => {
+  if (!master.iCalUID) return [];
+  const { account, googleId } = splitRef(calendarId);
+  const items = await fetchAllPages<FullEvent>(account, eventsPath(googleId), { iCalUID: master.iCalUID, showDeleted: "true" }, readFresh);
+  return items.filter((e) => e.recurringEventId === master.id && Number(instant(e.originalStartTime, zone)) >= split.getTime());
+};
+
+export const occurrenceAt = async (calendarId: string, seriesId: string, at: Date, query?: Record<string, string>): Promise<FullEvent | undefined> => {
+  const near = (days: number) => addDays(at, days).toISOString();
+  const page = await api<Page<FullEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2), ...query });
+  return page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
+};
+
+/** undefined: the series is gone, or the account was invited to one occurrence alone and does not see the series */
+export const seriesIfSeen = (calendarId: string, seriesId: string): Promise<FullEvent | undefined> =>
+  getEvent(calendarId, seriesId).catch((e: unknown) => {
+    if (alreadyGone(toAppError(e))) return undefined;
+    throw e;
+  });
+
+/** The opened day after a save that changed the whole series or may have. It is the day the series starts with; Google
+ *  gives the days of a series moved to another time new ids, and refuses a change or a deletion by the old one */
+export const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undefined> => {
+  if (!draft.answersBack || !draft.recurringEventId) return undefined;
+  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  const series = await seriesIfSeen(calendarId, draft.recurringEventId);
+  return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
+};
