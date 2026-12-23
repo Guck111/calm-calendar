@@ -1,7 +1,8 @@
 // npm run lint: oxlint with the list of old violations (lint-old-violations.json). A violation that is not on the list
 // fails, and so does one that is on the list and no longer in the code: the list only gets shorter.
 // It counts equal messages of a file, not lines, so moving code within a file changes nothing.
-// npm run lint -- --update takes the fixed ones off the list and follows code moved to another file.
+// npm run lint -- --update takes the fixed ones off the list and adds nothing. Only with --moved it follows code that
+// moved to another file, prints what that adds, and still gives no rule more than before in all the files together.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -52,12 +53,39 @@ export function compare(found, old) {
   };
 }
 
-/** How much of each rule the list allows: a complex function weighs as much as its complexity */
+/** the complexity of a function or the lines of a file; undefined: a violation without a size */
+const sizeOf = (what) => {
+  const size = what.match(/complexity of (\d+)|too many lines \((\d+)\)/);
+  return size ? Number(size[1] ?? size[2]) : undefined;
+};
+const ruleOf = (what) => what.slice(0, what.indexOf(": "));
+
+/** What a new list has that the old one does not allow, file by file. A function that got simpler or a file that got
+ *  shorter is not new, though its message is */
+export function added(files, old) {
+  return Object.entries(files).flatMap(([file, now]) => {
+    const before = old[file] ?? {};
+    const sizes = (list, rule) =>
+      Object.entries(list)
+        .filter(([what]) => ruleOf(what) === rule)
+        .flatMap(([what, count]) => Array(count).fill({ what, size: sizeOf(what) }))
+        .sort((a, b) => b.size - a.size);
+    return Object.entries(now)
+      .filter(([what, count]) => {
+        if (sizeOf(what) === undefined) return count > (before[what] ?? 0);
+        const allowed = sizes(before, ruleOf(what));
+        return sizes(now, ruleOf(what)).some((one, i) => one.what === what && !(one.size <= allowed[i]?.size));
+      })
+      .map(([what]) => `${file}: ${what}`);
+  });
+}
+
+/** How much of each rule the list allows: a complex function or a long file weighs as much as its size */
 function weights(files) {
   const total = {};
   for (const [what, count] of Object.values(files).flatMap(Object.entries)) {
-    const rule = what.slice(0, what.indexOf(": "));
-    total[rule] = (total[rule] ?? 0) + count * Number(what.match(/complexity of (\d+)/)?.[1] ?? 1);
+    const rule = ruleOf(what);
+    total[rule] = (total[rule] ?? 0) + count * (sizeOf(what) ?? 1);
   }
   return total;
 }
@@ -95,7 +123,7 @@ const codeFiles = (root) =>
   );
 
 /** Checks the code in `root`; with `update` writes the list anew. Returns the problems, a line for each */
-export function lint(root, { update = false } = {}) {
+export function lint(root, { update = false, moved = false, show = console.log } = {}) {
   const all = violations(runOxlint(root));
   const nested = all.filter(({ rule }) => rule === NESTED_TERNARY);
   const found = all.filter(({ rule }) => rule !== NESTED_TERNARY);
@@ -113,13 +141,17 @@ export function lint(root, { update = false } = {}) {
 
   if (update) {
     const files = listOf(found);
+    const extra = added(files, old.files);
+    if (extra.length > 0 && !moved) return [...problems, ...extra, "The list was not changed: fix these, or, if the code only moved, add --moved"];
     const more = grown(files, old.files);
     if (more.length > 0) return [...problems, `The list was not changed, it would allow more of: ${more.join(", ")}`];
     const list = { nestedTernaries: Math.min(nested.length, old.nestedTernaries), files };
+    for (const one of extra) show(`moved: ${one}`);
     writeFileSync(join(root, LIST), `${JSON.stringify(list, null, 2)}\n`);
     return problems;
   }
 
+  if (nested.length < old.nestedTernaries) problems.push(`${nested.length} nested ternaries, ${old.nestedTernaries} on the list: npm run lint -- --update`);
   const { fresh, fixed } = compare(found, old.files);
   for (const { file, what, listed, lines } of fresh) {
     problems.push(...lines.map((line) => `${file}:${line} ${what}`));
@@ -132,7 +164,7 @@ export function lint(root, { update = false } = {}) {
 }
 
 if (process.argv[1]?.endsWith("lint.mjs")) {
-  const problems = lint(".", { update: process.argv.includes("--update") });
+  const problems = lint(".", { update: process.argv.includes("--update"), moved: process.argv.includes("--moved") });
   for (const problem of problems) console.log(problem);
   if (problems.length > 0) process.exit(1);
   console.log("lint: no new violations");

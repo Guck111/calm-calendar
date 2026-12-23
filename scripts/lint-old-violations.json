@@ -1,6 +1,9 @@
 {
   "nestedTernaries": 99,
   "files": {
+    "analytics/src/texts.ts": {
+      "eslint(max-lines): File has too many lines (860).": 1
+    },
     "src/agenda/agenda.ts": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
     },
@@ -15,6 +18,7 @@
     },
     "src/model/editor.ts": {
       "eslint(complexity): function has a complexity of 24. Maximum allowed is 20.": 1,
+      "eslint(max-lines): File has too many lines (556).": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 3
     },
     "src/model/events.ts": {
@@ -29,9 +33,13 @@
     "src/model/sync.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
+    "src/model/tasks.ts": {
+      "eslint(max-lines): File has too many lines (641).": 1
+    },
     "src/shared/api/calendar.ts": {
       "eslint(complexity): async function has a complexity of 30. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 27. Maximum allowed is 20.": 1,
+      "eslint(max-lines): File has too many lines (1246).": 1,
       "import(no-cycle): Dependency cycle detected": 5,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
     },
@@ -70,6 +78,7 @@
       "eslint(complexity): function has a complexity of 28. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 31. Maximum allowed is 20.": 2,
       "eslint(complexity): function has a complexity of 45. Maximum allowed is 20.": 1,
+      "eslint(max-lines): File has too many lines (629).": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 5
     },
     "src/shared/lib/rrule.ts": {
@@ -97,6 +106,7 @@
     "src/ui/EventEditor.tsx": {
       "eslint(complexity): function has a complexity of 37. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 50. Maximum allowed is 20.": 1,
+      "eslint(max-lines): File has too many lines (928).": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 6
     },
@@ -116,6 +126,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/ui/Settings.tsx": {
+      "eslint(max-lines): File has too many lines (975).": 1,
       "jsx-a11y(interactive-supports-focus): Elements with the 'tablist' interactive role must be focusable.": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
       "jsx-a11y(role-has-required-aria-props): `switch` role is missing required aria props `aria-checked`.": 11,

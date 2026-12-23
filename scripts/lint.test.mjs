@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { compare, grown, lint, listOf, unexplained, violations } from "./lint.mjs";
+import { added, compare, grown, lint, listOf, unexplained, violations } from "./lint.mjs";
 
 const LIST = "scripts/lint-old-violations.json";
 const COMPLEX = "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.";
@@ -33,7 +33,24 @@ describe("the list of old violations", () => {
     expect(compare([], old).fixed).toEqual([{ file: "a.ts", what: DUE, listed: 2, lines: [] }]);
   });
 
-  it("lets code move to another file and a function get simpler, but nothing grow", () => {
+  const functions = (...sizes) => ({ "a.ts": Object.fromEntries(sizes.map((n) => [COMPLEX.replace("21", n), 1])) });
+
+  it("is updated only with what got better: fewer places, a simpler function, a shorter file", () => {
+    expect(added(listOf([due("a.ts", 9)]), old)).toEqual([]);
+    expect(added(functions(24, 30), functions(25, 31))).toEqual([]);
+    const long = (n) => ({ "a.ts": { [`eslint(max-lines): File has too many lines (${n}).`]: 1 } });
+    expect(added(long(600), long(641))).toEqual([]);
+    expect(added(long(642), long(641))).toEqual(["a.ts: eslint(max-lines): File has too many lines (642)."]);
+  });
+
+  it("a violation in another file, another one of the same rule or a more complex function is an added one", () => {
+    expect(added(listOf([due("a.ts", 1), due("b.ts", 5)]), old)).toEqual([`b.ts: ${DUE}`]);
+    expect(added({ "a.ts": { "react(deps): missing b": 1 } }, { "a.ts": { "react(deps): missing a": 1 } })).toEqual(["a.ts: react(deps): missing b"]);
+    expect(added(functions(24, 32), functions(25, 31))).toEqual([`a.ts: ${COMPLEX.replace("21", 32)}`]);
+    expect(added(functions(22, 23), functions(45))).toEqual([`a.ts: ${COMPLEX.replace("21", 22)}`]);
+  });
+
+  it("with moved code no rule gets more in all the files together", () => {
     expect(grown(listOf([due("a.ts", 1), due("b.ts", 5)]), old)).toEqual([]);
     expect(grown(listOf([due("a.ts", 1), due("a.ts", 5), due("b.ts", 5)]), old)).toEqual(["typescript(no-non-null-assertion)"]);
     expect(grown({ "a.ts": { [COMPLEX]: 1 } }, { "a.ts": { [COMPLEX.replace("21", "25")]: 1 } })).toEqual([]);
@@ -125,14 +142,32 @@ describe("the check with the project's settings", () => {
   it("does not put a new violation on the list", () => {
     write("src/model/a.ts", VIOLATIONS["src/model/non-null.ts"][0]);
     const before = readFileSync(join(root, LIST), "utf8");
-    expect(lint(root, { update: true })).toEqual(["The list was not changed, it would allow more of: typescript(no-non-null-assertion)"]);
+    expect(lint(root, { update: true })[0]).toBe(`src/model/a.ts: ${DUE}`);
+    expect(lint(root, { update: true, moved: true })).toEqual(["The list was not changed, it would allow more of: typescript(no-non-null-assertion)"]);
     expect(readFileSync(join(root, LIST), "utf8")).toBe(before);
+  }, 30_000);
+
+  it("takes a violation to another file only when told that the code moved, and shows it", () => {
+    write("src/model/new.ts", VIOLATIONS["src/model/non-null.ts"][0]);
+    writeList({ "src/model/old.ts": { [DUE]: 1 } });
+    const before = readFileSync(join(root, LIST), "utf8");
+    const line = `src/model/new.ts: ${DUE}`;
+    expect(lint(root, { update: true })).toEqual([`${line}`, "The list was not changed: fix these, or, if the code only moved, add --moved"]);
+    expect(readFileSync(join(root, LIST), "utf8")).toBe(before);
+    const shown = [];
+    expect(lint(root, { update: true, moved: true, show: (text) => shown.push(text) })).toEqual([]);
+    expect(shown).toEqual([`moved: ${line}`]);
+    expect(JSON.parse(readFileSync(join(root, LIST), "utf8")).files).toEqual({ "src/model/new.ts": { [DUE]: 1 } });
   }, 30_000);
 
   it("fails when there are more nested ternaries than before", () => {
     write("src/model/a.ts", "export const f = (x: number) => (x > 1 ? 1 : x > 0 ? 2 : 3);");
     expect(lint(root).at(-1)).toBe("1 nested ternaries, at most 0 allowed: write the new one without nesting");
     writeList({}, 1);
+    expect(lint(root)).toEqual([]);
+    writeList({}, 2);
+    expect(lint(root)).toEqual(["1 nested ternaries, 2 on the list: npm run lint -- --update"]);
+    expect(lint(root, { update: true })).toEqual([]);
     expect(lint(root)).toEqual([]);
   }, 30_000);
 
@@ -145,14 +180,18 @@ describe("the check with the project's settings", () => {
     expect(problems[1]).toMatch(/^src\/model\/a\.ts:3 .*[Uu]nused/);
   }, 30_000);
 
-  it("a file that was too long before the limit may not grow", () => {
-    const { overrides } = JSON.parse(readFileSync(".oxlintrc.json", "utf8").replace(/^\s*\/\/.*$/gm, ""));
-    const [file, max] = overrides.flatMap(({ files, rules }) => (rules["eslint/max-lines"]?.[1]?.max ? [[files[0], rules["eslint/max-lines"][1].max]] : []))[0];
+  it("a file that was too long before the limit neither grows nor keeps room to grow back", () => {
     const lines = (n) => Array.from({ length: n }, (_, i) => `export const a${i} = ${i};\n`).join("\n// a comment\n");
-    write(file, lines(max));
+    writeList({ "src/model/a.ts": { "eslint(max-lines): File has too many lines (520).": 1 } });
+    write("src/model/a.ts", lines(520));
     expect(lint(root)).toEqual([]);
-    write(file, lines(max + 1));
-    expect(lint(root).join("\n")).toContain("eslint(max-lines)");
+    write("src/model/a.ts", lines(521));
+    expect(lint(root).join("\n")).toContain("File has too many lines (521)");
+    expect(lint(root, { update: true })[0]).toContain("File has too many lines (521)");
+    write("src/model/a.ts", lines(510));
+    expect(lint(root).join("\n")).toContain("--update");
+    expect(lint(root, { update: true })).toEqual([]);
+    expect(lint(root)).toEqual([]);
   }, 30_000);
 
   it("says so when oxlint itself fails", () => {

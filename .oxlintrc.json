@@ -78,14 +78,6 @@
         }] }]
       }
     },
-    // Longer than 500 lines before the limit came: its own size is the limit, so none of them grows
-    { "files": ["analytics/src/texts.ts"], "rules": { "eslint/max-lines": ["error", { "max": 860, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/model/editor.ts"], "rules": { "eslint/max-lines": ["error", { "max": 556, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/model/tasks.ts"], "rules": { "eslint/max-lines": ["error", { "max": 641, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/shared/api/calendar.ts"], "rules": { "eslint/max-lines": ["error", { "max": 1246, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/shared/lib/ics.ts"], "rules": { "eslint/max-lines": ["error", { "max": 629, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/ui/EventEditor.tsx"], "rules": { "eslint/max-lines": ["error", { "max": 928, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/ui/Settings.tsx"], "rules": { "eslint/max-lines": ["error", { "max": 975, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/shared/i18n/**"], "rules": { "eslint/max-lines": "off" } },
     {
       "files": ["**/*.test.{ts,tsx,mjs}", "**/*.test-utils.{ts,tsx}", "e2e/**"],
