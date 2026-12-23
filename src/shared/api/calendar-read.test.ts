@@ -345,10 +345,10 @@ describe("event list", () => {
       const loaded = await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read });
       expect(loaded.events.map((e) => e.id)).toEqual(["own"]);
       expect(loaded.cachedAt).toEqual({ [ME]: 1000 });
-      expect(loaded.answers?.[CAL]).toEqual({ range, events: loaded.events });
+      expect(loaded.answers?.[CAL]).toEqual({ range, events: loaded.events, asked: 1000 });
       expect(googleRequest).toHaveBeenCalledTimes(1);
       save(around, { items: [] });
-      expect((await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).answers?.[CAL]).toEqual({ range: read, events: [] });
+      expect((await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).answers?.[CAL]).toEqual({ range: read, events: [], asked: 1000 });
       clearCache();
       await expect(loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).rejects.toEqual(offline);
       googleRequest.mockResolvedValue({ items: [] });
@@ -365,6 +365,19 @@ describe("event list", () => {
         expect(loaded.events.map((e) => e.id)).toEqual(["changed"]);
         expect(loaded).toMatchObject({ cachedAt: { [ME]: 1000 }, failed: [], answers: { [CAL]: { ...changed, at: undefined } } });
       }
+      // the label is as old as the events shown, and stays so
+      let times = offlineTimes();
+      const first = await loadEvents(calendars, range, { [CAL]: { ...changed, asked: 500 } });
+      expect(first.cachedAt).toEqual({ [ME]: 500 });
+      expect(times.stop().at(-1)).toBe(500);
+      // Google is there and does not answer: that is not "Offline"
+      markOnline();
+      times = offlineTimes();
+      googleRequest.mockRejectedValue({ kind: "unavailable", message: "" });
+      await loadEvents(calendars, range, { [CAL]: { ...changed, asked: 500 } });
+      expect(times.stop()).toEqual([]);
+      googleRequest.mockRejectedValue(offline);
+      expect((await loadEvents(calendars, range, first.answers)).cachedAt).toEqual({ [ME]: 500 });
       const otherWeek = { start: addDays(range.start, 7), end: addDays(range.end, 7) };
       expect((await loadEvents(calendars, range, { [CAL]: { ...changed, range: otherWeek } })).events.map((e) => e.id)).toEqual(["before the change"]);
     });
@@ -427,6 +440,38 @@ describe("event list", () => {
           expect(cachedAt).toEqual({ [ME]: addDays(range.start, -3).getTime() });
         }
       });
+    });
+
+    it("finds a week in a longer answer of several pages, once all of them are saved, as old as the oldest", async () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+      const shown = async (step: object) => {
+        const { events, cachedAt } = await loadEvents(calendars, range, {}, step);
+        return [events.map((e) => e.id), cachedAt?.[ME]];
+      };
+      save(asked, { items: [at("old", hour(range.start, 1), hour(range.start, 2))] }, 1000);
+      save(around, { items: [at("first page", hour(range.start, 3), hour(range.start, 4))], nextPageToken: "2" }, 3000);
+      expect(await shown({})).toEqual([["old"], 1000]);
+      save({ ...around, pageToken: "2" }, { items: [at("second", hour(range.start, 5), hour(range.start, 6)), at("later", hour(range.end, 5), hour(range.end, 6))] }, 2000);
+      for (const step of [{}, { read }]) expect(await shown(step)).toEqual([["first page", "second"], 2000]);
+      // the last days of a period no answer has whole
+      const past = { start: addDays(range.start, -100), end: range.end };
+      const { answers } = await loadEvents(calendars, past, {}, { needed: range.start });
+      expect(answers?.[CAL]?.events.map((e) => e.id)).toEqual(["first page", "second"]);
+    });
+
+    it("saved while the clock of the computer was ahead gives way to any other", async () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const one = (id: string) => ({ items: [at(id, hour(range.start, 3), hour(range.start, 4))] });
+      const shown = async () => (await loadEvents(calendars, range)).events.map((e) => e.id);
+      const ahead = Date.now() + 2 * 86_400_000;
+      save(around, one("ahead"), ahead);
+      expect(await shown()).toEqual(["ahead"]);
+      save(asked, one("own"), 1000);
+      expect(await shown()).toEqual(["own"]);
+      save(asked, one("own ahead"), ahead);
+      save(around, one("since"), 1000);
+      expect(await shown()).toEqual(["since"]);
     });
 
     it("does not take an answer for another period, calendar or search, nor a part of one", async () => {

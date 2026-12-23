@@ -609,6 +609,16 @@ describe("a start without a network", () => {
     expect(last()).toMatchObject({ failed: false, eventsSavedAt: +NOW });
   });
 
+  it("does not take an answer saved while the clock of the computer was ahead for the newest", async () => {
+    listed();
+    for (const [ahead, other] of [[grid, comingDays(today)], [comingDays(today), grid]]) {
+      save("team", ahead, [raw("meeting", at(12))], new Date(+NOW + 2 * DAY));
+      save("team", other, [raw("meeting", new Date(2026, 10, 12, 15))], NOW);
+      await offlineAt(new Date(+NOW + 60_000));
+      expect(received(JSON.parse(JSON.stringify(last()))).events?.map((e) => e.start.getHours())).toEqual([15]);
+    }
+  });
+
   it("takes each day from the newest answer that has it", async () => {
     listed();
     save("team", grid, [raw("meeting", at(12)), raw("Past", at(1))], new Date(+NOW - 20 * DAY));

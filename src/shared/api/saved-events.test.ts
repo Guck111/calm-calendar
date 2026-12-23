@@ -332,6 +332,17 @@ describe("without a network after a change", () => {
     expect([TEAM, TEAM_AT_WORK].map((c) => savedEvent(c, "a")?.updated)).toEqual([at(3).updated, at(3).updated]);
   });
 
+  it("the newest of an event in all of them has the reminders the account asked for has itself", async () => {
+    clearCache();
+    const popup = (minutes: number) => ({ reminders: { useDefault: false, overrides: [{ method: "popup", minutes }] } });
+    const put = (account: string, minutes: number, list: Partial<RawEvent>) =>
+      remember(`${account}|${cacheKey("/calendar/v3/calendars/team%40group/events", { timeMin: "x" })}`, { items: [raw("a", 10, 9, { updated: new Date(2026, 10, 9, 8, minutes).toISOString(), ...list })] }, 1);
+    put("work@x", 3, popup(30));
+    expect(savedEvent(TEAM, "a")).toMatchObject({ id: "a", reminders: undefined });
+    put("me@x", 1, popup(5));
+    expect([TEAM, TEAM_AT_WORK].map((c) => savedEvent(c, "a")?.reminders)).toEqual([popup(5).reminders, popup(30).reminders]);
+  });
+
   it("other saved answers and their age stay as they were", async () => {
     const { event, change } = await saved({ [MINE]: [raw("a", 10, 9)] });
     const { recall } = await import("./cache");

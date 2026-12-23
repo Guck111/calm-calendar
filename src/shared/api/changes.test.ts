@@ -1,7 +1,8 @@
 // The order of answers: Google does the changes one after another, the answers may come in any order
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef, toCalendarEvent, type RawEvent } from "./calendar";
-import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type Versions } from "./changes";
+import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type Moment, type Versions } from "./changes";
+import { moment } from "./changes.test-utils";
 import { logError } from "../lib/log";
 import type { CalendarEvent } from "./types";
 import { withChange, type EventsByCalendar } from "./written";
@@ -28,6 +29,8 @@ const orders = <T>(list: T[]): T[][] =>
   list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest]));
 const message = (over: Partial<EventsChanged>): EventsChanged => ({ goes: [], comes: [], touched: [], ...over });
 const nothingSaved = () => undefined;
+/** the name of a hidden field in a request */
+const hidden = (...names: string[]) => ["extendedProperties", ...names].join("\u0000");
 
 type Write = { body: Partial<RawEvent>; account?: string };
 const seen = (e: CalendarEvent) => ({ day: e.start.getDate(), title: e.title, color: e.colorId, travel: e.travelMinutes, quiet: e.remindInQuiet, call: e.meeting?.url, reminders: e.reminders });
@@ -43,11 +46,11 @@ const atGoogle = (writes: Write[], sameVersion: boolean) => {
     const changesIt = Object.keys(body).some((field) => field !== "reminders");
     if (changesIt && !(sameVersion && version > NOW)) version++;
     // Google takes a hidden field sent as null away, and leaves out what is empty
-    const hidden = Object.entries({ ...(extendedProperties !== null && state.extendedProperties?.private), ...extendedProperties?.private }).filter(([, value]) => value !== null);
+    const kept = Object.entries({ ...(extendedProperties !== null && state.extendedProperties?.private), ...extendedProperties?.private }).filter(([, value]) => value !== null);
     const { extendedProperties: _, ...others } = state;
-    state = { ...others, ...rest, ...(rest.conferenceData ? { hangoutLink: "https://meet.google.com/abc-defg-hij" } : {}), ...(hidden.length ? { extendedProperties: { private: Object.fromEntries(hidden) } } : {}), ...(changesIt ? { updated: new Date(version).toISOString() } : {}) };
-    const sent = Object.keys(rest).concat(reminders ? ["reminders"] : [], extendedProperties === null ? ["extendedProperties"] : [], Object.keys(extendedProperties?.private ?? {}).map((key) => `extendedProperties.private.${key}`));
-    return { calendarId: account === ME ? MINE : AT_WORK, raw: { ...state, reminders: own[account] }, sent, began: NOW + i, at: NOW + 100 };
+    state = { ...others, ...rest, ...(rest.conferenceData ? { hangoutLink: "https://meet.google.com/abc-defg-hij" } : {}), ...(kept.length ? { extendedProperties: { private: Object.fromEntries(kept) } } : {}), ...(changesIt ? { updated: new Date(version).toISOString() } : {}) };
+    const sent = Object.keys(rest).concat(reminders ? ["reminders"] : [], extendedProperties === null ? ["extendedProperties"] : [], Object.keys(extendedProperties?.private ?? {}).map((key) => hidden("private", key)));
+    return { calendarId: account === ME ? MINE : AT_WORK, raw: { ...state, reminders: own[account] }, sent, began: moment(NOW + i), at: moment(NOW + 100) };
   });
   return { answers, end: { [MINE]: { ...state, reminders: own[ME] }, [AT_WORK]: { ...state, reminders: own[WORK] } } };
 };
@@ -122,7 +125,7 @@ describe("changes of one event answered in any order", () => {
   it("the reminders set elsewhere since an earlier change here stay with the next one", () => {
     const first = atGoogle([writes["10 minutes"]], false).answers[0];
     const { versions } = settled(NO_VERSIONS, message({ comes: [first] }), nothingSaved);
-    const drag: Come = { calendarId: MINE, raw: raw({ ...writes.drag.body, reminders: popup(45), updated: new Date(NOW + 5000).toISOString() }), sent: ["start", "end"], began: first.at, at: NOW + 5000 };
+    const drag: Come = { calendarId: MINE, raw: raw({ ...writes.drag.body, reminders: popup(45), updated: new Date(NOW + 5000).toISOString() }), sent: ["start", "end"], began: first.at, at: moment(NOW + 5000) };
     expect(settled(versions, message({ comes: [drag] }), nothingSaved).change.comes[0].raw.reminders).toEqual(popup(45));
   });
 
@@ -135,10 +138,10 @@ describe("changes of one event answered in any order", () => {
 
   it("of two changes of one field that left in the same millisecond the last answer counts", () => {
     const { answers } = atGoogle([writes.red, writes.blue], true);
-    const [red, blue] = answers.map((come) => ({ ...come, began: NOW }));
+    const [red, blue] = answers.map((come) => ({ ...come, began: moment(NOW) }));
     const { versions } = settled(NO_VERSIONS, message({ comes: [red] }), nothingSaved);
     expect(settled(versions, message({ comes: [blue] }), nothingSaved).change.comes[0].raw.colorId).toBe("9");
-    const [ten, thirty] = atGoogle([writes["10 minutes"], writes["30 minutes"]], true).answers.map((come) => ({ ...come, began: NOW }));
+    const [ten, thirty] = atGoogle([writes["10 minutes"], writes["30 minutes"]], true).answers.map((come) => ({ ...come, began: moment(NOW) }));
     const { versions: withTen } = settled(NO_VERSIONS, message({ comes: [ten] }), nothingSaved);
     expect(settled(withTen, message({ comes: [thirty] }), nothingSaved).change.comes[0].raw.reminders).toEqual(popup(30));
   });
@@ -148,7 +151,7 @@ describe("changes of one event answered in any order", () => {
     const { versions } = settled(NO_VERSIONS, message({ comes: [title] }), nothingSaved);
     const { raw: event } = settled(versions, message({ comes: [travel] }), nothingSaved).change.comes[0];
     expect(event.extendedProperties?.private).toEqual({ calmTravelMinutes: "15" });
-    expect(Object.keys(event).filter((field) => field.includes("."))).toEqual([]);
+    expect(Object.keys(event).filter((field) => field.includes("extendedProperties"))).toEqual(["extendedProperties"]);
   });
 
   it("each event is measured by what is known of itself", () => {
@@ -162,7 +165,7 @@ describe("changes of one event answered in any order", () => {
   it("a message put in twice changes nothing more: the days it brought do not take the old ones away", () => {
     const day = (series: string, d: number) => raw({ id: `${series}_${d}`, recurringEventId: series, originalStartTime: time(d), start: time(d), end: time(d, 13) });
     const split = { calendarId: MINE, series: "s", from: { at: new Date(2026, 10, 11, 12).getTime() }, into: "t" };
-    const carried = { goes: [{ calendarId: MINE, id: "s_12", at: NOW }], split, comes: [{ calendarId: MINE, raw: day("t", 12), sent: [], began: NOW, at: NOW }] };
+    const carried = { goes: [{ calendarId: MINE, id: "s_12", at: moment(NOW) }], split, comes: [{ calendarId: MINE, raw: day("t", 12), sent: [], began: moment(NOW), at: moment(NOW) }] };
     const ids = (places: EventsByCalendar) => places[MINE].map((e) => e.id).sort();
     const before = { [MINE]: [10, 11, 12, 13].map((d) => placedIn(MINE, day("s", d))), [OTHER]: [placedIn(OTHER, day("s", 13))] };
     const once = withChange(before, message(carried));
@@ -176,59 +179,92 @@ describe("changes of one event answered in any order", () => {
   it("the guests Google left out of an answer stay", () => {
     const guests = [{ email: ME, self: true, responseStatus: "needsAction" as const }, { email: "anna@y" }];
     const me = { ...guests[0], responseStatus: "accepted" as const };
-    const answer = { calendarId: MINE, sent: ["attendeesOmitted", "attendees"], began: NOW, at: NOW, raw: raw({ attendeesOmitted: true, attendees: [me], updated: new Date(NOW).toISOString() }) };
+    const answer = { calendarId: MINE, sent: ["attendeesOmitted", "attendees"], began: moment(NOW), at: moment(NOW), raw: raw({ attendeesOmitted: true, attendees: [me], updated: new Date(NOW).toISOString() }) };
     const { change } = settled(NO_VERSIONS, message({ comes: [answer] }), () => raw({ attendees: guests }));
     expect(change.comes[0].raw.attendees).toEqual([me, guests[1]]);
   });
 });
 
 describe("an event deleted, moved away or cut off", () => {
-  const come = (over: Partial<Come> = {}): Come => ({ calendarId: MINE, raw: raw(), sent: ["colorId"], began: NOW - 50, at: NOW, ...over });
+  const come = (over: Partial<Come> = {}): Come => ({ calendarId: MINE, raw: raw(), sent: ["colorId"], began: moment(NOW - 50), at: moment(NOW), ...over });
   const after = (before: Partial<EventsChanged>, late: Come) =>
     settled(settled(NO_VERSIONS, message(before), nothingSaved).versions, message({ comes: [late] }), nothingSaved).change.comes.length;
   const day = (d: number, over: Partial<RawEvent> = {}) => raw({ id: `s_${d}`, recurringEventId: "s", originalStartTime: time(d), start: time(d), ...over });
 
   it("does not come back with an answer to a change begun before that, in the calendar of either account", () => {
-    const gone = { goes: [{ calendarId: MINE, id: "e", at: NOW }] };
+    const gone = { goes: [{ calendarId: MINE, id: "e", at: moment(NOW) }] };
     expect(after(gone, come())).toBe(0);
     expect(after(gone, come({ calendarId: AT_WORK }))).toBe(0);
     expect(after(gone, come({ calendarId: OTHER }))).toBe(1);
     expect(after(gone, come({ raw: raw({ id: "f" }) }))).toBe(1);
-    expect(after({ goes: [{ calendarId: MINE, id: "s", at: NOW }] }, come({ raw: day(11) }))).toBe(0);
-    expect(after({ goes: [{ calendarId: MINE, id: "s", alone: true, at: NOW }] }, come({ raw: day(11) }))).toBe(1);
+    expect(after({ goes: [{ calendarId: MINE, id: "s", at: moment(NOW) }] }, come({ raw: day(11) }))).toBe(0);
   });
 
   it("comes back with a change begun after it, or once the clock was set back before it", () => {
-    expect(after({ goes: [{ calendarId: MINE, id: "e", at: NOW }] }, come({ began: NOW }))).toBe(1);
-    expect(after({ goes: [{ calendarId: MINE, id: "e", at: NOW + 1 }] }, come())).toBe(1);
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW) }] }, come({ began: moment(NOW) }))).toBe(1);
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW + 1, "widget") }] }, come())).toBe(1);
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW, "widget") }] }, come())).toBe(0);
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW - 50, "widget") }] }, come())).toBe(1);
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW - 60, "widget") }] }, come())).toBe(1);
+    // in one window the count tells, wherever the clock went
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW - 9000, "main", 7) }] }, come({ began: moment(NOW, "main", 6) }))).toBe(0);
+    expect(after({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW, "main", 7) }] }, come({ began: moment(NOW - 9000, "main", 8) }))).toBe(1);
   });
 
   it("is remembered as long as an answer can be late, not longer", () => {
     const events = (versions: Versions) => [Object.keys(versions.events).length, versions.gone.length];
-    const { versions } = settled(NO_VERSIONS, message({ goes: [{ calendarId: MINE, id: "f", at: NOW }], comes: [come()] }), nothingSaved);
+    const { versions } = settled(NO_VERSIONS, message({ goes: [{ calendarId: MINE, id: "f", at: moment(NOW) }], comes: [come()] }), nothingSaved);
     expect(events(settled(versions, message({}), nothingSaved, NOW + 3_599_999).versions)).toEqual([1, 1]);
     expect(events(settled(versions, message({}), nothingSaved, NOW + 3_600_000).versions)).toEqual([0, 0]);
   });
 
+  it("moved to another calendar, leaves the first one also when its answer is late, and is in every place of the new one", () => {
+    const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
+    const move = come({ calendarId: OTHER, from: MINE, raw: raw({ updated: at(1) }) });
+    const read = raw({ summary: "Changed since", updated: at(2), reminders: popup(5) });
+    const places = { [MINE]: [placedIn(MINE, raw())], [OTHER]: [] };
+    const { change } = settled(NO_VERSIONS, message({ comes: [move] }), () => read);
+    expect(withChange(places, change)[MINE]).toEqual([]);
+    expect(withChange(places, change)[OTHER].map(seen)).toMatchObject([{ title: "Changed since", reminders: [5] }]);
+    // deleted there before the answer came
+    const gone = settled(settled(NO_VERSIONS, message({ goes: [{ calendarId: OTHER, id: "e", at: moment(NOW) }] }), nothingSaved).versions, message({ comes: [move] }), nothingSaved);
+    expect(withChange(places, gone.change)).toEqual({ [MINE]: [], [OTHER]: [] });
+    // the same with an answer about another event in the message
+    const both = settled(gone.versions, message({ comes: [move, come({ raw: raw({ id: "f" }) })] }), nothingSaved);
+    expect(withChange(places, both.change)[MINE].map((e) => e.id)).toEqual(["f"]);
+  });
+
+  it("moved to another calendar and time, takes the copies of the meeting in the other accounts along", () => {
+    const places = { [MINE]: [placedIn(MINE, raw())], [OTHER]: [], [AT_WORK]: [placedIn(AT_WORK, raw({ id: "copy" }))] };
+    const move = come({ calendarId: OTHER, from: MINE, raw: raw({ start: time(12), end: time(12, 13), updated: new Date(NOW).toISOString() }) });
+    const { change } = settled(NO_VERSIONS, message({ comes: [move] }), nothingSaved);
+    expect(withChange(places, change)[AT_WORK].map((e) => e.start.getDate())).toEqual([12]);
+  });
+
+  it("an answer of the version known has the reminders of Google, not the ones saved before", () => {
+    const { change } = settled(NO_VERSIONS, message({ comes: [come({ raw: raw({ reminders: popup(10) }) })] }), () => raw({ reminders: popup(5) }));
+    expect(change.comes.map((c) => c.raw.reminders)).toEqual([popup(10)]);
+  });
+
   it("moved to another calendar, is not put back into the first one", () => {
-    const moved = { comes: [come({ calendarId: OTHER, from: MINE, began: NOW - 100 })] };
+    const moved = { comes: [come({ calendarId: OTHER, from: MINE, began: moment(NOW - 100) })] };
     expect(after(moved, come())).toBe(0);
     expect(after(moved, come({ calendarId: OTHER }))).toBe(1);
   });
 
   it("of a series that was cut: the days from the cut on, by their place in it", () => {
-    const cut = { goes: [{ calendarId: MINE, series: "s", from: { at: new Date(2026, 10, 11, 12).getTime() }, at: NOW }] };
+    const cut = { goes: [{ calendarId: MINE, series: "s", from: { at: new Date(2026, 10, 11, 12).getTime() }, at: moment(NOW) }] };
     expect(after(cut, come({ raw: day(11) }))).toBe(0);
     expect(after(cut, come({ raw: day(12, { start: time(9) }) }))).toBe(0);
     expect(after(cut, come({ raw: day(10, { start: time(14) }) }))).toBe(1);
-    expect(after(cut, come({ raw: day(12), began: NOW }))).toBe(1);
+    expect(after(cut, come({ raw: day(12), began: moment(NOW) }))).toBe(1);
     expect(after(cut, come({ raw: day(12, { recurringEventId: "t" }) }))).toBe(1);
   });
 
   it("is forgotten when its account signs out, with the reminders it set", () => {
     const written = settled(NO_VERSIONS, message({ comes: [come()] }), nothingSaved).versions;
     expect(Object.keys(written.events)).toHaveLength(1);
-    const mine = settled(written, message({ goes: [{ calendarId: MINE, id: "e", at: NOW }, { calendarId: MINE, series: "s", from: { at: NOW }, at: NOW }] }), nothingSaved).versions;
+    const mine = settled(written, message({ goes: [{ calendarId: MINE, id: "e", at: moment(NOW) }, { calendarId: MINE, series: "s", from: { at: NOW }, at: moment(NOW) }] }), nothingSaved).versions;
     expect(versionsOf(mine, [])).toEqual(NO_VERSIONS);
     expect(versionsOf(mine, [WORK])).toEqual(NO_VERSIONS);
     expect(versionsOf(mine, [ME])).toEqual(mine);
@@ -250,6 +286,8 @@ describe("where a series is cut", () => {
     expect(fromOf(undefined, new Date(2026, 10, 12), undefined, true)).toEqual({ day: "2026-11-12" });
     expect(fromOf({ dateTime: "2026-11-11T09:00:00" }, new Date(), "Asia/Tokyo")).toEqual({ at: Date.UTC(2026, 10, 11) });
     expect(fromOf(undefined, new Date(NOW))).toEqual({ at: NOW });
+    // a day of a timed series made an all-day event keeps its place
+    expect(fromOf(time(12), new Date(2026, 10, 10), undefined, true)).toEqual({ at: new Date(2026, 10, 12, 12).getTime() });
   });
 
   it("the days are told by their planned time or day", () => {
@@ -275,19 +313,24 @@ describe("one write of several requests", () => {
     return { messages, outcome };
   };
 
+  const at = (wall: number) => expect.objectContaining({ wall }) as Moment;
+
   it("is told once, when it ends, with what each request sent and when", async () => {
     const { messages } = await heard(async ({ send }) => {
       await send(MINE, "GET", "/e");
-      await send(MINE, "PATCH", "/e", undefined, { summary: "x", extendedProperties: { private: { a: "1", b: "2" }, shared: { d: "3" } } });
+      await send(MINE, "PATCH", "/e", undefined, { summary: "x", extendedProperties: { private: { a: "1", "b.c": "2" }, shared: { d: "3" } } });
       await send(MINE, "POST", "/e/move", { destination: "other" });
     }, () => raw());
     expect(messages).toEqual([{
       goes: [], touched: [],
       comes: [
-        { calendarId: MINE, raw: raw(), sent: ["summary", "extendedProperties.private.a", "extendedProperties.private.b", "extendedProperties.shared.d"], began: NOW + 10, at: NOW + 20 },
-        { calendarId: OTHER, from: MINE, raw: raw(), sent: [], began: NOW + 20, at: NOW + 30 },
+        { calendarId: MINE, raw: raw(), sent: ["summary", hidden("private", "a"), hidden("private", "b.c"), hidden("shared", "d")], began: at(NOW + 10), at: at(NOW + 20) },
+        { calendarId: OTHER, from: MINE, raw: raw(), sent: [], began: at(NOW + 20), at: at(NOW + 30) },
       ],
     }]);
+    const counts = messages[0].comes.flatMap(({ began, at: answered }) => [began.n, answered.n]);
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
+    expect(new Set(counts).size).toBe(4);
   });
 
   it("what it made and took back is only gone, with the days of that series; an error is told too", async () => {
@@ -301,21 +344,30 @@ describe("one write of several requests", () => {
     }, (method, suffix) => (method === "DELETE" ? null : raw(suffix ? { id: suffix.slice(1), recurringEventId: "s" } : { id: "s" })));
     expect(outcome).toEqual(new Error("no"));
     expect(messages).toHaveLength(1);
-    expect(messages[0].goes).toEqual([{ calendarId: MINE, id: "s", at: NOW + 50 }]);
+    expect(messages[0].goes).toEqual([{ calendarId: MINE, id: "s", at: at(NOW + 50) }]);
     expect(messages[0].comes.map(({ calendarId, raw: { id } }) => [calendarId, id])).toEqual([[OTHER, "s_3"]]);
     expect(messages[0].touched).toEqual([{ calendarIds: [MINE], id: "s" }]);
   });
 
-  it("an event Google no longer has is gone; a move, a new event or another refusal says nothing of it", async () => {
-    const gone = async (method: "PATCH" | "DELETE" | "POST", suffix: string, status: number, destination?: string) =>
+  it("only Google's answer that a deletion was made before says that the event is gone: 404 may be about the calendar", async () => {
+    const told = async (method: "PATCH" | "DELETE" | "POST", suffix: string, status: number, destination?: string) =>
       (await heard(({ send }) => send(MINE, method, suffix, destination ? { destination } : undefined, {}), () => new Error(String(status)))).messages[0];
-    for (const status of [404, 410]) {
-      expect((await gone("PATCH", "/a%2Fb", status)).goes).toMatchObject([{ calendarId: MINE, id: "a/b", alone: true }]);
-      expect((await gone("DELETE", "/e", status)).goes).toEqual([{ calendarId: MINE, id: "e", at: expect.any(Number) as number }]);
-      expect((await gone("POST", "/e/move", status, "other"))).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE, OTHER], id: "e" }] });
-      expect((await gone("POST", "", status))).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE] }] });
+    expect((await told("DELETE", "/a%2Fb", 410)).goes).toMatchObject([{ calendarId: MINE, id: "a/b" }]);
+    for (const [method, status] of [["DELETE", 404], ["DELETE", 403], ["PATCH", 404], ["PATCH", 410]] as const) {
+      expect(await told(method, "/e", status)).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE], id: "e" }] });
     }
-    expect((await gone("PATCH", "/e", 403)).goes).toEqual([]);
+    expect(await told("POST", "/e/move", 404, "other")).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE, OTHER], id: "e" }] });
+    expect(await told("POST", "", 404)).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE] }] });
+  });
+
+  it("names a calendar the write only read, once", async () => {
+    const { messages: [told] } = await heard(async ({ send, touch }) => {
+      touch(OTHER);
+      touch(OTHER);
+      await send(MINE, "PATCH", "/e", undefined, {});
+      touch(MINE);
+    }, () => null);
+    expect(told.touched).toEqual([{ calendarIds: [OTHER] }, { calendarIds: [MINE], id: "e" }]);
   });
 
   it("of a series whose fate is not known nothing is shown, its calendar is read again", async () => {
@@ -331,8 +383,8 @@ describe("one write of several requests", () => {
 
   it("a field cleared whole is told by its name", async () => {
     const cleared = { summary: null, attendees: null, attachments: [], conferenceData: null, reminders: { useDefault: true, overrides: null } };
-    for (const [hidden, names] of [[null, ["extendedProperties"]], [{}, []], [{ private: null, shared: { a: null } }, ["extendedProperties.private", "extendedProperties.shared.a"]]] as const) {
-      const { messages: [told], outcome } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, { ...cleared, extendedProperties: hidden }), () => raw());
+    for (const [value, names] of [[null, ["extendedProperties"]], [{}, []], [{ private: null, shared: { a: null } }, [hidden("private"), hidden("shared", "a")]]] as const) {
+      const { messages: [told], outcome } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, { ...cleared, extendedProperties: value }), () => raw());
       expect(outcome).toEqual(raw());
       expect(told.comes[0].sent).toEqual([...Object.keys(cleared), ...names]);
       expect(told.touched).toEqual([]);

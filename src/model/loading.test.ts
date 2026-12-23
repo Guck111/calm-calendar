@@ -1,5 +1,5 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
-import { deleted, written as change } from "../shared/api/changes.test-utils";
+import { deleted, moment, written as change } from "../shared/api/changes.test-utils";
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "../shared/api/calendar";
@@ -504,7 +504,7 @@ describe("a calendar Google refuses for a while", () => {
     await allSettled(reloadRequested, { scope });
     expect(scope.getState($loadError)).toBe(later);
     const cut = (...calendars: Calendar[]) =>
-      ({ goes: calendars.map(({ id }) => ({ calendarId: id, series: "s", from: { at: Date.now() }, at: Date.now() })), comes: [], touched: [] });
+      ({ goes: calendars.map(({ id }) => ({ calendarId: id, series: "s", from: { at: Date.now() }, at: moment(Date.now()) })), comes: [], touched: [] });
     await allSettled(eventsChanged, { scope, params: deleted({ calendarId: team.id, id: "other" }) });
     await allSettled(eventsChanged, { scope, params: cut(mine) });
     expect(scope.getState($loadError)).toBe(later);
@@ -712,6 +712,22 @@ describe("turning the pages", () => {
     scopeBind(minuteTicked, { scope })(new Date());
     await wait(1_000);
     expect(scope.getState($events).map((e) => e.start)).toEqual([new Date(2026, 10, 11)]);
+  });
+
+  it("a change of the zone to one with the same clock asks Google for nothing, to another one it does", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const { scope, reload, wait, asked } = await opened(team.slice(0, 1));
+    reload();
+    await wait(1_000);
+    const before = asked();
+    for (const [after, isRead] of [["Europe/Paris", false], ["Europe/Berlin", false], ["America/New_York", true]] as const) {
+      vi.stubEnv("TZ", after);
+      scopeBind(minuteTicked, { scope })(new Date());
+      await wait(1_000);
+      expect([after, asked() > before]).toEqual([after, isRead]);
+    }
   });
 
   it("a week read just before the clock of the computer was set back is read again", async () => {

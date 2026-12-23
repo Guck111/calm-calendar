@@ -80,13 +80,13 @@ describe("reading with a fallback", () => {
   });
 
   it("without network returns the saved answer and reports when it is from", async () => {
-    remember(`me@example.com|${cacheKey("/calendar/v3/p", { q: "1" })}`, { items: ["saved"] }, 5000);
+    remember(`me@example.com|${cacheKey("/calendar/v3/p", { maxResults: "1" })}`, { items: ["saved"] }, 5000);
     const seen: (number | null)[] = [];
     const off = onConnectionChange((at) => seen.push(at));
     googleRequest.mockRejectedValueOnce(network);
-    expect(await readWithCache("me@example.com", "/calendar/v3/p", { q: "1" })).toEqual({ items: ["saved"] });
+    expect(await readWithCache("me@example.com", "/calendar/v3/p", { maxResults: "1" })).toEqual({ items: ["saved"] });
     googleRequest.mockResolvedValueOnce({ items: [] });
-    await readWithCache("me@example.com", "/calendar/v3/p", { q: "1" });
+    await readWithCache("me@example.com", "/calendar/v3/p", { maxResults: "1" });
     off();
     expect(seen).toEqual([5000, null]);
   });

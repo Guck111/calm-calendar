@@ -2,6 +2,7 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { moment } from "../shared/api/changes.test-utils";
 import { flatten, memoryEvents } from "../shared/api/memory";
 import type { SharedSchedule } from "../shared/api/schedule";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
@@ -196,6 +197,14 @@ const everywhere = async (app: App, change: () => Promise<unknown>, expected: st
   expect(offline.screen()).toEqual([...after].sort());
 };
 
+/** a new event like the one on screen */
+const newDraft = (app: App, e: CalendarEvent, over: Partial<EventDraft>): EventDraft => {
+  const { id: _, baseline: __, originalCalendarId: ___, ...draft } = app.draftOf(e, over);
+  return draft as EventDraft;
+};
+const hoursOf = (app: App) => app.model.$events.getState().map((e) => [e.title, e.start.getHours()]);
+const NO: AppError = { kind: "google", status: 403, message: "403: no" };
+
 describe("this and following", () => {
   const following = async (day: number, over: Partial<EventDraft>, expected: string[], after = expected) => {
     const app = await started();
@@ -351,6 +360,71 @@ describe("this and following", () => {
     expect(app.widget()).toEqual(days(10, 9));
   });
 
+  describe.each([
+    ["where it was", 12, days(9, 10, 11)],
+    ["moved before it", 10, days(9, 10, 11)],
+    ["moved after it", 14, days(9, 10, 11)],
+  ])("of a timed series from a day made an all-day event, %s", (_, day, left) => {
+    const whole = { summary: "Whole", start: { date: `2026-11-${day}` }, end: { date: `2026-11-${day + 1}` } };
+
+    it("deleted: hidden from its place in the series on, while Undo is offered and after", async () => {
+      own(ME, 12, whole);
+      const app = await started();
+      const event = app.find("Whole", day);
+      app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "following", event });
+      await wait();
+      expect(app.screen()).toEqual([...left].sort());
+      app.undo.undoClicked();
+      await wait();
+      await everywhere(app, () => app.remove(app.find("Whole", day), "following"), left);
+    });
+
+    it("without the repeat from the day before it: it goes too", async () => {
+      own(ME, 12, whole);
+      await following(11, { recurrence: [] }, left);
+    });
+  });
+
+  it("changed while Google cannot be read: an old day still shown stays when Google does not know it any more", async () => {
+    const app = await started();
+    reads = () => (requests.length ? PAUSED : undefined);
+    await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+    expect(await app.save(app.find("Daily", 13), { title: "Late" })).toMatchObject({ status: 404 });
+    expect([app.screen(), app.widget()]).toEqual([days(10, 11, 12, 13, 9), days(10, 11, 12, 13, 9)]);
+    expect(app.reminders()).toEqual(days(10, 9));
+  });
+
+  it("changed with a lost answer, then only this event, and that is refused: the screen is as Google has it", async () => {
+    const app = await started();
+    const day = app.find("Daily", 11);
+    lost = ({ method }) => method === "POST";
+    const draft = app.draftOf(day, { location: "Room 1" });
+    const first = (await app.editor.saveFx({ draft, scope: "following" }).catch((e: AppError) => e)) as AppError;
+    lost = () => false;
+    await wait(20_000);
+    await app.refresh();
+    refused = ({ method }) => (method === "PATCH" ? NO : undefined);
+    expect(await app.editor.saveFx({ draft: { ...draft, ...first.draft }, scope: "this" }).catch((e: AppError) => e)).toMatchObject({ status: 403 });
+    await wait(20_000);
+    expect([app.screen(), app.widget()]).toEqual([days(10, 11, 12, 13, 9), days(10, 11, 12, 13, 9)]);
+  });
+
+  it.each([
+    ["this event", "this", 12, { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }, days(10, 9)],
+    ["this and following", "following", 12, { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }, days(10, 9)],
+    ["this and following of what repeats no more", "following", 11, { recurrence: undefined }, days(9)],
+  ] as [string, Scope, number, Json, string[]][])("deleted when Google has other days than the screen: it is read again at once (%s)", async (_, scope, day, elsewhere, left) => {
+    const app = await started();
+    const event = app.find("Daily", day);
+    const draft = { ...app.draftOf(event, {}), id: event.id };
+    Object.assign(events[ME][0], elsewhere);
+    app.editor.deleteRequested({ draft, scope, event });
+    app.undo.undoDismissed();
+    await wait(1_000);
+    expect(requests).toEqual([]);
+    expect([app.screen(), app.widget()]).toEqual([left, left]);
+  });
+
   it("of an all-day series deleted, waiting for Google: the chosen day stays away also after Windows changed its time zone", async () => {
     const zone = localTimeZone();
     onTestFinished(() => void vi.stubEnv("TZ", zone));
@@ -380,7 +454,7 @@ describe("an event", () => {
   it("made at Google though its answer was lost, then saved to another calendar, is there once", async () => {
     const app = await started();
     lost = ({ method }) => method === "POST";
-    const { id: _, baseline: __, originalCalendarId: ___, ...draft } = app.draftOf(app.find("Other", 11), { title: "New" });
+    const draft = newDraft(app, app.find("Other", 11), { title: "New" });
     const error = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
     await wait();
     await app.refresh();
@@ -393,7 +467,97 @@ describe("an event", () => {
     expect(events[ME].map((e) => e.summary)).toEqual(["Lunch", "Other"]);
   });
 
-  it("gone at Google when it is changed leaves at once, and one that could not be moved to a calendar stays", async () => {
+  it("made at Google though its answer was lost, saved once more while Google cannot be read, is there", async () => {
+    const app = await started();
+    lost = ({ method }) => method === "POST";
+    reads = () => (requests.length ? PAUSED : undefined);
+    const draft = newDraft(app, app.find("Other", 11), { title: "New" });
+    const first = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
+    lost = () => false;
+    await everywhere(app, async () => {
+      await app.editor.saveFx({ draft: { ...draft, ...first.draft }, scope: "this" });
+      await wait();
+    }, ["Lunch 10/12", "New 11/12", "Other 11/12"]);
+  });
+
+  it("taken back from one calendar and refused in the other is not there", async () => {
+    const app = await started();
+    lost = ({ method }) => method === "POST";
+    const draft = newDraft(app, app.find("Other", 11), { title: "New" });
+    const first = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
+    lost = () => false;
+    await wait();
+    await app.refresh();
+    expect(app.screen()).toContain("New 11/12");
+    refused = ({ method }) => (method === "POST" ? NO : undefined);
+    expect(await app.editor.saveFx({ draft: { ...draft, ...first.draft, calendarId: `${ME}\u0000team` }, scope: "this" }).catch((e: AppError) => e)).toMatchObject({ status: 403 });
+    await wait();
+    expect([app.screen(), app.widget()]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch 10/12", "Other 11/12"]]);
+  });
+
+  it("saved, then refused when saved again: the refusal asks Google for nothing more", async () => {
+    const app = await started();
+    await app.save(app.find("Lunch", 10), { title: "Late lunch" });
+    const readings = () => mocks.google.mock.calls.filter(([, method]) => method === "GET").length;
+    // what a save itself has to know is asked for in any case
+    const cost = async () => {
+      const before = readings();
+      await app.save(app.find("Late lunch", 10), { title: "Later" });
+      return readings() - before;
+    };
+    refused = () => NO;
+    const refusal = await cost();
+    refused = () => undefined;
+    expect([refusal, await cost() > refusal]).toEqual([0, true]);
+  });
+
+  it("moved to another calendar and time, with a refresh before the last answer, is once in a month read before", async () => {
+    const app = await started();
+    for (const view of ["month", "week"] as const) {
+      app.view.viewChanged(view);
+      await wait(5_000);
+    }
+    const answered = async () => {
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      held?.splice(0).forEach(({ answer }) => answer());
+    };
+    held = [];
+    const saving = app.save(app.find("Lunch", 10), { calendarId: `${ME}\u0000team`, startTime: "15:00", endTime: "16:00", timeZone: localTimeZone() });
+    await answered();
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    await app.refresh();
+    await answered();
+    held = undefined;
+    expect(await saving).toBeUndefined();
+    reads = () => OFFLINE;
+    const offline = await started();
+    offline.view.viewChanged("month");
+    await wait(5_000);
+    expect(hoursOf(offline).sort()).toEqual([["Lunch", 15], ["Other", 12]]);
+  });
+
+  it("has the reminders set last, also when the clock of the computer was set back between", async () => {
+    const app = await started();
+    reads = () => (requests.length ? PAUSED : undefined);
+    for (const [minutes, reminder] of [[10, 10], [1, 30]]) {
+      vi.setSystemTime(+NOW + minutes * 60_000);
+      await app.save(app.find("Lunch", 10), { reminders: [reminder] });
+    }
+    expect(app.find("Lunch", 10).reminders).toEqual([30]);
+  });
+
+  it("is still there for one account when another, which has the calendar too, may not see it any more", async () => {
+    mocks.accounts = [ME, WORK];
+    events = { [ME]: [], [WORK]: [], team: [single("Lunch", 10)] };
+    const app = await started();
+    refused = () => ({ kind: "google", status: 404, message: "404" });
+    reads = () => (requests.length ? PAUSED : undefined);
+    await app.remove(app.find("Lunch", 10));
+    await app.refresh();
+    expect([app.screen(), app.widget(), app.model.$actionError.getState()]).toEqual([["Lunch 10/12"], ["Lunch 10/12"], expect.any(String)]);
+  });
+
+  it("Google answers 404 for stays until it is read: the account may only have lost its access", async () => {
     const app = await started();
     const lunch = app.find("Lunch", 10);
     refused = ({ path }) => (path.endsWith("/move") ? { kind: "google", status: 404, message: "404" } : undefined);
@@ -403,7 +567,11 @@ describe("an event", () => {
     refused = () => undefined;
     events[ME] = events[ME].filter((e) => e.id !== "lunch");
     expect(await app.save(lunch, { title: "Late lunch" })).toMatchObject({ status: 404 });
+    expect(app.screen()).toEqual(["Lunch 10/12", "Other 11/12"]);
+    reads = () => undefined;
+    expect(await app.save(app.find("Lunch", 10), { title: "Late lunch" })).toMatchObject({ status: 404 });
     expect(app.screen()).toEqual(["Other 11/12"]);
+    expect(app.widget()).toEqual(["Other 11/12"]);
   });
 });
 
@@ -424,6 +592,15 @@ describe("a meeting of two accounts", () => {
       expect(app.screen()).toEqual(["work: Call 10/12"]);
       expect(app.widget()).toEqual(["work: Call 10/12"]);
     });
+
+  it.each([404, 410])("deleted in both, though Google does not know the second copy any more (%s): both go at once", async (status) => {
+    const app = await started();
+    refused = ({ path }) => (path.includes(encodeURIComponent(WORK)) ? { kind: "google", status, message: `${status}` } : undefined);
+    reads = () => (requests.length ? PAUSED : undefined);
+    await app.remove(app.find("Call", 10));
+    await app.refresh();
+    expect([app.screen(), app.widget(), app.model.$actionError.getState()]).toEqual([[], [], null]);
+  });
 
   it("deleted in one while Google asks the other to wait is hidden in both", async () => {
     const app = await started();
@@ -454,7 +631,7 @@ it("an answer that comes after the sign-out of its account leaves nothing behind
   events[ME] = [single("Lunch", 11, 12, { updated: new Date(+NOW - 1000).toISOString() })];
   app.auth.appStarted();
   await wait();
-  app.model.eventsChanged({ goes: [], touched: [], comes: [{ calendarId: `${ME}\u0000${ME}`, raw: single("Lunch", 12) as never, sent: [], began: Date.now(), at: Date.now() }] });
+  app.model.eventsChanged({ goes: [], touched: [], comes: [{ calendarId: `${ME}\u0000${ME}`, raw: single("Lunch", 12) as never, sent: [], began: moment(Date.now()), at: moment(Date.now()) }] });
   expect(app.widget()).toEqual(["Lunch 12/12"]);
 });
 
@@ -462,7 +639,7 @@ it("an answer that comes after a sign-out and a new sign-in is not measured by w
   events[ME] = [single("Lunch", 10)];
   const app = await started();
   const lunch = app.find("Lunch", 10);
-  const late = { goes: [], touched: [], comes: [{ calendarId: lunch.calendarId, raw: single("Lunch", 10) as never, sent: [], began: Date.now(), at: Date.now() }] };
+  const late = { goes: [], touched: [], comes: [{ calendarId: lunch.calendarId, raw: single("Lunch", 10) as never, sent: [], began: moment(Date.now()), at: moment(Date.now()) }] };
   await wait(5);
   await app.remove(lunch);
   app.model.eventsChanged(late);
