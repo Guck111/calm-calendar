@@ -65,7 +65,7 @@ const unfold = (text: string): string[] =>
     .replace(/\r\n?/g, "\n")
     .replace(/\n[ \t]/g, "")
     .split("\n")
-    .filter((l) => /* Stryker disable next-line MethodExpression,StringLiteral: a blank line has no colon, so it is not read as a line of the calendar anyway */ l.trim() !== "");
+    .filter((l) => l.trim() !== "");
 
 type Line = { name: string; params: Record<string, string>; value: string };
 
