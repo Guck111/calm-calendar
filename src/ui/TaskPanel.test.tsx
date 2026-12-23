@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, taskOpened, taskSet } from "@/model/tasks";
+import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskStarted, taskOpened, taskSet } from "@/model/tasks";
 import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "@/model/tasks-changes";
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
+import { lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
 import { fetchStatusFx, signInFx } from "@/model/auth";
 import { $today } from "@/model/view";
@@ -678,6 +679,9 @@ describe("typed text", () => {
     expect(field("Title").value).toBe("Call the bank now");
     expect(document.activeElement).toBe(field("Title"));
     expect(button("Fix the tap")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox", { name: /in the calendar$/ }).map((x) => x.getAttribute("aria-label"))).toEqual([
+      "Show the tasks of “My Tasks” in the calendar", "Show the tasks of “Home” in the calendar",
+    ]);
     await click(button("Save"));
     expect(sent.patches).toEqual([{ title: "Call the bank now" }]);
     // read again, Google's word holds
@@ -716,6 +720,25 @@ describe("typed text", () => {
     // a later read opens nothing by itself
     await act(async () => { await allSettled(tasksRequested, { scope }); });
     expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+  });
+
+  it("that waits takes the focus when a person opens its place, from a button that stays too", async () => {
+    const { scope } = await show();
+    const chip = document.body.appendChild(document.createElement("button"));
+    await click(button("Fix the tap"));
+    await click(button("Add a subtask"));
+    type(field("New subtask"), "Buy a washer");
+    chip.focus();
+    await act(async () => { await allSettled(taskOpened, { scope, params: gift.key }); });
+    act(() => void allSettled(lineTyped, { scope, params: { id: tap.key, account: ME, text: "Buy a washer" } }));
+    chip.focus();
+    await act(async () => { await allSettled(subtaskStarted, { scope, params: tap.key }); });
+    expect([field("New subtask").value, document.activeElement]).toEqual(["Buy a washer", field("New subtask")]);
+    act(() => void allSettled(taskTyped, { scope, params: { task: bank, typed: { title: "Call the bank now" } } }));
+    chip.focus();
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    expect([field("Title").value, document.activeElement]).toEqual(["Call the bank now", field("Title")]);
+    chip.remove();
   });
 
   it("of a new subtask waits when a line for another subtask is open after the sign-in", async () => {

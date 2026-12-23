@@ -152,6 +152,13 @@ describe("the list", () => {
     expect(fireEvent.mouseDown(screen.getByRole("option", { name: "Month" }))).toBe(false);
   });
 
+  it("a screen reader hears how many commands match", async () => {
+    await show();
+    ctrlK();
+    type("week");
+    expect(document.querySelector("[role=dialog] [aria-live=polite]")?.textContent).toBe("Results: 3");
+  });
+
   it("typing starts the choice from the top again", async () => {
     await show();
     ctrlK();

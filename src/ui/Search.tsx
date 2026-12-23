@@ -38,7 +38,7 @@ export const Search = () => {
   ]);
   const input = useRef<HTMLInputElement>(null);
   const found = results ?? [];
-  const choice = useChoice(LIST_ID, found.length);
+  const choice = useChoice(LIST_ID, query, found.length);
 
   // search runs after a pause in typing
   useEffect(() => {
@@ -93,10 +93,7 @@ export const Search = () => {
         ref={input}
         className={s.input}
         value={query}
-        onChange={(e) => {
-          change(e.target.value);
-          choice.restart();
-        }}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder={t.search.placeholder}
         spellCheck={false}

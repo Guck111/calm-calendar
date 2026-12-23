@@ -22,6 +22,10 @@ export const openTaskRequested = createEvent();
 export const taskResumed = createEvent<string>();
 /** the same for the line of a new subtask: its task's key */
 export const subtaskResumed = createEvent<string>();
+/** the task or the line on screen came back by itself: nobody asked for it, so it does not take the focus */
+export const $cameBack = createStore(false)
+  .on([taskResumed, subtaskResumed], () => true)
+  .on([taskOpened, subtaskStarted], () => false);
 
 /** accounts with a valid sign-in that allowed tasks, as one text: the tasks are read again only when it changes */
 export const $taskAccountsKey = $accounts.map((list) =>
@@ -97,12 +101,13 @@ export const $tasks = createStore<Task[]>([])
   .reset(tasksEmptied);
 
 sample({
-  clock: fetchTasksFx.doneData,
+  clock: fetchTasksFx.done,
   source: { id: $requestId, lists: $taskLists, tasks: $tasks },
-  filter: ({ id }, r) => r.id === id,
-  fn: ({ lists, tasks }, r) => {
-    const failed = (x: { account: string }) => r.failed.includes(x.account);
-    return { ...r, lists: [...r.lists, ...lists.filter(failed)], tasks: [...r.tasks, ...tasks.filter(failed)] };
+  filter: ({ id }, { result }) => result.id === id,
+  fn: ({ lists, tasks }, { params, result: r }) => {
+    const byAccount = <T extends { account: string }>(before: T[], read: T[]) =>
+      params.accounts.flatMap((a) => (r.failed.includes(a) ? before : read).filter((x) => x.account === a));
+    return { ...r, lists: byAccount(lists, r.lists), tasks: byAccount(tasks, r.tasks) };
   },
   target: tasksLoaded,
 });

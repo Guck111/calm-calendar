@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $opened } from "@/model/editor";
-import { $query, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
+import { $query, queryChanged, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
 import { $cursor, $view } from "@/model/view";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -38,6 +38,8 @@ const show = async (answers: Found[] = [{ results: [dentist, trip] }]) => {
   return { scope, search };
 };
 
+/** what a screen reader is told */
+const said = () => document.querySelector("[aria-live=polite]") as HTMLElement;
 const box = () => screen.getByRole("combobox", { name: "Search events" }) as HTMLInputElement;
 const type = async (text: string) => {
   fireEvent.change(box(), { target: { value: text } });
@@ -124,6 +126,15 @@ describe("search", () => {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
+  it("a text put in by the command menu starts from the first result too", async () => {
+    const { scope } = await show();
+    await type("den");
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    act(() => void allSettled(queryChanged, { scope, params: "trip" }));
+    await act(async () => void vi.advanceTimersByTime(350));
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
+  });
+
   it("the mouse chooses by hovering and leaves the focus in the field; other text starts from the first result", async () => {
     await show();
     await type("den");
@@ -138,7 +149,7 @@ describe("search", () => {
 
   it("a screen reader hears how many results there are, and whether the list is open", async () => {
     await show([{ results: [dentist, trip] }, new Error("No internet")]);
-    const status = screen.getByRole("status");
+    const status = said();
     expect(status.textContent).toBe("");
     expect(screen.queryByText("Nothing found")).toBeNull();
     expect([box().getAttribute("aria-expanded"), box().getAttribute("aria-controls"), box().getAttribute("aria-activedescendant")]).toEqual(["false", null, null]);
@@ -191,11 +202,11 @@ describe("search", () => {
     await show([{ results: [] }, "pending"]);
     await type("zzz");
     // on screen and to a screen reader
-    const said = () => [screen.getByRole("status").textContent, screen.getByText(/./, { selector: "[aria-hidden=true]" }).textContent];
-    expect(said()).toEqual(["Nothing found", "Nothing found"]);
+    const both = () => [said().textContent, screen.getByText(/./, { selector: "[aria-hidden=true]" }).textContent];
+    expect(both()).toEqual(["Nothing found", "Nothing found"]);
     expect(screen.queryByRole("listbox")).toBeNull();
     await type("zzz ");
-    expect(said()).toEqual(["Searching…", "Searching…"]);
+    expect(both()).toEqual(["Searching…", "Searching…"]);
   });
 
   it("a failed search says why instead of 'nothing found'", async () => {

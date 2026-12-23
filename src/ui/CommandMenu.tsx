@@ -24,6 +24,7 @@ import { cx } from "./Button";
 import { TitlePhrase } from "./TitlePhrase";
 import { useChoice } from "./useChoice";
 import s from "./CommandMenu.module.css";
+import { Told } from "./Told";
 
 const LIST_ID = "command-menu-list";
 
@@ -61,7 +62,7 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
     new Date(),
     subject && { title: subject.title, allDay: subject.allDay, hasMeet: Boolean(subject.meeting) },
   ).filter((command) => !demo || !["welcome", "meet"].includes(command.kind));
-  const choice = useChoice(LIST_ID, commands.length);
+  const choice = useChoice(LIST_ID, text, commands.length);
   const { current } = choice;
 
   useEffect(() => input.current?.focus(), []);
@@ -145,12 +146,10 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
           placeholder={t.commands.placeholder}
           spellCheck={false}
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            choice.restart();
-          }}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
         />
+        <Told text={t.search.found(commands.length)} />
         {subject && <p className={s.subject}>{titleOf(subject)}</p>}
         <ul className={s.list} id={LIST_ID} role="listbox" aria-label={t.commands.title}>
           {commands.map((c, i) => (

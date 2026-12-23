@@ -150,8 +150,8 @@ for (const where of ["search", "command menu"] as const) {
     const second = await tree();
     expect(second.followed).toEqual(second.chosen);
     expect(second.chosen).not.toEqual(first.chosen);
-    const said = search ? page.locator("main").getByRole("status") : page.getByRole("dialog").getByRole("status");
-    if (search) await expect(said).toHaveText(t.search.found(names.length));
+    const said = (search ? page.locator("main header") : page.getByRole("dialog")).locator("[aria-live=polite]");
+    await expect(said).toHaveText(t.search.found(names.length));
     // a command is offered for any text: only a blank search finds nothing
     if (!search) return;
     await field.fill("zzzz");

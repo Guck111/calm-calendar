@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, type ClipboardEvent, type FocusEvent, type
 import { $accounts } from "@/model/auth";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
+  $cameBack,
   $newSubtaskOf,
   $openTask,
   $taskListVisibility,
@@ -100,7 +101,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const type = (change: TaskDraft) => keepTyped({ task, typed: change });
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const resumed = useRef(typed !== undefined);
+  const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLTextAreaElement, resumed.current), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
@@ -292,7 +293,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
   const title = lines[task.key]?.text ?? "";
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
   const input = useRef<HTMLInputElement>(null);
-  const resumed = useRef(title !== "");
+  const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
   const add = () => {
