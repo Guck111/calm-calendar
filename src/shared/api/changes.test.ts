@@ -131,6 +131,14 @@ describe("changes of one event answered in any order", () => {
     expect(settled(versions, message({ comes: [blue] }), nothingSaved).change.comes[0].raw.colorId).toBe("9");
   });
 
+  it("each event is measured by what is known of itself", () => {
+    const { answers: [red] } = atGoogle([writes.red], true);
+    const { versions } = settled(NO_VERSIONS, message({ comes: [red] }), nothingSaved);
+    for (const other of [{ ...red, raw: { ...red.raw, id: "f", summary: "Other" } }, { ...red, calendarId: OTHER, raw: { ...red.raw, summary: "Other" } }]) {
+      expect(settled(versions, message({ comes: [other] }), nothingSaved).change.comes[0].raw.summary).toBe("Other");
+    }
+  });
+
   it("a message put in twice changes nothing more: the days it brought do not take the old ones away", () => {
     const day = (series: string, d: number) => raw({ id: `${series}_${d}`, recurringEventId: series, originalStartTime: time(d), start: time(d), end: time(d, 13) });
     const split = { calendarId: MINE, series: "s", from: { at: new Date(2026, 10, 11, 12).getTime() }, into: "t" };
@@ -190,7 +198,9 @@ describe("an event deleted, moved away or cut off", () => {
   });
 
   it("is forgotten when its account signs out, with the reminders it set", () => {
-    const mine = settled(NO_VERSIONS, message({ goes: [{ calendarId: MINE, id: "e", at: NOW }, { calendarId: MINE, series: "s", from: { at: NOW }, at: NOW }] }), nothingSaved).versions;
+    const written = settled(NO_VERSIONS, message({ comes: [come()] }), nothingSaved).versions;
+    expect(Object.keys(written.events)).toHaveLength(1);
+    const mine = settled(written, message({ goes: [{ calendarId: MINE, id: "e", at: NOW }, { calendarId: MINE, series: "s", from: { at: NOW }, at: NOW }] }), nothingSaved).versions;
     expect(withoutVersionsOf(mine, ME)).toEqual(NO_VERSIONS);
     expect(withoutVersionsOf(mine, undefined)).toEqual(NO_VERSIONS);
     expect(withoutVersionsOf(mine, WORK)).toEqual(mine);
