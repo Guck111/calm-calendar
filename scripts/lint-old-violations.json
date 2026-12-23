@@ -133,7 +133,8 @@
       "react-hooks(exhaustive-deps): The ref's value `.current` is accessed directly in the effect cleanup function.": 1
     },
     "src/ui/TaskPanel.tsx": {
-      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1
+      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
+      "typescript(no-deprecated): `FormEvent` is deprecated. FormEvent doesn't actually exist.": 1
     },
     "src/ui/TimeField.tsx": {
       "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
