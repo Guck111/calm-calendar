@@ -16,7 +16,7 @@ type Check = { file: string; name: string; result: Result; refused?: Limit };
  *  in another failure: that may be a bug, so it stays a failure */
 const limitOfAll = (errors: readonly unknown[]): Limit | undefined => {
   const limits = errors.map(limitOf);
-  return limits.every(Boolean) ? (limits.find((l) => l === "minute") ?? limits[0]) : undefined;
+  return limits.every(Boolean) ? limits[0] : undefined;
 };
 
 /** the errors before the checks: of the file and of the blocks around the check */

@@ -84,7 +84,9 @@ const withPass = (passes, number, args, config) => {
     console.log(`Account ${number} is not set`);
     return passes;
   }
-  if (process.env.GITHUB_ACTIONS) for (const guest of addresses(settingOf("CALM_LIVE_GUESTS", number))) console.log(`::add-mask::${guest}`);
+  // GitHub hides a secret only as it is written, and the list of guests is one secret
+  const guests = addresses(settingOf("CALM_LIVE_GUESTS", number));
+  if (process.env.GITHUB_ACTIONS) for (const guest of new Set(guests.flatMap((g) => [g, g.toLowerCase()]))) console.log(`::add-mask::${guest}`);
   const only = number === 1 ? undefined : limited;
   if (only) console.log(`\nAs account ${number}: ${only.length} that Google limits on the account before\n`);
   return [...passes, { account: number, ...checksAs(number, only, only ? [] : args, config) }];
@@ -95,7 +97,7 @@ const list = (title, lines) => (lines.length ? [`### ${title}`, "", ...lines.map
 const told = (passes) => {
   const { passed, failed, left, limited, broken, red } = outcomeOf(passes);
   const why = red
-    ? (account) => `Google limits account ${account}; not repeated, because the run failed`
+    ? (account) => `Google limits account ${account}; the run failed and went no further`
     : () => `Google limits every account set here (${passes.map(({ account }) => account).join(", ")})`;
   const notChecked = [...left, ...limited.map((check) => ({ ...check, why: why(check.account) }))];
   const total = passed.length + failed.length + notChecked.length;

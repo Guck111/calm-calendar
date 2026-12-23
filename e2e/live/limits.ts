@@ -15,10 +15,11 @@ export const limitOf = (error: unknown): Limit | undefined => {
 
 /** For a check that expects a refusal: with `rejects` a limit met instead would read as a wrong answer of the app */
 export const failureUnlessLimited = async (asked: Promise<unknown>): Promise<unknown> => {
-  const failure = await asked.then(
-    () => new Error("nothing was refused"),
-    (e: unknown) => (limitOf(e) ? Promise.reject(e) : { refused: e }),
-  );
-  if (failure instanceof Error) throw failure;
-  return failure.refused;
+  try {
+    await asked;
+  } catch (e) {
+    if (limitOf(e)) throw e;
+    return e;
+  }
+  throw new Error("nothing was refused");
 };

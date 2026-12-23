@@ -1,8 +1,9 @@
 /** Preloaded instead of the network: Google as FAKE_GOOGLE says. Its keys are "<account>|<title of the check>", or
- *  "<account>|list" for the calendar list, "<account>|sign-in" for the token; every request goes to FAKE_GOOGLE_LOG */
+ *  "<account>|list" for the calendar list, "<account>|sign-in" for the token, "exit code" for the end of Vitest; every request goes to FAKE_GOOGLE_LOG */
 import { appendFileSync } from "node:fs";
 
 const plan = JSON.parse(process.env.FAKE_GOOGLE ?? "{}");
+if (plan["exit code"] && process.argv[1]?.endsWith("vitest.mjs")) process.on("exit", () => (process.exitCode = plan["exit code"]));
 const events = new Map();
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refused = (status, reason, message) => json(status, { error: { code: status, message, errors: [{ domain: "usageLimits", reason, message }] } });
@@ -21,6 +22,7 @@ const answer = (account, method, path, body) => {
     return REFUSALS[plan[`${account}|list`]]?.() ?? json(200, { items: calendars });
   }
   if (method === "POST") {
+    if (plan[`${account}|${body.summary}`] === "stray error") void Promise.reject(new Error("nobody waits for this"));
     const event = { ...body, id: `e${events.size + 1}`, status: "confirmed" };
     const refusal = REFUSALS[plan[`${account}|${body.summary}`]];
     if (!refusal) events.set(event.id, event);

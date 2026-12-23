@@ -112,7 +112,7 @@ describe("the live Google checks run as one account after another", { timeout: 1
     expect(status).toBe(1);
     expect(report).toContain("4 checks: 2 passed, 1 failed, 1 not checked");
     expect(report).toMatch(/### Failed\n\n- .*plain \(account 1\)/);
-    expect(report).toMatch(/### Not checked\n\n- .*1\+1\?: Google limits account 1; not repeated, because the run failed/);
+    expect(report).toMatch(/### Not checked\n\n- .*1\+1\?: Google limits account 1; the run failed and went no further/);
     expect(made()).toEqual(by(A, ALL));
   });
 
@@ -163,6 +163,22 @@ describe("the live Google checks run as one account after another", { timeout: 1
     expect(status).toBe(1);
     expect(printed).toContain("CALM_LIVE_GUESTS_2 names the account itself");
     expect(made()).toEqual(by(A, ALL));
+  });
+
+  it("fails when an error was left outside the checks, passed or limited, and starts no other account", async ({ live: { run, made } }) => {
+    const passed = await run({ [`${A}|${PLAIN}`]: "stray error" }, EVERY);
+    expect(passed.status).toBe(1);
+    const beside = await run({ [`${A}|${PLAIN}`]: "stray error", ...limited(A, [BRACKETS]) }, EVERY);
+    expect(beside.status).toBe(1);
+    expect(beside.report).toContain("Account 1 could not run its checks");
+    expect(made()).toEqual([...by(A, ALL), ...by(A, ALL)]);
+  });
+
+  it("fails when Vitest ends with an error though every check passed", async ({ live: { run } }) => {
+    const { status, report } = await run({ "exit code": 3 }, EVERY);
+
+    expect(status).toBe(1);
+    expect(report).toContain("4 checks: 4 passed, 0 failed, 0 not checked");
   });
 
   it("goes on with the third account when the second is not set", async ({ live: { run, made } }) => {
@@ -230,10 +246,10 @@ describe("on GitHub, a step for each account", { timeout: 120_000, concurrent: t
   });
 
   it("writes no address into the summary and hides each guest in the log", async ({ live: { read, step } }) => {
-    const { printed } = await step(limited(A, ALL), account(1, A, `${C}, ${D}`), "pass", "1");
+    const { printed } = await step(limited(A, ALL), account(1, A, `${C}, D@Example.invalid`), "pass", "1");
     await step({}, {}, "result");
 
-    expect(printed).toContain(`::add-mask::${C}\n::add-mask::${D}\n`);
+    expect(printed).toContain(`::add-mask::${C}\n::add-mask::D@Example.invalid\n::add-mask::${D}\n`);
     expect(read("summary")).not.toContain("example.invalid");
   });
 });
