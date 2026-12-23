@@ -11,6 +11,7 @@ type State = { failed: boolean };
 /** Error while rendering a window: instead of a white screen — a short explanation and "Restart window".
  *  Data in Google doesn't suffer from this: everything saved is already there */
 export class ErrorBoundary extends Component<Props, State> {
+  // Stryker disable next-line ObjectLiteral: a missing "failed" reads as false too
   override state: State = { failed: false };
 
   static getDerivedStateFromError(): State {
