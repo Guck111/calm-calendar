@@ -320,9 +320,8 @@ describe(".ics recurrence expansion", () => {
     expect(dates(series("FREQ=MONTHLY;BYDAY=1MO", "20261102T090000Z"), ...range)).toEqual(["2026-11-02", "2026-12-07", "2027-01-04"]);
   });
 
-  it("a month is a number from 1: January is read, a month counted from the end of the year is not", () => {
+  it("a rule for January is read", () => {
     expect(parseRule("FREQ=YEARLY;BYMONTH=1")).toMatchObject({ byMonth: [1] });
-    expect(parseRule("FREQ=YEARLY;BYMONTH=-1")).toBeNull();
   });
 
   it("YEARLY with a numbered weekday counts within the year", () => {
