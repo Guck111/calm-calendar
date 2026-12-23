@@ -19,6 +19,7 @@
     "test:app": "node --test --test-concurrency=1 \"e2e/app/*.app.mjs\"",
     "test:live": "vitest run -c e2e/live/vitest.config.ts",
     "test:mutation": "stryker run",
+    "test:mutation:changed": "node scripts/mutate-changed.mjs",
     "knip": "knip"
   },
   "dependencies": {
