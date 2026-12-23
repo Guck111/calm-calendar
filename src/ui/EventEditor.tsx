@@ -514,7 +514,7 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
   const [text, setText] = useState("");
   const [bad, setBad] = useState(false);
   const add = () => {
-    const emails = text.split(/[\s,;]+/).filter(Boolean);
+    const emails = text.split(/[\s,;]/).filter(Boolean);
     if (!emails.length) return;
     if (!emails.every((e) => EMAIL.test(e))) return setBad(true);
     const known = new Set(guests.map((g) => g.email.toLowerCase()));
