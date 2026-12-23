@@ -269,6 +269,7 @@ export const TimeGrid = () => {
         )}
         {days.map((d) => (
           <button
+            type="button"
             key={d.getTime()}
             className={cx(s.dayHead, isSameDay(d, today) && s.today, d < today && s.pastDay, isWeekend(d) && s.weekend)}
             onClick={() => openDay(d)}
@@ -297,6 +298,7 @@ export const TimeGrid = () => {
             >
               {list.map((e) => (
                 <button
+                  type="button"
                   key={e.key}
                   className={cx(s.allDayEvent, e.end <= now && s.past)}
                   style={eventStyle(calendars.get(e.calendarId), e)}
@@ -437,6 +439,7 @@ export const TimeGrid = () => {
                       </div>
                     ),
                     <button
+                      type="button"
                       key={event.key}
                       className={cx(
                         s.event,

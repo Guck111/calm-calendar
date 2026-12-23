@@ -1,5 +1,5 @@
 // "Undo" after move and delete: deletion goes to Google not immediately, but when the "Undo" bar has disappeared
-import { allSettled, createWatch, fork, scopeBind } from "effector";
+import { allSettled, createWatch, fork, scopeBind, type Scope as AppScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 
@@ -55,12 +55,12 @@ const setup = (events: CalendarEvent[] = [dentist, lunch]) => {
 };
 
 /** delete right away, without waiting for requests already in flight */
-const removeNow = (scope: ReturnType<typeof fork>, e: CalendarEvent) => {
+const removeNow = (scope: AppScope, e: CalendarEvent) => {
   scopeBind(eventOpened, { scope })(e);
   scopeBind(deleteClicked, { scope })();
 };
 
-const remove = async (scope: ReturnType<typeof fork>, e: CalendarEvent) => {
+const remove = async (scope: AppScope, e: CalendarEvent) => {
   await allSettled(eventOpened, { scope, params: e });
   await allSettled(deleteClicked, { scope });
 };
@@ -490,7 +490,7 @@ describe("deletion is not lost", () => {
       });
       return { scope, persisted };
     };
-    const saveFollowingFrom = (scope: ReturnType<typeof fork>, day: number, draft: Partial<EventDraft> = {}) =>
+    const saveFollowingFrom = (scope: AppScope, day: number, draft: Partial<EventDraft> = {}) =>
       allSettled(saveFx, { scope, params: { draft: { ...fromEvent(yoga(day)), title: "Keep", ...draft }, scope: "following" } });
 
     it("from an earlier day drops the deletion, whose days moved to the new series, and says so", async () => {
@@ -1262,7 +1262,7 @@ describe("deletion log: each deletion on its own", () => {
     await first;
     expect(scope.getState($deleteJournal).map((c) => c.draft.originalCalendarId)).toEqual([work.calendarId]);
     // the second copy is still hidden: its deletion waits for its own response
-    scopeBind(fetchEventsFx, { scope })({ calendars: [], range: { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) }, id: 0 });
+    void scopeBind(fetchEventsFx, { scope })({ calendars: [], range: { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) }, id: 0 });
     await Promise.resolve();
     await Promise.resolve();
     expect(scope.getState($events).map((e) => e.calendarId)).not.toContain(work.calendarId);

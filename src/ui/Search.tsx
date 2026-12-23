@@ -95,6 +95,7 @@ export const Search = () => {
           ) : (
             results.map((e) => (
               <button
+                type="button"
                 key={e.key}
                 className={s.item}
                 style={eventStyle(byId.get(e.calendarId), e)}

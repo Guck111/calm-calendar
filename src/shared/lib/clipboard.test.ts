@@ -25,6 +25,7 @@ describe("copying text", () => {
       throw new Error("denied");
     });
     let copied = "";
+    // oxlint-disable-next-line typescript/no-deprecated -- the fallback under test
     document.execCommand = (command: string) => {
       const area = document.querySelector("textarea")!;
       copied = area.value.slice(area.selectionStart, area.selectionEnd);

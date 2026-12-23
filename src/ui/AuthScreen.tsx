@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import {
   $authError,
   $calendarAccessMissing,
@@ -35,7 +35,7 @@ const ClientForm = () => {
   ]);
   const isJson = clientId.trim().startsWith("{");
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SubmitEvent) => {
     e.preventDefault();
     submit({ clientId, clientSecret });
   };

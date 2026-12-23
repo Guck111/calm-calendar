@@ -140,11 +140,14 @@ npm test               # dates, event layout, quick add parser, reminders, forms
 npx tsc --noEmit       # types
 npx tsc -p e2e         # types of the end-to-end tests
 npx tsc -p promo       # types of the build for screenshots and videos
+npm run lint           # code rules (oxlint) of the app, analytics/, e2e/ and scripts/; install analytics/ first here too
 npm run knip           # unused files, exports and dependencies of the app and analytics/ (install analytics/ first: npm ci --prefix analytics); knip.ts lists the entry points
 cd src-tauri; cargo test
 cargo clippy --all-targets -- -D warnings   # Rust lints; CI fails on any warning
 cd analytics; npm ci; npm test; npm run typecheck   # the statistics service, see analytics/README.md
 ```
+
+The code rules are in `.oxlintrc.json`. The violations that were there before the rules are in `scripts/lint-old-violations.json`, by file and message, without line numbers. That list only gets shorter: a new violation fails, and after fixing an old one `npm run lint -- --update` takes it off. The command also follows code moved to another file, and refuses to add anything. Nested ternaries are only a warning, but their number may not grow. An exception in the code says why: `// oxlint-disable-next-line <rule> -- <reason>`.
 
 Property tests run inside `npm test` and `cargo test`: they feed hundreds of random inputs to the day layout, dates, dragging, recurrence rules, quick add, .ics reading (`src/shared/lib/properties.test.ts`, fast-check) and to the Google API path and feed link checks (proptest in `google.rs`, `feeds.rs`). On a failure fast-check prints the seed and the smallest failing input.
 

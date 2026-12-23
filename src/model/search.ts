@@ -34,7 +34,7 @@ export const searchFx = createEffect<
   AppError
 >(async ({ query, calendars, id, answered = {} }) => {
   const now = new Date();
-  const settled = await Promise.allSettled(calendars.map((c) => answered[c.id] ?? searchEvents(c.id, query, now)));
+  const settled = await Promise.allSettled(calendars.map(async (c) => answered[c.id] ?? searchEvents(c.id, query, now)));
   const errors = settled.flatMap((r) => (r.status === "rejected" ? [toAppError(r.reason)] : []));
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
   if (errors.length && errors.length === settled.length) throw firstFailure(errors);

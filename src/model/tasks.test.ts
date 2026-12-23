@@ -69,8 +69,6 @@ const deferred = <T>() => {
   return { promise, resolve, reject };
 };
 
-type Handlers = Parameters<typeof fork>[0] extends infer O ? (O extends { handlers?: infer H } ? H : never) : never;
-
 /** a signed-in app with the tasks already on screen */
 const started = async (handlers: unknown[] = [], accounts: Account[] = [me]): Promise<Scope> => {
   const scope = fork({
@@ -78,7 +76,7 @@ const started = async (handlers: unknown[] = [], accounts: Account[] = [me]): Pr
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })],
       [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine, home], tasks: [bank, rent, tap], failed: [], id })],
       ...handlers,
-    ] as Handlers,
+    ] as never,
   });
   await allSettled(fetchStatusFx, { scope });
   return scope;

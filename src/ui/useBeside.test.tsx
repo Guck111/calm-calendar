@@ -179,7 +179,7 @@ const Popup = ({ withButton = true }: { withButton?: boolean }) => {
   const { popup, place } = useUnder(button);
   return (
     <>
-      {withButton && <button ref={button} data-testid="button" />}
+      {withButton && <button type="button" ref={button} data-testid="button" />}
       <div ref={popup} data-testid="card" data-place={place ? `${place.left},${place.top}` : "none"} />
     </>
   );
@@ -191,8 +191,8 @@ const TwoButtons = ({ under: chosen }: { under: "first" | "second" }) => {
   const { popup, place } = useUnder(chosen === "first" ? first : second);
   return (
     <>
-      <button ref={first} data-testid="first" />
-      <button ref={second} data-testid="second" />
+      <button type="button" ref={first} data-testid="first" />
+      <button type="button" ref={second} data-testid="second" />
       <div ref={popup} data-testid="card" data-place={place ? `${place.left},${place.top}` : "none"} />
     </>
   );

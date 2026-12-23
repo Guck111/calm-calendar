@@ -811,14 +811,14 @@ describe("timers", () => {
     const calls = watch(scope, { minuteTicked });
     fakeTime(new Date(2026, 10, 11, 12, 0, 40));
     const { unmount } = show(scope);
-    act(() => vi.advanceTimersByTime(19_999));
+    act(() => void vi.advanceTimersByTime(19_999));
     expect(calls).toEqual([]);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     expect(calls).toEqual([["minuteTicked", new Date(2026, 10, 11, 12, 1)]]);
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => void vi.advanceTimersByTime(60_000));
     expect(calls.at(-1)).toEqual(["minuteTicked", new Date(2026, 10, 11, 12, 2)]);
     unmount();
-    act(() => vi.advanceTimersByTime(120_000));
+    act(() => void vi.advanceTimersByTime(120_000));
     expect(calls).toHaveLength(2);
   });
 
@@ -827,7 +827,7 @@ describe("timers", () => {
     const calls = watch(scope, { minuteTicked });
     fakeTime(new Date(2026, 10, 11, 12, 0, 40));
     show(scope).unmount();
-    act(() => vi.advanceTimersByTime(120_000));
+    act(() => void vi.advanceTimersByTime(120_000));
     expect(calls).toEqual([]);
   });
 
@@ -839,14 +839,14 @@ describe("timers", () => {
     const visibility = vi.spyOn(Document.prototype, "visibilityState", "get");
 
     act(() => void window.dispatchEvent(new Event("focus")));
-    act(() => vi.advanceTimersByTime(29_999));
+    act(() => void vi.advanceTimersByTime(29_999));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toEqual([]);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toHaveLength(1);
 
-    act(() => vi.advanceTimersByTime(30_000));
+    act(() => void vi.advanceTimersByTime(30_000));
     visibility.mockReturnValue("hidden");
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(calls).toHaveLength(1);
@@ -854,16 +854,16 @@ describe("timers", () => {
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(calls).toHaveLength(2);
 
-    act(() => vi.advanceTimersByTime(5 * 60_000 - 60_000 - 1));
+    act(() => void vi.advanceTimersByTime(5 * 60_000 - 60_000 - 1));
     expect(calls).toHaveLength(2);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     expect(calls).toHaveLength(3);
     // the timed refresh counts too: coming back right after it does not repeat it
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toHaveLength(3);
 
     unmount();
-    act(() => vi.advanceTimersByTime(10 * 60_000));
+    act(() => void vi.advanceTimersByTime(10 * 60_000));
     act(() => void window.dispatchEvent(new Event("focus")));
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(calls).toHaveLength(3);
@@ -883,7 +883,7 @@ describe("timers", () => {
     show(scope);
     accounts = [{ email: "me@gmail.com", signedIn: true, features: ["tasks"] }];
     await act(() => allSettled(fetchStatusFx, { scope }));
-    act(() => vi.advanceTimersByTime(5 * 60_000));
+    act(() => void vi.advanceTimersByTime(5 * 60_000));
     expect(calls).toEqual([["tasksSyncDue", undefined]]);
   });
 
@@ -894,9 +894,9 @@ describe("timers", () => {
     const { unmount } = show(scope);
     const visibility = vi.spyOn(Document.prototype, "visibilityState", "get");
 
-    act(() => vi.advanceTimersByTime(5 * 60_000 - 1));
+    act(() => void vi.advanceTimersByTime(5 * 60_000 - 1));
     expect(calls).toEqual([]);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     expect(calls).toEqual([["tasksSyncDue", undefined]]);
 
     act(() => void window.dispatchEvent(new Event("focus")));
@@ -910,7 +910,7 @@ describe("timers", () => {
     ]);
 
     unmount();
-    act(() => vi.advanceTimersByTime(10 * 60_000));
+    act(() => void vi.advanceTimersByTime(10 * 60_000));
     expect(calls).toHaveLength(3);
   });
 
@@ -920,7 +920,7 @@ describe("timers", () => {
     const calls = watch(scope, { refreshRequested, tasksSyncDue, tasksWindowShown });
     fakeTime(new Date(2026, 10, 11, 12));
     show(scope);
-    act(() => vi.advanceTimersByTime(2 * 60 * 60_000));
+    act(() => void vi.advanceTimersByTime(2 * 60 * 60_000));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toEqual([]);
   });

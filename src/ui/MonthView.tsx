@@ -65,6 +65,7 @@ export const MonthView = () => {
 
   const chip = (event: CalendarEvent, bar?: MonthBar) => (
     <button
+      type="button"
       key={event.key}
       className={cx(
         s.event,
@@ -126,6 +127,7 @@ export const MonthView = () => {
                 </span>
               )}
               <button
+                type="button"
                 className={cx(s.dayNumber, isSameDay(day, today) && s.today)}
                 onClick={() => openDay(day)}
                 title={t.common.openDay}
@@ -134,7 +136,7 @@ export const MonthView = () => {
               </button>
               {visible.map((line, n) => line ?? <span key={`gap${n}`} className={s.gap} aria-hidden />)}
               {hidden > 0 && (
-                <button className={s.more} onClick={() => openDay(day)}>
+                <button type="button" className={s.more} onClick={() => openDay(day)}>
                   {t.month.more(hidden)}
                 </button>
               )}

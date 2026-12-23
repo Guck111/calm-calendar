@@ -138,7 +138,7 @@ describe("fields that change each other are saved as they are shown", () => {
       return [day(field("Start date"), d.startDate), day(field("End date"), d.endDate), time("Start time", d.startTime), time("End time", d.endTime), !last || day(until(), last)];
     };
     await fc.assert(
-      fc.asyncProperty(fc.array(step, { minLength: 2, maxLength: 6 }), async (list) => {
+      fc.property(fc.array(step, { minLength: 2, maxLength: 6 }), async (list) => {
         await open();
         run(["repeat"]);
         for (const one of list) {

@@ -26,6 +26,7 @@ afterEach(() => {
 const OTHER_ZONE = localTimeZone() === "Asia/Tokyo" ? "America/New_York" : "Asia/Tokyo";
 
 type Setup = {
+  // oxlint-disable-next-line typescript/no-explicit-any -- every event has a payload of its own
   open: [EventCallable<any>, unknown];
   accounts?: string[];
   calendars?: Calendar[];

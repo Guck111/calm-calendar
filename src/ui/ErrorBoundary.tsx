@@ -11,18 +11,18 @@ type State = { failed: boolean };
 /** Error while rendering a window: instead of a white screen — a short explanation and "Restart window".
  *  Data in Google doesn't suffer from this: everything saved is already there */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { failed: false };
+  override state: State = { failed: false };
 
   static getDerivedStateFromError(): State {
     return { failed: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     logError(`render failed${info.componentStack ? ` in${info.componentStack.split("\n").slice(0, 6).join("\n")}` : ""}`, error);
     reportCrash(error);
   }
 
-  render() {
+  override render() {
     if (!this.state.failed) return this.props.children;
     return (
       <div className={this.props.compact ? `${s.crash} ${s.compact}` : s.crash} role="alert">

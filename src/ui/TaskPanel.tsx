@@ -1,6 +1,6 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FocusEvent, type SubmitEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "../model/auth";
 import {
   $movingTasks,
@@ -81,7 +81,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
     save();
     next();
   };
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SubmitEvent) => {
     e.preventDefault();
     save();
   };

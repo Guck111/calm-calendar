@@ -3,7 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
+  type SubmitEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -192,7 +192,7 @@ const FeedsSection = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useStateFor<string>(() => lang);
 
-  const add = async (e: FormEvent) => {
+  const add = async (e: SubmitEvent) => {
     e.preventDefault();
     const link = url.trim();
     if (!link) return;
@@ -662,6 +662,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             <div className={s.segmented} role="radiogroup" aria-label={t.settings.theme}>
               {THEMES.map((id) => (
                 <button
+                  type="button"
                   key={id}
                   role="radio"
                   aria-checked={theme === id}
@@ -679,6 +680,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             <div className={s.styles} role="radiogroup" aria-label={t.settings.style}>
               {STYLES.map((id) => (
                 <button
+                  type="button"
                   key={id}
                   role="radio"
                   aria-checked={appearance.style === id}
@@ -703,6 +705,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 <div className={s.swatches} role="radiogroup" aria-label={t.settings.palette}>
                   {ACCENTS.map((id) => (
                     <button
+                      type="button"
                       key={id}
                       role="radio"
                       aria-checked={appearance.accent === id}

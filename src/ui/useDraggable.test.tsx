@@ -42,7 +42,7 @@ const Window = () => {
     <div ref={ref} style={style} data-testid="window">
       <header data-testid="handle" {...handleProps}>
         <span data-testid="title">Settings</span>
-        <button>Close</button>
+        <button type="button">Close</button>
         <a href="#help">Help</a>
         <input aria-label="Search" />
         <select aria-label="Theme" />

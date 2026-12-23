@@ -52,7 +52,7 @@ describe("two quick changes of one setting", () => {
     ["set_reminder_sound", () => [glass.setReminderSound("bell"), glass.setReminderSound("off")], [{ sound: "bell" }, { sound: "off" }]],
   ])("%s: the second leaves without waiting for the answer to the first, so closing the settings does not lose it", async (cmd, change, args) => {
     mocks.invoke.mockImplementation(() => new Promise(() => {}));
-    change();
+    void Promise.all(change());
     await new Promise((done) => setTimeout(done));
     expect(mocks.invoke.mock.calls).toEqual([[cmd, args[0]], [cmd, args[1]]]);
   });

@@ -451,7 +451,7 @@ describe("subtasks", () => {
     const { scope } = await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
     await click(button("Fix the tap"));
     await click(button("Make a subtask of “Call the bank”"));
-    await act(() => void allSettled(taskOpened, { scope, params: tap.key }));
+    act(() => void allSettled(taskOpened, { scope, params: tap.key }));
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
     fireEvent.pointerDown(button("Fix the tap"), { button: 0, clientX: 100, clientY: 100 });
     act(() => void fireEvent.pointerMove(document.body, { clientX: 200, clientY: 200 }));

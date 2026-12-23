@@ -56,7 +56,7 @@ export const QuickWindow = () => {
       {isDemo(status) && <p className={cx(s.note, s.example)}>{t.demo.label}</p>}
       {!status ? (
         unread && (
-          <button className={cx(s.note, s.failed)} onClick={() => refresh()}>
+          <button type="button" className={cx(s.note, s.failed)} onClick={() => refresh()}>
             {t.quick.loadFailed}
           </button>
         )
