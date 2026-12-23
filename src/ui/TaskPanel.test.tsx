@@ -542,18 +542,21 @@ describe("typed text", () => {
     accounts: accounts.map((a) => ({ ...a, features: ["tasks"] })),
   });
   /** the panel with accounts that sign in and out, and what Google holds */
-  const signing = async (tasks: Task[] = [bank, tap]) => {
+  const signing = async (tasks: Task[] = [bank, tap], lists: TaskList[] = [mine, home]) => {
     const now = { accounts: [{ email: ME, signedIn: true }, { email: WORK, signedIn: true }], tasks, failed: [] as string[] };
     const shown = await show({
       tasks,
       accounts: [ME, WORK],
       handlers: [
         [fetchStatusFx, async () => status(...now.accounts)],
-        [fetchTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => ({
-          lists: accounts.includes(ME) && !now.failed.length ? [mine, home] : [], tasks: accounts.includes(ME) && !now.failed.length ? now.tasks : [], failed: now.failed, id,
-        })],
+        [fetchTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => {
+          const read = <T extends { account: string }>(all: T[]) => all.filter((x) => accounts.includes(x.account) && !now.failed.includes(x.account));
+          return { lists: read(lists), tasks: read(now.tasks), failed: now.failed, id };
+        }],
         [syncTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => ({
-          synced: accounts.filter((account) => !now.failed.includes(account)).map((account) => ({ account, lists: account === ME ? [mine, home] : [], tasks: account === ME ? now.tasks : [] })), failed: now.failed, id,
+          synced: accounts.filter((account) => !now.failed.includes(account)).map((account) => ({
+            account, lists: lists.filter((l) => l.account === account), tasks: now.tasks.filter((x) => x.account === account),
+          })), failed: now.failed, id,
         })],
       ],
     });
@@ -664,6 +667,24 @@ describe("typed text", () => {
     await accountsAre(...mail(false));
     await accountsAre(...mail(true));
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  });
+
+  it("of an open task stays on screen when the tasks of its account alone could not be read, and so do the tasks", async () => {
+    const { now, scope, sent } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    now.failed = [ME];
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(field("Title").value).toBe("Call the bank now");
+    expect(document.activeElement).toBe(field("Title"));
+    expect(button("Fix the tap")).toBeTruthy();
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank now" }]);
+    // read again, Google's word holds
+    now.failed = [];
+    now.tasks = [bank];
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(screen.queryByRole("button", { name: "Fix the tap" })).toBeNull();
   });
 
   it("of a new task and a new subtask outlives an expired sign-in", async () => {

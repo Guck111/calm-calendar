@@ -9,7 +9,7 @@ import { readJson, writeJson } from "@/shared/lib/storage";
 import { mergeTasks } from "@/shared/lib/tasks";
 import { $accounts, sessionLost, signOutFx } from "./auth";
 import { languageChanged } from "./locale";
-import { fetchTasksFx, syncTasksFx, type AccountSync } from "./tasks-requests";
+import { fetchTasksFx, syncTasksFx, type AccountSync, type Loaded } from "./tasks-requests";
 
 /** show or hide the tasks of a list in the calendar */
 export const taskListToggled = createEvent<string>();
@@ -35,12 +35,8 @@ export const $requestId = createStore(0)
   .on([fetchTasksFx, syncTasksFx], (_, r) => r.id)
   .on(signOutFx, (id) => id + 1);
 
-export const tasksLoaded = sample({
-  clock: fetchTasksFx.doneData,
-  source: $requestId,
-  filter: (id, r) => r.id === id,
-  fn: (_, r) => r,
-});
+/** every list and task after a whole reading, the accounts that failed as they were */
+export const tasksLoaded = createEvent<Loaded>();
 
 /** the last account that allowed tasks is gone: nothing to read, nothing to show */
 export const tasksEmptied = createEvent();
@@ -97,6 +93,17 @@ export const $tasks = createStore<Task[]>([])
     return next;
   })
   .reset(tasksEmptied);
+
+sample({
+  clock: fetchTasksFx.doneData,
+  source: { id: $requestId, lists: $taskLists, tasks: $tasks },
+  filter: ({ id }, r) => r.id === id,
+  fn: ({ lists, tasks }, r) => {
+    const failed = (x: { account: string }) => r.failed.includes(x.account);
+    return { ...r, lists: [...r.lists, ...lists.filter(failed)], tasks: [...r.tasks, ...tasks.filter(failed)] };
+  },
+  target: tasksLoaded,
+});
 
 const withSynced = (lists: TaskList[], tasks: Task[], { accounts, synced }: { accounts: string[]; synced: AccountSync[] }) => {
   const of = (account: string) => synced.find((x) => x.account === account);

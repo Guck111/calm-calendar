@@ -12,7 +12,7 @@ export type ReadKind = "unread" | "changes" | "lists" | "whole";
 export type Request = { accounts: string[]; id: number };
 /** marks: per account, Google's latest time among what was read; the next reading asks what changed after it */
 /** saved: some account showed its saved answers */
-type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number; marks?: Record<string, string>; refusal?: AppError; saved?: boolean };
+export type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number; marks?: Record<string, string>; refusal?: AppError; saved?: boolean };
 
 type AccountRead = { lists: TaskList[]; tasks: Task[]; mark?: string; saved?: boolean };
 
