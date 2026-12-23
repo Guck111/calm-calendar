@@ -14,7 +14,10 @@ import { $cachedEventsAt, $offlineSince, $offlineText, savedDataText } from "./c
 import { $events, $loadError, refreshRequested } from "./events";
 import { scheduleAsked, shareScheduleFx, windowsShown } from "./schedule";
 import { retryFx } from "./sync";
-import { $taskLists, $tasks, fetchTasksFx, syncTasksFx, taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks";
+import { $taskLists, $tasks } from "./tasks";
+import { fetchTasksFx, syncTasksFx } from "./tasks-requests";
+import { taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks-reading";
+import "./tasks-shared";
 
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest: vi.fn() }));
 

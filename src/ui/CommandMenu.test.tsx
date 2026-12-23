@@ -14,6 +14,9 @@ import { setLang, t } from "@/shared/i18n";
 import { localTimeZone } from "@/shared/lib/date";
 import { MINE, SHARED, appScope, event, renderIn } from "./app-scope.test-utils";
 import { CommandMenu } from "./CommandMenu";
+import "@/model/tasks-changes";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 // jsdom has no matchMedia; the side panel's model asks it whether the window is narrow when it loads
 vi.hoisted(() => {

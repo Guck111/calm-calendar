@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { t } from "@/shared/i18n";
 import { $loading, refreshRequested } from "@/model/events";
-import { tasksRefreshClicked } from "@/model/tasks";
+import { tasksRefreshClicked } from "@/model/tasks-reading";
 import { $cursor, $view, nextClicked, prevClicked, todayClicked, viewChanged } from "@/model/view";
 import { formatWeekNumber, startOfWeek, viewTitle, viewYear, yearFirst, type ViewMode } from "@/shared/lib/date";
 import { $weekNumbers } from "@/model/display";

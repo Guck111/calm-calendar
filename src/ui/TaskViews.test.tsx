@@ -17,6 +17,8 @@ import { stubMonthCells } from "./month-cells.test-utils";
 import { MonthView } from "./MonthView";
 import { ScheduleView } from "./ScheduleView";
 import { TimeGrid } from "./TimeGrid";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 // Wednesday, November 11, 2026, 12:00; in English the week is Sunday 8 – Saturday 14
 const NOW = new Date(2026, 10, 11, 12, 0);

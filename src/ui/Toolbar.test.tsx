@@ -7,7 +7,7 @@ import { fetchCalendarsFx } from "@/model/calendars";
 import { $weekNumbers } from "@/model/display";
 import { $draft } from "@/model/editor";
 import { fetchEventsFx, refreshRequested } from "@/model/events";
-import { tasksRefreshClicked } from "@/model/tasks";
+import { tasksRefreshClicked } from "@/model/tasks-reading";
 import { narrowChanged, sidebarToggled } from "@/model/sidebar";
 import { $uiSound } from "@/model/ui-sound";
 import { $cursor, $view, dateSelected, viewChanged } from "@/model/view";
@@ -16,6 +16,7 @@ import type { ViewMode } from "@/shared/lib/date";
 import { CALENDARS, ME, appScope, renderIn } from "./app-scope.test-utils";
 import { Toolbar } from "./Toolbar";
 import { ViewMenu } from "./ViewMenu";
+import "@/model/tasks-shared";
 
 vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;

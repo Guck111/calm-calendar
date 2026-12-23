@@ -29,7 +29,9 @@ const load = async (stored?: unknown) => {
   vi.resetModules();
   const model = await import("./ui-sound");
   model.followUiSound();
-  const tasks = await import("./tasks");
+  const tasks = await import("./tasks-changes");
+  await import("./tasks-reading");
+  await import("./tasks-shared");
   return { ...model, ...tasks };
 };
 

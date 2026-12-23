@@ -19,9 +19,12 @@ import { $query, $results, $searchProblem, searchFx, searchRequested } from "./s
 import { retryFx } from "./sync";
 import { googleRequest } from "@/shared/api/bridge";
 import { clearDemo } from "@/shared/api/demo";
-import { $tasks, $tasksError, fetchTasksFx, tasksRequested } from "./tasks";
+import { $tasks, $tasksError } from "./tasks";
+import { fetchTasksFx } from "./tasks-requests";
+import { tasksRequested } from "./tasks-reading";
 import { $uploadError } from "./upload";
 import { $range, dateSelected, viewChanged } from "./view";
+import "./tasks-shared";
 
 const ME = "me@example.com";
 const CAL = `${ME}\u0000primary`;

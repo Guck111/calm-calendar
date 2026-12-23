@@ -6,8 +6,11 @@ import { clearCache, onConnectionChange } from "@/shared/api/cache";
 import type { Account } from "@/shared/api/types";
 import { fetchStatusFx } from "./auth";
 import { connectionChanged } from "./connection";
-import { $tasks, syncTasksFx, tasksRetryFx } from "./tasks";
+import { $tasks } from "./tasks";
+import { syncTasksFx } from "./tasks-requests";
+import { tasksRetryFx } from "./tasks-reading";
 import { retryFx } from "./sync";
+import "./tasks-shared";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));

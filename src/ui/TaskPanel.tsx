@@ -2,24 +2,18 @@
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
+import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
-  $movingTasks,
   $newSubtaskOf,
   $openTask,
   $taskListVisibility,
   $taskLists,
   $tasks,
   $tasksError,
-  completedCleared,
   subtaskStarted,
-  taskChanged,
-  taskCreated,
-  taskDeleted,
   taskListToggled,
-  taskMoved,
   openTaskRequested,
   taskOpened,
-  taskToggled,
 } from "@/model/tasks";
 import { $today } from "@/model/view";
 import type { Task, TaskList } from "@/shared/api/tasks";

@@ -53,6 +53,8 @@ import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
 import { $now, $range, dateSelected, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
+import "./tasks-reading";
+import "./tasks-shared";
 
 vi.mock("@/shared/api/calendar", async (original) => ({
   ...(await original<typeof import("@/shared/api/calendar")>()),

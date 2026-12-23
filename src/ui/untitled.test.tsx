@@ -13,6 +13,8 @@ import { MonthView } from "./MonthView";
 import { ScheduleView } from "./ScheduleView";
 import { Search } from "./Search";
 import { TimeGrid } from "./TimeGrid";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;

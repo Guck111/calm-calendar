@@ -35,6 +35,8 @@ import { CALENDARS, ME, MINE, WORK, appScope, calendar, renderIn } from "./app-s
 import { GiveAccess } from "./GiveAccess";
 import { Sidebar } from "./Sidebar";
 import { SignInActions } from "./SignInActions";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 // jsdom has no matchMedia; the panel's model asks it whether the window is narrow when it loads
 vi.hoisted(() => {

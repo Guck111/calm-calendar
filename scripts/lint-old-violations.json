@@ -33,9 +33,6 @@
     "src/model/sync.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
-    "src/model/tasks.ts": {
-      "eslint(max-lines): File has too many lines (640).": 1
-    },
     "src/shared/api/calendar.ts": {
       "eslint(complexity): async function has a complexity of 30. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 27. Maximum allowed is 20.": 1,

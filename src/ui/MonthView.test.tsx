@@ -11,6 +11,8 @@ import { formatTime } from "@/shared/lib/date";
 import { appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { FOUR_LINES, stubMonthCells } from "./month-cells.test-utils";
 import { MonthView } from "./MonthView";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 let cells: ReturnType<typeof stubMonthCells>;
 

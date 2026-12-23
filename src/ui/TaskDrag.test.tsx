@@ -4,13 +4,17 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $taskDrag, scheduleTaskFx } from "@/model/task-drag";
-import { $openTask, $tasks, fetchTasksFx, moveTaskFx, patchTaskFx, taskMoved } from "@/model/tasks";
+import { $openTask, $tasks } from "@/model/tasks";
+import { fetchTasksFx } from "@/model/tasks-requests";
+import { moveTaskFx, patchTaskFx, taskMoved } from "@/model/tasks-changes";
 import type { Task } from "@/shared/api/tasks";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { ME, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskChip, byDone } from "./TaskChip";
 import { TaskDragLayer } from "./TaskDragLayer";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 const tap: Task = { key: "mine\u0000tap", id: "tap", listId: "mine", account: ME, title: "Fix the tap", completed: false, position: "1" };
 

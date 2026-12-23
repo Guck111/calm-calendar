@@ -41,6 +41,10 @@
   ],
   [
     "src/model/tasks.ts",
+    "src/model/tasks-changes.ts",
+    "src/model/tasks-reading.ts",
+    "src/model/tasks-requests.ts",
+    "src/model/tasks-shared.ts",
     "src/shared/lib/layout.ts",
     "src/model/display.ts",
     "src/shared/api/joined-reads.ts",

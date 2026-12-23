@@ -12,6 +12,8 @@ import { formatHour, formatTime } from "@/shared/lib/date";
 import { zoneHours } from "@/shared/lib/tz";
 import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { TimeGrid } from "./TimeGrid";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 // Wednesday, November 11, 2026, 12:00; in English the week is Sunday 8 – Saturday 14
 const NOW = new Date(2026, 10, 11, 12, 0);

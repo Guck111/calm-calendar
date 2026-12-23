@@ -8,8 +8,12 @@ import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { $actionError, actionFailed, fetchEventsFx } from "./events";
 import { $taskDrag, scheduleTaskFx, taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "./task-drag";
-import { $tasks, fetchTasksFx, patchTaskFx } from "./tasks";
+import { $tasks } from "./tasks";
+import { fetchTasksFx } from "./tasks-requests";
+import { patchTaskFx } from "./tasks-changes";
 import { soundPlayed } from "./ui-sound";
+import "./tasks-reading";
+import "./tasks-shared";
 
 const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };

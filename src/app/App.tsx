@@ -13,7 +13,9 @@ import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, 
 import { $editorOpen, draftOpened } from "@/model/editor";
 import { quickFocusRequested } from "@/model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
-import { openTaskRequested, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "@/model/tasks";
+import { openTaskRequested, taskOpened } from "@/model/tasks";
+import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
+import { tasksShareAsked } from "@/model/tasks-shared";
 import type { Task } from "@/shared/api/tasks";
 import "@/model/reminders";
 import { scheduleAsked, windowsShown, type WindowsShown } from "@/model/schedule";

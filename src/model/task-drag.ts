@@ -9,7 +9,7 @@ import { calendarForTask, eventFromTask, sameDrop, type Drop } from "@/shared/li
 import { sessionLost, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { actionFailed, actionStarted, rereadRequested } from "./events";
-import { taskChanged, taskScheduled } from "./tasks";
+import { taskChanged, taskScheduled } from "./tasks-changes";
 import { soundPlayed } from "./ui-sound";
 
 /** the pointer moved far enough with a task under it */

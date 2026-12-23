@@ -16,6 +16,8 @@ import { ME, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, 
 import { Button } from "./Button";
 import { RateCard } from "./RateCard";
 import { ScheduleView } from "./ScheduleView";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_url: string) => {}) }));
 vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
