@@ -87,11 +87,11 @@ describe("request body", () => {
   it("guests go without extra fields", () => {
     const guests = [
       { email: "a@x", displayName: "Аня", responseStatus: "accepted" as const, optional: true, self: true },
-      { email: "b@x", optional: false },
+      { email: "b@x", optional: false, additionalGuests: 2 },
     ];
     expect(draftToBody(draft({ guests })).attendees).toEqual([
       { email: "a@x", displayName: "Аня", responseStatus: "accepted", optional: true },
-      { email: "b@x" },
+      { email: "b@x", additionalGuests: 2 },
     ]);
   });
 
@@ -196,6 +196,11 @@ describe("saving an event", () => {
     const [[method, path, query, body]] = requests();
     expect([method, path, query]).toEqual(["POST", EVENTS, { conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" }]);
     expect(body).toMatchObject({ recurrence: ["RRULE:FREQ=DAILY"], attachments, attendees: [GUEST] });
+  });
+
+  it("a new event is not told as a new series split from another, also when it repeats", async () => {
+    expect(await saveEditedEvent(draft())).toBeUndefined();
+    expect(await saveEditedEvent(draft({ recurrence: ["RRULE:FREQ=DAILY"] }))).toBeUndefined();
   });
 
   it("attachments are sent only when the list was changed; only our own address is not a guest", async () => {
@@ -518,6 +523,15 @@ describe("'this and following'", () => {
       ]);
       expect(writes()[0][3]).toMatchObject({ summary: "Renamed", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] });
       expect(writes()[2][3]).toEqual(slot("2026-11-26"));
+    });
+
+    it("with an edited rule nothing is asked about the changed days before the split", async () => {
+      const series = master({ iCalUID: UID });
+      googleWith(series, [cancelled("2026-11-04"), cancelled("2026-11-18")]);
+      await saveEvent(renamed(series, "2026-11-11", { recurrence: ["RRULE:FREQ=DAILY"] }), "following");
+      expect(requests().filter(([, path]) => String(path).endsWith("/instances")).map(([, , query]) => query)).toEqual([
+        { timeMin: "2026-11-16T00:00:00.000Z", timeMax: "2026-11-20T00:00:00.000Z" },
+      ]);
     });
 
     it("a day with only another length keeps it; a day with its own Meet call keeps the call", async () => {
@@ -1286,6 +1300,19 @@ describe("'this and following'", () => {
     await saveEvent(occurrence(series, "2026-11-11", { recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] }), "following");
     await saveEvent(occurrence(series), "following");
     expect(requests().some(([, path]) => String(path).endsWith("/instances"))).toBe(false);
+  });
+
+  it("a counted series is not counted from its first occurrence, with an edited rule, or with two rules, which keep their counts", async () => {
+    const counted = "RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=12";
+    const series = master({ recurrence: [counted] });
+    google(series);
+    await saveEvent(occurrence(series, "2026-11-04"), "following");
+    await saveEvent(occurrence(series, "2026-11-11", { recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] }), "following");
+    const twoRules = master({ recurrence: [counted, "RRULE:FREQ=MONTHLY"] });
+    google(twoRules);
+    await saveEvent(occurrence(twoRules), "following");
+    expect(requests().some(([, path]) => String(path).endsWith("/instances"))).toBe(false);
+    expect(requests().filter(([method]) => method === "POST").at(-1)?.[3]).toMatchObject({ recurrence: [counted, "RRULE:FREQ=MONTHLY"] });
   });
 
   it("the new series copies the master's sharing settings and keeps its other hidden fields", () => {
