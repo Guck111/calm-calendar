@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { broadcast } from "../shared/api/bus";
 import type { ChangedTasks, Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
-import { fetchStatusFx, signOutFx } from "./auth";
+import { $accounts, fetchStatusFx, signOutFx } from "./auth";
 import { refreshRequested } from "./events";
 import { connectionChanged } from "./connection";
 import { retryClicked, retryFx } from "./sync";
@@ -13,6 +13,7 @@ import {
   $tasksError,
   clearCompletedFx,
   completedCleared,
+  taskMoved,
   fetchTasksFx,
   taskChanged,
   deleteTaskFx,
@@ -38,6 +39,9 @@ const api = vi.hoisted(() => ({
   listChangedTasks: vi.fn(),
 }));
 vi.mock("../shared/api/tasks", async (original) => ({ ...(await original<typeof import("../shared/api/tasks")>()), ...api }));
+
+const googleRequest = vi.hoisted(() => vi.fn());
+vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest }));
 
 const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };
@@ -109,7 +113,7 @@ const nextTurn = () => new Promise((done) => setTimeout(done, 0));
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(START);
-  Object.values(api).forEach((fn) => fn.mockReset());
+  [...Object.values(api), googleRequest].forEach((fn) => fn.mockReset());
   vi.mocked(broadcast).mockClear();
   google();
 });
@@ -133,6 +137,16 @@ describe("the start", () => {
     status.resolve({ clientSource: "file", accounts: [me] });
     await Promise.all([start, shown]);
     expect(requests()).toEqual({ lists: 1, whole: 2, changes: 0 });
+  });
+
+  it("a sign-in Google no longer takes shows as expired after the read; another failure leaves the account signed in", async () => {
+    for (const [kind, signedIn] of [["not_signed_in", false], ["google", true]] as const) {
+      api.listTaskLists.mockImplementation(() => Promise.reject({ kind, message: "No" }));
+      let asked = 0;
+      const status = async () => ({ clientSource: "file" as const, accounts: [{ ...me, signedIn: ++asked === 1 }] });
+      const scope = await started([[fetchStatusFx, status]]);
+      expect(scope.getState($accounts)).toMatchObject([{ email: ME, signedIn }]);
+    }
   });
 
   it("the calendar's refresh every 5 minutes reads no tasks", async () => {
@@ -777,6 +791,20 @@ describe("own changes", () => {
     saved.resolve({ ...bank, title: "Call the bank" });
     await edit;
     expect(scope.getState($tasks)[0]).toEqual(done);
+  });
+
+  it("a new task, an edit and a move go to Google as they were asked", async () => {
+    google([mine], [bank, tap]);
+    const scope = await started();
+    googleRequest.mockImplementation(async () => ({ id: "new", title: "Water", parent: "bank", position: "1" }));
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Water", due: "2026-12-16", parent: "bank" } });
+    await allSettled(taskChanged, { scope, params: { key: "mine\u0000new", changes: { title: "Water the plants" } } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000new", to: "out" } });
+    expect(googleRequest.mock.calls.filter(([, method]) => method !== "GET")).toEqual([
+      [ME, "POST", "/tasks/v1/lists/mine/tasks", { parent: "bank" }, { title: "Water", due: "2026-12-16T00:00:00.000Z" }],
+      [ME, "PATCH", "/tasks/v1/lists/mine/tasks/new", undefined, { title: "Water the plants" }],
+      [ME, "POST", "/tasks/v1/lists/mine/tasks/new/move", { previous: "bank" }],
+    ]);
   });
 
   it("a deletion is not followed by a reading", async () => {
