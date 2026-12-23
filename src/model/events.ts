@@ -1,7 +1,7 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { t } from "../shared/i18n";
 import { sameCalendar, type TouchedCalendars } from "../shared/api/calendar";
-import { isFrom, NO_VERSIONS, onEventsChanged, settled, withoutVersionsOf, type Come, type EventsChanged, type From } from "../shared/api/changes";
+import { isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type From } from "../shared/api/changes";
 import { keepInSaved, savedEvent } from "../shared/api/saved-events";
 import { onSameDays } from "../shared/api/event-time";
 import { forgetFeeds } from "../shared/api/feeds";
@@ -14,7 +14,7 @@ import { whenPagingStops } from "../shared/lib/paging";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { DEMO } from "../shared/api/demo";
-import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
+import { $accounts, $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $calendars, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt, oldest } from "./connection";
 import { $lang, languageChanged } from "./locale";
@@ -90,12 +90,17 @@ export const $reminderEvents = createStore<EventsByCalendar>({});
 const $known = combine({ shown: $answeredEvents, reminded: $reminderEvents, calendars: $calendars }, ({ shown, reminded, calendars }) =>
   ({ events: [shown, reminded].flatMap((known) => Object.values(known).flat()), calendars }));
 
-const $versions = createStore(NO_VERSIONS).on(signOutFx.done, (versions, { params }) => withoutVersionsOf(versions, params));
+const $signedInHere = $accounts.map((accounts) => accounts.map(({ email }) => email));
+const $versions = createStore(NO_VERSIONS).on($signedInHere, versionsOf);
 /** the message in the order of the answers at Google, with the calendars it may have altered by the events before it */
 const changeSettled = sample({
   clock: eventsChanged,
-  source: { versions: $versions, known: $known },
-  fn: ({ versions, known }, change) => ({ ...settled(versions, change, savedEvent), affected: affectedByWrite(change, known.events, known.calendars) }),
+  source: { versions: $versions, accounts: $signedInHere, known: $known },
+  fn: ({ versions, accounts, known }, message) => {
+    const { change, versions: now } = settled(versions, message, savedEvent);
+    // an answer may come after the sign-out of its account
+    return { change, versions: versionsOf(now, accounts), affected: affectedByWrite(message, known.events, known.calendars) };
+  },
 });
 $versions.on(changeSettled, (_, { versions }) => versions);
 changeSettled.watch(({ change }) => keepInSaved(change));

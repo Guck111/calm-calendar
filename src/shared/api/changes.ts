@@ -27,8 +27,10 @@ export const isFrom = (from: From, { planned, start = NEVER, allDay, zone }: Pla
 
 export const placedRaw = (e: RawEvent, zone?: string): Placed => ({ id: e.id, series: e.recurringEventId, planned: e.originalStartTime, zone });
 
-/** an event, and with a series all its days; or the days of a series from one on. at: when Google answered, ms */
-type Gone = { calendarId: string; at: number } & ({ id: string } | { series: string; from: From });
+/** An event, and with a series all its days; or the days of a series from one on. alone: not its days, as an account
+ *  invited to one day of a series does not see the series. at: when Google answered, ms */
+type WhatGoes = { calendarId: string } & ({ id: string; alone?: true } | { series: string; from: From });
+type Gone = WhatGoes & { at: number };
 /** sent: the fields the request sent; began: when it left; at: when Google answered, ms */
 export type Come = WrittenEvent & { sent: string[]; began: number; at: number };
 
@@ -47,7 +49,7 @@ type IsHere = (calendarId: string) => boolean;
 
 const isGone = (gone: Gone, isHere: IsHere, e: Placed): boolean =>
   isHere(gone.calendarId) &&
-  ("id" in gone ? gone.id === e.id || gone.id === e.series : gone.series === e.series && isFrom(gone.from, e));
+  ("id" in gone ? gone.id === e.id || (!gone.alone && gone.id === e.series) : gone.series === e.series && isFrom(gone.from, e));
 
 /** The events that stay in a place after the message, before the new ones come. The old days of a split go once the place
  *  has a day of the new series from a read: then the others are there too. The days the message brings itself say nothing */
@@ -75,7 +77,7 @@ const sentIn = (body: Record<string, unknown> = {}): string[] =>
 /** One write of the user, of one request or many */
 export type Write = {
   send: Send;
-  goes: (gone: { calendarId: string } & ({ id: string } | { series: string; from: From })) => void;
+  goes: (gone: WhatGoes) => void;
   split: (split: NonNullable<EventsChanged["split"]>) => void;
   /** whether Google kept this series is not known: nothing is shown of it, its calendar is read again */
   leaveOut: (calendarId: string, series: string) => void;
@@ -107,7 +109,7 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
       return answer;
     } catch (e) {
       // of a move or a new event Google may say so of the calendar
-      if (itself && alreadyGone(toAppError(e))) goes({ calendarId, id });
+      if (itself && alreadyGone(toAppError(e))) goes({ calendarId, id, ...(method === "PATCH" ? { alone: true } : {}) });
       touch();
       throw e;
     }
@@ -129,7 +131,7 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
 
 /** The last this app knows of an event it has written: as Google gave it, with when each field was sent by a request.
  *  reminders: by account, as each has its own and Google's version does not tell of them */
-type Version = { account: string; raw: RawEvent; sent: Record<string, number>; reminders: Record<string, OwnReminders> };
+type Version = { account: string; at: number; raw: RawEvent; sent: Record<string, number>; reminders: Record<string, OwnReminders> };
 type OwnReminders = { value: RawEvent["reminders"]; began: number; at: number };
 /** events: by calendar at Google and event; gone: what was deleted, moved away or cut off */
 export type Versions = { events: Record<string, Version>; gone: Gone[] };
@@ -153,14 +155,18 @@ const withField = (known: RawEvent, came: RawEvent, field: string): RawEvent => 
 
 const REMINDERS = "reminders";
 
+/** no answer comes this long after its request, ms: a request ends in 30 seconds, the tries of a day of a split in minutes */
+const KEPT_MS = 60 * 60_000;
+
 type Lookup = (calendarId: string, id: string) => RawEvent | undefined;
 
 /** The message as it is to be put in: an answer that is late goes out of it, and one of the same version brings only what
  *  its request sent. saved: the event in the saved answers, the newest */
 export const settled = (versions: Versions, change: EventsChanged, saved: Lookup, now = Date.now()): { versions: Versions; change: EventsChanged } => {
-  const events = { ...versions.events };
+  const isKept = ({ at }: { at: number }) => now - at < KEPT_MS;
+  const events = Object.fromEntries(Object.entries(versions.events).filter(([, version]) => isKept(version)));
   const movedAway = change.comes.flatMap(({ from, raw, at }): Gone[] => (from ? [{ calendarId: from, id: raw.id, at }] : []));
-  const gone = [...versions.gone, ...change.goes, ...movedAway];
+  const gone = [...versions.gone.filter(isKept), ...change.goes, ...movedAway];
   /** the change began before the event was gone; a time in the future is from before the clock was set back */
   const isAway = ({ calendarId, raw, began }: Come): boolean =>
     gone.some((g) => g.at <= now && began < g.at && isGone(g, (id) => sameCalendar(id, calendarId), placedRaw(raw)));
@@ -182,7 +188,7 @@ export const settled = (versions: Versions, change: EventsChanged, saved: Lookup
     if (order < 0 && !sent.includes(REMINDERS)) return [];
     const whole = known ? { ...raw, attendees: guestsAfter(raw, known.attendees), attendeesOmitted: undefined } : raw;
     const merged = isNew ? whole : order < 0 ? known as RawEvent : taken.reduce((e, field) => withField(e, whole, field), known as RawEvent);
-    events[key] = { account, raw: merged, sent: sentAt, reminders: { ...last?.reminders, ...(reminders ? { [account]: reminders } : {}) } };
+    events[key] = { account, at, raw: merged, sent: sentAt, reminders: { ...last?.reminders, ...(reminders ? { [account]: reminders } : {}) } };
     // reminders set while this request was on its way may not be in its answer
     const value = reminders && reminders.at > began ? reminders.value : raw.reminders;
     return [{ ...come, raw: { ...merged, reminders: value } }];
@@ -191,9 +197,9 @@ export const settled = (versions: Versions, change: EventsChanged, saved: Lookup
   return { versions: { events, gone }, change: { ...change, comes } };
 };
 
-/** a sign-out takes what the account wrote; none: a sign-out of all */
-export const withoutVersionsOf = ({ events, gone }: Versions, account: string | void): Versions => {
-  const stays = (of: string) => Boolean(account) && of !== account;
+/** what the accounts wrote: of one signed out nothing stays */
+export const versionsOf = ({ events, gone }: Versions, accounts: string[]): Versions => {
+  const stays = (account: string) => accounts.includes(account);
   return {
     events: Object.fromEntries(Object.entries(events).filter(([, v]) => stays(v.account)).map(([key, v]) =>
       [key, { ...v, reminders: Object.fromEntries(Object.entries(v.reminders).filter(([of]) => stays(of))) }])),

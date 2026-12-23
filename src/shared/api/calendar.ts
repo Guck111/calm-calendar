@@ -365,6 +365,7 @@ const eventsPath = (googleId: string) => `/calendar/v3/calendars/${enc(googleId)
 
 /** An event as Google has it after a change; from: the calendar it was moved from */
 export type WrittenEvent = { calendarId: string; raw: RawEvent; from?: string };
+
 /** the start of the keys of a calendar's saved answers */
 export const savedOf = (calendar: string): string => {
   const { account, googleId } = splitRef(calendar);
@@ -1559,7 +1560,12 @@ const deleteCopy = async (write: Write, draft: EventDraft, scope: Scope, query?:
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
   if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, query);
-  return afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write, calendarId, seriesId, draft, scope, query));
+  const result = await afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write.send, calendarId, seriesId, draft, scope, query));
+  // also when Google had nothing left to delete, or has the day by another id now
+  write.goes(scope === "following"
+    ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
+    : { calendarId, id: draft.id as string });
+  return result;
 };
 
 const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppError => ({
@@ -1583,7 +1589,7 @@ const changedSinceChosen = (draft: EventDraft, master: FullEvent): DeleteResult 
   draft.originalRecurrence && !sameLines(draft.originalRecurrence, master.recurrence ?? []) ? { seriesChanged: true } : undefined;
 
 const deleteInSeries = async (
-  { send, goes }: Write, calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
+  send: Send, calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
 ): Promise<DeleteResult | undefined> => {
   const master = await seriesIfSeen(calendarId, seriesId);
   if (!master) return deleteEvent(send, calendarId, draft.id as string, query);
@@ -1611,7 +1617,6 @@ const deleteInSeries = async (
   const recurrence = trimBefore(master, split, zone, last);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await send(calendarId, "PATCH", one(master.id), query, { recurrence });
-  goes({ calendarId, series: master.id, from: fromOf(draft.originalStart, split, zone) });
   cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
   return changedSinceChosen(draft, master);
 };
