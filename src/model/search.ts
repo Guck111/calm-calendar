@@ -54,8 +54,8 @@ export const $query = createStore("")
   .reset([searchClosed, signOutFx.done]);
 
 /** Results of the latest search together with the text they were found for;
- *  problem — the search failed, or some calendars didn't answer */
-const $found = createStore<{ query: string; results: CalendarEvent[]; problem: string | null } | null>(null)
+ *  problem — the search failed, or some calendars didn't answer; answered: for the same search after a pause */
+const $found = createStore<{ query: string; results: CalendarEvent[]; problem: string | null; answered?: Answered } | null>(null)
   .on(searchFx.done, (state, { params, result }) =>
     result.id === lastId
       ? {
@@ -65,6 +65,7 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
             [result.failed.length ? t.search.partial(result.failed.join(", ")) : null, result.cut ? t.search.cut : null]
               .filter(Boolean)
               .join(" · ") || null,
+          answered: result.answered,
         }
       : state,
   )
@@ -76,9 +77,6 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
 const $current = combine($found, $query, (found, query) =>
   found && query.trim().length >= MIN_LENGTH && found.query === query.trim() ? found : null,
 );
-
-/** the text in the input is the one searched for last */
-const $searched = $current.map((found) => found !== null);
 
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
  *  results are not shown under the new text, so Enter can't open an event from them */
@@ -100,18 +98,21 @@ sample({
   target: searchFx,
 });
 
-const pauseEndsFx = createEffect<{ ms: number; id: number; answered?: Answered }, void>(({ ms }) => new Promise((done) => setTimeout(done, ms)));
+const pauseEndsFx = createEffect<{ ms: number; id: number }, void>(({ ms }) => new Promise((done) => setTimeout(done, ms)));
 /** a search Google held back for too many requests goes again after the wait to the calendars that did not answer, unless
  *  another one came meanwhile */
 const heldBack = merge([
-  searchFx.done.map(({ params, result }) => ({ id: params.id, ms: result.retryIn, answered: result.answered })),
-  searchFx.fail.map(({ params, error }) => ({ id: params.id, ms: error.retryIn, answered: undefined })),
-]).filterMap(({ ms, ...rest }) => (ms === undefined ? undefined : { ...rest, ms }));
+  searchFx.done.map(({ params, result }) => ({ id: params.id, ms: result.retryIn })),
+  searchFx.fail.map(({ params, error }) => ({ id: params.id, ms: error.retryIn })),
+]).filterMap(({ id, ms }) => (ms === undefined ? undefined : { id, ms }));
 sample({ clock: heldBack, target: pauseEndsFx });
 sample({
   clock: pauseEndsFx.done,
-  source: { searched: $searched, query: $query, calendars: $visibleCalendars },
-  filter: ({ searched }, { params }) => searched && params.id === lastId,
-  fn: ({ query, calendars }, { params: { answered } }) => next(query, calendars, answered),
+  source: { found: $current, calendars: $visibleCalendars },
+  filter: ({ found }, { params }) => found !== null && params.id === lastId,
+  fn: ({ found, calendars }) => {
+    const { query, answered } = found as NonNullable<typeof found>;
+    return next(query, calendars, answered);
+  },
   target: searchFx,
 });

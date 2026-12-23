@@ -409,6 +409,16 @@ describe("this and following", () => {
     expect([app.screen(), app.widget()]).toEqual([days(10, 11, 12, 13, 9), days(10, 11, 12, 13, 9)]);
   });
 
+  it("changed when Google has the series no more: its days go at once, with the error", async () => {
+    const app = await started();
+    const draft = app.draftOf(app.find("Daily", 11), { location: "Room 1" });
+    events[ME] = [];
+    expect(await app.editor.saveFx({ draft, scope: "following" }).catch((e: AppError) => e)).toMatchObject({ status: 404 });
+    await wait(1_000);
+    expect(requests).toEqual([]);
+    expect([app.screen(), app.widget()]).toEqual([[], []]);
+  });
+
   it.each([
     ["this event", "this", 12, { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }, days(10, 9)],
     ["this and following", "following", 12, { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }, days(10, 9)],

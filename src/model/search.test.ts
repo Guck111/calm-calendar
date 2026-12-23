@@ -136,12 +136,14 @@ describe("search while Google asked the app to wait", () => {
   });
 
   it("does not go again for a text that is no longer there, nor twice for one searched again meanwhile", async () => {
+    const errors = vi.spyOn(console, "error");
     for (const change of ["type", "close"] as const) {
       const search = await searched({ home: PAUSED, work: PAUSED });
       search[change]("lunch");
       await search.wait(600);
       expect(search.search).toHaveBeenCalledTimes(2);
     }
+    expect(errors).not.toHaveBeenCalled();
     const { search, start, wait } = await searched({ home: PAUSED, work: PAUSED });
     start();
     await wait(1_000);
