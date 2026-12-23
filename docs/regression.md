@@ -461,7 +461,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ### Installation and updates
 - The Store build checks for WebView2 before Tauri starts, installs it if missing and opens the calendar when ready. A failed installation offers Retry or Cancel. Auto: `src-tauri/src/webview2.rs`, `src-tauri/tests/installers.rs` "each_store_description_opens_with_the_webview2_dependency". User: checked on 2026-12-21 on a clean Windows 10 without WebView2, from a private Store flight. Check online setup, offline startup after setup, Retry after reconnecting and Cancel offline as described in "WebView2 at startup" in `docs/msix.md`.
-- Installers. Auto: `src-tauri/tests/installers.rs`.
+- Installers: an update of the `.msi` keeps its folder, and the `.exe` uninstaller keeps what the `.msi` copy uses. Auto: `src-tauri/tests/installers.rs`, the `installers` workflow (`scripts/installer-checks.ps1`).
 - Update check timing. Auto: `src-tauri/src/updater.rs` "the_first_check_waits_a_minute_after_the_start", `src-tauri/src/updater.rs` "a_failed_check_is_tried_again_in_an_hour_not_a_day".
 - The Store build asks only the Store. Auto: `src-tauri/src/updater.rs` "the_app_installed_from_the_store_asks_only_the_store".
 - Update card. Auto: `e2e/ui/update.e2e.ts` "the card sits in the corner without taking the focus".
