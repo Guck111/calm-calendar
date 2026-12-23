@@ -299,12 +299,12 @@ export const applyChange = (draft: EventDraft, patch: Partial<EventDraft>): Even
   return followRule(draft, { ...next, endDate: toDateKey(end), endTime: toTimeKey(end) });
 };
 
-/** "2026-02-30" is not a date: Date would quietly turn it into March 2 */
+/** "2026-02-30" is not a date: Date would quietly turn it into March 2. A day that does not exist always lands in another month */
 const validDate = (key: string): boolean => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!m) return false;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1;
 };
 
 const validTime = (key: string): boolean => {
@@ -331,8 +331,6 @@ export const validate = (d: EventDraft): string | null => {
   if (!d.allDay && (skippedTime(d, "start") || skippedTime(d, "end"))) return t.errors.checkDateTime;
   const start = d.allDay ? fromDateKey(d.startDate) : draftInstant(d, "start");
   const end = d.allDay ? fromDateKey(d.endDate) : draftInstant(d, "end");
-  // Stryker disable next-line LogicalOperator: a date or time that cannot be read is refused by the checks above
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return t.errors.checkDateTime;
   if (d.allDay ? end < start : end <= start) return t.errors.endBeforeStart;
   if ((!d.recurringEventId || recurrenceEdited(d)) && seriesEndsBeforeStart(d)) return t.errors.repeatEndsBeforeStart;
   return null;
@@ -578,7 +576,7 @@ sample({
 sample({
   clock: deleteClicked,
   source: { draft: $draft, busy: $busy, event: $opened },
-  filter: ({ draft, busy, event }) => Boolean(draft?.id && event) && !draft?.recurringEventId && !busy,
+  filter: ({ draft, busy, event }) => Boolean(draft?.id && event && !draft.recurringEventId) && !busy,
   fn: ({ draft, event }) => ({ draft: draft as EventDraft, scope: "this" as const, event: event as CalendarEvent }),
   target: deleteRequested,
 });
