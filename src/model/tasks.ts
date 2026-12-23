@@ -321,7 +321,7 @@ export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibilit
 const closedIfRemoved = (key: string | null, removed: string[]) => (key !== null && removed.includes(key) ? null : key);
 /** a read without the task still to do: its sign-in expired, or it was deleted or completed elsewhere */
 const closedIfNotRead = (key: string | null, { tasks }: { tasks: Task[] }) =>
-  key !== null && !tasks.some((x) => x.key === key && !x.completed) ? null : key;
+  tasks.some((x) => x.key === key && !x.completed) ? key : null;
 
 export const $newSubtaskOf = createStore<string | null>(null)
   .on(subtaskStarted, (_, key) => key)
@@ -404,8 +404,6 @@ const changeRequested = createEvent<{ key: string; changes: TaskChanges }>();
 sample({
   clock: taskToggled,
   source: $tasks,
-  filter: (tasks, key) => tasks.some((x) => x.key === key),
-  // Stryker disable next-line OptionalChaining: the filter above lets through only a task that is there
   fn: (tasks, key) => ({ key, changes: { completed: !tasks.find((x) => x.key === key)?.completed } }),
   target: changeRequested,
 });

@@ -18,7 +18,7 @@
     },
     "src/model/editor.ts": {
       "eslint(complexity): function has a complexity of 24. Maximum allowed is 20.": 1,
-      "eslint(max-lines): File has too many lines (556).": 1,
+      "eslint(max-lines): File has too many lines (555).": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 3
     },
     "src/model/events.ts": {
@@ -34,7 +34,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
     "src/model/tasks.ts": {
-      "eslint(max-lines): File has too many lines (641).": 1
+      "eslint(max-lines): File has too many lines (640).": 1
     },
     "src/shared/api/calendar.ts": {
       "eslint(complexity): async function has a complexity of 30. Maximum allowed is 20.": 1,
@@ -76,9 +76,9 @@
     "src/shared/lib/ics.ts": {
       "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 28. Maximum allowed is 20.": 1,
-      "eslint(complexity): function has a complexity of 31. Maximum allowed is 20.": 2,
-      "eslint(complexity): function has a complexity of 45. Maximum allowed is 20.": 1,
-      "eslint(max-lines): File has too many lines (629).": 1,
+      "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 2,
+      "eslint(complexity): function has a complexity of 43. Maximum allowed is 20.": 1,
+      "eslint(max-lines): File has too many lines (628).": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 5
     },
     "src/shared/lib/rrule.ts": {

@@ -60,12 +60,10 @@ export type IcsCalendar = { name?: string; events: IcsEvent[] };
 
 /** file lines: a line break followed by a space or tab continues the previous line */
 const unfold = (text: string): string[] =>
-  // Stryker disable next-line MethodExpression: a blank line has no colon, so it is not read as a line of the calendar anyway
   text
     .replace(/\r\n?/g, "\n")
     .replace(/\n[ \t]/g, "")
-    .split("\n")
-    .filter((l) => l.trim() !== "");
+    .split("\n");
 
 type Line = { name: string; params: Record<string, string>; value: string };
 
@@ -81,7 +79,7 @@ const parseLine = (raw: string): Line | null => {
       break;
     }
   }
-  if (colon < 0) return null;
+  if (colon === -1) return null;
   const head = raw.slice(0, colon);
   const parts: string[] = [];
   let cur = "";
@@ -111,8 +109,6 @@ export const unescapeText = (v: string): string =>
 
 /** Windows time zones that Outlook signs files with → IANA */
 const WINDOWS_ZONES: Record<string, string> = {
-  // Stryker disable next-line StringLiteral: isTimeZone knows UTC, so its name is taken before this list is looked at
-  "UTC": "UTC",
   "GMT Standard Time": "Europe/London",
   "Greenwich Standard Time": "Atlantic/Reykjavik",
   "W. Europe Standard Time": "Europe/Berlin",
@@ -241,7 +237,7 @@ export const parseIcs = (text: string): IcsCalendar => {
   const lines = unfold(text).flatMap((raw) => parseLine(raw) ?? []);
   const zones = readZones(lines);
   let name: string | undefined;
-  let current: Partial<IcsEvent> | null = null;
+  let current: (Partial<IcsEvent> & Pick<IcsEvent, "exdates" | "rdates">) | null = null;
   // nested event blocks (VALARM) are skipped
   let nested = 0;
   for (const line of lines) {
@@ -293,12 +289,11 @@ export const parseIcs = (text: string): IcsCalendar => {
         current.rrule = line.value.trim();
         break;
       case "EXDATE":
-        // Stryker disable next-line OptionalChaining: BEGIN:VEVENT always gives the event its list
-        current.exdates?.push(...listTimes(line, zones));
+        current.exdates.push(...listTimes(line, zones));
         break;
       case "RDATE":
         if (line.params.VALUE === "PERIOD") (current.periods ??= []).push(...listPeriods(line, zones));
-        else /* Stryker disable next-line OptionalChaining: BEGIN:VEVENT always gives the event its list */ current.rdates?.push(...listTimes(line, zones));
+        else current.rdates.push(...listTimes(line, zones));
         break;
       case "RECURRENCE-ID":
         current.recurrenceId = parseTime(line.value, line.params, zones) ?? undefined;
@@ -334,10 +329,10 @@ export type IcsRule = {
   wkst: number;
 };
 
-const numbers = (v: string | undefined, min: number, max: number): number[] | null => {
+const numbers = (v: string | undefined, max: number): number[] | null => {
   if (!v) return [];
   const out = v.split(",").map(Number);
-  return out.every((n) => Number.isInteger(n) && n !== 0 && Math.abs(n) >= min && Math.abs(n) <= max) ? out : null;
+  return out.every((n) => Number.isInteger(n) && n !== 0 && Math.abs(n) <= max) ? out : null;
 };
 
 /** null — a rule with something we can't expand */
@@ -355,7 +350,8 @@ export const parseRule = (value: string): IcsRule | null => {
   if (!Number.isInteger(interval) || interval < 1) return null;
   const count = parts.has("COUNT") ? Number(parts.get("COUNT")) : undefined;
   if (count !== undefined && (!Number.isInteger(count) || count < 1)) return null;
-  const until = parts.has("UNTIL") ? parseTime(parts.get("UNTIL") ?? "") : undefined;
+  const untilPart = parts.get("UNTIL");
+  const until = untilPart === undefined ? undefined : parseTime(untilPart);
   if (until === null) return null;
   const byDay: IcsRule["byDay"] = [];
   for (const tok of parts.get("BYDAY")?.split(",") ?? []) {
@@ -365,10 +361,10 @@ export const parseRule = (value: string): IcsRule | null => {
     if (n === 0) return null;
     byDay.push({ ...(n ? { n } : {}), wd: WEEKDAY_CODES.indexOf(m[2]) });
   }
-  const byMonthDay = numbers(parts.get("BYMONTHDAY"), 1, 31);
-  const byMonth = numbers(parts.get("BYMONTH"), 1, 12);
-  if (!byMonthDay || !byMonth || byMonth.some((n) => n < 0)) return null;
-  const wkst = parts.has("WKST") ? WEEKDAY_CODES.indexOf(parts.get("WKST") ?? "") : 1;
+  const byMonthDay = numbers(parts.get("BYMONTHDAY"), 31);
+  const byMonth = numbers(parts.get("BYMONTH"), 12);
+  if (!byMonthDay || !byMonth || byMonth.some((n) => n <= -1)) return null;
+  const wkst = WEEKDAY_CODES.indexOf(parts.get("WKST") ?? "MO");
   if (wkst < 0) return null;
   return { freq, interval, ...(count ? { count } : {}), ...(until ? { until } : {}), byDay, byMonthDay, byMonth, wkst };
 };
@@ -414,7 +410,7 @@ const matches = (rule: IcsRule, start: number, day: number): boolean => {
   // day of month
   if (hasMonthDay) {
     const dim = daysInMonth(c.y, c.mo);
-    if (!rule.byMonthDay.some((n) => (n > 0 ? n : dim + n + 1) === c.d)) return false;
+    if (!rule.byMonthDay.some((n) => (n >= 1 ? n : dim + n + 1) === c.d)) return false;
   } else if ((rule.freq === "MONTHLY" || rule.freq === "YEARLY") && !hasDay) {
     if (c.d !== s.d) return false;
   }
@@ -426,7 +422,7 @@ const matches = (rule: IcsRule, start: number, day: number): boolean => {
       if (!n || rule.freq === "DAILY" || rule.freq === "WEEKLY") return true;
       const index = inYear ? day - dayNumber(c.y, 1, 1) : c.d - 1;
       const total = inYear ? daysInYear(c.y) : daysInMonth(c.y, c.mo);
-      return n > 0 ? Math.floor(index / 7) + 1 === n : Math.floor((total - 1 - index) / 7) + 1 === -n;
+      return n >= 1 ? Math.floor(index / 7) + 1 === n : Math.floor((total - 1 - index) / 7) + 1 === -n;
     });
     if (!ok) return false;
   } else if (rule.freq === "WEEKLY" && c.wd !== s.wd) {
@@ -551,7 +547,7 @@ const customTimeZone = (observances: Observance[]): CustomZone => {
 const readZones = (lines: Line[]): Map<string, CustomZone> => {
   const zones = new Map<string, CustomZone>();
   let zone: { id?: string; observances: Observance[] } | undefined;
-  let current: Partial<Observance> | undefined;
+  let current: (Partial<Observance> & Pick<Observance, "rdates">) | undefined;
   for (const line of lines) {
     const component = line.value.toUpperCase();
     if (line.name === "BEGIN" && component === "VTIMEZONE") {
@@ -566,8 +562,7 @@ const readZones = (lines: Line[]): Map<string, CustomZone> => {
       current = { rdates: [] };
     } else if (line.name === "END" && (component === "STANDARD" || component === "DAYLIGHT")) {
       if (current?.start?.time && current.from !== undefined && current.to !== undefined) {
-        // Stryker disable next-line ArrayDeclaration: BEGIN of an observance always gives it its list
-        zone.observances.push({ ...current, start: current.start, from: current.from, to: current.to, rdates: current.rdates ?? [] });
+        zone.observances.push({ ...current, start: current.start, from: current.from, to: current.to });
       }
       current = undefined;
     } else if (current) {
@@ -576,8 +571,7 @@ const readZones = (lines: Line[]): Map<string, CustomZone> => {
         case "TZOFFSETFROM": current.from = parseOffset(line.value); break;
         case "TZOFFSETTO": current.to = parseOffset(line.value); break;
         case "RRULE": current.rule = parseRule(line.value) ?? undefined; break;
-        // Stryker disable next-line OptionalChaining: BEGIN of an observance always gives it its list
-        case "RDATE": current.rdates?.push(...listTimes(line)); break;
+        case "RDATE": current.rdates.push(...listTimes(line)); break;
       }
     } else if (line.name === "TZID") {
       zone.id = unescapeText(line.value.trim());

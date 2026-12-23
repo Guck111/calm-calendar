@@ -50,6 +50,10 @@ describe(".ics lines and text", () => {
     expect(only(ics(vevent("UID:nc", "DTSTART:20261111T090000Z", "SUMMARY:Kept", "SUMMARYX"))).title).toBe("Kept");
   });
 
+  it("a line that starts with a colon is ignored", () => {
+    expect(only(ics(":Nameless", vevent("UID:c", ":Nameless", "DTSTART:20261111T090000Z", "SUMMARY:Kept"))).title).toBe("Kept");
+  });
+
   it("an escaped capital N is a line break too", () => {
     expect(only(ics(vevent("UID:n", "DTSTART:20261111T090000Z", "DESCRIPTION:One\\NTwo"))).description).toBe("One\nTwo");
   });
@@ -310,6 +314,16 @@ describe(".ics recurrence expansion", () => {
       .toEqual(["2026-11-01", "2026-11-15", "2026-12-01"]);
   });
 
+  it("MONTHLY on the first day of the month, and on the first Monday", () => {
+    const range = ["2026-11-01T00:00:00Z", "2027-02-01T00:00:00Z"] as const;
+    expect(dates(series("FREQ=MONTHLY;BYMONTHDAY=1", "20261101T090000Z"), ...range)).toEqual(["2026-11-01", "2026-12-01", "2027-01-01"]);
+    expect(dates(series("FREQ=MONTHLY;BYDAY=1MO", "20261102T090000Z"), ...range)).toEqual(["2026-11-02", "2026-12-07", "2027-01-04"]);
+  });
+
+  it("a rule for January is read", () => {
+    expect(parseRule("FREQ=YEARLY;BYMONTH=1")).toMatchObject({ byMonth: [1] });
+  });
+
   it("YEARLY with a numbered weekday counts within the year", () => {
     expect(dates(series("FREQ=YEARLY;BYDAY=20MO;COUNT=2", "20260518T090000Z"), "2026-01-01T00:00:00Z", "2028-01-01T00:00:00Z"))
       .toEqual(["2026-05-18", "2027-05-17"]);
@@ -535,6 +549,15 @@ describe(".ics time zones defined in the file", () => {
       observance("DAYLIGHT", "DTSTART:20260601T000000", "TZOFFSETFROM:+0500", "TZOFFSETTO:+0600"),
     );
     expect(at(zone, "Odd", "20260531T210000")).toBe("2026-05-31T15:00:00.000Z");
+  });
+
+  it("of two changes at one moment, a time that only the second one skips is read by the second", () => {
+    const zone = vtimezone(
+      "Twice",
+      observance("STANDARD", "DTSTART:20260601T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100"),
+      observance("DAYLIGHT", "DTSTART:20260601T003000", "TZOFFSETFROM:+0030", "TZOFFSETTO:+0300"),
+    );
+    expect(at(zone, "Twice", "20260601T010000")).toBe("2026-06-01T00:30:00.000Z");
   });
 
   /** the starts of events at 9:00 in the zone on these days, read in this order */
