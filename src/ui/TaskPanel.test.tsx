@@ -233,10 +233,15 @@ describe("editing a task", () => {
 
   it("line breaks pasted into the title become spaces, the cursor stays after the pasted text", async () => {
     const { sent, title } = await open();
-    const pasted = "Call\nthe\nbank now";
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, pasted);
-    title.setSelectionRange(8, 8);
-    fireEvent.input(title);
+    const put = (text: string, from: number, to: number) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, text);
+      title.setSelectionRange(from, to);
+      fireEvent.input(title);
+    };
+    put("Call the bank", 2, 5);
+    put("Call the bank n", 2, 5);
+    expect([title.selectionStart, title.selectionEnd]).toEqual([2, 5]);
+    put("Call\nthe\nbank now", 8, 8);
     expect([title.value, title.selectionStart, title.selectionEnd]).toEqual(["Call the bank now", 8, 8]);
     await click(button("Save"));
     expect(sent.patches).toEqual([{ title: "Call the bank now" }]);

@@ -43,7 +43,8 @@ export const dueText = (due: string, today: Date): string => {
   return formatShortDate(day, today);
 };
 
-/** A title is one line for Google: pasted line breaks become spaces, and the cursor stays where it was */
+/** A title is one line for Google: pasted line breaks become spaces, and the cursor stays where it was. Other text is
+ *  left alone: a value written while a word is composed would end the composing */
 const onOneLine = (field: HTMLTextAreaElement): string => {
   if (field.value.includes("\n")) {
     const { selectionStart } = field;
@@ -58,7 +59,7 @@ const onOneLine = (field: HTMLTextAreaElement): string => {
 const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
   if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
   e.preventDefault();
-  e.currentTarget.form?.requestSubmit();
+  (e.currentTarget.form as HTMLFormElement).requestSubmit();
 };
 
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
@@ -80,9 +81,11 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    input.current?.focus();
+    const field = input.current as HTMLTextAreaElement;
+    field.focus();
     // where the cursor of a field of one line stands
-    input.current?.setSelectionRange(-1, -1);
+    field.setSelectionRange(-1, -1);
+    // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   }, []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
