@@ -1,6 +1,6 @@
 // Subscriptions to .ics calendars by link. The list is stored only in the app (localStorage shared by
 // the main window, settings and widget): such a calendar can't be added to Google without a new scope.
-import { calendarRef } from "@/shared/api/calendar";
+import { calendarRef } from "@/shared/api/ref";
 import type { Calendar } from "@/shared/api/types";
 
 export const FEEDS_KEY = "calm.feeds";

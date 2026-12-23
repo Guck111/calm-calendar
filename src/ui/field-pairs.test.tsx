@@ -4,7 +4,7 @@ import { allSettled, type Scope } from "effector";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { $draft, $editorError, editClicked, editorClosed, eventOpened, loadSeriesFx, saveFx, slotClicked } from "@/model/editor";
-import { draftRule, followingRecurrence } from "@/shared/api/calendar";
+import { draftRule, followingRecurrence } from "@/shared/api/series/plan";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";

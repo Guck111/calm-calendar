@@ -1,6 +1,7 @@
 // The order of answers: Google does the changes one after another, the answers may come in any order
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarRef, toCalendarEvent, type RawEvent } from "./calendar";
+import { calendarRef } from "./ref";
+import { toCalendarEvent, type RawEvent } from "./google-events";
 import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type Moment, type Versions } from "./changes";
 import { moment } from "./changes.test-utils";
 import { logError } from "@/shared/lib/log";

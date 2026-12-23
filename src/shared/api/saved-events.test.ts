@@ -6,7 +6,12 @@ import { eventsChanged } from "@/model/events";
 import { addDays, toDateKey, toTimeKey } from "@/shared/lib/date";
 import { wallClock } from "@/shared/lib/tz";
 import { amendSaved, cacheKey, clearCache, remember } from "./cache";
-import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
+import { calendarRef } from "./ref";
+import { deleteOccurrence } from "./event-delete";
+import { listEvents } from "./calendar";
+import { moveEvent, patchEvent, saveEvent } from "./event-save";
+import { respondToEvent } from "./attendance";
+import { toCalendarEvent, type RawEvent } from "./google-events";
 import { savedEvent } from "./saved-events";
 import type { CalendarEvent, Scope } from "./types";
 

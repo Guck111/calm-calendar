@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { calendarRef, isDeclined, toCalendarEvent, type RawEvent } from "@/shared/api/calendar";
+import { calendarRef } from "@/shared/api/ref";
+import { isDeclined } from "@/shared/api/attendance";
+import { toCalendarEvent, type RawEvent } from "@/shared/api/google-events";
 import { oneCopyPerMeeting } from "@/shared/api/load";
 import type { Attendee, Calendar, CalendarEvent } from "@/shared/api/types";
 import { findConflicts, longestTravel, takesTime, travelOf } from "./conflicts";

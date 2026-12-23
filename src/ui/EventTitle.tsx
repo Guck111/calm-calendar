@@ -1,4 +1,4 @@
-import { isDeclined } from "@/shared/api/calendar";
+import { isDeclined } from "@/shared/api/attendance";
 import type { CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { titleOf } from "@/shared/lib/title";

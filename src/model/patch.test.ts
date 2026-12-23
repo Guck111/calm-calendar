@@ -2,7 +2,7 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent, EventDraft } from "@/shared/api/types";
-import { toCalendarEvent } from "@/shared/api/calendar";
+import { toCalendarEvent } from "@/shared/api/google-events";
 import { eventPatched, patchFx } from "./editor";
 
 const dentist = toCalendarEvent("me@example.com\u0000primary", {

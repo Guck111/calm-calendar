@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDeclined } from "@/shared/api/calendar";
+import { isDeclined } from "@/shared/api/attendance";
 import type { Attendee, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { parseDriveLink } from "./attachments";

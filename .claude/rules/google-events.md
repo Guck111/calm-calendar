@@ -17,8 +17,8 @@ Every line comes from a bug that reached a review or a release.
 - "Could not read" is never "empty": a network error, a rate limit or a locked Windows credential store is not a sign-out and not an empty list.
 
 ## Writing
-- Two writes of one event must not run at the same time. A new kind of write goes through `afterEarlierWrites` in `calendar.ts`. The form save of a single event, quick edits and invitation answers still bypass it: do not copy them.
-- A quick change sends only the changed fields. A new `EventDraft` field needs its line in `BODY_FIELDS`, otherwise it is silently not sent.
+- Two writes of one event must not run at the same time. A new kind of write goes through `afterEarlierWrites` in `write-queue.ts`. The form save of a single event, quick edits and invitation answers still bypass it: do not copy them.
+- A quick change sends only the changed fields. A new `EventDraft` field needs its line in `BODY_FIELDS` (`event-save.ts`), otherwise it is silently not sent.
 - An answer can be lost after Google applied the change. A repeated save must be safe: no second event, no second email to guests, no lost answers.
 - A write of several requests: decide what the user sees if it stops after each one, app quit included.
 - Decide `sendUpdates` on purpose for every write: who gets an email and why.

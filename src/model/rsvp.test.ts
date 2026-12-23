@@ -9,7 +9,8 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { myResponse, respondToEvent, toCalendarEvent } = await import("@/shared/api/calendar");
+const { myResponse, respondToEvent } = await import("@/shared/api/attendance");
+const { toCalendarEvent } = await import("@/shared/api/google-events");
 const { $opened, eventOpened, rsvpClicked } = await import("./editor");
 
 beforeEach(() => {

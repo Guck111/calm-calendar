@@ -2,7 +2,7 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "@/shared/api/types";
-import { toCalendarEvent } from "@/shared/api/calendar";
+import { toCalendarEvent } from "@/shared/api/google-events";
 import { fetchCalendarsFx } from "./calendars";
 import { $draft, $mode, $opened, duplicateClicked, duplicateDraft, eventOpened } from "./editor";
 

@@ -8,7 +8,10 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/ty
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, fromEvent, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterOccurrence, moveEvent, sendsNothing, splitRef } from "@/shared/api/calendar";
+import { deletedCopies } from "@/shared/api/meeting-copies";
+import { laterOccurrence } from "@/shared/api/series/plan";
+import { moveEvent, sendsNothing } from "@/shared/api/event-save";
+import { splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";

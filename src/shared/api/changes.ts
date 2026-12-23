@@ -1,6 +1,8 @@
 // What one write of the user did at Google, told once, when its outcome is known. Every place that keeps events (the
 // screen, the reminders, the small windows, the saved answers) puts in the same message, so none of them can miss a part
-import { calendarRef, deletedBefore, sameCalendar, splitRef, type RawEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
+import { calendarRef, sameCalendar, splitRef } from "./ref";
+import { deletedBefore, type TouchedCalendars, type WrittenEvent } from "./event-requests";
+import type { RawEvent } from "./google-events";
 import { toAppError, type HttpMethod } from "./bridge";
 import type { Send } from "./create-once";
 import { parseTime } from "./event-time";

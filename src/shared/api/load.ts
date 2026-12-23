@@ -1,7 +1,9 @@
 // What every window reads the same way: which calendars it shows and their events in a range.
 // The main window and the small ones (widget, tray agenda, quick add) keep their own state on top of it.
 import { firstFailure, isTransient, pauseOf, toAppError } from "./bridge";
-import { listEvents, pageBatch, readAndRemember, savedAnswerHelps, splitRef, type AllCalendars } from "./calendar";
+import { listEvents, type AllCalendars } from "./calendar";
+import { pageBatch, readAndRemember, savedAnswerHelps } from "./pages";
+import { splitRef } from "./ref";
 import { listSavedPart, savedAt } from "./saved-parts";
 import type { AppError, Calendar, CalendarEvent } from "./types";
 import type { DateRange } from "@/shared/lib/date";

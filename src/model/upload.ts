@@ -2,7 +2,8 @@
 // with it, the file goes to the Drive trash. Before an event with guests is saved, the person is asked whether
 // the guests may view the uploaded files.
 import { createEffect, createEvent, createStore, sample } from "effector";
-import { hasGuests, splitRef } from "@/shared/api/calendar";
+import { hasGuests } from "@/shared/api/google-events";
+import { splitRef } from "@/shared/api/ref";
 import { shareWithGuests, trashFile, uploadAttachment } from "@/shared/api/drive";
 import type { AppError, Attachment, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";

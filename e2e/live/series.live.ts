@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { deleteOccurrence, saveEditedEvent } from "@/shared/api/calendar";
+import { deleteOccurrence } from "@/shared/api/event-delete";
+import { saveEditedEvent } from "@/shared/api/event-save";
 import { applyChange } from "@/model/editor";
-import type { RawEvent } from "@/shared/api/calendar";
+import type { RawEvent } from "@/shared/api/google-events";
 import type { EventDraft } from "@/shared/api/types";
 import { scope } from "./bridge";
 import { failureUnlessLimited } from "./limits";

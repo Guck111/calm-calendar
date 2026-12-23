@@ -3,11 +3,13 @@ import { deleted, moment, written as change } from "@/shared/api/changes.test-ut
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "@/shared/api/calendar";
+import { isDeclined } from "@/shared/api/attendance";
+import type { RawEvent } from "@/shared/api/google-events";
 import { savedAt } from "@/shared/api/saved-parts";
 import { forgetFeeds } from "@/shared/api/feeds";
 import { FEED_ACCOUNT } from "@/shared/lib/feeds";
 import type { Task } from "@/shared/api/tasks";
-import type { WrittenEvent } from "@/shared/api/calendar";
+import type { WrittenEvent } from "@/shared/api/event-requests";
 import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { localTimeZone, type DateRange } from "@/shared/lib/date";
@@ -153,7 +155,7 @@ describe("a meeting declined in one account and accepted in another", () => {
       handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })]],
     });
     await allSettled(fetchStatusFx, { scope });
-    const declined = () => scope.getState($events).map((e) => [e.key, api.isDeclined(e)]);
+    const declined = () => scope.getState($events).map((e) => [e.key, isDeclined(e)]);
     expect(declined()).toEqual([["personal", false]]);
     await allSettled(calendarToggled, { scope, params: "work" });
     expect(declined()).toEqual([["personal", true]]);
@@ -409,7 +411,7 @@ describe("a calendar Google refuses for a while", () => {
     expect(shown()).toEqual(["lunch"]);
   });
 
-  const raw = (e: CalendarEvent, over: Partial<api.RawEvent> = {}): api.RawEvent => ({
+  const raw = (e: CalendarEvent, over: Partial<RawEvent> = {}): RawEvent => ({
     id: e.id, summary: e.title, iCalUID: e.iCalUID, start: { dateTime: e.start.toISOString() }, end: { dateTime: e.end.toISOString() }, ...over,
   });
   const at = (h: number) => ({ start: { dateTime: noon(h).toISOString() }, end: { dateTime: noon(h + 1).toISOString() } });

@@ -1,7 +1,7 @@
 // The requests that read Google Tasks: every list and task of an account, or only what changed since the last reading.
 import { createEffect } from "effector";
 import { toAppError } from "@/shared/api/bridge";
-import { pageBatch } from "@/shared/api/calendar";
+import { pageBatch } from "@/shared/api/pages";
 import { latestOf, listChangedTasks, listTaskLists, listTasks, type Task, type TaskList } from "@/shared/api/tasks";
 import type { AppError } from "@/shared/api/types";
 

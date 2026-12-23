@@ -1,0 +1,42 @@
+// A new event from the form. The one an earlier try may have made is continued or taken back, so there are never two.
+import { t } from "@/shared/i18n";
+import { isRemoved } from "./active-account";
+import { toAppError } from "./bridge";
+import type { Write } from "./changes";
+import { answerLost, createOnce, newCreation, removeCreated, type Send, triedOnce, withProgress } from "./create-once";
+import { notify } from "./event-requests";
+import { splitRef } from "./ref";
+import type { Creation, EventDraft } from "./types";
+
+/** The event the earlier try may have made cannot be taken back once its account is signed out. With an expired sign-in
+ *  it waits for the new one: otherwise there would be two */
+const takeBack = async (send: Send, earlier: Creation, query?: Record<string, string>): Promise<void> => {
+  const { account } = splitRef(earlier.calendarId);
+  try {
+    await removeCreated(send, earlier, query);
+  } catch (e) {
+    if (isRemoved(account)) return;
+    const { kind, message } = toAppError(e);
+    // the calendar chosen now may be of an account that is signed in
+    throw kind === "not_signed_in" ? withProgress(e, {}, t.errors.copySeriesChanged(account, message)) : e;
+  }
+};
+
+/** @returns the event as it is now and what the next save has to know about it */
+export const createFromDraft = async (
+  { send, look }: Write,
+  draft: EventDraft,
+  calendarId: string,
+  body: Record<string, unknown>,
+  query?: Record<string, string>,
+): Promise<{ now: Creation; creation: Creation }> => {
+  const earlier = draft.creation;
+  const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
+  if (earlier && earlier !== creation) await takeBack(send, earlier, notify(draft));
+  const after = triedOnce(creation, body);
+  try {
+    return { now: { ...after, id: await createOnce(send, creation, body, query, () => look(calendarId)) }, creation: after };
+  } catch (e) {
+    throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
+  }
+};

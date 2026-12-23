@@ -8,7 +8,10 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEditedEvent, saveEvent, toCalendarEvent } = await import("@/shared/api/calendar");
+const { TRAVEL_KEY, toCalendarEvent } = await import("@/shared/api/google-events");
+const { deleteOccurrence } = await import("@/shared/api/event-delete");
+const { planFollowing } = await import("@/shared/api/series/plan");
+const { saveEditedEvent, saveEvent } = await import("@/shared/api/event-save");
 const { applyChange, duplicateDraft, fromEvent, remindInQuietChange } = await import("./editor");
 const { findConflicts } = await import("@/shared/lib/conflicts");
 const { mergeSharedMeetings } = await import("@/shared/lib/shared-meetings");

@@ -9,7 +9,9 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { draftToBody, followingRecurrence, saveEvent, toCalendarEvent } = await import("@/shared/api/calendar");
+const { draftToBody, toCalendarEvent } = await import("@/shared/api/google-events");
+const { followingRecurrence } = await import("@/shared/api/series/plan");
+const { saveEvent } = await import("@/shared/api/event-save");
 const { applyChange, fromEvent, moveFx } = await import("./editor");
 const { buildRecurrence, parseRecurrence } = await import("@/shared/lib/rrule");
 const { localTimeZone } = await import("@/shared/lib/date");

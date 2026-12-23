@@ -12,7 +12,7 @@ vi.mock("@/shared/api/bridge", async (importOriginal) => ({
   },
 }));
 
-const { saveEvent } = await import("@/shared/api/calendar");
+const { saveEvent } = await import("@/shared/api/event-save");
 const editor = await import("./editor");
 const { parseQuick, hasValidQuickDate } = await import("@/shared/lib/quick");
 const { parseTime } = await import("@/shared/lib/ics");

@@ -4,34 +4,15 @@ import { combine, createEffect, createEvent, createStore, merge, sample } from "
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
 import { t } from "@/shared/i18n";
-import {
-  alreadyGone,
-  bodyBaseline,
-  deleteOccurrence,
-  deletedCopies,
-  draftInstant,
-  draftRule,
-  draftZone,
-  laterOccurrence,
-  loadSeries,
-  moveEvent,
-  movedTo,
-  onlyCopiesFailed,
-  patchEvent,
-  recurrenceEdited,
-  respondToEvent,
-  saveEditedEvent,
-  savedInQuiet,
-  sendsNothing,
-  splitRef,
-  withChosenRecurrence,
-  withResponse,
-  type CopyNotMarked,
-  type DeleteResult,
-  type ResponseStatus,
-  type SaveOutcome,
-  type SeriesInfo,
-} from "@/shared/api/calendar";
+import { alreadyGone } from "@/shared/api/event-requests";
+import { bodyBaseline, draftInstant, draftZone, movedTo, savedInQuiet } from "@/shared/api/google-events";
+import { deleteOccurrence, onlyCopiesFailed, type DeleteResult } from "@/shared/api/event-delete";
+import { deletedCopies, type CopyNotMarked } from "@/shared/api/meeting-copies";
+import { draftRule, laterOccurrence, recurrenceEdited, withChosenRecurrence } from "@/shared/api/series/plan";
+import { loadSeries, type SeriesInfo } from "@/shared/api/series/read";
+import { moveEvent, patchEvent, saveEditedEvent, sendsNothing, type SaveOutcome } from "@/shared/api/event-save";
+import { respondToEvent, withResponse, type ResponseStatus } from "@/shared/api/attendance";
+import { splitRef } from "@/shared/api/ref";
 import { wallClock } from "@/shared/lib/tz";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import {

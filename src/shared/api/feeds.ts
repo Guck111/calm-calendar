@@ -7,7 +7,7 @@ import { FEED_ACCOUNT, FEEDS_KEY, parseFeeds, type Feed } from "@/shared/lib/fee
 import type { DateRange } from "@/shared/lib/date";
 import { readJson } from "@/shared/lib/storage";
 import { fetchFeed } from "./bridge";
-import { splitRef } from "./calendar";
+import { splitRef } from "./ref";
 import type { CalendarEvent } from "./types";
 
 const FRESH_MS = 10 * 60_000;

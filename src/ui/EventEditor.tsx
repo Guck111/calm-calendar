@@ -31,7 +31,9 @@ import {
 import { openExternal } from "@/shared/api/open";
 import { longestTravel } from "@/shared/lib/conflicts";
 import { placeLink } from "@/shared/lib/maps";
-import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, myResponse, readableWallInstant, type ResponseStatus } from "@/shared/api/calendar";
+import { copiesWith, declinedInAccount, isDeclined, myResponse, type ResponseStatus } from "@/shared/api/attendance";
+import { draftZone, hasGuests } from "@/shared/api/google-events";
+import { readableWallInstant } from "@/shared/api/series/plan";
 import { knownZone } from "@/shared/api/event-time";
 import { DEMO } from "@/shared/api/demo";
 import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "@/shared/api/types";
@@ -58,7 +60,7 @@ import {
   shareCancelled,
   uploadClicked,
 } from "@/model/upload";
-import { splitRef } from "@/shared/api/calendar";
+import { splitRef } from "@/shared/api/ref";
 import { GiveAccess } from "./GiveAccess";
 import { FindTime, GuestBusy } from "./FindTime";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "@/shared/lib/colors";

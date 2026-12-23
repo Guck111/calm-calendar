@@ -12,7 +12,7 @@ import {
   $unknownGuests,
   slotPicked,
 } from "@/model/find-time";
-import { splitRef } from "@/shared/api/calendar";
+import { splitRef } from "@/shared/api/ref";
 import { t } from "@/shared/i18n";
 import { formatTime, formatWeekdayDayMonth } from "@/shared/lib/date";
 import { GiveAccess } from "./GiveAccess";

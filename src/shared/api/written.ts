@@ -1,6 +1,8 @@
 // What Google answered to a change made in the app, put into the events read before it: a calendar Google refuses for
 // a while is not read again right after the change
-import { sameCalendar, toCalendarEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
+import { sameCalendar } from "./ref";
+import { toCalendarEvent } from "./google-events";
+import type { TouchedCalendars, WrittenEvent } from "./event-requests";
 import { isOlder, staying, type EventsChanged } from "./changes";
 import { guestsAfter } from "./saved-events";
 import type { Calendar, CalendarEvent } from "./types";

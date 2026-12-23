@@ -2,7 +2,7 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
-import { toCalendarEvent } from "@/shared/api/calendar";
+import { toCalendarEvent } from "@/shared/api/google-events";
 import { holidayCalendar } from "@/shared/lib/holidays";
 import { $status } from "./auth";
 import { $holidayRegion } from "./display";

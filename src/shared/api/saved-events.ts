@@ -1,6 +1,8 @@
 // The events in the saved answers of Google. They are shown without a network, so each change Google takes goes into them
 import { ageOrder, amendSaved, recallAll, savedAnswers, type CacheEntry } from "./cache";
-import { savedOf, type Page, type RawEvent } from "./calendar";
+import { savedOf } from "./event-requests";
+import type { Page } from "./pages";
+import type { RawEvent } from "./google-events";
 import { isOlder, placedRaw, staying, type EventsChanged } from "./changes";
 import { eventTimes, inItsZone } from "./event-time";
 import type { Attendee } from "./types";

@@ -1,12 +1,12 @@
 // Small models with a stored setting: rating card, second time zone, side panel, welcome card, offline note, quick add
 import { allSettled, createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "@/shared/api/calendar";
+import * as api from "@/shared/api/event-save";
 import type { EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 
-vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original<typeof import("@/shared/api/calendar")>()), saveEvent: vi.fn(async () => undefined) }));
+vi.mock("@/shared/api/event-save", async (original) => ({ ...(await original<typeof import("@/shared/api/event-save")>()), saveEvent: vi.fn(async () => undefined) }));
 vi.mock("@/shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 

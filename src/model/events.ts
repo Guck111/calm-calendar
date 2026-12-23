@@ -1,6 +1,7 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { t } from "@/shared/i18n";
-import { sameCalendar, type TouchedCalendars } from "@/shared/api/calendar";
+import { sameCalendar } from "@/shared/api/ref";
+import type { TouchedCalendars } from "@/shared/api/event-requests";
 import { isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type From } from "@/shared/api/changes";
 import { keepInSaved, savedEvent } from "@/shared/api/saved-events";
 import { onSameDays } from "@/shared/api/event-time";

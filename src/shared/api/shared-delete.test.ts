@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { fromEvent } from "@/model/editor";
 import { addDays } from "@/shared/lib/date";
-import { deleteOccurrence, listCalendars } from "./calendar";
+import { deleteOccurrence } from "./event-delete";
+import { listCalendars } from "./calendar";
 import { loadEvents } from "./load";
 import type { CalendarEvent } from "./types";
 

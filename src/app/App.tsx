@@ -5,7 +5,7 @@ import { inTauri, subscribe } from "@/shared/api/bus";
 import { isRtl, t } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";
 import { DEMO, INTRO_KEY } from "@/shared/api/demo";
-import { splitRef } from "@/shared/api/calendar";
+import { splitRef } from "@/shared/api/ref";
 import type { EventsChanged } from "@/shared/api/changes";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { track } from "@/shared/telemetry";

@@ -11,7 +11,7 @@ const { quickCreateFx } = await import("./quick");
 const { $actionError, $events, actionFailed, fetchEventsFx } = await import("./events");
 const { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
 const { fetchStatusFx } = await import("./auth");
-const { toCalendarEvent } = await import("@/shared/api/calendar");
+const { toCalendarEvent } = await import("@/shared/api/google-events");
 const { t } = await import("@/shared/i18n");
 
 const draft: EventDraft = {

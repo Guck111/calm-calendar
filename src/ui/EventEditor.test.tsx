@@ -6,7 +6,7 @@ import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, e
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
 import { oneCopyPerMeeting } from "@/shared/api/load";
 import { setLang, t } from "@/shared/i18n";
-import { followingRecurrence } from "@/shared/api/calendar";
+import { followingRecurrence } from "@/shared/api/series/plan";
 import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "@/shared/lib/date";
 import { fromZoned, wallClock } from "@/shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";

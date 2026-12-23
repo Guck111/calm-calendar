@@ -1,7 +1,7 @@
 import { allSettled, fork } from "effector";
 import { expect, it, vi } from "vitest";
 import { clearCache, recall, remember } from "@/shared/api/cache";
-import { calendarRef } from "@/shared/api/calendar";
+import { calendarRef } from "@/shared/api/ref";
 import type { Calendar } from "@/shared/api/types";
 import { loadReminderEventsFx } from "./reminders";
 

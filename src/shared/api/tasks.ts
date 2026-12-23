@@ -1,7 +1,8 @@
 // Google Tasks: the task lists of an account and their tasks. Needs the optional "tasks" permission
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
-import { calendarRef, fetchAllPages, readFresh, type PageReader } from "./calendar";
+import { calendarRef } from "./ref";
+import { fetchAllPages, readFresh, type PageReader } from "./pages";
 import { addCalendarDays, startOfDay } from "@/shared/lib/date";
 
 export type TaskList = {

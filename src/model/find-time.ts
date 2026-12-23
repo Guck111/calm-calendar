@@ -1,7 +1,8 @@
 // Guests' availability in the event form: whether each guest is busy at the time of the event, and the nearest
 // times when everyone is free. Google tells only the busy stretches, never what the events are.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { draftInstant, draftZone, hasGuests, splitRef } from "@/shared/api/calendar";
+import { draftInstant, draftZone, hasGuests } from "@/shared/api/google-events";
+import { splitRef } from "@/shared/api/ref";
 import { queryBusy } from "@/shared/api/freebusy";
 import type { Account, AppError, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";

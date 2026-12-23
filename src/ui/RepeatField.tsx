@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { t } from "@/shared/i18n";
-import { draftRule, draftZone, seriesRule } from "@/shared/api/calendar";
+import { draftRule, seriesRule } from "@/shared/api/series/plan";
+import { draftZone } from "@/shared/api/google-events";
 import type { EventDraft } from "@/shared/api/types";
 import { addMonths, toDateKey } from "@/shared/lib/date";
 import {

@@ -57,7 +57,7 @@ vi.mock("@/shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("@/shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("@/shared/api/event-save", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 vi.mock("@/shared/api/changes", async (real) => ({ ...(await real<object>()), onEventsChanged: mocks.onEventsChanged }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({

@@ -1,26 +1,11 @@
 // Writing to Google: request bodies, only changed fields, series edits and deletions, invitation responses
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  bodyBaseline,
-  calendarRef,
-  deleteOccurrence,
-  draftToBody,
-  followingRecurrence,
-  laterOccurrence,
-  moveEvent,
-  myResponse,
-  occurrenceStart,
-  onlyCopiesFailed,
-  patchEvent,
-  planFollowing,
-  respondToEvent,
-  saveEditedEvent,
-  saveEvent,
-  sendsNothing,
-  withResponse,
-  type FollowingPlan,
-  type RawEvent,
-} from "./calendar";
+import { bodyBaseline, draftToBody, type RawEvent } from "./google-events";
+import { calendarRef } from "./ref";
+import { deleteOccurrence, onlyCopiesFailed } from "./event-delete";
+import { followingRecurrence, laterOccurrence, occurrenceStart, planFollowing, type FollowingPlan } from "./series/plan";
+import { moveEvent, patchEvent, saveEditedEvent, saveEvent, sendsNothing } from "./event-save";
+import { myResponse, respondToEvent, withResponse } from "./attendance";
 import { setCurrent } from "./active-account";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, MeetingCopy, Scope } from "./types";
 import { t } from "@/shared/i18n";

@@ -2,20 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays } from "@/shared/lib/date";
 import { FEED_ACCOUNT } from "@/shared/lib/feeds";
-import {
-  calendarRef,
-  listAllCalendars,
-  listCalendars,
-  listEvents,
-  laterOccurrence,
-  loadSeries,
-  searchEvents,
-  seriesRule,
-  sortByRelevance,
-  splitRef,
-  toCalendarEvent,
-  type RawEvent,
-} from "./calendar";
+import { calendarRef, splitRef } from "./ref";
+import { listAllCalendars, listCalendars, listEvents, searchEvents, sortByRelevance } from "./calendar";
+import { laterOccurrence, seriesRule } from "./series/plan";
+import { loadSeries } from "./series/read";
+import { toCalendarEvent, type RawEvent } from "./google-events";
 import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "./cache";
 import { loadEvents } from "./load";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "./types";

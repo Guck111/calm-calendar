@@ -2,7 +2,8 @@
 // reminders and the small windows each ask for their own days, and these mostly overlap
 import { googleRequest } from "./bridge";
 import { cacheKey } from "./cache";
-import type { Page, RawEvent } from "./calendar";
+import type { Page } from "./pages";
+import type { RawEvent } from "./google-events";
 import { partOf } from "./saved-events";
 
 type Query = Record<string, string>;

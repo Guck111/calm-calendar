@@ -2,7 +2,7 @@
 // shared with the guests only when the person says so
 import { allSettled, fork, type Scope } from "effector";
 import { describe, expect, it } from "vitest";
-import { draftToBody } from "@/shared/api/calendar";
+import { draftToBody } from "@/shared/api/google-events";
 import type { Attachment, EventDraft } from "@/shared/api/types";
 import { MAX_ATTACHMENTS } from "@/shared/lib/attachments";
 import { $draft, draftChanged, draftOpened, editCancelled, editorClosed, saveFx } from "./editor";
