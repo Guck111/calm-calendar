@@ -1,6 +1,7 @@
 // The events in the saved answers of Google. They are shown without a network, so each change Google takes goes into them
 import { amendSaved, recallAll, savedAnswers, type CacheEntry } from "./cache";
-import type { Page, RawEvent } from "./calendar";
+import { savedOf, type Page, type RawEvent } from "./calendar";
+import { isOlder, placedRaw, staying, type EventsChanged } from "./changes";
 import { eventTimes, inItsZone } from "./event-time";
 import type { Attendee } from "./types";
 
@@ -71,29 +72,46 @@ const eventsIn = (body: unknown): RawEvent[] => (body as Page<RawEvent>).items ?
 const zoneOf = (body: unknown): string | undefined => (body as Page<RawEvent>).timeZone;
 const startOf = (e: RawEvent, zone?: string): number | undefined => eventTimes(e, zone)?.start.getTime();
 
-/** goes: events to take out; comes: the event to put instead of them. It goes on every page of an answer: listEvents,
- *  which joins the pages, gives each event once */
+/** goes: events to take out; comes: the event to put instead of them, unless the answer has a newer one. It goes on every
+ *  page of an answer: listEvents, which joins the pages, gives each event once */
 const amendEvents = (change: (calendar: string) => { goes: (e: RawEvent, zone?: string) => boolean; comes?: RawEvent } | undefined): void =>
   amendSaved((key, body) => {
     const [calendar, query] = key.split("?");
     const made = change(calendar);
     if (!made) return body;
     const { goes, comes } = made;
+    const events = eventsIn(body);
+    if (comes && events.some((e) => e.id === comes.id && isOlder(comes, e))) return body;
     const zone = zoneOf(body);
-    const rest = eventsIn(body).filter((e) => !goes(e, zone));
+    const rest = events.filter((e) => !goes(e, zone));
     return { ...(body as Page<RawEvent>), items: comes && isAsked(new URLSearchParams(query))(comes) ? [...rest, comes] : rest };
   });
 
 /** the same calendar, maybe of another account: the keys are "account|path" */
 const isSame = (a: string, b: string): boolean => a.slice(a.indexOf("|")) === b.slice(b.indexOf("|"));
 
-export const forgetSaved = (calendar: string, goes: (e: RawEvent) => boolean): void =>
-  amendEvents((other) => (isSame(other, calendar) ? { goes } : undefined));
+const isOfCalendar = (key: string, calendarId: string): boolean => isSame(key.split("?")[0], savedOf(calendarId));
+
+/** the newest of an event in the saved answers, of any account that has the calendar */
+export const savedEvent = (calendarId: string, id: string): RawEvent | undefined =>
+  savedAnswers()
+    .filter(([key]) => isOfCalendar(key, calendarId))
+    .flatMap(([, { body }]) => eventsIn(body).filter((e) => e.id === id))
+    .reduce<RawEvent | undefined>((newest, e) => (newest && !isOlder(newest, e) ? newest : e), undefined);
+
+/** Puts what a write did into the saved answers. Only the main window, which reads them, does it, for every window */
+export const keepInSaved = (change: EventsChanged): void => {
+  amendSaved((key, body) => ({
+    ...(body as Page<RawEvent>),
+    items: staying(eventsIn(body), (calendarId) => isOfCalendar(key, calendarId), change, (e) => placedRaw(e, zoneOf(body))),
+  }));
+  change.comes.forEach(({ calendarId, raw, from }) => keepWritten(raw, savedOf(calendarId), savedOf(from ?? calendarId)));
+};
 
 /** The event as Google answered with it, but for the reminders, which each account has its own; its copies in other
  *  calendars go to its time. Of a series only Google can tell the days, so they stay as they were; one that lost its
  *  rule is a single event */
-export const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => {
+const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => {
   if (raw.recurrence?.length) return;
   const answers = savedAnswers().map(([key, { body }]) => ({ calendar: key.split("?")[0], body, zone: zoneOf(body) }));
   const saved = answers.flatMap(({ body, ...at }) => eventsIn(body).map((event) => ({ ...at, event })));

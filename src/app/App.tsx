@@ -5,7 +5,8 @@ import { inTauri, subscribe } from "../shared/api/bus";
 import { isRtl, t } from "../shared/i18n";
 import { fromDateKey } from "../shared/lib/date";
 import { DEMO, INTRO_KEY } from "../shared/api/demo";
-import { splitRef, type WrittenEvent } from "../shared/api/calendar";
+import { splitRef } from "../shared/api/calendar";
+import type { EventsChanged } from "../shared/api/changes";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { track } from "../shared/telemetry";
 import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
@@ -21,7 +22,7 @@ import { invoke } from "../shared/api/invoke";
 import "../model/look";
 import "../model/tasks-telemetry";
 import type { EventDraft } from "../shared/api/types";
-import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventWritten, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
+import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";
 import { followDisplay } from "../model/display";
 import { $offlineText } from "../model/connection";
@@ -66,7 +67,7 @@ const $ready = combine($signedIn, $demo, (signedIn, demo) => signedIn || demo);
 const Background = () => {
   const [signedIn, demo] = useUnit([$ready, $demo]);
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
-  const [openDay, openDraft, reload, reread, touched, written] = useUnit([dayOpened, draftOpened, reloadRequested, rereadRequested, calendarsTouched, eventWritten]);
+  const [openDay, openDraft, reload, reread, touched, written] = useUnit([dayOpened, draftOpened, reloadRequested, rereadRequested, calendarsTouched, eventsChanged]);
   const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
     taskSavedElsewhere,
     tasksShareAsked,
@@ -100,7 +101,7 @@ const Background = () => {
       touched({ calendarIds: [p.calendarId] });
       reread();
     });
-    const offWritten = subscribe<WrittenEvent>("event-written", written);
+    const offWritten = subscribe<EventsChanged>("events-written", written);
     // the events for the widget and the tray agenda are read here, while one of them is on screen
     const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => {
       if (inTauri) void invoke("ask_shown_windows");

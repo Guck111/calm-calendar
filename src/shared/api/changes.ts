@@ -1,0 +1,202 @@
+// What one write of the user did at Google, told once, when its outcome is known. Every place that keeps events (the
+// screen, the reminders, the small windows, the saved answers) puts in the same message, so none of them can miss a part
+import { alreadyGone, calendarRef, sameCalendar, splitRef, type RawEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
+import { toAppError, type HttpMethod } from "./bridge";
+import type { Send } from "./create-once";
+import { parseTime } from "./event-time";
+import { guestsAfter } from "./saved-events";
+import type { EventTime } from "./types";
+import { toDateKey } from "../lib/date";
+
+/** Where a series is cut. An all-day one at a day, the same in every time zone of the computer, any other at an instant, ms */
+export type From = { day: string } | { at: number };
+
+export const fromOf = (planned: EventTime | undefined, start: Date, zone?: string, allDay = false): From =>
+  allDay || planned?.date ? { day: planned?.date ?? toDateKey(start) } : { at: (parseTime(planned, zone)?.date ?? start).getTime() };
+
+/** The fields of an event, as Google gave it or as it is on screen, that tell whether it is gone. planned: its place in
+ *  the series, Google gives it with every day */
+type Placed = { id: string; series?: string; planned?: EventTime; start?: Date; allDay?: boolean; zone?: string };
+
+const NEVER = new Date(NaN);
+export const isFrom = (from: From, { planned, start = NEVER, allDay, zone }: Placed): boolean => {
+  const own = fromOf(planned, start, zone, allDay);
+  if ("day" in from) return ("day" in own ? own.day : toDateKey(new Date(own.at))) >= from.day;
+  return ("at" in own ? own.at : start.getTime()) >= from.at;
+};
+
+export const placedRaw = (e: RawEvent, zone?: string): Placed => ({ id: e.id, series: e.recurringEventId, planned: e.originalStartTime, zone });
+
+/** an event, and with a series all its days; or the days of a series from one on. at: when Google answered, ms */
+type Gone = { calendarId: string; at: number } & ({ id: string } | { series: string; from: From });
+/** sent: the fields the request sent; began: when it left; at: when Google answered, ms */
+export type Come = WrittenEvent & { sent: string[]; began: number; at: number };
+
+export type EventsChanged = {
+  goes: Gone[];
+  comes: Come[];
+  /** "This and following" made the new series into out of the days of series from one on. Only Google can tell its days,
+   *  so the old ones stay until one of them is read */
+  split?: { calendarId: string; series: string; from: From; into: string };
+  /** where something may have changed, though no event came back */
+  touched: TouchedCalendars[];
+};
+
+/** whether these are the events of the calendar */
+type IsHere = (calendarId: string) => boolean;
+
+const isGone = (gone: Gone, isHere: IsHere, e: Placed): boolean =>
+  isHere(gone.calendarId) &&
+  ("id" in gone ? gone.id === e.id || gone.id === e.series : gone.series === e.series && isFrom(gone.from, e));
+
+/** The events that stay in a place after the message, before the new ones come. The old days of a split go once the place
+ *  has a day of the new series from a read: then the others are there too. The days the message brings itself say nothing */
+export const staying = <E>(events: E[], isHere: IsHere, { goes, comes, split }: EventsChanged, placed: (e: E) => Placed): E[] => {
+  const brought = comes.map(({ raw }) => raw.id);
+  const isRead = split !== undefined && isHere(split.calendarId) &&
+    events.map(placed).some((e) => e.series === split.into && !brought.includes(e.id));
+  const all: Gone[] = isRead ? [...goes, { ...split, at: Date.now() }] : goes;
+  return events.filter((e) => !all.some((gone) => isGone(gone, isHere, placed(e))));
+};
+
+const HIDDEN = "extendedProperties";
+const listeners = new Set<(change: EventsChanged) => void>();
+/** each write this window made at Google */
+export const onEventsChanged = (listener: (change: EventsChanged) => void): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** the fields of a request; the hidden ones each by its own name, as Google keeps the others */
+const sentIn = (body: Record<string, unknown> = {}): string[] =>
+  Object.entries(body).flatMap(([field, value]) =>
+    field === HIDDEN ? Object.entries(value as object).flatMap(([scope, values]) => Object.keys(values as object).map((key) => `${HIDDEN}.${scope}.${key}`)) : [field]);
+
+/** One write of the user, of one request or many */
+export type Write = {
+  send: Send;
+  goes: (gone: { calendarId: string } & ({ id: string } | { series: string; from: From })) => void;
+  split: (split: NonNullable<EventsChanged["split"]>) => void;
+  /** whether Google kept this series is not known: nothing is shown of it, its calendar is read again */
+  leaveOut: (calendarId: string, series: string) => void;
+};
+
+const isOf = (id: string) => ({ raw }: Come): boolean => raw.id === id || raw.recurringEventId === id;
+
+/** request: sends to Google. What the write did is told once it ends, also with an error: a part may be done */
+export const inOneMessage = async <T>(request: Send, run: (write: Write) => Promise<T>): Promise<T> => {
+  const change: EventsChanged = { goes: [], comes: [], touched: [] };
+  const goes: Write["goes"] = (gone) => {
+    change.goes.push({ ...gone, at: Date.now() });
+    if ("id" in gone) change.comes = change.comes.filter((come) => !(sameCalendar(come.calendarId, gone.calendarId) && isOf(gone.id)(come)));
+  };
+  const send: Send = async <A>(calendarId: string, method: HttpMethod, suffix: string, query?: Record<string, string>, body?: Record<string, unknown>) => {
+    if (method === "GET") return request<A>(calendarId, method, suffix, query, body);
+    const began = Date.now();
+    const id = decodeURIComponent(suffix.split("/")[1] ?? "");
+    const movedTo = query?.destination && calendarRef(splitRef(calendarId).account, query.destination);
+    const guests = (body as Partial<RawEvent> | undefined)?.attendees?.map(({ email }) => email) ?? [];
+    const touch = () => change.touched.push({ calendarIds: movedTo ? [calendarId, movedTo] : [calendarId], ...(id ? { id } : {}), ...(guests.length ? { guests } : {}) });
+    const itself = id !== "" && !movedTo;
+    try {
+      const answer = await request<A>(calendarId, method, suffix, query, body);
+      const raw = answer as RawEvent | null | undefined;
+      if (method === "DELETE") goes({ calendarId, id });
+      if (raw?.id) change.comes.push({ calendarId: movedTo || calendarId, raw, ...(movedTo ? { from: calendarId } : {}), sent: sentIn(body), began, at: Date.now() });
+      else touch();
+      return answer;
+    } catch (e) {
+      // of a move or a new event Google may say so of the calendar
+      if (itself && alreadyGone(toAppError(e))) goes({ calendarId, id });
+      touch();
+      throw e;
+    }
+  };
+  try {
+    return await run({
+      send,
+      goes,
+      split: (split) => void (change.split = split),
+      leaveOut: (calendarId, series) => {
+        change.comes = change.comes.filter((come) => !isOf(series)(come));
+        change.touched.push({ calendarIds: [calendarId], id: series });
+      },
+    });
+  } finally {
+    if (change.goes.length || change.comes.length || change.touched.length) listeners.forEach((l) => l(change));
+  }
+};
+
+/** The last this app knows of an event it has written: as Google gave it, with when each field was sent by a request.
+ *  reminders: by account, as each has its own and Google's version does not tell of them */
+type Version = { account: string; raw: RawEvent; sent: Record<string, number>; reminders: Record<string, OwnReminders> };
+type OwnReminders = { value: RawEvent["reminders"]; began: number; at: number };
+/** events: by calendar at Google and event; gone: what was deleted, moved away or cut off */
+export type Versions = { events: Record<string, Version>; gone: Gone[] };
+export const NO_VERSIONS: Versions = { events: {}, gone: [] };
+
+const versionKey = (calendarId: string, id: string): string => `${splitRef(calendarId).googleId}\u0000${id}`;
+
+type Dated = Pick<RawEvent, "updated">;
+/** below 0: Google made a before b; NaN: one of them does not tell. https://developers.google.com/workspace/calendar/api/v3/reference/events (updated) */
+const versionOrder = (a: Dated, b?: Dated): number => Date.parse(String(a.updated)) - Date.parse(String(b?.updated));
+
+export const isOlder = (a: Dated, b: Dated): boolean => versionOrder(a, b) < 0;
+
+const withField = (known: RawEvent, came: RawEvent, field: string): RawEvent => {
+  const [name, scope, key] = field.split(".") as [keyof RawEvent, "private" | "shared", string];
+  // Google answers a request for a call with the link apart
+  if (name !== HIDDEN) return { ...known, [name]: came[name], ...(name === "conferenceData" ? { hangoutLink: came.hangoutLink } : {}) };
+  const values = { ...came.extendedProperties?.[scope] };
+  return { ...known, extendedProperties: { ...known.extendedProperties, [scope]: { ...known.extendedProperties?.[scope], [key]: values[key] } } };
+};
+
+const REMINDERS = "reminders";
+
+type Lookup = (calendarId: string, id: string) => RawEvent | undefined;
+
+/** The message as it is to be put in: an answer that is late goes out of it, and one of the same version brings only what
+ *  its request sent. saved: the event in the saved answers, the newest */
+export const settled = (versions: Versions, change: EventsChanged, saved: Lookup, now = Date.now()): { versions: Versions; change: EventsChanged } => {
+  const events = { ...versions.events };
+  const movedAway = change.comes.flatMap(({ from, raw, at }): Gone[] => (from ? [{ calendarId: from, id: raw.id, at }] : []));
+  const gone = [...versions.gone, ...change.goes, ...movedAway];
+  /** the change began before the event was gone; a time in the future is from before the clock was set back */
+  const isAway = ({ calendarId, raw, began }: Come): boolean =>
+    gone.some((g) => g.at <= now && began < g.at && isGone(g, (id) => sameCalendar(id, calendarId), placedRaw(raw)));
+  const settle = (come: Come): Come[] => {
+    if (isAway(come)) return [];
+    const { calendarId, raw, sent, began, at } = come;
+    const { account } = splitRef(calendarId);
+    const key = versionKey(calendarId, raw.id);
+    const last = events[key];
+    const inSaved = saved(calendarId, raw.id);
+    const known = inSaved && !(last && isOlder(inSaved, last.raw)) ? inSaved : last?.raw;
+    const order = versionOrder(raw, known);
+    const isNew = !(order <= 0);
+    const sentAt = { ...last?.sent };
+    const taken = sent.filter((field) => (sentAt[field] ?? 0) <= began);
+    for (const field of taken) sentAt[field] = began;
+    const own = last?.reminders[account];
+    const reminders = taken.includes(REMINDERS) ? { value: raw.reminders, began, at } : own;
+    if (order < 0 && !sent.includes(REMINDERS)) return [];
+    const whole = known ? { ...raw, attendees: guestsAfter(raw, known.attendees), attendeesOmitted: undefined } : raw;
+    const merged = isNew ? whole : order < 0 ? known as RawEvent : taken.reduce((e, field) => withField(e, whole, field), known as RawEvent);
+    events[key] = { account, raw: merged, sent: sentAt, reminders: { ...last?.reminders, ...(reminders ? { [account]: reminders } : {}) } };
+    // reminders set while this request was on its way may not be in its answer
+    const value = reminders && reminders.at > began ? reminders.value : raw.reminders;
+    return [{ ...come, raw: { ...merged, reminders: value } }];
+  };
+  const comes = change.comes.flatMap(settle);
+  return { versions: { events, gone }, change: { ...change, comes } };
+};
+
+/** a sign-out takes what the account wrote; none: a sign-out of all */
+export const withoutVersionsOf = ({ events, gone }: Versions, account: string | void): Versions => {
+  const stays = (of: string) => Boolean(account) && of !== account;
+  return {
+    events: Object.fromEntries(Object.entries(events).filter(([, v]) => stays(v.account)).map(([key, v]) =>
+      [key, { ...v, reminders: Object.fromEntries(Object.entries(v.reminders).filter(([of]) => stays(of))) }])),
+    gone: gone.filter(({ calendarId }) => stays(splitRef(calendarId).account)),
+  };
+};

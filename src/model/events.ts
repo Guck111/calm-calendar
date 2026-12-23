@@ -1,11 +1,13 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { t } from "../shared/i18n";
-import { keepInSaved, occurrenceStart, onCalendarsTouched, onEventWritten, sameCalendar, type TouchedCalendars, type WrittenEvent } from "../shared/api/calendar";
+import { sameCalendar, type TouchedCalendars } from "../shared/api/calendar";
+import { isFrom, NO_VERSIONS, onEventsChanged, settled, withoutVersionsOf, type Come, type EventsChanged, type From } from "../shared/api/changes";
+import { keepInSaved, savedEvent } from "../shared/api/saved-events";
 import { onSameDays } from "../shared/api/event-time";
 import { forgetFeeds } from "../shared/api/feeds";
 import { changeEvents, covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
-import { affectedBy, inEach, isSeries, withWritten, type EventsByCalendar } from "../shared/api/written";
+import { affectedBy, affectedByWrite, placed, withChange, type EventsByCalendar } from "../shared/api/written";
 import { addDays, type DateRange } from "../shared/lib/date";
 import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { whenPagingStops } from "../shared/lib/paging";
@@ -52,7 +54,7 @@ const shifted = (list: CalendarEvent[], { key, start, end }: Shift) => list.map(
  *  a single event or series occurrences from this time on ("this and following") */
 export type Hidden = { key: string; copies: HiddenCopy[] } & HiddenCopy;
 /** in one calendar; the copies of the meeting deleted with it are in others */
-export type HiddenCopy = { calendarId: string } & ({ id: string } | { recurringEventId: string; from: Date });
+export type HiddenCopy = { calendarId: string } & ({ id: string } | { recurringEventId: string; from: From });
 
 /** Deletion key: calendar and event id. The id alone isn't enough: an invitation has copies in calendars of different
  *  accounts with the same id */
@@ -62,7 +64,7 @@ export const hides = (h: Hidden, e: CalendarEvent): boolean => [h, ...h.copies].
 
 const hidesCopy = (h: HiddenCopy, e: CalendarEvent): boolean =>
   sameCalendar(e.calendarId, h.calendarId) &&
-  ("id" in h ? e.id === h.id : e.recurringEventId === h.recurringEventId && occurrenceStart(e) >= h.from);
+  ("id" in h ? e.id === h.id : e.recurringEventId === h.recurringEventId && isFrom(h.from, placed(e)));
 
 export const withoutHidden = (events: CalendarEvent[], hidden: Hidden[]) => events.filter((e) => !hidden.some((h) => hides(h, e)));
 
@@ -71,15 +73,11 @@ export const eventsHidden = createEvent<Hidden[]>();
 export const eventsRestored = createEvent<{ hidden: Hidden; events: CalendarEvent[] }>();
 /** keys of the deletions that reached Google (or won't): from now on take the list as is */
 export const hidingEnded = createEvent<string[]>();
-/** Google has deleted these */
-export const deletionSaved = createEvent<Hidden>();
-/** Google has taken a new event or a change of one, made in any window */
-export const eventWritten = createEvent<WrittenEvent>();
-onEventWritten(eventWritten);
-eventWritten.watch(keepInSaved);
-/** Google was asked to change something in these calendars, and no event came back */
+/** what a write of the user did at Google, made in any window */
+export const eventsChanged = createEvent<EventsChanged>();
+onEventsChanged(eventsChanged);
+/** something may have changed in these calendars, and no event tells what */
 export const calendarsTouched = createEvent<TouchedCalendars>();
-onCalendarsTouched(calendarsTouched);
 
 /** what each calendar gave last, with the changes Google has taken since: shown while Google refuses the calendar for a while */
 const $answers = createStore<CalendarAnswers>({});
@@ -89,12 +87,23 @@ const $answeredEvents = $answers.map(eventsIn);
 /** Events of each calendar for the reminders, from its last successful load (model/reminders.ts) */
 export const $reminderEvents = createStore<EventsByCalendar>({});
 
-const affectedCalendars = sample({
-  clock: merge<TouchedCalendars | WrittenEvent>([eventWritten, calendarsTouched]),
-  source: { shown: $answeredEvents, reminded: $reminderEvents, calendars: $calendars },
-  fn: ({ shown, reminded, calendars }, change) =>
-    affectedBy(change, [shown, reminded].flatMap((known) => Object.values(known).flat()), calendars),
+const $known = combine({ shown: $answeredEvents, reminded: $reminderEvents, calendars: $calendars }, ({ shown, reminded, calendars }) =>
+  ({ events: [shown, reminded].flatMap((known) => Object.values(known).flat()), calendars }));
+
+const $versions = createStore(NO_VERSIONS).on(signOutFx.done, (versions, { params }) => withoutVersionsOf(versions, params));
+/** the message in the order of the answers at Google, with the calendars it may have altered by the events before it */
+const changeSettled = sample({
+  clock: eventsChanged,
+  source: { versions: $versions, known: $known },
+  fn: ({ versions, known }, change) => ({ ...settled(versions, change, savedEvent), affected: affectedByWrite(change, known.events, known.calendars) }),
 });
+$versions.on(changeSettled, (_, { versions }) => versions);
+changeSettled.watch(({ change }) => keepInSaved(change));
+
+const affectedCalendars = merge([
+  changeSettled.map(({ affected }) => affected),
+  sample({ clock: calendarsTouched, source: $known, fn: ({ events, calendars }, change) => affectedBy(change, events, calendars) }),
+]);
 
 /** Google brings a change to the copies of a meeting in other accounts seconds after its answer: an earlier read would
  *  bring them back as they were. They are read this long after the last change, ms */
@@ -116,10 +125,7 @@ export const affectedDuring = (read: Unit<unknown>) => collectedDuring(affected,
 
 /** a change Google has taken, for the events read before it; shown: events it is already in */
 export type SavedChange = (known: EventsByCalendar, shown?: EventsByCalendar) => EventsByCalendar;
-export const changeSaved = merge<SavedChange>([
-  deletionSaved.map((h) => (known: EventsByCalendar) => inEach(known, (events) => withoutHidden(events, [h]))),
-  eventWritten.map((written) => (known: EventsByCalendar, shown?: EventsByCalendar) => withWritten(known, written, shown)),
-]);
+export const changeSaved = changeSettled.map(({ change }): SavedChange => (known, shown) => withChange(known, change, shown));
 /** the changes taken while a read is on its way: its answer may be from before them; $known: the events they go into at once */
 export const changesDuring = (read: Unit<unknown>, $known: Store<EventsByCalendar>) =>
   collectedDuring(sample({ clock: changeSaved, source: $known, fn: (shown, change): SavedChange => (known) => change(known, shown) }), read);
@@ -246,20 +252,17 @@ const $eventsError = createStore<string | null>(null)
  *  the calendar has not answered for. They wait until the calendar is read again */
 const $unseenIn = createStore<string[]>([])
   .on(sample({
-    clock: eventWritten,
+    clock: changeSettled,
     source: { answers: $answers, range: $range },
-    filter: ({ answers, range }, written) => {
-      const answer = answers[written.calendarId];
-      return isSeries(written) || !answer || !covers(answer.range, range);
+    fn: ({ answers, range }, { change: { comes, goes } }) => {
+      // the days of a cut series are off the screen, though Google answers with the whole series
+      const cut = goes.filter((gone) => "series" in gone);
+      const isUnseen = ({ calendarId, raw }: Come) =>
+        raw.recurrence?.length ? !cut.some(({ series }) => series === raw.id) : !answers[calendarId] || !covers(answers[calendarId].range, range);
+      return { cut: cut.map(({ calendarId }) => calendarId), unseen: comes.filter(isUnseen).map(({ calendarId }) => calendarId) };
     },
-    fn: (_, { calendarId }) => calendarId,
-  }), (list, id) => [...list, id])
-  .on(eventsLoaded, (list, { waiting }) => list.filter((id) => waiting?.includes(id)))
-  // the occurrences deleted with "this and following" are off the screen, though Google answers with the whole series
-  .on(deletionSaved, (list, h) => {
-    const cut = [h, ...h.copies].filter((c) => "recurringEventId" in c).map((c) => c.calendarId);
-    return list.filter((id) => !cut.includes(id));
-  });
+  }), (list, { cut, unseen }) => [...list.filter((id) => !cut.includes(id)), ...unseen])
+  .on(eventsLoaded, (list, { waiting }) => list.filter((id) => waiting?.includes(id)));
 
 export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.done, languageChanged]);
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is

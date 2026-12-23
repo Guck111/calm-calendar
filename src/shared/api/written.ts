@@ -1,6 +1,7 @@
 // What Google answered to a change made in the app, put into the events read before it: a calendar Google refuses for
 // a while is not read again right after the change
 import { sameCalendar, toCalendarEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
+import { isOlder, staying, type EventsChanged } from "./changes";
 import { guestsAfter } from "./saved-events";
 import type { Calendar, CalendarEvent } from "./types";
 
@@ -9,8 +10,11 @@ export type EventsByCalendar = Record<string, CalendarEvent[]>;
 export const inEach = (known: EventsByCalendar, change: (events: CalendarEvent[], calendarId: string) => CalendarEvent[]): EventsByCalendar =>
   Object.fromEntries(Object.entries(known).map(([id, events]) => [id, change(events, id)]));
 
+export const placed = ({ id, recurringEventId: series, originalStart: planned, start, allDay, timeZone: zone }: CalendarEvent) =>
+  ({ id, series, planned, start, allDay, zone });
+
 /** a series, whose occurrences only Google can tell */
-export const isSeries = ({ raw }: WrittenEvent): boolean => Boolean(raw.recurrence?.length);
+const isSeries = ({ raw }: WrittenEvent): boolean => Boolean(raw.recurrence?.length);
 
 /** The calendars whose events a change may have altered: the ones it was made in, for every account that has them, and,
  *  as copies, the ones that have a copy of the meeting or get one from Google. now: the ones to read at once. The copies
@@ -37,6 +41,21 @@ export const affectedBy = (
   return { now: "raw" in change && !isSeries(change) ? changed : [...changed, ...copies], copies };
 };
 
+/** the calendars a whole write may have altered */
+export const affectedByWrite = (
+  { comes, touched }: EventsChanged, known: CalendarEvent[], calendars: Pick<Calendar, "id" | "googleId" | "primary">[],
+): { now: string[]; copies: string[] } => {
+  const parts = [...comes, ...touched].map((change) => affectedBy(change, known, calendars));
+  const all = (of: "now" | "copies") => [...new Set(parts.flatMap((part) => part[of]))];
+  return { now: all("now"), copies: all("copies") };
+};
+
+/** what a write did, put into the events read before it */
+export const withChange = (known: EventsByCalendar, change: EventsChanged, shown?: EventsByCalendar): EventsByCalendar => {
+  const left = inEach(known, (events, id) => staying(events, (calendarId) => sameCalendar(calendarId, id), change, placed));
+  return change.comes.reduce((events, come) => withWritten(events, come, shown), left);
+};
+
 /** The event goes into its calendar in every account that has it; there it keeps the reminders, which each account has
  *  its own. The copies of the meeting in other calendars go to its new time too: they are told to be one meeting by the time
  *  @param shown for an answer that was on its way during the change: the events it is already in. The answer may have the
@@ -47,6 +66,8 @@ export const withWritten = (known: EventsByCalendar, written: WrittenEvent, show
   // a series that lost its rule is a single event now: its days go
   const isDay = (e: CalendarEvent) => e.recurringEventId === raw.id;
   const old = known[from]?.find((e) => e.id === raw.id) ?? known[from]?.find(isDay);
+  // read after the change: it is there, with what came later
+  if (old && isOlder(raw, old)) return known;
   const eventIn = (id: string, reminders?: Pick<CalendarEvent, "reminders" | "emailReminders">) => {
     const read = toCalendarEvent(id, raw, old?.timeZone);
     return read && { ...read, attendees: guestsAfter({ ...raw, attendees: read.attendees }, old?.attendees), ...reminders };

@@ -6,7 +6,8 @@ import { firstFailure, pauseOf, googleRequest, isAppError, isTransient, toAppErr
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress, type Send } from "./create-once";
 import { cacheKey, markOnline, rememberResponse, savedAnswerShown } from "./cache";
 import { readJoined } from "./joined-reads";
-import { forgetSaved, keepWritten, recallNewest } from "./saved-events";
+import { fromOf, inOneMessage, type Write } from "./changes";
+import { recallNewest } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { eventTimes, knownZone, parseTime } from "./event-time";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -101,6 +102,8 @@ export type RawEvent = {
   originalStartTime?: RawTime;
   recurrence?: string[];
   attendeesOmitted?: boolean;
+  /** when Google changed it last; not for the reminders */
+  updated?: string;
   reminders?: { useDefault?: boolean; overrides?: RawReminder[] };
   iCalUID?: string;
   transparency?: string;
@@ -354,6 +357,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     organizerSelf: raw.organizer ? raw.organizer.self === true : true,
     ...(isColorId(raw.colorId) ? { colorId: raw.colorId } : {}),
     ...(raw.attachments?.length ? { attachments: raw.attachments.filter((a) => a.fileUrl).map(cleanAttachment) } : {}),
+    ...(raw.updated ? { updated: raw.updated } : {}),
   };
 };
 
@@ -361,34 +365,19 @@ const eventsPath = (googleId: string) => `/calendar/v3/calendars/${enc(googleId)
 
 /** An event as Google has it after a change; from: the calendar it was moved from */
 export type WrittenEvent = { calendarId: string; raw: RawEvent; from?: string };
-const writeListeners = new Set<(written: WrittenEvent) => void>();
-/** each event this window created or changed in Google */
-export const onEventWritten = (listener: (written: WrittenEvent) => void): (() => void) => {
-  writeListeners.add(listener);
-  return () => writeListeners.delete(listener);
-};
-
 /** the start of the keys of a calendar's saved answers */
 export const savedOf = (calendar: string): string => {
   const { account, googleId } = splitRef(calendar);
   return `${account}|${eventsPath(googleId)}`;
 };
 
-/** Puts a change into the saved answers. Only the main window, which reads them, does it, for every window */
-export const keepInSaved = ({ calendarId, raw, from = calendarId }: WrittenEvent): void =>
-  keepWritten(raw, savedOf(calendarId), savedOf(from));
-
-/** Calendars this window asked Google to change an event in, when no event came back: it was deleted, or the request
- *  failed and may still have gone through; id: the event, or the series, if it is known; guests: the ones it was sent with */
+/** Calendars where something may have changed, though no event came back: the request failed and may still have gone
+ *  through, or the event is gone; id: the event, or the series, if it is known; guests: the ones it was sent with */
 export type TouchedCalendars = { calendarIds: string[]; id?: string; guests?: string[] };
-const touchListeners = new Set<(touched: TouchedCalendars) => void>();
-export const onCalendarsTouched = (listener: (touched: TouchedCalendars) => void): (() => void) => {
-  touchListeners.add(listener);
-  return () => touchListeners.delete(listener);
-};
 
-/** Request to a calendar's events: account and Google id come from the app calendar id */
-const api = async <T = unknown>(
+/** Request to a calendar's events: account and Google id come from the app calendar id. A change goes with the send of
+ *  its write (inOneMessage), which tells of it */
+const api = <T = unknown>(
   calendar: string,
   method: HttpMethod,
   suffix: string,
@@ -396,28 +385,7 @@ const api = async <T = unknown>(
   body?: unknown,
 ): Promise<T> => {
   const { account, googleId } = splitRef(calendar);
-  const saved = savedOf(calendar);
-  const id = decodeURIComponent(suffix.split("/")[1] ?? "");
-  const request = googleRequest<T>(account, method, `${eventsPath(googleId)}${suffix}`, query, body);
-  if (method === "GET") return request;
-  const movedTo = query?.destination && calendarRef(account, query.destination);
-  const forgetDeleted = () => method === "DELETE" && forgetSaved(saved, (e) => e.id === id || e.recurringEventId === id);
-  const guests = (body as Partial<RawEvent> | undefined)?.attendees?.map(({ email }) => email) ?? [];
-  const tellTouched = () =>
-    touchListeners.forEach((l) => l({ calendarIds: movedTo ? [calendar, movedTo] : [calendar], ...(id ? { id } : {}), ...(guests.length ? { guests } : {}) }));
-  const answer = await request.catch((e: unknown) => {
-    if (alreadyGone(toAppError(e))) forgetDeleted();
-    tellTouched();
-    throw e;
-  });
-  forgetDeleted();
-  const raw = answer as RawEvent | null | undefined;
-  if (!raw?.id) tellTouched();
-  else {
-    const written = movedTo ? { calendarId: movedTo, raw, from: calendar } : { calendarId: calendar, raw };
-    writeListeners.forEach((l) => l(written));
-  }
-  return answer;
+  return googleRequest<T>(account, method, `${eventsPath(googleId)}${suffix}`, query, body);
 };
 
 /** path of a single event relative to the calendar's events */
@@ -702,7 +670,8 @@ export type FollowingPlan =
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
-type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
+/** original: its place in the new series; id: the day in the old one */
+type CarriedDay = { original: EventTime; patch?: Record<string, unknown>; id?: string };
 
 /** what a copied field is when Google leaves it out of an event: empty or its default */
 const LEFT_OUT: Record<string, unknown> = {
@@ -921,7 +890,7 @@ const carriedDays = (
         : {}),
       ...(ownTime ? { start: d.start, end: d.end } : {}),
     };
-    return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
+    return Object.keys(patch).length ? [{ original: onNew, patch, id: d.id }] : [];
   });
 };
 
@@ -1038,13 +1007,13 @@ const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-const withRetries = async (attempt: () => Promise<void>, pauses = PAUSES_BEFORE_RETRY): Promise<void> => {
+const withRetries = async <T>(attempt: () => Promise<T>, pauses = PAUSES_BEFORE_RETRY): Promise<T> => {
   try {
-    await attempt();
+    return await attempt();
   } catch (e) {
     if (!pauses.length || !isTransient(toAppError(e))) throw e;
     await pause(pauses[0]);
-    await withRetries(attempt, pauses.slice(1));
+    return withRetries(attempt, pauses.slice(1));
   }
 };
 
@@ -1073,11 +1042,13 @@ const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undefined> =
   return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
 };
 
-const carryDay = async (send: Send, calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
+/** @returns whether the new series has the changed day now */
+const carryDay = async (send: Send, calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<boolean> => {
   const day = await occurrenceAt(calendarId, seriesId, instant(original) as Date);
-  if (!day) return;
+  if (!day) return false;
   if (patch) await send(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
   else await send(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
+  return Boolean(patch);
 };
 
 /** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
@@ -1159,7 +1130,7 @@ const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent, patch:
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
-const saveFollowing = async (send: Send, draft: EventDraft): Promise<boolean> => {
+const saveFollowing = async ({ send, goes, split: tellSplit, leaveOut }: Write, draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   // Stryker disable next-line StringLiteral: the only caller comes here with the id of the series
   const read = await getEvent(calendarId, draft.recurringEventId ?? "");
@@ -1193,16 +1164,30 @@ const saveFollowing = async (send: Send, draft: EventDraft): Promise<boolean> =>
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
   const created = await createFromDraft(send, draft, calendarId, plan.create, query);
+  const into = created.now.id;
+  const repeats = (plan.create.recurrence as string[]).length > 0;
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no event
+  const carried: string[] = [];
   const splitDone = (): true => {
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
+    const old = { calendarId, series: master.id, from: fromOf(draft.originalStart, split as Date, zone) };
+    if (repeats) tellSplit({ ...old, into });
+    else goes(old);
+    carried.forEach((id) => goes({ calendarId, id }));
     return true;
   };
   try {
-    for (const day of plan.days) await withRetries(() => carryDay(send, calendarId, created.now.id, day));
+    // an event that does not repeat has no days
+    for (const day of repeats ? plan.days : []) {
+      if (await withRetries(() => carryDay(send, calendarId, into, day))) carried.push(day.id as string);
+    }
   } catch (e) {
     throw await removeCreated(send, created.now).then(
       () => withProgress(e, { creation: undefined, splitSeries: undefined }),
-      () => withProgress(e, { creation: created.creation }, t.errors.seriesNotTakenBack),
+      () => {
+        leaveOut(calendarId, into);
+        return withProgress(e, { creation: created.creation }, t.errors.seriesNotTakenBack);
+      },
     );
   }
   try {
@@ -1217,6 +1202,7 @@ const saveFollowing = async (send: Send, draft: EventDraft): Promise<boolean> =>
       () => false,
     ));
     if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
+    leaveOut(calendarId, into);
     // an occurrence shown twice is seen, a lost one is not: the new series stays
     throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
   }
@@ -1277,11 +1263,11 @@ const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
 /** Quick change of an existing event without the form (drag, Ctrl+K): only the changed fields go to Google.
  *  Two quick changes in a row each carry a copy of the event from before the other one; a full body would put
  *  the other change back (a new color, then a drag that sends the old color) */
-export const patchEvent = async (draft: EventDraft & { id: string }, changed: (keyof EventDraft)[]): Promise<void> => {
+export const patchEvent = (draft: EventDraft & { id: string }, changed: (keyof EventDraft)[]): Promise<void> => {
   const full: Record<string, unknown> = draftToBody(draft);
   const keys = new Set(changed.flatMap((k) => BODY_FIELDS[k] ?? []));
   const body = Object.fromEntries(Object.entries(full).filter(([k]) => keys.has(k)));
-  await api(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body);
+  return inOneMessage(api, ({ send }) => send(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body));
 };
 
 const lastWriteByEvent = new Map<string, Promise<unknown>>();
@@ -1336,18 +1322,19 @@ const markCopies = async (send: Send, draft: EventDraft, scope: Scope): Promise<
 };
 
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
-  await saveShown(api, draft, scope);
+  await inOneMessage(api, (write) => saveShown(write, draft, scope));
 };
 
 /** The form's save: the event, then its changed mark goes to the other copies of the meeting. A copy that could not be
  *  marked does not undo the save: it is returned, not thrown. A new series started by "This and following" is
  *  no longer the meeting of the other copies, so they are left alone */
 // Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
-export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<SaveOutcome | undefined> => {
-  if (await saveShown(api, draft, scope)) return { newSeries: true };
-  const notMarked = await markCopies(api, draft, scope);
-  return notMarked && { notMarked };
-};
+export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promise<SaveOutcome | undefined> =>
+  inOneMessage(api, async (write) => {
+    if (await saveShown(write, draft, scope)) return { newSeries: true };
+    const notMarked = await markCopies(write.send, draft, scope);
+    return notMarked && { notMarked };
+  });
 
 /** The event the earlier try may have made cannot be taken back once its account is signed out. With an expired sign-in
  *  it waits for the new one: otherwise there would be two */
@@ -1395,10 +1382,11 @@ const currentCalendar = async (draft: EventDraft): Promise<string> => {
   }
 };
 
-const saveShown = async (send: Send, draft: EventDraft, scope: Scope): Promise<boolean> => {
+const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> => {
+  const { send } = write;
   const seriesId = draft.recurringEventId;
   if (seriesId && scope === "following") {
-    return !sendsNothing(draft, scope) && afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, seriesId, () => saveFollowing(send, draft));
+    return !sendsNothing(draft, scope) && afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, seriesId, () => saveFollowing(write, draft));
   }
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
@@ -1491,10 +1479,10 @@ export const declinedInAccount = (e: CalendarEvent): boolean =>
 export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): Promise<void> => {
   const me = e.attendees?.find((a) => a.self);
   if (!me) throw { kind: "other", message: "not invited" };
-  await api(e.calendarId, "PATCH", one(e.id), { sendUpdates: "all" }, {
+  await inOneMessage(api, ({ send }) => send(e.calendarId, "PATCH", one(e.id), { sendUpdates: "all" }, {
     attendeesOmitted: true,
     attendees: [{ email: me.email, responseStatus: status }],
-  });
+  }));
 };
 
 const sameGoogleEvent = (copy: MeetingCopy, e: CalendarEvent): boolean =>
@@ -1511,7 +1499,7 @@ const deleteEvent = (send: Send, calendarId: string, eventId: string, query?: Re
   send(calendarId, "DELETE", one(eventId), query).then(() => undefined);
 
 const deletedBefore = (e: AppError): boolean => e.status === 410;
-const alreadyGone = (e: AppError): boolean => deletedBefore(e) || e.status === 404;
+export const alreadyGone = (e: AppError): boolean => deletedBefore(e) || e.status === 404;
 
 /** copies of a meeting deleted together with it: those in the other accounts' own calendars */
 export const deletedCopies = (draft: EventDraft): MeetingCopy[] => draft.alsoIn?.filter((c) => c.own) ?? [];
@@ -1535,7 +1523,10 @@ type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?
  *  failures the one worth trying again comes back, so the deletion stays in the log */
 export type DeleteResult = { seriesChanged?: true };
 
-export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> => {
+export const deleteOccurrence = (draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> =>
+  inOneMessage(api, (write) => deleteEverywhere(write, draft, scope));
+
+const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> => {
   const copies = deletedCopies(draft);
   const targets: DeletedCopy[] = [
     { draft, query: notify(draft) },
@@ -1545,7 +1536,7 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
       account: splitRef(c.calendarId).account,
     })),
   ];
-  const attempts = targets.map((c) => deleteCopy(api, c.draft, scope, c.query));
+  const attempts = targets.map((c) => deleteCopy(write, c.draft, scope, c.query));
   const settled = await Promise.allSettled(attempts);
   const failed = targets.flatMap(({ account }, i) => {
     const result = settled[i];
@@ -1564,11 +1555,11 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
  *  again. deleteOccurrence throws the event's own error before a copy's unless the copy's will be tried again */
 export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
-const deleteCopy = async (send: Send, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> => {
+const deleteCopy = async (write: Write, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> => {
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
-  if (!seriesId) return deleteEvent(send, calendarId, draft.id as string, query);
-  return afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(send, calendarId, seriesId, draft, scope, query));
+  if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, query);
+  return afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write, calendarId, seriesId, draft, scope, query));
 };
 
 const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppError => ({
@@ -1592,7 +1583,7 @@ const changedSinceChosen = (draft: EventDraft, master: FullEvent): DeleteResult 
   draft.originalRecurrence && !sameLines(draft.originalRecurrence, master.recurrence ?? []) ? { seriesChanged: true } : undefined;
 
 const deleteInSeries = async (
-  send: Send, calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
+  { send, goes }: Write, calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
 ): Promise<DeleteResult | undefined> => {
   const master = await seriesIfSeen(calendarId, seriesId);
   if (!master) return deleteEvent(send, calendarId, draft.id as string, query);
@@ -1620,7 +1611,7 @@ const deleteInSeries = async (
   const recurrence = trimBefore(master, split, zone, last);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await send(calendarId, "PATCH", one(master.id), query, { recurrence });
-  forgetSaved(savedOf(calendarId), (e) => e.recurringEventId === master.id && split <= (instant(e.originalStartTime, zone) as Date));
+  goes({ calendarId, series: master.id, from: fromOf(draft.originalStart, split, zone) });
   cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
   return changedSinceChosen(draft, master);
 };
