@@ -17,7 +17,7 @@
     "build:app-e2e": "tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json",
     "build:promo": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-promo.ps1",
     "test:app": "node --test --test-concurrency=1 \"e2e/app/*.app.mjs\"",
-    "test:live": "vitest run -c e2e/live/vitest.config.ts",
+    "test:live": "node scripts/live-google.mjs",
     "test:mutation": "stryker run",
     "test:mutation:changed": "node scripts/mutate-changed.mjs",
     "knip": "knip"

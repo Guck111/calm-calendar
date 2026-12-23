@@ -172,10 +172,11 @@ The app's own code against real Google with a test account: what Google really s
 
 ```powershell
 $env:CALM_LIVE_ACCOUNT = "<test account A>"; $env:CALM_LIVE_GUESTS = "<test account 2>"
+$env:CALM_LIVE_ACCOUNT_2 = "<test account 2>"; $env:CALM_LIVE_GUESTS_2 = "<test account A>"   # may be left out, as test account 3 with _3
 npm run test:live   # through a signed-in near-production build on debug port 9360 (CALM_LIVE_CDP_PORT)
 ```
 
-Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test account's token from the `live-google` environment. To run as test account 2 instead, swap the two addresses. Setup, the safety fence and the release checklist: `docs/regression.md`.
+Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test accounts' tokens from the `live-google` environment. A check that Google limits on one account ("Calendar usage limits exceeded") runs again as the next one; one limited on all of them is "not checked": exit code 2, on GitHub the job "every check ran" is red. A real failure is exit code 1 and is never repeated as another account. Setup, the safety fence and the release checklist: `docs/regression.md`.
 
 #### Mutation tests
 
