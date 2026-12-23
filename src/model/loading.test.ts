@@ -728,17 +728,33 @@ describe("turning the pages", () => {
     scopeBind(minuteTicked, { scope })(new Date());
     await wait(1_000);
     expect(scope.getState($events).map((e) => [e.start, e.end])).toEqual([[new Date(2016, 10, 9), new Date(2016, 10, 10)]]);
+    expect(scope.getState($range).start.getHours()).toBe(0);
+  });
+
+  it("the period on screen has its end at midnight after a change to a zone with another clock only from its middle on", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const { scope, wait } = await opened(team.slice(0, 1), "month");
+    // the clock of Berlin goes forward on 29 March, the one of Lagos does not
+    scopeBind(dateSelected, { scope })(new Date(2026, 2, 10));
+    await wait(1_000);
+    vi.stubEnv("TZ", "Africa/Lagos");
+    scopeBind(minuteTicked, { scope })(new Date());
+    await wait(1_000);
+    const { start, end } = scope.getState($range);
+    expect([start.getHours(), end.getHours()]).toEqual([0, 0]);
   });
 
   it("a change of the zone to one with the same clock asks Google for nothing, to another one it does", async () => {
     const zone = localTimeZone();
     onTestFinished(() => void vi.stubEnv("TZ", zone));
     vi.stubEnv("TZ", "Europe/Berlin");
-    const { scope, reload, wait, asked } = await opened(team.slice(0, 1));
-    reload();
-    await wait(1_000);
+    const { scope, wait, asked } = await opened(team.slice(0, 1));
     const before = asked();
     for (const [after, isRead] of [["Europe/Paris", false], ["Europe/Berlin", false], ["America/New_York", true]] as const) {
+      // long enough for a step to read the week again
+      await wait(180_000);
       vi.stubEnv("TZ", after);
       scopeBind(minuteTicked, { scope })(new Date());
       await wait(1_000);
