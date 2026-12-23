@@ -476,7 +476,10 @@ it("an answer that comes after a sign-out and a new sign-in is not measured by w
   expect(app.widget()).toEqual(["Lunch 10/12"]);
 });
 
-it("a change that cannot be put in for an answer the app does not understand is saved, without an error, and read", async () => {
+it.each([
+  ["is saved, without an error, and read", false, ["Late lunch 10/12"]],
+  ["leaves the event as it was while Google cannot be read", true, ["Lunch 10/12"]],
+])("a change that cannot be put in, as the app does not understand the answer, %s", async (_, paused, expected) => {
   events[ME] = [single("Lunch", 10)];
   const app = await started();
   const real = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
@@ -484,9 +487,10 @@ it("a change that cannot be put in for an answer the app does not understand is 
     const answer = await real(...args);
     return args[1] === "PATCH" ? { ...(answer as Json), attendees: 5, attendeesOmitted: true, extendedProperties: 5, start: 5 } : answer;
   });
+  reads = () => (paused && requests.length ? PAUSED : undefined);
   expect(await app.save(app.find("Lunch", 10), { title: "Late lunch", location: "Room 1" })).toBeUndefined();
-  expect(app.screen()).toEqual(["Late lunch 10/12"]);
-  expect(app.widget()).toEqual(["Late lunch 10/12"]);
+  expect(app.screen()).toEqual(expected);
+  expect(app.widget()).toEqual(expected);
   expect(mocks.logError.mock.calls).toEqual([["a write is not put in", expect.any(TypeError)]]);
 });
 
