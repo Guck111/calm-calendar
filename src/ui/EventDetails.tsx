@@ -29,7 +29,7 @@ import { eventPageInAccount, fileInAccount } from "@/shared/lib/meeting";
 import { plainText } from "@/shared/lib/plain-text";
 import { describeRule, parseRecurrence } from "@/shared/lib/rrule";
 import { titleOf } from "@/shared/lib/title";
-import { wallClock, zoneLabel } from "@/shared/lib/tz";
+import { wallClock, zoneLabel, zoneMoment } from "@/shared/lib/tz";
 import { Button, cx } from "./Button";
 import { CardKey } from "./CardKey";
 import s from "./EventEditor.module.css";
@@ -93,15 +93,23 @@ const ConflictNote = ({ event }: { event: CalendarEvent }) => {
   );
 };
 
-/** "9:00–10:00 (GMT−05:00) Eastern Time — New York" for an event in another time zone */
+/** "9:00–10:00 (GMT−05:00) Eastern Time — New York" for an event in another time zone. One that ends in another zone than
+ *  it starts, as a flight does, has a line for each end */
 const ZoneNote = ({ event }: { event: CalendarEvent }) => {
   const zone = event.timeZone;
-  if (event.allDay || !zone || zone === localTimeZone()) return null;
-  const range = `${formatTime(wallClock(event.start, zone))}–${formatTime(wallClock(event.end, event.endTimeZone ?? zone))}`;
+  if (event.allDay || !zone) return null;
+  if (event.endTimeZone)
+    return (
+      <div className={s.note}>
+        <div>{zoneMoment(event.start, zone)}</div>
+        <div>{zoneMoment(event.end, event.endTimeZone)}</div>
+      </div>
+    );
+  if (zone === localTimeZone()) return null;
+  const range = `${formatTime(wallClock(event.start, zone))}–${formatTime(wallClock(event.end, zone))}`;
   return (
     <p className={s.note}>
       {range} {zoneLabel(zone, event.start)}
-      {event.endTimeZone && ` → ${zoneLabel(event.endTimeZone, event.end)}`}
     </p>
   );
 };

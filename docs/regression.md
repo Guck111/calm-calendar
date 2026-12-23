@@ -231,6 +231,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ### Time zones
 - Form time zone field, "Your time". Auto: `e2e/ui/features.e2e.ts` "an event in New York time: the form shows your time", `src/ui/EventEditor.test.tsx` "the time in mine ends when the event ends, also with an end zone of its own and over a clock change".
+- An event that ends in another zone names both on the card and the end's in the form. Auto: `src/ui/EventEditor.test.tsx` "an event that ends in another zone has a line for each end on the card, also when it starts in mine", `src/ui/EventEditor.test.tsx` "the form says when the event ends in its own zone, follows the fields and stops when one zone is left".
 - Zone kept on edit and drag. Auto: `src/model/timezones.test.ts` "dragging keeps the event", `src/model/timezones.test.ts` "saving without edits changes neither the instant nor the time zone".
 - A different end zone is kept until the zone changes. Auto: `src/model/timezones.test.ts` "the end time zone is kept as long as".
 - Second time zone column in Week and Day. Auto: `e2e/ui/features.e2e.ts` "second time zone: an extra hour column in Week and Day".

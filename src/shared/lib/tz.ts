@@ -1,7 +1,7 @@
 // Time zones on Intl, no libraries: conversion between an instant and a wall clock in a time zone,
 // offset from UTC and labels for lists.
 import { locale } from "@/shared/i18n";
-import { localTimeZone, WallClockDate } from "./date";
+import { formatShortDate, formatTime, localTimeZone, WallClockDate } from "./date";
 
 const DAY = 86_400_000;
 
@@ -141,6 +141,14 @@ export const formatOffset = (minutes: number): string => {
 
 /** city from a time zone id: "America/Argentina/Buenos_Aires" → "Buenos Aires" */
 export const zoneCity = (zone: string): string => zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
+
+/** The instant by the clock of a zone, after its city: "London: Thu, Nov 12, 18:05". A zone of an offset alone has no city,
+ *  and the sign in its name is the other way round: Etc/GMT+3 is three hours behind */
+export const zoneMoment = (instant: Date, zone: string): string => {
+  const wall = wallClock(instant, zone);
+  const place = zone.startsWith("Etc/GMT") ? formatOffset(zoneOffset(zone, instant)) : zoneCity(zone);
+  return `${place}: ${formatShortDate(wall)}, ${formatTime(wall)}`;
+};
 
 /** Label for the list: «(GMT+03:00) Москва, стандартное время — Moscow». The time zone name is in the UI language */
 export const zoneLabel = (zone: string, at = new Date()): string => {

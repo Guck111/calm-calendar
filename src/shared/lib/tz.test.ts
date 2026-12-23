@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toDateKey, toTimeKey } from "./date";
+import { formatShortDate, formatTime, toDateKey, toTimeKey } from "./date";
 import {
   formatOffset,
   fromWallClock,
@@ -8,6 +8,7 @@ import {
   sortedTimeZones,
   wallClock,
   zoneCity,
+  zoneMoment,
   zoneHours,
   zoneOffset,
   sameClock,
@@ -88,6 +89,17 @@ describe("time zones", () => {
     expect(formatOffset(-330)).toBe("GMT−05:30");
     expect(formatOffset(0)).toBe("GMT");
     expect(zoneCity("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
+  });
+
+  it("an instant in a zone is named by its city; a zone of an offset alone by the real offset", () => {
+    const at = new Date("2026-11-12T18:05:00Z");
+    const place = (zone: string) => zoneMoment(at, zone).split(": ")[0];
+    expect(["Europe/London", "America/Argentina/Buenos_Aires", "UTC", "Etc/UTC", "Etc/GMT+3", "Etc/GMT-9", "Etc/GMT"].map(place)).toEqual([
+      "London", "Buenos Aires", "UTC", "UTC", "GMT−03:00", "GMT+09:00", "GMT",
+    ]);
+    const wall = wallClock(at, "Asia/Tokyo");
+    expect(zoneMoment(at, "Asia/Tokyo")).toBe(`Tokyo: ${formatShortDate(wall)}, ${formatTime(wall)}`);
+    expect(toDateKey(wall)).toBe("2026-11-13");
   });
 
   it("time zone list sorted by offset and time zone validation", () => {

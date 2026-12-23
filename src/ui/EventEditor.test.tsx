@@ -1389,15 +1389,65 @@ describe("details of the card and the form", () => {
     expect(screen.getByText(`Overlaps with: Call ${time} (${WORK}), Lunch ${time} (${WORK})`)).toBeTruthy();
   });
 
-  it("an event in another zone shows its clock; a different end zone is named too", async () => {
-    await opened({ timeZone: OTHER_ZONE, endTimeZone: "Europe/London" });
-    const note = screen.getByText(/→/).textContent ?? "";
-    expect(note).toMatch(/^\d{1,2}:\d{2}\s[AP]M–\d{1,2}:\d{2}\s[AP]M /);
-    expect(note).toContain("London");
-    expect(note).toContain(`–${formatTime(wallClock(event().end, "Europe/London"))} `);
-    cleanup();
+  it("an event in another zone shows its clock", async () => {
     await opened({ timeZone: OTHER_ZONE });
-    expect(screen.queryByText(/→/)).toBeNull();
+    const [from, to] = [event().start, event().end].map((x) => formatTime(wallClock(x, OTHER_ZONE)));
+    expect(screen.getByText((text) => text.startsWith(`${from}–${to} (GMT`)).textContent).toContain(OTHER_ZONE.split("/")[1].replace("_", " "));
+  });
+
+  /** "Tokyo: Fri, Nov 13, 1:00 AM" */
+  const line = (city: string, instant: Date, zone: string) => {
+    const wall = wallClock(instant, zone);
+    return `${city}: ${formatShortDate(wall)}, ${formatTime(wall)}`;
+  };
+  const flight = { start: new Date("2026-11-12T16:00:00Z"), end: new Date("2026-11-12T18:05:00Z"), timeZone: "Asia/Tokyo", endTimeZone: "Europe/London" };
+
+  it("an event that ends in another zone has a line for each end on the card, also when it starts in mine", async () => {
+    await opened(flight);
+    expect([line("Tokyo", flight.start, "Asia/Tokyo"), line("London", flight.end, "Europe/London")].map((x) => Boolean(screen.getByText(x)))).toEqual([true, true]);
+    expect(line("Tokyo", flight.start, "Asia/Tokyo")).toBe("Tokyo: Fri, Nov 13, 1:00 AM");
+    expect(line("London", flight.end, "Europe/London")).toBe("London: Thu, Nov 12, 6:05 PM");
+    expect(screen.queryByText(/GMT/)).toBeNull();
+    cleanup();
+    const home = localTimeZone();
+    await opened({ ...flight, timeZone: home, endTimeZone: OTHER_ZONE });
+    expect(screen.getByText(line(OTHER_ZONE.split("/")[1].replace("_", " "), flight.end, OTHER_ZONE))).toBeTruthy();
+    expect(screen.getByText((text) => text.endsWith(line("", flight.start, home)))).toBeTruthy();
+    cleanup();
+    await opened({ timeZone: home });
+    expect(document.querySelector("[class*=note]")).toBeNull();
+  });
+
+  it("the form says when the event ends in its own zone, follows the fields and stops when one zone is left", async () => {
+    const { scope } = await opened(flight);
+    fireEvent.click(button("Edit"));
+    const note = () => screen.queryByText(/^London: /);
+    const ends = () => [screen.getByLabelText("End date"), screen.getByLabelText("End time")];
+    expect(note()?.textContent).toBe("London: Thu, Nov 12, 6:05 PM");
+    expect(ends().map((x) => x.getAttribute("aria-describedby"))).toEqual([note()?.id, note()?.id]);
+    expect(note()?.id).toBeTruthy();
+    await act(() => allSettled(draftChanged, { scope, params: { endTime: "04:35" } }));
+    expect(note()?.textContent).toBe("London: Thu, Nov 12, 7:35 PM");
+    await act(() => allSettled(draftChanged, { scope, params: { endDate: "" } }));
+    expect(note()).toBeNull();
+    await act(() => allSettled(draftChanged, { scope, params: { endDate: "2026-11-13" } }));
+    expect(note()).not.toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "All day" }));
+    expect(note()).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "All day" }));
+    // the choice of a zone holds for both ends, and so does the save
+    const zone = screen.getByText("Time zone").parentElement?.querySelector("select") as HTMLSelectElement;
+    fireEvent.change(zone, { target: { value: "America/New_York" } });
+    expect(note()).toBeNull();
+    expect(screen.queryByText(/^London|^New York: /)).toBeNull();
+    expect(ends().map((x) => x.hasAttribute("aria-describedby"))).toEqual([false, false]);
+  });
+
+  it("over a clock change each end has the clock of its zone at that moment", async () => {
+    // New York goes back at 06:00 UTC on November 1, London went back a week before
+    await opened({ start: new Date("2026-11-01T05:30:00Z"), end: new Date("2026-11-01T07:30:00Z"), timeZone: "Europe/London", endTimeZone: "America/New_York" });
+    expect(screen.getByText("New York: Sun, Nov 1, 2:30 AM")).toBeTruthy();
+    expect(screen.getByText("London: Sun, Nov 1, 5:30 AM")).toBeTruthy();
   });
 
   it("a declined guest is struck out on the card", async () => {

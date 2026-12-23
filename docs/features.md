@@ -127,6 +127,7 @@ Last updated: 2026-12-23 (0.20.8: a common pause in all windows after Google ref
 ## Time zones
 
 - The event form has a time zone field; the times in the form, the end too when it has a zone of its own, are the clock time in that zone, with "Your time: …" below when it is not the system zone.
+- An event that ends in another time zone than it starts, as a flight does, shows each end by its own clock: two lines on the card ("Tokyo: Fri, 13 Nov, 01:00", "London: Thu, 12 Nov, 18:05"), and in the form a line under the end, which goes when another zone is chosen for the event. Cities are named as in the list of zones.
 - An event keeps its Google time zone when it is edited, dragged or edited as "this and following". A different end zone (a flight) is kept until the zone is changed in the form.
 - Second time zone (Settings): an extra hour column in Week and Day with the zone's short name on top; half-hour zones show ":30".
 - Zone names and offsets come from the system (`Intl`), no time zone library (`src/shared/lib/tz.ts`).
