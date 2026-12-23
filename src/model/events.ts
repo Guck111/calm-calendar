@@ -104,12 +104,14 @@ const changeSettled = sample({
     } catch (e) {
       // Google has the change: what cannot be put in is read
       logError("a write is not put in", e);
-      return { change: { goes: [], comes: [], touched: [] }, versions, affected: { now: known.calendars.map(({ id }) => id), copies: [] } };
+      // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no calendar
+      return { versions, affected: { now: known.calendars.map(({ id }) => id), copies: [] } };
     }
   },
 });
 $versions.on(changeSettled, (_, { versions }) => versions);
-changeSettled.watch(({ change }) => keepInSaved(change));
+const changeToPutIn = changeSettled.filterMap(({ change }) => change);
+changeToPutIn.watch(keepInSaved);
 
 const affectedCalendars = merge([
   changeSettled.map(({ affected }) => affected),
@@ -136,7 +138,7 @@ export const affectedDuring = (read: Unit<unknown>) => collectedDuring(affected,
 
 /** a change Google has taken, for the events read before it; shown: events it is already in */
 export type SavedChange = (known: EventsByCalendar, shown?: EventsByCalendar) => EventsByCalendar;
-export const changeSaved = changeSettled.map(({ change }): SavedChange => (known, shown) => withChange(known, change, shown));
+export const changeSaved = changeToPutIn.map((change): SavedChange => (known, shown) => withChange(known, change, shown));
 /** the changes taken while a read is on its way: its answer may be from before them; $known: the events they go into at once */
 export const changesDuring = (read: Unit<unknown>, $known: Store<EventsByCalendar>) =>
   collectedDuring(sample({ clock: changeSaved, source: $known, fn: (shown, change): SavedChange => (known) => change(known, shown) }), read);
@@ -263,9 +265,9 @@ const $eventsError = createStore<string | null>(null)
  *  the calendar has not answered for. They wait until the calendar is read again */
 const $unseenIn = createStore<string[]>([])
   .on(sample({
-    clock: changeSettled,
+    clock: changeToPutIn,
     source: { answers: $answers, range: $range },
-    fn: ({ answers, range }, { change: { comes, goes } }) => {
+    fn: ({ answers, range }, { comes, goes }) => {
       // the days of a cut series are off the screen, though Google answers with the whole series
       const cut = goes.filter((gone) => "series" in gone);
       const isUnseen = ({ calendarId, raw }: Come) =>
