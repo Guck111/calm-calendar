@@ -97,9 +97,15 @@ const changeSettled = sample({
   clock: eventsChanged,
   source: { versions: $versions, accounts: $signedInHere, known: $known },
   fn: ({ versions, accounts, known }, message) => {
-    const { change, versions: now } = settled(versions, message, savedEvent);
-    // an answer may come after the sign-out of its account
-    return { change, versions: versionsOf(now, accounts), affected: affectedByWrite(message, known.events, known.calendars) };
+    try {
+      const { change, versions: now } = settled(versions, message, savedEvent);
+      // an answer may come after the sign-out of its account
+      return { change, versions: versionsOf(now, accounts), affected: affectedByWrite(message, known.events, known.calendars) };
+    } catch (e) {
+      // Google has the change: what cannot be put in is read
+      logError("a write is not put in", e);
+      return { change: { goes: [], comes: [], touched: [] }, versions, affected: { now: known.calendars.map(({ id }) => id), copies: [] } };
+    }
   },
 });
 $versions.on(changeSettled, (_, { versions }) => versions);

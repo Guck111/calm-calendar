@@ -1164,6 +1164,7 @@ const saveFollowing = async ({ send, goes, split: tellSplit, leaveOut }: Write, 
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
+  const old = { calendarId, series: master.id, from: fromOf(draft.originalStart, split as Date, zone) };
   const created = await createFromDraft(send, draft, calendarId, plan.create, query);
   const into = created.now.id;
   const repeats = (plan.create.recurrence as string[]).length > 0;
@@ -1171,7 +1172,6 @@ const saveFollowing = async ({ send, goes, split: tellSplit, leaveOut }: Write, 
   const carried: string[] = [];
   const splitDone = (): true => {
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
-    const old = { calendarId, series: master.id, from: fromOf(draft.originalStart, split as Date, zone) };
     if (repeats) tellSplit({ ...old, into });
     else goes(old);
     carried.forEach((id) => goes({ calendarId, id }));
@@ -1560,11 +1560,12 @@ const deleteCopy = async (write: Write, draft: EventDraft, scope: Scope, query?:
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
   if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, query);
-  const result = await afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write.send, calendarId, seriesId, draft, scope, query));
-  // also when Google had nothing left to delete, or has the day by another id now
-  write.goes(scope === "following"
+  // told also when Google had nothing left to delete, or has the day by another id now
+  const deleted = scope === "following"
     ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
-    : { calendarId, id: draft.id as string });
+    : { calendarId, id: draft.id as string };
+  const result = await afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write.send, calendarId, seriesId, draft, scope, query));
+  write.goes(deleted);
   return result;
 };
 

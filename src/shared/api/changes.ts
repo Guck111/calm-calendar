@@ -7,6 +7,7 @@ import { parseTime } from "./event-time";
 import { guestsAfter } from "./saved-events";
 import type { EventTime } from "./types";
 import { toDateKey } from "../lib/date";
+import { logError } from "../lib/log";
 
 /** Where a series is cut. An all-day one at a day, the same in every time zone of the computer, any other at an instant, ms */
 export type From = { day: string } | { at: number };
@@ -69,10 +70,22 @@ export const onEventsChanged = (listener: (change: EventsChanged) => void): (() 
   return () => listeners.delete(listener);
 };
 
-/** the fields of a request; the hidden ones each by its own name, as Google keeps the others */
-const sentIn = (body: Record<string, unknown> = {}): string[] =>
-  Object.entries(body).flatMap(([field, value]) =>
-    field === HIDDEN ? Object.entries(value as object).flatMap(([scope, values]) => Object.keys(values as object).map((key) => `${HIDDEN}.${scope}.${key}`)) : [field]);
+/** The fields of a request. The hidden ones each by its own name, as Google keeps the others; null clears all that are
+ *  under it. https://developers.google.com/workspace/calendar/api/guides/performance (Semantics of a patch request) */
+const sentIn = (body: object = {}): string[] =>
+  Object.entries(body).flatMap(([field, value]) => (field === HIDDEN ? namesIn(field, value) : [field]));
+const namesIn = (name: string, value: unknown): string[] =>
+  value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, inside]) => namesIn(`${name}.${key}`, inside)) : [name];
+
+/** Google has taken the write: an error in what is noted of it is no failure of the write */
+const note = (what: () => void, otherwise = () => {}): void => {
+  try {
+    what();
+  } catch (e) {
+    logError("a write is not noted", e);
+    otherwise();
+  }
+};
 
 /** One write of the user, of one request or many */
 export type Write = {
@@ -100,19 +113,22 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
     const guests = (body as Partial<RawEvent> | undefined)?.attendees?.map(({ email }) => email) ?? [];
     const touch = () => change.touched.push({ calendarIds: movedTo ? [calendarId, movedTo] : [calendarId], ...(id ? { id } : {}), ...(guests.length ? { guests } : {}) });
     const itself = id !== "" && !movedTo;
+    let answer: A;
     try {
-      const answer = await request<A>(calendarId, method, suffix, query, body);
+      answer = await request<A>(calendarId, method, suffix, query, body);
+    } catch (e) {
+      // of a move or a new event Google may say so of the calendar
+      note(() => itself && alreadyGone(toAppError(e)) && goes({ calendarId, id, ...(method === "PATCH" ? { alone: true } : {}) }));
+      touch();
+      throw e;
+    }
+    note(() => {
       const raw = answer as RawEvent | null | undefined;
       if (method === "DELETE") goes({ calendarId, id });
       if (raw?.id) change.comes.push({ calendarId: movedTo || calendarId, raw, ...(movedTo ? { from: calendarId } : {}), sent: sentIn(body), began, at: Date.now() });
       else touch();
-      return answer;
-    } catch (e) {
-      // of a move or a new event Google may say so of the calendar
-      if (itself && alreadyGone(toAppError(e))) goes({ calendarId, id, ...(method === "PATCH" ? { alone: true } : {}) });
-      touch();
-      throw e;
-    }
+    }, touch);
+    return answer;
   };
   try {
     return await run({
@@ -125,7 +141,7 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
       },
     });
   } finally {
-    if (change.goes.length || change.comes.length || change.touched.length) listeners.forEach((l) => l(change));
+    if (change.goes.length || change.comes.length || change.touched.length) listeners.forEach((l) => note(() => l(change)));
   }
 };
 
@@ -145,13 +161,15 @@ const versionOrder = (a: Dated, b?: Dated): number => Date.parse(String(a.update
 
 export const isOlder = (a: Dated, b: Dated): boolean => versionOrder(a, b) < 0;
 
-const withField = (known: RawEvent, came: RawEvent, field: string): RawEvent => {
-  const [name, scope, key] = field.split(".") as [keyof RawEvent, "private" | "shared", string];
-  // Google answers a request for a call with the link apart
-  if (name !== HIDDEN) return { ...known, [name]: came[name], ...(name === "conferenceData" ? { hangoutLink: came.hangoutLink } : {}) };
-  const values = { ...came.extendedProperties?.[scope] };
-  return { ...known, extendedProperties: { ...known.extendedProperties, [scope]: { ...known.extendedProperties?.[scope], [key]: values[key] } } };
-};
+/** isTaken: whether the request set the hidden field last */
+const hiddenAfter = (known: RawEvent, came: RawEvent, isTaken: (name: string) => boolean): RawEvent["extendedProperties"] =>
+  Object.fromEntries((["private", "shared"] as const).map((scope) => {
+    const [was, is] = [known, came].map((e): Record<string, string> => ({ ...e.extendedProperties?.[scope] }));
+    return [scope, Object.fromEntries(Object.keys({ ...was, ...is }).map((key) => [key, (isTaken(`${HIDDEN}.${scope}.${key}`) ? is : was)[key]]))];
+  }));
+
+/** a name with those it is under */
+const withParents = (name: string): string[] => name.split(".").map((_, i, parts) => parts.slice(0, i + 1).join("."));
 
 const REMINDERS = "reminders";
 
@@ -180,14 +198,23 @@ export const settled = (versions: Versions, change: EventsChanged, saved: Lookup
     const known = inSaved && !(last && isOlder(inSaved, last.raw)) ? inSaved : last?.raw;
     const order = versionOrder(raw, known);
     const isNew = !(order <= 0);
-    const sentAt = { ...last?.sent };
-    const taken = sent.filter((field) => (sentAt[field] ?? 0) <= began);
-    for (const field of taken) sentAt[field] = began;
+    const before = last?.sent ?? {};
+    const isTaken = (field: string) =>
+      withParents(field).some((name) => sent.includes(name)) && withParents(field).every((name) => (before[name] ?? 0) <= began);
+    const taken = sent.filter(isTaken);
     const own = last?.reminders[account];
-    const reminders = taken.includes(REMINDERS) ? { value: raw.reminders, began, at } : own;
+    const reminders = sent.includes(REMINDERS) && (own?.began ?? 0) <= began ? { value: raw.reminders, began, at } : own;
     if (order < 0 && !sent.includes(REMINDERS)) return [];
     const whole = known ? { ...raw, attendees: guestsAfter(raw, known.attendees), attendeesOmitted: undefined } : raw;
-    const merged = isNew ? whole : order < 0 ? known as RawEvent : taken.reduce((e, field) => withField(e, whole, field), known as RawEvent);
+    const mixed = (e: RawEvent): RawEvent => ({
+      ...e,
+      ...Object.fromEntries(taken.map((field) => [field, whole[field as keyof RawEvent]])),
+      // Google answers a request for a call with the link apart
+      ...(taken.includes("conferenceData") ? { hangoutLink: whole.hangoutLink } : {}),
+      extendedProperties: hiddenAfter(e, whole, isTaken),
+    });
+    const merged = isNew ? whole : order < 0 ? known as RawEvent : mixed(known as RawEvent);
+    const sentAt = { ...before, ...Object.fromEntries(taken.map((field) => [field, began])) };
     events[key] = { account, at, raw: merged, sent: sentAt, reminders: { ...last?.reminders, ...(reminders ? { [account]: reminders } : {}) } };
     // reminders set while this request was on its way may not be in its answer
     const value = reminders && reminders.at > began ? reminders.value : raw.reminders;
