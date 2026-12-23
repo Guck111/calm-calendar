@@ -1,5 +1,5 @@
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { searchEvents, sortByRelevance } from "../shared/api/calendar";
+import { searchEvents, sortByRelevance, type Found } from "../shared/api/calendar";
 import { firstFailure, pauseOf, toAppError } from "../shared/api/bridge";
 import { oneCopyPerMeeting } from "../shared/api/load";
 import { t } from "../shared/i18n";
@@ -20,15 +20,21 @@ export const searchRequested = createEvent();
 
 let lastId = 0;
 
+/** by calendar; undefined: it did not answer */
+type Answered = Record<string, Found | undefined>;
+// Stryker disable next-line UpdateOperator: an id only has to be another one than before
+const next = (query: string, calendars: Calendar[], answered?: Answered) => ({ query: query.trim(), calendars, id: ++lastId, answered });
+
 export const searchFx = createEffect<
-  { query: string; calendars: Calendar[]; id: number },
+  /** answered: what the calendars that need not be asked again have given for the same text */
+  { query: string; calendars: Calendar[]; id: number; answered?: Answered },
   /** failed: names of calendars that didn't answer, the results may be incomplete; retryIn: they only wait for the end of a
    *  pause, in ms; cut: too many matches, later ones are left out */
-  { id: number; results: CalendarEvent[]; failed: string[]; retryIn?: number; cut: boolean },
+  { id: number; results: CalendarEvent[]; failed: string[]; retryIn?: number; cut: boolean; answered?: Answered },
   AppError
->(async ({ query, calendars, id }) => {
+>(async ({ query, calendars, id, answered = {} }) => {
   const now = new Date();
-  const settled = await Promise.allSettled(calendars.map((c) => searchEvents(c.id, query, now)));
+  const settled = await Promise.allSettled(calendars.map((c) => answered[c.id] ?? searchEvents(c.id, query, now)));
   const errors = settled.flatMap((r) => (r.status === "rejected" ? [toAppError(r.reason)] : []));
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
   if (errors.length && errors.length === settled.length) throw firstFailure(errors);
@@ -39,7 +45,8 @@ export const searchFx = createEffect<
     calendars,
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
-  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), cut: completeBefore < Infinity };
+  const byCalendar = Object.fromEntries(calendars.map((c, i) => [c.id, (settled[i] as Partial<PromiseFulfilledResult<Found>>).value]));
+  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
 });
 
 export const $query = createStore("")
@@ -89,21 +96,22 @@ sample({
   clock: searchRequested,
   source: { query: $query, calendars: $visibleCalendars },
   filter: ({ query }) => query.trim().length >= MIN_LENGTH,
-  fn: ({ query, calendars }) => ({ query: query.trim(), calendars, id: ++lastId }),
+  fn: ({ query, calendars }) => next(query, calendars),
   target: searchFx,
 });
 
-const pauseEndsFx = createEffect<{ ms: number; id: number }, void>(({ ms }) => new Promise((done) => setTimeout(done, ms)));
-/** a search Google held back for too many requests goes again after the wait, unless another one came meanwhile */
+const pauseEndsFx = createEffect<{ ms: number; id: number; answered?: Answered }, void>(({ ms }) => new Promise((done) => setTimeout(done, ms)));
+/** a search Google held back for too many requests goes again after the wait to the calendars that did not answer, unless
+ *  another one came meanwhile */
 const heldBack = merge([
-  searchFx.done.map(({ params, result }) => ({ id: params.id, ms: result.retryIn })),
-  searchFx.fail.map(({ params, error }) => ({ id: params.id, ms: error.retryIn })),
-]).filterMap(({ id, ms }) => (ms === undefined ? undefined : { id, ms }));
+  searchFx.done.map(({ params, result }) => ({ id: params.id, ms: result.retryIn, answered: result.answered })),
+  searchFx.fail.map(({ params, error }) => ({ id: params.id, ms: error.retryIn, answered: undefined })),
+]).filterMap(({ ms, ...rest }) => (ms === undefined ? undefined : { ...rest, ms }));
 sample({ clock: heldBack, target: pauseEndsFx });
 sample({
   clock: pauseEndsFx.done,
-  source: $searched,
-  filter: (searched, { params }) => searched && params.id === lastId,
-  fn: () => undefined,
-  target: searchRequested,
+  source: { searched: $searched, query: $query, calendars: $visibleCalendars },
+  filter: ({ searched }, { params }) => searched && params.id === lastId,
+  fn: ({ query, calendars }, { params: { answered } }) => next(query, calendars, answered),
+  target: searchFx,
 });

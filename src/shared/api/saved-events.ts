@@ -1,5 +1,5 @@
 // The events in the saved answers of Google. They are shown without a network, so each change Google takes goes into them
-import { amendSaved, recallAll, savedAnswers, type CacheEntry } from "./cache";
+import { ageOrder, amendSaved, recallAll, savedAnswers, type CacheEntry } from "./cache";
 import { savedOf, type Page, type RawEvent } from "./calendar";
 import { isOlder, placedRaw, staying, type EventsChanged } from "./changes";
 import { eventTimes, inItsZone } from "./event-time";
@@ -20,28 +20,48 @@ export const partOf = (body: Page<RawEvent>, query: Record<string, string>): Pag
   ({ ...body, items: body.items?.filter(isAsked(new URLSearchParams(query), body.timeZone)) });
 
 type SavedAnswer = ReturnType<typeof recallAll>[number];
-/** an answer with all the events of a period: no page of one, no search */
-const isWhole = ({ asked, saved }: SavedAnswer): boolean =>
-  !asked.has("q") && !asked.has("pageToken") && !(saved.body as Page<RawEvent>).nextPageToken;
 const boundsOf = ({ asked }: SavedAnswer) => ({ timeMin: asked.get("timeMin") as string, timeMax: asked.get("timeMax") as string });
+const pageOf = (asked: URLSearchParams, pageToken?: string): string => {
+  const { pageToken: _, ...rest } = Object.fromEntries(asked);
+  return new URLSearchParams({ ...rest, ...(pageToken ? { pageToken } : {}) }).toString();
+};
+
+/** The saved answers, but for those to a search, with all their pages put together, as old as the oldest page, newest first; one that has not all its
+ *  pages is none */
+const recallWhole = (pathKey: string): SavedAnswer[] => {
+  const pages = recallAll(pathKey);
+  const following = ({ asked, saved }: SavedAnswer): SavedAnswer[] | undefined => {
+    const token = (saved.body as Page<RawEvent>).nextPageToken;
+    if (!token) return [];
+    const next = pages.find((page) => page.asked.toString() === pageOf(asked, token));
+    const rest = next && following(next);
+    return rest && [next, ...rest];
+  };
+  return pages
+    .filter(({ asked }) => !asked.has("pageToken") && !asked.has("q"))
+    .flatMap((first) => {
+      const rest = following(first);
+      if (!rest) return [];
+      const all = [first, ...rest];
+      const body = { ...(first.saved.body as Page<RawEvent>), items: all.flatMap(({ saved }) => eventsIn(saved.body)), nextPageToken: undefined };
+      return [{ asked: first.asked, saved: { at: Math.min(...all.map(({ saved }) => saved.at)), body } }];
+    })
+    .sort((a, b) => ageOrder(b.saved.at) - ageOrder(a.saved.at));
+};
 
 /** The newest saved answer to a request. The events of a period may be in one for a longer period too: a week paged past
  *  was read together with its neighbors */
 export const recallNewest = (pathKey: string, query: Record<string, string>): CacheEntry | undefined => {
   const isOwn = ({ asked }: SavedAnswer) => asked.toString() === new URLSearchParams(query).toString();
+  // the pages before a further one are there already
+  if (query.pageToken) return recallAll(pathKey).find(isOwn)?.saved;
   const hasItsPeriod = (answer: SavedAnswer) => {
     const { timeMin, timeMax } = boundsOf(answer);
-    // the pages before a further one are there already
-    return !query.pageToken && isWhole(answer) && timeMin <= query.timeMin && timeMax >= query.timeMax;
+    return timeMin <= query.timeMin && timeMax >= query.timeMax;
   };
-  const answers = recallAll(pathKey);
-  const hasNextPages = ({ saved }: SavedAnswer): boolean => {
-    const token = (saved.body as Page<RawEvent> | undefined)?.nextPageToken;
-    const next = answers.find(({ asked }) => asked.get("pageToken") === token);
-    return !token || (next !== undefined && hasNextPages(next));
-  };
-  const [own, longer] = [(a: SavedAnswer) => isOwn(a) && hasNextPages(a), hasItsPeriod].map((fits) => answers.find(fits)?.saved);
-  if (!longer || (own && own.at >= longer.at)) return own;
+  const answers = recallWhole(pathKey);
+  const [own, longer] = [isOwn, hasItsPeriod].map((fits) => answers.find(fits)?.saved);
+  if (!longer || (own && ageOrder(own.at) >= ageOrder(longer.at))) return own;
   return { at: longer.at, body: partOf(longer.body as Page<RawEvent>, query) };
 };
 
@@ -49,7 +69,7 @@ export type SavedPeriod = { timeMin: string; timeMax: string; at: number };
 /** What the saved answers have of a period, from its start to the first gap: the parts to take from one answer each,
  *  the newest that has them */
 export const savedPeriods = (pathKey: string, { timeMin, timeMax }: Record<string, string>): SavedPeriod[] => {
-  const answers = recallAll(pathKey).filter(isWhole).map((answer) => ({ ...boundsOf(answer), at: answer.saved.at }));
+  const answers = recallWhole(pathKey).map((answer) => ({ ...boundsOf(answer), at: answer.saved.at }));
   const periods: SavedPeriod[] = [];
   for (let from = timeMin; from < timeMax; from = periods[periods.length - 1].timeMax) {
     const newest = answers.findIndex((a) => a.timeMin <= from && a.timeMax > from);
@@ -92,12 +112,18 @@ const isSame = (a: string, b: string): boolean => a.slice(a.indexOf("|")) === b.
 
 const isOfCalendar = (key: string, calendarId: string): boolean => isSame(key.split("?")[0], savedOf(calendarId));
 
-/** the newest of an event in the saved answers, of any account that has the calendar */
-export const savedEvent = (calendarId: string, id: string): RawEvent | undefined =>
-  savedAnswers()
+const newestOf = (events: RawEvent[]): RawEvent | undefined =>
+  events.reduce<RawEvent | undefined>((newest, e) => (newest && !isOlder(newest, e) ? newest : e), undefined);
+
+/** The newest of an event in the saved answers, of any account that has the calendar, with the reminders this account
+ *  has */
+export const savedEvent = (calendarId: string, id: string): RawEvent | undefined => {
+  const all = savedAnswers()
     .filter(([key]) => isOfCalendar(key, calendarId))
-    .flatMap(([, { body }]) => eventsIn(body).filter((e) => e.id === id))
-    .reduce<RawEvent | undefined>((newest, e) => (newest && !isOlder(newest, e) ? newest : e), undefined);
+    .map(([key, { body }]) => ({ own: key.startsWith(`${savedOf(calendarId)}?`), events: eventsIn(body).filter((e) => e.id === id) }));
+  const newest = newestOf(all.flatMap(({ events }) => events));
+  return newest && { ...newest, reminders: newestOf(all.flatMap(({ own, events }) => (own ? events : [])))?.reminders };
+};
 
 /** Puts what a write did into the saved answers. Only the main window, which reads them, does it, for every window */
 export const keepInSaved = (change: EventsChanged): void => {

@@ -48,7 +48,7 @@ import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rru
 import { overLimit } from "../shared/api/bridge";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
-import { actionFailed, actionStarted, calendarsTouched, deleteKey, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";
+import { actionFailed, actionStarted, calendarsTouched, changePutIn, deleteKey, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";
 import { languageChanged } from "./locale";
 
 export const eventOpened = createEvent<CalendarEvent>();
@@ -663,9 +663,16 @@ sample({
 });
 const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
 sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
-/** a part of the save may be done, or the event is gone in Google */
-const mayHaveChanged = merge([saveFx.failData, rsvpFx.failData]).filter({ fn: (e) => Boolean(e.draft) || alreadyGone(e) });
-sample({ clock: mayHaveChanged, fn: () => undefined, target: rereadRequested });
+/** a write that failed has changed something before that */
+const $partDone = createStore(false).on(changePutIn, () => true).reset([saveFx, rsvpFx]);
+// a part of the save may be done, or the event is gone in Google
+sample({
+  clock: merge([saveFx.failData, rsvpFx.failData]),
+  source: $partDone,
+  filter: (partDone, e) => partDone || Boolean(e.draft) || alreadyGone(e),
+  fn: () => undefined,
+  target: rereadRequested,
+});
 // UI errors during save (Rust logs Google responses) go to the log
 for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveFx]] as const) {
   fx.failData.watch((e) => e.kind === "other" && logError(`${name} event failed`, e));

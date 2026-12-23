@@ -203,6 +203,11 @@ export const readFresh: PageReader = (account, path, query) => readJoined(accoun
 
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
+  /** something this old stands in for Google's answer */
+  const shown = (account: string, at: number, offline: boolean): void => {
+    oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
+    savedAnswerShown(account, at, offline);
+  };
   /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown
    *  @param failure why Google was not reached a moment ago: only the saved pages are looked at, without a request */
   const whole = async <T>(load: (read: PageReader) => Promise<T>, failure?: AppError): Promise<T> => {
@@ -212,14 +217,12 @@ export const pageBatch = () => {
       return failure ? savedAnswer(failure, account, path, query, note) : readWithCache(account, path, query, note);
     };
     const result = await load(read);
-    for (const [account, at, offline] of saved) {
-      oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
-      savedAnswerShown(account, at, offline);
-    }
+    saved.forEach((age) => shown(...age));
     return result;
   };
   return {
     whole,
+    shown,
     ageByAccount: () => Object.keys(oldestByAccount).length ? { cachedAt: { ...oldestByAccount } } : {},
   };
 };
@@ -1131,7 +1134,8 @@ const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent, patch:
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
-const saveFollowing = async ({ send, goes, split: tellSplit, leaveOut }: Write, draft: EventDraft): Promise<boolean> => {
+const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
+  const { send, goes, split: tellSplit, leaveOut } = write;
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   // Stryker disable next-line StringLiteral: the only caller comes here with the id of the series
   const read = await getEvent(calendarId, draft.recurringEventId ?? "");
@@ -1165,7 +1169,7 @@ const saveFollowing = async ({ send, goes, split: tellSplit, leaveOut }: Write, 
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
   const old = { calendarId, series: master.id, from: fromOf(draft.originalStart, split as Date, zone) };
-  const created = await createFromDraft(send, draft, calendarId, plan.create, query);
+  const created = await createFromDraft(write, draft, calendarId, plan.create, query);
   const into = created.now.id;
   const repeats = (plan.create.recurrence as string[]).length > 0;
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no event
@@ -1323,8 +1327,15 @@ const markCopies = async (send: Send, draft: EventDraft, scope: Scope): Promise<
 };
 
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
-  await inOneMessage(api, (write) => saveShown(write, draft, scope));
+  await inOneMessage(api, (write) => saveAndTell(write, draft, scope));
 };
+
+/** a save that failed after Google was only asked found something else there than on screen */
+const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> =>
+  saveShown(write, draft, scope).catch((e: unknown) => {
+    write.touch(draft.originalCalendarId ?? draft.calendarId);
+    throw e;
+  });
 
 /** The form's save: the event, then its changed mark goes to the other copies of the meeting. A copy that could not be
  *  marked does not undo the save: it is returned, not thrown. A new series started by "This and following" is
@@ -1332,7 +1343,7 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 // Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
 export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promise<SaveOutcome | undefined> =>
   inOneMessage(api, async (write) => {
-    if (await saveShown(write, draft, scope)) return { newSeries: true };
+    if (await saveAndTell(write, draft, scope)) return { newSeries: true };
     const notMarked = await markCopies(write.send, draft, scope);
     return notMarked && { notMarked };
   });
@@ -1353,7 +1364,7 @@ const takeBack = async (send: Send, earlier: Creation, query?: Record<string, st
 
 /** @returns the event as it is now and what the next save has to know about it */
 const createFromDraft = async (
-  send: Send,
+  { send, found }: Write,
   draft: EventDraft,
   calendarId: string,
   body: Record<string, unknown>,
@@ -1364,7 +1375,7 @@ const createFromDraft = async (
   if (earlier && earlier !== creation) await takeBack(send, earlier, notify(draft));
   const after = triedOnce(creation, body);
   try {
-    return { now: { ...after, id: await createOnce(send, creation, body, query) }, creation: after };
+    return { now: { ...after, id: await createOnce(send, creation, body, query, (event) => found(calendarId, event)) }, creation: after };
   } catch (e) {
     throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
   }
@@ -1392,7 +1403,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
-    await createFromDraft(send, draft, draft.calendarId, body, saveQuery(draft));
+    await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft));
     return false;
   }
   // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
@@ -1499,7 +1510,7 @@ export const withResponse = (e: CalendarEvent, status: ResponseStatus): Calendar
 const deleteEvent = (send: Send, calendarId: string, eventId: string, query?: Record<string, string>): Promise<undefined> =>
   send(calendarId, "DELETE", one(eventId), query).then(() => undefined);
 
-const deletedBefore = (e: AppError): boolean => e.status === 410;
+export const deletedBefore = (e: AppError): boolean => e.status === 410;
 export const alreadyGone = (e: AppError): boolean => deletedBefore(e) || e.status === 404;
 
 /** copies of a meeting deleted together with it: those in the other accounts' own calendars */
@@ -1539,11 +1550,15 @@ const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): 
   ];
   const attempts = targets.map((c) => deleteCopy(write, c.draft, scope, c.query));
   const settled = await Promise.allSettled(attempts);
-  const failed = targets.flatMap(({ account }, i) => {
+  const failed = targets.flatMap(({ account, draft }, i) => {
     const result = settled[i];
     if (result.status === "fulfilled") return [];
     const error = toAppError(result.reason);
-    if (account ? alreadyGone(error) || isRemoved(account) : deletedBefore(error)) return [];
+    if (account && alreadyGone(error)) {
+      write.goes({ calendarId: draft.calendarId, id: draft.id as string });
+      return [];
+    }
+    if (account ? isRemoved(account) : deletedBefore(error)) return [];
     return [account ? { ...error, account } : error];
   });
   const thrown = failed.find(triedAgainLater) ?? failed[0];
@@ -1564,9 +1579,14 @@ const deleteCopy = async (write: Write, draft: EventDraft, scope: Scope, query?:
   const deleted = scope === "following"
     ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
     : { calendarId, id: draft.id as string };
-  const result = await afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write.send, calendarId, seriesId, draft, scope, query));
-  write.goes(deleted);
-  return result;
+  try {
+    const result = await afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write.send, calendarId, seriesId, draft, scope, query));
+    write.goes(deleted);
+    return result;
+  } finally {
+    // Google was asked what the series is now, and it may be another one than on screen
+    write.touch(calendarId);
+  }
 };
 
 const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppError => ({

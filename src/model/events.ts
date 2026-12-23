@@ -112,6 +112,8 @@ const changeSettled = sample({
 $versions.on(changeSettled, (_, { versions }) => versions);
 const changeToPutIn = changeSettled.filterMap(({ change }) => change);
 changeToPutIn.watch(keepInSaved);
+/** something at Google is not as it was */
+export const changePutIn = changeToPutIn.filter({ fn: ({ goes, comes }) => [...goes, ...comes].length > 0 });
 
 const affectedCalendars = merge([
   changeSettled.map(({ affected }) => affected),

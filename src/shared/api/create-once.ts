@@ -46,22 +46,27 @@ const changedSince = (tried: Creation["tried"], body: Body): Body => {
   return Object.fromEntries(changed.map((field) => [field, body[field] ?? CLEARED[field] ?? null]));
 };
 
-const isThere = async (send: Send, { calendarId, id }: Creation): Promise<boolean> => {
+type Made = { id: string; status?: string };
+
+const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Made | undefined> => {
   try {
-    return (await send<{ status?: string }>(calendarId, "GET", `/${id}`)).status !== "cancelled";
+    const event = await send<Made>(calendarId, "GET", `/${id}`);
+    return event.status === "cancelled" ? undefined : event;
   } catch (e) {
-    if (toAppError(e).status === 404) return false;
+    if (toAppError(e).status === 404) return undefined;
     throw e;
   }
 };
 
-/** @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
+/** @param found told of the event when an earlier request made it as it is to be: no request brings it then
+ *  @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
  *  @returns id of the event */
 export const createOnce = async (
   send: Send,
   creation: Creation,
   body: Body,
   query?: Query,
+  found: (event: Made) => void = () => {},
   idsLeft = creation.tried.length,
 ): Promise<string> => {
   const { id, calendarId, tried } = creation;
@@ -73,14 +78,15 @@ export const createOnce = async (
     if (toAppError(e).status !== 409) throw e;
     taken = e;
   }
-  if (!(await isThere(send, creation))) {
+  const made = await madeBefore(send, creation);
+  if (!made) {
     if (!idsLeft) throw taken;
-    return createOnce(send, { ...creation, id: nextId(id) }, body, query, idsLeft - 1);
+    return createOnce(send, { ...creation, id: nextId(id) }, body, query, found, idsLeft - 1);
   }
   const changed = changedSince(tried, body);
   if (Object.keys(changed).length) {
     await send(calendarId, "PATCH", `/${id}`, "conferenceData" in changed ? { conferenceDataVersion: "1", ...query } : query, changed);
-  }
+  } else found(made);
   return id;
 };
 

@@ -838,6 +838,8 @@ mod tests {
         told_after("\nfn toggle_agenda(", "w.show();");
         assert!(function_source(include_str!("lib.rs"), "\nfn ask_shown_windows(").ends_with("\n    desktop::tell_shown(&app);"));
         assert!(run_source().contains("\n            ask_shown_windows,\n"));
+        let closed = "if let WindowEvent::Destroyed = event\n                && [desktop::WIDGET, desktop::AGENDA].contains(&window.label())\n            {\n                desktop::tell_shown(window.app_handle());\n            }\n";
+        assert!(run_source().contains(closed));
     }
 
     #[test]
