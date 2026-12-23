@@ -2,8 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef, toCalendarEvent, type RawEvent } from "./calendar";
 import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type Versions } from "./changes";
+import { logError } from "../lib/log";
 import type { CalendarEvent } from "./types";
 import { withChange, type EventsByCalendar } from "./written";
+
+vi.mock("../lib/log", async (original) => ({ ...(await original<object>()), logError: vi.fn() }));
 
 const [ME, WORK] = ["me@x", "work@x"];
 /** one calendar of two accounts */
@@ -11,7 +14,10 @@ const [MINE, AT_WORK] = [ME, WORK].map((account) => calendarRef(account, "team@g
 const OTHER = calendarRef(ME, "other");
 const NOW = new Date(2026, 10, 9, 8).getTime();
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
 
 const time = (day: number, hour = 12) => ({ dateTime: new Date(2026, 10, day, hour).toISOString() });
 const popup = (minutes: number) => ({ useDefault: false, overrides: [{ method: "popup", minutes }] });
@@ -132,6 +138,9 @@ describe("changes of one event answered in any order", () => {
     const [red, blue] = answers.map((come) => ({ ...come, began: NOW }));
     const { versions } = settled(NO_VERSIONS, message({ comes: [red] }), nothingSaved);
     expect(settled(versions, message({ comes: [blue] }), nothingSaved).change.comes[0].raw.colorId).toBe("9");
+    const [ten, thirty] = atGoogle([writes["10 minutes"], writes["30 minutes"]], true).answers.map((come) => ({ ...come, began: NOW }));
+    const { versions: withTen } = settled(NO_VERSIONS, message({ comes: [ten] }), nothingSaved);
+    expect(settled(withTen, message({ comes: [thirty] }), nothingSaved).change.comes[0].raw.reminders).toEqual(popup(30));
   });
 
   it("each event is measured by what is known of itself", () => {
@@ -327,11 +336,18 @@ describe("one write of several requests", () => {
     const { messages: [told], outcome } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, strange), () => raw());
     expect(outcome).toEqual(raw());
     expect(told).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE], id: "e" }] });
+    expect(vi.mocked(logError).mock.calls).toEqual([["a write is not noted", new Error("cannot be listed")]]);
     const deaf = onEventsChanged(() => { throw new Error("cannot be put in"); });
     const { messages, outcome: saved } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, {}), () => raw());
     deaf();
     expect(saved).toEqual(raw());
     expect(messages).toHaveLength(1);
+  });
+
+  it("an answer without an event is nothing strange", async () => {
+    const { messages: [told] } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, {}), () => null);
+    expect(told).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE], id: "e" }] });
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it("nothing is told of a write that asked Google for nothing, or once nobody listens", async () => {

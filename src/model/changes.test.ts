@@ -8,8 +8,9 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 import { localTimeZone } from "../shared/lib/date";
 
 const mocks = vi.hoisted(() => ({
-  google: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[],
+  google: vi.fn(), logError: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[],
 }));
+vi.mock("../shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast: mocks.broadcast }));
 vi.mock("../shared/api/bridge", async (original) => ({
@@ -486,6 +487,7 @@ it("a change that cannot be put in for an answer the app does not understand is 
   expect(await app.save(app.find("Lunch", 10), { title: "Late lunch", location: "Room 1" })).toBeUndefined();
   expect(app.screen()).toEqual(["Late lunch 10/12"]);
   expect(app.widget()).toEqual(["Late lunch 10/12"]);
+  expect(mocks.logError.mock.calls).toEqual([["a write is not put in", expect.any(TypeError)]]);
 });
 
 describe("answers to changes made at once", () => {
