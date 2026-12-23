@@ -10,6 +10,7 @@ import {
   laterOccurrence,
   loadSeries,
   searchEvents,
+  seriesRule,
   sortByRelevance,
   splitRef,
   toCalendarEvent,
@@ -155,6 +156,11 @@ describe("calendar list", () => {
       account === "a@x" ? Promise.reject({ kind: "network", message: "" }) : Promise.resolve({ items: [] }),
     );
     expect(await listAllCalendars(["a@x", "b@x"])).toEqual({ calendars: [], failed: ["a@x"], temporarilyFailed: ["a@x"], lost: [] });
+  });
+
+  it("an account that failed with nothing to tell why is not lost, and the others still show", async () => {
+    googleRequest.mockImplementation((account: string) => (account === "a@x" ? Promise.reject(null) : Promise.resolve({ items: [] })));
+    expect(await listAllCalendars(["a@x", "b@x"])).toEqual({ calendars: [], failed: ["a@x"], lost: [] });
   });
 });
 
@@ -587,6 +593,17 @@ describe("series rule", () => {
     expect(await loadSeries(CAL, "m")).toEqual({ recurrence: [], start: null });
     expect(await loadSeries(CAL, "m")).toEqual({ recurrence: ["RRULE:FREQ=DAILY"], start });
     expect(googleRequest).toHaveBeenCalledWith(ME, "GET", "/calendar/v3/calendars/primary/events/m", undefined, undefined);
+  });
+
+  it("of an all-day event on the 4th is read on the 4th in a zone on either side of the computer's", () => {
+    for (const zone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+      const recurrence = ["RRULE:FREQ=MONTHLY;BYMONTHDAY=4"];
+      const draft: EventDraft = {
+        calendarId: CAL, title: "", allDay: true, startDate: "2026-11-04", startTime: "09:00", endDate: "2026-11-04", endTime: "10:00", timeZone: zone,
+        location: "", description: "", recurrence, originalRecurrence: recurrence, recurringEventId: "m", originalStart: { date: "2026-11-04" },
+      };
+      expect(seriesRule(draft)).toMatchObject({ rule: { freq: "MONTHLY" }, start: new Date(2026, 10, 4) });
+    }
   });
 
   describe("an occurrence after the series' first one", () => {

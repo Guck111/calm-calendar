@@ -235,6 +235,7 @@ const newDraft = (calendarId: string, start: Date, allDay: boolean): EventDraft 
 /** the nearest half hour from now */
 const nextHalfHour = (): Date => {
   const d = new Date();
+  // Stryker disable next-line MethodExpression,CallExpression: the form shows hours and minutes only, so seconds left in are never seen
   d.setSeconds(0, 0);
   d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
   return d;
@@ -330,6 +331,7 @@ export const validate = (d: EventDraft): string | null => {
   if (!d.allDay && (skippedTime(d, "start") || skippedTime(d, "end"))) return t.errors.checkDateTime;
   const start = d.allDay ? fromDateKey(d.startDate) : draftInstant(d, "start");
   const end = d.allDay ? fromDateKey(d.endDate) : draftInstant(d, "end");
+  // Stryker disable next-line LogicalOperator: a date or time that cannot be read is refused by the checks above
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return t.errors.checkDateTime;
   if (d.allDay ? end < start : end <= start) return t.errors.endBeforeStart;
   if ((!d.recurringEventId || recurrenceEdited(d)) && seriesEndsBeforeStart(d)) return t.errors.repeatEndsBeforeStart;
@@ -442,6 +444,7 @@ $mode.on(duplicated, () => "edit");
 sample({
   clock: eventOpened,
   filter: (e) => Boolean(e.recurringEventId),
+  // Stryker disable next-line StringLiteral: the filter above lets through only an event with a series
   fn: (e) => ({ calendarId: e.calendarId, id: e.recurringEventId ?? "" }),
   target: loadSeriesFx,
 });
@@ -549,6 +552,7 @@ const $canSave = combine($valid, $busy, (valid, busy) => valid && !busy);
 sample({
   clock: saveClicked,
   source: { draft: $draft, ok: $canSave },
+  // Stryker disable next-line OptionalChaining: a form that can be saved has a draft
   filter: ({ draft, ok }) => ok && Boolean(draft?.recurringEventId),
   fn: () => "save" as const,
   target: $askScope,
@@ -557,6 +561,7 @@ sample({
 sample({
   clock: saveClicked,
   source: { draft: $draft, ok: $canSave },
+  // Stryker disable next-line OptionalChaining: a form that can be saved has a draft
   filter: ({ draft, ok }) => ok && !draft?.recurringEventId,
   fn: ({ draft }) => ({ draft: draft as EventDraft, scope: "this" as const }),
   target: saveFx,

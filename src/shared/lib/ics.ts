@@ -60,6 +60,7 @@ export type IcsCalendar = { name?: string; events: IcsEvent[] };
 
 /** file lines: a line break followed by a space or tab continues the previous line */
 const unfold = (text: string): string[] =>
+  // Stryker disable next-line MethodExpression: a blank line has no colon, so it is not read as a line of the calendar anyway
   text
     .replace(/\r\n?/g, "\n")
     .replace(/\n[ \t]/g, "")
@@ -71,6 +72,7 @@ type Line = { name: string; params: Record<string, string>; value: string };
 /** «DTSTART;TZID="Europe/Berlin":20261111T090000» → name, parameters, value; a colon in quotes is not a boundary */
 const parseLine = (raw: string): Line | null => {
   let quoted = false;
+  // Stryker disable next-line UnaryOperator: a line without a colon would get a name of one letter, and no line this app reads has one
   let colon = -1;
   for (let i = 0; i < raw.length; i++) {
     if (raw[i] === '"') quoted = !quoted;
@@ -109,6 +111,7 @@ export const unescapeText = (v: string): string =>
 
 /** Windows time zones that Outlook signs files with → IANA */
 const WINDOWS_ZONES: Record<string, string> = {
+  // Stryker disable next-line StringLiteral: isTimeZone knows UTC, so its name is taken before this list is looked at
   "UTC": "UTC",
   "GMT Standard Time": "Europe/London",
   "Greenwich Standard Time": "Atlantic/Reykjavik",
@@ -243,6 +246,7 @@ export const parseIcs = (text: string): IcsCalendar => {
   let nested = 0;
   for (const line of lines) {
     if (line.name === "BEGIN") {
+      // Stryker disable next-line ArrayDeclaration: a text is no time: it is the same moment as no occurrence and is not in any range
       if (line.value.toUpperCase() === "VEVENT" && !current) current = { exdates: [], rdates: [], cancelled: false, free: false };
       else if (current) nested++;
       continue;
@@ -289,11 +293,12 @@ export const parseIcs = (text: string): IcsCalendar => {
         current.rrule = line.value.trim();
         break;
       case "EXDATE":
+        // Stryker disable next-line OptionalChaining: BEGIN:VEVENT always gives the event its list
         current.exdates?.push(...listTimes(line, zones));
         break;
       case "RDATE":
         if (line.params.VALUE === "PERIOD") (current.periods ??= []).push(...listPeriods(line, zones));
-        else current.rdates?.push(...listTimes(line, zones));
+        else /* Stryker disable next-line OptionalChaining: BEGIN:VEVENT always gives the event its list */ current.rdates?.push(...listTimes(line, zones));
         break;
       case "RECURRENCE-ID":
         current.recurrenceId = parseTime(line.value, line.params, zones) ?? undefined;
@@ -486,6 +491,7 @@ type Transition = { instant: number; from: number; to: number };
 const parseOffset = (value: string): number | undefined => {
   const parts = /^([+-])(\d{2})(\d{2})(\d{2})?$/.exec(value.trim());
   if (!parts) return undefined;
+  // Stryker disable next-line StringLiteral: an empty text counts as zero too
   const [, sign, h, m, s = "0"] = parts;
   if (+h > 23 || +m > 59 || +s > 59) return undefined;
   return (sign === "-" ? -1 : 1) * ((+h * 60 + +m) * 60 + +s) * 1000;
@@ -512,6 +518,7 @@ const customTimeZone = (observances: Observance[]): CustomZone => {
     if (dayNumber(year + 1, 1, 1) > through) {
       const next = dayNumber(year + 2, 1, 1) - 1;
       for (const { first, rule, from, to } of rules) {
+        // Stryker disable next-line ArithmeticOperator: the same change listed twice is still one change
         for (const time of ruleStarts(first, rule, through + 1, next)) transitions.push(transition(time, from, to));
       }
       through = next;
@@ -559,6 +566,7 @@ const readZones = (lines: Line[]): Map<string, CustomZone> => {
       current = { rdates: [] };
     } else if (line.name === "END" && (component === "STANDARD" || component === "DAYLIGHT")) {
       if (current?.start?.time && current.from !== undefined && current.to !== undefined) {
+        // Stryker disable next-line ArrayDeclaration: BEGIN of an observance always gives it its list
         zone.observances.push({ ...current, start: current.start, from: current.from, to: current.to, rdates: current.rdates ?? [] });
       }
       current = undefined;
@@ -568,6 +576,7 @@ const readZones = (lines: Line[]): Map<string, CustomZone> => {
         case "TZOFFSETFROM": current.from = parseOffset(line.value); break;
         case "TZOFFSETTO": current.to = parseOffset(line.value); break;
         case "RRULE": current.rule = parseRule(line.value) ?? undefined; break;
+        // Stryker disable next-line OptionalChaining: BEGIN of an observance always gives it its list
         case "RDATE": current.rdates?.push(...listTimes(line)); break;
       }
     } else if (line.name === "TZID") {

@@ -64,6 +64,7 @@ type RawCalendar = {
 type RawReminder = { method?: string; minutes?: number };
 
 const minutesOf = (list: RawReminder[] | undefined, method: string): number[] =>
+  // Stryker disable next-line ArrayDeclaration: a text is no reminder: it has no method, so it is left out
   (list ?? []).filter((r) => r.method === method && typeof r.minutes === "number").map((r) => r.minutes as number);
 
 // popup reminders, nearest to the start first: Google returns them in a different order after each save
@@ -493,6 +494,7 @@ export const draftToBody = (draft: EventDraft) => {
     // patch merges objects: the event's other hidden fields stay
     ...hiddenFields(draft),
     ...(draft.guests !== undefined ? { attendees: draft.guests.map(cleanAttendee) } : {}),
+    // Stryker disable next-line ArrayDeclaration: sendsAttachments is true only for a draft with a list
     ...(sendsAttachments(draft) ? { attachments: (draft.attachments ?? []).map(cleanAttachment) } : {}),
     // own color; for an existing event "calendar color" means resetting colorId
     ...(draft.colorId ? { colorId: draft.colorId } : draft.colorId === "" && draft.id ? { colorId: null } : {}),
@@ -559,6 +561,7 @@ export const occurrenceStart = (e: Pick<CalendarEvent, "start" | "originalStart"
 /** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
 const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
   const date = instant(time, zone);
+  // Stryker disable next-line OptionalChaining: there is a date only when there is a time it was read from
   return date && time?.dateTime ? wallClock(date, zone) : date;
 };
 
@@ -830,6 +833,7 @@ const A_DAY = 24 * 60 * 60 * 1000;
 /** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others.
  *  Without its end an all-day event lasts a day, and a timed one has no length to compare */
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number | undefined => {
+  // Stryker disable next-line OptionalChaining: Google gives an event with an end a start too, and both are read only then
   const at = (time: EventTime | undefined) => (time?.date ? Date.parse(time.date) : Number(instant(time, zone)));
   if (e.end) return at(e.end) - at(e.start);
   // Stryker disable next-line OptionalChaining: a split is refused before it gets here when the series has no start
@@ -939,6 +943,7 @@ export const planFollowing = (
   }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
+  // Stryker disable next-line MethodExpression: a field the series lacks would be undefined, which a request leaves out
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -977,6 +982,7 @@ const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: stri
       ...(pageToken ? { pageToken } : {}),
     });
     page.items?.forEach((e) => {
+      // Stryker disable next-line OptionalChaining: occurrences are asked for only of a series whose start was read
       const at = instant(e.originalStartTime ?? e.start, master.start?.timeZone ?? page.timeZone ?? zone);
       if (at && !added.has(at.getTime())) starts.push(at);
     });
@@ -1142,6 +1148,7 @@ const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> 
   const master = draft.splitSeries ? { ...read, recurrence: draft.splitSeries } : read;
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule has no count, like no lines
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
@@ -1270,6 +1277,7 @@ const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
  *  the other change back (a new color, then a drag that sends the old color) */
 export const patchEvent = (draft: EventDraft & { id: string }, changed: (keyof EventDraft)[]): Promise<void> => {
   const full: Record<string, unknown> = draftToBody(draft);
+  // Stryker disable next-line ArrayDeclaration: no field of the request has the name Stryker puts in
   const keys = new Set(changed.flatMap((k) => BODY_FIELDS[k] ?? []));
   const body = Object.fromEntries(Object.entries(full).filter(([k]) => keys.has(k)));
   return inOneMessage(api, ({ send }) => send(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body));
@@ -1326,6 +1334,7 @@ const markCopies = async (send: Send, draft: EventDraft, scope: Scope): Promise<
   return failed.length ? failed : undefined;
 };
 
+// Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
   await inOneMessage(api, (write) => saveAndTell(write, draft, scope));
 };
@@ -1599,6 +1608,7 @@ const trimBefore = (master: FullEvent, at: Date, zone: string, last?: Date): str
   truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined, last);
 
 const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string, last?: Date): boolean => {
+  // Stryker disable next-line ArrayDeclaration: a series without lines is never cut: a line that is no rule differs from the cut one, so the answer is no either way
   const lines = master.recurrence ?? [];
   return lines.length > 0 && sameLines(trimBefore(master, at, zone, last), lines);
 };

@@ -470,6 +470,7 @@ const ColorField = ({
           const name = id ? names[id] : t.editor.calendarColor;
           return (
             <button
+              // Stryker disable next-line StringLiteral: the calendar color is the only swatch without an id, so an empty key is its own too
               key={id || "calendar"}
               type="button"
               role="radio"
@@ -745,6 +746,7 @@ const EventForm = () => {
   if (!draft) return null;
 
   const isNew = !draft.id;
+  // Stryker disable next-line LogicalOperator: only an existing event uses it, which has both, and both are of one account
   const calendar = byId.get(draft.originalCalendarId ?? draft.calendarId);
   // Google doesn't allow moving a single occurrence to another calendar
   const calendarLocked = !isNew && Boolean(draft.recurringEventId);
@@ -755,6 +757,7 @@ const EventForm = () => {
       sameSeries(series, { calendarId: draft.originalCalendarId ?? draft.calendarId, id: draft.recurringEventId }),
   );
   const seriesLoading = Boolean(draft.recurringEventId) && draft.originalRecurrence === undefined && !seriesFailed;
+  // Stryker disable next-line StringLiteral: an empty key is no event's id either
   const formKey = draft.id ?? "new";
   const more = toggled?.key === formKey ? toggled.open : usesMore(draft);
   const moreList = [

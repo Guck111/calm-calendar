@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -605,12 +605,36 @@ describe("calendar subscriptions", () => {
     expect(link().value).toBe("https://example.com/page");
   });
 
+  it("a link pasted with a no-break space after it is taken without it, and that space alone is no link", async () => {
+    await show();
+    open("Calendar");
+    fireEvent.change(link(), { target: { value: "\u00a0" } });
+    expect(add().disabled).toBe(true);
+    fireEvent.change(link(), { target: { value: "https://example.com/a.ics\u00a0" } });
+    fireEvent.click(add());
+    await waitFor(() => expect(screen.getByText("Matches")).toBeTruthy());
+    expect(mocks.downloadFeed).toHaveBeenCalledWith("https://example.com/a.ics");
+  });
+
   it("a blank field adds nothing", async () => {
     await show();
     open("Calendar");
     fireEvent.change(link(), { target: { value: "   " } });
     fireEvent.submit(link().form as HTMLFormElement);
     expect(mocks.downloadFeed).not.toHaveBeenCalled();
+    expect(screen.queryByText("Couldn't download a calendar from this link.")).toBeNull();
+  });
+
+  it("the same link tried again takes the old error away while it downloads", async () => {
+    mocks.downloadFeed.mockRejectedValueOnce(null).mockImplementationOnce(() => new Promise(() => {}));
+    await show();
+    open("Calendar");
+    fireEvent.change(link(), { target: { value: "https://example.com/a.ics" } });
+    fireEvent.click(add());
+    await error("Couldn't download a calendar from this link.");
+    fireEvent.click(add());
+    expect(mocks.downloadFeed).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Couldn't download a calendar from this link.")).toBeNull();
   });
 
   it("a subscription is removed with its cache", async () => {
@@ -1071,6 +1095,20 @@ describe("settings in detail", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("Esc does what closing means now, not when the settings opened", async () => {
+    const [first, now] = [vi.fn(), vi.fn()];
+    const dialog = (onClose: () => void) => (
+      <Provider value={fork()}>
+        <SettingsDialog onClose={onClose} onReschedule={vi.fn()} />
+      </Provider>
+    );
+    const { rerender } = render(dialog(first));
+    await act(async () => {});
+    rerender(dialog(now));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect([first, now].map((fn) => fn.mock.calls.length)).toEqual([0, 1]);
+  });
+
   it("before the app answers, everything shows off", async () => {
     mocks.readSettings.mockImplementationOnce(() => new Promise(() => {}));
     mocks.readDesktop.mockImplementationOnce(() => new Promise(() => {}));
@@ -1111,7 +1149,7 @@ describe("settings in detail", () => {
     const fails: (() => void)[] = [];
     const late = () => new Promise<never>((_, reject) => fails.push(() => reject(new Error("late"))));
     mocks.readSettings.mockResolvedValueOnce({ notifications: true, private_notifications: false, alerts: "off", quick_hotkey: "ctrl+alt+space" });
-    for (const fn of [mocks.setGlass, mocks.setWidget, mocks.setNotifications, mocks.setPrivateNotifications, mocks.setAlerts, mocks.setQuickHotkey]) {
+    for (const fn of [mocks.setGlass, mocks.setWidget, mocks.setNotifications, mocks.setPrivateNotifications, mocks.setAlerts, mocks.setQuickHotkey, mocks.setUsageStats]) {
       fn.mockImplementationOnce(late);
     }
     mocks.setAutostart.mockImplementationOnce(late);
@@ -1132,8 +1170,13 @@ describe("settings in detail", () => {
     fireEvent.change(select("Hard-to-miss alert"), { target: { value: "all" } });
     fireEvent.click(toggle("Event notifications"));
     fireEvent.click(toggle("Event notifications"));
+    open("Help");
+    fireEvent.click(toggle("Send anonymous usage statistics"));
+    fireEvent.click(toggle("Send anonymous usage statistics"));
     await act(async () => fails.forEach((fail) => fail()));
     expect(screen.queryByText(/Couldn't/)).toBeNull();
+    expect(toggle("Send anonymous usage statistics").checked).toBe(false);
+    open("Reminders");
     expect(toggle("Event notifications").checked).toBe(true);
     expect(toggle("Hide titles").checked).toBe(false);
     expect(select("Hard-to-miss alert").value).toBe("all");

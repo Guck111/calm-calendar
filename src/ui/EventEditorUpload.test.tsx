@@ -90,6 +90,8 @@ describe("upload from the computer", () => {
 
   it("says why the upload failed", async () => {
     await show({ upload: () => Promise.reject({ kind: "file_too_large", message: "The file is larger than 100 MB" }) });
+    // nothing is said next to the button until an upload fails
+    expect(button("Upload from computer").nextElementSibling).toBeNull();
     await click(button("Upload from computer"));
     expect(screen.getByText("The file is larger than 100 MB")).toBeTruthy();
     expect(button("Upload from computer").disabled).toBe(false);

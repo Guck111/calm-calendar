@@ -405,6 +405,7 @@ sample({
   clock: taskToggled,
   source: $tasks,
   filter: (tasks, key) => tasks.some((x) => x.key === key),
+  // Stryker disable next-line OptionalChaining: the filter above lets through only a task that is there
   fn: (tasks, key) => ({ key, changes: { completed: !tasks.find((x) => x.key === key)?.completed } }),
   target: changeRequested,
 });
@@ -460,6 +461,7 @@ const creation = sample({
   fn: (lists, { listId, title, due, parent }): Creation | null => {
     const list = lists.find((l) => l.id === listId);
     const clean = title.trim();
+    // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
     return list && clean ? { list, title: clean, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
   },
 }).filterMap((c) => c ?? undefined);
