@@ -68,12 +68,12 @@ test("the chosen view tab lifts and presses on the same spring as the keys", asy
   expect(await css(page, 'main header [role="tab"][aria-selected="true"]', "transition-property")).toContain("transform");
 });
 
-test.describe("Calm takes the mockup values", () => {
+test.describe("Calm takes its own values", () => {
   test("Create, the fields, the brand line and the search width", async ({ page, t }) => {
     await openApp(page);
     const create = page.locator("aside").getByRole("button", { name: t.sidebar.create });
-    expect(await create.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("14px");
-    expect(await css(page, "main header input", "border-radius")).toBe("11px");
+    expect(await create.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("12px");
+    expect(await css(page, "main header input", "border-radius")).toBe("8px");
     expect(await css(page, "main header input", "width")).toBe("160px");
     expect(await css(page, 'aside label:has(input[aria-keyshortcuts="N"])', "border-radius")).toBe("12px");
     const brand = await page.locator("aside").getByText("Calm Calendar").boundingBox();
@@ -107,7 +107,7 @@ test.describe("Calm takes the mockup values", () => {
     const picked = page.locator('aside [class*="picked"]');
     await expect(picked).toHaveCount(1);
     await expect(page.locator('aside [class*="inRange"]')).toHaveCount(0);
-    expect(await picked.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("9px");
+    expect(await picked.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("8px");
     expect(await picked.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
   });
 });

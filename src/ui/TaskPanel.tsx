@@ -1,6 +1,6 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
@@ -43,6 +43,40 @@ export const dueText = (due: string, today: Date): string => {
   return formatShortDate(day, today);
 };
 
+/** A title is one line for Google: line breaks of a text dragged in become spaces, and the cursor stays where it was. Other text is
+ *  left alone: a value written while a word is composed would end the composing */
+const onOneLine = (field: HTMLTextAreaElement): string => {
+  if (field.value.includes("\n")) {
+    const { selectionStart } = field;
+    field.value = field.value.replaceAll("\n", " ");
+    field.setSelectionRange(selectionStart, selectionStart);
+  }
+  return field.value;
+};
+
+/** the cursor where it stands in a field of one line */
+const focusAtEnd = (field: HTMLTextAreaElement) => {
+  field.focus();
+  field.setSelectionRange(-1, -1);
+};
+
+/** a paste goes in as one line too, by the browser's own command: Ctrl+Z takes it back */
+const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+  const text = e.clipboardData.getData("text/plain");
+  if (!/[\r\n]/.test(text)) return;
+  e.preventDefault();
+  // oxlint-disable-next-line typescript/no-deprecated -- a value set by the script clears the history of the field
+  document.execCommand("insertText", false, text.replace(/\r\n?|\n/g, " "));
+};
+
+/** the field of a title grows like a text, and Enter saves in it as in a field of one line. The Enter that picks a word
+ *  while Japanese or Chinese is typed is not that one */
+const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  e.preventDefault();
+  (e.currentTarget.form as HTMLFormElement).requestSubmit();
+};
+
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */
 const TaskEditor = ({ task }: { task: Task }) => {
@@ -60,8 +94,9 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const [notes, setNotes] = useState(task.notes ?? "");
   const [due, setDue] = useState(task.due ?? "");
   const form = useRef<HTMLFormElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  const input = useRef<HTMLTextAreaElement>(null);
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+  useEffect(() => focusAtEnd(input.current as HTMLTextAreaElement), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
 
@@ -94,11 +129,14 @@ const TaskEditor = ({ task }: { task: Task }) => {
 
   return (
     <form ref={form} className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
-      <input
+      <textarea
         ref={input}
-        className={s.field}
+        className={cx(s.field, s.name)}
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        onChange={(e) => setTitle(onOneLine(e.target))}
+        onPaste={pasteOnOneLine}
+        onKeyDown={saveOnEnter}
+        rows={1}
         aria-label={t.tasks.name}
         placeholder={t.tasks.name}
       />
@@ -190,11 +228,12 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
       {editing ? (
         <TaskEditor task={task} />
       ) : (
-        <>
+        <div className={s.text}>
           <button
             type="button"
             className={s.title}
             data-task-title=""
+            data-day={task.due && dueText(task.due, today)}
             disabled={moving}
             onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
@@ -207,7 +246,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
               {dueText(task.due, today)}
             </span>
           )}
-        </>
+        </div>
       )}
     </li>
   );

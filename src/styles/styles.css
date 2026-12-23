@@ -891,7 +891,7 @@
   --field-bg: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.04));
   --field-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 8%, transparent);
   --field-focus-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale2) 55%, transparent);
-  --field-radius: 11px;
+  --field-radius: 8px;
   --quick-radius: 12px;
   --search-width: 160px;
   --cap-bg: color-mix(in srgb, var(--calm-ink) 7%, transparent);
@@ -922,29 +922,29 @@
   --sound-on-bg: color-mix(in srgb, var(--calm-a-hot) 12%, transparent);
   --sound-on-shadow: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 35%, transparent),
     0 0 16px color-mix(in srgb, var(--calm-a-hot) 35%, transparent);
-  --create-height: 46px;
-  --create-radius: 14px;
+  --create-height: 40px;
+  --create-radius: 12px;
   --create-size: 15px;
   --create-weight: 400;
   --create-tracking: 0.03em;
   --create-align: stretch;
   --create-quick-gap: 10px;
-  --quick-height: 42px;
+  --quick-height: 40px;
   --quick-popup-height: 50px;
   --sidebar-month-size: 17px;
   --mini-day-size: 13px;
   --mini-row-height: 30px;
   --mini-row-gap: 2px;
-  --mini-day-radius: 9px;
+  --mini-day-radius: 8px;
   --mini-hover: color-mix(in srgb, var(--calm-ink) 7%, transparent);
   --mini-range-bg: color-mix(in srgb, var(--calm-a) 8%, transparent);
   --mini-range-ring: color-mix(in srgb, var(--calm-a) 16%, transparent);
-  --mini-range-radius: 10px;
+  --mini-range-radius: 8px;
   --mini-pick-bg: color-mix(in srgb, var(--calm-a) 10%, transparent);
   --mini-pick-ring: color-mix(in srgb, var(--calm-a) 32%, transparent);
-  --mini-pick-radius: 9px;
+  --mini-pick-radius: 8px;
   --mini-today-size: 28px;
-  --sidebar-today-radius: 9px;
+  --sidebar-today-radius: 8px;
   --mini-today-bg: linear-gradient(
     180deg,
     color-mix(in srgb, var(--calm-a-soft2) 28%, transparent),

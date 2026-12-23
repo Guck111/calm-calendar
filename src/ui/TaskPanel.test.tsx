@@ -125,12 +125,16 @@ describe("lists", () => {
       formatShortDate(new Date(2026, 10, 20), TODAY),
     ]);
     expect(due.map((d) => d.getAttribute("data-overdue"))).toEqual(["true", "false", "false", "false"]);
+    // the first line of the title leaves room for this text
+    const room = openRows("My Tasks").map((r) => r.querySelector("[data-task-title]")?.getAttribute("data-day"));
+    expect(room).toEqual(due.map((d) => d.textContent));
   });
 
   it("a task without a title or a day", async () => {
     await show({ tasks: [task("blank", { title: "" })] });
     expect(button("(no title)").title).toBe("(no title)");
     expect(openRows("My Tasks")[0].querySelector("[data-task-due]")).toBeNull();
+    expect(button("(no title)").hasAttribute("data-day")).toBe(false);
   });
 
   it("an account without the permission is asked for it; its tasks are not listed", async () => {
@@ -211,6 +215,48 @@ describe("editing a task", () => {
     expect(document.activeElement).toBe(title);
     expect(scope.getState($openTask)).toBe(bank.key);
     expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
+  });
+
+  it("Enter in the title saves, but not the Enter that picks a word while Japanese is typed", async () => {
+    const { sent, title } = await open();
+    expect([title.selectionStart, title.selectionEnd]).toEqual([title.value.length, title.value.length]);
+    type(title, "銀行に電話");
+    expect(fireEvent.keyDown(title, { key: "a" })).toBe(true);
+    expect(fireEvent.keyDown(title, { key: "Enter", isComposing: true })).toBe(true);
+    await settle();
+    expect([sent.patches, editor()]).toEqual([[], title]);
+    expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);
+    await settle();
+    expect(sent.patches).toEqual([{ title: "銀行に電話" }]);
+    expect(editor()).toBeNull();
+  });
+
+  it("a paste with line breaks goes in as one line by the browser's own command, a paste of one line is left to it", async () => {
+    const { title } = await open();
+    const inserted: unknown[][] = [];
+    // jsdom has no execCommand
+    Object.assign(document, { execCommand: (...args: unknown[]) => void inserted.push(args) });
+    const paste = (text: string) => fireEvent.paste(title, { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
+    expect(paste("one line")).toBe(true);
+    expect(paste("a\r\nb\rc\nd")).toBe(false);
+    expect(inserted).toEqual([["insertText", false, "a b c d"]]);
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  it("line breaks of a text dragged into the title become spaces, the cursor stays after it", async () => {
+    const { sent, title } = await open();
+    const put = (text: string, from: number, to: number) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, text);
+      title.setSelectionRange(from, to);
+      fireEvent.input(title);
+    };
+    put("Call the bank", 2, 5);
+    put("Call the bank n", 2, 5);
+    expect([title.selectionStart, title.selectionEnd]).toEqual([2, 5]);
+    put("Call\nthe\nbank now", 8, 8);
+    expect([title.value, title.selectionStart, title.selectionEnd]).toEqual(["Call the bank now", 8, 8]);
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank now" }]);
   });
 
   it("Save sends only what changed and closes", async () => {

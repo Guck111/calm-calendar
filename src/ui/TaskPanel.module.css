@@ -84,6 +84,38 @@
   cursor: pointer;
 }
 
+/* a long title wraps to a second line instead of being cut to a fragment */
+.row .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+/* the day stands at the end of the first line; its unseen copy keeps the room, so that the second line has the whole width */
+.text .due {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.title[data-day]::before {
+  content: attr(data-day);
+  float: inline-end;
+  margin-inline-start: var(--task-row-gap);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+}
+
 .title:disabled {
   opacity: 0.5;
   cursor: default;
@@ -242,10 +274,23 @@
   box-shadow: var(--task-field-focus-ring);
 }
 
+/* both grow with their text. The limit leaves "Save" in reach in the smallest window, past it they scroll */
+.name,
+.notes {
+  field-sizing: content;
+  max-height: 30vh;
+}
+
+.name {
+  /* one line stands in the middle, as in the date under it */
+  align-content: center;
+  resize: none;
+}
+
 .notes {
   padding-block: var(--task-notes-pad-block);
   resize: vertical;
-  min-height: 44px;
+  min-height: max(44px, calc(2lh + 2 * var(--task-notes-pad-block)));
   line-height: 1.4;
 }
 
