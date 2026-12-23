@@ -1,9 +1,8 @@
 // Display settings: week numbers and holiday calendar. Stored only in this app.
-import { createEvent, merge } from "effector";
-import { broadcast } from "../shared/api/bus";
-import { HOLIDAYS_KEY, isHolidayRegion } from "../shared/lib/holidays";
-import { FEEDS_KEY, newFeed, parseFeeds, sameFeedUrl } from "../shared/lib/feeds";
-import { followStored } from "../shared/lib/follow-stored";
+import { createEvent } from "effector";
+import { HOLIDAYS_KEY, isHolidayRegion } from "@/shared/lib/holidays";
+import { FEEDS_KEY, newFeed, parseFeeds, sameFeedUrl } from "@/shared/lib/feeds";
+import { followStored } from "@/shared/lib/follow-stored";
 import { createStoredSetting } from "./stored-setting";
 import { secondZoneSetting } from "./zones";
 
@@ -27,9 +26,6 @@ const holidayRegion = createStoredSetting(HOLIDAYS_KEY, parseRegion);
 export const $holidayRegion = holidayRegion.$value;
 export const holidayRegionChanged = createEvent<string | null>();
 holidayRegion.changeOn(holidayRegionChanged, (_, v) => parseRegion(v));
-
-// the widget and tray agenda will reload calendars
-merge([feeds.changedHere, holidayRegion.changedHere]).watch(() => broadcast("events-changed", { from: "main" }));
 
 /** settings changed in a separate window */
 export const followDisplay = () => followStored("display-changed", [weekNumbers, feeds, holidayRegion, secondZoneSetting]);

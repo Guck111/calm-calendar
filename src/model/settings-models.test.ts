@@ -1,11 +1,11 @@
 // Search, view, display settings and sign-in: request handlers, stored settings and what each event changes
-import { allSettled, fork, scopeBind } from "effector";
+import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as bridge from "../shared/api/bridge";
-import { broadcast } from "../shared/api/bus";
-import * as api from "../shared/api/calendar";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
-import { t } from "../shared/i18n";
+import * as bridge from "@/shared/api/bridge";
+import { broadcast } from "@/shared/api/bus";
+import * as api from "@/shared/api/calendar";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
 import {
   $accounts,
   $authError,
@@ -24,12 +24,12 @@ import {
 } from "./auth";
 import { $query, $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
 
-vi.mock("../shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("../shared/api/calendar")>()),
+vi.mock("@/shared/api/calendar", async (original) => ({
+  ...(await original<typeof import("@/shared/api/calendar")>()),
   searchEvents: vi.fn(),
 }));
-vi.mock("../shared/api/bridge", async (original) => ({
-  ...(await original<typeof import("../shared/api/bridge")>()),
+vi.mock("@/shared/api/bridge", async (original) => ({
+  ...(await original<typeof import("@/shared/api/bridge")>()),
   signIn: vi.fn(async () => "me@x"),
   reopenSignIn: vi.fn(async () => undefined),
   copySignInLink: vi.fn(async () => null),
@@ -37,7 +37,7 @@ vi.mock("../shared/api/bridge", async (original) => ({
   signOut: vi.fn(async () => undefined),
   saveClientConfig: vi.fn(async () => undefined),
 }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<typeof import("@/shared/api/bus")>()), broadcast: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
 const cal = (id: string): Calendar => ({ id, name: id } as Calendar);
@@ -67,7 +67,7 @@ describe("search request", () => {
 
 describe("search results", () => {
   const scopeWith = (handler: (p: { query: string; id: number }) => unknown) => fork({ handlers: [[searchFx, handler]] });
-  const search = async (scope: ReturnType<typeof fork>, query: string) => {
+  const search = async (scope: Scope, query: string) => {
     await allSettled(queryChanged, { scope, params: query });
     await allSettled(searchRequested, { scope });
   };
@@ -179,7 +179,7 @@ describe("stored view and display settings", () => {
     }
   });
 
-  it("display settings are saved and the other windows told", async () => {
+  it("display settings are saved", async () => {
     const m = await freshDisplay();
     const scope = fork();
     await allSettled(m.weekNumbersToggled, { scope, params: true });
@@ -193,7 +193,6 @@ describe("stored view and display settings", () => {
     await allSettled(m.holidayRegionChanged, { scope, params: "nowhere" });
     await allSettled(m.holidayRegionChanged, { scope, params: "PL" });
     expect(stored.get("calm.holidays")).toBe(JSON.stringify("PL"));
-    expect(vi.mocked(broadcast).mock.calls).toEqual(Array(5).fill(["events-changed", { from: "main" }]));
   });
 
   it("settings changed in another window are read again", async () => {

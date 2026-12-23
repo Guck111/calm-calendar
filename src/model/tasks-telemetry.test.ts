@@ -1,16 +1,19 @@
-import { allSettled, fork, scopeBind } from "effector";
+import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { markOnline, savedAnswerShown } from "../shared/api/cache";
-import type { Task, TaskList } from "../shared/api/tasks";
+import { markOnline, savedAnswerShown } from "@/shared/api/cache";
+import type { Task, TaskList } from "@/shared/api/tasks";
 
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
-vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
-const { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx, syncTasksFx } = await import("./tasks");
+const { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } = await import("./tasks-changes");
+const { fetchTasksFx, syncTasksFx } = await import("./tasks-requests");
 const { sidebarModeChanged, tasksPanelRequested } = await import("./sidebar");
 const { connectionChanged } = await import("./connection");
 await import("./tasks-telemetry");
+await import("./tasks-reading");
+await import("./tasks-shared");
 
 const list: TaskList = { id: "mine", googleId: "mine", account: "me@gmail.com", title: "My Tasks" };
 const task = (id: string, completed = false): Task => ({
@@ -189,7 +192,7 @@ describe("usage statistics: the tasks of the day", () => {
           ],
         ],
       });
-    const readIn = async (scope: ReturnType<typeof fork>) => {
+    const readIn = async (scope: Scope) => {
       await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
       return track.mock.calls;
     };
@@ -256,7 +259,7 @@ describe("usage statistics: the tasks of the day", () => {
           ],
         ],
       });
-    const readChanges = async (scope: ReturnType<typeof fork>, accounts = ["me@gmail.com"]) => {
+    const readChanges = async (scope: Scope, accounts = ["me@gmail.com"]) => {
       await allSettled(fetchTasksFx, { scope, params: { accounts, id: 1 } });
       track.mockReset();
       await allSettled(syncTasksFx, { scope, params: { accounts, known: {}, kind: "changes", id: 2 } });

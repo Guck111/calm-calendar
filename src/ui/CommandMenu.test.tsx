@@ -2,18 +2,21 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $draft, eventMoved, eventOpened, eventPatched } from "../model/editor";
-import { freeSlotsRequested } from "../model/free";
-import { $query, searchFocusRequested, searchRequested } from "../model/search";
-import { shortcutsRequested } from "../model/shortcuts";
-import { tasksPanelRequested } from "../model/sidebar";
-import { $cursor, $view, todayClicked } from "../model/view";
-import { welcomeRequested } from "../model/welcome";
-import type { CalendarEvent } from "../shared/api/types";
-import { setLang, t } from "../shared/i18n";
-import { localTimeZone } from "../shared/lib/date";
+import { $draft, eventMoved, eventOpened, eventPatched } from "@/model/editor";
+import { freeSlotsRequested } from "@/model/free";
+import { $query, searchFocusRequested, searchRequested } from "@/model/search";
+import { shortcutsRequested } from "@/model/shortcuts";
+import { tasksPanelRequested } from "@/model/sidebar";
+import { $cursor, $view, todayClicked } from "@/model/view";
+import { welcomeRequested } from "@/model/welcome";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setLang, t } from "@/shared/i18n";
+import { localTimeZone } from "@/shared/lib/date";
 import { MINE, SHARED, appScope, event, renderIn } from "./app-scope.test-utils";
 import { CommandMenu } from "./CommandMenu";
+import "@/model/tasks-changes";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 // jsdom has no matchMedia; the side panel's model asks it whether the window is narrow when it loads
 vi.hoisted(() => {

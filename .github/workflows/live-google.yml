@@ -1,9 +1,12 @@
 name: live-google
 
-# Live checks against real Google with test account A (docs/regression.md, "Live Google checks").
-# Never on pull requests: the token stays with the code of main. Every Monday and by hand
+# Live checks against real Google with the test accounts (docs/regression.md, "Live Google checks").
+# Never on pull requests: the tokens stay with the code of main. Every Monday and by hand
 # (Actions → live-google → Run workflow). The secrets live in the environment "live-google",
 # which only main may use.
+#
+# Each account has a step and a process of its own, which see its token alone. The job "live" is red for a real
+# failure; "every check ran" is red when Google's limits left something not checked.
 on:
   schedule:
     - cron: "0 5 * * 1"
@@ -21,23 +24,64 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: live-google
+    outputs:
+      not_checked: ${{ steps.result.outputs.not_checked }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
       - run: npm ci
 
-      - run: npm run test:live
+      - name: Every check as test account 1
+        run: npm run test:live -- pass 1
         env:
           CALM_LIVE_ACCOUNT: ${{ secrets.CALM_LIVE_ACCOUNT }}
           CALM_LIVE_GUESTS: ${{ secrets.CALM_LIVE_GUESTS }}
           CALM_LIVE_REFRESH_TOKEN: ${{ secrets.CALM_LIVE_REFRESH_TOKEN }}
           CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
           CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}
+
+      - name: What Google limited, as test account 2
+        run: npm run test:live -- pass 2
+        env:
+          CALM_LIVE_ACCOUNT_2: ${{ secrets.CALM_LIVE_ACCOUNT_2 }}
+          CALM_LIVE_GUESTS_2: ${{ secrets.CALM_LIVE_GUESTS_2 }}
+          CALM_LIVE_REFRESH_TOKEN_2: ${{ secrets.CALM_LIVE_REFRESH_TOKEN_2 }}
+          CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
+          CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}
+
+      - name: What Google still limited, as test account 3
+        run: npm run test:live -- pass 3
+        env:
+          CALM_LIVE_ACCOUNT_3: ${{ secrets.CALM_LIVE_ACCOUNT_3 }}
+          CALM_LIVE_GUESTS_3: ${{ secrets.CALM_LIVE_GUESTS_3 }}
+          CALM_LIVE_REFRESH_TOKEN_3: ${{ secrets.CALM_LIVE_REFRESH_TOKEN_3 }}
+          CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
+          CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}
+
+      # exit code 2 is "something is not checked, nothing failed": the next job shows it
+      - name: Passed, failed, not checked
+        id: result
+        if: ${{ !cancelled() }}
+        run: node scripts/live-google.mjs result || test $? -eq 2
+
+  complete:
+    name: every check ran
+    needs: live
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Nothing is left not checked
+        run: |
+          echo "Not checked: $NOT_CHECKED. The names and reasons are in the summary of this run; before a release run them again later."
+          test "$NOT_CHECKED" = 0
+        env:
+          NOT_CHECKED: ${{ needs.live.outputs.not_checked }}

@@ -8,9 +8,10 @@ vi.mock("./bridge", async (original) => ({
   isAppError: (e: unknown) => typeof e === "object" && e !== null && "kind" in e,
 }));
 
-const { calendarRef, calendarVisible, listAllCalendars, saveEvent, splitRef, toCalendarEvent } = await import(
-  "./calendar"
-);
+const { calendarRef, splitRef } = await import("./ref");
+const { calendarVisible, listAllCalendars } = await import("./calendar");
+const { saveEvent } = await import("./event-save");
+const { toCalendarEvent } = await import("./google-events");
 
 beforeEach(() => googleRequest.mockReset());
 

@@ -1,28 +1,28 @@
 import { useUnit } from "effector-react";
-import { t } from "../shared/i18n";
+import { t } from "@/shared/i18n";
 import { useEffect, useRef, useState } from "react";
 import { AuthScreen } from "./AuthScreen";
-import { $demo, $accounts, $authError, $calendarAccessMissing, $calendarAccessUnderAddAccount, $signingIn, signInClicked, signOutClicked } from "../model/auth";
-import type { Calendar } from "../shared/api/types";
-import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from "../model/calendars";
-import { createClicked, draftOpened } from "../model/editor";
-import { quickCreateFx, quickFocusRequested } from "../model/quick";
-import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "../model/sidebar";
-import { openTaskRequested } from "../model/tasks";
+import { $demo, $accounts, $authError, $calendarAccessMissing, $calendarAccessUnderAddAccount, $signingIn, signInClicked, signOutClicked } from "@/model/auth";
+import type { Calendar } from "@/shared/api/types";
+import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from "@/model/calendars";
+import { createClicked, draftOpened } from "@/model/editor";
+import { quickCreateFx, quickFocusRequested } from "@/model/quick";
+import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "@/model/sidebar";
+import { openTaskRequested } from "@/model/tasks";
 import { ConfirmButton } from "./ConfirmButton";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
 import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
-import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
-import { $weekNumbers } from "../model/display";
-import { $lastSynced, syncedText } from "../model/sync";
-import { $updateVersion } from "../model/update";
-import { soundPlayed } from "../model/ui-sound";
-import { $offlineText } from "../model/connection";
-import { $loadError } from "../model/events";
-import { $tier, tierLabel } from "../model/license";
+import { $cursor, $range, $today, $view, dateSelected } from "@/model/view";
+import { $weekNumbers } from "@/model/display";
+import { $lastSynced, syncedText } from "@/model/sync";
+import { $updateVersion } from "@/model/update";
+import { soundPlayed } from "@/model/ui-sound";
+import { $offlineText } from "@/model/connection";
+import { $loadError } from "@/model/events";
+import { $tier, tierLabel } from "@/model/license";
 import {
   formatDayNumber,
   formatWeekNumber,
@@ -33,7 +33,7 @@ import {
   monthGrid,
   startOfMonth,
   weekdayLabels,
-} from "../shared/lib/date";
+} from "@/shared/lib/date";
 import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Tasks } from "./icons";
 import k from "./Key.module.css";
@@ -86,6 +86,7 @@ const MiniMonth = () => {
               ]
             : []),
           <button
+            type="button"
             key={d.getTime()}
             className={cx(
               s.miniDay,

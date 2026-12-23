@@ -1,0 +1,208 @@
+{
+  "nestedTernaries": 99,
+  "files": {
+    "src/agenda/agenda.ts": {
+      "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
+    },
+    "src/alert/AlertWindow.tsx": {
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/app/useEventKeys.ts": {
+      "eslint(complexity): function has a complexity of 31. Maximum allowed is 20.": 1
+    },
+    "src/model/calendars.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/model/editor.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/model/event-draft.ts": {
+      "eslint(complexity): function has a complexity of 24. Maximum allowed is 20.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
+    },
+    "src/model/events.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/model/schedule.test.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
+    },
+    "src/model/schedule.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/model/sync.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
+    },
+    "src/shared/api/changes.ts": {
+      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1
+    },
+    "src/shared/api/freebusy.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/shared/api/google-events.ts": {
+      "eslint(complexity): function has a complexity of 27. Maximum allowed is 20.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
+    },
+    "src/shared/api/memory.ts": {
+      "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 2
+    },
+    "src/shared/api/mock.ts": {
+      "eslint(complexity): async function has a complexity of 26. Maximum allowed is 20.": 1,
+      "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.": 1
+    },
+    "src/shared/api/saved-events.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/shared/api/series/save.ts": {
+      "eslint(complexity): async function has a complexity of 30. Maximum allowed is 20.": 1
+    },
+    "src/shared/lib/free.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/shared/lib/ics/expand.ts": {
+      "eslint(complexity): function has a complexity of 28. Maximum allowed is 20.": 1
+    },
+    "src/shared/lib/ics/parse.ts": {
+      "eslint(complexity): function has a complexity of 43. Maximum allowed is 20.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/shared/lib/ics/rule.ts": {
+      "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
+      "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
+    },
+    "src/shared/lib/ics/zones.ts": {
+      "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 1
+    },
+    "src/shared/lib/rrule.ts": {
+      "eslint(complexity): function has a complexity of 44. Maximum allowed is 20.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
+    },
+    "src/shared/lib/shared-meetings.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/ui/CommandMenu.tsx": {
+      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
+      "jsx-a11y(no-noninteractive-element-to-interactive-role): Non-interactive elements should not be assigned interactive roles.": 2,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
+      "react(refs): Cannot access refs during render": 1
+    },
+    "src/ui/DateField.tsx": {
+      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
+      "jsx-a11y(interactive-supports-focus): Elements with the 'grid' interactive role must be focusable.": 1,
+      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
+      "react(refs): Cannot access refs during render": 4,
+      "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'setTyped'": 1,
+      "react-hooks(exhaustive-deps): React Hook useEffect has an unnecessary dependency: localeVersion.": 1,
+      "react-hooks(exhaustive-deps): React Hook useLayoutEffect has missing dependencies: 'setTyped', and 'commit'": 1
+    },
+    "src/ui/EventDetails.tsx": {
+      "eslint(complexity): function has a complexity of 37. Maximum allowed is 20.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 6
+    },
+    "src/ui/EventEditor.tsx": {
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/EventForm.tsx": {
+      "eslint(complexity): function has a complexity of 50. Maximum allowed is 20.": 1
+    },
+    "src/ui/FreeSlots.tsx": {
+      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/MonthView.tsx": {
+      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/RepeatField.tsx": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/ui/Search.tsx": {
+      "jsx-a11y(role-has-required-aria-props): `option` role is missing required aria props `aria-selected`.": 1,
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/ui/Settings.tsx": {
+      "eslint(max-lines): File has too many lines (792).": 1,
+      "jsx-a11y(interactive-supports-focus): Elements with the 'tablist' interactive role must be focusable.": 1,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
+      "jsx-a11y(role-has-required-aria-props): `switch` role is missing required aria props `aria-checked`.": 11,
+      "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'openSection'": 1,
+      "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'untouched'": 3
+    },
+    "src/ui/Shortcuts.tsx": {
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/Sidebar.tsx": {
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/SignInActions.tsx": {
+      "react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'takesFocus', and 'startButton'": 1,
+      "react-hooks(exhaustive-deps): The ref's value `.current` is accessed directly in the effect cleanup function.": 1
+    },
+    "src/ui/TaskPanel.tsx": {
+      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
+      "typescript(no-deprecated): `FormEvent` is deprecated. FormEvent doesn't actually exist.": 1
+    },
+    "src/ui/TimeField.tsx": {
+      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
+      "jsx-a11y(interactive-supports-focus): Elements with the 'listbox' interactive role must be focusable.": 1,
+      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
+      "react(refs): Cannot access refs during render": 3,
+      "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'setTyped'": 1,
+      "react-hooks(exhaustive-deps): React Hook useEffect has an unnecessary dependency: localeVersion.": 1,
+      "react-hooks(exhaustive-deps): React Hook useLayoutEffect has a missing dependency: 'onInvalidChange'": 1
+    },
+    "src/ui/TimeGrid.tsx": {
+      "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
+      "eslint(complexity): function has a complexity of 32. Maximum allowed is 20.": 1,
+      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
+      "react(refs): Cannot access refs during render": 1,
+      "react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'stop', and 'release'": 1
+    },
+    "src/ui/TimeZoneSelect.tsx": {
+      "react-hooks(exhaustive-deps): React Hook useMemo has an unnecessary dependency: localeVersion.": 1,
+      "react-hooks(exhaustive-deps): React Hook useMemo has unnecessary dependency: localeVersion": 1
+    },
+    "src/ui/UpdateButton.tsx": {
+      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/ViewMenu.tsx": {
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/Welcome.tsx": {
+      "jsx-a11y(role-has-required-aria-props): `switch` role is missing required aria props `aria-checked`.": 1
+    },
+    "src/ui/useBeside.test.tsx": {
+      "jsx-a11y(control-has-associated-label): A control must be associated with a text label.": 3
+    },
+    "src/ui/useBeside.ts": {
+      "react-hooks(exhaustive-deps): React Hook useLayoutEffect has an unnecessary dependency: localeVersion.": 2
+    },
+    "src/ui/useDraggable.ts": {
+      "react(refs): Cannot access refs during render": 1
+    },
+    "src/ui/useFieldPopup.ts": {
+      "react(refs): Cannot access refs during render": 1,
+      "react-hooks(exhaustive-deps): React Hook useLayoutEffect has an unnecessary dependency: localeVersion.": 1
+    },
+    "src/ui/useFitText.ts": {
+      "react-hooks(exhaustive-deps): React Hook useLayoutEffect has an unnecessary dependency: localeVersion.": 1,
+      "typescript(no-non-null-assertion): Forbidden non-null assertion.": 2
+    },
+    "src/ui/useLineRoom.ts": {
+      "typescript(no-non-null-assertion): Forbidden non-null assertion.": 3
+    },
+    "src/widget/DueTasks.tsx": {
+      "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
+    },
+    "src/widget/Widget.tsx": {
+      "eslint(complexity): function has a complexity of 22. Maximum allowed is 20.": 1,
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
+      "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
+    },
+    "src/widget/tasks.ts": {
+      "typescript(no-non-null-assertion): Forbidden non-null assertion.": 2
+    }
+  }
+}

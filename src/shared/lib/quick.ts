@@ -1,7 +1,7 @@
 // Parsing an event from one line: «завтра 19:00 английский 50 мин #личное @Гдыня»
 // or in English "tomorrow 7pm English class 50 min #personal". The language is the UI one.
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
-import { lang as uiLang, t, type Lang } from "../i18n";
+import { lang as uiLang, t, type Lang } from "@/shared/i18n";
 import { addDays, formatTime, formatWeekdayDayMonth, startOfDay, toDateKey, toTimeKey } from "./date";
 import { capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";

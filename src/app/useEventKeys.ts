@@ -3,16 +3,13 @@
 // Ctrl+D — duplicate, Delete — card asking to confirm deletion. After the card, focus returns to the event.
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
-import { $draft, $opened } from "../model/editor";
-import { eventKeyPressed, type EventKeyAction } from "../model/keyboard";
-import { nearest, type Direction } from "../shared/lib/spatial";
-import { isTyping } from "../ui/isTyping";
+import { $draft, $opened } from "@/model/editor";
+import { eventKeyPressed, type EventKeyAction } from "@/model/keyboard";
+import { nearest, type Direction } from "@/shared/lib/spatial";
+import { eventElement } from "@/ui/eventElement";
+import { isTyping } from "@/ui/isTyping";
 
 const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
-
-/** Focused event block (or one containing focus) */
-export const eventElement = (target: EventTarget | null): HTMLElement | null =>
-  target instanceof Element ? target.closest<HTMLElement>("[data-event-key]") : null;
 
 /** Visible event blocks of the current view, in document order */
 const blocks = (): HTMLElement[] =>

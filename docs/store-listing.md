@@ -132,8 +132,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - The desktop widget now stays on the desktop when you press Win+D or minimize all windows. You can click it, drag it and add events there.
-> - “Keep the widget on top” no longer fails to turn on at times after you type in the widget.
+> - When Google asks the app to slow down, the events on screen now stay. Your changes still go to Google, and the calendar updates by itself after a wait.
+> - Without the internet the calendar shows what you moved, added or deleted before the connection was lost. An event no longer returns to its old time, and a deleted one does not come back.
+> - The app sends far fewer requests to Google, also when you page quickly through days and weeks.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -239,8 +240,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Виджет больше не пропадает с рабочего стола, когда вы нажимаете Win+D или сворачиваете все окна. По нему можно щёлкать, его можно перетаскивать, а в нём можно добавлять события.
-> - Настройка «Виджет поверх окон» теперь включается и после ввода текста в виджете. Раньше она иногда не срабатывала.
+> - Когда Google просит приложение подождать, события теперь остаются на экране. Ваши изменения по-прежнему уходят в Google, а календарь после паузы обновляется сам.
+> - Без интернета календарь показывает всё, что вы перенесли, добавили или удалили до потери связи. Событие больше не возвращается на старое время, а удалённое не появляется снова.
+> - Приложение отправляет в Google намного меньше запросов, в том числе когда вы быстро листаете дни и недели.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -346,8 +348,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджет більше не зникає з робочого стола, коли ви натискаєте Win+D або згортаєте всі вікна. Його можна натискати й перетягувати, а в ньому можна додавати події.
-> - Налаштування «Віджет поверх вікон» тепер вмикається й після введення тексту у віджеті. Раніше воно іноді не спрацьовувало.
+> - Коли Google просить застосунок зачекати, події тепер залишаються на екрані. Ваші зміни, як і раніше, надходять до Google, а календар після паузи оновлюється сам.
+> - Без інтернету календар показує все, що ви перенесли, додали або видалили до втрати зв’язку. Подія більше не повертається на старий час, а видалена не з’являється знову.
+> - Застосунок надсилає до Google набагато менше запитів, зокрема коли ви швидко гортаєте дні й тижні.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -453,8 +456,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджэт больш не знікае з працоўнага стала, калі вы націскаеце Win+D або згортваеце ўсе вокны. Яго можна націскаць і перацягваць, а ў ім можна дадаваць падзеі.
-> - Налада «Віджэт паверх вокнаў» цяпер уключаецца і пасля ўводу тэксту ў віджэце. Раней яна часам не спрацоўвала.
+> - Калі Google просіць праграму пачакаць, падзеі цяпер застаюцца на экране. Вашы змены, як і раней, трапляюць у Google, а каляндар пасля паўзы абнаўляецца сам.
+> - Без інтэрнэту каляндар паказвае ўсё, што вы перанеслі, дадалі або выдалілі да страты сувязі. Падзея больш не вяртаецца на стары час, а выдаленая не з’яўляецца зноў.
+> - Праграма адпраўляе ў Google значна менш запытаў, у тым ліку калі вы хутка гартаеце дні і тыдні.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -560,8 +564,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - El widget ya no desaparece del escritorio al pulsar Win+D o minimizar todas las ventanas. Puedes hacer clic en él, arrastrarlo y añadir eventos.
-> - Ahora «Widget siempre visible» también se puede activar después de escribir en el widget. Antes, a veces no funcionaba.
+> - Cuando Google pide a la aplicación que espere, los eventos ahora siguen en pantalla. Tus cambios se siguen enviando a Google y, tras la espera, el calendario se actualiza solo.
+> - Sin internet, el calendario muestra lo que moviste, añadiste o eliminaste antes de perder la conexión. Los eventos ya no vuelven a su hora anterior y los eliminados no reaparecen.
+> - La aplicación envía muchas menos solicitudes a Google, también cuando pasas rápido de un día o una semana a otra.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -667,8 +672,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Le widget ne disparaît plus du bureau quand vous appuyez sur Win+D ou réduisez toutes les fenêtres. Vous pouvez cliquer dessus, le déplacer et y ajouter des événements.
-> - Vous pouvez désormais activer « Widget toujours au premier plan » même après une saisie dans le widget. Auparavant, l’option restait parfois sans effet.
+> - Quand Google demande à l’application de patienter, les événements restent désormais à l’écran. Vos modifications sont toujours envoyées à Google et, après l’attente, le calendrier se met à jour tout seul.
+> - Sans internet, le calendrier affiche ce que vous avez déplacé, ajouté ou supprimé avant la perte de connexion. Un événement ne revient plus à son ancienne heure et un événement supprimé ne réapparaît plus.
+> - L’application envoie beaucoup moins de requêtes à Google, même quand vous faites défiler rapidement les jours et les semaines.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -774,8 +780,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - O widget não desaparece mais da área de trabalho quando você pressiona Win+D ou minimiza todas as janelas. Você pode clicar nele, arrastá-lo e adicionar eventos.
-> - Agora você também consegue ativar “Widget sempre visível” depois de digitar no widget. Antes, às vezes não funcionava.
+> - Quando o Google pede ao aplicativo que espere, os eventos agora continuam na tela. Suas alterações continuam sendo enviadas ao Google e, depois da espera, o calendário se atualiza sozinho.
+> - Sem internet, o calendário mostra o que você moveu, adicionou ou excluiu antes de perder a conexão. Um evento não volta mais ao horário antigo, e um evento excluído não reaparece.
+> - O aplicativo envia muito menos solicitações ao Google, inclusive quando você passa rapidamente pelos dias e semanas.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -881,8 +888,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Das Widget verschwindet nicht mehr vom Desktop, wenn du Win+D drückst oder alle Fenster minimierst. Du kannst es dort anklicken, verschieben und Termine hinzufügen.
-> - „Widget immer im Vordergrund“ lässt sich jetzt auch nach einer Eingabe im Widget zuverlässig einschalten. Bisher blieb die Einstellung manchmal ohne Wirkung.
+> - Wenn Google die App um eine Pause bittet, bleiben die Termine jetzt auf dem Bildschirm. Deine Änderungen gehen weiterhin an Google, und nach der Pause aktualisiert sich der Kalender von selbst.
+> - Ohne Internet zeigt der Kalender, was du vor dem Verbindungsabbruch verschoben, hinzugefügt oder gelöscht hast. Ein Termin springt nicht mehr auf seine alte Zeit zurück, und ein gelöschter taucht nicht wieder auf.
+> - Die App sendet deutlich weniger Anfragen an Google, auch wenn du schnell durch Tage und Wochen blätterst.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -988,8 +996,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D を押したり、すべてのウィンドウを最小化したりしても、ウィジェットがデスクトップから消えなくなりました。そのままクリック、ドラッグ、予定の追加ができます。
-> - ウィジェットに文字を入力した後、「ウィジェットを常に手前に表示」がオンにならないことがある問題を修正しました。
+> - Google から待つよう求められても、画面の予定が消えなくなりました。変更はこれまでどおり Google に送られ、しばらくするとカレンダーが自動で更新されます。
+> - インターネットに接続していないときも、接続が切れる前に移動、追加、削除した内容が表示されます。予定が元の時刻に戻ったり、削除した予定が再び表示されたりしなくなりました。
+> - 日や週をすばやく切り替えたときも含め、Google へのリクエストが大幅に減りました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1095,8 +1104,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 按 Win+D 或最小化所有窗口时，小组件不再从桌面上消失。你可以在桌面上点击、拖动小组件，还可以添加活动。
-> - 修复了在小组件中输入文字后，“小组件始终置顶”有时无法开启的问题。
+> - 当 Google 要求应用稍候时，屏幕上的活动现在会保留。你的更改仍会发送到 Google，等待结束后日历会自动更新。
+> - 没有网络时，日历会显示你在断网前移动、添加或删除的内容。活动不再跳回原来的时间，已删除的活动也不会再次出现。
+> - 应用向 Google 发送的请求大幅减少，快速翻看日期和星期时也是如此。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1202,8 +1212,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D दबाने या सभी विंडो छोटी करने पर विजेट अब डेस्कटॉप से गायब नहीं होता। आप वहीं उस पर क्लिक कर सकते हैं, उसे खींच सकते हैं और इवेंट जोड़ सकते हैं।
-> - विजेट में टाइप करने के बाद “विजेट हमेशा ऊपर रखें” अब ठीक से चालू होता है। पहले यह कभी-कभी काम नहीं करता था।
+> - जब Google ऐप को रुकने के लिए कहता है, तब भी इवेंट अब स्क्रीन पर बने रहते हैं। आपके बदलाव पहले की तरह Google को भेजे जाते हैं और थोड़ी देर बाद कैलेंडर अपने आप अपडेट हो जाता है।
+> - इंटरनेट न होने पर कैलेंडर वह सब दिखाता है जो आपने कनेक्शन टूटने से पहले खिसकाया, जोड़ा या हटाया था। इवेंट अब अपने पुराने समय पर नहीं लौटता और हटाया गया इवेंट दोबारा नहीं दिखता।
+> - ऐप Google को बहुत कम अनुरोध भेजता है, तब भी जब आप दिन और सप्ताह तेज़ी से बदलते हैं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1309,8 +1320,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - لم تعد الأداة تختفي من سطح المكتب عند الضغط على Win+D أو تصغير جميع النوافذ. يمكنك النقر عليها وسحبها وإضافة الأحداث منها.
-> - أصبح خيار «إبقاء الأداة فوق النوافذ» يعمل أيضًا بعد الكتابة في الأداة. في السابق لم يكن يعمل أحيانًا.
+> - عندما يطلب Google من التطبيق الانتظار، تبقى الأحداث الآن على الشاشة. تستمر تغييراتك في الوصول إلى Google، ويتحدّث التقويم تلقائيًا بعد الانتظار.
+> - من دون إنترنت، يعرض التقويم ما نقلته أو أضفته أو حذفته قبل انقطاع الاتصال. لم يعد الحدث يرجع إلى وقته القديم، ولا يظهر الحدث المحذوف من جديد.
+> - يرسل التطبيق إلى Google طلبات أقل بكثير، حتى عند التنقل السريع بين الأيام والأسابيع.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1416,8 +1428,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D চাপলে বা সব উইন্ডো মিনিমাইজ করলে উইজেট আর ডেস্কটপ থেকে হারিয়ে যায় না। সেখানেই উইজেটে ক্লিক করতে, এটি টেনে সরাতে এবং ইভেন্ট যোগ করতে পারবেন।
-> - উইজেটে টাইপ করার পরেও এখন “উইজেট সব উইন্ডোর ওপরে রাখুন” চালু হয়। আগে কখনও কখনও এটি কাজ করত না।
+> - Google অ্যাপটিকে অপেক্ষা করতে বললেও ইভেন্টগুলো এখন স্ক্রিনে থেকে যায়। আপনার পরিবর্তন আগের মতোই Google-এ পাঠানো হয় এবং কিছুক্ষণ পরে ক্যালেন্ডার নিজে থেকেই আপডেট হয়।
+> - ইন্টারনেট না থাকলে, সংযোগ বিচ্ছিন্ন হওয়ার আগে আপনি যা সরিয়েছেন, যোগ করেছেন বা মুছেছেন, ক্যালেন্ডার তা দেখায়। ইভেন্ট আর পুরোনো সময়ে ফিরে যায় না এবং মুছে ফেলা ইভেন্ট আবার দেখা যায় না।
+> - অ্যাপটি Google-এ অনেক কম অনুরোধ পাঠায়, দ্রুত দিন ও সপ্তাহ বদলালেও।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 

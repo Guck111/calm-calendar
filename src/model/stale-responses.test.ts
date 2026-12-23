@@ -1,8 +1,8 @@
 // Responses that arrive after the person moved on (signed out, paged further) must not change the screen
 import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
-import type { AllCalendars } from "../shared/api/calendar";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
+import type { AllCalendars } from "@/shared/api/calendar";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { $calendars, fetchCalendarsFx } from "./calendars";
 import { $events, $loadError, fetchEventsFx } from "./events";

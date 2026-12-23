@@ -1,11 +1,11 @@
 //! Keeps the app within Google's limits, for all windows together: a few requests at once, and after Google refused an
 //! account for too many of them, a pause in the reads that fill the screen. What a person does goes on
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Place, Result};
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use tokio::sync::Semaphore;
+use tokio::sync::{Notify, Semaphore};
 
 const SCREEN_READS_AT_ONCE: usize = 8;
 const ACTIONS_AT_ONCE: usize = 4;
@@ -36,9 +36,32 @@ struct Pause {
 pub struct Traffic {
     screen: Semaphore,
     actions: Semaphore,
+    /// by account. Kept after a sign-out: Google counts the requests of the person, a new sign-in changes nothing there
     pauses: Mutex<HashMap<String, Pause>>,
-    /// how many screen reads could not reach Google, and why the last one could not
-    unreachable: Mutex<(u64, String)>,
+    network: Mutex<Network>,
+    /// a screen read has ended
+    ended: Notify,
+}
+
+/// What the screen reads tell of the network
+#[derive(Default)]
+struct Network {
+    /// reads on their way
+    out: usize,
+    /// how many could not reach Google
+    failures: u64,
+    /// why the last one could not, until a later one reaches it
+    lost: Option<(String, Place)>,
+}
+
+/// A screen read on its way, until it has ended or was given up
+struct OnItsWay<'a>(&'a Traffic);
+
+impl Drop for OnItsWay<'_> {
+    fn drop(&mut self) {
+        held(&self.0.network).out -= 1;
+        self.0.ended.notify_waiters();
+    }
 }
 
 impl Default for Traffic {
@@ -47,7 +70,8 @@ impl Default for Traffic {
             screen: Semaphore::new(SCREEN_READS_AT_ONCE),
             actions: Semaphore::new(ACTIONS_AT_ONCE),
             pauses: Mutex::default(),
-            unreachable: Mutex::default(),
+            network: Mutex::default(),
+            ended: Notify::new(),
         }
     }
 }
@@ -93,24 +117,47 @@ impl Traffic {
     }
 
     async fn read_for_screen<T>(&self, limited: Option<&str>, request: impl Future<Output = Result<T>>) -> Result<T> {
-        let failures_before = held(&self.unreachable).0;
+        let failures_before = held(&self.network).failures;
         let _slot = self.screen.acquire().await;
-        if let Some(left) = limited.and_then(|account| self.pause_left(account)) {
-            return Err(Error::Paused { left });
-        }
-        {
-            let unreachable = held(&self.unreachable);
-            // without network each request may take half a minute to fail: the ones in the queue do not try in turn
-            if unreachable.0 != failures_before {
-                return Err(Error::network(unreachable.1.clone()));
-            }
-        }
+        let _on_its_way = self.set_out(limited, failures_before).await?;
         let answer = request.await;
-        if let Err(Error::Network { text, .. }) = &answer {
-            let mut unreachable = held(&self.unreachable);
-            *unreachable = (unreachable.0 + 1, text.clone());
+        let mut network = held(&self.network);
+        if let Err(Error::Network { text, at }) = &answer {
+            network.failures += 1;
+            network.lost = Some((text.clone(), *at));
+        } else {
+            network.lost = None;
         }
+        drop(network);
         answer
+    }
+
+    /// Without network each request may take half a minute to fail, so the ones in the queue do not try in turn. But one
+    /// lost connection is no lost network: after it they wait for what the reads on their way bring
+    async fn set_out(&self, limited: Option<&str>, failures_before: u64) -> Result<OnItsWay<'_>> {
+        loop {
+            let ended = self.ended.notified();
+            tokio::pin!(ended);
+            ended.as_mut().enable();
+            if let Some(left) = limited.and_then(|account| self.pause_left(account)) {
+                return Err(Error::Paused { left });
+            }
+            {
+                let mut network = held(&self.network);
+                match &network.lost {
+                    Some((text, at)) if network.failures != failures_before => {
+                        if network.out == 0 {
+                            return Err(Error::Network { text: text.clone(), at: *at });
+                        }
+                    }
+                    _ => {
+                        network.out += 1;
+                        return Ok(OnItsWay(self));
+                    }
+                }
+            }
+            ended.await;
+        }
     }
 
     /// a refusal for too many requests tells how long the pause it began lasts
@@ -142,7 +189,6 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use tokio::sync::Notify;
 
     const ME: Option<&str> = Some("me@gmail.com");
 
@@ -244,19 +290,20 @@ mod tests {
         assert!(matches!(traffic.with_pause("work@gmail.com", too_many()), Error::Google { status: 403, .. }));
     }
 
-    type Answer = fn() -> Result<()>;
+    /// what the request with this number gets
+    type Answer = fn(usize) -> Result<()>;
 
     /// starts this many requests that wait for the gate, and tells how many went out
     async fn started(traffic: &Arc<Traffic>, purpose: Purpose, count: usize, gate: &Arc<Notify>, answer: Answer) -> (Arc<AtomicUsize>, Vec<tokio::task::JoinHandle<Result<()>>>) {
         let out = Arc::new(AtomicUsize::new(0));
         let sent = (0..count)
-            .map(|_| {
+            .map(|number| {
                 let (traffic, gate, out) = (traffic.clone(), gate.clone(), out.clone());
                 tokio::spawn(async move {
                     let request = async {
                         out.fetch_add(1, Ordering::SeqCst);
                         gate.notified().await;
-                        answer()
+                        answer(number)
                     };
                     traffic.send(purpose, ME, request).await
                 })
@@ -272,8 +319,8 @@ mod tests {
     async fn a_few_requests_go_at_once_and_changes_do_not_wait_behind_the_reads() {
         let traffic = Arc::new(Traffic::default());
         let gate = Arc::new(Notify::new());
-        let (reads, reading) = started(&traffic, Purpose::Screen, 20, &gate, || Ok(())).await;
-        let (changes, changing) = started(&traffic, Purpose::Action, 10, &gate, || Ok(())).await;
+        let (reads, reading) = started(&traffic, Purpose::Screen, 20, &gate, |_| Ok(())).await;
+        let (changes, changing) = started(&traffic, Purpose::Action, 10, &gate, |_| Ok(())).await;
         assert_eq!((reads.load(Ordering::SeqCst), changes.load(Ordering::SeqCst)), (SCREEN_READS_AT_ONCE, ACTIONS_AT_ONCE));
         for sent in reading.into_iter().chain(changing) {
             while !sent.is_finished() {
@@ -287,7 +334,7 @@ mod tests {
 
     #[tokio::test]
     async fn reads_still_in_the_queue_when_google_refuses_or_the_network_is_lost_are_not_sent() {
-        let answers: [(Answer, &str); 2] = [(|| Err(too_many()), "paused"), (|| Err(Error::network("dns error".into())), "network")];
+        let answers: [(Answer, &str); 2] = [(|_| Err(too_many()), "paused"), (|_| Err(Error::network("dns error".into())), "network")];
         for (answer, kind) in answers {
             let traffic = Arc::new(Traffic::default());
             let gate = Arc::new(Notify::new());
@@ -303,12 +350,86 @@ mod tests {
         }
     }
 
+    async fn turns() {
+        for _ in 0..100 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_read_lost_among_others_that_reach_google_does_not_take_the_queue_with_it() {
+        let traffic = Arc::new(Traffic::default());
+        let gate = Arc::new(Notify::new());
+        let one_lost = |number| if number == 0 { Err(Error::network("reset".into())) } else { Ok(()) };
+        let (out, sent) = started(&traffic, Purpose::Screen, SCREEN_READS_AT_ONCE + 5, &gate, one_lost).await;
+        gate.notify_one();
+        turns().await;
+        // whether the network is there, the reads still on their way will tell
+        assert_eq!(out.load(Ordering::SeqCst), SCREEN_READS_AT_ONCE);
+        assert_eq!(sent.iter().filter(|read| read.is_finished()).count(), 1);
+        gate.notify_one();
+        turns().await;
+        assert_eq!(out.load(Ordering::SeqCst), SCREEN_READS_AT_ONCE + 2);
+        let mut kinds = vec![];
+        for read in sent {
+            while !read.is_finished() {
+                gate.notify_waiters();
+                tokio::task::yield_now().await;
+            }
+            kinds.push(read.await.unwrap().map_err(|e| e.kind()));
+        }
+        assert_eq!(kinds[0], Err("network"));
+        assert_eq!(kinds[1..], [Ok(()); SCREEN_READS_AT_ONCE + 4]);
+    }
+
+    #[tokio::test]
+    async fn a_refusal_of_google_tells_that_the_network_is_there_and_a_pause_begun_meanwhile_is_kept() {
+        for (error, kind, queued) in [(503, "google", "google"), (429, "google", "paused")] {
+            let traffic = Arc::new(Traffic::default());
+            let gate = Arc::new(Notify::new());
+            let answer: Answer = if error == 503 {
+                |number| Err(if number == 0 { Error::network("reset".into()) } else { refused(503, None) })
+            } else {
+                |number| Err(if number == 0 { Error::network("reset".into()) } else { refused(429, None) })
+            };
+            let (_, sent) = started(&traffic, Purpose::Screen, SCREEN_READS_AT_ONCE + 1, &gate, answer).await;
+            gate.notify_one();
+            turns().await;
+            let mut kinds = vec![];
+            for read in sent {
+                while !read.is_finished() {
+                    gate.notify_waiters();
+                    tokio::task::yield_now().await;
+                }
+                kinds.push(read.await.unwrap().unwrap_err().kind());
+            }
+            assert_eq!(kinds[1], kind);
+            assert_eq!(kinds[SCREEN_READS_AT_ONCE], queued);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_read_given_up_on_its_way_does_not_keep_the_queue_waiting() {
+        let traffic = Arc::new(Traffic::default());
+        let gate = Arc::new(Notify::new());
+        let (_, mut sent) = started(&traffic, Purpose::Screen, SCREEN_READS_AT_ONCE + 1, &gate, |_| Err(Error::network("reset".into()))).await;
+        gate.notify_one();
+        turns().await;
+        let queued = sent.pop().unwrap();
+        assert!(!queued.is_finished());
+        sent.iter().for_each(tokio::task::JoinHandle::abort);
+        assert_eq!(queued.await.unwrap().unwrap_err().kind(), "network");
+    }
+
     #[tokio::test]
     async fn a_read_held_back_without_network_tells_the_reason_of_the_one_that_failed() {
         let traffic = Arc::new(Traffic::default());
         let gate = Arc::new(Notify::new());
-        let (_, mut sent) = started(&traffic, Purpose::Screen, SCREEN_READS_AT_ONCE + 1, &gate, || Err(Error::network("dns error".into()))).await;
+        let (_, mut sent) = started(&traffic, Purpose::Screen, SCREEN_READS_AT_ONCE + 1, &gate, |_| Err(Error::network("dns error".into()))).await;
         gate.notify_waiters();
-        assert_eq!(sent.pop().unwrap().await.unwrap().unwrap_err().to_string(), "Network: dns error");
+        let held_back = sent.pop().unwrap().await.unwrap().unwrap_err();
+        let failed = sent.pop().unwrap().await.unwrap().unwrap_err();
+        assert_eq!(held_back.to_string(), "Network: dns error");
+        assert_eq!(held_back.place(), failed.place());
     }
 }

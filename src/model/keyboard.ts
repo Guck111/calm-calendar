@@ -1,7 +1,7 @@
 // Keys on a selected event block: Enter — card, E — edit, Ctrl+D — duplicate, Delete — delete.
 // The DOM (focus) knows which block is selected; the event key and the action arrive here.
 import { createEvent, sample } from "effector";
-import type { CalendarEvent } from "../shared/api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { $writableCalendars } from "./calendars";
 import { $events } from "./events";
 import { deleteArmed, duplicateClicked, editClicked, eventOpened } from "./editor";

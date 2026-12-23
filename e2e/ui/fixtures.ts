@@ -1,19 +1,19 @@
 // Common setup of the interface tests: a fixed clock, the app language and settings in localStorage.
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
-import type { Lang } from "../../src/shared/i18n";
-import { en } from "../../src/shared/i18n/en";
-import { ru } from "../../src/shared/i18n/ru";
-import { uk } from "../../src/shared/i18n/uk";
-import { be } from "../../src/shared/i18n/be";
-import { es } from "../../src/shared/i18n/es";
-import { fr } from "../../src/shared/i18n/fr";
-import { pt } from "../../src/shared/i18n/pt";
-import { de } from "../../src/shared/i18n/de";
-import { ja } from "../../src/shared/i18n/ja";
-import { zh } from "../../src/shared/i18n/zh";
-import { hi } from "../../src/shared/i18n/hi";
-import { ar } from "../../src/shared/i18n/ar";
-import { bn } from "../../src/shared/i18n/bn";
+import type { Lang } from "@/shared/i18n";
+import { en } from "@/shared/i18n/en";
+import { ru } from "@/shared/i18n/ru";
+import { uk } from "@/shared/i18n/uk";
+import { be } from "@/shared/i18n/be";
+import { es } from "@/shared/i18n/es";
+import { fr } from "@/shared/i18n/fr";
+import { pt } from "@/shared/i18n/pt";
+import { de } from "@/shared/i18n/de";
+import { ja } from "@/shared/i18n/ja";
+import { zh } from "@/shared/i18n/zh";
+import { hi } from "@/shared/i18n/hi";
+import { ar } from "@/shared/i18n/ar";
+import { bn } from "@/shared/i18n/bn";
 
 export const DICTS = { en, ru, uk, be, es, fr, pt, de, ja, zh, hi, ar, bn };
 
@@ -41,7 +41,7 @@ export const setup = ({ now, storage }: { now: typeof NOW; storage: Record<strin
       if (args.length) super(...(args as []));
       else super(Real.now() + offset);
     }
-    static now() {
+    static override now() {
       return Real.now() + offset;
     }
   }

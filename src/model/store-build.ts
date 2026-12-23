@@ -1,5 +1,5 @@
 import { createEffect, createStore, sample } from "effector";
-import { isStoreBuild } from "../shared/api/store";
+import { isStoreBuild } from "@/shared/api/store";
 import { appStarted } from "./auth";
 
 export const checkStoreFx = createEffect(isStoreBuild);

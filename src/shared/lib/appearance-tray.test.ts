@@ -7,13 +7,13 @@ const mocks = vi.hoisted(() => ({
   tauri: true,
   invoke: vi.fn(async (_cmd: string, _args?: object): Promise<unknown> => undefined),
 }));
-vi.mock("../api/invoke", async (real) => ({
+vi.mock("@/shared/api/invoke", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
   },
 }));
-vi.mock("../api/bus", async (real) => ({ ...(await real<object>()), broadcast: () => {} }));
+vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: () => {} }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 
 beforeEach(() => {

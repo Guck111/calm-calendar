@@ -4,13 +4,14 @@
 // however many there were.
 // Accounts that could not be read are tried every minute: the regular refresh runs only once the calendar is shown.
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { worthRetrying } from "../shared/api/bridge";
-import { t } from "../shared/i18n";
-import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
+import { worthRetrying } from "@/shared/api/bridge";
+import { t } from "@/shared/i18n";
+import { formatShortDate, formatTime, isSameDay } from "@/shared/lib/date";
 import { $statusUnread, fetchStatusFx } from "./auth";
 import { $retryCalendarList, calendarsFailed } from "./calendars";
-import { $displayedOfflineSince } from "./connection";
+import { $displayedOfflineSince, oldest } from "./connection";
 import { eventsFailed, eventsLoaded, refreshRequested } from "./events";
+import { $scheduleWaits, scheduleTried } from "./schedule";
 
 const DELAYS = [5_000, 15_000, 60_000];
 
@@ -36,11 +37,12 @@ const loaded = sample({
   clock: eventsLoaded,
   source: $awaitingGoogle,
   filter: (awaiting, r) => !awaiting.length && !r.temporarilyFailed?.length,
-  fn: () => Date.now(),
+  // a calendar not asked this time is as old as its answer
+  fn: (_, { answers = {} }) => oldest(Date.now(), ...Object.values(answers).map((a) => a?.at)) as number,
 });
 
 /** something failed to load or saved data is shown without network; empty: nothing to wait for, so no retry */
-const trouble = merge([
+const screenTrouble = merge([
   fetchStatusFx.fail.map((): Awaited => [undefined]),
   sample({
     clock: [eventsFailed, calendarsFailed],
@@ -53,11 +55,22 @@ const trouble = merge([
     fn: (awaiting, r) => (r.temporarilyFailed?.length ? [...awaiting, r.retryIn] : awaiting),
   }),
 ]);
+/** the same for the events of the small windows */
+const scheduleTrouble = sample({ clock: scheduleTried.filterMap((waiting) => waiting ?? undefined), source: $awaitingGoogle, fn: (awaiting, { retryIn }): Awaited => [...awaiting, retryIn] });
+const trouble = merge([screenTrouble, scheduleTrouble]);
+
+const $screenWaits = createStore(false).on(screenTrouble, (waits, awaited) => waits || awaited.length > 0).reset(loaded);
+/** neither the screen nor the small windows wait for Google, whichever came last */
+const allLoaded = sample({
+  clock: [loaded, scheduleTried],
+  source: combine($screenWaits, $scheduleWaits, (screen, schedule) => !screen && !schedule),
+  filter: Boolean,
+});
 
 /** how many retries in a row there have been */
 const $attempt = createStore(0)
   .on(retryFx.done, (n) => n + 1)
-  .reset([loaded, retryClicked, sample({ clock: $statusUnread, filter: (unread) => !unread })]);
+  .reset([allLoaded, retryClicked, sample({ clock: $statusUnread, filter: (unread) => !unread })]);
 
 const $nextDelay = combine($attempt, $statusUnread, (attempt, unread) => retryDelay(unread ? Math.min(attempt, DELAYS.length - 1) : attempt));
 

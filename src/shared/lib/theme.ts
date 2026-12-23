@@ -1,5 +1,5 @@
 // Color theme: shared by the main window and the widget
-import { broadcast, inTauri } from "../api/bus";
+import { broadcast, inTauri } from "@/shared/api/bus";
 import { followStored } from "./follow-stored";
 import { readJson, writeJson } from "./storage";
 

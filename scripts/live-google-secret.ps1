@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)] [string] $Account,
     [string] $Guests = "",
+    [ValidateRange(1, 3)] [int] $Number = 1,
     [string] $Identifier = "",
     [string] $Repo = "Guck111/calm-calendar",
     [string] $Gh = "C:\Program Files\GitHub CLI\gh.exe",
@@ -83,7 +84,7 @@ if ($Check) {
     return
 }
 
-if (-not $Guests) { throw "Give -Guests: test account 2, the guest the live checks may add" }
+if (-not $Guests) { throw "Give -Guests: another test account, the guest the live checks may add" }
 
 function Invoke-Gh([string] $Step, [string[]] $Arguments, [string] $Piped) {
     $output = if ($Piped) { $Piped | & $Gh @Arguments } else { & $Gh @Arguments }
@@ -96,8 +97,9 @@ Invoke-Gh "create the environment live-google" @("api", "--method", "PUT", $envi
 $branches = Invoke-Gh "read the branches of live-google" @("api", "$environment/deployment-branch-policies", "--jq", ".branch_policies[].name")
 if ($branches -notcontains "main") { Invoke-Gh "let main use live-google" @("api", "--method", "POST", "$environment/deployment-branch-policies", "-f", "name=main", "-f", "type=branch") | Out-Null }
 
-Invoke-Gh "set CALM_LIVE_REFRESH_TOKEN" @("secret", "set", "CALM_LIVE_REFRESH_TOKEN", "--env", "live-google", "--repo", $Repo) $token
+$suffix = if ($Number -eq 1) { "" } else { "_$Number" }
+Invoke-Gh "set CALM_LIVE_REFRESH_TOKEN$suffix" @("secret", "set", "CALM_LIVE_REFRESH_TOKEN$suffix", "--env", "live-google", "--repo", $Repo) $token
 $token = $null
-Invoke-Gh "set CALM_LIVE_ACCOUNT" @("secret", "set", "CALM_LIVE_ACCOUNT", "--env", "live-google", "--repo", $Repo, "--body", $Account)
-Invoke-Gh "set CALM_LIVE_GUESTS" @("secret", "set", "CALM_LIVE_GUESTS", "--env", "live-google", "--repo", $Repo, "--body", $Guests)
-"The environment live-google of $Repo has the sign-in of $Account from $Identifier; only main can use it, and signing out of $Account in any build with a client of the testing project revokes it"
+Invoke-Gh "set CALM_LIVE_ACCOUNT$suffix" @("secret", "set", "CALM_LIVE_ACCOUNT$suffix", "--env", "live-google", "--repo", $Repo, "--body", $Account)
+Invoke-Gh "set CALM_LIVE_GUESTS$suffix" @("secret", "set", "CALM_LIVE_GUESTS$suffix", "--env", "live-google", "--repo", $Repo, "--body", $Guests)
+"The environment live-google of $Repo has the sign-in of $Account from $Identifier as test account $Number; only main can use it, and signing out of $Account in any build with a client of the testing project revokes it"

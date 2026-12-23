@@ -1,6 +1,6 @@
 // French UI strings. Same keys as ru.ts, the compiler checks it.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 const frUnits: Record<Freq, [string, string]> = {
   DAILY: ["jour", "jours"],

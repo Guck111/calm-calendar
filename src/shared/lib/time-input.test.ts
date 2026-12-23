@@ -1,6 +1,6 @@
 // Time typed by hand into the time fields
 import { afterEach, describe, expect, it } from "vitest";
-import { setFormat, setLang } from "../i18n";
+import { setFormat, setLang } from "@/shared/i18n";
 import { timeParts } from "./date";
 import { displayTime, keyOfMinutes, latinDigits, minutesOfKey, parseTime, pickerColumns, stepTime, withPart } from "./time-input";
 

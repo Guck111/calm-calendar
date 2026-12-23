@@ -1,11 +1,12 @@
 // Guests' availability in the event form: whether each guest is busy at the time of the event, and the nearest
 // times when everyone is free. Google tells only the busy stretches, never what the events are.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { draftInstant, draftZone, hasGuests, splitRef } from "../shared/api/calendar";
-import { queryBusy } from "../shared/api/freebusy";
-import type { Account, AppError, EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { addCalendarDays, startOfDay, toDateKey, toTimeKey, type DateRange } from "../shared/lib/date";
+import { draftInstant, draftZone, hasGuests } from "@/shared/api/google-events";
+import { splitRef } from "@/shared/api/ref";
+import { queryBusy } from "@/shared/api/freebusy";
+import type { Account, AppError, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { addCalendarDays, startOfDay, toDateKey, toTimeKey, type DateRange } from "@/shared/lib/date";
 import {
   SEARCH_DAYS,
   commonSlots,
@@ -13,9 +14,9 @@ import {
   withoutSlot,
   type Busy,
   type GuestState,
-} from "../shared/lib/find-time";
-import { readFreeOptions, type Slot } from "../shared/lib/free";
-import { wallClock } from "../shared/lib/tz";
+} from "@/shared/lib/find-time";
+import { readFreeOptions, type Slot } from "@/shared/lib/free";
+import { wallClock } from "@/shared/lib/tz";
 import { $accounts, hasFeature } from "./auth";
 import { $draft, $mode, draftChanged } from "./editor";
 import { languageChanged } from "./locale";

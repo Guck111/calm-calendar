@@ -1,8 +1,12 @@
 // Google did the request, but its answer never came: what is in Google after the next save of the same draft
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 import { setCurrent } from "./active-account";
-import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent, splitRef } from "./calendar";
+import { applyChange, remindInQuietChange } from "@/model/event-draft";
+import { bodyBaseline } from "./google-events";
+import { calendarRef, splitRef } from "./ref";
+import { deleteOccurrence } from "./event-delete";
+import { saveEditedEvent, saveEvent } from "./event-save";
 import type { AppError, EventDraft, Scope } from "./types";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
@@ -36,6 +40,13 @@ const failures: Record<Fault, AppError> = {
   forbidden: { kind: "google", status: 403, message: "403: Forbidden" },
 };
 
+type Hidden = Record<string, Record<string, string | null>>;
+/** Google changes the hidden fields one by one, and a null takes one off:
+ *  https://developers.google.com/workspace/calendar/api/guides/extended-properties. Of a null for all of them it says nothing */
+const hiddenAfter = (was: Hidden = {}, patch: Hidden | null = {}): Hidden =>
+  Object.fromEntries([...new Set([...Object.keys(was), ...Object.keys(patch ?? {})])].map((scope) =>
+    [scope, Object.fromEntries(Object.entries({ ...was[scope], ...patch?.[scope] }).filter(([, value]) => value !== null))]));
+
 const perform = (calendar: string, method: string, id: string | undefined, action: string | undefined, query: Record<string, string>, body: Record<string, unknown>) => {
   const events = (calendars[calendar] ??= new Map());
   if (method === "POST" && !id) {
@@ -52,11 +63,13 @@ const perform = (calendar: string, method: string, id: string | undefined, actio
   if (action === "move") {
     events.delete(event.id);
     (calendars[query.destination] ??= new Map()).set(event.id, event);
-    return event;
+    // seen live: the answer is of the calendar left
+    return { ...event, status: "cancelled" };
   }
   if (method === "DELETE") return void events.set(event.id, { id: event.id, status: "cancelled" });
   if (query.sendUpdates === "all") invitations.push(`changed ${event.id}`);
-  const next = Object.entries({ ...event, ...body }).filter(([, value]) => value !== null);
+  const hidden = "extendedProperties" in body ? { extendedProperties: hiddenAfter(event.extendedProperties as Hidden, body.extendedProperties as Hidden) } : {};
+  const next = Object.entries({ ...event, ...body, ...hidden }).filter(([, value]) => value !== null);
   return void events.set(event.id, Object.fromEntries(next) as Stored);
 };
 
@@ -136,10 +149,54 @@ describe("a new event whose answer is lost", () => {
     const [event] = live("home");
     expect(live("home")).toHaveLength(1);
     expect(event).toMatchObject({ summary: "Supper", start: { dateTime: "2026-11-11T09:30:00.000Z" }, end: { dateTime: "2026-11-11T11:00:00.000Z" } });
-    expect([event.colorId, event.recurrence]).toEqual([undefined, undefined]);
+    // no repeat goes as an empty list, as when it is taken off a series
+    expect([event.colorId, event.recurrence]).toEqual([undefined, []]);
     const patch = googleRequest.mock.calls.at(-1) as unknown[];
     expect(Object.keys(patch[4] as object).sort()).toEqual(["colorId", "end", "recurrence", "start", "summary"]);
     expect(patch[3]).toEqual({ sendUpdates: "all" });
+  });
+
+  it.each<[string, Partial<EventDraft>, Partial<EventDraft>]>([
+    ["title, place and description", { title: "Supper", location: "Room 1", description: "Bring wine" }, { title: "", location: "", description: "" }],
+    ["time", { startTime: "09:00", endTime: "10:00", timeZone: "Asia/Tokyo" }, { startTime: "10:00", endTime: "11:00", timeZone: "UTC" }],
+    ["an all-day event", { allDay: true }, { allDay: false }],
+    ["guests", { guests: [GUEST, { email: "ivan@example.com" }] }, { guests: [] }],
+    ["the color", { colorId: "5" }, { colorId: "" }],
+    ["attachments", { attachments: [{ fileUrl: "https://drive.google.com/a", title: "a" }], attachmentsChanged: true }, { attachments: [], attachmentsChanged: true }],
+    ["reminders", { reminders: [5] }, { reminders: "default" }],
+    ["travel time", { travelMinutes: 15 }, { travelMinutes: 0 }],
+  ])("%s given and taken back before the second save: the event is as if made at once", async (_, given, back) => {
+    faults = [["POST home", "lost"]];
+    await saveEvent({ ...(await left(draft(given))), ...back });
+    await saveEvent(draft({ ...back, calendarId: SPORT }));
+    const [[retried], [plain]] = [live("home"), live("sport")];
+    expect({ ...retried, id: "", colorId: undefined, reminders: undefined }).toEqual({ ...plain, id: "", colorId: undefined, reminders: undefined });
+    expect([retried.colorId, retried.reminders ?? { useDefault: true, overrides: null }]).toEqual([undefined, { useDefault: true, overrides: null }]);
+  });
+
+  it.each<[string, Partial<EventDraft>, Record<string, string>]>([
+    ["alone", {}, {}],
+    ["with a travel time", { travelMinutes: 15 }, { calmTravelMinutes: "15" }],
+  ])("the Do not disturb mark %s taken off before the second save is taken off the event", async (_, over, kept) => {
+    faults = [["POST home", "lost"], ["PATCH home", "lost"]];
+    const marked = draft(over);
+    const first = await left(applyChange(marked, remindInQuietChange(marked, true)));
+    expect(live("home")[0].extendedProperties).toEqual({ private: { ...kept, calmRemindInQuiet: "1" } });
+    const second = await left(applyChange(first, remindInQuietChange(first, false)));
+    expect(live("home")[0].extendedProperties).toEqual({ private: kept });
+    // the next save does not bring it back, one with the mark again does
+    await saveEvent(second);
+    expect(live("home")[0].extendedProperties).toEqual({ private: kept });
+    await saveEvent(applyChange(second, remindInQuietChange(second, true)));
+    expect(live("home")[0].extendedProperties).toEqual({ private: { ...kept, calmRemindInQuiet: "1" } });
+  });
+
+  it("a first save names no hidden field that is not set", async () => {
+    await saveEvent(draft());
+    expect(googleRequest.mock.calls[0][4]).not.toHaveProperty("extendedProperties");
+    await saveEvent(draft({ remindInQuiet: true }));
+    expect(googleRequest.mock.calls[1][4]).toMatchObject({ extendedProperties: { private: { calmRemindInQuiet: "1" } } });
+    expect(googleRequest.mock.calls[1][4].extendedProperties.private).not.toHaveProperty("calmTravelMinutes");
   });
 
   it("only the end changed: the start goes with it, Google checks them as a pair", async () => {

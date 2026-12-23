@@ -688,8 +688,8 @@ fn system32(file: &str) -> PathBuf {
 
 /// The arguments the plugin gives msiexec in passive mode, and the folder of this install: msiexec opens the new
 /// version with `--hidden` of an autostart, in the folder of the old one, also when another Windows user updates it
-/// (the MSI finds a folder chosen before only in the registry of the user who installed it). Without the backslash at
-/// the end, which would take the closing quote as its own
+/// (an MSI made by Tauri CLI 2.13.0 left its folder only in the registry of the user who installed it). Without the
+/// backslash at the end, which would take the closing quote as its own
 fn msiexec_args(msi: &Path, folder: &Path, hidden: bool) -> String {
     let launch = if hidden { crate::windowing::HIDDEN_ARG } else { "" };
     format!(

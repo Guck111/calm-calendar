@@ -7,7 +7,7 @@
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE)
 
-**[⬇ Get it from Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW)** · **[Installer on GitHub](https://github.com/Guck111/calm-calendar/releases/latest)** · **[Website](https://calmcalendar.co.uk)** · **[What's new](CHANGELOG.md)** · **[All features](docs/features.md)** · **[Telegram channel](https://t.me/+hEZ09zPGc-9mZDVi)**
+**[⬇ Get it from Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=github)** · **[Installer on GitHub](https://github.com/Guck111/calm-calendar/releases/latest)** · **[Website](https://calmcalendar.co.uk)** · **[What's new](CHANGELOG.md)** · **[All features](docs/features.md)** · **[Telegram channel](https://t.me/+hEZ09zPGc-9mZDVi)**
 
 ![Calm Calendar week view with Google Calendar events on Windows](site/shots/yellow/week-light.webp)
 
@@ -15,7 +15,7 @@ Please [report security issues privately](SECURITY.md).
 
 ## Download and install
 
-1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
+1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=github), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
 
    From a terminal, the Store version installs with:
 
@@ -137,13 +137,21 @@ To build without a tag: Actions → release → Run workflow. The signed install
 
 ```powershell
 npm test               # dates, event layout, quick add parser, reminders, forms
-npx tsc --noEmit       # types
+npm run typecheck      # types; first writes the classes of the CSS modules to .css-types/ (scripts/css-types.mjs), as npm ci does
 npx tsc -p e2e         # types of the end-to-end tests
+npx tsc -p promo       # types of the build for screenshots and videos
+npm run lint           # code rules (oxlint) of the app, analytics/, e2e/ and scripts/; install analytics/ first here too
 npm run knip           # unused files, exports and dependencies of the app and analytics/ (install analytics/ first: npm ci --prefix analytics); knip.ts lists the entry points
 cd src-tauri; cargo test
 cargo clippy --all-targets -- -D warnings   # Rust lints; CI fails on any warning
 cd analytics; npm ci; npm test; npm run typecheck   # the statistics service, see analytics/README.md
 ```
+
+The code rules are in `.oxlintrc.json`. The violations that were there before the rules are in `scripts/lint-old-violations.json`, by file and message, without line numbers. Files longer than the limit are there with their present size. That list only gets shorter: a new violation fails, and so does a fixed one, a shorter file or a simpler function until `npm run lint -- --update` writes it down. The command refuses to add anything. When old code moves to another file, or a partly fixed violation gets another message (a hook that misses one dependency instead of two), add `--moved`: it prints every place it adds, and no rule may get more of them in all. Three things pass, as the total does not grow: with `--moved` a new violation in one file in place of a fixed one in another; in one file a new one in place of a fixed one with the same message; and in one file a function that gets more complex, up to the size of a more complex one that is gone.
+
+On a pull request CI also compares the list with the one in `main`, so an entry added by hand fails. The list of allowed mutants ("Mutation tests") is compared the same way and grows by the same label. When the list of old violations really has to grow (a new version of oxlint finds more, say), do it in a pull request of its own that says why; an allowed mutant comes in the pull request with its code. Edit the list, and a maintainer puts the label `more old violations` on the pull request, then pushes once more, because a rerun does not see a new label.
+
+Nested ternaries are only a warning, but their number may not grow either. An exception in the code says why: `// oxlint-disable-next-line <rule> -- <reason>`.
 
 Property tests run inside `npm test` and `cargo test`: they feed hundreds of random inputs to the day layout, dates, dragging, recurrence rules, quick add, .ics reading (`src/shared/lib/properties.test.ts`, fast-check) and to the Google API path and feed link checks (proptest in `google.rs`, `feeds.rs`). On a failure fast-check prints the seed and the smallest failing input.
 
@@ -171,24 +179,31 @@ The app's own code against real Google with a test account: what Google really s
 
 ```powershell
 $env:CALM_LIVE_ACCOUNT = "<test account A>"; $env:CALM_LIVE_GUESTS = "<test account 2>"
+$env:CALM_LIVE_ACCOUNT_2 = "<test account 2>"; $env:CALM_LIVE_GUESTS_2 = "<test account A>"   # may be left out, as test account 3 with _3
 npm run test:live   # through a signed-in near-production build on debug port 9360 (CALM_LIVE_CDP_PORT)
 ```
 
-Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test account's token from the `live-google` environment. To run as test account 2 instead, swap the two addresses. Setup, the safety fence and the release checklist: `docs/regression.md`.
+Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test accounts' tokens from the `live-google` environment. A check that Google limits on one account ("Calendar usage limits exceeded") runs again as the next one; one limited on all of them is "not checked": exit code 2, on GitHub the job "every check ran" is red. A real failure is exit code 1 and is never repeated as another account. Setup, the safety fence and the release checklist: `docs/regression.md`.
 
 #### Mutation tests
 
 They check the unit tests themselves: small bugs (mutants) are planted in the code one at a time, and a mutant the tests do not notice points to a gap.
 
 ```powershell
+npm run test:mutation:changed            # StrykerJS on the lines changed since origin/main, uncommitted ones too: fails if a mutant survives
 npm run test:mutation -- --incremental   # StrykerJS on src/**/*.ts; report in reports/mutation/index.html
 npm run test:mutation -- --incremental --concurrency 2   # with little free memory: 2 test processes, about 1.5 GB
-$env:STRYKER_SHARD = 1; npm run test:mutation -- stryker.shard.config.mjs --incremental --incrementalFile reports/stryker-incremental-1.json   # one CI runner's part (0 to 3) with its own saved results
+$env:STRYKER_SHARD = 1; npm run test:mutation -- stryker.shard.config.mjs --incremental --incrementalFile reports/stryker-incremental-1.json   # one batch (0 to 17) of the full run with its own saved results
 cargo install cargo-mutants --locked     # once
 cd src-tauri; cargo mutants -j 2          # Rust; report in src-tauri/mutants.out
+git diff --relative origin/main...HEAD --output=../changes.diff; cargo mutants --in-diff ../changes.diff; rm ../changes.diff   # Rust, the changed lines only, in src-tauri
 ```
 
-What is mutated: `stryker.config.json` and `src-tauri/.cargo/mutants.toml` (window, tray and OS code in Rust is left out, and so are the thin functions that only hand data to the running app, Google, the password store or notifications: keep logic out of them). In CI (`mutation` workflow): on every pull request, TypeScript in incremental mode with a minimum score (a required check for `main`) and Rust on the changed lines only, split across four runners (the `rust` check fails if a mutant there survives); on a push to `main`, TypeScript in incremental mode to refresh the saved results; on Mondays, a full run of both. TypeScript is split across four runners too, each with its own saved results, by the globs in `scripts/stryker-shard.mjs` (balanced by the minutes of the Monday full run: rebalance them when one runner takes much longer); each runner's report also carries the other runners' files with outdated results, so the `ts` check takes every file only from the report of the runner that owns it, and fails if a runner fails or the score of all four together is under `thresholds.break`, and on a pull request also if a mutant in the lines it changed survived or has no test (`scripts/mutants-in-diff.mjs` lists them). Kill such a mutant with a test or write the code so that it is gone. Only an equivalent mutant, one that changes nothing a test could see, gets the Stryker directive `// Stryker disable next-line <mutator>: <why it is equivalent>` above its line: the one kind of comment allowed in the code. Stryker keeps the old result of a mutant that survived or had no test until a test newly covers it, and a test that kills a static mutant (code that runs while a module loads) never counts as covering it: so each runner first drops these results from its saved ones for the files a pull request changes, or on a push to `main` for the files changed since the previous push (`scripts/forget-stale-results.mjs`), and those mutants are tested again. A change of tests alone, or a run on `main` that was cancelled or failed, leaves such a result in place until the Monday run.
+`test:mutation:changed` first runs only the tests that import a changed file, then tries what survived on all the related tests, in UTC and with the list of allowed mutants, so its answer is the one CI gives: run it before each push that changes `src`. It takes 3 test processes (`-- --concurrency 2` for fewer) and leaves no files behind. `-- --since <commit>` compares with another commit.
+
+What is mutated: `stryker.config.json` and `src-tauri/.cargo/mutants.toml` (window, tray and OS code in Rust is left out, and so are the thin functions that only hand data to the running app, Google, the password store or notifications: keep logic out of them). In CI (`mutation` workflow): on every pull request, TypeScript in incremental mode with a minimum score (a required check for `main`) and Rust on the changed lines only, split across up to eight runners by the number of changed lines (the `rust` check fails if a mutant there survives; without changed Rust code it passes at once); on a push to `main`, TypeScript in incremental mode to refresh the saved results; on Mondays, a full run of both. The full TypeScript run is split into 18 batches and the full Rust run into 8, 6 and 3 of them at a time, so that the other workflows have runners too. The files of each batch are listed in `scripts/stryker-shards.json`; a file that is not listed goes to a batch by its name. A pull request and a push to `main` use 6 TypeScript runners with three batches each, because every runner first runs almost all the tests. The `ts` job joins the results into one file for the next runs (`scripts/shard-results.mjs`; the files of a runner that failed or was cancelled keep their old ones): in the cache and, from `main`, for 30 days in the `stryker-results` artifact. When one batch takes much longer than the others in the Monday full run, balance them again: `gh run download <run id> -p "stryker-report-*" -D reports/full`, then `node scripts/balance-shards.mjs reports/full`. The `ts` check takes every file only from the report of the runner that owns it, and fails if a runner fails or the score of all of them together is under `thresholds.break`, and on a pull request also if a mutant in the lines it changed survived or has no test (`scripts/mutants-in-diff.mjs` lists them). Kill such a mutant with a test or write the code so that it is gone. Only an equivalent mutant, one that changes nothing a test could see, gets the Stryker directive `// Stryker disable next-line <mutator>: <why it is equivalent>` above its line: the one kind of comment allowed in the code. When that would also hide a mutant of the same mutator on the same line that a test catches, the mutant goes into `scripts/allowed-mutants.json` instead (below). Stryker keeps the old result of a mutant that survived or had no test until a test newly covers it, and a test that kills a static mutant (code that runs while a module loads) never counts as covering it: so each runner first drops these results from its saved ones for the files a pull request changes, or on a push to `main` for the files changed since the previous push (`scripts/forget-stale-results.mjs`), and those mutants are tested again. A change of tests alone, or a run on `main` that was cancelled or failed, leaves such a result in place until the Monday run.
+
+The list of allowed mutants, `scripts/allowed-mutants.json`: a survivor in a changed line passes only if it matches an entry, and only as many times as the entry says. An entry holds the code line, the mutator, the original and the replacement as Stryker reports them, `times`, and `why` nobody can see the difference. It has no file and no line number, so it moves with the code; when the line alone does not say which place is meant, `in` names the function around it. `npm run lint` fails on an entry whose line is no longer in the code: take it off. The score counts allowed mutants as survivors.
 
 With little free memory, keep `-j 2` and don't build the crate elsewhere while it runs: each job builds its own copy of the crate.
 

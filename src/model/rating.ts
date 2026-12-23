@@ -1,10 +1,10 @@
 // A calm card asking for a rating in Microsoft Store: once, two weeks after the first day the app was used,
 // in the Store build only. "Rate" opens the Store dialog, "Not now" closes it; neither asks again.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { requestStoreRating } from "../shared/api/store";
-import { daysBetween, fromDateKey, toDateKey } from "../shared/lib/date";
-import { logError } from "../shared/lib/log";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { requestStoreRating } from "@/shared/api/store";
+import { daysBetween, fromDateKey, toDateKey } from "@/shared/lib/date";
+import { logError } from "@/shared/lib/log";
+import { readJson, writeJson } from "@/shared/lib/storage";
 import { $calmHintKnown, $calmHintOpen } from "./calm-hint";
 import { $today } from "./view";
 import { $statsNoticeKnown, $statsNoticeOpen } from "./stats-notice";

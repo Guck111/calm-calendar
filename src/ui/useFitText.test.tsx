@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveLangSetting, setLang } from "../shared/i18n";
+import { saveLangSetting, setLang } from "@/shared/i18n";
 import { renderRedrawn } from "./redraw.test-utils";
 import { useFitText } from "./useFitText";
 
@@ -11,7 +11,7 @@ const Bar = ({ text }: { text: string }) => {
     <header>
       <h2 ref={ref}>{text}</h2>
       <i />
-      <button>Search</button>
+      <button type="button">Search</button>
     </header>
   );
 };

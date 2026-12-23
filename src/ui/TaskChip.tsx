@@ -1,8 +1,9 @@
 import { useUnit } from "effector-react";
-import { $movingTasks, openTaskRequested, taskOpened, taskToggled } from "../model/tasks";
-import type { Task } from "../shared/api/tasks";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import { $movingTasks, taskToggled } from "@/model/tasks-changes";
+import { openTaskRequested, taskOpened } from "@/model/tasks";
+import type { Task } from "@/shared/api/tasks";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import { cx } from "./Button";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";

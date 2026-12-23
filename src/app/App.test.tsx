@@ -1,24 +1,29 @@
 // @vitest-environment jsdom
 // The main window: what it shows for each sign-in state, and its timers, bus messages and hotkeys
+import { written as change } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "../model/auth";
-import { fetchCalendarsFx } from "../model/calendars";
-import { connectionChanged, offlineText } from "../model/connection";
-import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
-import { actionFailed, eventWritten, refreshRequested, reloadRequested } from "../model/events";
-import { quickFocusRequested } from "../model/quick";
-import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
-import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
-import { retryClicked, retryFx } from "../model/sync";
-import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
-import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import type { ViewMode } from "../shared/lib/date";
-import { CALENDARS, ME, MINE, appScope, event, renderIn } from "../ui/app-scope.test-utils";
-import { $weekNumbers } from "../model/display";
-import { $secondZone } from "../model/zones";
+import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
+import { fetchCalendarsFx } from "@/model/calendars";
+import { connectionChanged, offlineText } from "@/model/connection";
+import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
+import { scheduleAsked, windowsShown } from "@/model/schedule";
+import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
+import { quickFocusRequested } from "@/model/quick";
+import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
+import { $tasks, taskOpened } from "@/model/tasks";
+import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
+import { tasksShareAsked } from "@/model/tasks-shared";
+import { retryClicked, retryFx } from "@/model/sync";
+import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "@/model/view";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import type { ViewMode } from "@/shared/lib/date";
+import { CALENDARS, ME, MINE, appScope, event, renderIn } from "@/ui/app-scope.test-utils";
+import { $weekNumbers } from "@/model/display";
+import { $secondZone } from "@/model/zones";
+import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { App } from "./App";
 
 vi.hoisted(() => {
@@ -28,38 +33,47 @@ vi.hoisted(() => {
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
   track: vi.fn(),
+  tauri: true,
+  invoke: vi.fn(async (_command: string) => undefined),
 }));
-vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
-const testMode = vi.hoisted(() => ({ demo: false }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("@/shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
+const testMode = vi.hoisted(() => ({ demo: false, broken: false }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
-    return true;
+    return mocks.tauri;
   },
-  subscribe: (name: string, handler: (payload: unknown) => void) => {
+  subscribe: (name: string, handler: (payload: unknown) => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
+    listening?.();
     return () => mocks.listeners.delete(name);
   },
 }));
 
 // the parts of the window have tests of their own: here they only show where they are
-vi.mock("../ui/AuthScreen", () => ({ AuthScreen: () => "AuthScreen" }));
-vi.mock("../ui/Sidebar", () => ({ Sidebar: () => "Sidebar" }));
-vi.mock("../ui/Toolbar", () => ({ Toolbar: () => "Toolbar" }));
-vi.mock("../ui/TimeGrid", () => ({ TimeGrid: () => "TimeGrid" }));
-vi.mock("../ui/MonthView", () => ({ MonthView: () => "MonthView" }));
-vi.mock("../ui/ScheduleView", () => ({ ScheduleView: () => "ScheduleView" }));
-vi.mock("../ui/EventEditor", () => ({ EventEditor: () => "EventEditor" }));
-vi.mock("../ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
-vi.mock("../ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
-vi.mock("../ui/Welcome", () => ({ Welcome: () => "Welcome" }));
-vi.mock("../ui/RateCard", () => ({ RateCard: () => "RateCard" }));
-vi.mock("../ui/CalmHint", () => ({ CalmHint: () => "CalmHint" }));
+vi.mock("@/ui/AuthScreen", () => ({ AuthScreen: () => "AuthScreen" }));
+vi.mock("@/ui/Sidebar", () => ({ Sidebar: () => "Sidebar" }));
+vi.mock("@/ui/Toolbar", () => ({ Toolbar: () => "Toolbar" }));
+vi.mock("@/ui/TimeGrid", () => ({
+  TimeGrid: () => {
+    if (testMode.broken) throw new Error("broken view");
+    return "TimeGrid";
+  },
+}));
+vi.mock("@/ui/MonthView", () => ({ MonthView: () => "MonthView" }));
+vi.mock("@/ui/ScheduleView", () => ({ ScheduleView: () => "ScheduleView" }));
+vi.mock("@/ui/EventEditor", () => ({ EventEditor: () => "EventEditor" }));
+vi.mock("@/ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
+vi.mock("@/ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
+vi.mock("@/ui/Welcome", () => ({ Welcome: () => "Welcome" }));
+vi.mock("@/ui/RateCard", () => ({ RateCard: () => "RateCard" }));
+vi.mock("@/ui/CalmHint", () => ({ CalmHint: () => "CalmHint" }));
 // an element of its own: on the sign-in screen it stands right after the AuthScreen text
-vi.mock("../ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
-vi.mock("../ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
-vi.mock("../ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
+vi.mock("@/ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
+vi.mock("@/ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
+vi.mock("@/ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 
 const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "UpdateCard", "CommandMenu", "Shortcuts"];
 
@@ -70,6 +84,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   testMode.demo = false;
+  testMode.broken = false;
+  mocks.tauri = true;
   vi.unstubAllGlobals();
   cleanup();
   vi.useRealTimers();
@@ -104,8 +120,8 @@ it.each(["header", "toolbar"])("reports a real dismissal before opening Day thro
   testMode.demo = true;
   Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  const { Toolbar } = await vi.importActual<typeof import("../ui/Toolbar")>("../ui/Toolbar");
-  const { TimeGrid } = await vi.importActual<typeof import("../ui/TimeGrid")>("../ui/TimeGrid");
+  const { Toolbar } = await vi.importActual<typeof import("@/ui/Toolbar")>("@/ui/Toolbar");
+  const { TimeGrid } = await vi.importActual<typeof import("@/ui/TimeGrid")>("@/ui/TimeGrid");
   const scope = fork({ handlers: [
     [fetchStatusFx, () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
     [fetchCalendarsFx, () => ({ calendars: [], failed: [], lost: [] })],
@@ -169,7 +185,7 @@ describe("the preview", () => {
 
   it("Esc closes only the card: a draft that came from quick add meanwhile stays under it", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-    const { EventEditor } = await vi.importActual<typeof import("../ui/EventEditor")>("../ui/EventEditor");
+    const { EventEditor } = await vi.importActual<typeof import("@/ui/EventEditor")>("@/ui/EventEditor");
     const scope = await demoApp();
     renderIn(scope, <><App /><EventEditor /></>);
     send("open-draft", { ...DRAFT, calendarId: "demo\u0000sample" });
@@ -350,7 +366,7 @@ describe("an expired sign-in", () => {
 
   it("the form whose save was refused waits with its text and the reason for the new sign-in", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-    const { EventEditor } = await vi.importActual<typeof import("../ui/EventEditor")>("../ui/EventEditor");
+    const { EventEditor } = await vi.importActual<typeof import("@/ui/EventEditor")>("@/ui/EventEditor");
     const { scope, setSignedIn, expire } = await expiringApp([
       [saveFx, async () => Promise.reject({ kind: "not_signed_in", message: "Please sign in again" })],
     ]);
@@ -657,27 +673,74 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("reloads events changed elsewhere, but not its own changes", async () => {
+  it("reads all again after a change in the settings, and only the calendar of an event created in a small window", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { reloadRequested });
+    const calls = watch(scope, { reloadRequested, rereadRequested, calendarsTouched });
     show(scope);
-    send("events-changed", { from: "main" });
-    expect(calls).toEqual([]);
-    send("events-changed", { from: "widget" });
     send("events-changed");
+    expect(calls).toEqual([["reloadRequested", undefined]]);
+    calls.length = 0;
+    send("events-changed", { calendarId: "work" });
     expect(calls).toEqual([
-      ["reloadRequested", undefined],
-      ["reloadRequested", undefined],
+      ["calendarsTouched", { calendarIds: ["work"] }],
+      ["rereadRequested", undefined],
     ]);
+  });
+
+  it("reads the events of the small windows on screen, sends them when asked, and reads all again when one asks for it", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested });
+    show(scope);
+    calls.length = 0;
+    send("windows-shown", { widget: true, agenda: false, number: 1 });
+    send("events-asked", { month: "2026-12-01" });
+    send("refresh-asked");
+    expect(calls).toEqual([
+      ["windowsShown", { widget: true, agenda: false, number: 1 }],
+      ["scheduleAsked", { month: "2026-12-01" }],
+      ["refreshRequested", undefined],
+    ]);
+  });
+
+  it("goes on for the small windows when the calendar fails to draw: reads again, sends them the events, takes their changes", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const scope = await signedInApp();
+    testMode.broken = true;
+    renderIn(scope, <ErrorBoundary><App /></ErrorBoundary>);
+    expect(screen.getByRole("alert").textContent).toContain("Restart window");
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, eventsChanged, viewChanged });
+    send("windows-shown", { widget: true, agenda: false, number: 1 });
+    send("events-asked", {});
+    const written = change({ calendarId: MINE, raw: { id: "e" } });
+    send("events-written", written);
+    act(() => void vi.advanceTimersByTime(5 * 60_000));
+    fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
+    expect(calls).toEqual([
+      ["windowsShown", { widget: true, agenda: false, number: 1 }],
+      ["scheduleAsked", {}],
+      ["eventsChanged", written],
+      ["refreshRequested", undefined],
+    ]);
+  });
+
+  it("asks Rust which small windows are on screen once it listens; in a browser there is nobody to ask", async () => {
+    const asked = () => mocks.invoke.mock.calls.filter(([command]) => command === "ask_shown_windows").length;
+    show(await signedInApp());
+    expect(asked()).toBe(1);
+    cleanup();
+    mocks.tauri = false;
+    show(await signedInApp());
+    expect(asked()).toBe(1);
   });
 
   it("takes an event written in a small window as Google answered with it", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { eventWritten });
+    const calls = watch(scope, { eventsChanged });
     show(scope);
-    const written = { calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } };
-    send("event-written", written);
-    expect(calls).toEqual([["eventWritten", written]]);
+    const written = change({ calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } });
+    send("events-written", written);
+    expect(calls).toEqual([["eventsChanged", written]]);
   });
 
   it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {
@@ -733,7 +796,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-written", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-asked", "events-changed", "events-written", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "windows-shown"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });
@@ -750,14 +813,14 @@ describe("timers", () => {
     const calls = watch(scope, { minuteTicked });
     fakeTime(new Date(2026, 10, 11, 12, 0, 40));
     const { unmount } = show(scope);
-    act(() => vi.advanceTimersByTime(19_999));
+    act(() => void vi.advanceTimersByTime(19_999));
     expect(calls).toEqual([]);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     expect(calls).toEqual([["minuteTicked", new Date(2026, 10, 11, 12, 1)]]);
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => void vi.advanceTimersByTime(60_000));
     expect(calls.at(-1)).toEqual(["minuteTicked", new Date(2026, 10, 11, 12, 2)]);
     unmount();
-    act(() => vi.advanceTimersByTime(120_000));
+    act(() => void vi.advanceTimersByTime(120_000));
     expect(calls).toHaveLength(2);
   });
 
@@ -766,7 +829,7 @@ describe("timers", () => {
     const calls = watch(scope, { minuteTicked });
     fakeTime(new Date(2026, 10, 11, 12, 0, 40));
     show(scope).unmount();
-    act(() => vi.advanceTimersByTime(120_000));
+    act(() => void vi.advanceTimersByTime(120_000));
     expect(calls).toEqual([]);
   });
 
@@ -778,14 +841,14 @@ describe("timers", () => {
     const visibility = vi.spyOn(Document.prototype, "visibilityState", "get");
 
     act(() => void window.dispatchEvent(new Event("focus")));
-    act(() => vi.advanceTimersByTime(29_999));
+    act(() => void vi.advanceTimersByTime(29_999));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toEqual([]);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toHaveLength(1);
 
-    act(() => vi.advanceTimersByTime(30_000));
+    act(() => void vi.advanceTimersByTime(30_000));
     visibility.mockReturnValue("hidden");
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(calls).toHaveLength(1);
@@ -793,16 +856,16 @@ describe("timers", () => {
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(calls).toHaveLength(2);
 
-    act(() => vi.advanceTimersByTime(5 * 60_000 - 60_000 - 1));
+    act(() => void vi.advanceTimersByTime(5 * 60_000 - 60_000 - 1));
     expect(calls).toHaveLength(2);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     expect(calls).toHaveLength(3);
     // the timed refresh counts too: coming back right after it does not repeat it
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toHaveLength(3);
 
     unmount();
-    act(() => vi.advanceTimersByTime(10 * 60_000));
+    act(() => void vi.advanceTimersByTime(10 * 60_000));
     act(() => void window.dispatchEvent(new Event("focus")));
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(calls).toHaveLength(3);
@@ -822,7 +885,7 @@ describe("timers", () => {
     show(scope);
     accounts = [{ email: "me@gmail.com", signedIn: true, features: ["tasks"] }];
     await act(() => allSettled(fetchStatusFx, { scope }));
-    act(() => vi.advanceTimersByTime(5 * 60_000));
+    act(() => void vi.advanceTimersByTime(5 * 60_000));
     expect(calls).toEqual([["tasksSyncDue", undefined]]);
   });
 
@@ -833,9 +896,9 @@ describe("timers", () => {
     const { unmount } = show(scope);
     const visibility = vi.spyOn(Document.prototype, "visibilityState", "get");
 
-    act(() => vi.advanceTimersByTime(5 * 60_000 - 1));
+    act(() => void vi.advanceTimersByTime(5 * 60_000 - 1));
     expect(calls).toEqual([]);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => void vi.advanceTimersByTime(1));
     expect(calls).toEqual([["tasksSyncDue", undefined]]);
 
     act(() => void window.dispatchEvent(new Event("focus")));
@@ -849,7 +912,7 @@ describe("timers", () => {
     ]);
 
     unmount();
-    act(() => vi.advanceTimersByTime(10 * 60_000));
+    act(() => void vi.advanceTimersByTime(10 * 60_000));
     expect(calls).toHaveLength(3);
   });
 
@@ -859,7 +922,7 @@ describe("timers", () => {
     const calls = watch(scope, { refreshRequested, tasksSyncDue, tasksWindowShown });
     fakeTime(new Date(2026, 10, 11, 12));
     show(scope);
-    act(() => vi.advanceTimersByTime(2 * 60 * 60_000));
+    act(() => void vi.advanceTimersByTime(2 * 60 * 60_000));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toEqual([]);
   });

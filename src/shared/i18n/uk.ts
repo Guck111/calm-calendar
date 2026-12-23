@@ -1,6 +1,6 @@
 // Ukrainian UI strings. Same keys as in ru.ts, checked by the compiler.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 /** 1 day, 2 days, 5 days */
 const ukPlural = (n: number, [one, few, many]: string[]): string => {

@@ -2,15 +2,15 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $status, fetchStatusFx } from "../model/auth";
-import { fetchCalendarsFx } from "../model/calendars";
-import { actionFailed, fetchEventsFx } from "../model/events";
-import { freeSlotsRequested } from "../model/free";
-import { $cursor, $now, dateSelected, viewChanged } from "../model/view";
-import type { CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
-import { displayTime } from "../shared/lib/time-input";
+import { $status, fetchStatusFx } from "@/model/auth";
+import { fetchCalendarsFx } from "@/model/calendars";
+import { actionFailed, fetchEventsFx } from "@/model/events";
+import { freeSlotsRequested } from "@/model/free";
+import { $cursor, $now, dateSelected, viewChanged } from "@/model/view";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
+import { displayTime } from "@/shared/lib/time-input";
 import { CALENDARS, ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { FreeSlotsButton } from "./FreeSlots";
 import popupCss from "./Popup.module.css";
@@ -24,7 +24,7 @@ vi.hoisted(() => {
 });
 
 const mocks = vi.hoisted(() => ({ copyText: vi.fn(async (_text: string) => true) }));
-vi.mock("../shared/lib/clipboard", () => ({ copyText: mocks.copyText }));
+vi.mock("@/shared/lib/clipboard", () => ({ copyText: mocks.copyText }));
 
 // Wed, November 11, 2026, 12:00; the English week on screen is Sunday 8 – Saturday 14
 const NOW = new Date(2026, 10, 11, 12, 0);

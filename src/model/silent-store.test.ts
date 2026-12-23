@@ -3,19 +3,23 @@
 // Only Google is faked, so the saved answers, the main window and the widget are the real ones
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache, markOnline } from "../shared/api/cache";
-import { googleRequest } from "../shared/api/bridge";
-import type { AppError, Feature } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { $error, $upcoming, fetchStatusFx as widgetStatusFx, refreshRequested as widgetRefreshed, scheduleShown } from "../widget/model";
+import { clearCache, markOnline } from "@/shared/api/cache";
+import { googleRequest } from "@/shared/api/bridge";
+import { received } from "@/shared/api/schedule";
+import type { AppError, Feature } from "@/shared/api/types";
+import { $loadFailed, $upcoming, fetchStatusFx as widgetStatusFx, scheduleShared } from "@/widget/model";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { $cachedEventsAt, $offlineSince, $offlineText, savedDataText } from "./connection";
 import { $events, $loadError, refreshRequested } from "./events";
+import { scheduleAsked, shareScheduleFx, windowsShown } from "./schedule";
 import { retryFx } from "./sync";
-import { $taskLists, $tasks, fetchTasksFx, syncTasksFx, taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks";
+import { $taskLists, $tasks } from "./tasks";
+import { fetchTasksFx, syncTasksFx } from "./tasks-requests";
+import { taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks-reading";
+import "./tasks-shared";
 
-vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest: vi.fn() }));
 
 const ME = "me@x";
 const WORK = "work@x";
@@ -56,6 +60,15 @@ const opened = async (handlers: unknown[] = []) => {
   await allSettled(fetchStatusFx, { scope });
   return scope;
 };
+/** the main window with the widget on screen; what the widget shows of its messages */
+const withWidget = async () => {
+  const widget = fork({ handlers: [[widgetStatusFx, status]] });
+  await allSettled(widgetStatusFx, { scope: widget });
+  const main = await opened([[shareScheduleFx, (schedule: object) => allSettled(scheduleShared, { scope: widget, params: received(JSON.parse(JSON.stringify(schedule))) })]]);
+  await allSettled(windowsShown, { scope: main, params: { widget: true, agenda: false, number: 1 } });
+  await allSettled(scheduleAsked, { scope: main, params: {} });
+  return { main, inWidget: () => ({ accounts: widget.getState($upcoming).map((e) => e.account).sort(), failed: widget.getState($loadFailed) }) };
+};
 const shown = (scope: Scope) => scope.getState($events).map((e) => e.account).sort();
 
 describe("an account that does not answer for a moment", () => {
@@ -85,50 +98,40 @@ describe("an account that does not answer for a moment", () => {
   });
 
   it.each(["network", "unavailable"] as const)("keeps its events in the widget and the tray agenda (%s)", async (kind) => {
-    const scope = fork({ handlers: [[widgetStatusFx, status]] });
-    await allSettled(scheduleShown, { scope });
-    await allSettled(widgetStatusFx, { scope });
+    const { main, inWidget } = await withWidget();
     failing[WORK] = kind;
-    await allSettled(widgetRefreshed, { scope });
-    expect(scope.getState($upcoming).map((e) => e.account).sort()).toEqual([ME, WORK]);
-    expect(scope.getState($error)).toBeNull();
+    await allSettled(refreshRequested, { scope: main });
+    expect(inWidget()).toEqual({ accounts: [ME, WORK], failed: false });
   });
 
-  it("with nothing saved, an account whose list of calendars did not come is named in the widget and the tray agenda until it does", async () => {
-    const scope = fork({ handlers: [[widgetStatusFx, status]] });
-    await allSettled(scheduleShown, { scope });
+  it("with nothing saved, an account whose list of calendars did not come is told in the widget and the tray agenda until it does", async () => {
     failing = { [WORK]: "unavailable" };
-    await allSettled(widgetStatusFx, { scope });
-    expect(scope.getState($upcoming).map((e) => e.account)).toEqual([ME]);
-    expect(scope.getState($error)).toBe(t.errors.calendarsFailed(WORK));
-    await allSettled(widgetRefreshed, { scope });
-    expect(scope.getState($error)).toBe(t.errors.calendarsFailed(WORK));
+    const { main, inWidget } = await withWidget();
+    expect(inWidget()).toEqual({ accounts: [ME], failed: true });
+    await allSettled(refreshRequested, { scope: main });
+    expect(inWidget().failed).toBe(true);
     failing = {};
-    await allSettled(widgetRefreshed, { scope });
-    expect(scope.getState($error)).toBeNull();
+    await allSettled(refreshRequested, { scope: main });
+    expect(inWidget()).toEqual({ accounts: [ME, WORK], failed: false });
     google.mockImplementation((async (account: string, method: string, path: string) => {
       if (account === WORK && path.endsWith("/calendarList")) throw { kind: "google", status: 503, message: "busy" };
       return answer(account, method, path);
     }) as typeof googleRequest);
-    await allSettled(widgetRefreshed, { scope });
-    expect(scope.getState($upcoming).map((e) => e.account).sort()).toEqual([ME, WORK]);
-    expect(scope.getState($error)).toBeNull();
+    await allSettled(refreshRequested, { scope: main });
+    expect(inWidget()).toEqual({ accounts: [ME, WORK], failed: false });
   });
 
   it("with nothing saved, a day without events of the others is not an empty day in the widget and the tray agenda", async () => {
     empty = [ME];
-    const scope = fork({ handlers: [[widgetStatusFx, status]] });
-    await allSettled(scheduleShown, { scope });
     google.mockImplementation((async (account: string, method: string, path: string) => {
       if (account === WORK && path.endsWith("/events")) throw { kind: "unavailable", message: "locked" };
       return answer(account, method, path);
     }) as typeof googleRequest);
-    await allSettled(widgetStatusFx, { scope });
-    expect(scope.getState($upcoming)).toEqual([]);
-    expect(scope.getState($error)).toBe(t.errors.calendarsFailed(WORK));
+    const { main, inWidget } = await withWidget();
+    expect(inWidget()).toEqual({ accounts: [], failed: true });
     google.mockImplementation(answer as typeof googleRequest);
-    await allSettled(widgetRefreshed, { scope });
-    expect(scope.getState($error)).toBeNull();
+    await allSettled(refreshRequested, { scope: main });
+    expect(inWidget().failed).toBe(false);
   });
 
   it("the tasks of an account are read again a minute later, also when saved ones were shown", async () => {
@@ -215,7 +218,7 @@ describe("the tasks of two accounts, one of them silent", () => {
   it.each(["done", "failed"] as const)("stay as they were changed since the morning, when the other one signs out without a network (%s)", async (how) => {
     const scope = await opened([[tasksRetryFx, () => Promise.reject(new Error("no second try here"))], [signOutFx, async (account: string) => {
       if (how === "failed") throw { kind: "unavailable", message: "locked" };
-      const { signOut } = await import("../shared/api/bridge");
+      const { signOut } = await import("@/shared/api/bridge");
       accounts = accounts.filter((a) => a.email !== account);
       await signOut(account);
     }]]);
@@ -278,7 +281,7 @@ describe("saved tasks of one account beside a refusal of another", () => {
 describe("signing out of one account without a network", () => {
   it("leaves the events of the others on screen, saved and dated", async () => {
     const scope = await opened([[signOutFx, async (account: string) => {
-      const { signOut } = await import("../shared/api/bridge");
+      const { signOut } = await import("@/shared/api/bridge");
       accounts = accounts.filter((a) => a.email !== account);
       await signOut(account);
     }]]);

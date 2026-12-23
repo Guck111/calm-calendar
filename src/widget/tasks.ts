@@ -1,5 +1,5 @@
 // Tasks for the widget and the tray agenda: open ones that are due. The main window sends only those of the lists shown in the calendar.
-import type { Task } from "../shared/api/tasks";
+import type { Task } from "@/shared/api/tasks";
 
 /** after any position Google gives */
 const LAST = "\uffff";

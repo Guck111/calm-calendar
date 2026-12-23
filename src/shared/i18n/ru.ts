@@ -1,6 +1,6 @@
 // Russian UI strings. This is the reference: the English dictionary must have the same keys.
 
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 /** 1 day, 2 days, 5 days */
 const ruPlural = (n: number, [one, few, many]: string[]): string => {

@@ -1,6 +1,6 @@
 // Time typed by hand: "21:05", "2105", "9:05 pm", "9p", "午後9:05", in the language's digits too.
 // The field shows the time in the format of the region or of the settings; the value is "HH:MM", as <input type="time"> has it.
-import { locale, uses12h } from "../i18n";
+import { locale, uses12h } from "@/shared/i18n";
 import { dateFormat } from "./date-format";
 import { formatTime, timeParts } from "./date";
 

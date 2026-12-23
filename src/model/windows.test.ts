@@ -93,7 +93,7 @@ const createDesktop = () => {
 };
 
 let desktop: ReturnType<typeof createDesktop>;
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   broadcast: (name: string, payload?: unknown) => desktop.bus.broadcast(name, payload),
   subscribe: (name: string, handler: (payload: unknown) => void) => desktop.bus.subscribe(name, handler),
@@ -111,11 +111,11 @@ const ORDERS = [
   ["the first write and message late, the second ones together", ["write", "message", "message", "write"]],
 ] as const;
 
-const loadDisplay = async () => ({ ...(await import("./display")), ...(await import("./zones")), ...(await import("../shared/api/bus")) });
+const loadDisplay = async () => ({ ...(await import("./display")), ...(await import("./zones")), ...(await import("@/shared/api/bus")) });
 type Display = Awaited<ReturnType<typeof loadDisplay>>;
 const openDisplay = async () => ({ settings: await desktop.open(loadDisplay), main: await desktop.open(loadDisplay, (m) => m.followDisplay()) });
 
-const loadLook = async () => ({ ...(await import("../shared/lib/theme")), ...(await import("../shared/lib/appearance")), ...(await import("./ui-sound")) });
+const loadLook = async () => ({ ...(await import("@/shared/lib/theme")), ...(await import("@/shared/lib/appearance")), ...(await import("./ui-sound")) });
 type Look = Awaited<ReturnType<typeof loadLook>>;
 const openLook = async (follow: (m: Look, name: string) => void) => ({
   settings: await desktop.open(loadLook, (m) => follow(m, "settings")),
@@ -194,7 +194,7 @@ describe.each(ORDERS)("two quick changes in the settings window, windows hear of
 });
 
 describe("a setting read back from storage", () => {
-  it("is neither saved nor sent again, so only the window where it was changed tells the others", async () => {
+  it("is not saved again", async () => {
     const { settings } = await openDisplay();
     settings((m) => {
       m.feedAdded({ url: "https://a.example/x.ics", name: "A" });
@@ -204,9 +204,8 @@ describe("a setting read back from storage", () => {
       m.broadcast("display-changed");
     });
     desktop.deliver(["write", "write", "write", "write"]);
-    expect(desktop.sent("events-changed")).toBe(2);
-    desktop.deliver(["message", "message", "message"]);
-    expect([desktop.sent("events-changed"), desktop.writesLeft()]).toEqual([0, 0]);
+    desktop.deliver(["message"]);
+    expect(desktop.writesLeft()).toBe(0);
   });
 
   it("the same value does not reach the calendar again", async () => {

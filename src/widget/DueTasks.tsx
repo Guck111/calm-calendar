@@ -1,11 +1,11 @@
 import { useUnit } from "effector-react";
-import { broadcast, openMain } from "../shared/api/bus";
-import type { Task } from "../shared/api/tasks";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
-import { formatShortDate, fromDateKey } from "../shared/lib/date";
-import { isOverdue } from "../shared/lib/tasks";
-import { TaskCheck } from "../ui/TaskCheck";
+import { broadcast, openMain } from "@/shared/api/bus";
+import type { Task } from "@/shared/api/tasks";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
+import { formatShortDate, fromDateKey } from "@/shared/lib/date";
+import { isOverdue } from "@/shared/lib/tasks";
+import { TaskCheck } from "@/ui/TaskCheck";
 import { $taskError, taskCompleted } from "./model";
 import "./tasks-telemetry";
 import s from "./DueTasks.module.css";

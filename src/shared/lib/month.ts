@@ -1,6 +1,6 @@
 // All-day events in a month row: one bar per event over the days it covers, on one line in every day.
-import type { CalendarEvent } from "../api/types";
-import { locale } from "../i18n";
+import type { CalendarEvent } from "@/shared/api/types";
+import { locale } from "@/shared/i18n";
 import { isAllDayLike, overlapsDay } from "./layout";
 
 /** by start, the longer one first, so an earlier bar takes an upper line whether it is all-day or not */

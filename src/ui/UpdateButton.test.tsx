@@ -2,10 +2,10 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkStoreFx } from "../model/store-build";
-import { installUpdateFx, readUpdateFx, updateFound, updateLater, updateWanted } from "../model/update";
-import { welcomeClosed } from "../model/welcome";
-import { setLang } from "../shared/i18n";
+import { checkStoreFx } from "@/model/store-build";
+import { installUpdateFx, readUpdateFx, updateFound, updateLater, updateWanted } from "@/model/update";
+import { welcomeClosed } from "@/model/welcome";
+import { setLang } from "@/shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { UpdateButton } from "./UpdateButton";
 import { UpdateCard } from "./UpdateCard";

@@ -1,16 +1,18 @@
 // Event attachments: reading from Google, Google Drive file link, preserving on edit and series split
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent } from "../shared/api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 
 const googleRequest = vi.fn();
-vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   ...(await importOriginal()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { draftToBody, planFollowing, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
-const { applyChange, duplicateDraft, fromEvent } = await import("./editor");
-const { parseDriveLink, MAX_ATTACHMENTS } = await import("../shared/lib/attachments");
+const { draftToBody, toCalendarEvent } = await import("@/shared/api/google-events");
+const { planFollowing } = await import("@/shared/api/series/plan");
+const { saveEvent } = await import("@/shared/api/event-save");
+const { applyChange, duplicateDraft, fromEvent } = await import("./event-draft");
+const { parseDriveLink, MAX_ATTACHMENTS } = await import("@/shared/lib/attachments");
 
 beforeEach(() => {
   googleRequest.mockReset();

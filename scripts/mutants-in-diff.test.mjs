@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { changedLines, mutantsInDiff } from "./mutants-in-diff.mjs";
+import { SHARDS, shardOf } from "./stryker-shard.mjs";
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 index 1..2 100644
@@ -43,7 +44,7 @@ const mutant = (status, start, end = start) => ({
   location: { start: { line: start, column: 1 }, end: { line: end, column: 9 } },
 });
 
-const report = (file, ...mutants) => ({ files: { [file]: { mutants } } });
+const report = (file, ...mutants) => ({ files: { [file]: { source: "code();\n".repeat(20), mutants } } });
 
 describe("changed lines", () => {
   it("takes the added and changed lines of each file from a diff without context", () => {
@@ -101,13 +102,14 @@ describe("mutants in the diff", () => {
 });
 
 describe("mutants in the diff, run as the ts check runs it", () => {
-  const OWNER_OF_DIFF_FILES = 3;
+  const OWNER_OF_DIFF_FILES = shardOf("src/b.ts");
+  const OTHERS = SHARDS.keys().filter((shard) => shard !== OWNER_OF_DIFF_FILES).take(3);
 
   const check = (reportsByShard) => {
     const folder = mkdtempSync(join(tmpdir(), "mutants-in-diff-"));
     for (const [shard, shardReport] of Object.entries(reportsByShard)) {
-      mkdirSync(join(folder, `stryker-report-${shard}`));
-      writeFileSync(join(folder, `stryker-report-${shard}`, "mutation.json"), JSON.stringify(shardReport));
+      mkdirSync(join(folder, `stryker-report-${shard}-of-${SHARDS.length}`));
+      writeFileSync(join(folder, `stryker-report-${shard}-of-${SHARDS.length}`, "mutation.json"), JSON.stringify(shardReport));
     }
     writeFileSync(join(folder, "pr.diff"), DIFF);
     const script = fileURLToPath(new URL("./mutants-in-diff.mjs", import.meta.url));
@@ -133,7 +135,7 @@ describe("mutants in the diff, run as the ts check runs it", () => {
     const staleCopy = report("src/b.ts", mutant("Survived", 1), mutant("Survived", 2));
     const owned = report("src/b.ts", mutant("Survived", 1), mutant("Killed", 2));
 
-    const { status, stdout } = check({ 0: staleCopy, 1: staleCopy, 2: staleCopy, [OWNER_OF_DIFF_FILES]: owned });
+    const { status, stdout } = check({ ...Object.fromEntries(OTHERS.map((shard) => [shard, staleCopy])), [OWNER_OF_DIFF_FILES]: owned });
 
     expect(status).toBe(1);
     expect(stdout.split(/\r?\n/)).toEqual([

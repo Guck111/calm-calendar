@@ -1,26 +1,26 @@
 // @vitest-environment jsdom
+import type { EventsChanged } from "@/shared/api/changes";
+import { written } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $offlineSince } from "../model/connection";
-import type { Task } from "../shared/api/tasks";
-import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
-import { CALENDARS, ME, MINE, SHARED, event } from "../ui/app-scope.test-utils";
+import type { Task } from "@/shared/api/tasks";
+import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
+import { CALENDARS, ME, MINE, SHARED, event } from "@/ui/app-scope.test-utils";
+import { schedule } from "./schedule.test-utils";
 import {
   $month,
   $now,
   $status,
   $today,
-  fetchCalendarsFx,
-  fetchMonthFx,
   fetchStatusFx,
-  fetchUpcomingFx,
   monthShifted,
   refreshRequested,
   completeTaskFx,
+  askScheduleFx,
   askTasksFx,
   widgetStarted,
 } from "./model";
@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload?: unknown) => void>(),
   openExternal: vi.fn(async (_url: string) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
-  onEventWritten: vi.fn((_: (written: { calendarId: string; raw: { id: string } }) => void): (() => void) => () => {}),
+  onEventsChanged: vi.fn((_: (change: EventsChanged) => void): (() => void) => () => {}),
   setSize: vi.fn(async (_size: unknown) => {}),
   setPosition: vi.fn(async (_position: unknown) => {}),
   startDragging: vi.fn(async () => {}),
@@ -42,8 +42,8 @@ const mocks = vi.hoisted(() => ({
   monitor: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1000 } } as object | null,
 }));
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -56,8 +56,9 @@ vi.mock("../shared/api/bus", async (real) => ({
     return () => mocks.listeners.delete(name);
   },
 }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent, onEventWritten: mocks.onEventWritten }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/event-save", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("@/shared/api/changes", async (real) => ({ ...(await real<object>()), onEventsChanged: mocks.onEventsChanged }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     setSize: mocks.setSize,
@@ -96,6 +97,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.clearAllMocks();
   mocks.listeners.clear();
@@ -107,10 +109,11 @@ const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, si
 type Setup = {
   status?: AuthStatus | (() => AuthStatus);
   calendars?: Calendar[];
-  upcoming?: CalendarEvent[] | Error;
+  /** null: the main window has not read them yet */
+  upcoming?: CalendarEvent[] | null;
   month?: CalendarEvent[];
-  /** accounts that did not answer for a moment */
-  silent?: string[];
+  /** some calendars did not load */
+  failed?: boolean;
   offlineSince?: number;
   tasks?: Task[];
   /** Google refuses a tick with this message */
@@ -121,22 +124,20 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused, silent }: Setup = {}) => {
+const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused, failed = false }: Setup = {}) => {
   const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
   const scope: Scope = fork({
-    values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
+    values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)]] as never,
     handlers: [
       [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
-      [fetchCalendarsFx, async () => calendars],
       [
-        fetchUpcomingFx,
-        async () => {
+        askScheduleFx,
+        async ({ accounts, month: m }: { accounts: string[]; month: Date }) => {
           loads.upcoming();
-          if (upcoming instanceof Error) throw { kind: "network", message: upcoming.message };
-          return { events: upcoming, temporarilyFailed: silent };
+          loads.month(m);
+          return accounts.length ? schedule({ accounts, calendars, events: upcoming, monthEvents: month, failed, offlineSince: offlineSince ?? null }) : null;
         },
       ],
-      [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
       [
         askTasksFx,
         async () => {
@@ -283,7 +284,7 @@ describe("upcoming events", () => {
     await show();
     expect(screen.getByText("No upcoming events")).toBeTruthy();
     cleanup();
-    const { loads } = await show({ upcoming: new Error("offline") });
+    const { loads } = await show({ upcoming: null, failed: true });
     const retry = screen.getByRole("button", { name: "Couldn't load events. Retry" });
     const before = loads.upcoming.mock.calls.length;
     fireEvent.click(retry);
@@ -292,28 +293,14 @@ describe("upcoming events", () => {
   });
 
   it.each([false, true])("beside the events of one account says that another did not load (compact: %s)", async (compact) => {
-    await show({ upcoming: [event({ title: "Standup" })], silent: ["Work"] });
+    await show({ upcoming: [event({ title: "Standup" })], failed: true });
     if (compact) fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
     expect(screen.getAllByText(/Standup/).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Couldn't load events. Retry" })).toBeTruthy();
   });
 
-  it("while loading it says so", async () => {
-    const scope = fork({
-      values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)]] as never,
-      handlers: [
-        [fetchStatusFx, async () => signedIn],
-        [fetchCalendarsFx, async () => CALENDARS],
-        [fetchUpcomingFx, () => new Promise(() => {})],
-        [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
-      ] as never,
-    });
-    render(
-      <Provider value={scope}>
-        <Widget />
-      </Provider>,
-    );
-    await flush();
+  it("until the main window has read the events it says it is loading", async () => {
+    await show({ upcoming: null });
     expect(screen.getByText("Loading…")).toBeTruthy();
   });
 
@@ -408,55 +395,49 @@ describe("the next meeting", () => {
   });
 });
 
-describe("refreshing", () => {
-  it("every five minutes, on a change from another window, on sign-in, on a calendar shown or hidden, on a stored subscription or holiday country", async () => {
+describe("following the main window", () => {
+  it("shows what the main window sends, and asks for nothing by itself", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    mocks.tauri = true;
     const { loads } = await show();
-    const count = () => loads.upcoming.mock.calls.length;
-    let n = count();
-    act(() => void vi.advanceTimersByTime(5 * 60_000));
-    await flush();
-    expect(count()).toBe(++n);
-    act(() => mocks.listeners.get("events-changed")?.());
-    await flush();
-    expect(count()).toBe(++n);
-    act(() => mocks.listeners.get("auth-changed")?.());
-    await flush();
-    expect(count()).toBe(++n);
-    for (const key of ["calm.calendarVisibility", "calm.feeds", "calm.holidays"]) {
-      act(() => void window.dispatchEvent(new StorageEvent("storage", { key })));
-      await flush();
-      expect(count()).toBe(++n);
-    }
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.theme" })));
-    await flush();
-    expect(count()).toBe(n);
-  });
-
-  it("once closed it stops listening and refreshing", async () => {
-    const { loads } = await show();
-    cleanup();
     const n = loads.upcoming.mock.calls.length;
+    const gym = timed("a", "Gym", new Date(2026, 10, 11, 18), new Date(2026, 10, 11, 19));
+    act(() => mocks.listeners.get("events-shared")?.(JSON.parse(JSON.stringify(schedule({ events: [gym] })))));
+    expect(screen.getByRole("button", { name: /Today.*Gym/ })).toBeTruthy();
     act(() => void vi.advanceTimersByTime(10 * 60_000));
     window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
     await flush();
     expect(loads.upcoming.mock.calls.length).toBe(n);
+    expect(mocks.broadcast).not.toHaveBeenCalledWith("refresh-asked");
+  });
+
+  it("once closed it stops listening and ticking", async () => {
+    const { loads } = await show();
+    cleanup();
+    const n = loads.upcoming.mock.calls.length;
+    act(() => void vi.advanceTimersByTime(10 * 60_000));
+    await flush();
+    expect(loads.upcoming.mock.calls.length).toBe(n);
     expect(mocks.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
 describe("quick add in the widget", () => {
   it("sends the main window what Google answered to a change made here, until it closes", async () => {
-    const written = { calendarId: MINE, raw: { id: "e" } };
-    const listeners = new Set<(w: typeof written) => void>();
-    mocks.onEventWritten.mockImplementation((l) => (listeners.add(l), () => listeners.delete(l)));
+    const change = written({ calendarId: MINE, raw: { id: "e" } });
+    const listeners = new Set<(change: EventsChanged) => void>();
+    mocks.onEventsChanged.mockImplementation((l) => (listeners.add(l), () => listeners.delete(l)));
     await show();
-    listeners.forEach((l) => l(written));
-    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "event-written")).toEqual([["event-written", written]]);
+    listeners.forEach((l) => l(change));
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-written")).toEqual([["events-written", change]]);
     cleanup();
     expect(listeners.size).toBe(0);
   });
 
-  it("creates in a writable calendar, refreshes and tells the other windows", async () => {
+  it("creates in a writable calendar, and tells the main window to read that calendar again", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    mocks.tauri = true;
     const { loads } = await show({ calendars: [CALENDARS.find((c) => c.id === SHARED) as Calendar, CALENDARS[0]] });
     const line = screen.getByRole("textbox", { name: "Quick add an event" });
     expect(line.getAttribute("placeholder")).toBe("+ New event");
@@ -465,8 +446,8 @@ describe("quick add in the widget", () => {
     fireEvent.keyDown(line, { key: "Enter" });
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
-    expect(loads.upcoming.mock.calls.length).toBe(n + 1);
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "widget" });
+    expect(loads.upcoming.mock.calls.length).toBe(n);
+    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { calendarId: MINE });
     expect(track.mock.calls).toEqual([["event_created", { via: "quick_add" }]]);
   });
 
@@ -474,17 +455,28 @@ describe("quick add in the widget", () => {
     ["was refused", {}, 0],
     ["may be in Google", { draft: {} }, 1],
   ])("an event that %s is not counted; the calendar is read again when it may be there", async (_, left, times) => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     mocks.saveEvent.mockRejectedValueOnce({ kind: "network", message: "offline", ...left });
-    const { loads } = await show();
-    const n = loads.upcoming.mock.calls.length;
+    mocks.tauri = true;
+    await show();
     const line = screen.getByRole("textbox", { name: "Quick add an event" });
     fireEvent.change(line, { target: { value: "tomorrow 7pm gym" } });
     fireEvent.keyDown(line, { key: "Enter" });
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalled();
     expect(track).not.toHaveBeenCalled();
-    expect(loads.upcoming.mock.calls.length).toBe(n + times);
     expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
+  });
+
+  it("in a browser, where there is no main window, reads the events again itself", async () => {
+    const { loads } = await show();
+    const n = loads.upcoming.mock.calls.length;
+    const line = screen.getByRole("textbox", { name: "Quick add an event" });
+    fireEvent.change(line, { target: { value: "tomorrow 7pm gym" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    await flush();
+    expect(loads.upcoming.mock.calls.length).toBe(n + 1);
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toEqual([]);
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form", async () => {
@@ -775,7 +767,7 @@ describe("the widget window", () => {
   it("a month already paged away isn't reset by a refresh", async () => {
     const { scope } = await show();
     await act(() => allSettled(monthShifted, { scope, params: 1 }));
-    act(() => mocks.listeners.get("events-changed")?.());
+    act(() => mocks.listeners.get("events-shared")?.(schedule()));
     await flush();
     expect(screen.getByRole("button", { name: "December 2026" })).toBeTruthy();
   });
@@ -913,7 +905,7 @@ describe("the compact view", () => {
   });
 
   it("a load error offers to retry", async () => {
-    const { loads } = await show({ upcoming: new Error("offline") });
+    const { loads } = await show({ upcoming: null, failed: true });
     fireEvent.click(corner("Collapse"));
     const before = loads.upcoming.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Couldn't load events. Retry" }));

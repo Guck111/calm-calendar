@@ -3,10 +3,10 @@ import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { render, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { $status, fetchStatusFx } from "../model/auth";
-import { fetchCalendarsFx } from "../model/calendars";
-import { fetchEventsFx } from "../model/events";
-import type { Attendee, Calendar, CalendarEvent, Feature } from "../shared/api/types";
+import { $status, fetchStatusFx } from "@/model/auth";
+import { fetchCalendarsFx } from "@/model/calendars";
+import { fetchEventsFx } from "@/model/events";
+import type { Attendee, Calendar, CalendarEvent, Feature } from "@/shared/api/types";
 
 export const ME = "me@example.com";
 export const WORK = "me@work.com";

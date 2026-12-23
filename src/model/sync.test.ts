@@ -1,14 +1,14 @@
 // Time of the last load from Google and retry when Google didn't respond
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AppError } from "../shared/api/types";
+import type { AppError } from "@/shared/api/types";
 import { appStarted, fetchStatusFx, sessionLost } from "./auth";
 import { $loadError, fetchEventsFx, refreshRequested } from "./events";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { connectionChanged } from "./connection";
-import { isTransient } from "../shared/api/bridge";
+import { isTransient } from "@/shared/api/bridge";
 import { $lastSynced, retryClicked, retryDelay, retryFx, syncedText } from "./sync";
-import { t } from "../shared/i18n";
+import { t } from "@/shared/i18n";
 
 afterEach(() => vi.useRealTimers());
 
@@ -300,6 +300,16 @@ describe("time of the last load", () => {
     await allSettled(fetchEventsFx, { scope, params: request });
     expect(wait).not.toHaveBeenCalled();
     expect(scope.getState($lastSynced)).toBe(new Date(2026, 10, 11, 10, 42).getTime());
+  });
+
+  it("is of the calendar read the longest ago, as a change reads only its own", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const [older, now] = [new Date(2026, 10, 11, 10, 40), new Date(2026, 10, 11, 10, 42)].map((d) => d.getTime());
+    vi.setSystemTime(now);
+    const answers = { a: { range: request.range, events: [], at: now }, b: { range: request.range, events: [], at: older } };
+    const scope = fork({ handlers: [[fetchEventsFx, async () => ({ ...ok, answers })]] });
+    await allSettled(fetchEventsFx, { scope, params: request });
+    expect(scope.getState($lastSynced)).toBe(older);
   });
 
   it("today — only time, earlier — date and time", () => {

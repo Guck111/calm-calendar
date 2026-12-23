@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,12 +62,47 @@ describe("GitHub configuration files", () => {
     expect(problemsOf("# Actions → release\non: push\n")).toEqual([]);
   });
 
+  it("gives each step of the live checks the token and the addresses of one test account at most", () => {
+    const live = parseDocument(readFileSync(join(GITHUB, "workflows/live-google.yml"), "utf8")).toJS();
+    const secretsOf = (value) => [...JSON.stringify(value).matchAll(/secrets\.(CALM_LIVE_\w+)/g)].map(([, name]) => name);
+    const settings = (suffix) => ["CALM_LIVE_ACCOUNT", "CALM_LIVE_GUESTS", "CALM_LIVE_REFRESH_TOKEN"].map((name) => `${name}${suffix}`);
+    const steps = live.jobs.live.steps.map(secretsOf).filter((names) => names.length);
+    expect(steps).toEqual([settings(""), settings("_2"), settings("_3")]);
+    expect(secretsOf(live)).toHaveLength(9);
+    expect(live.jobs.live.steps.flatMap(({ env = {} }) => Object.entries(env)).filter(([name, value]) => name.startsWith("CALM_") && value !== `\${{ secrets.${name} }}`)).toEqual([]);
+  });
+
   it("gives the test account's Google token only to the live checks, run on schedule or by hand from main", () => {
     const live = parseDocument(readFileSync(join(GITHUB, "workflows/live-google.yml"), "utf8")).toJS();
     expect(Object.keys(live.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
-    expect(Object.values(live.jobs).map((job) => [job.environment, job.if])).toEqual([["live-google", "github.ref == 'refs/heads/main'"]]);
+    const withSecrets = Object.values(live.jobs).filter((job) => job.environment || JSON.stringify(job).includes("secrets."));
+    expect(withSecrets.map((job) => [job.environment, job.if])).toEqual([["live-google", "github.ref == 'refs/heads/main'"]]);
     const others = FILES.filter((file) => file !== "workflows/live-google.yml").map((file) => readFileSync(join(GITHUB, file), "utf8"));
     expect(others.filter((text) => text.includes("CALM_LIVE_"))).toEqual([]);
+  });
+});
+
+describe("live checks Google's limits left not checked", () => {
+  const { live, complete } = parseDocument(readFileSync(join(GITHUB, "workflows/live-google.yml"), "utf8")).toJS().jobs;
+  const bash = process.platform === "win32" ? "C:\\Program Files\\Git\\bin\\bash.exe" : "bash";
+  const passes = (script, env = {}) => spawnSync(bash, ["-e", "-c", script], { env: { ...process.env, ...env } }).status === 0;
+  const last = live.steps.at(-1);
+
+  it("reach the job that shows them from the step that counts them", () => {
+    expect(live.outputs).toEqual({ not_checked: `\${{ steps.${last.id}.outputs.not_checked }}` });
+    expect(last.if).toBe("${{ !cancelled() }}");
+    expect([complete.needs, complete.if]).toEqual(["live", undefined]);
+    expect(complete.steps[0].env).toEqual({ NOT_CHECKED: "${{ needs.live.outputs.not_checked }}" });
+  });
+
+  it("turn that job red, and so does a count that is missing", () => {
+    expect(["0", "1", ""].map((count) => passes(complete.steps[0].run, { NOT_CHECKED: count }))).toEqual([true, false, false]);
+  });
+
+  it("leave the job of the checks green, which a failure does not", () => {
+    const command = "node scripts/live-google.mjs result";
+    expect(last.run).toContain(command);
+    expect([0, 1, 2].map((code) => passes(last.run.replace(command, `(exit ${code})`)))).toEqual([true, false, true]);
   });
 });
 

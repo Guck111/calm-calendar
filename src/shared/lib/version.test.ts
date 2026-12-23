@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import tauriConfig from "../../../src-tauri/tauri.conf.json";
-import cargoToml from "../../../src-tauri/Cargo.toml?raw";
+import tauriConfig from "@root/src-tauri/tauri.conf.json";
+import cargoToml from "@root/src-tauri/Cargo.toml?raw";
 import { APP_VERSION, WHATS_NEW_URL } from "./version";
 
 describe("What's new link in Settings", () => {

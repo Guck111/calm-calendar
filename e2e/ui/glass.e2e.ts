@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, openApp } from "./fixtures";
-import { STYLES } from "../../src/shared/lib/appearance";
+import { STYLES } from "@/shared/lib/appearance";
 
 const look = async (page: Page, marks: Record<string, string>) => {
   await page.evaluate((set) => {

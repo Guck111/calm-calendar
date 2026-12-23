@@ -3,16 +3,17 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { signInFx } from "../model/auth";
-import { $draft, draftOpened } from "../model/editor";
-import { fetchBusyFx, waitFx } from "../model/find-time";
-import { $now } from "../model/view";
-import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime, formatWeekdayDayMonth } from "../shared/lib/date";
-import type { Busy } from "../shared/lib/find-time";
-import type { Slot } from "../shared/lib/free";
+import { signInFx } from "@/model/auth";
+import { $draft, draftOpened } from "@/model/editor";
+import { fetchBusyFx, waitFx } from "@/model/find-time";
+import { $now } from "@/model/view";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime, formatWeekdayDayMonth } from "@/shared/lib/date";
+import type { Busy } from "@/shared/lib/find-time";
+import type { Slot } from "@/shared/lib/free";
 import { ME, MINE, appScope, renderIn } from "./app-scope.test-utils";
+import { EventEditor } from "./EventEditor";
 import { FindTime, GuestBusy } from "./FindTime";
 
 // Wednesday, November 11, 2026, 9:50
@@ -95,6 +96,16 @@ describe("the note next to a guest", () => {
   it("is free when nothing overlaps, and absent for someone Google was not asked about", async () => {
     const { view } = await show();
     expect(notes(view.container)).toEqual([["free", "free"]]);
+  });
+
+  it("stands in the form next to the guests, not next to me", async () => {
+    const { scope } = await show({ answer: async () => ({ guests: { [ANNA]: [], [ME]: [] }, own: [] }) });
+    cleanup();
+    const view = renderIn(scope, <EventEditor />);
+    expect([...view.container.querySelectorAll("li")].map((row) => [row.textContent?.includes(ANNA), notes(row)])).toEqual([
+      [false, []],
+      [true, [["free", "free"]]],
+    ]);
   });
 });
 

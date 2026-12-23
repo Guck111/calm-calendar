@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => {
     listeners: new Map<string, (payload: unknown) => void>(),
   };
 });
-vi.mock("../shared/lib/sfx", () => ({ createSfx: () => mocks.played }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/lib/sfx", () => ({ createSfx: () => mocks.played }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   broadcast: mocks.sent,
   subscribe: (name: string, handler: (payload: unknown) => void) => {
@@ -29,7 +29,9 @@ const load = async (stored?: unknown) => {
   vi.resetModules();
   const model = await import("./ui-sound");
   model.followUiSound();
-  const tasks = await import("./tasks");
+  const tasks = await import("./tasks-changes");
+  await import("./tasks-reading");
+  await import("./tasks-shared");
   return { ...model, ...tasks };
 };
 

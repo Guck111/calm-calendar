@@ -1,6 +1,6 @@
 // "Free time": gaps between events during working hours, as text for a messenger.
-import type { CalendarEvent } from "../api/types";
-import { locale, t } from "../i18n";
+import type { CalendarEvent } from "@/shared/api/types";
+import { locale, t } from "@/shared/i18n";
 import { formatTime, formatWeekdayDayMonth, localTimeZone, startOfDay } from "./date";
 import { busyStart, takesTime } from "./conflicts";
 import { isAllDayLike } from "./layout";

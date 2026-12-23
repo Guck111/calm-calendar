@@ -2,16 +2,16 @@
 // The list of open reminders lives in Rust (get_alerts); the window only shows it and responds
 // with buttons: "Join", "Snooze 5 min", "Close".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { invoke } from "../shared/api/invoke";
-import { inTauri, subscribe } from "../shared/api/bus";
-import { openExternal } from "../shared/api/open";
-import { t } from "../shared/i18n";
-import { eventColor } from "../shared/lib/colors";
-import { formatTime } from "../shared/lib/date";
-import { Button, cx } from "../ui/Button";
-import { Video } from "../ui/icons";
-import { CardKey } from "../ui/CardKey";
-import g from "../ui/WindowGlass.module.css";
+import { invoke } from "@/shared/api/invoke";
+import { inTauri, subscribe } from "@/shared/api/bus";
+import { openExternal } from "@/shared/api/open";
+import { t } from "@/shared/i18n";
+import { eventColor } from "@/shared/lib/colors";
+import { formatTime } from "@/shared/lib/date";
+import { Button, cx } from "@/ui/Button";
+import { Video } from "@/ui/icons";
+import { CardKey } from "@/ui/CardKey";
+import g from "@/ui/WindowGlass.module.css";
 import s from "./Alert.module.css";
 
 export type AlertItem = { key: string; title: string; start: number; end: number; url?: string; provider?: string; color?: string };

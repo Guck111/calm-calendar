@@ -1,7 +1,7 @@
 // Time zones, guests, travel time, free time.
 import { test, expect, openApp, openSettings, eventBlock, dialog, blockOn, showMore } from "./fixtures";
 import type { Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 const newEvent = async (page: Page, t: typeof en, title: string, day: string, from: string, to: string) => {
   await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();

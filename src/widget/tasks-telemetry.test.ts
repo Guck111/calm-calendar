@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "../shared/api/tasks";
+import type { Task } from "@/shared/api/tasks";
 
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
-vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
 const { completeTaskFx } = await import("./model");
 await import("./DueTasks");

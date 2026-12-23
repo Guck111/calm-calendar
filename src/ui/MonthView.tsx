@@ -1,13 +1,13 @@
 import { useUnit } from "effector-react";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import type { MouseEvent } from "react";
-import { $calendarById } from "../model/calendars";
-import { $opened, eventOpened, slotClicked } from "../model/editor";
-import { $events } from "../model/events";
-import { $cursor, $now, $today, dayOpened } from "../model/view";
-import { $weekNumbers } from "../model/display";
-import type { CalendarEvent } from "../shared/api/types";
+import { $calendarById } from "@/model/calendars";
+import { $opened, eventOpened, slotClicked } from "@/model/editor";
+import { $events } from "@/model/events";
+import { $cursor, $now, $today, dayOpened } from "@/model/view";
+import { $weekNumbers } from "@/model/display";
+import type { CalendarEvent } from "@/shared/api/types";
 import {
   formatDayNumber,
   formatWeekNumber,
@@ -19,13 +19,13 @@ import {
   startOfDay,
   weekdayLabels,
   toDateKey,
-} from "../shared/lib/date";
-import { eventsForDay, isAllDayLike } from "../shared/lib/layout";
-import { isWeekend } from "../shared/lib/free";
-import { shownLines, weekBars, type MonthBar } from "../shared/lib/month";
-import { tasksForDay } from "../shared/lib/tasks";
-import { $gridTasks } from "../model/tasks";
-import { $taskDrop } from "../model/task-drag";
+} from "@/shared/lib/date";
+import { eventsForDay, isAllDayLike } from "@/shared/lib/layout";
+import { isWeekend } from "@/shared/lib/free";
+import { shownLines, weekBars, type MonthBar } from "@/shared/lib/month";
+import { tasksForDay } from "@/shared/lib/tasks";
+import { $gridTasks } from "@/model/tasks";
+import { $taskDrop } from "@/model/task-drag";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
@@ -65,6 +65,7 @@ export const MonthView = () => {
 
   const chip = (event: CalendarEvent, bar?: MonthBar) => (
     <button
+      type="button"
       key={event.key}
       className={cx(
         s.event,
@@ -126,6 +127,7 @@ export const MonthView = () => {
                 </span>
               )}
               <button
+                type="button"
                 className={cx(s.dayNumber, isSameDay(day, today) && s.today)}
                 onClick={() => openDay(day)}
                 title={t.common.openDay}
@@ -134,7 +136,7 @@ export const MonthView = () => {
               </button>
               {visible.map((line, n) => line ?? <span key={`gap${n}`} className={s.gap} aria-hidden />)}
               {hidden > 0 && (
-                <button className={s.more} onClick={() => openDay(day)}>
+                <button type="button" className={s.more} onClick={() => openDay(day)}>
                   {t.month.more(hidden)}
                 </button>
               )}

@@ -1,5 +1,5 @@
 // What a language brings itself when the window has no data for it (Belarusian in WebView2)
-import { locale, ownWords } from "../i18n";
+import { locale, ownWords } from "@/shared/i18n";
 import type { DateNames } from "./date-format";
 import type { Unit } from "./reminder-options";
 

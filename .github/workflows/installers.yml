@@ -25,7 +25,7 @@ jobs:
     outputs:
       installers: ${{ steps.diff.outputs.installers }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: diff
@@ -45,9 +45,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -99,6 +99,22 @@ jobs:
             if (!$entry -or !$entry.Length) { throw 'Missing WebView2 bootstrapper' }
           } finally { $archive.Dispose() }
 
+      # the last release made by Tauri CLI 2.13.0, whose .msi wrote its folder to HKCU, not to HKLM. Its version stays here
+      - name: Download released installers to update from
+        shell: pwsh
+        env:
+          RELEASE: https://github.com/Guck111/calm-calendar/releases/download/v0.20.8
+        run: |
+          foreach ($file in @(
+              @{ Name = 'Calm.Calendar_0.20.8_x64-setup.exe'; To = 'older.exe'; Sha256 = '9ce84885e8970719a1762854741d433a86fb8d47e7f78f1c5b5e3c0fc800df57' }
+              @{ Name = 'Calm.Calendar_0.20.8_x64_en-US.msi'; To = 'older.msi'; Sha256 = 'fa4c7432c3bf60cb04fa36c89194460c4bacc2f51a79a5ae237c7d6fa6930842' }
+          )) {
+            $path = "$env:RUNNER_TEMP\$($file.To)"
+            Invoke-WebRequest "$env:RELEASE/$($file.Name)" -OutFile $path
+            $hash = (Get-FileHash $path -Algorithm SHA256).Hash
+            if ($hash -ne $file.Sha256) { throw "The SHA-256 of $($file.Name) is $hash" }
+          }
+
       # the runner runs everything as administrator, so the per-machine .msi installs without a UAC prompt
       - name: Check the installers
         shell: pwsh
@@ -106,10 +122,12 @@ jobs:
           ./scripts/installer-checks.ps1
           -Exe (Resolve-Path src-tauri/target/release/bundle/nsis/*.exe)
           -Msi (Resolve-Path src-tauri/target/release/bundle/msi/*.msi)
+          -OlderExe "$env:RUNNER_TEMP\older.exe"
+          -OlderMsi "$env:RUNNER_TEMP\older.msi"
           -Logs "$env:RUNNER_TEMP\installer-logs"
 
       - if: failure() || cancelled()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: msiexec-logs
           path: ${{ runner.temp }}/installer-logs

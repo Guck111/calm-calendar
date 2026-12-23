@@ -2,7 +2,7 @@
 // Where the list or calendar of a field stands and what closes it
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveLangSetting, setLang } from "../shared/i18n";
+import { saveLangSetting, setLang } from "@/shared/i18n";
 import { renderRedrawn } from "./redraw.test-utils";
 import { useFieldPopup } from "./useFieldPopup";
 

@@ -1,7 +1,7 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
-import { declinedInAccount, myAttendance, organizedByTeamCalendar } from "../api/calendar";
-import type { Attendance, CalendarEvent, MeetingCopy } from "../api/types";
+import { declinedInAccount, myAttendance, organizedByTeamCalendar } from "@/shared/api/attendance";
+import type { Attendance, CalendarEvent, MeetingCopy } from "@/shared/api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
 const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;

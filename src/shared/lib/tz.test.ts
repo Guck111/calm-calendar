@@ -10,11 +10,25 @@ import {
   zoneCity,
   zoneHours,
   zoneOffset,
+  sameClock,
 } from "./tz";
 
 const iso = (d: Date) => d.toISOString();
 
 describe("time zones", () => {
+  it("have the same clock when they show the same the whole year, also at the changes of the clock", () => {
+    const now = Date.UTC(2026, 10, 11);
+    expect(sameClock("Europe/Berlin", "Europe/Paris", now)).toBe(true);
+    expect(sameClock("Europe/Berlin", "Europe/Berlin", now)).toBe(true);
+    // the same in winter only, and an hour apart for two weeks of March only
+    expect(sameClock("Europe/Berlin", "Africa/Lagos", now)).toBe(false);
+    expect(sameClock("America/New_York", "America/Lima", now)).toBe(false);
+    expect(sameClock("Asia/Kolkata", "Asia/Kathmandu", now)).toBe(false);
+    // Pyongyang was half an hour behind Seoul from August 2015 to May 2018
+    const [ahead, past, long] = [Date.UTC(2015, 5, 1), Date.UTC(2018, 8, 1), Date.UTC(2020, 5, 1)].map((at) => sameClock("Asia/Seoul", "Asia/Pyongyang", at));
+    expect([ahead, past, long]).toEqual([false, false, true]);
+  });
+
   it("offset from UTC including daylight saving time", () => {
     expect(zoneOffset("Europe/Moscow", new Date("2026-07-01T12:00:00Z"))).toBe(180);
     expect(zoneOffset("America/New_York", new Date("2026-01-15T12:00:00Z"))).toBe(-300);

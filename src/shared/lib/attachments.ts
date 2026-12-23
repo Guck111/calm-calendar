@@ -1,6 +1,6 @@
 // Event attachments in Google Calendar are Google Drive files. With the calendar.events scope you can attach
 // a file by its link; uploading a file from the computer needs the Drive scope (stage 3b).
-import type { Attachment } from "../api/types";
+import type { Attachment } from "@/shared/api/types";
 
 /** Google doesn't accept more */
 export const MAX_ATTACHMENTS = 25;

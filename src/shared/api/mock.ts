@@ -1,10 +1,10 @@
 // Replacement of Rust commands for developing the UI in a regular browser (npm run dev without Tauri).
 // Not included in the app build: loaded dynamically, only when there is no Tauri.
-import { lang } from "../i18n";
-import { copyText } from "../lib/clipboard";
-import { readJson, removeJson, writeJson } from "../lib/storage";
+import { lang } from "@/shared/i18n";
+import { copyText } from "@/shared/lib/clipboard";
+import { readJson, removeJson, writeJson } from "@/shared/lib/storage";
 import type { Feature } from "./types";
-import { addDays, localTimeZone, startOfDay, startOfWeek, toDateKey } from "../lib/date";
+import { addDays, localTimeZone, startOfDay, startOfWeek, toDateKey } from "@/shared/lib/date";
 import { endOf, startOf, flatten, memoryEvents, memoryTasks, openTask } from "./memory";
 
 type Json = Record<string, unknown>;

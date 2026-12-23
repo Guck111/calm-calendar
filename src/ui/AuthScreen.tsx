@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
-import { t } from "../shared/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { t } from "@/shared/i18n";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import {
   $authError,
   $calendarAccessMissing,
@@ -13,15 +13,15 @@ import {
   clientSubmitted,
   saveClientFx,
   signInClicked,
-} from "../model/auth";
-import { $statsNoticeOpen } from "../model/stats-notice";
-import { readSettings } from "../shared/lib/glass";
-import { setUsageStats } from "../shared/telemetry";
+} from "@/model/auth";
+import { $statsNoticeOpen } from "@/model/stats-notice";
+import { readSettings } from "@/shared/lib/glass";
+import { setUsageStats } from "@/shared/telemetry";
 import { Button } from "./Button";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
 import { SignInActions } from "./SignInActions";
 import s from "./AuthScreen.module.css";
-import mark from "../assets/mark.svg";
+import mark from "@/assets/mark.svg";
 
 const ClientForm = () => {
   const [clientId, setClientId] = useState("");
@@ -35,7 +35,7 @@ const ClientForm = () => {
   ]);
   const isJson = clientId.trim().startsWith("{");
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SubmitEvent) => {
     e.preventDefault();
     submit({ clientId, clientSecret });
   };

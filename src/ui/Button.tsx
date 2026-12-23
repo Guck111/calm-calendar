@@ -11,6 +11,7 @@ const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).j
 
 export const Button = ({ variant = "default", danger, icon, className, type = "button", ...rest }: Props) => (
   <button
+    // oxlint-disable-next-line react/button-has-type -- "button" unless the caller asks for another
     type={type}
     className={cx(
       s.button,

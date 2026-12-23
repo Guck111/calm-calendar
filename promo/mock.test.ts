@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setLang } from "../src/shared/i18n";
+import { setLang } from "@/shared/i18n";
 
 setLang("en");
 const { mockInvoke } = await import("./mock");

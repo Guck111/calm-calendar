@@ -1,10 +1,10 @@
 // Event layout: which events fall into a day and how to place
 // overlapping events in the time grid without overlap.
-import type { CalendarEvent } from "../api/types";
-import { locale } from "../i18n";
+import type { CalendarEvent } from "@/shared/api/types";
+import { locale } from "@/shared/i18n";
 import { addCalendarDays, MINUTES_IN_DAY, minutesOfDay, startOfDay } from "./date";
 
-export const overlapsDay = (e: CalendarEvent, day: Date): boolean => {
+export const overlapsDay = (e: Pick<CalendarEvent, "start" | "end">, day: Date): boolean => {
   const dayStart = startOfDay(day);
   const dayEnd = addCalendarDays(dayStart, 1);
   if (e.start.getTime() === e.end.getTime()) return e.start >= dayStart && e.start < dayEnd;

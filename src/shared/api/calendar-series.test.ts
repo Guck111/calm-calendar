@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { occurrences, parseRecurrence } from "../lib/rrule";
-import { toDateKey } from "../lib/date";
-import { t } from "../i18n";
-import { deleteOccurrence, laterOccurrence, occurrenceStart, planFollowing, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
+import { occurrences, parseRecurrence } from "@/shared/lib/rrule";
+import { toDateKey } from "@/shared/lib/date";
+import { t } from "@/shared/i18n";
+import { deleteOccurrence } from "./event-delete";
+import { laterOccurrence, occurrenceStart, planFollowing } from "./series/plan";
+import { saveEvent } from "./event-save";
+import { toCalendarEvent, type RawEvent } from "./google-events";
 import type { EventDraft } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -238,6 +241,7 @@ it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a s
     entered();
     await held;
     master.recurrence = body.recurrence;
+    return undefined;
   });
   const remove = (day: string) => deleteOccurrence(draft(master, "2026-11-" + day, { id: "instance-" + day }), "following");
   const first = remove(a);

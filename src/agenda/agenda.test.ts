@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "../shared/api/tasks";
-import type { CalendarEvent } from "../shared/api/types";
+import type { Task } from "@/shared/api/tasks";
+import type { CalendarEvent } from "@/shared/api/types";
 import { agendaDays, isNow, isPast } from "./agenda";
 
 const now = new Date(2026, 10, 4, 12, 0);
@@ -56,6 +56,9 @@ describe("isPast and isNow", () => {
   it("tell finished and ongoing timed events apart", () => {
     expect(isPast(ev("a", at(4, 9), at(4, 10)), now)).toBe(true);
     expect(isNow(ev("b", at(4, 11), at(4, 13)), now)).toBe(true);
+    expect(isPast(ev("ends now", at(4, 11), now), now)).toBe(true);
+    expect(isNow(ev("ends now", at(4, 11), now), now)).toBe(false);
+    expect(isNow(ev("starts now", now, at(4, 13)), now)).toBe(true);
     expect(isPast(ev("c", at(4, 0), at(5, 0), true), now)).toBe(false);
   });
 });

@@ -1,17 +1,17 @@
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { logError } from "../shared/lib/log";
+import { logError } from "@/shared/lib/log";
 import { $settingsDialogOpen, openSettingsFx, settingsClosed, settingsRequested } from "./settings-window";
 
 const mocks = vi.hoisted(() => ({ tauri: true }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
   },
 }));
 
-vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 
 const setup = () => {
   const opened: number[] = [];

@@ -2,12 +2,12 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $opened } from "../model/editor";
-import { $query, searchFocusRequested, searchFx } from "../model/search";
-import { $cursor, $view } from "../model/view";
-import type { CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatShortDate, formatTime } from "../shared/lib/date";
+import { $opened } from "@/model/editor";
+import { $query, searchFocusRequested, searchFx } from "@/model/search";
+import { $cursor, $view } from "@/model/view";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatShortDate, formatTime } from "@/shared/lib/date";
 import { appScope, event, renderIn } from "./app-scope.test-utils";
 import { Search } from "./Search";
 

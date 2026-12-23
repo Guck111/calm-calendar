@@ -1,8 +1,8 @@
 import { useUnit } from "effector-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "../model/task-drag";
-import type { Task } from "../shared/api/tasks";
-import { minutesAt, type Drop } from "../shared/lib/task-drop";
+import { taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "@/model/task-drag";
+import type { Task } from "@/shared/api/tasks";
+import { minutesAt, type Drop } from "@/shared/lib/task-drop";
 import { swallowClickOfRelease, swallowNextClick } from "./swallowClick";
 
 /** mouse movement after which a press counts as a drag, as for events */

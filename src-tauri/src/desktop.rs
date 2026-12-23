@@ -7,6 +7,7 @@ use crate::i18n;
 use crate::tray_mark;
 use crate::windowing::{self, AGENDA_SIZE};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -82,6 +83,31 @@ pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
         }
         let _ = if settings.visible { w.show() } else { w.hide() };
     }
+    tell_shown(app);
+}
+
+/// Which of the windows with events are on screen. The main window reads the events for them, and only for the ones
+/// shown; a page cannot tell that its window is hidden
+#[derive(Clone, Serialize)]
+struct ShownWindows {
+    widget: bool,
+    agenda: bool,
+    /// a message may overtake the one before it: the page keeps to the one with the higher number
+    number: u64,
+}
+
+static TOLD: AtomicU64 = AtomicU64::new(1);
+
+fn shown_windows<R: Runtime>(app: &AppHandle<R>) -> ShownWindows {
+    // before the look at the windows: a later message then never tells of an earlier state
+    let number = TOLD.fetch_add(1, Ordering::SeqCst);
+    let shown = |label| window(app, label).is_some_and(|w| w.is_visible().unwrap_or(false));
+    ShownWindows { widget: shown(WIDGET), agenda: shown(AGENDA), number }
+}
+
+/// To the main window: after each change, and when it asks at its start
+pub fn tell_shown<R: Runtime>(app: &AppHandle<R>) {
+    let _ = app.emit_to(MAIN, "windows-shown", shown_windows(app));
 }
 
 /// On the main thread, right after the window library has changed the window there
@@ -326,6 +352,7 @@ pub fn hide_agenda(app: &AppHandle) {
         if let Ok(mut at) = app.state::<AgendaHidden>().0.lock() {
             *at = Some(std::time::Instant::now());
         }
+        tell_shown(app);
     }
 }
 
@@ -380,6 +407,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     };
     if w.is_visible().unwrap_or(false) {
         let _ = w.hide();
+        tell_shown(app);
         return;
     }
     if let Some(pos) = agenda_position(app, x, y) {
@@ -387,6 +415,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     }
     let _ = app.emit_to(AGENDA, "agenda-shown", ());
     let _ = w.show();
+    tell_shown(app);
     let _ = w.set_focus();
 }
 
@@ -547,6 +576,30 @@ mod tests {
     fn identifier(config: &str) -> String {
         let config: serde_json::Value = serde_json::from_str(config).unwrap();
         config["identifier"].as_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn the_main_window_is_told_which_windows_with_events_are_on_screen() {
+        use tauri::Listener;
+        let app = tauri::test::mock_app();
+        let build = |label: &str| WebviewWindowBuilder::new(&app, label, Default::default()).build().unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        build(MAIN).listen("windows-shown", move |event| tell.send(event.payload().to_owned()).unwrap());
+        let mut last = 0;
+        let mut comes = || {
+            tell_shown(app.handle());
+            let message: serde_json::Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+            let number = message["number"].as_u64().unwrap();
+            assert!(number > last);
+            last = number;
+            (message["widget"].as_bool().unwrap(), message["agenda"].as_bool().unwrap())
+        };
+        assert_eq!(comes(), (false, false));
+        // a window of the test app is always visible
+        build(WIDGET);
+        assert_eq!(comes(), (true, false));
+        build(AGENDA);
+        assert_eq!(comes(), (true, true));
     }
 
     #[test]

@@ -5,10 +5,10 @@ vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
   invoke: (...args: unknown[]) => invoke(...args),
 }));
-vi.mock(import("../api/invoke"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
+vi.mock(import("@/shared/api/invoke"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
 
 const { bundleFrames, errorType, reportCrash } = await import("./crash");
-const { invoke: invokeRust } = await import("../api/invoke");
+const { invoke: invokeRust } = await import("@/shared/api/invoke");
 
 const withStack = (error: Error, stack: string): Error => Object.assign(error, { stack });
 

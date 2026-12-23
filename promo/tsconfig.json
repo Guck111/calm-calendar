@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["../src/*", "../.css-types/src/*"], "@root/*": ["../*"], "promo-dictionary": ["./dictionaries/ja.ts"] }
+  },
+  "include": ["mock.ts", "mock.test.ts", "dictionaries", "../src/vite-env.d.ts"]
+}

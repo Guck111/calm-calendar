@@ -1,16 +1,14 @@
 // Small models with a stored setting: rating card, second time zone, side panel, welcome card, offline note, quick add
 import { allSettled, createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { broadcast } from "../shared/api/bus";
-import * as api from "../shared/api/calendar";
-import type { EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { logError } from "../shared/lib/log";
+import * as api from "@/shared/api/event-save";
+import type { EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
 
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
-vi.mock("../shared/api/calendar", async (original) => ({ ...(await original<typeof import("../shared/api/calendar")>()), saveEvent: vi.fn(async () => undefined) }));
-vi.mock("../shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
+vi.mock("@/shared/api/event-save", async (original) => ({ ...(await original<typeof import("@/shared/api/event-save")>()), saveEvent: vi.fn(async () => undefined) }));
+vi.mock("@/shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
 let stored: Map<string, string>;
 beforeEach(() => {
@@ -157,7 +155,7 @@ describe("welcome card", () => {
 describe("offline note", () => {
   it("follows the cache's connection state and says how old the data is", async () => {
     const connection = await import("./connection");
-    const cache = await import("../shared/api/cache");
+    const cache = await import("@/shared/api/cache");
     const at = new Date(2026, 10, 4, 9, 30).getTime();
     cache.savedAnswerShown("me@x", at, true);
     expect(connection.$offlineSince.getState()).toBe(at);
@@ -186,18 +184,17 @@ describe("offline note", () => {
 });
 
 describe("quick add model", () => {
-  it("saves through the API, reloads, tells the other windows; an expired sign-in ends the session", async () => {
+  it("saves through the API and reloads; an expired sign-in ends the session", async () => {
     const quick = await import("./quick");
-    const { reloadRequested } = await import("./events");
+    const { rereadRequested } = await import("./events");
     const { sessionLost } = await import("./auth");
     const draft = { title: "x" } as EventDraft;
     const scope = fork();
     const reloads = vi.fn();
-    createWatch({ unit: reloadRequested, fn: reloads, scope });
+    createWatch({ unit: rereadRequested, fn: reloads, scope });
     await allSettled(quick.quickCreateFx, { scope, params: draft });
     expect(vi.mocked(api.saveEvent)).toHaveBeenCalledWith(draft);
     expect(reloads).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(broadcast)).toHaveBeenCalledWith("events-changed", { from: "main" });
     for (const [kind, times] of [["not_signed_in", 1], ["network", 0]] as const) {
       const failing = fork({ handlers: [[quick.quickCreateFx, () => Promise.reject({ kind, message: kind })]] });
       const lost = vi.fn();
@@ -210,17 +207,15 @@ describe("quick add model", () => {
   it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {
     const { quickCreateFx } = await import("./quick");
     const { scheduleTaskFx } = await import("./task-drag");
-    const { reloadRequested } = await import("./events");
+    const { rereadRequested } = await import("./events");
     const event = { title: "x" } as EventDraft;
     for (const [fx, params] of [[quickCreateFx, event], [scheduleTaskFx, { draft: event, task: {}, day: "2026-11-11" }]] as const) {
       for (const [left, times] of [[{ draft: {} }, 1], [{}, 0]] as const) {
-        vi.mocked(broadcast).mockClear();
         const scope = fork({ handlers: [[fx, () => Promise.reject({ kind: "network", message: "offline", ...left })]] as never });
         const reloads = vi.fn();
-        createWatch({ unit: reloadRequested, fn: reloads, scope });
+        createWatch({ unit: rereadRequested, fn: reloads, scope });
         await allSettled(fx as typeof quickCreateFx, { scope, params: params as never });
         expect(reloads).toHaveBeenCalledTimes(times);
-        expect(vi.mocked(broadcast).mock.calls).toEqual(Array(times).fill(["events-changed", { from: "main" }]));
       }
     }
   });

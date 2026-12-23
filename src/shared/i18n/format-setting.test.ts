@@ -13,10 +13,10 @@ import {
   uses12h,
   weekStart,
 } from "./index";
-import { formatClock, formatHour, formatTime, formatTimeAs, startOfWeek, toDateKey, weekdayLabels } from "../lib/date";
+import { formatClock, formatHour, formatTime, formatTimeAs, startOfWeek, toDateKey, weekdayLabels } from "@/shared/lib/date";
 
 const mocks = vi.hoisted(() => ({ broadcast: vi.fn(), listeners: new Map<string, () => void>() }));
-vi.mock("../api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   broadcast: mocks.broadcast,
   subscribe: (name: string, handler: () => void) => {

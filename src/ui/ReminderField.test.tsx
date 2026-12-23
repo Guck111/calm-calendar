@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLang } from "../shared/i18n";
+import { setLang } from "@/shared/i18n";
 import { ReminderField, type ReminderValue } from "./ReminderField";
 
 beforeEach(() => setLang("en", "en-GB"));

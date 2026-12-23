@@ -4,9 +4,12 @@ import { describe, expect, it } from "vitest";
 import { moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { $actionError, actionFailed } from "./events";
 import { quickCreateFx } from "./quick";
-import { $tasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "./tasks";
-import type { Task } from "../shared/api/tasks";
+import { $tasks } from "./tasks";
+import { completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "./tasks-changes";
+import type { Task } from "@/shared/api/tasks";
 import { restoreMoveFx } from "./undo";
+import "./tasks-reading";
+import "./tasks-shared";
 
 const actions = {
   saveFx,

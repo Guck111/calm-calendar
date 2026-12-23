@@ -1,15 +1,19 @@
 import { allSettled, createWatch, fork, type Scope } from "effector";
 import { describe, expect, it, vi } from "vitest";
-import type { Task, TaskList } from "../shared/api/tasks";
-import type { Account, Calendar, EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import type { Drop } from "../shared/lib/task-drop";
+import type { Task, TaskList } from "@/shared/api/tasks";
+import type { Account, Calendar, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import type { Drop } from "@/shared/lib/task-drop";
 import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { $actionError, actionFailed, fetchEventsFx } from "./events";
 import { $taskDrag, scheduleTaskFx, taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "./task-drag";
-import { $tasks, fetchTasksFx, patchTaskFx } from "./tasks";
+import { $tasks } from "./tasks";
+import { fetchTasksFx } from "./tasks-requests";
+import { patchTaskFx } from "./tasks-changes";
 import { soundPlayed } from "./ui-sound";
+import "./tasks-reading";
+import "./tasks-shared";
 
 const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };
@@ -30,7 +34,7 @@ const started = async (calendars: Calendar[] = [personal], schedule?: () => Prom
       [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: [tap, bank], failed: [], id })],
       [patchTaskFx, async ({ task, changes }: { task: Task; changes: object }) => (sent.patches.push(changes), { ...task, ...changes })],
       [scheduleTaskFx, schedule ?? (async ({ draft }: { draft: EventDraft }) => void sent.drafts.push(draft))],
-    ] as Parameters<typeof fork>[0] extends { handlers?: infer H } | undefined ? H : never,
+    ] as never,
   });
   await allSettled(fetchStatusFx, { scope });
   sent.reloads = 0;

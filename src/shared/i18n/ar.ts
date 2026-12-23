@@ -1,6 +1,6 @@
 // Arabic UI strings (Modern Standard Arabic). Same keys as ru.ts, the compiler checks it.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 /** «قبل» takes the genitive. Intl writes two units as one word in the nominative («يومان», «دقيقتان»):
  *  after «قبل» it is «يومين», «دقيقتين». No other form of the units ends in «ان» */

@@ -2,18 +2,18 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteArmed, deleteRequested, draftChanged, draftOpened, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "../model/editor";
-import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/api/types";
-import { oneCopyPerMeeting } from "../shared/api/load";
-import { setLang, t } from "../shared/i18n";
-import { followingRecurrence } from "../shared/api/calendar";
-import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
-import { fromZoned } from "../shared/lib/tz";
+import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "@/model/editor";
+import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
+import { oneCopyPerMeeting } from "@/shared/api/load";
+import { setLang, t } from "@/shared/i18n";
+import { followingRecurrence } from "@/shared/api/series/plan";
+import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "@/shared/lib/date";
+import { fromZoned, wallClock } from "@/shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_href: string) => {}) }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
 
 beforeEach(() => setLang("en"));
 afterEach(() => {
@@ -26,6 +26,7 @@ afterEach(() => {
 const OTHER_ZONE = localTimeZone() === "Asia/Tokyo" ? "America/New_York" : "Asia/Tokyo";
 
 type Setup = {
+  // oxlint-disable-next-line typescript/no-explicit-any -- every event has a payload of its own
   open: [EventCallable<any>, unknown];
   accounts?: string[];
   calendars?: Calendar[];
@@ -106,6 +107,11 @@ describe("event card", () => {
       "https://www.google.com/maps/search/?api=1&query=Gdynia%2C%20%C5%9Awi%C4%99toja%C5%84ska%201",
     );
     expect(button("Gdynia, Świętojańska 1").title).toBe("Open in Google Maps");
+  });
+
+  it("a place of spaces only is no link to the map", async () => {
+    await opened({ location: "  " });
+    expect(screen.queryByTitle(t.editor.openMap)).toBeNull();
   });
 
   it("Join opens the video meeting, Open in Google the event page", async () => {
@@ -433,6 +439,15 @@ describe("event card", () => {
     expect(screen.queryByText("Recurring event.")).toBeNull();
   });
 
+  it("the rule of another series, or no series at all, is not described on the card", async () => {
+    const { scope } = await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"] });
+    await act(() => allSettled(loadSeriesFx, { scope, params: { calendarId: WORK_CAL, id: "master" } }));
+    expect(screen.getByText("Recurring event.")).toBeTruthy();
+    cleanup();
+    await opened({ recurring: true });
+    expect(screen.getByText("Recurring event.")).toBeTruthy();
+  });
+
   it("while the series rule is unknown the card says just recurring", async () => {
     await opened({ recurring: true, recurringEventId: "master" }, { seriesFails: true });
     expect(screen.getByText("Recurring event.")).toBeTruthy();
@@ -642,6 +657,25 @@ describe("event form", () => {
     const field = screen.getByText("Calendar").parentElement as HTMLElement;
     expect(within(field).queryByRole("combobox")).toBeNull();
     expect(field.textContent).toContain("Personal");
+  });
+
+  describe("in a calendar the app no longer lists", () => {
+    const gone = "gone@example.com\u0000old";
+    const edit = async (over: Partial<CalendarEvent>) => {
+      const { scope } = await opened({ calendarId: gone, ...over }, { series: ["RRULE:FREQ=DAILY"] });
+      await act(() => allSettled(editClicked, { scope }));
+    };
+
+    it("the form of a series occurrence names the calendar by its id", async () => {
+      await edit({ recurring: true, recurringEventId: "master" });
+      expect((screen.getByText("Calendar").parentElement as HTMLElement).textContent).toContain(gone);
+    });
+
+    it("the form of a single event opens, with no reminders of the calendar to name", async () => {
+      await edit({});
+      expect(screen.getByPlaceholderText("Title")).toBeTruthy();
+      expect(reminderTexts()).toEqual(["As in the calendar"]);
+    });
   });
 
   it("an existing event: Cancel returns the card, Delete is there", async () => {
@@ -897,6 +931,13 @@ describe("event form", () => {
     expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
   });
 
+  it("the repeat field stays hidden for a series that failed to load when another calendar is chosen", async () => {
+    const { scope } = await opened({ recurring: true, recurringEventId: "master" }, { seriesFails: true });
+    fireEvent.click(button("Edit"));
+    await act(() => allSettled(draftChanged, { scope, params: { calendarId: TEAM } }));
+    expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
+  });
+
   it("while saving the button says so and is disabled", async () => {
     let done = () => {};
     await created({ saving: new Promise<void>((r) => (done = r)) });
@@ -919,6 +960,12 @@ describe("event form", () => {
     fireEvent.click(mark);
     fireEvent.click(button("Save"));
     await waitFor(() => expect(saves.mock.calls[0][0].draft.remindInQuiet).toBe(true));
+  });
+
+  it("the form of an event marked to remind in Do not disturb shows the mark", async () => {
+    await opened({ remindInQuiet: true });
+    fireEvent.click(button("Edit"));
+    expect((screen.getByRole("checkbox", { name: "Remind even in Do not disturb" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("an event with a video call offers no second one", async () => {
@@ -960,6 +1007,22 @@ describe("guests in the form", () => {
     type(guests(), "anna@example.com");
     expect(guests().getAttribute("aria-invalid")).toBe("false");
     expect(screen.queryByText("This doesn't look like an email")).toBeNull();
+  });
+
+  it("one wrong address among right ones adds nobody", async () => {
+    await created();
+    type(guests(), "anna@example.com bob");
+    fireEvent.keyDown(guests(), { key: "Enter" });
+    expect(guests().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("leaving the empty field changes nothing: the question about the series stays open", async () => {
+    await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"] });
+    fireEvent.click(button("Edit"));
+    fireEvent.click(button("Save"));
+    fireEvent.blur(guests());
+    expect(screen.getByRole("group", { name: "Save recurring event" })).toBeTruthy();
   });
 
   it("other keys and an empty field add nobody", async () => {
@@ -1052,6 +1115,16 @@ describe("More in the form", () => {
     expect(screen.getByText(/^Your time:/).textContent).toContain(`${formatShortDate(start)}, ${formatTime(start)}`);
   });
 
+  it("the time in mine is that of the event, and is not shown while a date is missing", async () => {
+    const { scope } = await opened({ timeZone: OTHER_ZONE });
+    fireEvent.click(button("Edit"));
+    expect(screen.getByText(/^Your time:/).textContent).toContain(`${formatTime(event().start)}–${formatTime(event().end)}`);
+    for (const empty of [{ endDate: "" }, { startDate: "" }]) {
+      await act(() => allSettled(draftChanged, { scope, params: empty }));
+      expect(screen.queryByText(/^Your time:/)).toBeNull();
+    }
+  });
+
   it("attachments: a Drive link is added once, other links are refused, a file can be removed", async () => {
     const { saves } = await created();
     fireEvent.click(more());
@@ -1114,6 +1187,7 @@ describe("draft opened from elsewhere", () => {
     expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("Lunch");
     expect(screen.queryByRole("checkbox", { name: "Add Google Meet video call" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Add a guest by email" })).toBeNull();
+    expect((screen.getByRole("combobox", { name: "Reminder" }) as HTMLSelectElement).selectedOptions[0].text).toBe("As in the calendar");
   });
 });
 
@@ -1148,6 +1222,7 @@ describe("details of the card and the form", () => {
     fireEvent.click(button("Cancel"));
     fireEvent.click(button("Delete"));
     expect(button("This event")).toBeTruthy();
+    expect(screen.queryByText(/repeat has changed/)).toBeNull();
   });
 
   it.each([
@@ -1297,6 +1372,7 @@ describe("details of the card and the form", () => {
     const note = screen.getByText(/→/).textContent ?? "";
     expect(note).toMatch(/^\d{1,2}:\d{2}\s[AP]M–\d{1,2}:\d{2}\s[AP]M /);
     expect(note).toContain("London");
+    expect(note).toContain(`–${formatTime(wallClock(event().end, "Europe/London"))} `);
     cleanup();
     await opened({ timeZone: OTHER_ZONE });
     expect(screen.queryByText(/→/)).toBeNull();
@@ -1354,6 +1430,15 @@ describe("details of the card and the form", () => {
     expect(cls(radios[0])).toContain("colorOn");
     expect(cls(radios[1])).not.toContain("colorOn");
     expect(radios.filter((r) => r.getAttribute("aria-checked") === "true")).toHaveLength(1);
+  });
+
+  it("the swatches are told apart when they are drawn again: React warns of none", async () => {
+    const warned = vi.spyOn(console, "error").mockImplementation(() => {});
+    await created();
+    fireEvent.click(button(/More/));
+    expect(screen.getAllByRole("radio")).toHaveLength(12);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
   });
 
   it("calendars of several accounts: each group has only its account's calendars", async () => {
@@ -1456,6 +1541,17 @@ describe("guest and attachment fields in detail", () => {
     expect(fireEvent.keyDown(guests(), { key: "Enter" })).toBe(true);
     type(guests(), "   ");
     expect(fireEvent.keyDown(guests(), { key: "," })).toBe(true);
+  });
+
+  it("a no-break space alone, as left by a paste, is neither an address nor a link", async () => {
+    await created();
+    fireEvent.click(button(/More/));
+    for (const field of [guests(), link()]) {
+      type(field, "\u00a0");
+      expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(true);
+      fireEvent.blur(field);
+      expect(field.getAttribute("aria-invalid")).toBe("false");
+    }
   });
 
   it("names are shown instead of addresses; removing one keeps the rest", async () => {

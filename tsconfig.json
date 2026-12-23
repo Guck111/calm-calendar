@@ -13,12 +13,22 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    /* the classes of the CSS modules: scripts/css-types.mjs */
+    "rootDirs": [".", ".css-types"],
+    /* the one place for the aliases: Vite, Vitest, Playwright, knip and the linter read them here.
+       @root is for the few files outside src/ that the app reads its version from */
+    "paths": { "@/*": ["./src/*", "./.css-types/src/*"], "@root/*": ["./*"] },
 
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "allowUnreachableCode": false,
+    "verbatimModuleSyntax": true,
+    "noUncheckedSideEffectImports": true
   },
   "include": ["src"],
   "references": [{ "path": "./tsconfig.node.json" }]

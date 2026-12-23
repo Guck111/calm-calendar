@@ -1,19 +1,21 @@
 // Reminder schedule: events two days ahead → show times → Rust.
-import { invoke } from "../shared/api/invoke";
-import { t } from "../shared/i18n";
+import { invoke } from "@/shared/api/invoke";
+import { t } from "@/shared/i18n";
 import { combine, createEffect, createStore, merge, sample } from "effector";
-import { inTauri } from "../shared/api/bus";
-import { listEvents, readFresh } from "../shared/api/calendar";
-import { canWrite } from "../shared/api/load";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
-import { eventColor } from "../shared/lib/colors";
-import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
-import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
-import { titleOf } from "../shared/lib/title";
-import { DEMO } from "../shared/api/demo";
+import { inTauri } from "@/shared/api/bus";
+import { listEvents } from "@/shared/api/calendar";
+import { readFresh } from "@/shared/api/pages";
+import { canWrite } from "@/shared/api/load";
+import { inEach } from "@/shared/api/written";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
+import { eventColor } from "@/shared/lib/colors";
+import { daysBetween, formatTime, toDateKey } from "@/shared/lib/date";
+import { markedInQuiet, sharedCopies } from "@/shared/lib/shared-meetings";
+import { titleOf } from "@/shared/lib/title";
+import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, changeSaved, changesDuring, reloadRequested, withoutHidden } from "./events";
+import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, withoutHidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -148,11 +150,13 @@ const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindIn
   remind_in_quiet: remindInQuiet,
 });
 
-type ReminderRequest = { calendars: Calendar[]; id: number };
+/** ids: the calendars to read, all of them if absent; the others keep the events of their last answer */
+type ReminderRequest = { calendars: Calendar[]; id: number; ids?: string[] };
 /** events of each calendar that answered; failed — calendars that didn't */
 type ReminderLoad = { byCalendar: Record<string, CalendarEvent[]>; failed: string[] };
 
-export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(async ({ calendars }) => {
+export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(async ({ calendars: shown, ids }) => {
+  const calendars = ids ? shown.filter((c) => ids.includes(c.id)) : shown;
   const now = Date.now();
   const range = { start: new Date(now - 60_000), end: new Date(now + WINDOW_MS) };
   const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, readFresh)));
@@ -176,9 +180,6 @@ export const sendRemindersFx = createEffect(async ({ events, calendars }: { even
 /** number of the latest load: a late answer of an older one doesn't replace a newer schedule */
 const $requestId = createStore(0).on(loadReminderEventsFx, (_, r) => r.id);
 
-/** Events of each calendar from its last successful load. A calendar that failed now (no network, Google busy)
- *  keeps its earlier events, so its reminders are not dropped from the schedule */
-export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({});
 /** the calendars these events are reminded of with */
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is a calendar of no account
 const $remindedCalendars = createStore<Calendar[]>([]);
@@ -199,15 +200,25 @@ const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>)
 
 const loaded = sample({
   clock: loadReminderEventsFx.done,
-  source: { latest: $requestId, known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts, listed: $calendarById, changes: changesDuring(loadReminderEventsFx, $reminderEvents) },
+  source: { latest: $requestId, affected: affectedDuring(loadReminderEventsFx), known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts, listed: $calendarById, changes: changesDuring(loadReminderEventsFx, $reminderEvents) },
   filter: ({ latest }, { params }) => params.id === latest,
-  // calendars no longer shown are dropped; failed ones keep what was known
-  fn: ({ known, reminded, silent, listed, changes }, { params, result }) =>
-    eventsOf(
+  // calendars no longer shown are dropped; one that failed now (no network, Google busy) keeps its earlier events, so
+  // its reminders are not dropped from the schedule
+  fn: ({ known, reminded, silent, listed, changes, affected }, { params, result }) => ({
+    ...eventsOf(
       [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id))],
       changes.reduce((events, change) => change(events), { ...known, ...result.byCalendar }),
     ),
+    answered: Object.keys(result.byCalendar).filter((id) => !affected.includes(id)),
+  }),
 });
+
+/** calendars to read again after the next change: something may have changed there, or they have not answered yet */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no calendar
+const $unread = createStore<string[]>([])
+  .on(affected, (unread, ids) => [...new Set([...unread, ...ids])])
+  .on(loadReminderEventsFx, (unread, { calendars, ids }) => (ids ? unread : calendars.map((c) => c.id)))
+  .on(loaded, (unread, { answered }) => unread.filter((id) => !answered.includes(id)));
 
 /** Only the events of that account go, at once: the others may have no one to ask now */
 const signedOut = sample({
@@ -216,10 +227,11 @@ const signedOut = sample({
   fn: ({ known, reminded }, { params: account }) => eventsOf(account ? reminded.filter((c) => c.account !== account) : [], known),
 });
 
-const changed = merge([loaded, signedOut]);
+const changed = merge<ReturnType<typeof eventsOf>>([loaded, signedOut]);
 $reminderEvents
   .on(changed, (_, r) => r.known)
-  .on(changeSaved, (known, change) => change(known));
+  .on(changeSaved, (known, change) => change(known))
+  .on(daysKept, inEach);
 $remindedCalendars.on(changed, (_, r) => r.calendars);
 
 // an event whose deletion still waits for Google is not on screen: no reminder of it either
@@ -245,5 +257,12 @@ sample({
   source: { signedIn: $signedIn, calendars: $visibleCalendars, id: $requestId },
   filter: ({ signedIn }) => signedIn,
   fn: ({ calendars, id }) => ({ calendars, id: id + 1 }),
+  target: loadReminderEventsFx,
+});
+sample({
+  clock: rereadRequested,
+  source: { signedIn: $signedIn, calendars: $visibleCalendars, id: $requestId, ids: $unread },
+  filter: ({ signedIn }) => signedIn,
+  fn: ({ calendars, id, ids }) => ({ calendars, id: id + 1, ids }),
   target: loadReminderEventsFx,
 });

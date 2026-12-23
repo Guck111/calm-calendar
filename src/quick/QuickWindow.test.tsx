@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthStatus, Calendar } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { CALENDARS, ME, MINE, SHARED } from "../ui/app-scope.test-utils";
-import { askTasksFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx } from "../widget/model";
+import type { AuthStatus, Calendar } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { CALENDARS, ME, MINE, SHARED } from "@/ui/app-scope.test-utils";
+import { askScheduleFx, askTasksFx, fetchStatusFx } from "@/widget/model";
+import { schedule } from "@/widget/schedule.test-utils";
 import { QuickWindow } from "./QuickWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -16,9 +17,9 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async (_cmd: string) => undefined),
   track: vi.fn((_name: string, _props?: object) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
-  listeners: new Map<string, () => void>(),
+  listeners: new Map<string, (payload?: unknown) => void>(),
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -31,8 +32,8 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
-vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+vi.mock("@/shared/api/event-save", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
@@ -62,7 +63,6 @@ const show = async ({
 } = {}) => {
   const loads = vi.fn();
   const taskReads = vi.fn();
-  const eventReads = vi.fn();
   const scope: Scope = fork({
     handlers: [
       [
@@ -70,16 +70,13 @@ const show = async ({
         async () => (status === "pending" ? new Promise(() => {}) : typeof status === "function" ? status() : status),
       ],
       [
-        fetchCalendarsFx,
-        () => {
+        askScheduleFx,
+        async ({ accounts }: { accounts: string[] }) => {
           loads();
-          if (calendars === "pending") return new Promise(() => {});
-          if (calendars === "failed") return Promise.reject({ kind: "network", message: "offline" });
-          return Promise.resolve(calendars);
+          if (calendars === "pending" || !accounts.length) return null;
+          return calendars === "failed" ? schedule({ accounts, calendars: null, events: null, failed: true }) : schedule({ accounts, calendars, events: null });
         },
       ],
-      [fetchUpcomingFx, async () => (eventReads(), { events: [] })],
-      [fetchMonthFx, async ({ month }: { month: Date }) => (eventReads(), { month, events: [] })],
       [askTasksFx, async () => taskReads()],
     ] as never,
   });
@@ -89,7 +86,7 @@ const show = async ({
     </Provider>,
   );
   await flush();
-  return { scope, loads, taskReads, eventReads };
+  return { scope, loads, taskReads };
 };
 
 const line = () => screen.getByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement;
@@ -145,7 +142,7 @@ describe("quick add window", () => {
     fireEvent.keyDown(line(), { key: "Enter" });
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "quick" });
+    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { calendarId: MINE });
     expect(mocks.track).toHaveBeenCalledWith("event_created", { via: "quick_add" });
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
@@ -173,14 +170,33 @@ describe("quick add window", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
 
-  it("each show reloads the calendars and puts the cursor back", async () => {
+  it("each show puts the cursor back and asks for nothing: the main window sends the calendars when they change", async () => {
     const { loads } = await show();
     const n = loads.mock.calls.length;
     line().blur();
     await act(async () => mocks.listeners.get("quick-shown")?.());
     await flush();
-    expect(loads.mock.calls.length).toBe(n + 1);
+    expect(loads.mock.calls.length).toBe(n);
+    expect(mocks.broadcast).not.toHaveBeenCalledWith("refresh-asked");
     expect(document.activeElement).toBe(line());
+  });
+
+  it("a show reads the accounts again after a read that failed", async () => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    locked = false;
+    await act(async () => mocks.listeners.get("quick-shown")?.());
+    await flush();
+    expect(line()).toBeTruthy();
+  });
+
+  it("follows the calendars the main window sends", async () => {
+    await show({ calendars: "pending" });
+    await act(async () => mocks.listeners.get("events-shared")?.(schedule({ events: null })));
+    expect(line()).toBeTruthy();
   });
 
   it("a sign-in in the calendar window opens the line", async () => {
@@ -206,19 +222,9 @@ describe("quick add window", () => {
     expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
   });
 
-  it("an event or a task changed, a calendar or a task list hidden elsewhere do not make it read: it reads on every show", async () => {
-    const { loads } = await show();
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "quick-shown"]);
-    const reads = () => loads.mock.calls.length;
-    const before = reads();
-    await act(async () => {
-      mocks.listeners.get("events-changed")?.();
-      mocks.listeners.get("tasks-changed")?.();
-      window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
-      window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" }));
-    });
-    await flush();
-    expect(reads()).toEqual(before);
+  it("listens for the accounts, the calendars and its own shows only", async () => {
+    await show();
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "events-shared", "quick-shown"]);
   });
 
   it("asks for no tasks, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
@@ -230,17 +236,6 @@ describe("quick add window", () => {
     await flush();
     expect(taskReads).not.toHaveBeenCalled();
     expect(mocks.listeners.has("tasks-shared")).toBe(false);
-  });
-
-  it("reads no events, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
-    const { loads, eventReads } = await show();
-    await act(async () => {
-      mocks.listeners.get("quick-shown")?.();
-      mocks.listeners.get("auth-changed")?.();
-    });
-    await flush();
-    expect(loads.mock.calls.length).toBeGreaterThan(1);
-    expect(eventReads).not.toHaveBeenCalled();
   });
 
   it("Esc hides the window; in a browser there is nothing to hide", async () => {
@@ -264,11 +259,6 @@ describe("quick add window", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
-
-  it("starts loading the calendars by itself when it opens", async () => {
-    const { loads } = await show();
-    expect(loads).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("an expired sign-in", () => {
@@ -279,7 +269,7 @@ describe("an expired sign-in", () => {
 
   it("asks to sign in: nothing typed can land in the examples", async () => {
     mocks.invoke.mockResolvedValue(raw(expired) as never);
-    const { getAuthStatus } = await import("../shared/api/bridge");
+    const { getAuthStatus } = await import("@/shared/api/bridge");
     await show({ status: await getAuthStatus() });
     expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
     expect(screen.queryByText("This is an example")).toBeNull();

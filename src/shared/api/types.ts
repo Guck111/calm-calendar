@@ -1,4 +1,4 @@
-import type { Meeting } from "../lib/meeting";
+import type { Meeting } from "@/shared/lib/meeting";
 
 export type AccessRole = "owner" | "writer" | "reader" | "freeBusyReader";
 
@@ -57,6 +57,8 @@ export type CopyAnswer = Pick<MeetingCopy, "calendarId" | "attendance">;
 export type CalendarEvent = {
   /** unique across all calendars */
   key: string;
+  /** when Google changed it last */
+  updated?: string;
   id: string;
   /** calendar inside the app (Calendar.id) */
   calendarId: string;

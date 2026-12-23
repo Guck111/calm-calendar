@@ -36,6 +36,29 @@ describe("saved responses in two windows", () => {
     expect(main.recall("c")?.body).toBe("widget");
   });
 
+  it("are parsed again only after another window changed them", async () => {
+    const [main, widget] = [await openWindow(), await openWindow()];
+    main.remember("a", "main", 1);
+    const parse = vi.spyOn(JSON, "parse");
+    for (let i = 0; i < 20; i++) expect(main.recall("a")?.body).toBe("main");
+    expect(parse).not.toHaveBeenCalled();
+    widget.remember("a", "widget", 2);
+    parse.mockClear();
+    for (let i = 0; i < 20; i++) expect(main.recall("a")?.body).toBe("widget");
+    expect(parse).toHaveBeenCalledTimes(1);
+    shared.clear();
+    expect(main.recall("a")).toBeUndefined();
+  });
+
+  it("that did not fit are not taken for saved ones", async () => {
+    const main = await openWindow();
+    main.remember("a", "old", 1);
+    const write = vi.spyOn(fakeStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    main.remember("a", "new", 2);
+    expect(main.recall("a")?.body).toBe("old");
+    write.mockRestore();
+  });
+
   it("an older read in the widget cannot replace a fresher page from the main window", async () => {
     const widget = await openWindow();
     const main = await openWindow();
@@ -81,61 +104,6 @@ describe("saved responses in two windows", () => {
     await reading;
     expect(main.recall("page")).toBeUndefined();
     expect(widget.recall("page")).toBeUndefined();
-  });
-
-  describe("a change made in the main window while the widget reads", () => {
-    const reading = (cache: typeof import("./cache"), key = "page") => {
-      let answer = (_: string) => {};
-      const read = cache.rememberResponse(key, () => new Promise<string>((done) => (answer = done)));
-      return (body: string) => (answer(body), read);
-    };
-    const change = (_: string, body: unknown) => `${body}, changed`;
-
-    it("is not replaced by the widget's answer from before it, nor is that answer saved where there was none", async () => {
-      const [main, widget] = [await openWindow(), await openWindow()];
-      main.remember("page", "saved", 1);
-      const [answer, answerNew] = [reading(widget), reading(widget, "new page")];
-      main.amendSaved(change);
-      expect(await answer("old")).toBe("old");
-      await answerNew("old");
-      expect(main.recall("page")).toEqual({ at: 1, body: "saved, changed" });
-      expect(main.recall("new page")).toBeUndefined();
-      expect(shared.get("calm.cache.changes")).toBe("1");
-    });
-
-    it("does not stop what is read after it, nor the main window's own read, saved with the change", async () => {
-      const [main, widget] = [await openWindow(), await openWindow()];
-      const own = reading(main);
-      main.amendSaved(change);
-      await own("own");
-      expect(widget.recall("page")?.body).toBe("own, changed");
-      await reading(widget)("fresh");
-      expect(main.recall("page")?.body).toBe("fresh");
-    });
-
-    it("also counts when the widget makes a change of its own meanwhile", async () => {
-      const [main, widget] = [await openWindow(), await openWindow()];
-      const answer = reading(widget);
-      main.amendSaved(change);
-      widget.amendSaved(change);
-      await answer("old");
-      expect(main.recall("page")).toBeUndefined();
-    });
-
-    it("does not fail when the storage takes nothing more", async () => {
-      const main = await openWindow();
-      vi.stubGlobal("localStorage", { ...fakeStorage, setItem: () => { throw new Error("full"); } });
-      expect(() => main.amendSaved(change)).not.toThrow();
-    });
-
-    it("without a storage there is no other window, so the answer is saved with the change", async () => {
-      vi.stubGlobal("localStorage", undefined);
-      const main = await openWindow();
-      const own = reading(main);
-      main.amendSaved(change);
-      await own("own");
-      expect(main.recall("page")?.body).toBe("own, changed");
-    });
   });
 
   it("a clear the clock now puts in the future does not stop new writes", async () => {

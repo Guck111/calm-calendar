@@ -1,100 +1,79 @@
+// The settings dialog: its sections, and the settings they change.
+import { useUnit } from "effector-react";
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type FormEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from "react";
-import {
-  LANGS,
-  TIME_FORMATS,
-  WEEK_STARTS,
-  lang,
-  langName,
-  localeVersion,
-  readLangSetting,
-  readTimeFormatSetting,
-  readWeekStartSetting,
-  regionUses12h,
-  regionWeekStart,
-  saveFormatSetting,
-  saveLangSetting,
-  t,
-  type LangSetting,
-  type TimeFormatSetting,
-  type WeekStartSetting,
-} from "../shared/i18n";
-import { dateFormat } from "../shared/lib/date-format";
-import { formatTimeAs, formatWeekdayLong } from "../shared/lib/date";
-import { useUnit } from "effector-react";
-import { $secondZoneSetting, secondZoneChanged } from "../model/zones";
-import { $feeds, $holidayRegion, $weekNumbers, feedAdded, feedRemoved, holidayRegionChanged, weekNumbersToggled } from "../model/display";
-import { $uiSound, uiSoundToggled } from "../model/ui-sound";
-import { downloadFeed, dropFeedCache } from "../shared/api/feeds";
-import { looksLikeUrl, sameFeedUrl, type Feed } from "../shared/lib/feeds";
-import { createChangeTracker } from "../shared/lib/changes";
-import { sortedRegions } from "../shared/lib/holidays";
-import { TimeZoneSelect } from "./TimeZoneSelect";
-import { broadcast, inTauri, subscribe } from "../shared/api/bus";
-import {
-  glassSupported,
-  initGlass,
-  readDesktop,
-  readSettings,
-  setAutostart,
-  setWidget,
-  type DesktopState,
-  setGlass,
-  type GlassTarget,
-  setNotifications,
-  setAlerts,
-  setPrivateNotifications,
-  setQuickHotkey,
-  setReminderSound,
-  chooseReminderSound,
-  type AlertMode,
-  type ReminderSound,
-} from "../shared/lib/glass";
-import { isAppError } from "../shared/api/bridge";
-import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "../shared/lib/hotkeys";
-import { followTheme, readTheme, saveTheme, type Theme } from "../shared/lib/theme";
+import { $holidayRegion, holidayRegionChanged, $weekNumbers, weekNumbersToggled } from "@/model/display";
+import { $uiSound, uiSoundToggled } from "@/model/ui-sound";
+import { secondZoneChanged, $secondZoneSetting } from "@/model/zones";
+import { isAppError } from "@/shared/api/bridge";
+import { broadcast, inTauri, subscribe } from "@/shared/api/bus";
+import { openExternal } from "@/shared/api/open";
+import { lang, langName, LANGS, type LangSetting, localeVersion, readLangSetting, saveLangSetting, t } from "@/shared/i18n";
 import {
   ACCENTS,
-  FONTS,
-  FONT_NAMES,
-  STYLES,
-  TEXT_FONTS,
-  fontStack,
+  type Appearance,
   followAppearance,
+  FONTS,
   readAppearance,
   saveAppearance,
   styleFonts,
-  type Appearance,
-  type FontChoice,
-  type FontId,
-} from "../shared/lib/appearance";
-import { setUsageStats, track } from "../shared/telemetry";
+  STYLES,
+  TEXT_FONTS,
+} from "@/shared/lib/appearance";
+import { createChangeTracker } from "@/shared/lib/changes";
+import { TELEGRAM_CHANNEL_URL } from "@/shared/lib/feedback";
+import {
+  type AlertMode,
+  chooseReminderSound,
+  type DesktopState,
+  glassSupported,
+  type GlassTarget,
+  initGlass,
+  readDesktop,
+  readSettings,
+  type ReminderSound,
+  setAlerts,
+  setAutostart,
+  setGlass,
+  setNotifications,
+  setPrivateNotifications,
+  setQuickHotkey,
+  setReminderSound,
+  setWidget,
+} from "@/shared/lib/glass";
+import { sortedRegions } from "@/shared/lib/holidays";
+import { DEFAULT_QUICK_HOTKEY, hotkeyLabel, QUICK_HOTKEYS } from "@/shared/lib/hotkeys";
+import { openLogsFolder } from "@/shared/lib/log";
+import { followTheme, readTheme, saveTheme, type Theme } from "@/shared/lib/theme";
+import { APP_VERSION, WHATS_NEW_URL } from "@/shared/lib/version";
+import { setUsageStats, track } from "@/shared/telemetry";
 import { Button, cx } from "./Button";
-import { openLogsFolder } from "../shared/lib/log";
-import { TELEGRAM_CHANNEL_URL } from "../shared/lib/feedback";
-import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
-import { openExternal } from "../shared/api/open";
-import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
 import { FeedbackForm } from "./FeedbackForm";
+import { FontSelect } from "./FontSelect";
+import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
+import s from "./Settings.module.css";
+import { displayChanged, FeedsSection } from "./SettingsFeeds";
+import { FormatSection } from "./SettingsFormat";
+import { TimeZoneSelect } from "./TimeZoneSelect";
 import { useDraggable } from "./useDraggable";
 import { useStateFor } from "./useStateFor";
-import s from "./Settings.module.css";
 
 const THEMES: Theme[] = ["system", "light", "dark"];
 const ALERT_MODES: AlertMode[] = ["off", "calls", "all"];
 const SOUNDS = ["off", "windows", "chime", "bell", "marimba"] as const;
 /** the last line of the sound list: opens the file dialog */
+// Stryker disable next-line StringLiteral: any value that is no sound's own tells the last line apart
 const CHOOSE_SOUND = "choose";
 
 const soundError = (e: unknown): string => {
+  // Stryker disable next-line StringLiteral: only the two kinds below are told apart from the rest
   const kind = isAppError(e) ? e.kind : "other";
   if (kind === "file_too_large") return t.sound.tooLarge;
   return kind === "unsupported_file" ? t.sound.badFile : t.errors.settingFailed;
@@ -137,40 +116,6 @@ const Pane = ({ id, current, children }: { id: SectionId; current: SectionId; ch
 /** list value for a disabled hotkey */
 const OFF = "off";
 
-/** font list: the style font first, each font shown in itself */
-const FontSelect = ({
-  label,
-  value,
-  fonts,
-  styleFont,
-  onChange,
-}: {
-  label: string;
-  value: FontChoice;
-  fonts: readonly FontId[];
-  styleFont: FontId;
-  onChange: (v: FontChoice) => void;
-}) => (
-  <label className={s.field}>
-    <span>{label}</span>
-    <select
-      className={s.select}
-      value={value}
-      style={{ fontFamily: fontStack(value === "auto" ? styleFont : value) }}
-      onChange={(e) => onChange(e.target.value as FontChoice)}
-    >
-      <option value="auto" style={{ fontFamily: fontStack(styleFont) }}>
-        {t.settings.fontAuto(FONT_NAMES[styleFont])}
-      </option>
-      {fonts.map((id) => (
-        <option key={id} value={id} style={{ fontFamily: fontStack(id) }}>
-          {FONT_NAMES[id]}
-        </option>
-      ))}
-    </select>
-  </label>
-);
-
 type Props = {
   onClose: () => void;
   /** reminders turned on — reload events and reschedule them */
@@ -181,147 +126,6 @@ type Props = {
 
 /** settings written through Rust, one change counter each */
 type SettingKey = GlassTarget | "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
-
-/** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
-const displayChanged = () => broadcast("display-changed");
-
-/** .ics calendar subscriptions: the link is checked by downloading, the name comes from the calendar itself */
-const FeedsSection = () => {
-  const [feeds, addFeed, removeFeed] = useUnit([$feeds, feedAdded, feedRemoved]);
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useStateFor<string>(() => lang);
-
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    const link = url.trim();
-    if (!link) return;
-    if (!looksLikeUrl(link)) return setError(t.settings.feedFailed);
-    if (feeds.some((f) => sameFeedUrl(f.url, link))) return setError(t.settings.feedExists);
-    setBusy(true);
-    setError(null);
-    try {
-      const cal = await downloadFeed(link);
-      // subscriptions may have been removed while it downloaded: the model adds to the list as it is now
-      addFeed({ url: link, name: cal.name ?? "" });
-      displayChanged();
-      setUrl("");
-    } catch (err) {
-      const notIcs = (err as { message?: string } | null)?.message === t.settings.feedNotIcs;
-      setError(notIcs ? t.settings.feedNotIcs : t.settings.feedFailed);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = (feed: Feed) => {
-    removeFeed(feed.id);
-    dropFeedCache(feed.id);
-    displayChanged();
-  };
-
-  return (
-    <section className={s.section}>
-      <h4>{t.settings.feeds}</h4>
-      <small className={s.hint}>{t.settings.feedsText}</small>
-      {feeds.length > 0 && (
-        <ul className={s.feeds}>
-          {feeds.map((f) => (
-            <li key={f.id} className={s.feed}>
-              <i className={s.feedDot} style={{ background: f.color }} />
-              <span className={s.feedName} title={f.url}>
-                {f.name}
-              </span>
-              <Button variant="ghost" icon onClick={() => remove(f)} aria-label={t.settings.feedRemove(f.name)} title={t.settings.feedRemove(f.name)}>
-                <Close />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className={s.feedForm} onSubmit={(e) => void add(e)}>
-        <input
-          className={s.select}
-          type="url"
-          inputMode="url"
-          placeholder="https://… .ics"
-          aria-label={t.settings.feedUrl}
-          value={url}
-          disabled={busy}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            setError(null);
-          }}
-        />
-        <Button type="submit" disabled={busy || !url.trim()}>
-          {t.settings.feedAdd}
-        </Button>
-      </form>
-      {error && <p className={s.error}>{error}</p>}
-    </section>
-  );
-};
-
-/** A day of the week by its number as Date.getDay() has it: 4 January 2026 is a Sunday */
-const weekday = (day: number): Date => new Date(2026, 0, 4 + day);
-const DAY_OF: Record<Exclude<WeekStartSetting, "system">, number> = { sunday: 0, monday: 1, saturday: 6 };
-/** 13:00, the hour that tells the formats apart */
-const ONE_PM = new Date(2000, 0, 1, 13, 0);
-
-/** First day of the week and 12 or 24 hours: the region's by default */
-const FormatSection = () => {
-  const [weekStart, setWeekStart] = useState(readWeekStartSetting);
-  const [timeFormat, setTimeFormat] = useState(readTimeFormatSetting);
-  const pickWeekStart = (setting: WeekStartSetting) => {
-    setWeekStart(setting);
-    saveFormatSetting({ weekStart: setting });
-  };
-  const pickTimeFormat = (setting: TimeFormatSetting) => {
-    setTimeFormat(setting);
-    saveFormatSetting({ timeFormat: setting });
-  };
-  const regionDay = dateFormat({ weekday: "long" }).format(weekday(regionWeekStart()));
-  const timeLabel: Record<TimeFormatSetting, string> = {
-    system: t.settings.formatAuto(formatTimeAs(ONE_PM, regionUses12h())),
-    "12h": t.settings.hours12(formatTimeAs(ONE_PM, true)),
-    "24h": t.settings.hours24(formatTimeAs(ONE_PM, false)),
-  };
-  return (
-    <>
-      <section className={s.section}>
-        <h4>{t.settings.firstDay}</h4>
-        <select
-          className={s.select}
-          aria-label={t.settings.firstDay}
-          value={weekStart}
-          onChange={(e) => pickWeekStart(e.target.value as WeekStartSetting)}
-        >
-          {WEEK_STARTS.map((id) => (
-            <option key={id} value={id}>
-              {id === "system" ? t.settings.formatAuto(regionDay) : formatWeekdayLong(weekday(DAY_OF[id]))}
-            </option>
-          ))}
-        </select>
-      </section>
-
-      <section className={s.section}>
-        <h4>{t.settings.timeFormat}</h4>
-        <select
-          className={s.select}
-          aria-label={t.settings.timeFormat}
-          value={timeFormat}
-          onChange={(e) => pickTimeFormat(e.target.value as TimeFormatSetting)}
-        >
-          {TIME_FORMATS.map((id) => (
-            <option key={id} value={id}>
-              {timeLabel[id]}
-            </option>
-          ))}
-        </select>
-      </section>
-    </>
-  );
-};
 
 export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => {
   const standalone = !!onHeadDrag;
@@ -336,6 +140,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [glass, setGlassState] = useState(false);
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
+  // Stryker disable next-line StringLiteral: a list with a value it does not have shows its first line, which is Off
   const [alerts, setAlertsState] = useState<AlertMode>("off");
   const [sound, setSoundState] = useState<ReminderSound>("windows");
   const [customSound, setCustomSound] = useState<string | null>(null);
@@ -343,6 +148,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
   const [hotkeyError, setHotkeyError] = useStateFor<string>(() => lang);
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
+  // Stryker disable next-line ObjectLiteral: a switch without a value is drawn off
   const [desktop, setDesktop] = useState<DesktopState>({ widget: false, on_top: false, autostart: false });
   const [error, setError] = useStateFor<string>(() => lang);
   const [section, setSection] = useState<SectionId>("look");
@@ -357,6 +163,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     e.preventDefault();
     const next = SECTIONS[(SECTIONS.indexOf(section) + step + SECTIONS.length) % SECTIONS.length];
     openSection(next);
+    // Stryker disable next-line OptionalChaining: the list always has the tab of every section
     e.currentTarget.querySelector<HTMLElement>(`#settings-tab-${next}`)?.focus();
   };
   const reschedule = onReschedule;
@@ -396,10 +203,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
         autostart: untouched("autostart") ? read.autostart : d.autostart,
       })),
     );
-  }, []);
+  }, /* Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one */ []);
 
   const toggleWidget = async (visible: boolean) => {
     const isLatest = changeStarted("widget");
+    // Stryker disable next-line ObjectLiteral: a switch left without a value stays on the screen as it was, the pressed one too
     setDesktop((d) => ({ ...d, widget: visible }));
     try {
       await setWidget({ visible });
@@ -411,6 +219,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
   const toggleOnTop = async (onTop: boolean) => {
     const isLatest = changeStarted("on_top");
+    // Stryker disable next-line ObjectLiteral: a switch left without a value stays on the screen as it was, the pressed one too
     setDesktop((d) => ({ ...d, on_top: onTop }));
     try {
       await setWidget({ onTop });
@@ -423,6 +232,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   // autostart can be disabled in Task Manager: the toggle shows what actually happened
   const toggleAutostart = async (enabled: boolean) => {
     const isLatest = changeStarted("autostart");
+    // Stryker disable next-line ObjectLiteral: a switch left without a value stays on the screen as it was, the pressed one too
     setDesktop((d) => ({ ...d, autostart: enabled }));
     try {
       const actual = await setAutostart(enabled);
@@ -446,7 +256,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (untouched("hotkey")) setHotkeyState(st.quick_hotkey ?? OFF);
       if (untouched("stats")) setUsageStatsState(st.usage_stats);
     });
-  }, []);
+  }, /* Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one */ []);
 
   const pickHotkey = async (value: string) => {
     const isLatest = changeStarted("hotkey");
@@ -549,7 +359,9 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
     [],
   );
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => followTheme(setTheme), []);
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => followAppearance(setAppearance), []);
   useEffect(
     () => initGlass((calendar, widget) => {
@@ -662,6 +474,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             <div className={s.segmented} role="radiogroup" aria-label={t.settings.theme}>
               {THEMES.map((id) => (
                 <button
+                  type="button"
                   key={id}
                   role="radio"
                   aria-checked={theme === id}
@@ -679,6 +492,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             <div className={s.styles} role="radiogroup" aria-label={t.settings.style}>
               {STYLES.map((id) => (
                 <button
+                  type="button"
                   key={id}
                   role="radio"
                   aria-checked={appearance.style === id}
@@ -703,6 +517,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 <div className={s.swatches} role="radiogroup" aria-label={t.settings.palette}>
                   {ACCENTS.map((id) => (
                     <button
+                      type="button"
                       key={id}
                       role="radio"
                       aria-checked={appearance.accent === id}
@@ -845,6 +660,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             <select
               className={s.select}
               aria-label={t.settings.holidays}
+              // Stryker disable next-line StringLiteral: a list with a value it does not have shows its first line, which is None
               value={holidayRegion ?? ""}
               onChange={(e) => changeHolidays(e.target.value || null)}
             >

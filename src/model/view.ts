@@ -1,8 +1,9 @@
 import { combine, createEvent, createStore, sample } from "effector";
-import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "../shared/lib/date";
-import { inDemo } from "../shared/api/active-account";
-import { track } from "../shared/telemetry";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "@/shared/lib/date";
+import { sameClock } from "@/shared/lib/tz";
+import { inDemo } from "@/shared/api/active-account";
+import { track } from "@/shared/telemetry";
+import { readJson, writeJson } from "@/shared/lib/storage";
 import { $weekStart } from "./locale";
 
 const VIEW_KEY = "calm.view";
@@ -30,7 +31,21 @@ const $cursorKey = createStore(toDateKey(new Date()))
 const $systemZone = createStore(localTimeZone())
   .on([minuteTicked, todayClicked, dateSelected, dayOpened, prevClicked, nextClicked, viewChanged], localTimeZone);
 
-export const $cursor = combine($cursorKey, $systemZone, (key) => fromDateKey(key));
+/** the zone before the one Windows has now */
+export const systemZoneChanged = sample({
+  clock: $systemZone.updates,
+  source: createStore({ now: $systemZone.getState(), before: $systemZone.getState() }).on($systemZone, ({ now }, next) => ({ now: next, before: now })),
+  fn: ({ before }) => before,
+});
+
+const $asked = combine({ key: $cursorKey, zone: $systemZone });
+/** The day chosen, with the zone it was reckoned in. A zone with the same clock around that day leaves it as it is: a new
+ *  one would count as a step to another period, which is read again */
+const $chosen = createStore({ day: fromDateKey($cursorKey.getState()), zone: $systemZone.getState() }).on($asked, (last, { key, zone }) => {
+  const day = fromDateKey(key);
+  return +day === +last.day && sameClock(last.zone, zone, +day) ? last : { day, zone };
+});
+export const $cursor = $chosen.map(({ day }) => day);
 
 sample({
   clock: prevClicked,

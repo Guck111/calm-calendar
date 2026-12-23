@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calendarRef, draftToBody, followingRecurrence, planFollowing, toCalendarEvent } from "./calendar";
-import { utcStamp } from "../lib/rrule";
+import { calendarRef } from "./ref";
+import { draftToBody, toCalendarEvent } from "./google-events";
+import { followingRecurrence, planFollowing } from "./series/plan";
+import { utcStamp } from "@/shared/lib/rrule";
 import type { EventDraft } from "./types";
 
 const draft = (over: Partial<EventDraft> = {}): EventDraft => ({

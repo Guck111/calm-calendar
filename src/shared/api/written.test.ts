@@ -1,15 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarRef, moveEvent, onEventWritten, respondToEvent, saveEvent, toCalendarEvent, type RawEvent, type WrittenEvent } from "./calendar";
-import { eventWritten } from "../../model/events";
+import { calendarRef } from "./ref";
+import { deleteOccurrence } from "./event-delete";
+import { loadSeries } from "./series/read";
+import { moveEvent, saveEvent } from "./event-save";
+import { respondToEvent } from "./attendance";
+import { toCalendarEvent, type RawEvent } from "./google-events";
+import type { TouchedCalendars, WrittenEvent } from "./event-requests";
+import { eventsChanged } from "@/model/events";
+import { onEventsChanged, type EventsChanged } from "./changes";
 import type { CalendarEvent, EventDraft } from "./types";
-import { inEach, withWritten } from "./written";
+import { affectedBy, inEach, withWritten } from "./written";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
 beforeEach(() => void googleRequest.mockReset());
 
-const MINE = calendarRef("me@x", "primary");
-const WORK = calendarRef("work@x", "primary");
+const MINE = calendarRef("me@x", "me@x");
+const WORK = calendarRef("work@x", "work@x");
+/** one Google calendar, which both accounts have in their lists */
+const [FAMILY, FAMILY_AT_WORK] = ["me@x", "work@x"].map((account) => calendarRef(account, "family@group.calendar.google.com"));
 const time = (h: number) => ({ dateTime: new Date(2026, 10, 10, h).toISOString() });
 const raw = (id: string, h: number, over: Partial<RawEvent> = {}): RawEvent => ({ id, summary: id, iCalUID: `${id}@google`, start: time(h), end: time(h + 1), ...over });
 const event = (calendarId: string, r: RawEvent) => toCalendarEvent(calendarId, r) as CalendarEvent;
@@ -19,6 +28,65 @@ const known = () => ({
 });
 const times = (events: Record<string, CalendarEvent[]>) =>
   Object.fromEntries(Object.entries(events).map(([id, list]) => [id, list.map((e) => `${e.id} ${e.start.getHours()}-${e.end.getHours()}`).sort()]));
+
+describe("the calendars a change may have altered", () => {
+  const TEAM = calendarRef("me@x", "Team@group.calendar.google.com");
+  const HOME = calendarRef("me@x", "home");
+  const calendars = [[MINE, true], [TEAM, false], [HOME, false], [WORK, true]].map(([id, primary]) => ({
+    id: id as string, googleId: (id as string).split("\u0000")[1], primary: primary as boolean,
+  }));
+  const among = (change: TouchedCalendars | WrittenEvent, events: Record<string, CalendarEvent[]> = known()) => affectedBy(change, Object.values(events).flat(), calendars);
+  const only = (...ids: string[]) => ({ now: ids, copies: [] });
+  /** copies wait: the event Google answered with moves them on screen */
+  const andLater = (now: string[], ...copies: string[]) => ({ now, copies });
+  const guests = (...emails: string[]) => ({ attendees: emails.map((email) => ({ email })) });
+
+  it("a new or changed event without guests or copies: only its own", () => {
+    expect(among({ calendarId: HOME, raw: raw("new", 9) })).toEqual(only(HOME));
+    expect(among({ calendarId: MINE, raw: raw("other", 9) })).toEqual(only(MINE));
+    expect(among({ calendarId: HOME, raw: raw("new", 9, { iCalUID: undefined }) }, { [WORK]: [event(WORK, raw("x", 9, { iCalUID: undefined }))] })).toEqual(only(HOME));
+    expect(among({ calendarId: "hidden", raw: raw("new", 9) })).toEqual(only());
+  });
+
+  it("a calendar that two accounts have: in both at once, also when the one it was made in is not known", () => {
+    const shared = (...ids: string[]) => [...calendars, ...ids.map((id) => ({ id, googleId: id.split("\u0000")[1], primary: false }))];
+    const at = (change: TouchedCalendars | WrittenEvent, ids = [FAMILY, FAMILY_AT_WORK], events: CalendarEvent[] = []) => affectedBy(change, events, shared(...ids));
+    expect(at({ calendarId: FAMILY, raw: raw("new", 9) })).toEqual(only(FAMILY, FAMILY_AT_WORK));
+    expect(at({ calendarId: FAMILY, raw: raw("new", 9) }, [FAMILY_AT_WORK])).toEqual(only(FAMILY_AT_WORK));
+    expect(at({ calendarId: TEAM, from: FAMILY, raw: raw("a", 9) })).toEqual(only(TEAM, FAMILY, FAMILY_AT_WORK));
+    expect(at({ calendarIds: [FAMILY], id: "a" }, undefined, [event(FAMILY_AT_WORK, raw("a", 9)), event(WORK, raw("copy", 9, { iCalUID: "a@google" }))])).toEqual(andLater([FAMILY, FAMILY_AT_WORK, WORK], WORK));
+  });
+
+  it("an event moved to another calendar: both", () => {
+    expect(among({ calendarId: TEAM, from: MINE, raw: raw("other", 9) }, {})).toEqual(only(MINE, TEAM));
+  });
+
+  it("a meeting with a copy in another account: its calendar too, at once when the event is gone or the change failed", () => {
+    expect(among({ calendarId: MINE, raw: raw("m", 12) })).toEqual(andLater([MINE], WORK));
+    expect(among({ calendarIds: [MINE], id: "m" })).toEqual(andLater([MINE, WORK], WORK));
+    expect(among({ calendarIds: [MINE], id: "other" })).toEqual(only(MINE));
+    expect(among({ calendarIds: [HOME], id: "m" })).toEqual(only(HOME));
+    expect(among({ calendarIds: [MINE] })).toEqual(only(MINE));
+  });
+
+  it("a whole series named by its own id: the calendars with copies of its occurrences", () => {
+    const day = (calendarId: string) => event(calendarId, raw("s_1", 9, { recurringEventId: "s", iCalUID: "s@google" }));
+    expect(among({ calendarIds: [MINE], id: "s" }, { [MINE]: [day(MINE)], [WORK]: [event(WORK, raw("x", 9)), day(WORK)] })).toEqual(andLater([MINE, WORK], WORK));
+  });
+
+  it("a changed series: its copies at once too, as nothing moves them on screen", () => {
+    expect(among({ calendarId: MINE, raw: raw("m", 9, { recurrence: ["RRULE:FREQ=DAILY"] }) })).toEqual(andLater([MINE, WORK], WORK));
+  });
+
+  it("guests, now or before the change: the primary calendars and the ones invited by their address", () => {
+    expect(among({ calendarId: HOME, raw: raw("new", 9, guests("anna@y")) })).toEqual(andLater([HOME], MINE, WORK));
+    expect(among({ calendarId: HOME, raw: raw("new", 9, guests("team@group.calendar.google.com")) })).toEqual(andLater([HOME], MINE, TEAM, WORK));
+    const invited = { [HOME]: [event(HOME, raw("old", 9, guests("team@group.calendar.google.com")))] };
+    expect(among({ calendarId: HOME, raw: raw("old", 9) }, invited)).toEqual(andLater([HOME], MINE, TEAM, WORK));
+    expect(among({ calendarIds: [HOME], guests: ["Team@group.calendar.google.com"] })).toEqual(andLater([HOME, MINE, TEAM, WORK], MINE, TEAM, WORK));
+    expect(among({ calendarIds: [HOME], id: "old" }, invited)).toEqual(andLater([HOME, MINE, TEAM, WORK], MINE, TEAM, WORK));
+  });
+});
 
 describe("a change Google took, put into the events read before it", () => {
   it("replaces the event and moves the copies of the same time along, and nothing else", () => {
@@ -43,6 +111,13 @@ describe("a change Google took, put into the events read before it", () => {
     expect(times(withWritten(onItsWay, gone, others))).toEqual({ [MINE]: [], [WORK]: ["later 12-13", "m 9-10"] });
   });
 
+  it("an answer read after the change, with what was changed elsewhere since, stays as it is, the copies too", () => {
+    const at = (minutes: number) => ({ updated: new Date(2026, 10, 9, 8, minutes).toISOString() });
+    const read = { [MINE]: [event(MINE, raw("m", 12, at(5)))], [WORK]: [event(WORK, raw("m", 12, at(5)))] };
+    expect(withWritten(read, { calendarId: MINE, raw: raw("m", 15, at(1)) })).toBe(read);
+    expect(times(withWritten(read, { calendarId: MINE, raw: raw("m", 15, at(6)) }))).toEqual({ [MINE]: ["m 15-16"], [WORK]: ["m 15-16"] });
+  });
+
   it("an event that became all-day takes its copies along", () => {
     const after = withWritten(known(), { calendarId: MINE, raw: raw("m", 9, { start: { date: "2026-11-10" }, end: { date: "2026-11-11" } }) });
     expect(after[WORK].find((e) => e.id === "m")?.allDay).toBe(true);
@@ -62,6 +137,21 @@ describe("a change Google took, put into the events read before it", () => {
     const moved = { calendarId: team, raw: raw("other", 9), from: MINE };
     expect(times(withWritten(withWritten({ ...known(), [team]: [] }, moved), moved))[team]).toEqual(["other 9-10"]);
     expect(times(withWritten(known(), { calendarId: MINE, raw: raw("m", 9, { status: "cancelled" }) }))).toEqual({ [MINE]: ["other 9-10"], [WORK]: ["later 12-13", "m 9-10"] });
+  });
+
+  it("is in the same calendar of another account too, with what that account set for itself", () => {
+    const reminders = { useDefault: false, overrides: [{ method: "popup", minutes: 5 }, { method: "email", minutes: 60 }] };
+    const before = { [FAMILY]: [event(FAMILY, raw("a", 9))], [FAMILY_AT_WORK]: [event(FAMILY_AT_WORK, raw("a", 9, { reminders }))], [WORK]: [] };
+    const change = (over: Partial<WrittenEvent>, known: Record<string, CalendarEvent[]> = before) => withWritten(known, { calendarId: FAMILY, raw: raw("a", 12, { summary: "New" }), ...over });
+    const [there] = change({})[FAMILY_AT_WORK];
+    expect(there).toMatchObject({ title: "New", start: new Date(2026, 10, 10, 12), calendarId: FAMILY_AT_WORK, account: "work@x", key: before[FAMILY_AT_WORK][0].key, reminders: [5], emailReminders: [60] });
+    const own = { raw: raw("b", 12, { reminders }) };
+    expect(change(own)[FAMILY].at(-1)).toMatchObject({ reminders: [5], emailReminders: [60] });
+    expect(change(own)[FAMILY_AT_WORK].at(-1)).toMatchObject({ id: "b", reminders: "default", emailReminders: undefined });
+    expect(times(change(own, { [FAMILY_AT_WORK]: [] }))).toEqual({ [FAMILY_AT_WORK]: ["b 12-13"] });
+    expect(times(change({ calendarId: MINE, from: FAMILY }))).toEqual({ [FAMILY]: [], [FAMILY_AT_WORK]: [], [WORK]: [] });
+    expect(times(change({ from: MINE, raw: raw("b", 12) }))[FAMILY_AT_WORK]).toEqual(["a 9-10", "b 12-13"]);
+    expect(times(change({ raw: raw("a", 9, { status: "cancelled" }) }))).toEqual({ [FAMILY]: [], [FAMILY_AT_WORK]: [], [WORK]: [] });
   });
 
   it("a series is left as it was: only Google can tell its occurrences", () => {
@@ -111,7 +201,7 @@ describe("what is told about a write", () => {
   }) as EventDraft;
   const told = async (run: () => Promise<unknown>) => {
     const heard: WrittenEvent[] = [];
-    const stop = onEventWritten((w) => heard.push(w));
+    const stop = onEventsChanged(({ comes }) => heard.push(...comes.map(({ sent: _, began: __, at: ___, ...event }) => event)));
     await run();
     stop();
     return heard;
@@ -124,16 +214,16 @@ describe("what is told about a write", () => {
     const invited = event(MINE, raw("m", 9, { attendees: [{ email: "me@x", self: true }] }));
     expect(await told(() => respondToEvent(invited, "accepted"))).toEqual([{ calendarId: MINE, raw: raw("m", 9) }]);
     const team = calendarRef("me@x", "team");
-    expect((await told(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toEqual({ calendarId: team, raw: raw("m", 9), from: MINE });
+    expect((await told(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toMatchObject({ calendarId: team, raw: raw("m", 9), from: MINE });
   });
 
   it("reaches the model", async () => {
     const heard = vi.fn();
-    const stop = eventWritten.watch(heard);
+    const stop = eventsChanged.watch(heard);
     googleRequest.mockResolvedValue(raw("m", 9));
     await moveEvent({ ...draft(), id: "m" });
     stop();
-    expect(heard.mock.calls).toEqual([[{ calendarId: MINE, raw: raw("m", 9) }]]);
+    expect(heard.mock.calls).toEqual([[{ goes: [], touched: [], comes: [expect.objectContaining({ calendarId: MINE, raw: raw("m", 9), sent: ["start", "end"] })] }]]);
   });
 
   it("nothing for a read, a refusal, an empty answer or once nobody listens", async () => {
@@ -143,10 +233,66 @@ describe("what is told about a write", () => {
     expect(await told(() => expect(moveEvent({ ...draft(), id: "m" })).rejects.toMatchObject({ status: 403 }))).toEqual([]);
     googleRequest.mockResolvedValue(raw("m", 9));
     const heard = vi.fn();
-    onEventWritten(heard)();
+    onEventsChanged(heard)();
     await moveEvent({ ...draft(), id: "m" });
     expect(heard).not.toHaveBeenCalled();
-    const { loadSeries } = await import("./calendar");
     expect(await told(() => loadSeries(MINE, "m"))).toEqual([]);
+  });
+
+  const touched = async (run: () => Promise<unknown>) => {
+    const heard: TouchedCalendars[] = [];
+    const stop = onEventsChanged(({ touched }) => heard.push(...touched));
+    await run().catch(() => undefined);
+    stop();
+    return heard;
+  };
+
+  it("the calendars are named when no event comes back: a deletion, a failed change, a failed move to both", async () => {
+    const team = calendarRef("me@x", "team");
+    googleRequest.mockResolvedValue(null);
+    expect(await touched(() => deleteOccurrence({ ...draft(), id: "a/b" }, "this"))).toEqual([{ calendarIds: [MINE], id: "a/b" }]);
+    expect(await touched(() => moveEvent({ ...draft(), id: "m" }))).toEqual([{ calendarIds: [MINE], id: "m" }]);
+    googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "" });
+    expect(await touched(() => moveEvent({ ...draft(), id: "m" }))).toEqual([{ calendarIds: [MINE], id: "m" }]);
+    expect(await touched(() => saveEvent(draft()))).toEqual([{ calendarIds: [MINE] }]);
+    expect((await touched(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toEqual({ calendarIds: [MINE, team], id: "m" });
+  });
+
+  it("a day deleted is gone by the id it had on screen too, when the series was moved and its days have new ones", async () => {
+    const series = raw("s", 12, { recurrence: ["RRULE:FREQ=DAILY"] });
+    googleRequest.mockImplementation(async (_account: string, method: string, path: string) =>
+      (method === "DELETE" ? null : path.endsWith("/instances") ? { items: [raw("s_new", 12, { recurringEventId: "s", originalStartTime: time(12) })] } : series));
+    const heard = vi.fn<(change: EventsChanged) => void>();
+    const stop = onEventsChanged(heard);
+    await deleteOccurrence({ ...draft(), id: "s_old", recurringEventId: "s", originalStart: time(9), answersBack: [] }, "this");
+    stop();
+    expect(heard.mock.calls[0][0].goes.map((gone) => "id" in gone && gone.id)).toEqual(["s_new", "s_old"]);
+  });
+
+  it("the guests are told too: they may be invited already, and no event on screen names them", async () => {
+    const invited: EventDraft = { ...draft(), guests: [{ email: "Work@x" }] };
+    googleRequest.mockRejectedValue({ kind: "network", message: "" });
+    expect((await touched(() => saveEvent(invited)))[0]).toEqual({ calendarIds: [MINE], guests: ["Work@x"] });
+    expect((await touched(() => saveEvent({ ...draft(), guests: [] })))[0]).toEqual({ calendarIds: [MINE] });
+  });
+
+  it("no calendar is named for a read or a change that brought the event, or once nobody listens", async () => {
+    googleRequest.mockResolvedValue(raw("m", 9));
+    expect(await touched(() => moveEvent({ ...draft(), id: "m" }))).toEqual([]);
+    googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "" });
+    expect(await touched(() => loadSeries(MINE, "m"))).toEqual([]);
+    const heard = vi.fn();
+    onEventsChanged(heard)();
+    await moveEvent({ ...draft(), id: "m" }).catch(() => undefined);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("the named calendars reach the model", async () => {
+    const heard = vi.fn<(change: EventsChanged) => void>();
+    const stop = eventsChanged.watch(heard);
+    googleRequest.mockRejectedValue({ kind: "network", message: "" });
+    await moveEvent({ ...draft(), id: "m" }).catch(() => undefined);
+    stop();
+    expect(heard.mock.calls).toEqual([[{ goes: [], comes: [], touched: [{ calendarIds: [MINE], id: "m" }] }]]);
   });
 });

@@ -1,6 +1,6 @@
 // Portuguese UI strings (Brazilian wording, understood in Portugal). Same keys as ru.ts.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 const ptUnits: Record<Freq, [string, string]> = {
   DAILY: ["dia", "dias"],

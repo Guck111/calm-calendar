@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { buildReminders } from "../../model/reminders";
-import { countdown } from "../../widget/countdown";
-import type { CalendarEvent } from "../api/types";
-import { parseQuick } from "../lib/quick";
-import { formatHour, formatTime, startOfWeek, toDateKey, viewTitle, weekdayLabels } from "../lib/date";
+import { buildReminders } from "@/model/reminders";
+import { countdown } from "@/widget/countdown";
+import type { CalendarEvent } from "@/shared/api/types";
+import { parseQuick } from "@/shared/lib/quick";
+import { formatHour, formatTime, startOfWeek, toDateKey, viewTitle, weekdayLabels } from "@/shared/lib/date";
 import { LANGS, dictOf, setLang, t } from "./index";
 import jaSource from "./ja.ts?raw";
 import { ru } from "./ru";

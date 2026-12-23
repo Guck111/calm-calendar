@@ -1,7 +1,8 @@
 // Overlaps of events from different Google accounts: a work meeting at the same time as a personal one.
 // Within one account we don't look for overlaps: such events already sit side by side in one calendar.
-import { isDeclined, myAttendance, organizedByTeamCalendar, splitRef } from "../api/calendar";
-import type { CalendarEvent, MeetingCopy } from "../api/types";
+import { isDeclined, myAttendance, organizedByTeamCalendar } from "@/shared/api/attendance";
+import { splitRef } from "@/shared/api/ref";
+import type { CalendarEvent, MeetingCopy } from "@/shared/api/types";
 
 type MyCopy = Pick<CalendarEvent, "account" | "free" | "travelMinutes"> & Pick<MeetingCopy, "attendance"> & { organizedHere?: boolean };
 

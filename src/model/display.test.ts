@@ -1,7 +1,7 @@
 // .ics subscriptions in settings
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import { newFeed } from "../shared/lib/feeds";
+import { newFeed } from "@/shared/lib/feeds";
 import { $feeds, feedAdded, feedRemoved } from "./display";
 
 const sport = { ...newFeed("https://example.com/sport.ics", "Sport", []), id: "sport" };

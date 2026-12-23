@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { localeVersion } from "../shared/i18n";
-import { localTimeZone } from "../shared/lib/date";
-import { sortedTimeZones, zoneLabel } from "../shared/lib/tz";
+import { localeVersion } from "@/shared/i18n";
+import { localTimeZone } from "@/shared/lib/date";
+import { sortedTimeZones, zoneLabel } from "@/shared/lib/tz";
 
 type Props = {
   value: string;

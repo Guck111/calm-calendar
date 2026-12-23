@@ -1,0 +1,106 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "jsx-a11y"],
+  "categories": { "correctness": "off" },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "rules": {
+    "typescript/no-floating-promises": ["error", { "allowForKnownSafeCalls": [{ "from": "package", "name": "test", "package": "node:test" }] }],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/strict-boolean-expressions": ["error", {
+      "allowNumber": true, "allowNullableNumber": false,
+      "allowAny": true, "allowString": true, "allowNullableString": true,
+      "allowNullableBoolean": true, "allowNullableObject": true, "allowNullableEnum": true
+    }],
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/refs": "error",
+    "react/button-has-type": "error",
+    "import/no-cycle": "error",
+    "jsx-a11y/alt-text": "error",
+    "jsx-a11y/anchor-has-content": "error",
+    "jsx-a11y/anchor-is-valid": "error",
+    "jsx-a11y/control-has-associated-label": "error",
+    "jsx-a11y/heading-has-content": "error",
+    "jsx-a11y/iframe-has-title": "error",
+    "jsx-a11y/label-has-associated-control": ["error", { "depth": 3 }],
+    "jsx-a11y/aria-activedescendant-has-tabindex": "error",
+    "jsx-a11y/aria-props": "error",
+    "jsx-a11y/aria-proptypes": "error",
+    "jsx-a11y/aria-role": "error",
+    "jsx-a11y/aria-unsupported-elements": "error",
+    "jsx-a11y/role-has-required-aria-props": "error",
+    "jsx-a11y/role-supports-aria-props": "error",
+    "jsx-a11y/no-interactive-element-to-noninteractive-role": "error",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "error",
+    "jsx-a11y/no-redundant-roles": "error",
+    "jsx-a11y/click-events-have-key-events": "error",
+    "jsx-a11y/mouse-events-have-key-events": "error",
+    "jsx-a11y/interactive-supports-focus": "error",
+    "jsx-a11y/no-aria-hidden-on-focusable": "error",
+    "jsx-a11y/no-noninteractive-element-interactions": "error",
+    "jsx-a11y/no-noninteractive-tabindex": "error",
+    "jsx-a11y/no-static-element-interactions": "error",
+    "jsx-a11y/tabindex-no-positive": "error",
+    "eslint/complexity": ["error", { "max": 20 }],
+    "eslint/max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    "eslint/no-nested-ternary": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+    },
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "eslint/no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "^@/(model|ui|app|widget|agenda|quick|settings|alert)(/|$)", "message": "shared knows nothing of model, ui and the windows" }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/model/**"],
+      "rules": {
+        "eslint/no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "^@/(ui|app|widget|agenda|quick|settings|alert)(/|$)", "message": "model knows nothing of ui and the windows" }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "eslint/no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "^@/(app|widget|agenda|quick|settings|alert)(/|$)", "message": "ui knows nothing of the windows" }
+        ] }]
+      }
+    },
+    // tests may cross the layers, by the same short paths
+    {
+      "files": ["src/**/*.{test,test-utils}.{ts,tsx}"],
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+    },
+    {
+      "files": ["e2e/**"],
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "^((\\.\\./)+|@root/)src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+    },
+    // dictionaries: a line for every text of a language, nothing to split by subject
+    { "files": ["src/shared/i18n/**", "analytics/src/texts.ts"], "rules": { "eslint/max-lines": "off" } },
+    {
+      "files": ["**/*.test.{ts,tsx,mjs}", "**/*.test-utils.{ts,tsx}", "e2e/**"],
+      "rules": {
+        "eslint/max-lines": "off",
+        "typescript/no-non-null-assertion": "off"
+      }
+    },
+    // no React here: "use" is a Playwright fixture or a helper of a test
+    { "files": ["e2e/**", "scripts/**"], "rules": { "react/rules-of-hooks": "off" } }
+  ]
+}

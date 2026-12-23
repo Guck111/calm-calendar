@@ -1,20 +1,12 @@
 // Reading calendars and events from Google: field defaults, paging, time parsing, search and ordering
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays } from "../lib/date";
-import { FEED_ACCOUNT } from "../lib/feeds";
-import {
-  calendarRef,
-  listAllCalendars,
-  listCalendars,
-  listEvents,
-  laterOccurrence,
-  loadSeries,
-  searchEvents,
-  sortByRelevance,
-  splitRef,
-  toCalendarEvent,
-  type RawEvent,
-} from "./calendar";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addDays } from "@/shared/lib/date";
+import { FEED_ACCOUNT } from "@/shared/lib/feeds";
+import { calendarRef, splitRef } from "./ref";
+import { listAllCalendars, listCalendars, listEvents, searchEvents, sortByRelevance } from "./calendar";
+import { laterOccurrence, seriesRule } from "./series/plan";
+import { loadSeries } from "./series/read";
+import { toCalendarEvent, type RawEvent } from "./google-events";
 import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "./cache";
 import { loadEvents } from "./load";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "./types";
@@ -156,6 +148,11 @@ describe("calendar list", () => {
     );
     expect(await listAllCalendars(["a@x", "b@x"])).toEqual({ calendars: [], failed: ["a@x"], temporarilyFailed: ["a@x"], lost: [] });
   });
+
+  it("an account that failed with nothing to tell why is not lost, and the others still show", async () => {
+    googleRequest.mockImplementation((account: string) => (account === "a@x" ? Promise.reject(null) : Promise.resolve({ items: [] })));
+    expect(await listAllCalendars(["a@x", "b@x"])).toEqual({ calendars: [], failed: ["a@x"], lost: [] });
+  });
 });
 
 describe("event times", () => {
@@ -168,6 +165,8 @@ describe("event times", () => {
     expect(at("2026-11-04T09:00:00+01:00", "Asia/Tokyo")).toBe("2026-11-04T08:00:00.000Z");
     expect(at("2026-11-04T09:00:00Z", "Asia/Tokyo")).toBe("2026-11-04T09:00:00.000Z");
     expect(read({ start: { dateTime: "2026-11-04T09:00", timeZone: "Asia/Tokyo" } })?.allDay).toBe(false);
+    expect(read({ start: { dateTime: "2026-11-04T09:00", timeZone: "Mars/Base" } })?.start).toEqual(new Date(2026, 10, 4, 9));
+    expect(read({ start: { dateTime: "+012026-11-04T09:00" } })?.start.getFullYear()).toBe(12026);
   });
 
   it("an end that isn't after the start becomes the default length", () => {
@@ -343,10 +342,10 @@ describe("event list", () => {
       const loaded = await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read });
       expect(loaded.events.map((e) => e.id)).toEqual(["own"]);
       expect(loaded.cachedAt).toEqual({ [ME]: 1000 });
-      expect(loaded.answers?.[CAL]).toEqual({ range, events: loaded.events });
+      expect(loaded.answers?.[CAL]).toEqual({ range, events: loaded.events, asked: 1000 });
       expect(googleRequest).toHaveBeenCalledTimes(1);
       save(around, { items: [] });
-      expect((await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).answers?.[CAL]).toEqual({ range: read, events: [] });
+      expect((await loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).answers?.[CAL]).toEqual({ range: read, events: [], asked: 1000 });
       clearCache();
       await expect(loadEvents([{ id: CAL, account: ME } as Calendar], range, {}, { read })).rejects.toEqual(offline);
       googleRequest.mockResolvedValue({ items: [] });
@@ -363,6 +362,19 @@ describe("event list", () => {
         expect(loaded.events.map((e) => e.id)).toEqual(["changed"]);
         expect(loaded).toMatchObject({ cachedAt: { [ME]: 1000 }, failed: [], answers: { [CAL]: { ...changed, at: undefined } } });
       }
+      // the label is as old as the events shown, and stays so
+      let times = offlineTimes();
+      const first = await loadEvents(calendars, range, { [CAL]: { ...changed, asked: 500 } });
+      expect(first.cachedAt).toEqual({ [ME]: 500 });
+      expect(times.stop().at(-1)).toBe(500);
+      // Google is there and does not answer: that is not "Offline"
+      markOnline();
+      times = offlineTimes();
+      googleRequest.mockRejectedValue({ kind: "unavailable", message: "" });
+      await loadEvents(calendars, range, { [CAL]: { ...changed, asked: 500 } });
+      expect(times.stop()).toEqual([]);
+      googleRequest.mockRejectedValue(offline);
+      expect((await loadEvents(calendars, range, first.answers)).cachedAt).toEqual({ [ME]: 500 });
       const otherWeek = { start: addDays(range.start, 7), end: addDays(range.end, 7) };
       expect((await loadEvents(calendars, range, { [CAL]: { ...changed, range: otherWeek } })).events.map((e) => e.id)).toEqual(["before the change"]);
     });
@@ -374,14 +386,96 @@ describe("event list", () => {
       await expect(listEvents(CAL, range)).rejects.toEqual(offline);
     });
 
-    it("takes the newest of such answers, and its own one first", async () => {
+    it("takes the newest of such answers, its own one too", async () => {
       const ids = async () => (await listEvents(CAL, range)).map((e) => e.id);
       const one = (id: string) => ({ items: [at(id, hour(range.start, 3), hour(range.start, 4))] });
       save(around, one("old"), 1000);
       save({ ...around, timeMax: addDays(range.end, 20).toISOString() }, one("new"), 2000);
       expect(await ids()).toEqual(["new"]);
       save(asked, one("own"), 500);
+      expect(await ids()).toEqual(["new"]);
+      save(asked, one("own"), 2000);
       expect(await ids()).toEqual(["own"]);
+    });
+
+    it("takes an older whole one when the network was lost between the pages of the newest, not when all its pages are there", async () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const shown = async () => (await loadEvents(calendars, range)).events.map((e) => e.id);
+      save(around, { items: [at("whole", hour(range.start, 3), hour(range.start, 4))] }, 1000);
+      googleRequest.mockImplementation((_account: string, _method: string, _path: string, query: Record<string, string>) =>
+        query.pageToken ? Promise.reject(offline) : Promise.resolve({ items: [at("first page", hour(range.start, 3), hour(range.start, 4))], nextPageToken: "2" }));
+      expect(await shown()).toEqual(["whole"]);
+      googleRequest.mockRejectedValue(offline);
+      expect(await shown()).toEqual(["whole"]);
+      save({ ...asked, pageToken: "2" }, { items: [at("second", hour(range.start, 5), hour(range.start, 6))], nextPageToken: "3" }, 3000);
+      expect(await shown()).toEqual(["whole"]);
+      save({ ...asked, pageToken: "3" }, { items: [at("third", hour(range.start, 7), hour(range.start, 8))] }, 3000);
+      expect(await shown()).toEqual(["first page", "second", "third"]);
+    });
+
+    describe("of a meeting moved in Google", () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+      afterEach(() => void vi.useRealTimers());
+      const online = async (day: number, startsAt: number, step: object) => {
+        vi.setSystemTime(addDays(range.start, day));
+        googleRequest.mockResolvedValue({ items: [at("meeting", hour(range.start, startsAt), hour(range.start, startsAt + 1))] });
+        await loadEvents(calendars, range, {}, step);
+      };
+
+      it.each([
+        ["a refresh, as every read of version 0.20.7 was, then a step to the week", {}, { read }],
+        ["a step to the week, then a refresh", { read }, {}],
+      ])("shows the time that came last, in the week and after a step: %s", async (_, first, second) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        await online(-4, 9, first);
+        await online(-3, 15, second);
+        googleRequest.mockRejectedValue(offline);
+        for (const step of [{}, { read }]) {
+          const { events, cachedAt } = await loadEvents(calendars, range, {}, step);
+          expect(events.map((e) => e.start)).toEqual([hour(range.start, 15)]);
+          expect(cachedAt).toEqual({ [ME]: addDays(range.start, -3).getTime() });
+        }
+      });
+    });
+
+    it("finds a week in a longer answer of several pages, once all of them are saved, as old as the oldest", async () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const read = { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+      const shown = async (step: object) => {
+        const { events, cachedAt } = await loadEvents(calendars, range, {}, step);
+        return [events.map((e) => e.id), cachedAt?.[ME]];
+      };
+      save(asked, { items: [at("old", hour(range.start, 1), hour(range.start, 2))] }, 1000);
+      save(around, { items: [at("first page", hour(range.start, 3), hour(range.start, 4))], nextPageToken: "2" }, 3000);
+      expect(await shown({})).toEqual([["old"], 1000]);
+      save({ ...around, pageToken: "2" }, { items: [at("second", hour(range.start, 5), hour(range.start, 6)), at("later", hour(range.end, 5), hour(range.end, 6))] }, 2000);
+      for (const step of [{}, { read }]) expect(await shown(step)).toEqual([["first page", "second"], 2000]);
+      // the last days of a period no answer has whole
+      const past = { start: addDays(range.start, -100), end: range.end };
+      const { answers } = await loadEvents(calendars, past, {}, { needed: range.start });
+      expect(answers?.[CAL]?.events.map((e) => e.id)).toEqual(["first page", "second"]);
+    });
+
+    it("saved while the clock of the computer was ahead gives way to any other", async () => {
+      const calendars = [{ id: CAL, account: ME } as Calendar];
+      const one = (id: string) => ({ items: [at(id, hour(range.start, 3), hour(range.start, 4))] });
+      const shown = async () => (await loadEvents(calendars, range)).events.map((e) => e.id);
+      const ahead = Date.now() + 2 * 86_400_000;
+      save(around, one("ahead"), ahead);
+      expect(await shown()).toEqual(["ahead"]);
+      save(asked, one("own"), 1000);
+      expect(await shown()).toEqual(["own"]);
+      save(asked, one("own ahead"), ahead);
+      save(around, one("since"), 1000);
+      expect(await shown()).toEqual(["since"]);
+    });
+
+    it("an empty one counts as none: the failure is told as it is", async () => {
+      save(asked, null as never);
+      await expect(listEvents(CAL, range)).rejects.toEqual(offline);
+      save(around, { items: [at("whole", hour(range.start, 3), hour(range.start, 4))] });
+      expect((await listEvents(CAL, range)).map((e) => e.id)).toEqual(["whole"]);
     });
 
     it("does not take an answer for another period, calendar or search, nor a part of one", async () => {
@@ -490,6 +584,17 @@ describe("series rule", () => {
     expect(await loadSeries(CAL, "m")).toEqual({ recurrence: [], start: null });
     expect(await loadSeries(CAL, "m")).toEqual({ recurrence: ["RRULE:FREQ=DAILY"], start });
     expect(googleRequest).toHaveBeenCalledWith(ME, "GET", "/calendar/v3/calendars/primary/events/m", undefined, undefined);
+  });
+
+  it("of an all-day event on the 4th is read on the 4th in a zone on either side of the computer's", () => {
+    for (const zone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+      const recurrence = ["RRULE:FREQ=MONTHLY;BYMONTHDAY=4"];
+      const draft: EventDraft = {
+        calendarId: CAL, title: "", allDay: true, startDate: "2026-11-04", startTime: "09:00", endDate: "2026-11-04", endTime: "10:00", timeZone: zone,
+        location: "", description: "", recurrence, originalRecurrence: recurrence, recurringEventId: "m", originalStart: { date: "2026-11-04" },
+      };
+      expect(seriesRule(draft)).toMatchObject({ rule: { freq: "MONTHLY" }, start: new Date(2026, 10, 4) });
+    }
   });
 
   describe("an occurrence after the series' first one", () => {

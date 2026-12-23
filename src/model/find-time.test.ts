@@ -1,10 +1,10 @@
 // Guests' availability in the event form: who is busy at the time of the event, and when everyone is free
 import { allSettled, fork, type Scope } from "effector";
 import { describe, expect, it } from "vitest";
-import type { Account, EventDraft } from "../shared/api/types";
-import type { Busy } from "../shared/lib/find-time";
-import type { Slot } from "../shared/lib/free";
-import { localTimeZone } from "../shared/lib/date";
+import type { Account, EventDraft } from "@/shared/api/types";
+import type { Busy } from "@/shared/lib/find-time";
+import type { Slot } from "@/shared/lib/free";
+import { localTimeZone } from "@/shared/lib/date";
 import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { $draft, draftChanged, draftOpened, editorClosed } from "./editor";
@@ -66,7 +66,7 @@ const form = async (
       [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
       [waitFx, async (key: string) => key],
       [fetchBusyFx, async (request: Asked) => (asked.push(request), typeof answer === "function" ? answer(request) : answer)],
-    ] as Parameters<typeof fork>[0] extends { handlers?: infer H } | undefined ? H : never,
+    ] as never,
   });
   await allSettled(fetchStatusFx, { scope });
   await allSettled(draftOpened, { scope, params: opened });

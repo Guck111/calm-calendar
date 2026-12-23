@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const logUnhandled = vi.hoisted(() => vi.fn());
-vi.mock("../lib/log", () => ({ logUnhandled }));
+vi.mock("@/shared/lib/log", () => ({ logUnhandled }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

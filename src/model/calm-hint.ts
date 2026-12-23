@@ -1,11 +1,11 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { broadcast } from "../shared/api/bus";
-import { readFirstRun } from "../shared/api/install";
-import { APPEARANCE_KEY, firstAppearance, hasStoredAppearance, readAppearance, saveAppearance } from "../shared/lib/appearance";
-import { followStored } from "../shared/lib/follow-stored";
-import { logError } from "../shared/lib/log";
-import { readJson, writeJson } from "../shared/lib/storage";
-import { track } from "../shared/telemetry";
+import { broadcast } from "@/shared/api/bus";
+import { readFirstRun } from "@/shared/api/install";
+import { APPEARANCE_KEY, firstAppearance, hasStoredAppearance, readAppearance, saveAppearance } from "@/shared/lib/appearance";
+import { followStored } from "@/shared/lib/follow-stored";
+import { logError } from "@/shared/lib/log";
+import { readJson, writeJson } from "@/shared/lib/storage";
+import { track } from "@/shared/telemetry";
 import { appStarted } from "./auth";
 import { settingsRequested } from "./settings-window";
 import { $statsNoticeKnown, $statsNoticeOpen } from "./stats-notice";

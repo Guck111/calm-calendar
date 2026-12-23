@@ -1,6 +1,6 @@
 // The list of a time field and the calendar of a date field: a small window under its field, over everything.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { localeVersion } from "../shared/i18n";
+import { localeVersion } from "@/shared/i18n";
 
 const GAP = 4;
 

@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
-import { $ratingOpen, rateClicked, rateDeclined } from "../model/rating";
-import { t } from "../shared/i18n";
+import { $ratingOpen, rateClicked, rateDeclined } from "@/model/rating";
+import { t } from "@/shared/i18n";
 import { Button } from "./Button";
 import { Close } from "./icons";
 // the same corner card as "What else Calm Calendar can do"

@@ -2,7 +2,7 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
-## Unreleased
+## 0.20.8 — 2026-12-23
 
 ### Changed
 
@@ -10,11 +10,22 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **"Too many requests" no longer empties the calendar**: when Google asks the app to slow down, all its windows wait together, a minute at first and longer if Google goes on refusing, and then update by themselves. Until then the events already on screen stay, and what you change goes to Google and shows on screen as before. A change of a recurring event may show only after the wait, and the app says so.
+- **"Too many requests" no longer empties the calendar**: when Google asks the app to slow down, all its windows wait together, a minute at first and longer if Google goes on refusing, and then update by themselves, a search too. Until then the events already on screen stay, and what you change goes to Google and shows on screen as before. A change of a recurring event may show only after the wait, and the app says so.
 - **A deleted event no longer comes back when Google is busy with too many requests**: it stays off the screen, and the app deletes it in Google by itself after the wait. Before, the event returned and could then vanish at the next start without a word.
 - **Paging with a held arrow or quick clicks is lighter**: the page turns at every step, and the events are read for the one you stop on. A single press loads at once, as before. Days and weeks next to the one you turned to are read with it, so the next steps show their events without waiting.
+- **A change asks Google for much less**: after you create, move, edit or delete an event, the calendar window reads again only the calendars the change may have touched, not all of them.
+- **The widget, the tray agenda and quick add read nothing from Google**: the calendar window, also when it is hidden in the tray, reads the events for them and sends them over. They show a change at once, open with the latest events, and a small window that is not on screen costs no requests.
+- **One request instead of three**: on every update the calendar window asks Google for the events on screen, for the reminders and for the widget together. With the calendar at the current days and the widget on screen that is about a third of the requests.
+- When the sign-in of one of several accounts expires, its events leave the widget and the tray agenda at once, not minutes later.
 - **Your changes stay when the connection is lost**: without a network the calendar shows saved data, and now it has what you moved, added or deleted before. An event no longer returns to its old time, and a deleted one does not come back. A change of a whole recurring event may still show only once you are online.
-- After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy.
+- Without a network the widget shows the saved days it has also on a new day, and says that not everything loaded.
+- After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy and when you remove it from a later day.
+- **No event shows twice while Google is busy or the network is gone**: a day with its own changes after "This and following", an event the app took back after a failed save, or one saved to another calendar after its answer was lost.
+- A meeting deleted in one of your accounts stays away from it when the other account could not be reached.
+- When Google's answer to a new event is lost and you save it again without "Remind even in Do not disturb", the mark is taken off.
+- An all-day event stays on its day after Windows changes its time zone, also without a network.
+- If the calendar itself fails to draw, the widget, the tray agenda and the reminders go on.
+- Two quick changes of one event, such as a drag and a new color, both stay on screen, whichever answer comes first.
 - Deletions left from the last time the app was closed go to Google one after another, and their events are not shown meanwhile.
 
 ## 0.20.7 — 2026-12-22

@@ -3,9 +3,9 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { allSettled, createWatch, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, $calendarAccessUnderAddAccount, accessRequested, signInCancelClicked, signInFx, signInReopenClicked } from "../model/auth";
-import type { Feature } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { $authError, $calendarAccessUnderAddAccount, accessRequested, signInCancelClicked, signInFx, signInReopenClicked } from "@/model/auth";
+import type { Feature } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { GiveAccess } from "./GiveAccess";
 

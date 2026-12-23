@@ -1,21 +1,23 @@
 // Reminders inside the app: the schedule sent to Rust, the window of two days and what starts a load
+import { deleted, written } from "@/shared/api/changes.test-utils";
 import { allSettled, fork } from "effector";
 import { invoke } from "@tauri-apps/api/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import * as api from "@/shared/api/calendar";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { formatTime, localTimeZone } from "@/shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
-import { deletionSaved, eventsHidden, eventsRestored, eventWritten, refreshRequested, reloadRequested } from "./events";
+import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
 import { localeChanged } from "./locale";
+import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
 import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
-vi.mock("../shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
-vi.mock("../shared/api/calendar", async (original) => ({ ...(await original<typeof import("../shared/api/calendar")>()), listEvents: vi.fn() }));
+vi.mock("@/shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
+vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original<typeof import("@/shared/api/calendar")>()), listEvents: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
@@ -182,6 +184,154 @@ describe("schedule sent to the app", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  describe("after a change", () => {
+    const opened = async () => {
+      const calendars = ["a", "b", "c"].map((id) => ({ id, googleId: id, account: "me@x", selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
+      const failing = new Set<string>();
+      const state = { held: Promise.resolve() };
+      vi.mocked(api.listEvents).mockImplementation(async (id) => {
+        await state.held;
+        if (failing.has(id)) throw { kind: "google", status: 503, message: "" };
+        return [ev(30, { key: id, id, calendarId: id })];
+      });
+      const send = vi.fn(async (_: { events: CalendarEvent[] }) => 0);
+      const scope = fork({ handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+        [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })], [fetchEventsFx, () => new Promise(() => {})], [sendRemindersFx, send],
+      ] });
+      const read = () => vi.mocked(api.listEvents).mock.calls.splice(0).map(([id]) => id);
+      const run = (unit: typeof rereadRequested) => void allSettled(unit, { scope });
+      const touch = (id: string) => void allSettled(calendarsTouched, { scope, params: { calendarIds: [id] } });
+      const settle = () => new Promise((done) => setTimeout(done));
+      void allSettled(fetchStatusFx, { scope });
+      await settle();
+      expect(read()).toEqual(["a", "b", "c"]);
+      return { failing, state, send, read, reread: () => run(rereadRequested), reload: () => run(reloadRequested), touch, settle };
+    };
+
+    it("only the calendars it touched are read, the events of the others stay in the schedule, sent again each time", async () => {
+      const { send, read, reread, touch, settle } = await opened();
+      send.mockClear();
+      touch("b");
+      reread();
+      await settle();
+      expect(read()).toEqual(["b"]);
+      expect(send.mock.lastCall?.[0].events.map((e) => e.calendarId)).toEqual(["a", "b", "c"]);
+      reread();
+      await settle();
+      expect(read()).toEqual([]);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it("a calendar that did not answer is read again, and so is each one when the read of all was cut short", async () => {
+      const { failing, state, read, reread, reload, touch, settle } = await opened();
+      failing.add("a");
+      touch("a");
+      reread();
+      await settle();
+      touch("b");
+      reread();
+      await settle();
+      expect(read()).toEqual(["a", "a", "b"]);
+      failing.clear();
+      let answer = () => {};
+      state.held = new Promise<void>((done) => (answer = done));
+      reload();
+      reread();
+      answer();
+      await settle();
+      expect(read()).toEqual(["a", "b", "c", "a", "b", "c"]);
+      reread();
+      await settle();
+      expect(read()).toEqual([]);
+    });
+
+    it("a late answer to a read it cut short is not taken for the one to the next read", async () => {
+      const { state, send, reread, reload, settle } = await opened();
+      send.mockClear();
+      let answer = () => {};
+      state.held = new Promise<void>((done) => (answer = done));
+      reload();
+      state.held = new Promise<void>(() => {});
+      reread();
+      reload();
+      answer();
+      await settle();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: "moved into the two days", view: "week", earlier: 3 * 24 * 60, before: [] },
+      { name: "moved in them with another month on screen", view: "month", earlier: 90, before: [["me@x", 90], ["work@x", 90]] },
+    ] as const)("a meeting of two accounts $name, the answer lost: both copies are reminded of, and read once more later", async ({ view, earlier, before }) => {
+      vi.useFakeTimers({ now, toFake: ["Date"] });
+      const [me, work] = ["me@x", "work@x"].map((id) => ({ id, googleId: id, account: id, selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
+      const minutes = { [me.id]: earlier, [work.id]: earlier };
+      vi.mocked(api.listEvents).mockImplementation(async (id, range) =>
+        [ev(minutes[id], { key: id, id: "m", iCalUID: "m@g", calendarId: id, account: id })].filter((e) => e.start < range.end && e.end > range.start));
+      const send = vi.fn(async (_: { events: CalendarEvent[] }) => 0);
+      let copiesThere = () => {};
+      const scope = fork({ handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "file", accounts: [me, work].map(({ account }) => ({ email: account, signedIn: true, features: [] })) })],
+        [fetchCalendarsFx, async () => ({ calendars: [me, work], failed: [], lost: [] })], [sendRemindersFx, send],
+        [copiesLagFx, () => new Promise<void>((done) => (copiesThere = done))],
+      ] });
+      const sent = () => send.mock.lastCall?.[0].events.map((e) => [e.calendarId, (e.start.getTime() - now.getTime()) / 60_000]);
+      const settle = () => new Promise((done) => setTimeout(done));
+      void allSettled(todayClicked, { scope });
+      void allSettled(viewChanged, { scope, params: view });
+      if (view === "month") for (let i = 0; i < 2; i++) void allSettled(nextClicked, { scope });
+      void allSettled(fetchStatusFx, { scope });
+      await settle();
+      expect(sent()).toEqual(before);
+      minutes[me.id] = 60;
+      minutes[work.id] = 120;
+      void allSettled(calendarsTouched, { scope, params: { calendarIds: [me.id], id: "m" } });
+      void allSettled(rereadRequested, { scope });
+      await settle();
+      expect(sent()).toEqual([[me.id, 60], [work.id, 120]]);
+      minutes[work.id] = 60;
+      copiesThere();
+      await settle();
+      expect(sent()).toEqual([[me.id, 60], [work.id, 60]]);
+    });
+
+    it("an answer from before the change does not count", async () => {
+      const { state, read, reread, reload, touch, settle } = await opened();
+      let answer = () => {};
+      state.held = new Promise<void>((done) => (answer = done));
+      reload();
+      touch("c");
+      answer();
+      await settle();
+      expect(read()).toEqual(["a", "b", "c"]);
+      reread();
+      await settle();
+      expect(read()).toEqual(["c"]);
+    });
+  });
+
+  it("an all-day event is reminded of by the midnight of the new zone after Windows changed it without a network", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    let offline = false;
+    const trip = ev(0, { start: new Date(2026, 10, 6), end: new Date(2026, 10, 7), allDay: true });
+    const send = vi.fn(async (_: { events: CalendarEvent[] }) => 1);
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [{ id: "c", selected: true } as Calendar], failed: [], lost: [] })],
+      [loadReminderEventsFx, async () => (offline ? { byCalendar: {}, failed: ["c"] } : { byCalendar: { c: [trip] }, failed: [] })],
+      [sendRemindersFx, send],
+    ] });
+    await allSettled(minuteTicked, { scope, params: new Date() });
+    await allSettled(fetchStatusFx, { scope });
+    offline = true;
+    vi.stubEnv("TZ", "America/New_York");
+    await allSettled(minuteTicked, { scope, params: new Date() });
+    expect(send.mock.lastCall?.[0].events.map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 6), new Date(2026, 10, 7)]]);
+  });
+
   it("a new sign-in after an expired one sends the reminders again without a restart of the window", async () => {
     const meeting = ev(30);
     const account = { email: "me@x", features: [] };
@@ -289,7 +439,7 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([ME]);
     await allSettled(eventsRestored, { scope, params: { hidden, events: [] } });
     expect(sent()).toEqual([ME, WORK]);
-    await allSettled(deletionSaved, { scope, params: hidden });
+    await allSettled(eventsChanged, { scope, params: deleted(hidden) });
     await allSettled(localeChanged, { scope });
     expect(sent()).toEqual([ME]);
   });
@@ -303,13 +453,13 @@ describe("schedule sent to the app", () => {
     let answer = () => {};
     state.held = new Promise<void>((done) => (answer = done));
     const reading = allSettled(reloadRequested, { scope });
-    void allSettled(deletionSaved, { scope, params: { key: "k", calendarId: WORK, id: "e", copies: [] } });
-    void allSettled(eventWritten, { scope, params: moved(20) });
+    void allSettled(eventsChanged, { scope, params: deleted({ calendarId: WORK, id: "e" }) });
+    void allSettled(eventsChanged, { scope, params: written(moved(20)) });
     answer();
     await reading;
     expect(starts()).toEqual([`${ME} 20`]);
     state.busy = [ME];
-    await allSettled(eventWritten, { scope, params: moved(22) });
+    await allSettled(eventsChanged, { scope, params: written(moved(22)) });
     await allSettled(reloadRequested, { scope });
     expect(starts()).toEqual([`${ME} 22`, `${WORK} ${meetings[WORK].start.getHours()}`]);
   });
@@ -327,9 +477,9 @@ describe("schedule sent to the app", () => {
     state.held = new Promise<void>((done) => (answer = done));
     state.events = { [ME]: { ...copies[0], ...time }, [WORK]: copies[1] };
     void allSettled(reloadRequested, { scope });
-    void allSettled(eventWritten, { scope, params: {
+    void allSettled(eventsChanged, { scope, params: written({
       calendarId: ME, raw: { id: "m", iCalUID: "m@google", start: { dateTime: time.start.toISOString() }, end: { dateTime: time.end.toISOString() } },
-    } });
+    }) });
     answer();
     await settle();
     expect(hours()).toEqual([20, 20]);

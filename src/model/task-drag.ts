@@ -1,16 +1,15 @@
 // A task dragged from the side panel or from its day in the calendar. Dropped on a day, it gets that day;
 // dropped on a time, an event is made from it and the task gets the day of the event.
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import { broadcast } from "../shared/api/bus";
-import { saveEvent } from "../shared/api/calendar";
-import type { Task } from "../shared/api/tasks";
-import type { AppError, EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { calendarForTask, eventFromTask, sameDrop, type Drop } from "../shared/lib/task-drop";
+import { saveEvent } from "@/shared/api/event-save";
+import type { Task } from "@/shared/api/tasks";
+import type { AppError, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { calendarForTask, eventFromTask, sameDrop, type Drop } from "@/shared/lib/task-drop";
 import { sessionLost, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
-import { actionFailed, actionStarted, reloadRequested } from "./events";
-import { taskChanged, taskScheduled } from "./tasks";
+import { actionFailed, actionStarted, rereadRequested } from "./events";
+import { taskChanged, taskScheduled } from "./tasks-changes";
 import { soundPlayed } from "./ui-sound";
 
 /** the pointer moved far enough with a task under it */
@@ -77,8 +76,7 @@ sample({
   target: taskScheduled,
 });
 const mayBeInGoogle = merge([scheduleTaskFx.done, scheduleTaskFx.failData.filter({ fn: (e) => Boolean(e.draft) })]);
-sample({ clock: mayBeInGoogle, fn: () => undefined, target: reloadRequested });
-mayBeInGoogle.watch(() => broadcast("events-changed", { from: "main" }));
+sample({ clock: mayBeInGoogle, fn: () => undefined, target: rereadRequested });
 
 sample({
   clock: scheduleTaskFx.failData,

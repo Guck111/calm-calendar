@@ -1,6 +1,6 @@
 // Simplified Chinese UI strings. Same keys as ru.ts, the compiler checks it.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 const zhUnits: Record<Freq, string> = { DAILY: "天", WEEKLY: "周", MONTHLY: "个月", YEARLY: "年" };
 

@@ -380,6 +380,12 @@ fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
     desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
 }
 
+/// The main window listens for "windows-shown" now: what it missed is told again
+#[tauri::command]
+fn ask_shown_windows(app: AppHandle) {
+    desktop::tell_shown(&app);
+}
+
 /// Returns whether autostart is on after the attempt
 #[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> bool {
@@ -676,6 +682,11 @@ pub fn run() {
                     quick::lost_focus(window.app_handle());
                 }
             }
+            if let WindowEvent::Destroyed = event
+                && [desktop::WIDGET, desktop::AGENDA].contains(&window.label())
+            {
+                desktop::tell_shown(window.app_handle());
+            }
             // however the settings were closed, a sound being tried out in them must not play on or start late
             if let WindowEvent::Destroyed = event
                 && window.label() == settings::SETTINGS
@@ -711,6 +722,7 @@ pub fn run() {
             get_settings,
             get_desktop,
             set_widget,
+            ask_shown_windows,
             set_autostart,
             set_glass,
             set_solid_main,
@@ -799,6 +811,35 @@ mod tests {
         ] {
             assert!(function_source(lib, signature).contains(call), "{signature}");
         }
+    }
+
+    #[test]
+    fn a_window_learns_of_a_pause_and_a_request_the_app_held_back_is_no_failure_of_google() {
+        let request = function_source(include_str!("lib.rs"), "\nasync fn google_request(");
+        let (told, answered) = request.split_once("telemetry::record(").unwrap();
+        assert!(told.contains("\n        && google::counts(e)\n    {\n"));
+        assert!(answered.ends_with("\n    result.map_err(|e| google::for_window(&app.state::<traffic::Traffic>(), &account, &method, &path, e))"));
+        let google = function_source(include_str!("google.rs"), "\npub async fn request(");
+        assert!(google.ends_with("\n    ask(&app.state::<Traffic>(), auth, account, || auth.access_token(app, account), &method, &url, body.as_ref()).await"));
+    }
+
+    #[test]
+    fn the_main_window_is_told_whenever_the_widget_or_the_tray_agenda_is_shown_or_hidden() {
+        let desktop = include_str!("desktop.rs");
+        let told_after = |function: &str, change: &str| {
+            let source = function_source(desktop, function);
+            let (_, after) = source.split_once(change).unwrap_or_else(|| panic!("{function}{change}"));
+            let next_exit = after.find("return").unwrap_or(after.len());
+            assert!(after[..next_exit].contains("    tell_shown(app);\n") || after.ends_with("    tell_shown(app);"), "{function}{change}");
+        };
+        told_after("\npub fn apply_widget(", "if settings.visible { w.show() } else { w.hide() };");
+        told_after("\npub fn hide_agenda(", "w.hide();");
+        told_after("\nfn toggle_agenda(", "w.hide();");
+        told_after("\nfn toggle_agenda(", "w.show();");
+        assert!(function_source(include_str!("lib.rs"), "\nfn ask_shown_windows(").ends_with("\n    desktop::tell_shown(&app);"));
+        assert!(run_source().contains("\n            ask_shown_windows,\n"));
+        let closed = "if let WindowEvent::Destroyed = event\n                && [desktop::WIDGET, desktop::AGENDA].contains(&window.label())\n            {\n                desktop::tell_shown(window.app_handle());\n            }\n";
+        assert!(run_source().contains(closed));
     }
 
     #[test]

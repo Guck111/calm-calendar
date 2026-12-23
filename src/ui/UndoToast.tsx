@@ -1,8 +1,8 @@
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
-import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed } from "../model/undo";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed } from "@/model/undo";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import { Close } from "./icons";
 import { isTyping } from "./isTyping";
 import { TitlePhrase } from "./TitlePhrase";

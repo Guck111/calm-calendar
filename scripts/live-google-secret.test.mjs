@@ -85,9 +85,9 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const run = async ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "", client = CLIENT, appData } = {}) => {
+const run = async ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "", client = CLIENT, appData, number } = {}) => {
   const log = join(folder, `gh-${Math.random().toString(36).slice(2)}.log`);
-  const command = `$OutputEncoding = [Text.Encoding]::UTF8; $PSNativeCommandUseErrorActionPreference = $true; [cultureinfo]::CurrentCulture = 'fi-FI'; & '${SCRIPT}' -Account '${account}' -Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}' -TokenUrl '${tokenUrl}'`;
+  const command = `$OutputEncoding = [Text.Encoding]::UTF8; $PSNativeCommandUseErrorActionPreference = $true; [cultureinfo]::CurrentCulture = 'fi-FI'; & '${SCRIPT}' -Account '${account}' -Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} ${number ? `-Number ${number}` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}' -TokenUrl '${tokenUrl}'`;
   const env = { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches, ...(appData && { APPDATA: appData }) };
   delete env.CALM_GOOGLE_CLIENT_ID;
   delete env.CALM_GOOGLE_CLIENT_SECRET;
@@ -121,6 +121,22 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(refreshes.at(-1)).toEqual({ grant_type: "refresh_token", refresh_token: TOKEN, client_id: CLIENT.id, client_secret: CLIENT.secret });
     expect(output).not.toContain(ACCESS_TOKEN);
     expect(output).not.toContain(CLIENT.secret);
+  });
+
+  it.each([2, 3])("stores the sign-in of test account %i under names of its own and leaves the first account's as they are", async (number) => {
+    const { status, output, calls } = await run({ number });
+    expect(status).toBe(0);
+    expect(output).toContain(SUCCESS);
+    expect(secretsSet(calls)).toEqual([`CALM_LIVE_REFRESH_TOKEN_${number}`, `CALM_LIVE_ACCOUNT_${number}`, `CALM_LIVE_GUESTS_${number}`]);
+    const piped = Buffer.from(calls.find(({ args }) => args[2] === `CALM_LIVE_REFRESH_TOKEN_${number}`).piped).toString("utf8");
+    expect(piped.trimEnd()).toBe(TOKEN);
+    expect(output).not.toContain(TOKEN);
+  });
+
+  it("refuses an account number the workflow has no step for, and calls no gh", async () => {
+    const { status, calls } = await run({ number: 4 });
+    expect(status).not.toBe(0);
+    expect(calls).toEqual([]);
   });
 
   it("stores no token Google no longer accepts: it stops before any gh call and asks to sign in again in the build", async () => {

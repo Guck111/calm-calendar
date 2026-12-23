@@ -1,24 +1,24 @@
 // Agenda for today and tomorrow: opens on left click on the tray icon
 // (Windows 11 removed events from the taskbar clock). Data is the same model as the widget's.
-import { isDemo } from "../shared/api/demo";
+import { isDemo } from "@/shared/api/demo";
 import { useUnit } from "effector-react";
 import { useEffect, type CSSProperties } from "react";
-import { invoke } from "../shared/api/invoke";
-import { inTauri, openMain, subscribe } from "../shared/api/bus";
-import { openExternal } from "../shared/api/open";
-import type { CalendarEvent } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { formatTime, formatWeekdayDayMonth, toDateKey } from "../shared/lib/date";
-import { isJoinable } from "../shared/lib/meeting";
-import { titleOf } from "../shared/lib/title";
-import { cx } from "../ui/Button";
-import { Video } from "../ui/icons";
-import g from "../ui/WindowGlass.module.css";
-import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $error, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
-import { $offlineText } from "../model/connection";
-import { DueTasks, TaskError } from "../widget/DueTasks";
-import { useSmallWindow } from "../widget/useSmallWindow";
+import { invoke } from "@/shared/api/invoke";
+import { inTauri, openMain, subscribe } from "@/shared/api/bus";
+import { openExternal } from "@/shared/api/open";
+import type { ShownEvent } from "@/shared/api/schedule";
+import { t } from "@/shared/i18n";
+import { formatTime, formatWeekdayDayMonth, toDateKey } from "@/shared/lib/date";
+import { isJoinable } from "@/shared/lib/meeting";
+import { titleOf } from "@/shared/lib/title";
+import { cx } from "@/ui/Button";
+import { Video } from "@/ui/icons";
+import g from "@/ui/WindowGlass.module.css";
+import { EVENT_COLORS } from "@/shared/lib/colors";
+import { $colors, $loadFailed, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "@/widget/model";
+import { $offlineText } from "@/model/connection";
+import { DueTasks, TaskError } from "@/widget/DueTasks";
+import { useSmallWindow } from "@/widget/useSmallWindow";
 import { agendaDays, isNow, isPast } from "./agenda";
 import s from "./Agenda.module.css";
 
@@ -31,21 +31,21 @@ const open = (date?: string) => {
   hide();
 };
 
-const when = (e: CalendarEvent, day: Date): string => {
+const when = (e: ShownEvent, day: Date): string => {
   if (e.allDay || (e.start <= day && e.end.getTime() - day.getTime() >= 86_400_000)) return t.common.allDay;
   return `${formatTime(e.start)}–${formatTime(e.end)}`;
 };
 
 export const AgendaWindow = () => {
   const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
-  const [status, unread, signedIn, now, events, colors, error, loading, tasks, tasksWaiting] = useUnit([
+  const [status, unread, signedIn, now, events, colors, failed, loading, tasks, tasksWaiting] = useUnit([
     $status,
     $statusUnread,
     $signedIn,
     $now,
     $upcoming,
     $colors,
-    $error,
+    $loadFailed,
     $loading,
     $tasks,
     $tasksWaiting,
@@ -55,11 +55,8 @@ export const AgendaWindow = () => {
   useSmallWindow({ schedule: true });
 
   useEffect(() => {
-    // fresh data and current time on every show
-    const offShown = subscribe("agenda-shown", () => {
-      tick(new Date());
-      refresh();
-    });
+    // current time on every show; the main window sends fresh events by itself
+    const offShown = subscribe("agenda-shown", () => tick(new Date()));
     const timer = window.setInterval(() => tick(new Date()), 30_000);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     window.addEventListener("keydown", onKey);
@@ -68,17 +65,19 @@ export const AgendaWindow = () => {
       window.clearInterval(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [tick, refresh]);
+  },
+  // Stryker disable next-line ArrayDeclaration: the unit never changes, so any list runs the effect once
+  [tick]);
 
-  const color = (e: CalendarEvent) =>
+  const color = (e: ShownEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
   const days = agendaDays(events, now, tasks);
 
   return (
     <div className={cx(g.glass, s.panel)}>
       {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
-      {(status ? signedIn && error : unread) && (
-        <button className={cx(s.note, s.failed)} onClick={() => refresh()}>
+      {(status ? signedIn && failed : unread) && (
+        <button type="button" className={cx(s.note, s.failed)} onClick={() => refresh()}>
           {t.widget.loadFailed}
         </button>
       )}
@@ -93,7 +92,7 @@ export const AgendaWindow = () => {
                 {i === 0 ? t.common.today : t.common.tomorrow}
                 <span className={s.date}>{formatWeekdayDayMonth(day)}</span>
               </h2>
-              {!list.length && !dayTasks.length ? !error && (
+              {!list.length && !dayTasks.length ? !failed && (
                 <p className={s.note}>{loading || tasksWaiting ? t.common.loading : t.agenda.empty}</p>
               ) : !list.length ? null : (
                 <ul className={s.events}>
@@ -101,12 +100,12 @@ export const AgendaWindow = () => {
                     const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
                     return (
                       <li key={e.key} className={cx(s.row, isPast(e, now) && s.past, isNow(e, now) && s.now)} style={color(e)}>
-                        <button className={s.event} onClick={() => open(toDateKey(day))}>
+                        <button type="button" className={s.event} onClick={() => open(toDateKey(day))}>
                           <span className={s.when}>{when(e, day)}</span>
                           <span className={s.title}>{titleOf(e)}</span>
                         </button>
                         {join && (
-                          <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
+                          <button type="button" className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
                             <Video size={13} /> {t.meeting.join}
                           </button>
                         )}
@@ -121,7 +120,7 @@ export const AgendaWindow = () => {
         )}
         <TaskError />
       </div>
-      <button className={s.footer} onClick={() => open()}>
+      <button type="button" className={s.footer} onClick={() => open()}>
         {t.common.openCalendar}
       </button>
     </div>

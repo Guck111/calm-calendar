@@ -1,9 +1,9 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
-import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, withoutAccount } from "../shared/api/load";
-import type { AppError } from "../shared/api/types";
-import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "@/shared/api/calendar";
+import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, withoutAccount } from "@/shared/api/load";
+import type { AppError } from "@/shared/api/types";
+import { holidayCalendar, withHolidayChoice } from "@/shared/lib/holidays";
+import { readJson, writeJson } from "@/shared/lib/storage";
 import { $demo, $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { $cachedCalendarsAt, oldest } from "./connection";
 import { $feeds, $holidayRegion } from "./display";
@@ -52,6 +52,9 @@ export const accountsAnswered = calendarsLoaded.map(({ accounts, failed, cachedA
 const $listed = createStore(NOTHING_LISTED)
   .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
   .on(signOutFx.done, (listed, { params: account }) => (account ? withoutAccount(listed, account) : NOTHING_LISTED));
+
+/** accounts that did not answer for a while and have no earlier calendars to show */
+export const $missingAccounts = $listed.map(({ missing = [] }) => missing);
 
 const $googleCalendars = $listed.map((listed) => listed.calendars);
 

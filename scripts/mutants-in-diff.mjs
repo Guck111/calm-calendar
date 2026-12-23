@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { allowance, readAllowed } from "./allowed-mutants.mjs";
 import { readReports, UNDETECTED } from "./mutation-score.mjs";
 
 export function changedLines(diff) {
@@ -21,26 +22,35 @@ export function changedLines(diff) {
   return changed;
 }
 
-export function mutantsInDiff(reports, changed) {
-  return reports.flatMap((report) =>
-    Object.entries(report.files).flatMap(([file, { mutants }]) => {
-      const lines = changed.get(file);
-      if (!lines) return [];
-      return mutants
-        .filter(({ status, location: { start, end } }) => {
-          if (!UNDETECTED.includes(status)) return false;
-          for (let line = start.line; line <= end.line; line++) if (lines.has(line)) return true;
-          return false;
-        })
-        .map(({ mutatorName, replacement, location }) => ({ file, line: location.start.line, mutatorName, replacement }));
-    }),
-  );
+export function touches({ start, end }, lines) {
+  for (let line = start.line; line <= end.line; line++) if (lines.has(line)) return true;
+  return false;
 }
+
+/** The mutants of the changed lines no test caught, without the allowed ones. The survivors outside of the changed lines
+ *  use the list up first: a second copy of an allowed line is one too many */
+export function mutantsInDiff(reports, changed, allowed = []) {
+  const undetected = reports.flatMap((report) =>
+    Object.entries(report.files).flatMap(([file, { mutants, source }]) =>
+      mutants
+        .filter(({ status }) => UNDETECTED.includes(status))
+        .map((mutant) => ({ file, mutant, source, isChanged: touches(mutant.location, changed.get(file) ?? new Set()) })),
+    ),
+  );
+  const isAllowed = allowance(allowed);
+  const inOrder = [...undetected.filter(({ isChanged }) => !isChanged), ...undetected.filter(({ isChanged }) => isChanged)];
+  return inOrder
+    .filter(({ mutant, source }) => !isAllowed(mutant, source))
+    .filter(({ isChanged }) => isChanged)
+    .map(({ file, mutant: { mutatorName, replacement, location } }) => ({ file, line: location.start.line, mutatorName, replacement }));
+}
+
+export const describeMutant = ({ file, line, mutatorName, replacement }) => `${file}:${line} ${mutatorName}: ${replacement}`;
 
 if (process.argv[1]?.endsWith("mutants-in-diff.mjs")) {
   const [folder, diffFile] = process.argv.slice(2);
-  const survivors = mutantsInDiff(readReports(folder), changedLines(readFileSync(diffFile, "utf8")));
-  for (const { file, line, mutatorName, replacement } of survivors) console.log(`${file}:${line} ${mutatorName}: ${replacement}`);
+  const survivors = mutantsInDiff(readReports(folder), changedLines(readFileSync(diffFile, "utf8")), readAllowed("."));
+  for (const survivor of survivors) console.log(describeMutant(survivor));
   console.log(`${survivors.length} mutant(s) in the changed lines survived or have no test`);
   if (survivors.length > 0) process.exit(1);
 }

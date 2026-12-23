@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setLang } from "../i18n";
+import { setLang } from "@/shared/i18n";
 import { HOLIDAYS_KEY, HOLIDAY_REGIONS, holidayCalendar, isHolidayRegion, regionName } from "./holidays";
-import type { Calendar } from "../api/types";
+import type { Calendar } from "@/shared/api/types";
 
 afterEach(() => setLang("ru"));
 

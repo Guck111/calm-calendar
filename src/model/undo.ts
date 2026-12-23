@@ -2,19 +2,22 @@
 // A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
 // the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import { DEMO } from "../shared/api/demo";
-import { t } from "../shared/i18n";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
+import { DEMO } from "@/shared/api/demo";
+import { t } from "@/shared/i18n";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { broadcast } from "../shared/api/bus";
-import { readJson, removeJson, saveJson } from "../shared/lib/storage";
-import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, fromEvent, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterOccurrence, moveEvent, sendsNothing, splitRef } from "../shared/api/calendar";
-import { isTransient, overLimit, triedAgainLater } from "../shared/api/bridge";
+import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
+import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
+import { fromEvent } from "./event-draft";
+import { deletedCopies } from "@/shared/api/meeting-copies";
+import { laterOccurrence } from "@/shared/api/series/plan";
+import { moveEvent, sendsNothing } from "@/shared/api/event-save";
+import { splitRef } from "@/shared/api/ref";
+import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
-import { logError } from "../shared/lib/log";
-import { track } from "../shared/telemetry";
-import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { logError } from "@/shared/lib/log";
+import { track } from "@/shared/telemetry";
+import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -138,7 +141,7 @@ sample({
   }),
   target: eventsRestored,
 });
-sample({ clock: undone, filter: (p) => p.kind === "deleted", target: reloadRequested });
+sample({ clock: undone, filter: (p) => p.kind === "deleted", target: rereadRequested });
 // undo move: of the current event only the time (and its time zone) changes — edits made
 // after the move (color, place) stay
 const restoredMove = sample({
@@ -174,10 +177,8 @@ sample({
   target: undoTimerFx,
 });
 
-// after undoing a move the list is reloaded: the screen shows what is in Google; the widget and tray agenda too
-// before the reload: it takes the events as they are now
-sample({ clock: restoreMoveFx.finally, target: reloadRequested });
-restoreMoveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+// after undoing a move the list is reloaded: the screen shows what is in Google
+sample({ clock: restoreMoveFx.finally, target: rereadRequested });
 restoreMoveFx.failData.watch((e) => e.kind === "other" && logError("undo move failed", e));
 sample({ clock: restoreMoveFx, fn: () => undefined, target: actionStarted });
 sample({ clock: restoreMoveFx.failData, fn: (e) => t.errors.moveFailed(e.message), target: actionFailed });
@@ -398,8 +399,7 @@ const allResent = sample({
   filter: (list, { params }) => Boolean(params.resent) && !list.length,
   fn: () => undefined,
 });
-sample({ clock: allResent, target: reloadRequested });
-allResent.watch(() => broadcast("events-changed", { from: "main" }));
+sample({ clock: allResent, target: rereadRequested });
 
 // didn't go through (offline, sign-in expired, too many requests): waits as above. A final answer has already taken the
 // deletion out of the log
@@ -466,3 +466,10 @@ const barSignedOut = sample({
 }).filterMap((p) => p);
 $pending.reset(barSignedOut);
 $leftoverDeletes.on(barSignedOut.filterMap((p) => (p as Partial<Deleted>).change), (left, change) => [...left, change]);
+// Until then the event is still in Google: another account that has its calendar shows it
+sample({
+  clock: signOutFx.done,
+  source: $deleteJournal,
+  fn: (journal, { params: account }) => journal.filter((c) => !account || splitRef(calendarOf(c.draft)).account === account).map(keyOf),
+  target: hidingEnded,
+});

@@ -1,26 +1,33 @@
+import { combine } from "effector";
 import { useUnit } from "effector-react";
 import { useEffect, useRef, useState } from "react";
-import { subscribe } from "../shared/api/bus";
-import { isRtl, t } from "../shared/i18n";
-import { fromDateKey } from "../shared/lib/date";
-import { DEMO, INTRO_KEY } from "../shared/api/demo";
-import { splitRef, type WrittenEvent } from "../shared/api/calendar";
-import { readJson, writeJson } from "../shared/lib/storage";
-import { track } from "../shared/telemetry";
-import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
-import { $editorOpen, draftOpened } from "../model/editor";
-import { quickFocusRequested } from "../model/quick";
-import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
-import { openTaskRequested, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
-import type { Task } from "../shared/api/tasks";
-import "../model/reminders";
-import "../model/look";
-import "../model/tasks-telemetry";
-import type { EventDraft } from "../shared/api/types";
-import { $actionError, $loadError, $loading, actionErrorClosed, eventWritten, refreshRequested, reloadRequested } from "../model/events";
-import { retryClicked } from "../model/sync";
-import { followDisplay } from "../model/display";
-import { $offlineText } from "../model/connection";
+import { inTauri, subscribe } from "@/shared/api/bus";
+import { isRtl, t } from "@/shared/i18n";
+import { fromDateKey } from "@/shared/lib/date";
+import { DEMO, INTRO_KEY } from "@/shared/api/demo";
+import { splitRef } from "@/shared/api/ref";
+import type { EventsChanged } from "@/shared/api/changes";
+import { readJson, writeJson } from "@/shared/lib/storage";
+import { track } from "@/shared/telemetry";
+import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "@/model/auth";
+import { $editorOpen, draftOpened } from "@/model/editor";
+import { quickFocusRequested } from "@/model/quick";
+import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
+import { openTaskRequested, taskOpened } from "@/model/tasks";
+import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
+import { tasksShareAsked } from "@/model/tasks-shared";
+import type { Task } from "@/shared/api/tasks";
+import "@/model/reminders";
+import { scheduleAsked, windowsShown, type WindowsShown } from "@/model/schedule";
+import type { ScheduleAsked } from "@/shared/api/schedule";
+import { invoke } from "@/shared/api/invoke";
+import "@/model/look";
+import "@/model/tasks-telemetry";
+import type { EventDraft } from "@/shared/api/types";
+import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
+import { retryClicked } from "@/model/sync";
+import { followDisplay } from "@/model/display";
+import { $offlineText } from "@/model/connection";
 import {
   $view,
   dayOpened,
@@ -29,43 +36,41 @@ import {
   prevClicked,
   todayClicked,
   viewChanged,
-} from "../model/view";
-import { AuthScreen } from "../ui/AuthScreen";
-import { eventElement, useEventKeys } from "./useEventKeys";
-import { EventEditor } from "../ui/EventEditor";
-import { CommandMenu } from "../ui/CommandMenu";
-import { UndoToast } from "../ui/UndoToast";
-import { TaskDragLayer } from "../ui/TaskDragLayer";
-import { Welcome } from "../ui/Welcome";
-import { RateCard } from "../ui/RateCard";
-import { CalmHint } from "../ui/CalmHint";
-import { UpdateCard } from "../ui/UpdateCard";
-import { StatsNotice } from "../ui/StatsNotice";
-import { Shortcuts } from "../ui/Shortcuts";
-import { MonthView } from "../ui/MonthView";
-import { ScheduleView } from "../ui/ScheduleView";
-import { Sidebar } from "../ui/Sidebar";
-import { TimeGrid } from "../ui/TimeGrid";
-import { Toolbar } from "../ui/Toolbar";
-import { isTyping } from "../ui/isTyping";
-import { openTaskIsValid } from "../ui/openTaskIsValid";
+} from "@/model/view";
+import { AuthScreen } from "@/ui/AuthScreen";
+import { eventElement } from "@/ui/eventElement";
+import { useEventKeys } from "./useEventKeys";
+import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { EventEditor } from "@/ui/EventEditor";
+import { CommandMenu } from "@/ui/CommandMenu";
+import { UndoToast } from "@/ui/UndoToast";
+import { TaskDragLayer } from "@/ui/TaskDragLayer";
+import { Welcome } from "@/ui/Welcome";
+import { RateCard } from "@/ui/RateCard";
+import { CalmHint } from "@/ui/CalmHint";
+import { UpdateCard } from "@/ui/UpdateCard";
+import { StatsNotice } from "@/ui/StatsNotice";
+import { Shortcuts } from "@/ui/Shortcuts";
+import { MonthView } from "@/ui/MonthView";
+import { ScheduleView } from "@/ui/ScheduleView";
+import { Sidebar } from "@/ui/Sidebar";
+import { TimeGrid } from "@/ui/TimeGrid";
+import { Toolbar } from "@/ui/Toolbar";
+import { isTyping } from "@/ui/isTyping";
+import { openTaskIsValid } from "@/ui/openTaskIsValid";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
 
+/** signed in, or looking at the examples */
+const $ready = combine($signedIn, $demo, (signedIn, demo) => signedIn || demo);
 
-/** Timers, refresh on returning to the window, and hotkeys */
-const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) => {
+/** Timers, messages of the other windows and refresh on returning to the window. The widget, the tray agenda and the
+ *  reminders live on them, so they go on when the calendar itself fails to draw */
+const Background = () => {
+  const [signedIn, demo] = useUnit([$ready, $demo]);
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
-  const [prev, next, today, setView, create] = useUnit([
-    prevClicked,
-    nextClicked,
-    todayClicked,
-    viewChanged,
-    quickFocusRequested,
-  ]);
-
-  const [openDay, openDraft, reload, written] = useUnit([dayOpened, draftOpened, reloadRequested, eventWritten]);
+  const [openDay, openDraft, reload, reread, touched, written] = useUnit([dayOpened, draftOpened, reloadRequested, rereadRequested, calendarsTouched, eventsChanged]);
   const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
     taskSavedElsewhere,
     tasksShareAsked,
@@ -73,6 +78,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
     tasksPanelRequested,
     openTaskRequested,
   ]);
+  const [showWindows, shareSchedule] = useUnit([windowsShown, scheduleAsked]);
   const recheck = useUnit(sessionLost);
   const revealSignIn = useUnit(signInPanelRequested);
   const [syncTasks, windowShown] = useUnit([tasksSyncDue, tasksWindowShown]);
@@ -92,9 +98,19 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       openDay(fromDateKey(draft.startDate));
       openDraft(draft);
     });
-    // event was created from the widget
-    const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
-    const offWritten = subscribe<WrittenEvent>("event-written", written);
+    // an event was created from the widget or quick add, or the settings that change what is loaded
+    const offChanged = subscribe<{ calendarId?: string }>("events-changed", (p) => {
+      if (!p?.calendarId) return reload();
+      touched({ calendarIds: [p.calendarId] });
+      reread();
+    });
+    const offWritten = subscribe<EventsChanged>("events-written", written);
+    // the events for the widget and the tray agenda are read here, while one of them is on screen
+    const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => {
+      if (inTauri) void invoke("ask_shown_windows");
+    });
+    const offAsked = subscribe<ScheduleAsked>("events-asked", shareSchedule);
+    const offRefresh = subscribe("refresh-asked", () => refresh());
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
     const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && (p.task.account === DEMO) === demo && savedElsewhere(p.task));
     const offShare = subscribe("tasks-asked", () => shareTasks());
@@ -109,11 +125,14 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       offDraft();
       offChanged();
       offWritten();
+      offShown();
+      offAsked();
+      offRefresh();
       offTasks();
       offShare();
       offOpenTasks();
     };
-  }, [openDay, openDraft, reload, written, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
+  }, [openDay, openDraft, reload, refresh, reread, touched, written, showWindows, shareSchedule, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag
@@ -155,6 +174,18 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [signedIn, refresh, syncTasks, windowShown]);
+
+  return null;
+};
+
+const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
+  const [prev, next, today, setView, create] = useUnit([
+    prevClicked,
+    nextClicked,
+    todayClicked,
+    viewChanged,
+    quickFocusRequested,
+  ]);
 
   useEffect(() => {
     if (!signedIn || editorOpen) return;
@@ -254,11 +285,11 @@ const SignInCard = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export const App = () => {
-  const [status, statusError, signedIn, view, editorOpen, actionError, loadError, offline] = useUnit([
+const Screen = () => {
+  const [status, statusError, ready, view, editorOpen, actionError, loadError, offline] = useUnit([
     $status,
     $statusError,
-    $signedIn,
+    $ready,
     $view,
     $editorOpen,
     $actionError,
@@ -280,8 +311,7 @@ export const App = () => {
     dismiss(true);
     writeJson(INTRO_KEY, true);
   };
-  const ready = signedIn || demo;
-  useAppEffects(ready, editorOpen || intro, demo);
+  useHotkeys(ready, editorOpen || intro);
   useEventKeys(ready);
 
   if (statusError && !ready) return <StatusFailed message={statusError} />;
@@ -320,3 +350,12 @@ export const App = () => {
     </>
   );
 };
+
+export const App = () => (
+  <>
+    <Background />
+    <ErrorBoundary>
+      <Screen />
+    </ErrorBoundary>
+  </>
+);

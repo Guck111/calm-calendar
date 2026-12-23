@@ -1,10 +1,11 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
-import { LANGS, setLang } from "../i18n";
+import type { CalendarEvent } from "@/shared/api/types";
+import { LANGS, setLang } from "@/shared/i18n";
 import { addDays, addMinutes, daysBetween, fromDateKey, isoWeek, startOfWeek, toDateKey, weekdayIndex } from "./date";
 import { DRAG_STEP, shiftEvent, snap } from "./drag";
-import { parseIcs, unescapeText } from "./ics";
+import { parseIcs } from "./ics/parse";
+import { unescapeText } from "./ics/lines";
 import { isAllDayLike, layoutDay, overlapsDay } from "./layout";
 import { parseQuick } from "./quick";
 import { formatRule, monthlyNth, parseRecurrence, WEEKDAYS, type Rule } from "./rrule";
@@ -36,8 +37,8 @@ describe("day layout for any set of events", () => {
     { maxLength: 30 },
   );
 
-  it("places every timed event of the day once, inside the day, and never on top of another", () => {
-    fc.assert(
+  it("places every timed event of the day once, inside the day, and never on top of another", async () => {
+    await fc.assert(
       fc.property(events, (specs) => {
         const list = specs.map((s, i) => ev(String(i), addMinutes(day, s.start), addMinutes(day, s.start + s.length)));
         const placed = layoutDay(list, day);
@@ -61,16 +62,16 @@ describe("day layout for any set of events", () => {
 });
 
 describe("dates", () => {
-  it("a date key reads back as the same day", () => {
-    fc.assert(
+  it("a date key reads back as the same day", async () => {
+    await fc.assert(
       fc.property(noonDate, (d) => {
         expect(toDateKey(fromDateKey(toDateKey(d)))).toBe(toDateKey(d));
       }),
     );
   });
 
-  it("moving by days and back returns the same wall clock time", () => {
-    fc.assert(
+  it("moving by days and back returns the same wall clock time", async () => {
+    await fc.assert(
       fc.property(noonDate, fc.integer({ min: -800, max: 800 }), (d, n) => {
         const moved = addDays(d, n);
         expect(daysBetween(d, moved)).toBe(n);
@@ -80,8 +81,8 @@ describe("dates", () => {
     );
   });
 
-  it("a week starts on its first day, at most six days back", () => {
-    fc.assert(
+  it("a week starts on its first day, at most six days back", async () => {
+    await fc.assert(
       fc.property(noonDate, (d) => {
         const start = startOfWeek(d);
         expect(weekdayIndex(start)).toBe(0);
@@ -90,8 +91,8 @@ describe("dates", () => {
     );
   });
 
-  it("an ISO week number is between 1 and 53", () => {
-    fc.assert(
+  it("an ISO week number is between 1 and 53", async () => {
+    await fc.assert(
       fc.property(noonDate, (d) => {
         expect(isoWeek(d)).toBeGreaterThanOrEqual(1);
         expect(isoWeek(d)).toBeLessThanOrEqual(53);
@@ -101,8 +102,8 @@ describe("dates", () => {
 });
 
 describe("dragging", () => {
-  it("snaps to the nearest step", () => {
-    fc.assert(
+  it("snaps to the nearest step", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -10_000, max: 10_000 }), (m) => {
         const s = snap(m);
         expect(s % DRAG_STEP === 0).toBe(true);
@@ -111,9 +112,9 @@ describe("dragging", () => {
     );
   });
 
-  it("moving keeps the length, resizing keeps at least one step", () => {
+  it("moving keeps the length, resizing keeps at least one step", async () => {
     const span = fc.record({ start: fc.integer({ min: 0, max: 1439 }), length: fc.integer({ min: 15, max: 600 }) });
-    fc.assert(
+    await fc.assert(
       fc.property(span, fc.integer({ min: -2000, max: 2000 }), fc.integer({ min: -30, max: 30 }), (s, delta, days) => {
         const e = { start: addMinutes(day, s.start), end: addMinutes(day, s.start + s.length) };
         const moved = shiftEvent(e, "move", delta, days);
@@ -152,8 +153,8 @@ describe("recurrence rules", () => {
         }),
       );
 
-  it("a rule written for Google reads back as the same rule", () => {
-    fc.assert(
+  it("a rule written for Google reads back as the same rule", async () => {
+    await fc.assert(
       fc.property(
         noonDate.chain((start) => fc.tuple(fc.constant(start), ruleFor(start), fc.boolean())),
         ([start, rule, allDay]) => {
@@ -168,9 +169,9 @@ describe("recurrence rules", () => {
 });
 
 describe("quick add with any text", () => {
-  it("never throws and never ends before it starts, in every language", () => {
+  it("never throws and never ends before it starts, in every language", async () => {
     const now = new Date(2026, 10, 4, 18, 0);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), fc.string({ unit: "grapheme" })), fc.constantFrom(...LANGS), (text, lang) => {
         const r = parseQuick(text, now, [], lang);
         expect(r.title).toBe(r.title.trim());
@@ -179,9 +180,9 @@ describe("quick add with any text", () => {
     );
   });
 
-  it("any clock time written with a colon is the event start", () => {
+  it("any clock time written with a colon is the event start", async () => {
     const now = new Date(2026, 10, 4, 6, 0);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 23 }), fc.integer({ min: 0, max: 59 }), (h, m) => {
         const time = `${h}:${String(m).padStart(2, "0")}`;
         for (const [text, lang] of [
@@ -199,21 +200,21 @@ describe("quick add with any text", () => {
 describe(".ics files", () => {
   const escape = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 
-  it("escaped text reads back unchanged", () => {
-    fc.assert(
+  it("escaped text reads back unchanged", async () => {
+    await fc.assert(
       fc.property(fc.string(), (s) => {
         expect(unescapeText(escape(s))).toBe(s);
       }),
     );
   });
 
-  it("any file content is read without throwing", () => {
+  it("any file content is read without throwing", async () => {
     const line = fc.oneof(
       fc.string(),
       fc.constantFrom("BEGIN:VCALENDAR", "END:VCALENDAR", "BEGIN:VEVENT", "END:VEVENT", "BEGIN:VTIMEZONE", "END:VTIMEZONE"),
       fc.tuple(fc.constantFrom("DTSTART", "DTEND", "RRULE", "SUMMARY", "DURATION", "EXDATE", "TZID"), fc.string()).map(([k, v]) => `${k}:${v}`),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(line, { maxLength: 40 }), (lines) => {
         const calendar = parseIcs(lines.join("\r\n"));
         expect(Array.isArray(calendar.events)).toBe(true);
@@ -221,8 +222,8 @@ describe(".ics files", () => {
     );
   });
 
-  it("an event summary survives the file format", () => {
-    fc.assert(
+  it("an event summary survives the file format", async () => {
+    await fc.assert(
       fc.property(fc.string().filter((s) => s.trim() === s && !/[\r\n]/.test(s)), (summary) => {
         const text = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:1", "DTSTART:20261104T090000Z", `SUMMARY:${escape(summary)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
         expect(parseIcs(text).events[0].summary).toBe(summary);

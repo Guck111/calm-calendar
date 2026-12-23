@@ -1,11 +1,11 @@
 // Anonymous usage statistics. The window only names what happened; Rust checks the name against its list,
 // adds the app version and language, queues and sends it (src-tauri/src/telemetry/).
 // Nothing from an event or an account goes here: only the names and values below.
-import { inDemo } from "../api/active-account";
-import { inTauri, invoke } from "../api/invoke";
-import type { AccentId, StyleId } from "../lib/appearance";
-import { readJson, removeJson } from "../lib/storage";
-import type { Theme } from "../lib/theme";
+import { inDemo } from "@/shared/api/active-account";
+import { inTauri, invoke } from "@/shared/api/invoke";
+import type { AccentId, StyleId } from "@/shared/lib/appearance";
+import { readJson, removeJson } from "@/shared/lib/storage";
+import type { Theme } from "@/shared/lib/theme";
 
 /** in the browser (npm run dev, interface tests) the notice after an update is played by this localStorage switch */
 const MOCK_NOTICE_KEY = "calm.mockStatsNotice";

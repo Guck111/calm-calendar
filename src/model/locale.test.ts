@@ -1,10 +1,10 @@
 // The language, the first day of the week and the time format change while the window stays: no store keeps the old ones
 import { allSettled, createWatch, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "../shared/i18n";
-import { toDateKey } from "../shared/lib/date";
-import { $taskError } from "../widget/model";
+import type { AppError, AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "@/shared/i18n";
+import { toDateKey } from "@/shared/lib/date";
+import { $taskError } from "@/widget/model";
 import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
 import { $calendars, $visibility, $visibleCalendars, calendarToggled, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
@@ -13,14 +13,18 @@ import { $draft, $editorError, $mode, $opened, draftChanged, draftOpened, editCl
 import { $actionError, $events, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
 import { $findTimeError, fetchBusyFx, waitFx } from "./find-time";
 import { $lang, $weekStart, localeChanged } from "./locale";
-import { $reminderEvents, loadReminderEventsFx, sendRemindersFx } from "./reminders";
+import { $reminderEvents } from "./events";
+import { loadReminderEventsFx, sendRemindersFx } from "./reminders";
 import { $query, $results, $searchProblem, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
-import { googleRequest } from "../shared/api/bridge";
-import { clearDemo } from "../shared/api/demo";
-import { $tasks, $tasksError, fetchTasksFx, tasksRequested } from "./tasks";
+import { googleRequest } from "@/shared/api/bridge";
+import { clearDemo } from "@/shared/api/demo";
+import { $tasks, $tasksError } from "./tasks";
+import { fetchTasksFx } from "./tasks-requests";
+import { tasksRequested } from "./tasks-reading";
 import { $uploadError } from "./upload";
 import { $range, dateSelected, viewChanged } from "./view";
+import "./tasks-shared";
 
 const ME = "me@example.com";
 const CAL = `${ME}\u0000primary`;
@@ -77,10 +81,11 @@ afterEach(() => {
 
 it("excludes saved subscriptions from preview loads and restores them with the account", async () => {
   const values: [unknown, unknown][] = [[$feeds, [{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]], [$holidayRegion, "PL"]];
-  const demo = scopeWith([...values, [$status, { clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: [] }] }]],
-    [[fetchCalendarsFx, () => ({ calendars: [{ ...calendar, id: "demo\u0000sample", account: "demo" }], failed: [], lost: [] })]]);
+  const demo = scopeWith(values,
+    [[fetchStatusFx, () => ({ clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
+    [fetchCalendarsFx, () => ({ calendars: [{ ...calendar, id: "demo\u0000sample", account: "demo" }], failed: [], lost: [] })]]);
   const loads = calls(demo, fetchEventsFx);
-  await allSettled(fetchCalendarsFx, { scope: demo, params: { accounts: ["demo"], id: 1 } });
+  await allSettled(fetchStatusFx, { scope: demo });
   expect(demo.getState($calendars).map((c) => c.account)).toEqual(["demo"]);
   expect(loads).toHaveBeenCalled();
   for (const [{ calendars }] of loads.mock.calls) expect(calendars.map((c: Calendar) => c.account)).toEqual(["demo"]);

@@ -26,7 +26,7 @@ jobs:
     outputs:
       app: ${{ steps.diff.outputs.app }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: diff
@@ -50,9 +50,12 @@ jobs:
       CALM_GOOGLE_CLIENT_ID: ci.apps.googleusercontent.com
       CALM_GOOGLE_CLIENT_SECRET: ci-secret
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # with the commit before: for a pull request, the one of main it is merged into
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -76,10 +79,20 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npx tsc -p e2e
+      - run: npx tsc -p promo
 
       - run: npm ci --prefix analytics
       - name: Unused files, exports and dependencies
         run: npx knip
+
+      # after the packages of analytics/, whose types the rules read; the tests in e2e/ and scripts/ are checked too
+      - name: Code rules
+        run: npm run lint
+
+      # an entry added by hand to the list of old violations or of allowed mutants; the label is how a maintainer allows it, see README, "Checks"
+      - name: The lists of what is allowed did not grow
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'more old violations')
+        run: npm run lint -- --base HEAD~1
 
       # pages.yml puts site/ online as committed: a text or a document changed without `node scripts/build-site.mjs`
       # would go out stale. The built pages are removed first, so a page the sources no longer make shows as deleted
@@ -100,7 +113,7 @@ jobs:
         run: npx playwright test e2e/ui/site.e2e.ts
 
       - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-checks
           path: |
@@ -144,9 +157,9 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -155,7 +168,7 @@ jobs:
       - run: npx playwright test --shard=${{ matrix.shard }}/4
 
       - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
           path: |
@@ -189,9 +202,9 @@ jobs:
     env:
       TZ: ${{ matrix.tz }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -206,9 +219,9 @@ jobs:
       run:
         working-directory: analytics
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

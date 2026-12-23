@@ -1,9 +1,9 @@
 // Quiet UI sounds: off by default, stored in this app and followed by every window. Picking up, moving and
 // dropping an event, ticking a task and switching the side panel ask for a sound; it plays only while they are on.
 import { createEffect, createEvent, sample } from "effector";
-import { broadcast } from "../shared/api/bus";
-import { followStored } from "../shared/lib/follow-stored";
-import { createSfx, type Sound } from "../shared/lib/sfx";
+import { broadcast } from "@/shared/api/bus";
+import { followStored } from "@/shared/lib/follow-stored";
+import { createSfx, type Sound } from "@/shared/lib/sfx";
 import { createStoredSetting } from "./stored-setting";
 
 /** turned on or off in this window */

@@ -1,6 +1,6 @@
 // Dates typed by hand into the date fields
 import { afterEach, describe, expect, it } from "vitest";
-import { setLang } from "../i18n";
+import { setLang } from "@/shared/i18n";
 import { displayDate, parseDate } from "./date-input";
 
 const plain = (s: string) => s.replace(/[‎‏؜]/g, "");

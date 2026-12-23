@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveFormatSetting, saveLangSetting, setFormat, setLang } from "../shared/i18n";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang } from "@/shared/i18n";
 import { DateField } from "./DateField";
 import s from "./DateField.module.css";
 import { renderRedrawn } from "./redraw.test-utils";

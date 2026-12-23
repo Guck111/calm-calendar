@@ -1,10 +1,9 @@
 // Last Google responses to read requests. Without network the calendar and widget show them,
 // and the UI says how old this data is.
-// Stored in localStorage (shared by the main window and widget); a sign-out erases those of its account.
+// Stored in localStorage by the main window, which reads for all of them; a sign-out in any window erases those of its account.
 
 const KEY = "calm.cache.v1";
 const CLEARED_KEY = "calm.cache.cleared";
-const CHANGES_KEY = "calm.cache.changes";
 /** how many recent requests we remember: views over several weeks and months for all calendars */
 const MAX_ENTRIES = 80;
 
@@ -21,11 +20,15 @@ const storage = (): Storage | null => {
 
 // in-memory copy: storage may be unavailable, and parsing JSON every time is expensive
 let memory: Stored | null = null;
+/** what the storage held when it was parsed or written last */
+let text: string | null = null;
 
 const load = (): Stored => {
   if (memory) return memory;
   try {
-    memory = JSON.parse(storage()?.getItem(KEY) ?? "{}") as Stored;
+    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
+    text = storage()?.getItem(KEY) ?? null;
+    memory = JSON.parse(text ?? "{}") as Stored;
   } catch {
     memory = {};
   }
@@ -36,14 +39,18 @@ const save = (data: Stored): void => {
   memory = data;
   const store = storage();
   if (!store) return;
+  // until it is written, the storage has something else
+  text = null;
   let entries = Object.entries(data);
   // didn't fit — drop the older half and try again
   while (entries.length) {
     try {
-      store.setItem(KEY, JSON.stringify(Object.fromEntries(entries)));
+      const written = JSON.stringify(Object.fromEntries(entries));
+      store.setItem(KEY, written);
+      text = written;
       return;
     } catch {
-      entries = entries.sort(([, a], [, b]) => b.at - a.at).slice(0, Math.floor(entries.length / 2));
+      entries = entries.sort(([, a], [, b]) => ageOrder(b.at) - ageOrder(a.at)).slice(0, Math.floor(entries.length / 2));
       memory = Object.fromEntries(entries);
     }
   }
@@ -55,9 +62,14 @@ export const cacheKey = (path: string, query?: Record<string, string>): string =
 /** Storage as it is now. Every window keeps its own copy in memory, and another window may have written fresh
  *  responses or cleared the cache since: a write on top of an old copy would erase them or bring data back */
 const current = (): Stored => {
-  if (storage()) memory = null;
+  const store = storage();
+  if (store && store.getItem(KEY) !== text) memory = null;
   return load();
 };
+
+/** The age of a saved answer to compare it by. One from the future was saved before the computer's clock was set back: how
+ *  old it is nobody knows, so every other one counts as newer */
+export const ageOrder = (at: number): number => (at <= Date.now() ? at : 0);
 
 const isLater = (at: number, requestedAt: number): boolean => at > requestedAt && at <= Date.now();
 
@@ -84,7 +96,7 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
     keys
-      .sort((a, b) => data[a].at - data[b].at)
+      .sort((a, b) => ageOrder(data[a].at) - ageOrder(data[b].at))
       .slice(0, keys.length - MAX_ENTRIES)
       .forEach((k) => delete data[k]);
   }
@@ -93,28 +105,22 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
-export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current());
+/** but for the empty ones, which have nothing to show */
+export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current()).filter(([, { body }]) => body);
 
 /** the answers saved for one path of an account, with what was asked, newest first */
 export const recallAll = (pathKey: string): { asked: URLSearchParams; saved: CacheEntry }[] =>
   savedAnswers()
     .filter(([key]) => key.startsWith(`${pathKey}?`))
-    .map(([key, saved]) => ({ asked: new URLSearchParams(key.split("?")[1]), saved }))
-    .sort((a, b) => b.saved.at - a.saved.at);
+    .map(([key, saved]) => ({ asked: new URLSearchParams(key.split("?")[1]), saved }));
 
 type Amend = (key: string, body: unknown) => unknown;
-/** the changes this window made while each read is on its way: its answer may be from before them */
+/** the changes made while each read is on its way: its answer may be from before them */
 const amendedMeanwhile = new Set<Amend[]>();
-/** how many changes all windows have made */
-const changesMade = (): number => Number(storage()?.getItem(CHANGES_KEY));
 
 /** Changes the saved answers, and those on their way to be saved. They keep their age */
 export const amendSaved = (amend: Amend): void => {
   amendedMeanwhile.forEach((changes) => changes.push(amend));
-  try {
-    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
-    storage()?.setItem(CHANGES_KEY, String(changesMade() + 1));
-  } catch {}
   save(Object.fromEntries(savedAnswers().map(([key, saved]) => [key, { ...saved, body: amend(key, saved.body) }])));
 };
 
@@ -127,13 +133,10 @@ export const rememberResponse = async <T>(key: string, read: () => Promise<T>): 
   page.inFlight++;
   const at = Date.now();
   const changes: Amend[] = [];
-  const madeBefore = changesMade();
-  // what another window changed is not known here, so an answer from before it is not saved
-  const changedElsewhere = () => storage() !== null && changesMade() - madeBefore !== changes.length;
   amendedMeanwhile.add(changes);
   try {
     const body = await read();
-    if (overlappingReads.get(key) === page && version >= page.oldestWritable && !changedElsewhere()) {
+    if (overlappingReads.get(key) === page && version >= page.oldestWritable) {
       remember(key, changes.reduce((changed, amend) => amend(key, changed), body as unknown), at);
       page.oldestWritable = version + 1;
     }

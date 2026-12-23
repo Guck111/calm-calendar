@@ -3,16 +3,18 @@
 import { cleanup, screen } from "@testing-library/react";
 import { allSettled } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { eventOpened } from "../model/editor";
-import { queryChanged, searchFx, searchRequested } from "../model/search";
-import { $now, $today, dateSelected, viewChanged } from "../model/view";
-import { setLang } from "../shared/i18n";
+import { eventOpened } from "@/model/editor";
+import { queryChanged, searchFx, searchRequested } from "@/model/search";
+import { $now, $today, dateSelected, viewChanged } from "@/model/view";
+import { setLang } from "@/shared/i18n";
 import { CALENDARS, WORK, WORK_CAL, appScope, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 import { MonthView } from "./MonthView";
 import { ScheduleView } from "./ScheduleView";
 import { Search } from "./Search";
 import { TimeGrid } from "./TimeGrid";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;

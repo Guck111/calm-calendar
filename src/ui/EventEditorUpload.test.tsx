@@ -3,12 +3,12 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { allSettled } from "effector";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { signInFx } from "../model/auth";
-import { $draft, draftOpened, saveFx } from "../model/editor";
-import { shareFx, trashFx, uploadFx } from "../model/upload";
-import type { Attachment, EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { MAX_ATTACHMENTS } from "../shared/lib/attachments";
+import { signInFx } from "@/model/auth";
+import { $draft, draftOpened, saveFx } from "@/model/editor";
+import { shareFx, trashFx, uploadFx } from "@/model/upload";
+import type { Attachment, EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { MAX_ATTACHMENTS } from "@/shared/lib/attachments";
 import { ME, MINE, appScope, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 
@@ -90,6 +90,8 @@ describe("upload from the computer", () => {
 
   it("says why the upload failed", async () => {
     await show({ upload: () => Promise.reject({ kind: "file_too_large", message: "The file is larger than 100 MB" }) });
+    // nothing is said next to the button until an upload fails
+    expect(button("Upload from computer").nextElementSibling).toBeNull();
     await click(button("Upload from computer"));
     expect(screen.getByText("The file is larger than 100 MB")).toBeTruthy();
     expect(button("Upload from computer").disabled).toBe(false);

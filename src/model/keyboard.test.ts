@@ -1,9 +1,9 @@
 // Keys on a chosen event block: Enter opens, E edits, Ctrl+D duplicates, Delete asks to delete
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { toCalendarEvent } from "../shared/api/calendar";
-import { holidayCalendar } from "../shared/lib/holidays";
+import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
+import { toCalendarEvent } from "@/shared/api/google-events";
+import { holidayCalendar } from "@/shared/lib/holidays";
 import { $status } from "./auth";
 import { $holidayRegion } from "./display";
 import { fetchCalendarsFx } from "./calendars";

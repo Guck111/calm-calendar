@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { allSettled, createWatch, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_APPEARANCE } from "../shared/lib/appearance";
-import { broadcast } from "../shared/api/bus";
-import { logError } from "../shared/lib/log";
+import { DEFAULT_APPEARANCE } from "@/shared/lib/appearance";
+import { broadcast } from "@/shared/api/bus";
+import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
 import { $calmHintDue, $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx, styleChanged } from "./calm-hint";
 import { $ratingOpen, $ratingState } from "./rating";
@@ -15,10 +15,10 @@ import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";
 
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
-vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 const listeners = vi.hoisted(() => new Map<string, () => void>());
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   broadcast: vi.fn(),
   subscribe: (name: string, handler: () => void) => {

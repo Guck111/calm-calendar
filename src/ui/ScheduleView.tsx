@@ -1,22 +1,22 @@
 import { useUnit } from "effector-react";
 import { useLayoutEffect, useRef } from "react";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
-import { $calendarById } from "../model/calendars";
-import { $opened, eventOpened } from "../model/editor";
-import { $conflicts, $events } from "../model/events";
-import { $cursor, $now, $today, $view, dayOpened } from "../model/view";
-import { formatTime, formatWeekdayDayMonth, isSameDay, viewDays } from "../shared/lib/date";
-import { eventsForDay, isAllDayLike } from "../shared/lib/layout";
-import { tasksForDay } from "../shared/lib/tasks";
-import { $gridTasks } from "../model/tasks";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
+import { $calendarById } from "@/model/calendars";
+import { $opened, eventOpened } from "@/model/editor";
+import { $conflicts, $events } from "@/model/events";
+import { $cursor, $now, $today, $view, dayOpened } from "@/model/view";
+import { formatTime, formatWeekdayDayMonth, isSameDay, viewDays } from "@/shared/lib/date";
+import { eventsForDay, isAllDayLike } from "@/shared/lib/layout";
+import { tasksForDay } from "@/shared/lib/tasks";
+import { $gridTasks } from "@/model/tasks";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import { EventTitle } from "./EventTitle";
 import { Bell, Repeat, Video, Warning } from "./icons";
-import { isJoinable, shortPlace } from "../shared/lib/meeting";
-import { openExternal } from "../shared/api/open";
+import { isJoinable, shortPlace } from "@/shared/lib/meeting";
+import { openExternal } from "@/shared/api/open";
 import k from "./Key.module.css";
 import s from "./ScheduleView.module.css";
 
@@ -47,7 +47,7 @@ export const ScheduleView = () => {
       {!days.length && <p className={s.empty}>{t.schedule.empty}</p>}
       {days.map(({ day, list, todo }) => (
         <section key={day.getTime()} className={cx(s.day, isSameDay(day, today) && s.today)}>
-          <button className={s.date} onClick={() => openDay(day)} title={t.common.openDay}>
+          <button type="button" className={s.date} onClick={() => openDay(day)} title={t.common.openDay}>
             {formatWeekdayDayMonth(day)}
           </button>
           <ul className={s.list}>
@@ -63,6 +63,7 @@ export const ScheduleView = () => {
               return (
                 <li key={e.key} className={s.row}>
                   <button
+                    type="button"
                     className={cx(s.event, e.end <= now && s.past, opened?.key === e.key && s.selected)}
                     style={eventStyle(calendars.get(e.calendarId), e)}
                     onClick={() => openEvent(e)}
@@ -97,6 +98,7 @@ export const ScheduleView = () => {
                   {/* like in the widget: from 15 minutes before the start until the end — straight into the call */}
                   {join && (
                     <button
+                      type="button"
                       className={cx(k.key, k.accentGlass, s.join)}
                       onClick={() => void openExternal(join.url)}
                       title={t.meeting.joinTitle(join.provider)}

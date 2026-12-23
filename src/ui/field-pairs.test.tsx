@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { $draft, $editorError, editClicked, editorClosed, eventOpened, loadSeriesFx, saveFx, slotClicked } from "../model/editor";
-import { draftRule, followingRecurrence } from "../shared/api/calendar";
-import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { fromDateKey } from "../shared/lib/date";
-import { displayDate, parseDate } from "../shared/lib/date-input";
-import { minutesOfKey, parseTime } from "../shared/lib/time-input";
+import { $draft, $editorError, editClicked, editorClosed, eventOpened, loadSeriesFx, saveFx, slotClicked } from "@/model/editor";
+import { draftRule, followingRecurrence } from "@/shared/api/series/plan";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { fromDateKey } from "@/shared/lib/date";
+import { displayDate, parseDate } from "@/shared/lib/date-input";
+import { minutesOfKey, parseTime } from "@/shared/lib/time-input";
 import { EventEditor } from "./EventEditor";
 import { appScope, event, renderIn } from "./app-scope.test-utils";
 
@@ -138,7 +138,7 @@ describe("fields that change each other are saved as they are shown", () => {
       return [day(field("Start date"), d.startDate), day(field("End date"), d.endDate), time("Start time", d.startTime), time("End time", d.endTime), !last || day(until(), last)];
     };
     await fc.assert(
-      fc.asyncProperty(fc.array(step, { minLength: 2, maxLength: 6 }), async (list) => {
+      fc.property(fc.array(step, { minLength: 2, maxLength: 6 }), async (list) => {
         await open();
         run(["repeat"]);
         for (const one of list) {

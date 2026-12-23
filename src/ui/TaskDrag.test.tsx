@@ -3,14 +3,18 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $taskDrag, scheduleTaskFx } from "../model/task-drag";
-import { $openTask, $tasks, fetchTasksFx, moveTaskFx, patchTaskFx, taskMoved } from "../model/tasks";
-import type { Task } from "../shared/api/tasks";
-import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { $taskDrag, scheduleTaskFx } from "@/model/task-drag";
+import { $openTask, $tasks } from "@/model/tasks";
+import { fetchTasksFx } from "@/model/tasks-requests";
+import { moveTaskFx, patchTaskFx, taskMoved } from "@/model/tasks-changes";
+import type { Task } from "@/shared/api/tasks";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
 import { ME, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskChip, byDone } from "./TaskChip";
 import { TaskDragLayer } from "./TaskDragLayer";
+import "@/model/tasks-reading";
+import "@/model/tasks-shared";
 
 const tap: Task = { key: "mine\u0000tap", id: "tap", listId: "mine", account: ME, title: "Fix the tap", completed: false, position: "1" };
 
@@ -111,12 +115,12 @@ describe("task chip", () => {
       ],
     });
     renderIn(scope, <TaskChip task={tap} />);
-    await act(() => void allSettled(taskMoved, { scope, params: { key: tap.key, to: "in" } }));
+    act(() => void allSettled(taskMoved, { scope, params: { key: tap.key, to: "in" } }));
     const tick = screen.getByRole("checkbox", { name: "Mark “Fix the tap” as done" });
     expect(tick).toHaveProperty("disabled", true);
     expect(title()).toHaveProperty("disabled", true);
     press();
-    await moveTo(200, 200);
+    moveTo(200, 200);
     expect(scope.getState($taskDrag)).toBeNull();
     await release();
     await act(async () => answer({ ...tap, parent: "bank" }));
@@ -135,10 +139,10 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await moveTo(104, 100);
+    moveTo(104, 100);
     expect(scope.getState($taskDrag)).toBeNull();
     expect(layer()).toBeNull();
-    await moveTo(105, 100);
+    moveTo(105, 100);
     expect(scope.getState($taskDrag)).toMatchObject({ task: tap, x: 105, y: 100, drop: null });
     await release();
   });
@@ -147,7 +151,7 @@ describe("dragging", () => {
     await show();
     under("<span></span>");
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     expect(layer()?.textContent).toBe("Fix the tap");
     expect(layer()?.style.translate).toBe("212px 310px");
     expect(document.body.className).toContain("draggingTask");
@@ -160,7 +164,7 @@ describe("dragging", () => {
     const { scope, sent } = await show();
     under('<div data-drop-day="2026-11-13"><span></span></div>');
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     expect(scope.getState($taskDrag)?.drop).toEqual({ kind: "day", day: "2026-11-13" });
     await release();
     expect(sent.patches).toEqual([{ due: "2026-11-13" }]);
@@ -172,7 +176,7 @@ describe("dragging", () => {
     const column = under('<div data-drop-time="2026-11-13"><span></span></div>');
     column.getBoundingClientRect = () => ({ top: 100, height: 1440 }) as DOMRect;
     press();
-    await moveTo(200, 700);
+    moveTo(200, 700);
     expect(scope.getState($taskDrag)?.drop).toEqual({ kind: "time", day: "2026-11-13", minutes: 600 });
     await release();
     expect(sent.drafts).toHaveLength(1);
@@ -183,7 +187,7 @@ describe("dragging", () => {
     const { scope, sent } = await show();
     document.elementFromPoint = () => null;
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     expect(scope.getState($taskDrag)?.drop).toBeNull();
     await release();
     expect(scope.getState($taskDrag)).toBeNull();
@@ -194,9 +198,9 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     await release();
-    await moveTo(300, 400);
+    moveTo(300, 400);
     expect(scope.getState($taskDrag)).toBeNull();
   });
 
@@ -204,7 +208,7 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     await releaseAndClick();
     expect(scope.getState($openTask)).toBeNull();
     fireEvent.click(title());
@@ -215,7 +219,7 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     await release();
     await nextTurn();
     fireEvent.click(title());
@@ -236,12 +240,12 @@ describe("dragging", () => {
     const outside = vi.fn();
     window.addEventListener("keydown", outside);
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     fireEvent.keyDown(document.body, { key: "a" });
     expect(scope.getState($taskDrag)).not.toBeNull();
-    await act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
     expect(scope.getState($taskDrag)).toBeNull();
-    await moveTo(300, 400);
+    moveTo(300, 400);
     expect(scope.getState($taskDrag)).toBeNull();
     await releaseAndClick();
     window.removeEventListener("keydown", outside);
@@ -269,10 +273,10 @@ describe("dragging", () => {
     const { scope, sent } = await show();
     under('<div data-drop-day="2026-11-13"><span></span></div>');
     press();
-    await moveTo(200, 300);
-    await act(() => void lose());
+    moveTo(200, 300);
+    act(() => void lose());
     expect(scope.getState($taskDrag)).toBeNull();
-    await moveTo(300, 400);
+    moveTo(300, 400);
     expect(scope.getState($taskDrag)).toBeNull();
     await releaseAndClick();
     expect(sent.patches).toEqual([]);
@@ -283,9 +287,9 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await moveTo(200, 300);
-    await act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
-    await act(() => void lose());
+    moveTo(200, 300);
+    act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    act(() => void lose());
     await releaseAndClick();
     expect(scope.getState($openTask)).toBeNull();
   });
@@ -294,8 +298,8 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await act(() => void lose());
-    await moveTo(200, 300);
+    act(() => void lose());
+    moveTo(200, 300);
     expect(scope.getState($taskDrag)).toBeNull();
     await releaseAndClick();
     expect(scope.getState($openTask)).toBe(tap.key);
@@ -305,10 +309,10 @@ describe("dragging", () => {
     const { scope } = await show();
     under("<span></span>");
     press();
-    await moveTo(200, 300);
+    moveTo(200, 300);
     await release();
     await nextTurn();
-    await act(() => void lose());
+    act(() => void lose());
     await releaseAndClick();
     expect(scope.getState($openTask)).toBe(tap.key);
   });
@@ -321,7 +325,7 @@ describe("dragging", () => {
     const { scope } = await show(task);
     under("<span></span>");
     press(title(), over);
-    await moveTo(200, 300);
+    moveTo(200, 300);
     expect(scope.getState($taskDrag)).toBeNull();
     await release();
   });

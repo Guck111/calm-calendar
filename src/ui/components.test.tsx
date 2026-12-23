@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveLangSetting, setLang } from "../shared/i18n";
-import { localTimeZone } from "../shared/lib/date";
-import { shortcutsRequested } from "../model/shortcuts";
+import { saveLangSetting, setLang } from "@/shared/i18n";
+import { localTimeZone } from "@/shared/lib/date";
+import { shortcutsRequested } from "@/model/shortcuts";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FeedbackForm } from "./FeedbackForm";
 import { Shortcuts } from "./Shortcuts";
@@ -17,11 +17,11 @@ const mocks = vi.hoisted(() => ({
   isStoreBuild: vi.fn(async () => false),
   readSettings: vi.fn(async () => ({ quick_hotkey: "ctrl+alt+space" as string | null })),
 }));
-vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: mocks.logError }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/lib/clipboard", () => ({ copyText: mocks.copyText }));
-vi.mock("../shared/api/store", () => ({ isStoreBuild: mocks.isStoreBuild }));
-vi.mock("../shared/lib/glass", async (real) => ({ ...(await real<object>()), readSettings: mocks.readSettings }));
+vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), logError: mocks.logError }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/lib/clipboard", () => ({ copyText: mocks.copyText }));
+vi.mock("@/shared/api/store", () => ({ isStoreBuild: mocks.isStoreBuild }));
+vi.mock("@/shared/lib/glass", async (real) => ({ ...(await real<object>()), readSettings: mocks.readSettings }));
 
 beforeEach(() => setLang("en"));
 afterEach(() => {

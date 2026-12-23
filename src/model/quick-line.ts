@@ -1,5 +1,5 @@
 import { createEvent, createStore } from "effector";
-import type { EventDraft } from "../shared/api/types";
+import type { EventDraft } from "@/shared/api/types";
 import { languageChanged } from "./locale";
 
 export const quickTyped = createEvent<string>();

@@ -1,6 +1,6 @@
 // Settings → Help: the switch for anonymous usage statistics, with a plain list of what is sent.
 // The browser has no app behind it, so nothing is sent here: the switch is off and locked.
-import type { Lang } from "../../src/shared/i18n";
+import type { Lang } from "@/shared/i18n";
 import { test, expect, openApp, openSettings, DICTS } from "./fixtures";
 
 for (const lang of Object.keys(DICTS) as Lang[]) {

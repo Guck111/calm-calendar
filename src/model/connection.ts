@@ -1,9 +1,9 @@
 // Connection to Google: if data is shown from saved copies, the UI says how old it is.
 // Shared model for the main window and the widget.
 import { combine, createEvent, createStore } from "effector";
-import { onConnectionChange } from "../shared/api/cache";
-import { t } from "../shared/i18n";
-import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
+import { onConnectionChange } from "@/shared/api/cache";
+import { t } from "@/shared/i18n";
+import { formatShortDate, formatTime, isSameDay } from "@/shared/lib/date";
 import { $lang, $uses12h } from "./locale";
 
 export const connectionChanged = createEvent<number | null>();

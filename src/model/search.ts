@@ -1,9 +1,9 @@
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { searchEvents, sortByRelevance } from "../shared/api/calendar";
-import { toAppError } from "../shared/api/bridge";
-import { oneCopyPerMeeting } from "../shared/api/load";
-import { t } from "../shared/i18n";
-import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { searchEvents, sortByRelevance, type Found } from "@/shared/api/calendar";
+import { firstFailure, pauseOf, toAppError } from "@/shared/api/bridge";
+import { oneCopyPerMeeting } from "@/shared/api/load";
+import { t } from "@/shared/i18n";
+import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { $visibleCalendars } from "./calendars";
 import { signOutFx } from "./auth";
 import { languageChanged } from "./locale";
@@ -20,17 +20,24 @@ export const searchRequested = createEvent();
 
 let lastId = 0;
 
+/** by calendar; undefined: it did not answer */
+type Answered = Record<string, Found | undefined>;
+// Stryker disable next-line UpdateOperator: an id only has to be another one than before
+const next = (query: string, calendars: Calendar[], answered?: Answered) => ({ query: query.trim(), calendars, id: ++lastId, answered });
+
 export const searchFx = createEffect<
-  { query: string; calendars: Calendar[]; id: number },
-  /** failed: names of calendars that didn't answer, the results may be incomplete; cut: too many matches, later ones are left out */
-  { id: number; results: CalendarEvent[]; failed: string[]; cut: boolean },
+  /** answered: what the calendars that need not be asked again have given for the same text */
+  { query: string; calendars: Calendar[]; id: number; answered?: Answered },
+  /** failed: names of calendars that didn't answer, the results may be incomplete; retryIn: they only wait for the end of a
+   *  pause, in ms; cut: too many matches, later ones are left out */
+  { id: number; results: CalendarEvent[]; failed: string[]; retryIn?: number; cut: boolean; answered?: Answered },
   AppError
->(async ({ query, calendars, id }) => {
+>(async ({ query, calendars, id, answered = {} }) => {
   const now = new Date();
-  const settled = await Promise.allSettled(calendars.map((c) => searchEvents(c.id, query, now)));
-  const rejected = settled.find((r) => r.status === "rejected");
+  const settled = await Promise.allSettled(calendars.map(async (c) => answered[c.id] ?? searchEvents(c.id, query, now)));
+  const errors = settled.flatMap((r) => (r.status === "rejected" ? [toAppError(r.reason)] : []));
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
-  if (rejected?.status === "rejected" && settled.every((r) => r.status === "rejected")) throw toAppError(rejected.reason);
+  if (errors.length && errors.length === settled.length) throw firstFailure(errors);
   const answers = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const completeBefore = Math.min(...answers.map((a) => a.completeBefore?.getTime() ?? Infinity));
   const found = oneCopyPerMeeting(
@@ -38,16 +45,20 @@ export const searchFx = createEffect<
     calendars,
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
-  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, cut: completeBefore < Infinity };
+  const byCalendar = Object.fromEntries(calendars.map((c, i) => [c.id, (settled[i] as Partial<PromiseFulfilledResult<Found>>).value]));
+  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
 });
+
+// an answer on its way at a sign-out may have events of the account gone
+signOutFx.done.watch(() => void lastId++);
 
 export const $query = createStore("")
   .on(queryChanged, (_, q) => q)
   .reset([searchClosed, signOutFx.done]);
 
 /** Results of the latest search together with the text they were found for;
- *  problem — the search failed, or some calendars didn't answer */
-const $found = createStore<{ query: string; results: CalendarEvent[]; problem: string | null } | null>(null)
+ *  problem — the search failed, or some calendars didn't answer; answered: for the same search after a pause */
+const $found = createStore<{ query: string; results: CalendarEvent[]; problem: string | null; answered?: Answered } | null>(null)
   .on(searchFx.done, (state, { params, result }) =>
     result.id === lastId
       ? {
@@ -57,6 +68,7 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
             [result.failed.length ? t.search.partial(result.failed.join(", ")) : null, result.cut ? t.search.cut : null]
               .filter(Boolean)
               .join(" · ") || null,
+          answered: result.answered,
         }
       : state,
   )
@@ -85,6 +97,25 @@ sample({
   clock: searchRequested,
   source: { query: $query, calendars: $visibleCalendars },
   filter: ({ query }) => query.trim().length >= MIN_LENGTH,
-  fn: ({ query, calendars }) => ({ query: query.trim(), calendars, id: ++lastId }),
+  fn: ({ query, calendars }) => next(query, calendars),
+  target: searchFx,
+});
+
+const pauseEndsFx = createEffect<{ ms: number; id: number }, void>(({ ms }) => new Promise((done) => setTimeout(done, ms)));
+/** a search Google held back for too many requests goes again after the wait to the calendars that did not answer, unless
+ *  another one came meanwhile */
+const heldBack = merge([
+  searchFx.done.map(({ params, result }) => ({ id: params.id, ms: result.retryIn })),
+  searchFx.fail.map(({ params, error }) => ({ id: params.id, ms: error.retryIn })),
+]).filterMap(({ id, ms }) => (ms === undefined ? undefined : { id, ms }));
+sample({ clock: heldBack, target: pauseEndsFx });
+sample({
+  clock: pauseEndsFx.done,
+  source: { found: $current, calendars: $visibleCalendars },
+  filter: ({ found }, { params }) => found !== null && params.id === lastId,
+  fn: ({ found, calendars }) => {
+    const { query, answered } = found as NonNullable<typeof found>;
+    return next(query, calendars, answered);
+  },
   target: searchFx,
 });

@@ -2,7 +2,7 @@
 // rating dialog, which the installers from GitHub do not have.
 import { invoke } from "./invoke";
 import { inTauri } from "./bus";
-import { readJson } from "../lib/storage";
+import { readJson } from "@/shared/lib/storage";
 
 /** in the browser (npm run dev, interface tests) the Store build is played by this localStorage switch */
 const MOCK_KEY = "calm.mockStore";

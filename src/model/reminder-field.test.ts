@@ -1,9 +1,11 @@
 // The "Reminder" field of the event form: what the draft holds and what survives an edit, a copy and a series split
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import { bodyBaseline, changedFields, draftToBody, planFollowing, toCalendarEvent, type RawEvent } from "../shared/api/calendar";
-import type { CalendarEvent } from "../shared/api/types";
-import { $draft, applyChange, draftChanged, duplicateDraft, fromEvent, slotClicked } from "./editor";
+import { bodyBaseline, changedFields, draftToBody, toCalendarEvent, type RawEvent } from "@/shared/api/google-events";
+import { planFollowing } from "@/shared/api/series/plan";
+import type { CalendarEvent } from "@/shared/api/types";
+import { $draft, draftChanged, slotClicked } from "./editor";
+import { applyChange, duplicateDraft, fromEvent } from "./event-draft";
 
 const MINE = "me@example.com\u0000primary";
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addCalendarDays, startOfDay } from "../lib/date";
+import { addCalendarDays, startOfDay } from "@/shared/lib/date";
 
 const googleRequest = vi.fn();
 vi.mock("./bridge", () => ({
@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 }));
 
 const { clearCache } = await import("./cache");
-const { calendarRef } = await import("./calendar");
+const { calendarRef } = await import("./ref");
 const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listChangedTasks, listTaskLists, listTasks, moveTask, patchTask } = await import(
   "./tasks"
 );

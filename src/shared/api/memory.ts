@@ -1,6 +1,6 @@
-import { addCalendarDays, addDays, fromDateKey, localTimeZone, startOfDay, toDateKey } from "../lib/date";
-import { occurrences, parseRecurrence, utcStamp } from "../lib/rrule";
-import { fromZonedParts, wallClock } from "../lib/tz";
+import { addCalendarDays, addDays, fromDateKey, localTimeZone, startOfDay, toDateKey } from "@/shared/lib/date";
+import { occurrences, parseRecurrence, utcStamp } from "@/shared/lib/rrule";
+import { fromZonedParts, wallClock } from "@/shared/lib/tz";
 
 type Json = Record<string, unknown>;
 type Lists = Record<string, Json[]>;
@@ -202,9 +202,10 @@ export const memoryEvents = (
   if (!current) throw method === "DELETE" ? { kind: "google", message: "410: Gone" } : notFound();
   if (method === "GET") return current;
   if (m[3] === "/move") {
-    const [moved] = list.splice(index, 1);
+    // seen live: the event gets the reminders of its new calendar, and the answer is of the one it left, as if deleted
+    const [{ reminders: _, ...moved }] = list.splice(index, 1);
     (events[q.destination] ??= []).push(moved);
-    return moved;
+    return { ...current, status: "cancelled" };
   }
   if (method === "PATCH") {
     const next = { ...current, ...withAnswers(current, body), ...mergedProperties(current, body) };

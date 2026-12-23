@@ -1,6 +1,7 @@
-import { afterAll } from "vitest";
+import { afterAll, beforeEach, type TestContext } from "vitest";
 import { directGoogle } from "./direct";
 import { calendarOf, fenced, type GoogleCall, type Scope } from "./fence";
+import { limitOf } from "./limits";
 
 type Answer = { ok: unknown } | { error: unknown };
 type Send = (call: GoogleCall) => Promise<unknown>;
@@ -45,9 +46,20 @@ const send: Send = refreshToken
   ? directGoogle({ clientId: setting("CALM_GOOGLE_CLIENT_ID"), clientSecret: setting("CALM_GOOGLE_CLIENT_SECRET"), refreshToken })
   : await throughApp();
 
+let check: TestContext["task"] | undefined;
+beforeEach(({ task }) => {
+  check = task;
+});
+
+const refusalNoted = (e: unknown): never => {
+  const refused = limitOf(e);
+  if (check && refused) check.meta.refused = refused;
+  throw e;
+};
+
 export const google = async <T>(call: GoogleCall): Promise<T> => {
   const sent = fenced(call, scope);
-  const answer = (await send(sent)) as { id?: string } | null;
+  const answer = (await send(sent).catch(refusalNoted)) as { id?: string } | null;
   if (sent.method === "POST" && calendarOf(sent.path) && answer?.id) scope.events.add(answer.id);
   return answer as T;
 };

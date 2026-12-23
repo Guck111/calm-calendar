@@ -3,8 +3,8 @@
 // decides whether the notice is due and whether the app waits for the answer before it sends anything
 // (src-tauri/src/telemetry/).
 import { createEffect, createEvent, createStore, sample } from "effector";
-import { logError } from "../shared/lib/log";
-import { answerStatsNotice, readStatsNotice, setUsageStats } from "../shared/telemetry";
+import { logError } from "@/shared/lib/log";
+import { answerStatsNotice, readStatsNotice, setUsageStats } from "@/shared/telemetry";
 import { appStarted } from "./auth";
 
 export const noticeKept = createEvent();

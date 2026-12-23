@@ -77,7 +77,8 @@ fn saved_from_main_once_per_run(cache: &RustCache) -> bool {
     regex::Regex::new(&one_of_the_runs)
         .unwrap()
         .captures(save_if)
-        .is_some_and(|value| numbers.find_iter(values).any(|number| number.as_str() == &value[1]))
+        // a list counted by scripts/mutation-plan.mjs always starts from 0
+        .is_some_and(|value| if values.contains("fromJSON(") { &value[1] == "0" } else { numbers.find_iter(values).any(|number| number.as_str() == &value[1]) })
 }
 
 fn workflows() -> PathBuf {
@@ -203,6 +204,8 @@ fn a_job_with_a_matrix_saves_its_rust_cache_from_one_of_its_runs() {
     assert!(saved_once("[0, 1, 2, 3]", &on_shard(0)));
     assert!(!saved_once("[10, 11]", &on_shard(1)));
     assert!(saved_once("[10, 11]", &on_shard(11)));
+    assert!(saved_once("${{ fromJSON(needs.changes.outputs.rust) }}", &on_shard(0)));
+    assert!(!saved_once("${{ fromJSON(needs.changes.outputs.rust) }}", &on_shard(1)));
 }
 
 fn job<'a>(workflow: &'a str, name: &str) -> Vec<&'a str> {
@@ -324,9 +327,31 @@ fn a_texts_only_pull_request_skips_the_mutation_shards_and_their_checks_still_pa
     let skips_texts_only = "needs.changes.outputs.app != 'false'";
     assert!(job(&workflow, "ts-shard").iter().any(|line| line.starts_with("if:") && line.contains(skips_texts_only)));
     assert!(job(&workflow, "rust-shard").iter().any(|line| line.starts_with("if:") && line.contains(skips_texts_only)));
-    for (check, shards) in [("ts", "TS_SHARDS"), ("rust", "RUST_SHARDS")] {
-        let gate = format!(r#"run: test "${shards}" = success || {{ test "${shards}" = skipped && test "$APP" = false; }}"#);
-        assert!(job(&workflow, check).iter().any(|line| *line == gate), "{check}");
+    for (check, gate) in [
+        ("ts", r#"run: test "$TS_SHARDS" = success || { test "$TS_SHARDS" = skipped && test "$APP" = false; }"#),
+        ("rust", r#"run: test "$RUST_SHARDS" = success || { test "$RUST_SHARDS" = skipped && { test "$APP" = false || test "$PLAN" = "[]"; }; }"#),
+    ] {
+        assert!(job(&workflow, check).contains(&gate), "{check}");
+    }
+}
+
+#[test]
+fn every_full_mutation_run_saves_its_results_under_a_key_of_its_own_that_ends_with_the_commit() {
+    let workflow = workflow("mutation.yml");
+    let save = "uses: actions/cache/save@";
+    let check = job(&workflow, "ts");
+    let saved = check.iter().position(|line| line.starts_with(save)).expect("the results are saved");
+    assert_eq!(check[saved - 1], "if: always() && hashFiles('stryker-start.json') != ''");
+    assert!(saved < check.iter().position(|line| line.contains(r#"test "$TS_SHARDS" = success"#)).unwrap(), "a failed shard keeps the results from being saved");
+    assert!(check.contains(&"key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}"));
+    assert!(!workflow.contains("cache-hit"));
+}
+
+#[test]
+fn a_mutation_run_leaves_runners_to_the_other_workflows() {
+    let workflow = workflow("mutation.yml");
+    for name in ["ts-shard", "rust-shard"] {
+        assert!(job(&workflow, name).iter().any(|line| line.starts_with("max-parallel: ")), "{name}");
     }
 }
 
