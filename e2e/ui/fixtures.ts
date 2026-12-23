@@ -41,7 +41,7 @@ export const setup = ({ now, storage }: { now: typeof NOW; storage: Record<strin
       if (args.length) super(...(args as []));
       else super(Real.now() + offset);
     }
-    static now() {
+    static override now() {
       return Real.now() + offset;
     }
   }

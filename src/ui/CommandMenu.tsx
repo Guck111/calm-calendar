@@ -8,7 +8,7 @@ import { $demo } from "../model/auth";
 import { $writableCalendars } from "../model/calendars";
 import { $opened, createClicked, draftOpened, eventMoved, eventPatched } from "../model/editor";
 import { $events } from "../model/events";
-import { eventElement } from "../app/useEventKeys";
+import { eventElement } from "./eventElement";
 import type { CalendarEvent } from "../shared/api/types";
 import { queryChanged, searchFocusRequested, searchRequested } from "../model/search";
 import { shortcutsRequested } from "../model/shortcuts";
@@ -65,6 +65,19 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
 
   useEffect(() => input.current?.focus(), []);
 
+  const change = (c: Extract<Command, { kind: "tomorrow" | "later" | "meet" | "color" }>, event: CalendarEvent) => {
+    switch (c.kind) {
+      case "tomorrow":
+        return move({ event, start: addDays(event.start, 1), end: addDays(event.end, 1) });
+      case "later":
+        return move({ event, start: addMinutes(event.start, 60), end: addMinutes(event.end, 60) });
+      case "meet":
+        return patch({ event, patch: { addMeet: true } });
+      case "color":
+        return patch({ event, patch: { colorId: c.colorId } });
+    }
+  };
+
   const run = (c: Command) => {
     onClose();
     switch (c.kind) {
@@ -95,17 +108,11 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
         search(c.text);
         request();
         return focusSearch();
-    }
-    if (!subject) return;
-    switch (c.kind) {
       case "tomorrow":
-        return move({ event: subject, start: addDays(subject.start, 1), end: addDays(subject.end, 1) });
       case "later":
-        return move({ event: subject, start: addMinutes(subject.start, 60), end: addMinutes(subject.end, 60) });
       case "meet":
-        return patch({ event: subject, patch: { addMeet: true } });
       case "color":
-        return patch({ event: subject, patch: { colorId: c.colorId } });
+        return subject && change(c, subject);
     }
   };
 

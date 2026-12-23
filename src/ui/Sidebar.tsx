@@ -86,6 +86,7 @@ const MiniMonth = () => {
               ]
             : []),
           <button
+            type="button"
             key={d.getTime()}
             className={cx(
               s.miniDay,

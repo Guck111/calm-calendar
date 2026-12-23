@@ -30,7 +30,7 @@ const started = async (calendars: Calendar[] = [personal], schedule?: () => Prom
       [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: [tap, bank], failed: [], id })],
       [patchTaskFx, async ({ task, changes }: { task: Task; changes: object }) => (sent.patches.push(changes), { ...task, ...changes })],
       [scheduleTaskFx, schedule ?? (async ({ draft }: { draft: EventDraft }) => void sent.drafts.push(draft))],
-    ] as Parameters<typeof fork>[0] extends { handlers?: infer H } | undefined ? H : never,
+    ] as never,
   });
   await allSettled(fetchStatusFx, { scope });
   sent.reloads = 0;

@@ -66,7 +66,7 @@ const form = async (
       [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
       [waitFx, async (key: string) => key],
       [fetchBusyFx, async (request: Asked) => (asked.push(request), typeof answer === "function" ? answer(request) : answer)],
-    ] as Parameters<typeof fork>[0] extends { handlers?: infer H } | undefined ? H : never,
+    ] as never,
   });
   await allSettled(fetchStatusFx, { scope });
   await allSettled(draftOpened, { scope, params: opened });

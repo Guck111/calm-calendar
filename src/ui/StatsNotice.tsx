@@ -21,7 +21,8 @@ export const StatsNotice = () => {
   ]);
   // only while the notice is on screen: the switch in the Settings window answers it too
   useEffect(() => {
-    if (open) return subscribe("stats-notice-answered", () => answeredInSettings());
+    if (!open) return;
+    return subscribe("stats-notice-answered", () => answeredInSettings());
   }, [open, answeredInSettings]);
   if (!open || update !== null) return null;
   return (

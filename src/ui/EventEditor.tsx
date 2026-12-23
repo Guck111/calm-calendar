@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { titleOf } from "../shared/lib/title";
-import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type SubmitEvent, type MouseEvent, type ReactNode } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
 import {
@@ -763,7 +763,7 @@ const EventForm = () => {
     ...(draft.attachments ? [t.editor.attachments] : []),
   ].join(", ");
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SubmitEvent) => {
     e.preventDefault();
     save();
   };

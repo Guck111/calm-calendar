@@ -11,7 +11,7 @@ const Bar = ({ text }: { text: string }) => {
     <header>
       <h2 ref={ref}>{text}</h2>
       <i />
-      <button>Search</button>
+      <button type="button">Search</button>
     </header>
   );
 };

@@ -119,6 +119,7 @@ export const Toolbar = () => {
       <div className={s.segmented} role="tablist" aria-label={t.toolbar.view}>
         {VIEWS.map((v) => (
           <button
+            type="button"
             key={v.id}
             role="tab"
             aria-selected={view === v.id}

@@ -66,7 +66,7 @@ const form = async (opened: EventDraft, handlers: unknown[] = []): Promise<{ sco
       [shareFx, async (shares: unknown[]) => void sent.shared.push(...shares)],
       [saveFx, async ({ draft: d }: { draft: EventDraft }) => void sent.saved.push(d)],
       ...handlers,
-    ] as Parameters<typeof fork>[0] extends { handlers?: infer H } | undefined ? H : never,
+    ] as never,
   });
   await allSettled(draftOpened, { scope, params: opened });
   return { scope, sent };

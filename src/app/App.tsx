@@ -36,7 +36,8 @@ import {
   viewChanged,
 } from "../model/view";
 import { AuthScreen } from "../ui/AuthScreen";
-import { eventElement, useEventKeys } from "./useEventKeys";
+import { eventElement } from "../ui/eventElement";
+import { useEventKeys } from "./useEventKeys";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { EventEditor } from "../ui/EventEditor";
 import { CommandMenu } from "../ui/CommandMenu";

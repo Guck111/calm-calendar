@@ -1,5 +1,5 @@
 // Search, view, display settings and sign-in: request handlers, stored settings and what each event changes
-import { allSettled, fork, scopeBind } from "effector";
+import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as bridge from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
@@ -67,7 +67,7 @@ describe("search request", () => {
 
 describe("search results", () => {
   const scopeWith = (handler: (p: { query: string; id: number }) => unknown) => fork({ handlers: [[searchFx, handler]] });
-  const search = async (scope: ReturnType<typeof fork>, query: string) => {
+  const search = async (scope: Scope, query: string) => {
     await allSettled(queryChanged, { scope, params: query });
     await allSettled(searchRequested, { scope });
   };

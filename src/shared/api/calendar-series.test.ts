@@ -238,6 +238,7 @@ it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a s
     entered();
     await held;
     master.recurrence = body.recurrence;
+    return undefined;
   });
   const remove = (day: string) => deleteOccurrence(draft(master, "2026-11-" + day, { id: "instance-" + day }), "following");
   const first = remove(a);

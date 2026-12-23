@@ -140,11 +140,18 @@ npm test               # dates, event layout, quick add parser, reminders, forms
 npx tsc --noEmit       # types
 npx tsc -p e2e         # types of the end-to-end tests
 npx tsc -p promo       # types of the build for screenshots and videos
+npm run lint           # code rules (oxlint) of the app, analytics/, e2e/ and scripts/; install analytics/ first here too
 npm run knip           # unused files, exports and dependencies of the app and analytics/ (install analytics/ first: npm ci --prefix analytics); knip.ts lists the entry points
 cd src-tauri; cargo test
 cargo clippy --all-targets -- -D warnings   # Rust lints; CI fails on any warning
 cd analytics; npm ci; npm test; npm run typecheck   # the statistics service, see analytics/README.md
 ```
+
+The code rules are in `.oxlintrc.json`. The violations that were there before the rules are in `scripts/lint-old-violations.json`, by file and message, without line numbers. Files longer than the limit are there with their present size. That list only gets shorter: a new violation fails, and so does a fixed one, a shorter file or a simpler function until `npm run lint -- --update` writes it down. The command refuses to add anything. When old code moves to another file, or a partly fixed violation gets another message (a hook that misses one dependency instead of two), add `--moved`: it prints every place it adds, and no rule may get more of them in all. Three things pass, as the total does not grow: with `--moved` a new violation in one file in place of a fixed one in another; in one file a new one in place of a fixed one with the same message; and in one file a function that gets more complex, up to the size of a more complex one that is gone.
+
+On a pull request CI also compares the list with the one in `main`, so an entry added by hand fails. When the list really has to grow (a new version of oxlint finds more, say), do it in a pull request of its own that says why: edit the list, and a maintainer puts the label `more old violations` on the pull request, then pushes once more, because a rerun does not see a new label.
+
+Nested ternaries are only a warning, but their number may not grow either. An exception in the code says why: `// oxlint-disable-next-line <rule> -- <reason>`.
 
 Property tests run inside `npm test` and `cargo test`: they feed hundreds of random inputs to the day layout, dates, dragging, recurrence rules, quick add, .ics reading (`src/shared/lib/properties.test.ts`, fast-check) and to the Google API path and feed link checks (proptest in `google.rs`, `feeds.rs`). On a failure fast-check prints the seed and the smallest failing input.
 

@@ -1,4 +1,4 @@
-import { allSettled, fork, scopeBind } from "effector";
+import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { markOnline, savedAnswerShown } from "../shared/api/cache";
 import type { Task, TaskList } from "../shared/api/tasks";
@@ -189,7 +189,7 @@ describe("usage statistics: the tasks of the day", () => {
           ],
         ],
       });
-    const readIn = async (scope: ReturnType<typeof fork>) => {
+    const readIn = async (scope: Scope) => {
       await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
       return track.mock.calls;
     };
@@ -256,7 +256,7 @@ describe("usage statistics: the tasks of the day", () => {
           ],
         ],
       });
-    const readChanges = async (scope: ReturnType<typeof fork>, accounts = ["me@gmail.com"]) => {
+    const readChanges = async (scope: Scope, accounts = ["me@gmail.com"]) => {
       await allSettled(fetchTasksFx, { scope, params: { accounts, id: 1 } });
       track.mockReset();
       await allSettled(syncTasksFx, { scope, params: { accounts, known: {}, kind: "changes", id: 2 } });

@@ -47,7 +47,7 @@ export const ScheduleView = () => {
       {!days.length && <p className={s.empty}>{t.schedule.empty}</p>}
       {days.map(({ day, list, todo }) => (
         <section key={day.getTime()} className={cx(s.day, isSameDay(day, today) && s.today)}>
-          <button className={s.date} onClick={() => openDay(day)} title={t.common.openDay}>
+          <button type="button" className={s.date} onClick={() => openDay(day)} title={t.common.openDay}>
             {formatWeekdayDayMonth(day)}
           </button>
           <ul className={s.list}>
@@ -63,6 +63,7 @@ export const ScheduleView = () => {
               return (
                 <li key={e.key} className={s.row}>
                   <button
+                    type="button"
                     className={cx(s.event, e.end <= now && s.past, opened?.key === e.key && s.selected)}
                     style={eventStyle(calendars.get(e.calendarId), e)}
                     onClick={() => openEvent(e)}
@@ -97,6 +98,7 @@ export const ScheduleView = () => {
                   {/* like in the widget: from 15 minutes before the start until the end — straight into the call */}
                   {join && (
                     <button
+                      type="button"
                       className={cx(k.key, k.accentGlass, s.join)}
                       onClick={() => void openExternal(join.url)}
                       title={t.meeting.joinTitle(join.provider)}

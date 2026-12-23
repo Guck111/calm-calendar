@@ -313,7 +313,7 @@ describe("where commands run", () => {
       fetchFeed("https://example.com/a.ics"),
       pickAndUpload("me@example.com"),
     ];
-    calls.forEach((p) => p.catch(() => {}));
+    calls.forEach((p) => void p.catch(() => {}));
   };
 
   it("in a browser without Tauri the commands work on mock data", async () => {

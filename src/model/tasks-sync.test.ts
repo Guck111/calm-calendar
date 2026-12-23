@@ -597,7 +597,7 @@ describe("two accounts", () => {
     await nextTurn();
     const learned = deferred<void>();
     statusHeld = learned.promise;
-    scopeBind(signOutFx, { scope })(WORK);
+    void scopeBind(signOutFx, { scope })(WORK);
     await nextTurn();
     answer.resolve({ changed: [{ ...deal, title: "Deal" }], gone: [] });
     await nextTurn();

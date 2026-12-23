@@ -150,7 +150,7 @@ const startDrag = async (e: MouseEvent) => {
 const Clock = ({ now }: { now: Date }) => {
   const clock = formatClock(now);
   return (
-    <button className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
+    <button type="button" className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
       {clock.time}
       {clock.period && <span className={s.period}>{clock.period}</span>}
     </button>
@@ -168,7 +168,7 @@ const NextEvent = ({ events, now }: { events: ShownEvent[]; now: Date }) => {
         <b className={s.countdownTitle}>{titleOf(soon)}</b> <span className={s.countdownText}>{soon.text}</span>
       </span>
       {join && (
-        <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
+        <button type="button" className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
           <Video size={13} /> {t.meeting.join}
         </button>
       )}
@@ -201,13 +201,13 @@ export const Widget = () => {
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
   const dueTasks = tasks.filter((x) => x.due! <= toDateKey(today));
   const signInHint = (
-    <button className={s.note} onClick={() => openMain()}>
+    <button type="button" className={s.note} onClick={() => openMain()}>
       {t.widget.signInHint}
     </button>
   );
   const corner = compact ? t.widget.expand : t.widget.collapse;
   const cornerButton = (
-    <button className={s.corner} onClick={toggleCompact} title={corner} aria-label={corner}>
+    <button type="button" className={s.corner} onClick={toggleCompact} title={corner} aria-label={corner}>
       {compact ? <Grow size={14} /> : <Shrink size={14} />}
     </button>
   );
@@ -225,15 +225,15 @@ export const Widget = () => {
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
 
   const loadFailed = (
-    <button className={s.note} onClick={() => refresh()}>
+    <button type="button" className={s.note} onClick={() => refresh()}>
       {t.widget.loadFailed}
     </button>
   );
   const notice = !status ? unread && loadFailed : !signedIn ? signInHint : failed && loadFailed;
 
   return (
-    <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={startDrag}>
-      {isDemo(status) && <button className={cx(s.note, s.demo)} onClick={() => { openMain(); broadcast("open-sign-in"); }}>{t.demo.label} · {t.widget.signInHint}</button>}
+    <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
+      {isDemo(status) && <button type="button" className={cx(s.note, s.demo)} onClick={() => { openMain(); broadcast("open-sign-in"); }}>{t.demo.label} · {t.widget.signInHint}</button>}
       {cornerButton}
       {compact ? (
         <>
@@ -246,7 +246,7 @@ export const Widget = () => {
           <NextEvent events={allUpcoming} now={now} />
           {notice}
           {signedIn && dueTasks.length > 0 && (
-            <button className={s.taskCount} onClick={toggleCompact}>
+            <button type="button" className={s.taskCount} onClick={toggleCompact}>
               <Tasks size={14} /> {t.widget.tasksToday(dueTasks.length)}
             </button>
           )}
@@ -262,6 +262,7 @@ export const Widget = () => {
 
           <div className={s.monthBar}>
             <button
+              type="button"
               className={cx(s.month, !isCurrent && s.monthOther)}
               onClick={() => reset()}
               title={isCurrent ? undefined : t.widget.backToCurrentMonth}
@@ -269,10 +270,10 @@ export const Widget = () => {
             >
               {formatMonthYear(month)}
             </button>
-            <button className={s.arrow} onClick={() => shift(-1)} aria-label={t.common.prevMonth}>
+            <button type="button" className={s.arrow} onClick={() => shift(-1)} aria-label={t.common.prevMonth}>
               <ChevronLeft size={14} />
             </button>
-            <button className={s.arrow} onClick={() => shift(1)} aria-label={t.common.nextMonth}>
+            <button type="button" className={s.arrow} onClick={() => shift(1)} aria-label={t.common.nextMonth}>
               <ChevronRight size={14} />
             </button>
           </div>
@@ -284,6 +285,7 @@ export const Widget = () => {
             ))}
             {days.map((d) => (
               <button
+                type="button"
                 key={d.getTime()}
                 className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, today) && s.today)}
                 onClick={() => openMain(toDateKey(d))}
@@ -308,6 +310,7 @@ export const Widget = () => {
                 return (
                   <li key={e.key}>
                     <button
+                      type="button"
                       className={cx(s.event, join && s.withJoin)}
                       style={color(e)}
                       onClick={() => openMain(toDateKey(shownDay(e, today)))}
@@ -317,6 +320,7 @@ export const Widget = () => {
                     </button>
                     {join && (
                       <button
+                        type="button"
                         className={s.joinIcon}
                         onClick={() => void openExternal(join.url)}
                         title={t.meeting.joinTitle(join.provider)}

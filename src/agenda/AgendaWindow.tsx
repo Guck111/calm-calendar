@@ -77,7 +77,7 @@ export const AgendaWindow = () => {
     <div className={cx(g.glass, s.panel)}>
       {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
       {(status ? signedIn && failed : unread) && (
-        <button className={cx(s.note, s.failed)} onClick={() => refresh()}>
+        <button type="button" className={cx(s.note, s.failed)} onClick={() => refresh()}>
           {t.widget.loadFailed}
         </button>
       )}
@@ -100,12 +100,12 @@ export const AgendaWindow = () => {
                     const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
                     return (
                       <li key={e.key} className={cx(s.row, isPast(e, now) && s.past, isNow(e, now) && s.now)} style={color(e)}>
-                        <button className={s.event} onClick={() => open(toDateKey(day))}>
+                        <button type="button" className={s.event} onClick={() => open(toDateKey(day))}>
                           <span className={s.when}>{when(e, day)}</span>
                           <span className={s.title}>{titleOf(e)}</span>
                         </button>
                         {join && (
-                          <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
+                          <button type="button" className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
                             <Video size={13} /> {t.meeting.join}
                           </button>
                         )}
@@ -120,7 +120,7 @@ export const AgendaWindow = () => {
         )}
         <TaskError />
       </div>
-      <button className={s.footer} onClick={() => open()}>
+      <button type="button" className={s.footer} onClick={() => open()}>
         {t.common.openCalendar}
       </button>
     </div>

@@ -4,7 +4,6 @@
 // New language: dictionary in ./xx.ts, a line in LANGUAGES below, phrase parsing in lib/quick-xx.ts.
 import { broadcast, inTauri, subscribe } from "../api/bus";
 import { readJson, writeJson } from "../lib/storage";
-import { dateFormat } from "../lib/date-format";
 import type { OwnWords } from "../lib/own-words";
 import { en } from "./en";
 import { ru, type Dict } from "./ru";
@@ -249,7 +248,7 @@ export const weekStart = (): number => (weekStartSetting === "system" ? regionWe
 
 /** 12-hour time format in this region (en-US) */
 export const regionUses12h = (): boolean => {
-  const cycle = dateFormat({ hour: "numeric" }).resolvedOptions().hourCycle;
+  const cycle = new Intl.DateTimeFormat(ownWords?.dates.pattern ?? locale, { hour: "numeric" }).resolvedOptions().hourCycle;
   return cycle === "h11" || cycle === "h12";
 };
 

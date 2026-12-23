@@ -20,14 +20,14 @@ export const startOfDay = (d: Date): Date => addCalendarDays(d, 0);
 
 /** Wall clock hours stored in UTC so the system time zone doesn't normalize them. */
 export class WallClockDate extends Date {
-  getFullYear() { return this.getUTCFullYear(); }
-  getMonth() { return this.getUTCMonth(); }
-  getDate() { return this.getUTCDate(); }
-  getDay() { return this.getUTCDay(); }
-  getHours() { return this.getUTCHours(); }
-  getMinutes() { return this.getUTCMinutes(); }
-  getSeconds() { return this.getUTCSeconds(); }
-  getTimezoneOffset() { return 0; }
+  override getFullYear() { return this.getUTCFullYear(); }
+  override getMonth() { return this.getUTCMonth(); }
+  override getDate() { return this.getUTCDate(); }
+  override getDay() { return this.getUTCDay(); }
+  override getHours() { return this.getUTCHours(); }
+  override getMinutes() { return this.getUTCMinutes(); }
+  override getSeconds() { return this.getUTCSeconds(); }
+  override getTimezoneOffset() { return 0; }
 }
 
 // Shift by calendar days: correct across the switch to summer and winter time
