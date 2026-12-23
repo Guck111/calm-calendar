@@ -84,6 +84,7 @@ export const withWritten = (known: EventsByCalendar, written: WrittenEvent, show
       .filter((e) => (isHere || sameCalendar(id, from) ? e.id !== raw.id && !isDay(e) : isCopy(e) || !(old && isDay(old) && isMeeting(e))))
       .map((e) => (now && (isCopy(e) || wentAlong(e, id, now.start)) ? { ...e, start: now.start, end: now.end, allDay: now.allDay } : e));
     const own = events.find((e) => e.id === raw.id);
+    if (isHere && own && isOlder(raw, own)) return [...others, own];
     const event = id === calendarId ? now : isHere && eventIn(id, { reminders: own?.reminders ?? "default", emailReminders: own?.emailReminders });
     return event ? [...others, event] : others;
   });

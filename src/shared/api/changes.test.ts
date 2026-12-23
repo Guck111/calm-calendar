@@ -226,6 +226,10 @@ describe("an event deleted, moved away or cut off", () => {
     const { change } = settled(NO_VERSIONS, message({ comes: [move] }), () => read);
     expect(withChange(places, change)[MINE]).toEqual([]);
     expect(withChange(places, change)[OTHER].map(seen)).toMatchObject([{ title: "Changed since", reminders: [5] }]);
+    // a read of the new calendar that was not saved, as for the reminders, has a later change already
+    const readSince = { ...places, [OTHER]: [placedIn(OTHER, read)] };
+    const after = withChange(readSince, settled(NO_VERSIONS, message({ comes: [move] }), nothingSaved).change);
+    expect([after[MINE], after[OTHER].map(seen)]).toMatchObject([[], [{ title: "Changed since", reminders: [5] }]]);
     // the time in the answer is of a change before the move, so it says nothing of the event in the first calendar
     const later = { ...places, [MINE]: [placedIn(MINE, raw({ updated: at(5) }))] };
     const moved = withChange(later, settled(NO_VERSIONS, message({ comes: [move] }), nothingSaved).change);
