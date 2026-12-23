@@ -108,11 +108,11 @@ export function unexplained(text) {
   });
 }
 
-/** Lines where vi.mock("../x"), vi.importActual("../x") or typeof import("../x") reaches src/ past its alias: the rule on
+/** Lines where vi.mock("../x"), vi.importActual("../x") or a type import("../x") reaches src/ past its alias: the rule on
  *  imports does not see these. In e2e/ a path between its own files stays relative */
 export function pastAlias(file, text) {
   const path = file.startsWith("src/") ? /^(?:.*\/)?\.\.\/|^@root\/src\// : /^(?:(?:\.\.\/)+|@root\/)src\//;
-  return [...text.matchAll(/(?:\bvi\.\w+|\btypeof\s+import)(?:<.*?>)?\(\s*["'`]([^"'`\n]+)/g)].flatMap(({ 1: target, index }) => {
+  return [...text.matchAll(/(?:\bvi\.\w+|\bimport)(?:<.*?>)?\(\s*["'`]([^"'`\n]+)/g)].flatMap(({ 1: target, index }) => {
     const before = text.slice(0, index).split("\n");
     const isExample = before.at(-1).split(/["'`]/).length % 2 === 0;
     return path.test(target) && !isExample ? [before.length] : [];

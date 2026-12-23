@@ -176,6 +176,7 @@ const VIOLATIONS = {
   "src/model/mock.test.ts": ['import { vi } from "vitest";\nvi.mock("../app/App", () => ({}));', "write @/ for src/"],
   "src/model/actual.test.ts": ['import { vi } from "vitest";\nexport const real = vi.importActual<object>(\n  "../app/App",\n);', "write @/ for src/"],
   "src/model/typeof.test.ts": ['export type App = typeof import("../app/App");', "write @/ for src/"],
+  "src/shared/lib/type.ts": ['export type Q = import("../../ui/P").P;', "write @/ for src/"],
   "e2e/live/mock.test.ts": ['import { vi } from "vitest";\nvi.mock("../../src/app/App", () => ({}));', "write @/ for src/"],
   "e2e/ui/up.ts": ['import { f } from "../../src/app/App";\nexport const g = f;', "write @/ for src/"],
   "src/ui/Conditional.tsx": ["export const C = ({ x }: { x: boolean }) => { if (x) useState(1); return null; };", "react-hooks(rules-of-hooks)"],
