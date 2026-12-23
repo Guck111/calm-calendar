@@ -110,8 +110,8 @@ export type Write = {
   leaveOut: (calendarId: string, series: string) => void;
   /** the calendar is not as this window knows it, though no request changed it */
   touch: (calendarId: string) => void;
-  /** an event Google was only asked for is as this write is to leave it */
-  found: (calendarId: string, event: { id: string }) => void;
+  /** Called before Google is asked for an event. What it returns tells that the event is as this write is to leave it */
+  look: (calendarId: string) => (event: { id: string }) => void;
 };
 
 const isOf = (id: string) => ({ raw }: Come): boolean => raw.id === id || raw.recurringEventId === id;
@@ -157,9 +157,9 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
         change.comes = change.comes.filter((come) => !isOf(series)(come));
         change.touched.push({ calendarIds: [calendarId], id: series });
       },
-      found: (calendarId, event) => {
-        const now = moment();
-        change.comes.push({ calendarId, raw: event, sent: sentIn(), began: now, at: now });
+      look: (calendarId) => {
+        const began = moment();
+        return (event) => void change.comes.push({ calendarId, raw: event, sent: sentIn(), began, at: moment() });
       },
       touch: (calendarId) => {
         const isNamed = change.touched.some(({ calendarIds }) => calendarIds.includes(calendarId));

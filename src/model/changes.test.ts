@@ -490,6 +490,31 @@ describe("an event", () => {
     }, ["Lunch 10/12", "New 11/12", "Other 11/12"]);
   });
 
+  it("made at Google though its answer was lost, looked for again and deleted before that answer comes, stays away", async () => {
+    const app = await started();
+    lost = ({ method }) => method === "POST";
+    const draft = newDraft(app, app.find("Other", 11), { title: "New" });
+    const first = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
+    lost = () => false;
+    await wait();
+    await app.refresh();
+    reads = () => PAUSED;
+    const real = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let answer = () => {};
+    mocks.google.mockImplementation(async (...args: unknown[]) => {
+      const found = await real(...args);
+      if (args[1] === "GET" && /events\/[0-9a-f]{32}$/.test(args[2] as string)) await new Promise<void>((done) => (answer = done));
+      return found;
+    });
+    const saving = app.editor.saveFx({ draft: { ...draft, ...first.draft }, scope: "this" });
+    await wait(5);
+    await app.remove(app.find("New", 11));
+    answer();
+    await saving;
+    await wait();
+    expect([app.screen(), app.widget()]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch 10/12", "Other 11/12"]]);
+  });
+
   it("taken back from one calendar and refused in the other is not there", async () => {
     const app = await started();
     lost = ({ method }) => method === "POST";

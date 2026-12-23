@@ -1364,7 +1364,7 @@ const takeBack = async (send: Send, earlier: Creation, query?: Record<string, st
 
 /** @returns the event as it is now and what the next save has to know about it */
 const createFromDraft = async (
-  { send, found }: Write,
+  { send, look }: Write,
   draft: EventDraft,
   calendarId: string,
   body: Record<string, unknown>,
@@ -1375,7 +1375,7 @@ const createFromDraft = async (
   if (earlier && earlier !== creation) await takeBack(send, earlier, notify(draft));
   const after = triedOnce(creation, body);
   try {
-    return { now: { ...after, id: await createOnce(send, creation, body, query, (event) => found(calendarId, event)) }, creation: after };
+    return { now: { ...after, id: await createOnce(send, creation, body, query, () => look(calendarId)) }, creation: after };
   } catch (e) {
     throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
   }

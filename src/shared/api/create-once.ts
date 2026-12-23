@@ -58,15 +58,16 @@ const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Mad
   }
 };
 
-/** @param found told of the event when an earlier request made it as it is to be: no request brings it then
+/** @param look called before Google is asked for an event of an earlier request; what it returns is told of that event when
+ *  it is as it is to be: no request brings it then
  *  @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
  *  @returns id of the event */
 export const createOnce = async (
   send: Send,
   creation: Creation,
   body: Body,
-  query?: Query,
-  found: (event: Made) => void = () => {},
+  query: Query | undefined,
+  look: () => (event: Made) => void,
   idsLeft = creation.tried.length,
 ): Promise<string> => {
   const { id, calendarId, tried } = creation;
@@ -78,10 +79,11 @@ export const createOnce = async (
     if (toAppError(e).status !== 409) throw e;
     taken = e;
   }
+  const found = look();
   const made = await madeBefore(send, creation);
   if (!made) {
     if (!idsLeft) throw taken;
-    return createOnce(send, { ...creation, id: nextId(id) }, body, query, found, idsLeft - 1);
+    return createOnce(send, { ...creation, id: nextId(id) }, body, query, look, idsLeft - 1);
   }
   const changed = changedSince(tried, body);
   if (Object.keys(changed).length) {

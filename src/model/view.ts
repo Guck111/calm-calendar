@@ -1,6 +1,5 @@
 import { combine, createEvent, createStore, sample } from "effector";
 import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "../shared/lib/date";
-import { sameClock } from "../shared/lib/tz";
 import { inDemo } from "../shared/api/active-account";
 import { track } from "../shared/telemetry";
 import { readJson, writeJson } from "../shared/lib/storage";
@@ -28,10 +27,8 @@ const $cursorKey = createStore(toDateKey(new Date()))
   .on(todayClicked, () => toDateKey(new Date()))
   .on([dateSelected, dayOpened], (_, d) => toDateKey(d));
 
-const $computerZone = createStore(localTimeZone())
+const $systemZone = createStore(localTimeZone())
   .on([minuteTicked, todayClicked, dateSelected, dayOpened, prevClicked, nextClicked, viewChanged], localTimeZone);
-/** the zone of the computer, or the one before it with the same clock: from Berlin to Paris nothing has to be read again */
-const $systemZone = createStore($computerZone.getState()).on($computerZone, (zone, next) => (sameClock(zone, next) ? zone : next));
 
 /** the zone before the one Windows has now */
 export const systemZoneChanged = sample({

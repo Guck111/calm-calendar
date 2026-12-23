@@ -52,7 +52,7 @@ import { $query, $results, queryChanged, searchFx, searchRequested } from "./sea
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
-import { $now, $range, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
+import { $now, $range, dateSelected, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -712,6 +712,22 @@ describe("turning the pages", () => {
     scopeBind(minuteTicked, { scope })(new Date());
     await wait(1_000);
     expect(scope.getState($events).map((e) => e.start)).toEqual([new Date(2026, 10, 11)]);
+  });
+
+  it("an all-day event of an old week stays on its day when the zone changes to one with the same clock now, but not then", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Asia/Seoul");
+    const { scope, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id) => [ev("trip", id, "me@x", 0, { start: new Date(2016, 10, 9), end: new Date(2016, 10, 10), allDay: true })]);
+    scopeBind(dateSelected, { scope })(new Date(2016, 10, 9));
+    await wait(1_000);
+    listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+    // half an hour behind Seoul from August 2015 to May 2018
+    vi.stubEnv("TZ", "Asia/Pyongyang");
+    scopeBind(minuteTicked, { scope })(new Date());
+    await wait(1_000);
+    expect(scope.getState($events).map((e) => [e.start, e.end])).toEqual([[new Date(2016, 10, 9), new Date(2016, 10, 10)]]);
   });
 
   it("a change of the zone to one with the same clock asks Google for nothing, to another one it does", async () => {

@@ -8,7 +8,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import { changeEvents, covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
 import { affectedBy, affectedByWrite, placed, withChange, type EventsByCalendar } from "../shared/api/written";
-import { addDays, type DateRange } from "../shared/lib/date";
+import { addDays, localTimeZone, type DateRange } from "../shared/lib/date";
 import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { whenPagingStops } from "../shared/lib/paging";
 import { logError } from "../shared/lib/log";
@@ -18,6 +18,7 @@ import { $accounts, $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx
 import { $calendarById, $calendars, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt, oldest } from "./connection";
 import { $lang, languageChanged } from "./locale";
+import { sameClock } from "../shared/lib/tz";
 import { $range, $view, systemZoneChanged } from "./view";
 
 /** reload calendars and events ("refresh" button, returning to the window) */
@@ -324,7 +325,8 @@ sample({
   fn: ({ calendars, range, id, earlier }) => ({ calendars, range, id: id + 1, earlier }),
   target: fetchEventsFx,
 });
-sample({ clock: systemZoneChanged, fn: () => undefined, target: reloadRequested });
+// from Berlin to Paris nothing has to be read again
+sample({ clock: systemZoneChanged, filter: (before) => !sameClock(before, localTimeZone()), fn: () => undefined, target: reloadRequested });
 sample({ clock: copiesDue, fn: () => undefined, target: rereadRequested });
 sample({
   clock: rereadRequested,
