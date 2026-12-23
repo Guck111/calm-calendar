@@ -11,7 +11,7 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 ## Commands
 
 - `npx vitest run <file>`: tests of one file. `npm test`: all unit tests.
-- `npx tsc --noEmit`, `npx tsc -p e2e`: types. `npm run lint`: code rules; `-- --update` after fixing an old violation. `npm run knip`: unused code. `npm run test:ui -- <file>`: interface tests on mock data.
+- `npm run typecheck`, `npx tsc -p e2e`: types (the first one also learns the classes of a changed `.module.css`). `npm run lint`: code rules; `-- --update` after fixing an old violation. `npm run knip`: unused code. `npm run test:ui -- <file>`: interface tests on mock data.
 - In `src-tauri`: `cargo test`, `cargo clippy --all-targets -- -D warnings`. In `analytics`: `npm test`, `npm run typecheck`.
 
 ## Rules

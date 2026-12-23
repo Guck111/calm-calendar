@@ -137,7 +137,7 @@ To build without a tag: Actions → release → Run workflow. The signed install
 
 ```powershell
 npm test               # dates, event layout, quick add parser, reminders, forms
-npx tsc --noEmit       # types
+npm run typecheck      # types; first writes the classes of the CSS modules to .css-types/ (scripts/css-types.mjs), as npm ci does
 npx tsc -p e2e         # types of the end-to-end tests
 npx tsc -p promo       # types of the build for screenshots and videos
 npm run lint           # code rules (oxlint) of the app, analytics/, e2e/ and scripts/; install analytics/ first here too

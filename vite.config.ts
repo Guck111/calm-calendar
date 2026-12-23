@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { writeCssTypes } from "./scripts/css-types.mjs";
 const host = process.env.TAURI_DEV_HOST;
 
 /** The source maps of the windows' scripts stay out of the app: they go to sourcemaps/, which the release keeps
@@ -27,9 +28,17 @@ const sourceMapsAside = (): Plugin => {
   };
 };
 
+/** While the dev server runs, the editor knows the classes of a CSS module as soon as it is saved */
+const cssTypes = (): Plugin => ({
+  name: "css-types",
+  async hotUpdate({ file, server }) {
+    if (this.environment.name === "client" && file.endsWith(".module.css")) await writeCssTypes(server.config);
+  },
+});
+
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [react(), sourceMapsAside()],
+  plugins: [react(), sourceMapsAside(), cssTypes()],
   build: {
     // "hidden": the scripts do not point to their maps
     sourcemap: "hidden" as const,

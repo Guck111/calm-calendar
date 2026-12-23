@@ -13,6 +13,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    /* the classes of the CSS modules: scripts/css-types.mjs */
+    "rootDirs": [".", ".css-types"],
 
     /* Linting */
     "strict": true,
