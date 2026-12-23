@@ -249,6 +249,10 @@ describe(".ics recurrence rules", () => {
     expect(parseRule("RRULE:FREQ=DAILY;COUNT;")).toMatchObject({ freq: "DAILY", interval: 1 });
   });
 
+  it("the RRULE: prefix in the middle of a rule makes it one we can't expand", () => {
+    expect(parseRule("FREQ=DAILY;RRULE:INTERVAL=2")).toBeNull();
+  });
+
   it("reads the week start, BYDAY with a two-digit number, the edge month days and months, and COUNT=1", () => {
     expect(parseRule("FREQ=WEEKLY;WKST=SU")?.wkst).toBe(0);
     expect(parseRule("FREQ=YEARLY;BYDAY=20MO")?.byDay).toEqual([{ n: 20, wd: 1 }]);

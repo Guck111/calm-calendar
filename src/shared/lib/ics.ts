@@ -343,7 +343,6 @@ const numbers = (v: string | undefined, min: number, max: number): number[] | nu
 /** null — a rule with something we can't expand */
 export const parseRule = (value: string): IcsRule | null => {
   const parts = new Map<string, string>();
-  // Stryker disable next-line Regex: no part of a rule holds "RRULE:" inside it
   for (const p of value.replace(/^RRULE:/i, "").split(";")) {
     const [k, v] = p.split("=");
     if (k && v !== undefined) parts.set(k.toUpperCase(), v.toUpperCase());
