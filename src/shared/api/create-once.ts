@@ -34,8 +34,20 @@ export const triedOnce = (creation: Creation, body: Body): Creation => ({
   tried: [...creation.tried, Object.fromEntries(Object.entries(body).map(([field, value]) => [field, fieldText(value)]))],
 });
 
-/** "As in the calendar" also drops the event's own list of reminders */
-const CLEARED: Body = { reminders: { useDefault: true, overrides: null } };
+/** "As in the calendar" also drops the event's own list of reminders. No repeat is an empty list, as for a series */
+const CLEARED: Body = { reminders: { useDefault: true, overrides: null }, recurrence: [] };
+
+const HIDDEN = "extendedProperties";
+type Hidden = Record<string, Record<string, unknown>>;
+/** Google changes the hidden fields one by one: one tried before and not wanted now stays unless it is named with a null
+ *  https://developers.google.com/workspace/calendar/api/guides/extended-properties */
+const hiddenNow = (tried: Creation["tried"], now: Hidden = {}): Hidden => {
+  const before = tried.flatMap((sent) => (sent[HIDDEN] ? Object.entries(JSON.parse(sent[HIDDEN]) as Hidden) : []));
+  const result: Hidden = {};
+  for (const [scope, fields] of before) for (const key of Object.keys(fields)) result[scope] = { ...result[scope], [key]: null };
+  for (const [scope, fields] of Object.entries(now)) result[scope] = { ...result[scope], ...fields };
+  return result;
+};
 
 /** Fields that may differ in the event one of the earlier requests made. Start and end go together, Google checks them
  *  as a pair */
@@ -43,7 +55,8 @@ const changedSince = (tried: Creation["tried"], body: Body): Body => {
   const differs = (field: string) => tried.some((sent) => sent[field] !== (field in body ? fieldText(body[field]) : undefined));
   const changed = [...tried.flatMap(Object.keys), ...Object.keys(body)].filter(differs);
   if (changed.includes("start") || changed.includes("end")) changed.push("start", "end");
-  return Object.fromEntries(changed.map((field) => [field, body[field] ?? CLEARED[field] ?? null]));
+  return Object.fromEntries(changed.map((field) =>
+    [field, field === HIDDEN ? hiddenNow(tried, body[HIDDEN] as Hidden | undefined) : (body[field] ?? CLEARED[field] ?? null)]));
 };
 
 type Made = { id: string; status?: string };

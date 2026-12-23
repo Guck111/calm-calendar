@@ -149,6 +149,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Reminder rows, up to five, own time. Auto: `e2e/ui/reminder.e2e.ts` "an event shows its own reminders; a third one with a custom time is saved".
 - "More" opens by itself when used. Auto: `src/ui/EventEditor.test.tsx` "More is open at once for travel time".
 - Move to another calendar of the same account. Auto: `src/shared/api/calendar-write.test.ts` "after a move to another calendar the event is patched in its new calendar".
+- After a lost answer a repeated save leaves in Google what the form shows, also fields taken back. Auto: `src/shared/api/lost-answers.test.ts` "given and taken back before the second save: the event is as if made at once", `src/shared/api/lost-answers.test.ts` "taken off before the second save is taken off the event".
 - A failed save after a move repeats without the move. Auto: `src/shared/api/lost-answers.test.ts` "nothing fails: the move, then the changed fields".
 - Save sends only changed fields, nothing when unchanged. Auto: `src/shared/api/calendar-write.test.ts` "only changed fields are sent; start and end always go together".
 - "Check the date and time" for bad dates and the DST gap. Auto: `src/model/edge-cases.test.ts` "the hour skipped by the switch to summer time is an error", `e2e/ui/format.e2e.ts` "does not save a wrong date or time".

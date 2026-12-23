@@ -18,6 +18,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy and when you remove it from a later day.
 - **No event shows twice while Google is busy or the network is gone**: a day with its own changes after "This and following", an event the app took back after a failed save, or one saved to another calendar after its answer was lost.
 - A meeting deleted in one of your accounts stays away from it when the other account could not be reached.
+- When Google's answer to a new event is lost and you save it again without "Remind even in Do not disturb", the mark is taken off.
 - An all-day event stays on its day after Windows changes its time zone, also without a network.
 - If the calendar itself fails to draw, the widget, the tray agenda and the reminders go on.
 - Two quick changes of one event, such as a drag and a new color, both stay on screen, whichever answer comes first.

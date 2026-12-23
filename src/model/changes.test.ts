@@ -515,6 +515,20 @@ describe("an event", () => {
     expect([app.screen(), app.widget()]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch 10/12", "Other 11/12"]]);
   });
 
+  it("made at Google with the Do not disturb mark, its answer lost, then saved without the mark: it has none, there and on screen", async () => {
+    const app = await started();
+    lost = ({ method }) => method === "POST";
+    reads = () => (requests.length ? PAUSED : undefined);
+    const draft = newDraft(app, app.find("Other", 11), { title: "New", remindInQuiet: true });
+    const first = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
+    lost = () => false;
+    const left = { ...draft, ...first.draft };
+    await app.editor.saveFx({ draft: { ...left, ...app.editor.remindInQuietChange(left, false) }, scope: "this" });
+    await wait();
+    expect(events[ME].at(-1)).toMatchObject({ summary: "New", extendedProperties: { private: {} } });
+    expect(app.find("New", 11).remindInQuiet).toBeUndefined();
+  });
+
   it("taken back from one calendar and refused in the other is not there", async () => {
     const app = await started();
     lost = ({ method }) => method === "POST";
