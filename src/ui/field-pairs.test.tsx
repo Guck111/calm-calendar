@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { $draft, $editorError, editClicked, editorClosed, eventOpened, loadSeriesFx, saveFx, slotClicked } from "../model/editor";
 import { draftRule, followingRecurrence } from "../shared/api/calendar";

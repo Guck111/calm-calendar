@@ -7,6 +7,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # TypeScript 7.1 refuses mixed lists of units (clock: [a, b]) in the types of Effector 23.5: effector/effector#1405
+    ignore:
+      - dependency-name: typescript
+        versions: [">=7.1"]
 
   - package-ecosystem: cargo
     directory: "/src-tauri"
