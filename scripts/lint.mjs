@@ -3,7 +3,8 @@
 // It counts equal messages of a file, not lines, so moving code within a file changes nothing.
 // npm run lint -- --update takes the fixed ones off the list and adds nothing. Only with --moved it follows code that
 // moved to another file, prints what that adds, and still gives no rule more than before in all the files together.
-import { spawnSync } from "node:child_process";
+// npm run lint -- --base <commit> compares the list itself with the one of that commit: CI does, on every pull request.
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -104,6 +105,17 @@ export function unexplained(text) {
   });
 }
 
+/** What the list in `root` allows more of than the list of the commit `base`; a base without a list allows this first one */
+export function listGrowth(root, base) {
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  if (!git("ls-tree", "--name-only", base, "--", LIST)) return [];
+  const before = JSON.parse(git("show", `${base}:${LIST}`));
+  const now = JSON.parse(readFileSync(join(root, LIST), "utf8"));
+  const more = grown(now.files, before.files);
+  if (now.nestedTernaries > before.nestedTernaries) more.push(NESTED_TERNARY);
+  return more.map((rule) => `${LIST} allows more than ${base}: ${rule}`);
+}
+
 function runOxlint(root) {
   const oxlint = join(createRequire(import.meta.url).resolve("oxlint/package.json"), "../bin/oxlint");
   const folders = FOLDERS.filter((folder) => existsSync(join(root, folder)));
@@ -164,8 +176,9 @@ export function lint(root, { update = false, moved = false, show = console.log }
 }
 
 if (process.argv[1]?.endsWith("lint.mjs")) {
-  const problems = lint(".", { update: process.argv.includes("--update"), moved: process.argv.includes("--moved") });
+  const base = process.argv.indexOf("--base");
+  const problems = base > 0 ? listGrowth(".", process.argv[base + 1]) : lint(".", { update: process.argv.includes("--update"), moved: process.argv.includes("--moved") });
   for (const problem of problems) console.log(problem);
   if (problems.length > 0) process.exit(1);
-  console.log("lint: no new violations");
+  console.log(base > 0 ? "lint: the list of old violations did not grow" : "lint: no new violations");
 }

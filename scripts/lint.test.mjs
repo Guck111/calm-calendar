@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { added, compare, grown, lint, listOf, unexplained, violations } from "./lint.mjs";
+import { parse } from "yaml";
+import { added, compare, grown, lint, listGrowth, listOf, unexplained, violations } from "./lint.mjs";
 
 const LIST = "scripts/lint-old-violations.json";
 const COMPLEX = "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.";
@@ -55,6 +57,51 @@ describe("the list of old violations", () => {
     expect(grown(listOf([due("a.ts", 1), due("a.ts", 5), due("b.ts", 5)]), old)).toEqual(["typescript(no-non-null-assertion)"]);
     expect(grown({ "a.ts": { [COMPLEX]: 1 } }, { "a.ts": { [COMPLEX.replace("21", "25")]: 1 } })).toEqual([]);
     expect(grown({ "a.ts": { [COMPLEX.replace("21", "25")]: 1 } }, { "a.ts": { [COMPLEX]: 1 } })).toEqual(["eslint(complexity)"]);
+  });
+});
+
+describe("the list next to the one of the base branch", () => {
+  let root;
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, stdio: "pipe" });
+  const writeList = (files, nestedTernaries = 0) => {
+    mkdirSync(join(root, "scripts"), { recursive: true });
+    writeFileSync(join(root, LIST), JSON.stringify({ nestedTernaries, files }));
+  };
+  const commit = () => {
+    git("add", ".");
+    git("commit", "-q", "--allow-empty", "-m", "base");
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "lint-base-"));
+    git("init", "-q");
+  });
+  afterEach(() => rmSync(root, { recursive: true }));
+
+  it("may be shorter or name another file, but an entry added by hand fails", () => {
+    writeList({ "a.ts": { [DUE]: 2 } }, 3);
+    commit();
+    expect(listGrowth(root, "HEAD")).toEqual([]);
+    writeList({ "a.ts": { [DUE]: 1 }, "b.ts": { [DUE]: 1 } }, 2);
+    expect(listGrowth(root, "HEAD")).toEqual([]);
+    writeList({ "a.ts": { [DUE]: 2 }, "b.ts": { [DUE]: 1 } }, 3);
+    expect(listGrowth(root, "HEAD")).toEqual([`${LIST} allows more than HEAD: typescript(no-non-null-assertion)`]);
+    writeList({ "a.ts": { [DUE]: 2 } }, 4);
+    expect(listGrowth(root, "HEAD")).toEqual([`${LIST} allows more than HEAD: eslint(no-nested-ternary)`]);
+  });
+
+  it("passes where the base has no list yet, and fails where the base cannot be read", () => {
+    commit();
+    writeList({ "a.ts": { [DUE]: 1 } }, 1);
+    expect(listGrowth(root, "HEAD")).toEqual([]);
+    expect(() => listGrowth(root, "HEAD~1")).toThrow("HEAD~1");
+  });
+
+  it("is compared on every pull request, with the commit it is merged into", () => {
+    const { steps } = parse(readFileSync(".github/workflows/ci.yml", "utf8")).jobs.checks;
+    expect(steps.find(({ uses }) => uses?.startsWith("actions/checkout")).with["fetch-depth"]).toBe(2);
+    const step = steps.find(({ run }) => run === "npm run lint -- --base HEAD~1");
+    expect(step.if).toBe("github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'more old violations')");
   });
 });
 
