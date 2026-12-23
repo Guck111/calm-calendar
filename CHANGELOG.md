@@ -15,7 +15,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - When the sign-in of one of several accounts expires, its events leave the widget and the tray agenda at once, not minutes later.
 - **Your changes stay when the connection is lost**: without a network the calendar shows saved data, and now it has what you moved, added or deleted before. An event no longer returns to its old time, and a deleted one does not come back. A change of a whole recurring event may still show only once you are online.
 - Without a network the widget shows the saved days it has also on a new day, and says that not everything loaded.
-- After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy.
+- After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy and when you remove it from a later day.
+- **No event shows twice while Google is busy or the network is gone**: a day with its own changes after "This and following", an event the app took back after a failed save, or one saved to another calendar after its answer was lost.
+- A meeting deleted in one of your accounts stays away from it when the other account could not be reached.
+- Two quick changes of one event, such as a drag and a new color, both stay on screen, whichever answer comes first.
 - Deletions left from the last time the app was closed go to Google one after another, and their events are not shown meanwhile.
 
 ## 0.20.7 — 2026-12-22
