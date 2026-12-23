@@ -1,6 +1,6 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
@@ -15,13 +15,14 @@ import {
   openTaskRequested,
   taskOpened,
 } from "@/model/tasks";
+import { $taskDrafts, $typedLines, lineTyped, taskDraftDone, taskTyped, type TaskDraft } from "@/model/task-drafts";
 import { $today } from "@/model/view";
-import type { Task, TaskList } from "@/shared/api/tasks";
+import { NOTES_MAX, TITLE_MAX, type Task, type TaskList } from "@/shared/api/tasks";
 import { DEMO } from "@/shared/api/demo";
 import { t } from "@/shared/i18n";
 import { titleOf } from "@/shared/lib/title";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "@/shared/lib/date";
-import { isOverdue, nesting, orderTasks } from "@/shared/lib/tasks";
+import { isOverdue, isTemp, nesting, orderTasks } from "@/shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { DateField } from "./DateField";
@@ -54,9 +55,10 @@ const onOneLine = (field: HTMLTextAreaElement): string => {
   return field.value;
 };
 
-/** the cursor where it stands in a field of one line */
-const focusAtEnd = (field: HTMLTextAreaElement) => {
-  field.focus();
+/** The cursor where it stands in a field of one line. A task opened again after a sign-in does not take the focus from
+ *  where it is now */
+const focusAtEnd = (field: HTMLTextAreaElement, resumed: boolean) => {
+  if (!resumed || document.activeElement === document.body) field.focus();
   field.setSelectionRange(-1, -1);
 };
 
@@ -90,20 +92,32 @@ const TaskEditor = ({ task }: { task: Task }) => {
     $movingTasks,
   ]);
   const { into, outOf, canHaveSubtasks } = nesting(tasks, task, movingTasks);
-  const [title, setTitle] = useState(task.title);
-  const [notes, setNotes] = useState(task.notes ?? "");
-  const [due, setDue] = useState(task.due ?? "");
+  const [drafts, keepTyped, done] = useUnit([$taskDrafts, taskTyped, taskDraftDone]);
+  const typed: TaskDraft | undefined = drafts[task.key]?.typed;
+  const { title, notes, due } = { title: task.title, notes: task.notes ?? "", due: task.due ?? "", ...typed };
+  const type = (change: TaskDraft) => keepTyped({ task, typed: change });
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const resumed = useRef(typed !== undefined);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
-  useEffect(() => focusAtEnd(input.current as HTMLTextAreaElement), []);
+  useEffect(() => focusAtEnd(input.current as HTMLTextAreaElement, resumed.current), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
 
   const store = () => change({ key: task.key, changes: { title, notes, due: due || null } });
+  // another task opened from the widget or its day takes this one's place
+  useEffect(() => taskOpened.watch((key) => {
+    if (key === null || key === task.key) return;
+    store();
+    done(task.key);
+  }));
+  const close = () => {
+    done(task.key);
+    open(null);
+  };
   const save = () => {
     store();
-    open(null);
+    close();
   };
   const saveAnd = (next: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
     if (!(e.currentTarget.form as HTMLFormElement).reportValidity()) return;
@@ -118,7 +132,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
     if (e.key !== "Escape") return;
     // the pulled-out panel stays: Esc only closes the task
     e.stopPropagation();
-    open(null);
+    close();
   };
   const onBlur = (e: FocusEvent<HTMLFormElement>) => {
     // the focus went to another window or stays inside the editor, its date's calendar included: nothing to save yet
@@ -133,7 +147,8 @@ const TaskEditor = ({ task }: { task: Task }) => {
         ref={input}
         className={cx(s.field, s.name)}
         value={title}
-        onChange={(e) => setTitle(onOneLine(e.target))}
+        maxLength={TITLE_MAX}
+        onChange={(e) => type({ title: onOneLine(e.target) })}
         onPaste={pasteOnOneLine}
         onKeyDown={saveOnEnter}
         rows={1}
@@ -143,7 +158,8 @@ const TaskEditor = ({ task }: { task: Task }) => {
       <textarea
         className={cx(s.field, s.notes)}
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        maxLength={NOTES_MAX}
+        onChange={(e) => type({ notes: e.target.value })}
         aria-label={t.tasks.notes}
         placeholder={t.tasks.notes}
         rows={2}
@@ -153,11 +169,11 @@ const TaskEditor = ({ task }: { task: Task }) => {
           className={cx(s.field, s.date)}
           value={due}
           optional
-          onChange={setDue}
+          onChange={(day) => type({ due: day })}
           aria-label={t.tasks.due}
         />
         {due && (
-          <button type="button" className={s.textButton} onClick={() => setDue("")}>
+          <button type="button" className={s.textButton} onClick={() => type({ due: "" })}>
             {t.tasks.noDue}
           </button>
         )}
@@ -218,10 +234,19 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
     $today,
     $movingTasks,
   ]);
-  const moving = movingTasks.includes(task.key);
+  // a new task changes its key with Google's answer: open before that, it would close with what was typed
+  const moving = movingTasks.includes(task.key) || isTemp(task);
   // opened from the widget or its day while it moves: the editor waits for Google's answer
   const editing = openKey === task.key && !moving;
   const startDrag = useTaskDrag();
+  const line = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (editing) wasEditing.current = true;
+    // the editor took the focus away with it. While the task moves its button is off and takes none, so once more after
+    // Stryker disable next-line OptionalChaining: the button is not there only while the editor has the focus
+    if (wasEditing.current && document.activeElement === document.body) line.current?.focus();
+  }, [editing, moving]);
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
       <TaskCheck task={task} onToggle={() => toggle(task.key)} disabled={moving} />
@@ -230,6 +255,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
       ) : (
         <div className={s.text}>
           <button
+            ref={line}
             type="button"
             className={s.title}
             data-task-title=""
@@ -256,8 +282,9 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
  *  for the next one; Esc closes it, and leaving it adds what is typed and closes it. Going to another window leaves
  *  it as it is */
 const NewSubtask = ({ task }: { task: Task }) => {
-  const [create, close] = useUnit([taskCreated, subtaskStarted]);
-  const [title, setTitle] = useState("");
+  const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
+  const title = lines[task.key]?.text ?? "";
+  const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
   const add = () => {
     if (title.trim()) create({ listId: task.listId, title, parent: task.id });
     setTitle("");
@@ -270,11 +297,13 @@ const NewSubtask = ({ task }: { task: Task }) => {
           autoFocus
           className={s.addInput}
           value={title}
+          maxLength={TITLE_MAX}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") add();
             if (e.key !== "Escape") return;
             e.stopPropagation();
+            setTitle("");
             close(null);
           }}
           onBlur={() => {
@@ -291,14 +320,16 @@ const NewSubtask = ({ task }: { task: Task }) => {
 };
 
 const NewTask = ({ list }: { list: TaskList }) => {
-  const create = useUnit(taskCreated);
-  const [title, setTitle] = useState("");
+  const [create, lines, typed] = useUnit([taskCreated, $typedLines, lineTyped]);
+  const title = lines[list.id]?.text ?? "";
+  const setTitle = (text: string) => typed({ id: list.id, account: list.account, text });
   return (
     <label className={s.add}>
       <Plus size={12} />
       <input
         className={s.addInput}
         value={title}
+        maxLength={TITLE_MAX}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || !title.trim()) return;

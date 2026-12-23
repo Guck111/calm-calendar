@@ -38,6 +38,10 @@ export type Task = {
 /** what the main window sends the widget and the tray agenda: its open tasks with a day, from the lists shown in the calendar */
 export type SharedTasks = { tasks: Task[] };
 
+/** the most characters Google keeps: developers.google.com/workspace/tasks/reference/rest/v1/tasks */
+export const TITLE_MAX = 1024;
+export const NOTES_MAX = 8192;
+
 /** due: null takes the day away */
 export type TaskChanges = Partial<Pick<Task, "title" | "notes" | "completed">> & { due?: string | null };
 

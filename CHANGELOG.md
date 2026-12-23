@@ -8,6 +8,13 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Long task titles can be read in the side panel**: a long title wraps to a second line instead of being cut to a fragment, and when you open a task, its title and notes grow with their text. Some corners, heights and gaps of the panel follow one scale.
 
+### Fixed
+
+- **What you type in a task is no longer lost** when your Google sign-in expires, when you click another task in the widget, or when Google is only just answering about a new task.
+- Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it.
+- After you save or close a task, the keyboard stays on it.
+- With an event card or another window open, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
+
 ## 0.20.8 — 2026-12-23
 
 ### Fixed

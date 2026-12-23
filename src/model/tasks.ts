@@ -18,6 +18,8 @@ export const subtaskStarted = createEvent<string | null>();
 /** the task open for editing in the side panel; null closes it */
 export const taskOpened = createEvent<string | null>();
 export const openTaskRequested = createEvent();
+/** a task with unsaved text is back after a new sign-in: its editor opens again, the panel stays as it is */
+export const taskResumed = createEvent<string>();
 
 /** accounts with a valid sign-in that allowed tasks, as one text: the tasks are read again only when it changes */
 export const $taskAccountsKey = $accounts.map((list) =>
@@ -181,7 +183,7 @@ export const $newSubtaskOf = createStore<string | null>(null)
   .reset(tasksEmptied);
 
 export const $openTask = createStore<string | null>(null)
-  .on(taskOpened, (_, key) => key)
+  .on([taskOpened, taskResumed], (_, key) => key)
   .on(tasksRemoved, closedIfRemoved)
   .on([tasksLoaded, tasksMerged], closedIfNotRead)
   .reset(tasksEmptied);
