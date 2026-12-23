@@ -223,7 +223,7 @@ describe("ticking and adding", () => {
     await click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await click(button("Plain task"));
-    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    fireEvent.click(screen.getByRole("dialog").previousElementSibling as HTMLElement); // the backdrop button
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -425,7 +425,8 @@ describe("ticking and adding", () => {
     await click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     const dialog = await openForm();
-    fireEvent.click(dialog.parentElement as HTMLElement);
+    expect((dialog.previousElementSibling as HTMLElement).tabIndex).toBe(-1); // the backdrop is mouse-only, Tab never lands on it
+    fireEvent.click(dialog.previousElementSibling as HTMLElement); // the backdrop button around the card
     expect(screen.queryByRole("dialog")).toBeNull();
     await openForm();
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Dated" } });
@@ -439,9 +440,20 @@ describe("ticking and adding", () => {
     await click(button("Call the bank"));
     await click(button("Edit"));
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Call the bank again" } });
-    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    fireEvent.click(screen.getByRole("dialog").previousElementSibling as HTMLElement); // the backdrop button
     expect(sent.patches).toEqual([{ title: "Call the bank again" }]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("clicking outside with a date that cannot be read keeps the editor and the typed date", async () => {
+    const { sent } = await show();
+    await click(button("Call the bank"));
+    await click(button("Edit"));
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1/5/x" } });
+    fireEvent.click(screen.getByRole("dialog").previousElementSibling as HTMLElement); // the backdrop button
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("1/5/x");
+    expect(sent.patches).toEqual([]);
   });
 
   it("a blank title adds nothing", async () => {

@@ -15,7 +15,7 @@ export const taskChanged = createEvent<{ key: string; changes: TaskChanges }>();
 /** the app gives a task the day of the event made from it */
 export const taskScheduled = createEvent<{ key: string; changes: TaskChanges }>();
 /** with a parent (its Google id) the new task is a subtask */
-export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string }>();
+export const taskCreated = createEvent<{ listId: string; title: string; notes?: string; due?: string; parent?: string }>();
 /** in: under the open task above it; out: a subtask goes to the list right after its task */
 export const taskMoved = createEvent<{ key: string; to: "in" | "out" }>();
 export const taskDeleted = createEvent<string>();
@@ -24,9 +24,9 @@ export const completedCleared = createEvent<string>();
 
 type Patch = { task: Task; changes: TaskChanges; version: number };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
-type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
-export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
-  createTask(list, { title, due, parent }),
+type Creation = { list: TaskList; title: string; notes?: string; due?: string; parent?: string; tempKey: string };
+export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, notes, due, parent }) =>
+  createTask(list, { title, notes, due, parent }),
 );
 type Move = { task: Task; place: TaskPlace };
 export const moveTaskFx = createEffect<Move, Task, AppError>(({ task, place }) => moveTask(task, place));
@@ -155,22 +155,23 @@ let tempSeq = 0;
 const creation = sample({
   clock: taskCreated,
   source: $taskLists,
-  fn: (lists, { listId, title, due, parent }): Creation | null => {
+  fn: (lists, { listId, title, notes, due, parent }): Creation | null => {
     const list = lists.find((l) => l.id === listId);
     const clean = title.trim();
     // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
-    return list && clean ? { list, title: clean, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
+    return list && clean ? { list, title: clean, notes: notes?.trim() || undefined, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
   },
 }).filterMap((c) => c ?? undefined);
 
 sample({
   clock: creation,
-  fn: ({ list, title, due, parent, tempKey }): Task => ({
+  fn: ({ list, title, notes, due, parent, tempKey }): Task => ({
     key: tempKey,
     id: tempKey.slice(tempKey.lastIndexOf("tmp-")),
     listId: list.id,
     account: list.account,
     title,
+    ...(notes ? { notes } : {}),
     ...(due ? { due } : {}),
     ...(parent ? { parent } : {}),
     completed: false,

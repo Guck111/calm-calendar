@@ -343,6 +343,17 @@
   padding: 24px;
   background: rgb(0 0 0 / 0.32);
 }
+.backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+.card {
+  position: relative;
+}
 .card {
   max-height: calc(100vh - 48px);
   overflow-y: auto;

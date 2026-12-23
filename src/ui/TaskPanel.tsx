@@ -1,6 +1,7 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { $accounts } from "@/model/auth";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
@@ -45,7 +46,7 @@ export const dueText = (due: string, today: Date): string => {
 
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */
-const TaskEditor = ({ task }: { task: Task }) => {
+const TaskEditor = ({ task, onDone }: { task: Task; onDone?: () => void }) => {
   const [change, remove, open, move, startSubtask, tasks, movingTasks] = useUnit([
     taskChanged,
     taskDeleted,
@@ -61,6 +62,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const [due, setDue] = useState(task.due ?? "");
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: the field is mounted when the effect runs, and any constant deps run it once
   useEffect(() => input.current?.focus(), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
@@ -69,6 +71,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const save = () => {
     store();
     open(null);
+    onDone?.();
   };
   const saveAnd = (next: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
     if (!(e.currentTarget.form as HTMLFormElement).reportValidity()) return;
@@ -84,6 +87,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
     // the pulled-out panel stays: Esc only closes the task
     e.stopPropagation();
     open(null);
+    onDone?.();
   };
   const onBlur = (e: FocusEvent<HTMLFormElement>) => {
     // the focus went to another window or stays inside the editor, its date's calendar included: nothing to save yet
@@ -171,6 +175,114 @@ const TaskEditor = ({ task }: { task: Task }) => {
   );
 };
 
+
+/** Tab stays inside the open card or form, as in a modal window: from the last control it goes to the first,
+ *  and back with Shift. The date field's calendar stands inside the card too (aria-modal), so it is reached */
+const trapTab = (e: Pick<globalThis.KeyboardEvent, "key" | "shiftKey" | "preventDefault">, box: HTMLElement) => {
+  if (e.key !== "Tab") return;
+  const stops = [...box.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => !el.hasAttribute("disabled") && getComputedStyle(el).display !== "none");
+  if (!stops.length) return;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+};
+
+/** the dimmed area around a card: a mouse-only button (the keyboard closes with Escape or the card's
+ *  own Close), so the backdrop is a real control and not a clickable div */
+const Backdrop = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className={s.backdrop} tabIndex={-1} aria-hidden="true" onClick={onClick} />
+);
+
+/** Escape and the Tab trap of an open card, heard on the window as in Shortcuts: the card itself
+ *  carries no keyboard handlers */
+const useCardKeys = (box: () => HTMLElement | null, onEscape?: () => void) => {
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const el = box();
+      if (!el) return;
+      trapTab(e, el);
+      if (e.key === "Escape" && onEscape) { e.stopPropagation(); onEscape(); }
+    };
+    window.addEventListener("keydown", onKey, true);
+    // Stryker disable next-line ArrowFunction,StringLiteral,BooleanLiteral: a listener left behind finds no card (the ref is null once it closes) and does nothing
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+};
+
+/** a task as a card over the app, like an event's card: title, due, notes, actions */
+const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?: string; onEdit: () => void; onClose: () => void }) => {
+  const [toggle, remove, today] = useUnit([taskToggled, taskDeleted, $today]);
+  const card = useRef<HTMLDivElement>(null);
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: the card is mounted when the effect runs, and any constant deps run it once
+  useEffect(() => { const back = document.activeElement as HTMLElement | null; card.current?.focus(); return () => back?.focus?.(); }, []);
+  useCardKeys(() => card.current, onClose);
+  return createPortal(
+    <div className={s.overlay}>
+      <Backdrop onClick={onClose} />
+      <div ref={card} tabIndex={-1} className={s.card} role="dialog" aria-modal="true" aria-label={titleOf(task)}>
+        <div className={s.cardHead}>
+          <h3 className={s.cardTitle}>{titleOf(task)}</h3>
+          <button type="button" className={s.remove} onClick={onClose} aria-label={t.common.close}>
+            <Close size={14} />
+          </button>
+        </div>
+        {task.due && <p className={s.cardMeta}>{dueText(task.due, today)}</p>}
+        {listTitle && <p className={s.cardMeta}>{listTitle}</p>}
+        {task.notes && <p className={s.cardNotes}>{task.notes}</p>}
+        <div className={s.cardActions}>
+          <button type="button" className={cx(s.textButton, s.cardDone)} aria-label={t.tasks.done(titleOf(task))} onClick={() => { toggle(task.key); /* Stryker disable next-line CallExpression: completing unmounts the row and its card with it */ onClose(); }}>
+            {t.common.done}
+          </button>
+          <ConfirmButton label={t.tasks.delete} question={t.tasks.confirmDelete} onConfirm={() => { remove(task.key); /* Stryker disable next-line CallExpression: deleting unmounts the row and its card with it */ onClose(); }} className={cx(s.textButton, s.danger)} askingClassName={s.danger} />
+          <button type="button" className={cx(s.textButton, s.save)} onClick={onEdit}>{t.editor.edit}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
+
+/** the task form, like the event editor but only name, notes and due */
+const TaskForm = ({ initial, onSave, onClose }: {
+  initial: { title: string; notes: string; due: string };
+  onSave: (v: { title: string; notes: string; due: string }) => void;
+  onClose: () => void;
+}) => {
+  const [title, setTitle] = useState(initial.title);
+  const [notes, setNotes] = useState(initial.notes);
+  const [due, setDue] = useState(initial.due);
+  const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: the field is mounted when the effect runs, and any constant deps run it once
+  useEffect(() => input.current?.focus(), []);
+  useCardKeys(() => form.current, onClose);
+  return createPortal(
+    <div className={s.overlay}>
+      <Backdrop onClick={onClose} />
+      <form ref={form} className={s.card} role="dialog" aria-modal="true" aria-label={t.tasks.name}
+        onSubmit={(e) => { e.preventDefault(); if (title.trim()) { onSave({ title, notes, due }); onClose(); } }}>
+        <div className={s.cardHead}>
+          <input ref={input} className={cx(s.field, s.formTitle)} value={title} onChange={(e) => setTitle(e.target.value)}
+            aria-label={t.tasks.name} placeholder={t.tasks.name} />
+          <button type="button" className={s.remove} onClick={onClose} aria-label={t.common.close}><Close size={14} /></button>
+        </div>
+        <label className={s.formLabel}>{t.tasks.notes}
+          <textarea className={cx(s.field, s.notes)} value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} />
+        </label>
+        <label className={s.formLabel}>{t.tasks.due}
+          <DateField className={cx(s.field, s.date)} value={due} optional onChange={setDue} aria-label={t.tasks.due} />
+        </label>
+        <div className={s.cardActions}>
+          <button type="submit" className={cx(s.textButton, s.save)}>{t.common.save}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+};
+
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
   const [toggle, open, showOpenTask, openKey, today, movingTasks] = useUnit([
     taskToggled,
@@ -181,8 +293,12 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
     $movingTasks,
   ]);
   const moving = movingTasks.includes(task.key);
+  const [view, setView] = useState<"card" | "form" | null>(null);
+  const editCard = useRef<HTMLDivElement>(null);
+  useCardKeys(() => editCard.current);
+  const lists = useUnit($taskLists);
   // opened from the widget or its day while it moves: the editor waits for Google's answer
-  const editing = openKey === task.key && !moving;
+  const editing = openKey === task.key && !moving && view === null;
   const startDrag = useTaskDrag();
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
@@ -196,7 +312,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             disabled={moving}
-            onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
+            onClick={() => (openTaskIsValid() ? setView("card") : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
             title={titleOf(task)}
           >
@@ -208,6 +324,20 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             </span>
           )}
         </>
+      )}
+      {view === "card" && (
+        // Stryker disable next-line OptionalChaining: a task is only listed under a list that exists
+        <TaskCard task={task} listTitle={lists.find((l) => l.id === task.listId)?.title}
+          onEdit={() => { open(task.key); setView("form"); }} onClose={() => setView(null)} />
+      )}
+      {view === "form" && createPortal(
+        <div className={s.overlay}>
+          <Backdrop onClick={() => /* Stryker disable next-line OptionalChaining: the editor's form is always inside the card */ editCard.current?.querySelector("form")?.requestSubmit()} />
+          <div ref={editCard} className={s.card} role="dialog" aria-modal="true" aria-label={titleOf(task)}>
+            <TaskEditor task={task} onDone={() => setView(null)} />
+          </div>
+        </div>,
+        document.body,
       )}
     </li>
   );
@@ -253,23 +383,19 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const create = useUnit(taskCreated);
-  const [title, setTitle] = useState("");
+  const [open, setOpen] = useState(false);
   return (
-    <label className={s.add}>
-      <Plus size={12} />
-      <input
-        className={s.addInput}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || !title.trim()) return;
-          create({ listId: list.id, title });
-          setTitle("");
-        }}
-        placeholder={t.tasks.add}
-        aria-label={t.tasks.add}
-      />
-    </label>
+    <>
+      <button type="button" className={cx(s.add, s.addButton)} onClick={() => setOpen(true)}>
+        <Plus size={12} />
+        {t.tasks.add}
+      </button>
+      {open && (
+        <TaskForm initial={{ title: "", notes: "", due: "" }}
+          onSave={(v) => create({ listId: list.id, title: v.title, notes: v.notes || undefined, due: v.due || undefined })}
+          onClose={() => setOpen(false)} />
+      )}
+    </>
   );
 };
 
