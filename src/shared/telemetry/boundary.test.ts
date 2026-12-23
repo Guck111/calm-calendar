@@ -41,17 +41,16 @@ describe("the statistics facade", () => {
     expect(deepImports("/src/ui/Settings.tsx", 'import { track } from "../shared/telemetry";')).toEqual([]);
     expect(deepImports("/src/ui/Settings.tsx", 'import { track } from "../shared/telemetry/index.ts";')).toEqual([]);
     expect(deepImports("/src/ui/Settings.tsx", 'import { track } from "../shared/telemetry/";')).toEqual([]);
-    const reaches = [
-      'vi.mock("../shared/telemetry/crash", () => ({}));',
-      'vi.doMock("../shared/telemetry/crash", () => ({}));',
-      'await vi.importActual("../shared/telemetry/track");',
-      'await vi.importMock("../shared/telemetry/track");',
-      'await import("../shared/telemetry/track");',
-      "await import(`../shared/telemetry/track`);",
-    ];
-    for (const text of reaches) {
-      expect(deepImports("/src/ui/Settings.tsx", text), text).toHaveLength(1);
-      expect(deepImports("/src/ui/Settings.tsx", text.replace("../", "@/")), `${text} by the alias`).toHaveLength(1);
+    for (const src of ["../", "@/"]) {
+      const reaches = [
+        `vi.mock("${src}shared/telemetry/crash", () => ({}));`,
+        `vi.doMock("${src}shared/telemetry/crash", () => ({}));`,
+        `await vi.importActual("${src}shared/telemetry/track");`,
+        `await vi.importMock("${src}shared/telemetry/track");`,
+        `await import("${src}shared/telemetry/track");`,
+        `await import(\`${src}shared/telemetry/track\`);`,
+      ];
+      for (const text of reaches) expect(deepImports("/src/ui/Settings.tsx", text), text).toHaveLength(1);
     }
     expect(deepImports("/src/ui/Settings.tsx", 'import { track } from "@/shared/telemetry";')).toEqual([]);
   });

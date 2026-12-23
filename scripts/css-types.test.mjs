@@ -24,7 +24,7 @@ describe("the types of the CSS modules", () => {
     root = mkdtempSync(join(tmpdir(), "css-types-"));
     for (const file of ["tsconfig.json", "tsconfig.node.json"]) cpSync(file, join(root, file));
     // the project's node_modules by its path: a link to the folder would need rights on Windows
-    write("src/vite-env.d.ts", readFileSync("src/vite-env.d.ts", "utf8").replace("vite/types", resolve("node_modules/vite/types").replaceAll("\\", "/")));
+    write("src/vite-env.d.ts", readFileSync("src/vite-env.d.ts", "utf8").replaceAll("vite/types", resolve("node_modules/vite/types").replaceAll("\\", "/")));
     write("src/ui/Title.module.css", ".title { color: red; }\n:global(.outside) .own-name { color: red; }");
     write("src/ui/Card.module.css", '.card { composes: title from "./Title.module.css"; }\n@keyframes rise { to { opacity: 1; } }\n@media (width > 1px) { .picked:hover > .inner { color: red; } }');
   });
