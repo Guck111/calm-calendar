@@ -208,7 +208,7 @@ export const settled = (versions: Versions, change: EventsChanged, saved: Lookup
     const whole = known ? { ...raw, attendees: guestsAfter(raw, known.attendees), attendeesOmitted: undefined } : raw;
     const mixed = (e: RawEvent): RawEvent => ({
       ...e,
-      ...Object.fromEntries(taken.map((field) => [field, whole[field as keyof RawEvent]])),
+      ...Object.fromEntries(taken.filter((field) => !field.startsWith(HIDDEN)).map((field) => [field, whole[field as keyof RawEvent]])),
       // Google answers a request for a call with the link apart
       ...(taken.includes("conferenceData") ? { hangoutLink: whole.hangoutLink } : {}),
       extendedProperties: hiddenAfter(e, whole, isTaken),
