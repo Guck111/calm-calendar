@@ -162,12 +162,27 @@ describe("series rule of the open occurrence", () => {
     await Promise.all([first, failing, current]);
     expect(scope.getState($series)).toEqual({ calendarId: "other", id: "s", lines: ["RRULE:FREQ=DAILY"], start: null, failed: false });
   });
+
+  it("an answer for the series opened before does not fill the one that is still loading", async () => {
+    const answers: ((series: api.SeriesInfo) => void)[] = [];
+    const scope = fork({ handlers: [[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => answers.push(ok))]] });
+    const all = ["s", "other"].map((id) => allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id } }));
+    answers[0]({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
+    await new Promise((done) => setTimeout(done, 0));
+    expect(scope.getState($series)).toMatchObject({ id: "other", lines: null });
+    answers[1]({ recurrence: ["RRULE:FREQ=WEEKLY"], start: null });
+    await Promise.all(all);
+  });
 });
 
 describe("draft from an event", () => {
   it("an untitled event has an empty title, missing text fields are empty; a title written as the placeholder is kept", () => {
     expect(fromEvent(ev({ title: "" }))).toMatchObject({ title: "", location: "", description: "" });
     expect(fromEvent(ev({ title: t.common.untitled })).title).toBe(t.common.untitled);
+  });
+
+  it("an event that says nothing of its reminders has the calendar's", () => {
+    expect(fromEvent(ev()).reminders).toBe("default");
   });
 
   it("an all-day event ends on its last day in the form", () => {
@@ -247,6 +262,15 @@ describe("changes in the form", () => {
     expect(applyChange(trip, { startDate: "2026-11-10" })).toMatchObject({ endDate: "2026-11-12" });
     expect(applyChange(trip, { startDate: "2026-02-30" })).toMatchObject({ startDate: "2026-02-30", endDate: "2026-11-06" });
   });
+
+  it("a short late event made all-day stays one day when moved", () => {
+    const late = applyChange({ ...base, startTime: "23:50", endTime: "23:55" }, { allDay: true });
+    expect(applyChange(late, { startDate: "2026-11-10" })).toMatchObject({ startDate: "2026-11-10", endDate: "2026-11-10" });
+  });
+
+  it.each(["24:00", "10:60", "110:00", "10:000"])("a start that is no time yet, %s, leaves the end alone", (startTime) => {
+    expect(applyChange(base, { startTime })).toMatchObject({ startTime, endDate: "2026-11-04", endTime: "10:00" });
+  });
 });
 
 describe("form validation", () => {
@@ -256,6 +280,16 @@ describe("form validation", () => {
     { startDate: "x2026-11-04" }, { endDate: "2026-11-04x" }, { startDate: "2026-02-30" }, { startDate: "2026-13-01" },
     { startDate: "2025-02-29" }, { startTime: "24:00" }, { endTime: "10:60" }, { startTime: "x09:00" }, { endTime: "10:00x" },
   ])("rejects %o", (patch) => expect(check(patch)).toBe(t.errors.checkDateTime));
+
+  it("a year still being typed is no date, for an all-day event too", () => {
+    expect(check({ allDay: true, startDate: "0050-01-01" })).toBe(t.errors.checkDateTime);
+  });
+
+  it("a day the time zone skipped whole is rejected", () => {
+    const skipped = { timeZone: "Pacific/Apia", startDate: "2011-12-30", endDate: "2011-12-31" };
+    expect(check(skipped)).toBe(t.errors.checkDateTime);
+    expect(check({ ...skipped, startDate: "2011-12-29" })).toBeNull();
+  });
 
   it("the last minute of the day is a valid time, times don't matter for all-day events", () => {
     expect(check({ endTime: "23:59" })).toBeNull();
@@ -339,6 +373,46 @@ describe("the card and the form", () => {
     expect(fresh.getState($draft)?.originalRecurrence).toBeUndefined();
   });
 
+  it("the series rule fills the form also when another calendar was chosen while it loaded", async () => {
+    let answer!: (series: api.SeriesInfo) => void;
+    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => (answer = ok))]]) });
+    const opening = allSettled(eventOpened, { scope, params: occurrence });
+    scopeBind(draftChanged, { scope })({ calendarId: "me@x\u0000home" });
+    answer({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
+    await opening;
+    expect(scope.getState($draft)).toMatchObject({ calendarId: "me@x\u0000home", recurrence: ["RRULE:FREQ=DAILY"] });
+  });
+
+  it("the series rule that comes after the card closed opens nothing and breaks nothing", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    let answer!: (series: api.SeriesInfo) => void;
+    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => (answer = ok))]]) });
+    const opening = allSettled(eventOpened, { scope, params: occurrence });
+    scopeBind(editorClosed, { scope })();
+    answer({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
+    await opening;
+    expect(scope.getState($draft)).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("the end of a save leaves open the copy made while it was on its way, of the same event or of the next one", async () => {
+    const calendars = [[fetchCalendarsFx, async () => ({ calendars: [{ id: CAL, accessRole: "owner", selected: true }] as never, failed: [], lost: [] })]];
+    for (const next of [[], [ev({ key: "k2", id: "e2", title: "Dentist" })]]) {
+      let finish!: () => void;
+      const scope = fork({ handlers: handlers([...calendars, [saveFx, () => new Promise<void>((ok) => (finish = ok))]]) });
+      await allSettled(fetchCalendarsFx, { scope, params: { accounts: ["me@x"], id: 0 } });
+      await allSettled(eventOpened, { scope, params: ev() });
+      const saving = allSettled(saveClicked, { scope });
+      next.forEach((e) => scopeBind(eventOpened, { scope })(e));
+      scopeBind(duplicateClicked, { scope })();
+      finish();
+      await saving;
+      expect(scope.getState($draft)).toMatchObject({ title: "Dentist" });
+      expect(scope.getState($draft)).not.toHaveProperty("id");
+    }
+  });
+
   it("'Cancel' brings back the occurrence with its series rule", async () => {
     const scope = fork({ handlers: handlers() });
     await allSettled(eventOpened, { scope, params: occurrence });
@@ -410,6 +484,13 @@ describe("the card and the form", () => {
       expect(scope.getState($onlyThisOccurrence)).toBe(false);
       await saveAs(scope, "following");
       expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "following" }));
+    });
+
+    it("keeps its place in the series when another calendar is chosen in the form", async () => {
+      const scope = fork({ handlers: handlers([[loadSeriesFx, series]]) });
+      await allSettled(eventOpened, { scope, params: shared("04") });
+      await allSettled(draftChanged, { scope, params: { calendarId: "me@x\u0000home" } });
+      expect(scope.getState($sharedOccurrence)).toBe("first");
     });
 
     it("saves only this event while its series start is unknown: loading, failed, another series", async () => {
@@ -559,6 +640,21 @@ describe("the card and the form", () => {
     expect(scope.getState($askScope)).toBeNull();
     await allSettled(scopeChosen, { scope, params: "this" });
     expect(requested).toHaveBeenCalledTimes(1);
+  });
+
+  it("without an opened event there is nothing to delete, with a form or without", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const scope = fork({ handlers: handlers() });
+    const requested = watch(scope, deleteRequested);
+    await allSettled(deleteClicked, { scope });
+    for (const event of [ev(), occurrence]) {
+      await allSettled(draftOpened, { scope, params: fromEvent(event) });
+      await allSettled(deleteClicked, { scope });
+      await allSettled(scopeChosen, { scope, params: "this" });
+    }
+    expect(requested).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("the answer to a save question saves, it never deletes", async () => {
