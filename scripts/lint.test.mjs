@@ -7,6 +7,7 @@ import { parse } from "yaml";
 import { added, compare, grown, lint, listGrowth, listOf, unexplained, violations } from "./lint.mjs";
 
 const LIST = "scripts/lint-old-violations.json";
+const ALLOWED = "scripts/allowed-mutants.json";
 const COMPLEX = "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.";
 const DUE = "typescript(no-non-null-assertion): Forbidden non-null assertion.";
 const due = (file, line) => ({ file, line, rule: "typescript(no-non-null-assertion)", message: "Forbidden non-null assertion." });
@@ -88,6 +89,31 @@ describe("the list next to the one of the base branch", () => {
     expect(listGrowth(root, "HEAD")).toEqual([`${LIST} allows more than HEAD: typescript(no-non-null-assertion)`]);
     writeList({ "a.ts": { [DUE]: 2 } }, 4);
     expect(listGrowth(root, "HEAD")).toEqual([`${LIST} allows more than HEAD: eslint(no-nested-ternary)`]);
+  });
+
+  it("an allowed mutant added by hand, allowed more often or rewritten fails; one taken off, or with another reason, does not", () => {
+    const entry = (over) => ({ line: "if (n > 0) return n;", mutator: "EqualityOperator", original: "n > 0", replacement: "n >= 0", times: 1, why: "n is never 0", ...over });
+    const allow = (...entries) => writeFileSync(join(root, ALLOWED), JSON.stringify(entries));
+    writeList({});
+    allow(entry(), entry({ line: "b > 0" }));
+    commit();
+    allow(entry({ why: "n is at least 1" }));
+    expect(listGrowth(root, "HEAD")).toEqual([]);
+    for (const more of [{ line: "if (n > 0) return 1;" }, { times: 2 }, { in: "f" }, { replacement: "n < 0" }, { original: "n" }, { mutator: "Regex" }]) {
+      allow(entry(more));
+      expect(listGrowth(root, "HEAD"), JSON.stringify(more)).toHaveLength(1);
+    }
+    allow(entry(), entry({ line: "c > 0" }));
+    expect(listGrowth(root, "HEAD")).toEqual([`${ALLOWED} allows more than HEAD: EqualityOperator in "c > 0"`]);
+  });
+
+  it("the first list of allowed mutants passes, and the other list is still compared", () => {
+    writeList({ "a.ts": { [DUE]: 1 } });
+    commit();
+    writeFileSync(join(root, ALLOWED), JSON.stringify([{ line: "a", mutator: "Regex", original: "a", replacement: "b", times: 1, why: "c" }]));
+    expect(listGrowth(root, "HEAD")).toEqual([]);
+    writeList({ "a.ts": { [DUE]: 2 } });
+    expect(listGrowth(root, "HEAD")).toEqual([`${LIST} allows more than HEAD: typescript(no-non-null-assertion)`]);
   });
 
   it("passes where the base has no list yet, and fails where the base cannot be read", () => {

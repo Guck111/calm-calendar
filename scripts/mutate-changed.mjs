@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { Stryker } from "@stryker-mutator/core";
+import { readAllowed } from "./allowed-mutants.mjs";
 import { keepOnly } from "./changed-lines-only.mjs";
 import { changedSince } from "./changed-since.mjs";
 import { forgetStaleResults } from "./forget-stale-results.mjs";
@@ -22,13 +23,13 @@ export function nearestTests(files, root = ".") {
 }
 
 /** Tests the mutants of the changed lines and returns those that lived */
-async function survivors({ changed, files, nearest, runStryker }) {
+async function survivors({ changed, files, nearest, allowed, runStryker }) {
   const folder = mkdtempSync(join(tmpdir(), "mutate-changed-"));
   const incrementalFile = join(folder, "results.json");
   const run = async (options) => {
     await runStryker({ mutate: files, incremental: true, incrementalFile, ...options });
     const report = JSON.parse(readFileSync(incrementalFile, "utf8"));
-    return { report, alive: mutantsInDiff([report], changed) };
+    return { report, alive: mutantsInDiff([report], changed, allowed) };
   };
   try {
     if (nearest.length > 0) {
@@ -62,7 +63,7 @@ export async function testChangedLines(args, root = ".", runStryker = (options) 
     thresholds: { ...thresholds, break: null },
     cleanTempDir: "always",
   };
-  const alive = await survivors({ changed, files, nearest: nearestTests(files, root), runStryker: (extra) => runStryker({ ...options, ...extra }) });
+  const alive = await survivors({ changed, files, nearest: nearestTests(files, root), allowed: readAllowed(root), runStryker: (extra) => runStryker({ ...options, ...extra }) });
   for (const mutant of alive) console.log(describeMutant(mutant));
   console.log(`${alive.length} mutant(s) in the changed lines survived or have no test`);
   return alive.length > 0 ? 1 : 0;
