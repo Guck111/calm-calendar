@@ -496,6 +496,7 @@ describe("a tick that cannot go to Google", () => {
     const errors = consoleErrors();
     const sent = vi.fn(async ({ task: t }: { task: Task }) => t);
     const scope = await started([[patchTaskFx, sent]]);
+    await allSettled(taskToggled, { scope, params: "mine\u0000gone" });
     await allSettled(taskChanged, { scope, params: { key: "mine\u0000gone", changes: { completed: true } } });
     expect(sent).not.toHaveBeenCalled();
     expect(errors).not.toHaveBeenCalled();
