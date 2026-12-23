@@ -16,7 +16,7 @@ const { saveEvent } = await import("@/shared/api/event-save");
 const editor = await import("./editor");
 const draft = await import("./event-draft");
 const { parseQuick, hasValidQuickDate } = await import("@/shared/lib/quick");
-const { parseTime } = await import("@/shared/lib/ics");
+const { parseTime } = await import("@/shared/lib/ics/time");
 const { plainText } = await import("@/shared/lib/plain-text");
 
 const event: CalendarEvent = {

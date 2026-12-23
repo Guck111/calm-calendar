@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { expandIcs, parseDuration, parseIcs, zoneOf } from "./ics";
+import { expandIcs } from "./ics/expand";
+import { parseDuration, zoneOf } from "./ics/time";
+import { parseIcs } from "./ics/parse";
 
 const CAL = "cal";
 const ics = (...events: string[]) =>

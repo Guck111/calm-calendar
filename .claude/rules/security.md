@@ -6,7 +6,7 @@ paths:
   - "src/shared/api/**"
   - "src/shared/telemetry/**"
   - "src/shared/lib/feeds.ts"
-  - "src/shared/lib/ics.ts"
+  - "src/shared/lib/ics/**"
   - "src/shared/lib/rrule.ts"
 ---
 

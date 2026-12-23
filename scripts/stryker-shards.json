@@ -222,7 +222,12 @@
     "src/shared/api/quick-create.ts"
   ],
   [
-    "src/shared/lib/ics.ts",
+    "src/shared/lib/ics/expand.ts",
+    "src/shared/lib/ics/lines.ts",
+    "src/shared/lib/ics/parse.ts",
+    "src/shared/lib/ics/rule.ts",
+    "src/shared/lib/ics/time.ts",
+    "src/shared/lib/ics/zones.ts",
     "src/model/undo.ts",
     "src/shared/lib/colors.ts",
     "src/ui/Sidebar.tsx",

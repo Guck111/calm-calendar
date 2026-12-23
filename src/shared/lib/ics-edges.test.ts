@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { expandIcs, parseDuration, parseIcs, parseRule, parseTime, zoneOf } from "./ics";
+import { expandIcs } from "./ics/expand";
+import { parseDuration, parseTime, zoneOf } from "./ics/time";
+import { parseIcs } from "./ics/parse";
+import { parseRule } from "./ics/rule";
 
 const ics = (...parts: string[]) =>
   ["BEGIN:VCALENDAR", "VERSION:2.0", "X-WR-CALNAME:Schedule", ...parts, "END:VCALENDAR"].join("\r\n");

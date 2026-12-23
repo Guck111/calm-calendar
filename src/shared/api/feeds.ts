@@ -2,7 +2,8 @@
 // The parsed file is kept in memory for 10 minutes: views and the widget ask for events often, and the file changes rarely.
 // The last downloaded text is kept in localStorage — without network the subscription shows it.
 import { t } from "@/shared/i18n";
-import { expandIcs, parseIcs, type IcsCalendar } from "@/shared/lib/ics";
+import { expandIcs } from "@/shared/lib/ics/expand";
+import { parseIcs, type IcsCalendar } from "@/shared/lib/ics/parse";
 import { FEED_ACCOUNT, FEEDS_KEY, parseFeeds, type Feed } from "@/shared/lib/feeds";
 import type { DateRange } from "@/shared/lib/date";
 import { readJson } from "@/shared/lib/storage";
