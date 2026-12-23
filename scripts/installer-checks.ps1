@@ -1,13 +1,16 @@
 # Checks the install folders of the built .exe (NSIS) and .msi installers, and what the .exe uninstaller leaves to an
 # .msi copy installed next to it (src-tauri/wix/install-dir.wxs, src-tauri/nsis/hooks.nsh).
 # Installs and removes the app for real, needs administrator rights and changes HKCU and HKLM: meant for a CI runner.
-# OlderMsi: a released .msi made by Tauri CLI 2.13.0 or earlier, which wrote its folder to HKCU.
+# OlderExe, OlderMsi: released installers made by Tauri CLI 2.13.0 or earlier. That .msi wrote its folder to HKCU, and
+# that .exe looked for its own folder in another value.
 #
-#   pwsh scripts/installer-checks.ps1 -Exe <...-setup.exe> -Msi <....msi> -OlderMsi <....msi> [-Logs <folder for the msiexec logs>]
+#   pwsh scripts/installer-checks.ps1 -Exe <...-setup.exe> -Msi <....msi> -OlderExe <...-setup.exe> -OlderMsi <....msi>
+#       [-Logs <folder for the msiexec logs>]
 
 param(
     [Parameter(Mandatory)][string]$Exe,
     [Parameter(Mandatory)][string]$Msi,
+    [Parameter(Mandatory)][string]$OlderExe,
     [Parameter(Mandatory)][string]$OlderMsi,
     [string]$Logs = (Join-Path ([IO.Path]::GetTempPath()) 'installer-checks')
 )
@@ -15,7 +18,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-foreach ($installer in $Exe, $Msi, $OlderMsi) {
+foreach ($installer in $Exe, $Msi, $OlderExe, $OlderMsi) {
     if (-not (Test-Path $installer -PathType Leaf)) { throw "no installer at $installer" }
 }
 New-Item -ItemType Directory -Force $Logs | Out-Null
@@ -112,23 +115,24 @@ function New-NextMsi {
     [GC]::WaitForPendingFinalizers()
 }
 
-function Install-Nsis {
-    Write-Host "  $Exe /S"
-    $process = Start-Process $Exe -ArgumentList '/S' -Wait -PassThru
+# /D= (the folder) has to be the last argument, without quotes
+function Install-Nsis([string]$Arguments = '/S', [string]$Package = $Exe, [string]$Dir = $nsisDir) {
+    Write-Host "  $Package $Arguments"
+    $process = Start-Process $Package -ArgumentList $Arguments -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "the .exe installer ended with $($process.ExitCode)" }
-    Assert-That "the .exe installed into $nsisDir" (Test-Path (Join-Path $nsisDir $binary))
-    Assert-That "the .exe installed the licences of the fonts" (Test-Path (Join-Path $nsisDir $fontLicenses))
+    Assert-That "the .exe installed into $Dir" (Test-Path (Join-Path $Dir $binary))
+    Assert-That "the .exe installed the licences of the fonts" (Test-Path (Join-Path $Dir $fontLicenses))
 }
 
 # _?= runs the uninstaller in place and waits for it: without it, it starts a copy of itself and returns at once.
 # In place it cannot delete itself and its folder, which Tauri's own installer then deletes, as here.
 # -Passive: /P instead of /S, with the uninstaller's window. A message box there waits for a click nobody makes, so
 # the wait has a limit
-function Uninstall-Nsis([string]$Flags = '', [switch]$Passive) {
+function Uninstall-Nsis([string]$Flags = '', [switch]$Passive, [string]$Dir = $nsisDir) {
     $mode = if ($Passive) { '/P' } else { '/S' }
-    $line = (@($mode, $Flags, "_?=$nsisDir") | Where-Object { $_ }) -join ' '
+    $line = (@($mode, $Flags, "_?=$Dir") | Where-Object { $_ }) -join ' '
     Write-Host "  uninstall.exe $line"
-    $process = Start-Process (Join-Path $nsisDir 'uninstall.exe') -ArgumentList $line -PassThru
+    $process = Start-Process (Join-Path $Dir 'uninstall.exe') -ArgumentList $line -PassThru
     # without the handle taken while the process runs, ExitCode stays empty
     $null = $process.Handle
     if (-not $process.WaitForExit(120000)) {
@@ -137,13 +141,15 @@ function Uninstall-Nsis([string]$Flags = '', [switch]$Passive) {
     }
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "the .exe uninstaller ended with $($process.ExitCode)" }
-    Assert-That "the .exe uninstaller removed the app" (-not (Test-Path (Join-Path $nsisDir $binary)))
-    Remove-Item $nsisDir -Recurse -Force
+    Assert-That "the .exe uninstaller removed the app" (-not (Test-Path (Join-Path $Dir $binary)))
+    Remove-Item $Dir -Recurse -Force
 }
 
 function Reset-Computer {
     foreach ($package in $Msi, $nextMsi, $OlderMsi) { Invoke-Msi "/x `"$package`"" -Accepted 0, 3010, 1605 }
-    if (Test-Path (Join-Path $nsisDir 'uninstall.exe')) { Uninstall-Nsis }
+    foreach ($dir in $nsisDir, $chosenDir) {
+        if (Test-Path (Join-Path $dir 'uninstall.exe')) { Uninstall-Nsis -Dir $dir }
+    }
     foreach ($dir in @($nsisDir, $programFilesDir, $earlierMsiDir, $chosenDir) + $settings) {
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
     }
@@ -286,7 +292,17 @@ Test-Case '(d) a silent .exe uninstall removes the key of the install folder' {
     Assert-That "HKCU\$manufacturerKey is gone" (-not (Test-Key $manufacturerKey))
 }
 
-Test-Case '(d) an .exe uninstall for an update keeps the install folder' {
+Test-Case '(d) two updates in a row keep the chosen folder of a released .exe' {
+    Install-Nsis "/S /D=$chosenDir" $OlderExe $chosenDir
+    $binaryHash = (Get-FileHash (Join-Path $chosenDir $binary)).Hash
+    foreach ($update in 1, 2) {
+        Install-Nsis '/S /UPDATE' -Dir $chosenDir
+        Assert-That "nothing was installed into $nsisDir" (-not (Test-Path (Join-Path $nsisDir $binary)))
+    }
+    Assert-That 'the app was replaced' ((Get-FileHash (Join-Path $chosenDir $binary)).Hash -ne $binaryHash)
+}
+
+Test-Case '(d) an .exe uninstall for an update leaves the folder in HKCU' {
     Install-Nsis
     Uninstall-Nsis '/UPDATE'
     Assert-That "the folder stays in HKCU\$productKey" ((Get-Value $productKey '') -eq $nsisDir) (Get-Value $productKey '')
