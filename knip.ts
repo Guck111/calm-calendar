@@ -11,7 +11,8 @@ const cssImports = (text: string) =>
 const config: KnipConfig = {
   workspaces: {
     ".": {
-      entry: ["scripts/*.mjs", "e2e/app/*.mjs", "site/*.{js,css}", "site/templates/parts/theme.js", "promo/vite.config.ts", "promo/mock.ts", "promo/dictionaries/*.ts"],
+      entry: ["scripts/*.mjs", "e2e/app/*.mjs", "e2e/live/fake/google.mjs", "site/*.{js,css}", "site/templates/parts/theme.js", "promo/vite.config.ts", "promo/mock.ts", "promo/dictionaries/*.ts"],
+      vitest: { config: ["vite.config.ts", "e2e/live/**/vitest.config.ts"] },
       ignoreBinaries: ["reg", "cmdkey", "pwsh"],
     },
     analytics: {},

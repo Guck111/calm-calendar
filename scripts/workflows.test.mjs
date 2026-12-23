@@ -61,10 +61,21 @@ describe("GitHub configuration files", () => {
     expect(problemsOf("# Actions → release\non: push\n")).toEqual([]);
   });
 
+  it("gives each step of the live checks the token and the addresses of one test account at most", () => {
+    const live = parseDocument(readFileSync(join(GITHUB, "workflows/live-google.yml"), "utf8")).toJS();
+    const secretsOf = (value) => [...JSON.stringify(value).matchAll(/secrets\.(CALM_LIVE_\w+)/g)].map(([, name]) => name);
+    const settings = (suffix) => ["CALM_LIVE_ACCOUNT", "CALM_LIVE_GUESTS", "CALM_LIVE_REFRESH_TOKEN"].map((name) => `${name}${suffix}`);
+    const steps = live.jobs.live.steps.map(secretsOf).filter((names) => names.length);
+    expect(steps).toEqual([settings(""), settings("_2"), settings("_3")]);
+    expect(secretsOf(live)).toHaveLength(9);
+    expect(live.jobs.live.steps.flatMap(({ env = {} }) => Object.entries(env)).filter(([name, value]) => name.startsWith("CALM_") && value !== `\${{ secrets.${name} }}`)).toEqual([]);
+  });
+
   it("gives the test account's Google token only to the live checks, run on schedule or by hand from main", () => {
     const live = parseDocument(readFileSync(join(GITHUB, "workflows/live-google.yml"), "utf8")).toJS();
     expect(Object.keys(live.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
-    expect(Object.values(live.jobs).map((job) => [job.environment, job.if])).toEqual([["live-google", "github.ref == 'refs/heads/main'"]]);
+    const withSecrets = Object.values(live.jobs).filter((job) => job.environment || JSON.stringify(job).includes("secrets."));
+    expect(withSecrets.map((job) => [job.environment, job.if])).toEqual([["live-google", "github.ref == 'refs/heads/main'"]]);
     const others = FILES.filter((file) => file !== "workflows/live-google.yml").map((file) => readFileSync(join(GITHUB, file), "utf8"));
     expect(others.filter((text) => text.includes("CALM_LIVE_"))).toEqual([]);
   });
