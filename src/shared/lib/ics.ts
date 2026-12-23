@@ -79,7 +79,7 @@ const parseLine = (raw: string): Line | null => {
       break;
     }
   }
-  if (colon < 0) return null;
+  if (colon === -1) return null;
   const head = raw.slice(0, colon);
   const parts: string[] = [];
   let cur = "";
@@ -363,7 +363,7 @@ export const parseRule = (value: string): IcsRule | null => {
   }
   const byMonthDay = numbers(parts.get("BYMONTHDAY"), 31);
   const byMonth = numbers(parts.get("BYMONTH"), 12);
-  if (!byMonthDay || !byMonth || byMonth.some((n) => n < 0)) return null;
+  if (!byMonthDay || !byMonth || byMonth.some((n) => n <= -1)) return null;
   const wkst = WEEKDAY_CODES.indexOf(parts.get("WKST") ?? "MO");
   if (wkst < 0) return null;
   return { freq, interval, ...(count ? { count } : {}), ...(until ? { until } : {}), byDay, byMonthDay, byMonth, wkst };
@@ -410,7 +410,7 @@ const matches = (rule: IcsRule, start: number, day: number): boolean => {
   // day of month
   if (hasMonthDay) {
     const dim = daysInMonth(c.y, c.mo);
-    if (!rule.byMonthDay.some((n) => (n > 0 ? n : dim + n + 1) === c.d)) return false;
+    if (!rule.byMonthDay.some((n) => (n >= 1 ? n : dim + n + 1) === c.d)) return false;
   } else if ((rule.freq === "MONTHLY" || rule.freq === "YEARLY") && !hasDay) {
     if (c.d !== s.d) return false;
   }
@@ -422,7 +422,7 @@ const matches = (rule: IcsRule, start: number, day: number): boolean => {
       if (!n || rule.freq === "DAILY" || rule.freq === "WEEKLY") return true;
       const index = inYear ? day - dayNumber(c.y, 1, 1) : c.d - 1;
       const total = inYear ? daysInYear(c.y) : daysInMonth(c.y, c.mo);
-      return n > 0 ? Math.floor(index / 7) + 1 === n : Math.floor((total - 1 - index) / 7) + 1 === -n;
+      return n >= 1 ? Math.floor(index / 7) + 1 === n : Math.floor((total - 1 - index) / 7) + 1 === -n;
     });
     if (!ok) return false;
   } else if (rule.freq === "WEEKLY" && c.wd !== s.wd) {

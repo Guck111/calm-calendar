@@ -50,6 +50,10 @@ describe(".ics lines and text", () => {
     expect(only(ics(vevent("UID:nc", "DTSTART:20261111T090000Z", "SUMMARY:Kept", "SUMMARYX"))).title).toBe("Kept");
   });
 
+  it("a line that starts with a colon is ignored", () => {
+    expect(only(ics(":Nameless", vevent("UID:c", ":Nameless", "DTSTART:20261111T090000Z", "SUMMARY:Kept"))).title).toBe("Kept");
+  });
+
   it("an escaped capital N is a line break too", () => {
     expect(only(ics(vevent("UID:n", "DTSTART:20261111T090000Z", "DESCRIPTION:One\\NTwo"))).description).toBe("One\nTwo");
   });
@@ -308,6 +312,17 @@ describe(".ics recurrence expansion", () => {
   it("MONTHLY on several days of the month", () => {
     expect(dates(series("FREQ=MONTHLY;BYMONTHDAY=1,15;COUNT=3", "20261101T090000Z"), "2026-11-01T00:00:00Z", "2027-01-31T00:00:00Z"))
       .toEqual(["2026-11-01", "2026-11-15", "2026-12-01"]);
+  });
+
+  it("MONTHLY on the first day of the month, and on the first Monday", () => {
+    const range = ["2026-11-01T00:00:00Z", "2027-02-01T00:00:00Z"] as const;
+    expect(dates(series("FREQ=MONTHLY;BYMONTHDAY=1", "20261101T090000Z"), ...range)).toEqual(["2026-11-01", "2026-12-01", "2027-01-01"]);
+    expect(dates(series("FREQ=MONTHLY;BYDAY=1MO", "20261102T090000Z"), ...range)).toEqual(["2026-11-02", "2026-12-07", "2027-01-04"]);
+  });
+
+  it("a month is a number from 1: January is read, a month counted from the end of the year is not", () => {
+    expect(parseRule("FREQ=YEARLY;BYMONTH=1")).toMatchObject({ byMonth: [1] });
+    expect(parseRule("FREQ=YEARLY;BYMONTH=-1")).toBeNull();
   });
 
   it("YEARLY with a numbered weekday counts within the year", () => {
