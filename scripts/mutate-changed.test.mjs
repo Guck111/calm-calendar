@@ -84,8 +84,8 @@ describe("the run over the changed lines", () => {
       runs.push({ options, start });
       const status = statuses[runs.length - 1];
       if (!status) throw new Error("Stryker failed");
-      const mutant = { status, static: true, mutatorName: "M", replacement: "x", location: { start: { line: 1 }, end: { line: 1 } } };
-      writeFileSync(options.incrementalFile, JSON.stringify({ files: { "src/a.ts": { mutants: [mutant] } } }));
+      const mutant = { status, static: true, mutatorName: "M", replacement: "x", location: { start: { line: 1, column: 1 }, end: { line: 1, column: 6 } } };
+      writeFileSync(options.incrementalFile, JSON.stringify({ files: { "src/a.ts": { source: "a > 0;\n", mutants: [mutant] } } }));
     };
     return { runs, code: () => testChangedLines(["--since", "main"], folder, run) };
   };
@@ -116,6 +116,30 @@ describe("the run over the changed lines", () => {
     expect(await run.code()).toBe(1);
     expect(console.log).toHaveBeenCalledWith("src/a.ts:1 M: x");
     expect(leftovers(run)).toEqual([]);
+  });
+
+  it("passes with a survivor that is on the list of allowed mutants", async () => {
+    write("src/a.ts", "a > 0;\n");
+    write("scripts/allowed-mutants.json", JSON.stringify([{ line: "a > 0;", mutator: "M", original: "a > 0", replacement: "x", times: 1, why: "nobody sees it" }]));
+    const { runs, code } = stryker("Survived");
+
+    expect(await code()).toBe(0);
+    expect(runs).toHaveLength(1);
+  });
+
+  it("runs the tests in UTC, as CI does: another time zone here can catch what lives there", async () => {
+    write("src/a.ts", "1\n");
+    const zones = [];
+    const seen = () => spawnSync(process.execPath, ["-p", "Intl.DateTimeFormat().resolvedOptions().timeZone + new Date(0).getHours()"], { encoding: "utf8" }).stdout.trim();
+    const before = process.env.NODE_OPTIONS;
+    const run = async (options) => {
+      zones.push(seen());
+      writeFileSync(options.incrementalFile, JSON.stringify({ files: {} }));
+    };
+
+    expect(await testChangedLines(["--since", "main"], folder, run)).toBe(0);
+    expect(zones).toEqual(["UTC0"]);
+    expect(process.env.NODE_OPTIONS).toBe(before);
   });
 
   it("leaves nothing behind when Stryker fails, and does not pass", async () => {

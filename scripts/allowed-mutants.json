@@ -1,0 +1,163 @@
+[
+  {
+    "line": "const closedIfRemoved = (key: string | null, removed: string[]) => (key !== null && removed.includes(key) ? null : key);",
+    "mutator": "ConditionalExpression",
+    "original": "key !== null",
+    "replacement": "true",
+    "times": 1,
+    "why": "null is in no list of keys; the types need the check"
+  },
+  {
+    "line": "const anchorsOf = ({ task, place }: Move) => [place.parent, place.previous].flatMap((id) => (id ? [taskKey(task.listId, id)] : []));",
+    "mutator": "ArrayDeclaration",
+    "original": "[]",
+    "replacement": "[\"Stryker was here\"]",
+    "times": 1,
+    "why": "no task has the text Stryker puts in as its key"
+  },
+  {
+    "line": "const $waitingDeletions = createStore<AskedDeletion[]>([]).on(deletion, (asked, { key, cleared, waits }) => [",
+    "mutator": "ArrayDeclaration",
+    "original": "[]",
+    "replacement": "[\"Stryker was here\"]",
+    "times": 1,
+    "why": "the text is no task, so nothing is deleted for it"
+  },
+  {
+    "line": "...(waits ? [{ key, cleared }] : []),",
+    "mutator": "ArrayDeclaration",
+    "original": "[]",
+    "replacement": "[\"Stryker was here\"]",
+    "times": 1,
+    "why": "the text is no task, so nothing is deleted for it"
+  },
+  {
+    "line": "return Number.isFinite(n) && n > 0 && n <= 24 * 60 ? Math.round(n) : undefined;",
+    "mutator": "EqualityOperator",
+    "original": "n > 0",
+    "replacement": "n >= 0",
+    "times": 1,
+    "why": "the only caller leaves out 0 as well"
+  },
+  {
+    "line": "events.push(...(page.items ?? []).flatMap((e) => toCalendarEvent(calendarId, e, page.timeZone) ?? []));",
+    "mutator": "ArrayDeclaration",
+    "original": "[]",
+    "replacement": "[\"Stryker was here\"]",
+    "times": 1,
+    "why": "the text is no event and is dropped at once"
+  },
+  {
+    "line": "return rules.length === 1 && /(?:^RRULE:|;)COUNT=\\d+(?:;|$)/i.test(rules[0]);",
+    "mutator": "Regex",
+    "original": "/(?:^RRULE:|;)COUNT=\\d+(?:;|$)/i",
+    "replacement": "/(?:RRULE:|;)COUNT=\\d+(?:;|$)/i",
+    "times": 1,
+    "why": "ruleLines gives only lines that start with RRULE:"
+  },
+  {
+    "line": "[...(e.answersInCopies ?? []), ...(e.alsoIn ?? [])].filter((copy) => copy.attendance === attendance);",
+    "mutator": "ArrayDeclaration",
+    "original": "[]",
+    "replacement": "[\"Stryker was here\"]",
+    "times": 1,
+    "why": "the text has no answer, so it is no copy with the one asked for"
+  },
+  {
+    "line": "for (let i = 0; i < raw.length; i++) {",
+    "mutator": "EqualityOperator",
+    "original": "i < raw.length",
+    "replacement": "i <= raw.length",
+    "times": 1,
+    "why": "one step past the end finds no character"
+  },
+  {
+    "line": "if (eq > 0) params[p.slice(0, eq).toUpperCase()] = p.slice(eq + 1).replace(/^\"|\"$/g, \"\");",
+    "mutator": "EqualityOperator",
+    "original": "eq > 0",
+    "replacement": "eq >= 0",
+    "times": 1,
+    "why": "no reader asks for a parameter with an empty name"
+  },
+  {
+    "line": "if ((time.time && !time.utc) || until) {",
+    "mutator": "ConditionalExpression",
+    "original": "(time.time && !time.utc) || until",
+    "replacement": "true",
+    "times": 1,
+    "why": "without the condition the moment is only counted for nothing"
+  },
+  {
+    "line": "if ((time.time && !time.utc) || until) {",
+    "mutator": "LogicalOperator",
+    "original": "time.time && !time.utc",
+    "replacement": "time.time || !time.utc",
+    "times": 1,
+    "why": "without the condition the moment is only counted for nothing"
+  },
+  {
+    "line": "if (dayNumber(year + 1, 1, 1) > through) {",
+    "mutator": "ConditionalExpression",
+    "original": "dayNumber(year + 1, 1, 1) > through",
+    "replacement": "true",
+    "times": 1,
+    "why": "the changes are only listed again, and one listed twice is still one; only two yearly changes at one moment over New Year could change places, and their order is chance today too: it depends on the other events of the file"
+  },
+  {
+    "line": "if (dayNumber(year + 1, 1, 1) > through) {",
+    "mutator": "EqualityOperator",
+    "original": "dayNumber(year + 1, 1, 1) > through",
+    "replacement": "dayNumber(year + 1, 1, 1) >= through",
+    "times": 1,
+    "why": "the changes are only listed again, and one listed twice is still one"
+  },
+  {
+    "line": "const next = dayNumber(year + 2, 1, 1) - 1;",
+    "mutator": "ArithmeticOperator",
+    "original": "dayNumber(year + 2, 1, 1) - 1",
+    "replacement": "dayNumber(year + 2, 1, 1) + 1",
+    "times": 1,
+    "why": "the changes are listed two days further, and the next listing goes on from there; only two yearly changes at one moment over New Year could change places, and their order is chance today too: it depends on the other events of the file"
+  },
+  {
+    "line": "} else if (!zone) {",
+    "mutator": "BlockStatement",
+    "original": "{ continue; }",
+    "replacement": "{}",
+    "times": 1,
+    "why": "the branches after it belong to the same chain, so none of them runs"
+  },
+  {
+    "line": "const edit = edits.find((entry) => entry.at <= at);",
+    "mutator": "EqualityOperator",
+    "original": "entry.at <= at",
+    "replacement": "entry.at < at",
+    "times": 1,
+    "why": "the day of the edit itself is skipped just above as a moved one; a RECURRENCE-ID without the time of its series is against RFC 5545"
+  },
+  {
+    "line": "const own = series && e.recurringEventId && sameSeries(series, { calendarId: e.calendarId, id: e.recurringEventId });",
+    "mutator": "LogicalOperator",
+    "original": "series && e.recurringEventId",
+    "replacement": "series || e.recurringEventId",
+    "times": 1,
+    "why": "an open occurrence always has its series; the types need the check"
+  },
+  {
+    "line": "const own = series && event.recurringEventId && sameSeries(series, { calendarId: event.calendarId, id: event.recurringEventId });",
+    "mutator": "LogicalOperator",
+    "original": "series && event.recurringEventId",
+    "replacement": "series || event.recurringEventId",
+    "times": 1,
+    "why": "an open occurrence always has its series; the types need the check"
+  },
+  {
+    "line": "if (!draft) return null;",
+    "in": "EventForm",
+    "mutator": "ConditionalExpression",
+    "original": "!draft",
+    "replacement": "false",
+    "times": 1,
+    "why": "the form is drawn only with a draft; the types need the check"
+  }
+]

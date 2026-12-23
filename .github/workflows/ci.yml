@@ -89,8 +89,8 @@ jobs:
       - name: Code rules
         run: npm run lint
 
-      # an entry added to the list by hand; the label is how a maintainer allows it, see README, "Checks"
-      - name: The list of old violations did not grow
+      # an entry added by hand to the list of old violations or of allowed mutants; the label is how a maintainer allows it, see README, "Checks"
+      - name: The lists of what is allowed did not grow
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'more old violations')
         run: npm run lint -- --base HEAD~1
 

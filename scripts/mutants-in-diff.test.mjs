@@ -44,7 +44,7 @@ const mutant = (status, start, end = start) => ({
   location: { start: { line: start, column: 1 }, end: { line: end, column: 9 } },
 });
 
-const report = (file, ...mutants) => ({ files: { [file]: { mutants } } });
+const report = (file, ...mutants) => ({ files: { [file]: { source: "code();\n".repeat(20), mutants } } });
 
 describe("changed lines", () => {
   it("takes the added and changed lines of each file from a diff without context", () => {
