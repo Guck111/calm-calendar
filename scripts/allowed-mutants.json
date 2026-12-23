@@ -60,8 +60,8 @@
     "mutator": "ArrayDeclaration",
     "original": "[]",
     "replacement": "[\"Stryker was here\"]",
-    "times": 1,
-    "why": "the text has no answer, so it is no copy with the one asked for"
+    "times": 2,
+    "why": "both empty lists: the text has no answer, so it is no copy with the one asked for"
   },
   {
     "line": "for (let i = 0; i < raw.length; i++) {",
