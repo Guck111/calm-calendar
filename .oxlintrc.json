@@ -53,13 +53,13 @@
   "overrides": [
     {
       "files": ["src/**"],
-      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
     },
     {
       "files": ["src/shared/**"],
       "rules": {
         "eslint/no-restricted-imports": ["error", { "patterns": [
-          { "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
           { "regex": "^@/(model|ui|app|widget|agenda|quick|settings|alert)(/|$)", "message": "shared knows nothing of model, ui and the windows" }
         ] }]
       }
@@ -68,7 +68,7 @@
       "files": ["src/model/**"],
       "rules": {
         "eslint/no-restricted-imports": ["error", { "patterns": [
-          { "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
           { "regex": "^@/(ui|app|widget|agenda|quick|settings|alert)(/|$)", "message": "model knows nothing of ui and the windows" }
         ] }]
       }
@@ -77,7 +77,7 @@
       "files": ["src/ui/**"],
       "rules": {
         "eslint/no-restricted-imports": ["error", { "patterns": [
-          { "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
           { "regex": "^@/(app|widget|agenda|quick|settings|alert)(/|$)", "message": "ui knows nothing of the windows" }
         ] }]
       }
@@ -85,11 +85,11 @@
     // tests may cross the layers, by the same short paths
     {
       "files": ["src/**/*.{test,test-utils}.{ts,tsx}"],
-      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)|^@root/src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
     },
     {
       "files": ["e2e/**"],
-      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "^(\\.\\./)+src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "^((\\.\\./)+|@root/)src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
     },
     // dictionaries: a line for every text of a language, nothing to split by subject
     { "files": ["src/shared/i18n/**", "analytics/src/texts.ts"], "rules": { "eslint/max-lines": "off" } },

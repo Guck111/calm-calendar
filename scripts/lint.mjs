@@ -108,6 +108,17 @@ export function unexplained(text) {
   });
 }
 
+/** Lines where vi.mock("../x"), vi.importActual("../x") or typeof import("../x") reaches src/ past its alias: the rule on
+ *  imports does not see these. In e2e/ a path between its own files stays relative */
+export function pastAlias(file, text) {
+  const path = file.startsWith("src/") ? /^(?:.*\/)?\.\.\/|^@root\/src\// : /^(?:(?:\.\.\/)+|@root\/)src\//;
+  return [...text.matchAll(/(?:\bvi\.\w+|\btypeof\s+import)(?:<.*?>)?\(\s*["'`]([^"'`\n]+)/g)].flatMap(({ 1: target, index }) => {
+    const before = text.slice(0, index).split("\n");
+    const isExample = before.at(-1).split(/["'`]/).length % 2 === 0;
+    return path.test(target) && !isExample ? [before.length] : [];
+  });
+}
+
 function violationGrowth(now, before) {
   const more = grown(now.files, before.files);
   return now.nestedTernaries > before.nestedTernaries ? [...more, NESTED_TERNARY] : more;
@@ -151,9 +162,13 @@ export function lint(root, { update = false, moved = false, show = console.log }
   const nested = all.filter(({ rule }) => rule === NESTED_TERNARY);
   const found = all.filter(({ rule }) => rule !== NESTED_TERNARY);
   const old = JSON.parse(readFileSync(join(root, LIST), "utf8"));
-  const problems = codeFiles(root).flatMap((file) =>
-    unexplained(readFileSync(join(root, file), "utf8")).map((line) => `${file}:${line} an exception without a reason: add " -- why" after the rule`),
-  );
+  const problems = codeFiles(root).flatMap((file) => {
+    const text = readFileSync(join(root, file), "utf8");
+    return [
+      ...unexplained(text).map((line) => `${file}:${line} an exception without a reason: add " -- why" after the rule`),
+      ...(/^(src|e2e)\//.test(file) ? pastAlias(file, text) : []).map((line) => `${file}:${line} write @/ for src/: @/shared/..., @/model/...`),
+    ];
+  });
   problems.push(...allowedProblems(root));
 
   if (nested.length > old.nestedTernaries) {

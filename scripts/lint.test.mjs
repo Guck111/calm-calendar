@@ -172,6 +172,11 @@ const VIOLATIONS = {
   "src/app/up.ts": ['import type { P } from "../ui/P";\nexport type Q = P;', "write @/ for src/"],
   "src/shared/lib/up.ts": ['import { f } from "../../model/any";\nexport const g = f;', "write @/ for src/"],
   "src/model/up.test.ts": ['import { f } from "../app/App";\nexport const g = f;', "write @/ for src/"],
+  "src/shared/lib/root.ts": ['import type { P } from "@root/src/ui/P";\nexport type Q = P;', "write @/ for src/"],
+  "src/model/mock.test.ts": ['import { vi } from "vitest";\nvi.mock("../app/App", () => ({}));', "write @/ for src/"],
+  "src/model/actual.test.ts": ['import { vi } from "vitest";\nexport const real = vi.importActual<object>(\n  "../app/App",\n);', "write @/ for src/"],
+  "src/model/typeof.test.ts": ['export type App = typeof import("../app/App");', "write @/ for src/"],
+  "e2e/live/mock.test.ts": ['import { vi } from "vitest";\nvi.mock("../../src/app/App", () => ({}));', "write @/ for src/"],
   "e2e/ui/up.ts": ['import { f } from "../../src/app/App";\nexport const g = f;', "write @/ for src/"],
   "src/ui/Conditional.tsx": ["export const C = ({ x }: { x: boolean }) => { if (x) useState(1); return null; };", "react-hooks(rules-of-hooks)"],
   "src/ui/Deps.tsx": ["export const C = ({ x }: { x: number }) => { useEffect(() => { console.log(x); }, []); return null; };", "react-hooks(exhaustive-deps)"],
@@ -215,6 +220,8 @@ describe("the check with the project's settings", () => {
     write("src/shared/lib/g.ts", "export const g = 1;");
     write("src/shared/lib/g.test.ts", 'import { f } from "@/app/App";\nexport const h = f;');
     write("e2e/ui/kit.ts", "export const kit = 1;");
+    write("src/model/b.test.ts", 'import { vi } from "vitest";\nvi.mock("@/app/App", () => ({}));\nexport const text = \'await vi.importActual("../app/App");\';');
+    write("e2e/ui/fake/a.test.ts", 'import { vi } from "vitest";\nvi.mock("../kit", () => ({}));');
     write("e2e/ui/fake/a.ts", 'import { f } from "@/app/App";\nimport { kit } from "../kit";\nexport const all = [f, kit];');
     expect(lint(root)).toEqual([]);
   }, 30_000);
