@@ -462,10 +462,8 @@
 .stretched .eventTime {
   display: flex;
   justify-content: flex-end;
+  max-width: 100%;
   overflow: visible;
-  /* the end alone is wider than a shared column's inner width: it may use the tile's padding too */
-  width: calc(100% + 12px);
-  margin-inline: -6px;
 }
 
 .eventTitle svg {

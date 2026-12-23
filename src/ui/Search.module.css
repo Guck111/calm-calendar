@@ -98,7 +98,7 @@
 }
 
 /* narrow panel: the field is a magnifier icon, expands when focused (Ctrl+F, /, click) */
-@container main (max-width: 1120px) {
+@container main (max-width: 1160px) {
   .search {
     flex: 0 0 34px;
     min-width: 34px;
@@ -106,7 +106,7 @@
   }
 
   .search:focus-within {
-    flex-basis: 156px;
+    flex-basis: 180px;
   }
 
   .search:not(:focus-within) .input {

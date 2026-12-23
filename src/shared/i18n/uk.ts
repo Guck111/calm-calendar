@@ -42,7 +42,6 @@ export const uk: Dict = {
     cancel: "Скасувати",
     save: "Зберегти",
     saving: "Зберігаю…",
-    done: "Готово",
     untitled: "(без назви)",
     untitledShort: "без назви",
     allDay: "Увесь день",

@@ -75,8 +75,8 @@ const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts =
       [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => (sent.patches.push(changes), { ...t, ...changes })],
       [
         createTaskFx,
-        async ({ list, title, notes, due, parent }: { list: TaskList; title: string; notes?: string; due?: string; parent?: string }) => (
-          sent.created.push(parent ? [list.id, title, parent] : [list.id, title, notes, due]), task("new", { title, parent })
+        async ({ list, title, parent }: { list: TaskList; title: string; parent?: string }) => (
+          sent.created.push(parent ? [list.id, title, parent] : [list.id, title]), task("new", { title, parent })
         ),
       ],
       [moveTaskFx, async ({ task: t, place }: { task: Task; place: { parent?: string } }) => (sent.moved.push([t.id, place]), { ...t, parent: place.parent })],
@@ -125,12 +125,16 @@ describe("lists", () => {
       formatShortDate(new Date(2026, 10, 20), TODAY),
     ]);
     expect(due.map((d) => d.getAttribute("data-overdue"))).toEqual(["true", "false", "false", "false"]);
+    // the first line of the title leaves room for this text
+    const room = openRows("My Tasks").map((r) => r.querySelector("[data-task-title]")?.getAttribute("data-day"));
+    expect(room).toEqual(due.map((d) => d.textContent));
   });
 
   it("a task without a title or a day", async () => {
     await show({ tasks: [task("blank", { title: "" })] });
     expect(button("(no title)").title).toBe("(no title)");
     expect(openRows("My Tasks")[0].querySelector("[data-task-due]")).toBeNull();
+    expect(button("(no title)").hasAttribute("data-day")).toBe(false);
   });
 
   it("an account without the permission is asked for it; its tasks are not listed", async () => {
@@ -169,300 +173,27 @@ describe("ticking and adding", () => {
     expect(check("Mark “Fix the tap” as not done").getAttribute("aria-checked")).toBe("true");
   });
 
-  it("the form adds a task to its list", async () => {
+  it("Enter adds a task to its list and empties the field", async () => {
     const { sent } = await show();
-    await click(within(list("Home")).getByRole("button", { name: "New task" }));
-    const field = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
+    const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    expect(field.value).toBe("");
     fireEvent.change(field, { target: { value: "Water the plants" } });
-    await click(button("Save"));
-    expect(sent.created).toEqual([["home", "Water the plants", undefined, undefined]]);
-  });
-
-  it("the card completes, deletes and closes with Escape", async () => {
-    const { sent } = await show();
-    await click(button("Call the bank"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await click(button("Call the bank"));
-    await click(button("Mark \u201cCall the bank\u201d as done"));
-    expect(sent.patches).toEqual([{ completed: true }]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("the form carries notes and due, trimmed", async () => {
-    const { sent } = await show();
-    await click(within(list("Home")).getByRole("button", { name: "New task" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Water" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "  twice  " } });
-    await click(button("Save"));
-    expect(sent.created).toEqual([["home", "Water", "twice", undefined]]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("the card shows due, list and notes, takes focus, and Delete asks twice", async () => {
-    const { sent } = await show();
-    const opener = button("Call the bank");
-    opener.focus();
-    await click(opener);
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("Ask about the card");
-    expect(dialog.textContent).toContain("My Tasks");
-    expect(document.activeElement).toBe(dialog);
-    await click(button("Delete"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    await click(button("Delete?"));
-    expect(sent.deleted).toEqual(["bank"]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("the card closes by its button and by clicking outside, a task without extras shows none", async () => {
-    await show({ tasks: [task("plain", { title: "Plain task" })] });
-    await click(button("Plain task"));
-    expect(screen.getByRole("dialog").textContent).toContain("My Tasks");
-    await click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await click(button("Plain task"));
-    fireEvent.click(screen.getByRole("dialog").previousElementSibling as HTMLElement); // the backdrop button
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("the card is modal and Tab wraps inside it", async () => {
-    await show();
-    await click(button("Call the bank"));
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.getAttribute("aria-modal")).toBe("true");
-    const stops = [...dialog.querySelectorAll<HTMLElement>("button")];
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    last.focus();
-    fireEvent.keyDown(last, { key: "Tab" });
-    expect(document.activeElement).toBe(first);
-    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(last);
-    const middle = stops[1];
-    middle.focus();
-    fireEvent.keyDown(middle, { key: "Tab" });
-    expect(document.activeElement).toBe(middle);
-  });
-
-  it("Tab alone wraps: other keys and the middle stops are left to the browser", async () => {
-    await show();
-    await click(button("Call the bank"));
-    const dialog = screen.getByRole("dialog");
-    const stops = [...dialog.querySelectorAll<HTMLElement>("button")];
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    last.focus();
-    expect(fireEvent.keyDown(last, { key: "a" })).toBe(true);
-    expect(document.activeElement).toBe(last);
-    expect(fireEvent.keyDown(last, { key: "Tab" })).toBe(false);
-    expect(document.activeElement).toBe(first);
-    expect(fireEvent.keyDown(first, { key: "Tab" })).toBe(true);
-    expect(document.activeElement).toBe(first);
-    const middle = stops[1];
-    middle.focus();
-    expect(fireEvent.keyDown(middle, { key: "Tab", shiftKey: true })).toBe(true);
-    expect(document.activeElement).toBe(middle);
-    dialog.focus();
-    expect(fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true })).toBe(false);
-    expect(document.activeElement).toBe(last);
-  });
-
-  it("the card takes focus, gives it back, and shows only what the task has", async () => {
-    await show({ tasks: [task("plain", { title: "Plain task" })] });
-    const opener = button("Plain task");
-    opener.focus();
-    await click(opener);
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.getAttribute("tabindex")).toBe("-1");
-    expect(document.activeElement).toBe(dialog);
-    expect(dialog.textContent).toContain("My Tasks");
-    expect(dialog.querySelectorAll("p")).toHaveLength(1);
-    await click(screen.getByRole("button", { name: "Close" }));
-    expect(document.activeElement).toBe(opener);
-  });
-
-  it("rows and days carry their marks: subtask, overdue, editing", async () => {
-    const { scope } = await show();
-    const rows = openRows("My Tasks");
-    expect(rows[0].className).not.toContain("sub");
-    expect(rows[1].className).toContain("sub");
-    const due = rows.map((r) => r.querySelector("[data-task-due]") as HTMLElement);
-    expect(due[0].className).toContain("overdue");
-    expect(due[1].className).not.toContain("overdue");
-    expect(rows[0].className).not.toContain("editing");
-    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
-    expect(openRows("My Tasks")[0].className).toContain("editing");
-  });
-
-  it("the new-task form starts empty and focused, and a blank name saves nothing", async () => {
-    const { sent } = await show();
-    await click(within(list("Home")).getByRole("button", { name: "New task" }));
-    const title = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
-    const notes = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
-    expect(title.value).toBe("");
-    expect(notes.value).toBe("");
-    expect(document.activeElement).toBe(title);
-    fireEvent.change(title, { target: { value: "   " } });
-    fireEvent.submit(screen.getByRole("dialog"));
-    expect(sent.created).toEqual([]);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    fireEvent.change(title, { target: { value: "Real" } });
-    fireEvent.submit(screen.getByRole("dialog"));
-    expect(sent.created).toEqual([["home", "Real", undefined, undefined]]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("Tab skips disabled and hidden stops, and stays put when there are none", async () => {
-    await show();
-    await click(button("Call the bank"));
-    const dialog = screen.getByRole("dialog");
-    const stops = [...dialog.querySelectorAll<HTMLButtonElement>("button")];
-    const [first, second] = stops;
-    const last = stops[stops.length - 1];
-    last.disabled = true;
-    const beforeLast = stops[stops.length - 2];
-    beforeLast.focus();
-    fireEvent.keyDown(beforeLast, { key: "Tab" });
-    expect(document.activeElement).toBe(first);
-    first.style.display = "none";
-    beforeLast.focus();
-    fireEvent.keyDown(beforeLast, { key: "Tab" });
-    expect(document.activeElement).toBe(second);
-    for (const stop of stops) stop.disabled = true;
-    dialog.focus();
-    expect(fireEvent.keyDown(dialog, { key: "Tab" })).toBe(true);
-    expect(fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true })).toBe(true);
-    expect(document.activeElement).toBe(dialog);
-  });
-
-  it("the card names its own list and the due day", async () => {
-    await show({ tasks: [task("home-task", { title: "Water plants", listId: "home", due: "2026-11-12" })] });
-    await click(button("Water plants"));
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("Home");
-    expect(dialog.textContent).not.toContain("My Tasks");
-    expect(dialog.textContent).toContain("Tomorrow");
-  });
-
-  it("Escape in the card and the form does not reach the app behind", async () => {
-    const heard = vi.fn();
-    window.addEventListener("keydown", heard);
-    try {
-      await show();
-      await click(button("Call the bank"));
-      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-      expect(screen.queryByRole("dialog")).toBeNull();
-      await click(within(list("Home")).getByRole("button", { name: "New task" }));
-      fireEvent.keyDown(screen.getByRole("dialog"), { key: "a" });
-      expect(screen.getByRole("dialog")).toBeTruthy();
-      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(heard.mock.calls.filter(([e]) => (e as KeyboardEvent).key === "Escape")).toEqual([]);
-    } finally {
-      window.removeEventListener("keydown", heard);
-    }
-  });
-
-  it("the form keeps clicks inside, Tab wraps in it, and submit is the app's own", async () => {
-    const { sent } = await show();
-    await click(within(list("Home")).getByRole("button", { name: "New task" }));
-    const dialog = screen.getByRole("dialog");
-    fireEvent.click(dialog);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    const stops = [...dialog.querySelectorAll<HTMLElement>("button, input, textarea")];
-    const last = stops[stops.length - 1];
-    last.focus();
-    fireEvent.keyDown(last, { key: "Tab" });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement).not.toBe(last);
-    expect(fireEvent.submit(dialog)).toBe(false);
-    expect(sent.created).toEqual([]);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
-
-  it("Tab wraps in the edit overlay too", async () => {
-    await show();
-    await click(button("Call the bank"));
-    await click(button("Edit"));
-    const dialog = screen.getByRole("dialog");
-    const stops = [...dialog.querySelectorAll<HTMLElement>("button, input, textarea")].filter(
-      (el) => !(el as HTMLButtonElement).disabled,
-    );
-    const last = stops[stops.length - 1];
-    last.focus();
-    fireEvent.keyDown(last, { key: "Tab" });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement).not.toBe(last);
-  });
-
-  it("the inline editor saves and closes without a card around it", async () => {
-    const { scope, sent } = await show();
-    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
-    const editor = document.querySelector("[data-task-editor]") as HTMLFormElement;
-    expect(editor).toBeTruthy();
-    fireEvent.change(within(editor).getByRole("textbox", { name: "Title" }), { target: { value: "Call the bank today" } });
-    fireEvent.submit(editor);
+    fireEvent.keyDown(field, { key: "a" });
+    expect(field.value).toBe("Water the plants");
+    fireEvent.keyDown(field, { key: "Enter" });
     await settle();
-    expect(sent.patches.length).toBeGreaterThan(0);
-    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
-    const again = document.querySelector("[data-task-editor]") as HTMLFormElement;
-    fireEvent.keyDown(again, { key: "Escape" });
-    await settle();
-    expect(document.querySelector("[data-task-editor]")).toBeNull();
+    expect(sent.created).toEqual([["home", "Water the plants"]]);
+    expect(field.value).toBe("");
   });
 
-  it("the form closes with Escape, its button and outside, and carries the due day", async () => {
+  it("a blank line adds nothing", async () => {
     const { sent } = await show();
-    const openForm = async () => {
-      await click(within(list("Home")).getByRole("button", { name: "New task" }));
-      return screen.getByRole("dialog");
-    };
-    fireEvent.keyDown(await openForm(), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await openForm();
-    await click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    const dialog = await openForm();
-    expect((dialog.previousElementSibling as HTMLElement).tabIndex).toBe(-1); // the backdrop is mouse-only, Tab never lands on it
-    fireEvent.click(dialog.previousElementSibling as HTMLElement); // the backdrop button around the card
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await openForm();
-    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Dated" } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-20" } });
-    await click(button("Save"));
-    expect(sent.created).toEqual([["home", "Dated", undefined, "2026-11-20"]]);
-  });
-
-  it("clicking outside the edit overlay saves through the editor", async () => {
-    const { sent } = await show();
-    await click(button("Call the bank"));
-    await click(button("Edit"));
-    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Call the bank again" } });
-    fireEvent.click(screen.getByRole("dialog").previousElementSibling as HTMLElement); // the backdrop button
-    expect(sent.patches).toEqual([{ title: "Call the bank again" }]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("clicking outside with a date that cannot be read keeps the editor and the typed date", async () => {
-    const { sent } = await show();
-    await click(button("Call the bank"));
-    await click(button("Edit"));
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1/5/x" } });
-    fireEvent.click(screen.getByRole("dialog").previousElementSibling as HTMLElement); // the backdrop button
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("1/5/x");
-    expect(sent.patches).toEqual([]);
-  });
-
-  it("a blank title adds nothing", async () => {
-    const { sent } = await show();
-    await click(within(list("Home")).getByRole("button", { name: "New task" }));
-    const field = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
+    const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "   " } });
-    await click(button("Save"));
+    fireEvent.keyDown(field, { key: "Enter" });
+    await settle();
     expect(sent.created).toEqual([]);
+    expect(field.value).toBe("   ");
   });
 });
 
@@ -470,7 +201,6 @@ describe("editing a task", () => {
   const open = async (name = "Call the bank") => {
     const shown = await show();
     await click(button(name));
-    await click(button("Edit"));
     const title = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
     const notes = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
     const date = screen.getByLabelText("Date") as HTMLInputElement;
@@ -479,11 +209,54 @@ describe("editing a task", () => {
   };
   const editor = () => screen.queryByRole("textbox", { name: "Title" });
 
-  it("opens in a card with what the task has, the cursor in the title", async () => {
+  it("opens in place of its line with what the task has, the cursor in the title", async () => {
     const { scope, title, notes, date } = await open();
     expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "11/09/2026"]);
     expect(document.activeElement).toBe(title);
     expect(scope.getState($openTask)).toBe(bank.key);
+    expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
+  });
+
+  it("Enter in the title saves, but not the Enter that picks a word while Japanese is typed", async () => {
+    const { sent, title } = await open();
+    expect([title.selectionStart, title.selectionEnd]).toEqual([title.value.length, title.value.length]);
+    type(title, "銀行に電話");
+    expect(fireEvent.keyDown(title, { key: "a" })).toBe(true);
+    expect(fireEvent.keyDown(title, { key: "Enter", isComposing: true })).toBe(true);
+    await settle();
+    expect([sent.patches, editor()]).toEqual([[], title]);
+    expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);
+    await settle();
+    expect(sent.patches).toEqual([{ title: "銀行に電話" }]);
+    expect(editor()).toBeNull();
+  });
+
+  it("a paste with line breaks goes in as one line by the browser's own command, a paste of one line is left to it", async () => {
+    const { title } = await open();
+    const inserted: unknown[][] = [];
+    // jsdom has no execCommand
+    Object.assign(document, { execCommand: (...args: unknown[]) => void inserted.push(args) });
+    const paste = (text: string) => fireEvent.paste(title, { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
+    expect(paste("one line")).toBe(true);
+    expect(paste("a\r\nb\rc\nd")).toBe(false);
+    expect(inserted).toEqual([["insertText", false, "a b c d"]]);
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  it("line breaks of a text dragged into the title become spaces, the cursor stays after it", async () => {
+    const { sent, title } = await open();
+    const put = (text: string, from: number, to: number) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, text);
+      title.setSelectionRange(from, to);
+      fireEvent.input(title);
+    };
+    put("Call the bank", 2, 5);
+    put("Call the bank n", 2, 5);
+    expect([title.selectionStart, title.selectionEnd]).toEqual([2, 5]);
+    put("Call\nthe\nbank now", 8, 8);
+    expect([title.value, title.selectionStart, title.selectionEnd]).toEqual(["Call the bank now", 8, 8]);
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank now" }]);
   });
 
   it("Save sends only what changed and closes", async () => {
@@ -582,7 +355,7 @@ describe("editing a task", () => {
     await waitFor(() => expect(report.mock.results.map((r) => r.value)).toEqual([false]));
     type(date, "11/30/2026");
     await click(button("Buy a gift"));
-    expect(screen.getByRole("dialog", { name: "Buy a gift" })).toBeTruthy();
+    expect(scope.getState($openTask)).toBe(gift.key);
   });
 
   it("a task closed before its wrong date could be shown asks for nothing", async () => {
@@ -631,7 +404,6 @@ describe("subtasks", () => {
   const edit = async (name: string) => {
     const shown = await show();
     await click(button(name));
-    await click(button("Edit"));
     return shown;
   };
   const titles = () => openRows("My Tasks").map((r) => r.querySelector("[data-task-title]")?.textContent ?? r.querySelector("input")?.getAttribute("aria-label"));
@@ -701,7 +473,6 @@ describe("subtasks", () => {
     let answer!: (t: Task) => void;
     await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
     await click(button("Fix the tap"));
-    await click(button("Edit"));
     await click(button("Make a subtask of “Call the bank”"));
     expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", true);
     expect(button("Fix the tap")).toHaveProperty("disabled", true);
@@ -715,7 +486,6 @@ describe("subtasks", () => {
     let answer!: (t: Task) => void;
     const { scope } = await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
     await click(button("Fix the tap"));
-    await click(button("Edit"));
     await click(button("Make a subtask of “Call the bank”"));
     act(() => void allSettled(taskOpened, { scope, params: tap.key }));
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
@@ -733,7 +503,6 @@ describe("subtasks", () => {
     await click(button("Take out of “Call the bank”"));
     expect(sent.moved).toEqual([["papers", { previous: "bank" }]]);
     await click(button("Call the bank"));
-    await click(button("Edit"));
     expect(screen.queryByRole("button", { name: /^Make a subtask of/ })).toBeNull();
     expect(button("Add a subtask")).toBeTruthy();
   });

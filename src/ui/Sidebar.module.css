@@ -127,7 +127,7 @@
   justify-content: center;
   gap: 8px;
   padding-block: 0;
-  padding-inline: 16px;
+  padding-inline: 14px 18px;
   border-radius: var(--create-radius);
   font-size: var(--create-size);
   font-weight: var(--create-weight);

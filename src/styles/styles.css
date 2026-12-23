@@ -906,12 +906,12 @@
     0 0 12px color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 55%), transparent);
   --check-tick: var(--calm-tick);
 
-  --sidebar-width: 272px;
-  --sidebar-pad: 24px 16px 16px;
-  --sidebar-gap: 24px;
+  --sidebar-width: 264px;
+  --sidebar-pad: 22px 20px 16px;
+  --sidebar-gap: 20px;
   --sidebar-blur: blur(24px);
-  --brand-size: 20px;
-  --brand-weight: 500;
+  --brand-size: 19px;
+  --brand-weight: 200;
   --brand-tracking: 0.03em;
   --badge-fg: var(--calm-a-pale2);
   --badge-bg: color-mix(in srgb, var(--calm-a-hot) 10%, transparent);
@@ -925,10 +925,10 @@
   --create-height: 40px;
   --create-radius: 12px;
   --create-size: 15px;
-  --create-weight: 600;
+  --create-weight: 400;
   --create-tracking: 0.03em;
   --create-align: stretch;
-  --create-quick-gap: 12px;
+  --create-quick-gap: 10px;
   --quick-height: 40px;
   --quick-popup-height: 50px;
   --sidebar-month-size: 17px;
@@ -1019,8 +1019,8 @@
   --list-swatch-ring: var(--calm-a-deep);
   --list-swatch-radius: 3px;
   --list-swatch-glow: 70%;
-  --task-row-pad: 4px 8px;
-  --task-row-gap: 8px;
+  --task-row-pad: 4px 6px;
+  --task-row-gap: 9px;
   --task-editing-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 8%, transparent);
   --subtask-indent: 31px;
   --task-title-size: 13.5px;

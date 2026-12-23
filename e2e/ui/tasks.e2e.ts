@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "@/shared/i18n/en";
-import { test, expect, openApp, openMonth, dayOfBlock, rangeText, shownDate } from "./fixtures";
+import { test, expect, openApp, openMonth, dayOfBlock, rangeText, shownDate, look } from "./fixtures";
 
 type Dict = typeof en;
 
@@ -64,16 +64,60 @@ test("a subtask stands indented under its task; a task shows its day, an overdue
   await expect(row(list(page, "My Tasks"), "Renew passport").locator("[data-task-due]")).toHaveCount(0);
 });
 
+const LONG = {
+  en: "Compare the three offers for the kitchen and call the craftsman back",
+  de: "Geschwindigkeitsbegrenzungsüberschreitung bezahlen und die Versicherungsgesellschaft anrufen",
+  ja: "週末までに台所の改装の見積もりを三つ比べて職人に電話をかけ直す",
+  ar: "مقارنة عروض IKEA و Leroy Merlin لتجديد المطبخ والاتصال بالحرفي قبل نهاية الأسبوع",
+};
+for (const lang of ["en", "de", "ja", "ar"] as const) {
+  for (const style of ["calm", "classic"]) {
+    test.describe(`a long title, ${lang}, ${style}`, () => {
+      test.use({ lang, storage: look(style) });
+
+      test("a long title takes two lines, its day stays on the first", async ({ page, t }) => {
+        await openTasks(page, t);
+        // a task and a subtask, both with a day
+        for (const n of [1, 2]) {
+          const title = list(page, "My Tasks").locator("[data-task-title][data-day]").nth(n);
+          const day = title.locator("xpath=following-sibling::*[@data-task-due]");
+          const boxes = async () => ({ title: (await title.boundingBox())!, day: (await day.boundingBox())! });
+          const short = await boxes();
+          for (const text of [LONG[lang], `https://example.com/${"withoutabreak".repeat(9)}`]) {
+            await title.evaluate((el, words) => (el.textContent = words), text);
+            const long = await boxes();
+            expect(long.title).toEqual({ ...short.title, height: 40 });
+            expect(long.day).toEqual(short.day);
+            // where each line of the text stands: the first beside the day, the second under it too
+            const lines = await title.evaluate((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const rects = [...range.getClientRects()];
+              return [0, 1].map((n) => {
+                const top = el.getBoundingClientRect().top + n * 20;
+                const on = rects.filter((r) => r.top + r.height / 2 > top && r.top + r.height / 2 < top + 20);
+                return { from: Math.min(...on.map((r) => r.left)), to: Math.max(...on.map((r) => r.right)) };
+              });
+            });
+            for (const line of lines) expect(line.to).toBeGreaterThan(line.from);
+            const rtl = lang === "ar";
+            expect(rtl ? lines[0].from : -lines[0].to).toBeGreaterThanOrEqual(rtl ? long.day.x + long.day.width : -long.day.x);
+            expect(rtl ? -lines[1].from : lines[1].to).toBeGreaterThan(rtl ? -(long.day.x + long.day.width) : long.day.x);
+          }
+        }
+      });
+    });
+  }
+}
+
 test("Enter in \"New task\" adds the task first in its list", async ({ page, t }) => {
   await openTasks(page, t);
-  await list(page, "Home").getByRole("button", { name: t.tasks.add }).click();
-  const field = page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name });
+  const field = list(page, "Home").getByPlaceholder(t.tasks.add);
   await field.fill("Water the plants");
   await field.press("Enter");
+  await expect(field).toHaveValue("");
   await expect.poll(() => openTitles(page, "Home")).toEqual(["Water the plants", "Buy groceries", "Fix the kitchen tap"]);
   // the keys of the calendar do not fire while typing a task
-  await list(page, "Home").getByRole("button", { name: t.tasks.add }).click();
-  await expect(field).toBeFocused();
   await field.pressSequentially("dm");
   await expect(page.getByRole("tab", { name: t.toolbar.views.week })).toHaveAttribute("aria-selected", "true");
 });
@@ -98,64 +142,125 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await openTasks(page, t);
   const mine = list(page, "My Tasks");
   await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
-  const title = page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name });
+  const title = mine.getByRole("textbox", { name: t.tasks.name });
   await expect(title).toBeFocused();
   await expect(title).toHaveValue("Renew passport");
-  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
   await title.fill("Renew the passport");
   // the date's calendar stands over the panel and keeps the task open while a day is chosen in it
-  await page.getByRole("dialog").getByRole("button", { name: t.common.chooseDate }).click();
+  await mine.getByRole("button", { name: t.common.chooseDate }).click();
   const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await calendar.locator('[data-day="2026-11-10"]').click();
   await expect(calendar).toHaveCount(0);
-  await expect(page.getByRole("dialog").getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
-  await page.getByRole("dialog").getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
+  await expect(mine.getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
+  await mine.getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
   await title.press("Enter");
   const changed = row(mine, "Renew the passport");
   await expect(changed.locator("[data-task-due]")).toHaveText(t.common.today);
-  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 
   // Esc leaves the task as it was; "No date" takes the day away
   await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name }).fill("Something else");
+  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Something else");
   await page.keyboard.press("Escape");
   await expect(row(mine, "Renew the passport")).toBeVisible();
   await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.tasks.noDue }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.common.save }).click();
+  await mine.getByRole("button", { name: t.tasks.noDue }).click();
+  await mine.getByRole("button", { name: t.common.save }).click();
   await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
+});
+
+for (const lang of ["en", "ar"] as const) {
+  for (const style of ["calm", "classic"]) {
+    test.describe(`the fields of an open task, ${lang}, ${style}`, () => {
+      test.use({ lang, storage: look(style) });
+
+      test("grow and shrink with their text", async ({ page, t }) => {
+        await openTasks(page, t);
+        const mine = list(page, "My Tasks");
+        await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+        for (const name of [t.tasks.name, t.tasks.notes]) {
+          const field = mine.getByRole("textbox", { name });
+          const height = () => field.evaluate((el) => el.clientHeight);
+          const whole = () => field.evaluate((el) => el.scrollHeight <= el.clientHeight);
+          const short = await height();
+          await field.fill(`${LONG[lang]} ${LONG[lang]}`);
+          expect(await height()).toBeGreaterThan(short + 15);
+          expect(await whole()).toBe(true);
+          await field.fill("a");
+          expect(await height()).toBe(short);
+        }
+      });
+
+      test("leave Save in reach however long the texts are, in the smallest window", async ({ page, t }) => {
+        await page.setViewportSize({ width: 760, height: 540 });
+        await openApp(page);
+        await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+        await page.locator("aside").getByRole("tab", { name: t.tasks.title }).click();
+        const mine = list(page, "My Tasks");
+        await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+        const [title, notes] = [t.tasks.name, t.tasks.notes].map((name) => mine.getByRole("textbox", { name }));
+        for (const field of [notes, title]) await field.fill(LONG[lang].repeat(40));
+        const save = mine.getByRole("button", { name: t.common.save });
+        // one screen holds the field that is typed in and the button
+        await save.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await expect(save).toBeInViewport();
+        await expect(title).toBeInViewport();
+        await title.focus();
+        await page.keyboard.press("Tab");
+        await expect(notes).toBeFocused();
+      });
+    });
+  }
+}
+
+test("line breaks pasted into the title become spaces, and Ctrl+Z takes the paste back", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  const title = mine.getByRole("textbox", { name: t.tasks.name });
+  const paste = (text: string) =>
+    title.evaluate((el, words) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", words);
+      return el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    }, text);
+  // text of one line is left to the browser
+  expect(await paste(" today")).toBe(true);
+  expect(await paste(" and\r\nthe\nvisa")).toBe(false);
+  await expect(title).toHaveValue("Renew passport and the visa");
+  await page.keyboard.press("Control+z");
+  await expect(title).toHaveValue("Renew passport");
+  await paste("\nand visa");
+  await title.press("Enter");
+  await expect(row(mine, "Renew passport and visa")).toBeVisible();
 });
 
 test("with the date's calendar open, keys stay in it and a click elsewhere in the panel saves the task", async ({ page, t }) => {
   await openTasks(page, t);
   const mine = list(page, "My Tasks");
   await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
-  await page.getByRole("dialog").getByRole("button", { name: t.common.chooseDate }).click();
+  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
+  await mine.getByRole("button", { name: t.common.chooseDate }).click();
   const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await expect(calendar).toBeVisible();
   // M is the Month view's key everywhere else
   await page.keyboard.press("m");
   await expect(page.locator("main header > h2")).not.toHaveText(/^November 2026$/);
   await expect(calendar).toBeVisible();
-  await page.mouse.click(5, 5);
+  await mine.getByRole("button", { name: "Call the bank", exact: true }).click();
   await expect(calendar).toHaveCount(0);
   await expect(row(mine, "Renew the passport")).toBeVisible();
-  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("Delete asks a second time", async ({ page, t }) => {
   await openTasks(page, t);
   const home = list(page, "Home");
   await home.getByRole("button", { name: "Fix the kitchen tap", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.editor.edit }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t.tasks.delete, exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveValue("Fix the kitchen tap");
-  await page.getByRole("dialog").getByRole("button", { name: t.tasks.confirmDelete, exact: true }).click();
+  await home.getByRole("button", { name: t.tasks.delete, exact: true }).click();
+  await expect(home.getByRole("textbox", { name: t.tasks.name })).toHaveValue("Fix the kitchen tap");
+  await home.getByRole("button", { name: t.tasks.confirmDelete, exact: true }).click();
   await expect.poll(() => openTitles(page, "Home")).toEqual(["Buy groceries"]);
 });
 
@@ -347,7 +452,7 @@ test("a task from the panel dropped on a day of the all-day row gets that day", 
   await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveText("Fri 13 Nov");
   expect(await dayOfBlock(page, chip(page, "Renew passport"))).toBe("13");
   // the drag was not a click: the task is not open for editing
-  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("the all-day row is there to drop on even when the week has nothing in it", async ({ page, t }) => {
@@ -414,7 +519,7 @@ test("Esc while dragging leaves everything as it was", async ({ page, t }) => {
   await page.mouse.up();
   await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveCount(0);
   await expect(chip(page, "Renew passport")).toHaveCount(0);
-  await expect(page.getByRole("dialog").getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("a completed task stays where it is", async ({ page }) => {

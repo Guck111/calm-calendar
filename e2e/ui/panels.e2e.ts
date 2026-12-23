@@ -68,7 +68,7 @@ test("the chosen view tab lifts and presses on the same spring as the keys", asy
   expect(await css(page, 'main header [role="tab"][aria-selected="true"]', "transition-property")).toContain("transform");
 });
 
-test.describe("Calm takes the mockup values", () => {
+test.describe("Calm takes its own values", () => {
   test("Create, the fields, the brand line and the search width", async ({ page, t }) => {
     await openApp(page);
     const create = page.locator("aside").getByRole("button", { name: t.sidebar.create });

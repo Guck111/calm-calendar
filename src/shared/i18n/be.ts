@@ -90,7 +90,6 @@ export const be: Dict = {
     cancel: "Скасаваць",
     save: "Захаваць",
     saving: "Захоўваю…",
-    done: "Гатова",
     untitled: "(без назвы)",
     untitledShort: "без назвы",
     allDay: "Увесь дзень",

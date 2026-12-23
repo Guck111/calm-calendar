@@ -2,11 +2,13 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
-## 0.20.8 — 2026-12-23
+## Unreleased
 
 ### Changed
 
-- **Long task titles can be read in the side panel**: the panel is wider, a long title wraps to a second line instead of being cut to a fragment, clicking a task opens it as a card like an event, and a new task is created in a form with name, notes and date. Spacing and corner radii follow one scale.
+- **Long task titles can be read in the side panel**: a long title wraps to a second line instead of being cut to a fragment, and when you open a task, its title and notes grow with their text. Some corners, heights and gaps of the panel follow one scale.
+
+## 0.20.8 — 2026-12-23
 
 ### Fixed
 

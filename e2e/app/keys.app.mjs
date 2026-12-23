@@ -22,7 +22,7 @@ test("Ctrl+K opens the command menu, Esc closes it", async () => {
   await switchToWindow(browser, "main");
   await useEnglish(browser);
   await waitForText(browser, "main button", "Dentist");
-  await browser.$("main").click({ x: 10, y: 10 });
+  await browser.$("main").click();
   await browser.keys(["Control", "k"]);
   const menu = await dialogNamed(browser, "Commands");
   await menu.waitForExist({ timeout: 5_000, timeoutMsg: "Ctrl+K did not open the menu" });

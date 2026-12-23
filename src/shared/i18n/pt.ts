@@ -19,7 +19,6 @@ export const pt: Dict = {
     cancel: "Cancelar",
     save: "Salvar",
     saving: "Salvando…",
-    done: "Pronto",
     untitled: "(sem título)",
     untitledShort: "sem título",
     allDay: "Dia inteiro",

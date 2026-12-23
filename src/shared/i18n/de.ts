@@ -19,7 +19,6 @@ export const de: Dict = {
     cancel: "Abbrechen",
     save: "Speichern",
     saving: "Wird gespeichert…",
-    done: "Fertig",
     untitled: "(ohne Titel)",
     untitledShort: "ohne Titel",
     allDay: "Ganztägig",

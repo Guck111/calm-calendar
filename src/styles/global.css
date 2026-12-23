@@ -408,8 +408,8 @@
   --ambient-2: color-mix(in srgb, var(--accent) calc(var(--amb) * 6%), transparent);
   --brand-glow: radial-gradient(closest-side, color-mix(in srgb, var(--accent) calc(var(--amb) * 8%), transparent), transparent);
 
-  --sidebar-width: 272px;
-  --sidebar-pad: 16px 16px 12px;
+  --sidebar-width: 248px;
+  --sidebar-pad: 14px 14px 12px;
   --sidebar-gap: 16px;
   --sidebar-blur: none;
   --brand-size: 17px;
@@ -479,7 +479,7 @@
   --list-swatch-ring: var(--accent);
   --list-swatch-radius: var(--swatch-radius);
   --list-swatch-glow: var(--swatch-glow);
-  --task-row-pad: 4px 8px;
+  --task-row-pad: 3px 6px;
   --task-row-gap: 8px;
   --task-editing-ring: none;
   --subtask-indent: 28px;
