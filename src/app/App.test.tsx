@@ -931,6 +931,19 @@ describe("timers", () => {
 describe("hotkeys", () => {
   const keys = { prevClicked, nextClicked, todayClicked, viewChanged, quickFocusRequested };
 
+  it("do nothing under an open window, Free time for one", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, keys);
+    show(scope);
+    const free = document.body.appendChild(document.createElement("div"));
+    free.setAttribute("role", "dialog");
+    for (const key of ["ArrowRight", "d", "n"]) press(key);
+    free.remove();
+    expect(calls).toEqual([]);
+    press("d");
+    expect(calls).toEqual([["viewChanged", "day"]]);
+  });
+
   it("page, jump to today, switch the view and add an event", async () => {
     const scope = await signedInApp();
     const calls = watch(scope, keys);

@@ -164,6 +164,16 @@ describe("getting to the search", () => {
     other.remove();
   });
 
+  it("under an open window Ctrl+F and / leave the focus there, and the page still doesn't search itself", async () => {
+    await show();
+    const card = document.body.appendChild(document.createElement("div"));
+    card.setAttribute("role", "dialog");
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(false);
+    expect(fireEvent.keyDown(document.body, { code: "KeyF", key: "f", ctrlKey: true })).toBe(false);
+    card.remove();
+    expect(document.activeElement).not.toBe(box());
+  });
+
   it("Ctrl+F works even from another field", async () => {
     await show();
     const other = document.createElement("input");
