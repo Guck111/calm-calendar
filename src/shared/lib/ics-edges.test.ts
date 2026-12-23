@@ -388,6 +388,20 @@ describe(".ics recurrence expansion", () => {
       .toEqual(["2026-11-09T09:00:00.000Z"]);
   });
 
+  it("a rule that fits no day gives only the first one, and the days past the range are not looked at", () => {
+    const { getUTCDay } = Date.prototype;
+    let looked = 0;
+    const days = vi.spyOn(Date.prototype, "getUTCDay").mockImplementation(function (this: Date) {
+      if (++looked > 10_000) throw new Error("the rule is followed past the range");
+      return getUTCDay.call(this);
+    });
+    try {
+      expect(dates(series("FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30"), "2026-11-01T00:00:00Z", "2027-04-01T00:00:00Z")).toEqual(["2026-11-02"]);
+    } finally {
+      days.mockRestore();
+    }
+  });
+
   it("at most 5000 occurrences are returned, an old first one not counted", () => {
     const day = 86_400_000;
     const span = (from: string) => new Date(Date.parse(from) + 6000 * day).toISOString();
