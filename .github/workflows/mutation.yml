@@ -46,7 +46,7 @@ jobs:
       ts: ${{ steps.plan.outputs.ts }}
       rust: ${{ steps.plan.outputs.rust }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: diff
@@ -71,7 +71,7 @@ jobs:
       # Incremental mode re-tests only mutants in changed code and reuses the rest from the last run on main
       - id: incremental
         if: steps.diff.outputs.app == 'true'
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: stryker-start.json
           key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -82,28 +82,28 @@ jobs:
       # with its test and its line in "paths" above
       - id: old0
         if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental-0.json
           key: stryker-incremental-0-${{ github.sha }}
           restore-keys: stryker-incremental-0-
       - id: old1
         if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental-1.json
           key: stryker-incremental-1-${{ github.sha }}
           restore-keys: stryker-incremental-1-
       - id: old2
         if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental-2.json
           key: stryker-incremental-2-${{ github.sha }}
           restore-keys: stryker-incremental-2-
       - id: old3
         if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental-3.json
           key: stryker-incremental-3-${{ github.sha }}
@@ -135,7 +135,7 @@ jobs:
           node scripts/forget-stale-results.mjs stryker-start.json changes.diff
 
       - if: steps.diff.outputs.app == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stryker-start
           path: stryker-start.json
@@ -158,11 +158,11 @@ jobs:
       STRYKER_SHARDS: ${{ strategy.job-total }}
       INCREMENTAL_FILE: reports/stryker-incremental.json
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -170,7 +170,7 @@ jobs:
       - run: npm ci
 
       # "pattern", unlike "name", passes when no results were saved: then every mutant is tested
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stryker-start
           merge-multiple: true
@@ -182,7 +182,7 @@ jobs:
         run: npx stryker run stryker.shard.config.mjs --incremental --incrementalFile "$INCREMENTAL_FILE" ${{ github.event_name == 'schedule' && '--force' || '' }}
 
       - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stryker-report-${{ matrix.shard }}-of-${{ strategy.job-total }}
           path: reports/mutation
@@ -198,18 +198,18 @@ jobs:
       # whose files keep their old results. The run and its attempt make the key new each time, or the save would be
       # skipped; the commit is last for the step "Forget results"
       - if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stryker-start
           merge-multiple: true
 
       - if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stryker-report-*
           path: reports
@@ -218,7 +218,7 @@ jobs:
         run: mkdir -p reports && node scripts/shard-results.mjs join stryker-start.json stryker-start.json reports
 
       - if: always() && hashFiles('stryker-start.json') != ''
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: stryker-start.json
           key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -226,7 +226,7 @@ jobs:
       # GitHub deletes the oldest caches when the repository is over its limit
       - name: Keep a copy of the results in case the cache is lost
         if: always() && hashFiles('stryker-start.json') != '' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stryker-results
           path: stryker-start.json
@@ -265,7 +265,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.rust) }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -299,7 +299,7 @@ jobs:
         run: cargo mutants --in-place --shard ${{ matrix.shard }}/${{ strategy.job-total }} || { code=$?; [ "$code" -eq 2 ] || [ "$code" -eq 3 ]; }
 
       - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cargo-mutants-report-${{ matrix.shard }}
           path: src-tauri/mutants.out
