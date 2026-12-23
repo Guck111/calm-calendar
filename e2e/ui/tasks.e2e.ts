@@ -214,6 +214,28 @@ for (const lang of ["en", "ar"] as const) {
   }
 }
 
+test("line breaks pasted into the title become spaces, and Ctrl+Z takes the paste back", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  const title = mine.getByRole("textbox", { name: t.tasks.name });
+  const paste = (text: string) =>
+    title.evaluate((el, words) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", words);
+      return el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    }, text);
+  // text of one line is left to the browser
+  expect(await paste(" today")).toBe(true);
+  expect(await paste(" and\r\nthe\nvisa")).toBe(false);
+  await expect(title).toHaveValue("Renew passport and the visa");
+  await page.keyboard.press("Control+z");
+  await expect(title).toHaveValue("Renew passport");
+  await paste("\nand visa");
+  await title.press("Enter");
+  await expect(row(mine, "Renew passport and visa")).toBeVisible();
+});
+
 test("with the date's calendar open, keys stay in it and a click elsewhere in the panel saves the task", async ({ page, t }) => {
   await openTasks(page, t);
   const mine = list(page, "My Tasks");

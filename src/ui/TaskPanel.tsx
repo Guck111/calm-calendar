@@ -1,6 +1,6 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
@@ -43,7 +43,7 @@ export const dueText = (due: string, today: Date): string => {
   return formatShortDate(day, today);
 };
 
-/** A title is one line for Google: pasted line breaks become spaces, and the cursor stays where it was. Other text is
+/** A title is one line for Google: line breaks of a text dragged in become spaces, and the cursor stays where it was. Other text is
  *  left alone: a value written while a word is composed would end the composing */
 const onOneLine = (field: HTMLTextAreaElement): string => {
   if (field.value.includes("\n")) {
@@ -52,6 +52,15 @@ const onOneLine = (field: HTMLTextAreaElement): string => {
     field.setSelectionRange(selectionStart, selectionStart);
   }
   return field.value;
+};
+
+/** the same for a paste, by the browser's own command: Ctrl+Z takes it back */
+const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+  const text = e.clipboardData.getData("text/plain");
+  if (!/[\r\n]/.test(text)) return;
+  e.preventDefault();
+  // oxlint-disable-next-line typescript/no-deprecated -- a value set by the script clears the history of the field
+  document.execCommand("insertText", false, text.replace(/\r\n?|\n/g, " "));
 };
 
 /** the field of a title grows like a text, and Enter saves in it as in a field of one line. The Enter that picks a word
@@ -124,6 +133,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
         className={cx(s.field, s.name)}
         value={title}
         onChange={(e) => setTitle(onOneLine(e.target))}
+        onPaste={pasteOnOneLine}
         onKeyDown={saveOnEnter}
         rows={1}
         aria-label={t.tasks.name}

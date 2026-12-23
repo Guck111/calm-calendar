@@ -231,7 +231,19 @@ describe("editing a task", () => {
     expect(editor()).toBeNull();
   });
 
-  it("line breaks pasted into the title become spaces, the cursor stays after the pasted text", async () => {
+  it("a paste with line breaks goes in as one line by the browser's own command, a paste of one line is left to it", async () => {
+    const { title } = await open();
+    const inserted: unknown[][] = [];
+    // jsdom has no execCommand
+    Object.assign(document, { execCommand: (...args: unknown[]) => void inserted.push(args) });
+    const paste = (text: string) => fireEvent.paste(title, { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
+    expect(paste("one line")).toBe(true);
+    expect(paste("a\r\nb\rc\nd")).toBe(false);
+    expect(inserted).toEqual([["insertText", false, "a b c d"]]);
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  it("line breaks of a text dragged into the title become spaces, the cursor stays after it", async () => {
     const { sent, title } = await open();
     const put = (text: string, from: number, to: number) => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, text);
