@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { expandIcs, parseDuration, parseIcs, parseRule, parseTime, zoneOf } from "./ics";
 
 const ics = (...parts: string[]) =>
@@ -23,6 +23,8 @@ const only = (text: string) => {
 const dates = (text: string, from: string, to: string) =>
   read(text, from, to).map((e) => e.start.toISOString().slice(0, 10));
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe(".ics lines and text", () => {
   it("accepts lone CR line endings and lines folded with a tab", () => {
     const text = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:cr", "DTSTART:20261111T090000Z", "SUMMARY:Folded", "\tby tab", "END:VEVENT", "END:VCALENDAR"]
@@ -38,6 +40,10 @@ describe(".ics lines and text", () => {
     )));
     expect(e.start.toISOString()).toBe("2026-11-11T08:00:00.000Z");
     expect(e.location).toBe("Room 4");
+  });
+
+  it("a parameter without a value changes no other parameter", () => {
+    expect(only(ics(vevent("UID:p", "DTSTART;TZID=Asia/Tokyo;TZIDS:20261111T090000"))).start.toISOString()).toBe("2026-11-11T00:00:00.000Z");
   });
 
   it("a line without a colon is ignored", () => {
@@ -99,6 +105,7 @@ describe(".ics event blocks", () => {
     );
     expect(parseIcs(text).events.map((e) => e.uid)).toEqual(["Lunch@20261111"]);
     expect(only(text).id.startsWith("Lunch@20261111_")).toBe(true);
+    expect(only(ics(vevent("UID:", "DTSTART:20261111T100000Z"))).id.startsWith("@20261111_")).toBe(true);
   });
 
   it("an unreadable DURATION leaves a zero-length event", () => {
@@ -118,7 +125,7 @@ describe(".ics event blocks", () => {
   it("RDATE periods that are malformed, all-day or not longer than zero are ignored", () => {
     const text = ics(vevent(
       "UID:p", "DTSTART:20261109T090000Z",
-      "RDATE;VALUE=PERIOD:20261110T090000Z/PT1H/PT2H,20261111T090000Z,20261112/PT1H",
+      "RDATE;VALUE=PERIOD:20261110T090000Z/PT1H/PT2H,20261111T090000Z,20261112/PT1H,tomorrow/PT1H",
       "RDATE;VALUE=PERIOD:20261113T090000Z/20261113T080000Z,20261114T090000Z/PT0S,20261115T090000Z/PT1H",
     ));
     expect(intervals(text, "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z")).toEqual([
@@ -155,6 +162,11 @@ describe(".ics time values", () => {
     expect(parseTime("20261111T0930")?.time).toEqual({ h: 9, mi: 30, s: 0 });
     expect(parseTime("20261111T235945")?.time).toEqual({ h: 23, mi: 59, s: 45 });
     expect(parseTime("20261111T235960")?.time).toEqual({ h: 23, mi: 59, s: 60 });
+  });
+
+  it("a time in UTC does not depend on the computer's time zone", () => {
+    vi.stubEnv("TZ", "Asia/Kolkata");
+    expect(only(ics(vevent("UID:utc", "DTSTART:20261111T090000Z"))).start.toISOString()).toBe("2026-11-11T09:00:00.000Z");
   });
 
   it("VALUE=DATE drops the time", () => {
@@ -342,6 +354,14 @@ describe(".ics recurrence expansion", () => {
     expect(starts(newYork("20261112T000000Z"), ...range)).toEqual(["2026-11-10T01:00:00.000Z", "2026-11-11T01:00:00.000Z"]);
   });
 
+  it("an all-day series with UNTIL keeps the day whose midnight the computer's clock skips", () => {
+    vi.stubEnv("TZ", "America/Havana");
+    const text = series("FREQ=DAILY;UNTIL=20260310", "20260306");
+    expect(read(text, "2026-03-01T00:00:00Z", "2026-04-01T00:00:00Z").map((e) => [e.start.getDate(), e.allDay])).toEqual([
+      [6, true], [7, true], [8, true], [9, true], [10, true],
+    ]);
+  });
+
   it("an occurrence that started before the range and lasts into it is shown", () => {
     expect(starts(series("FREQ=WEEKLY;COUNT=3", "20261102T090000Z", "DURATION:P4D"), "2026-11-13T00:00:00Z", "2026-11-14T00:00:00Z"))
       .toEqual(["2026-11-09T09:00:00.000Z"]);
@@ -460,6 +480,85 @@ describe(".ics time zones defined in the file", () => {
   it("the TZID is trimmed on both sides and other zone lines do not rename it", () => {
     const zone = ["BEGIN:VTIMEZONE", "TZID: Plus Three ", "LAST-MODIFIED:20200101T000000Z", ...fixedOffset("+0300"), "END:VTIMEZONE"].join("\r\n");
     expect(at(zone, '"Plus Three "', "20261111T090000")).toBe("2026-11-11T06:00:00.000Z");
+  });
+
+  it("a TZID with quotes inside its name is the same name in the zone and in the event", () => {
+    expect(at(vtimezone('The "Big" Ben', fixedOffset("+0300")), 'The "Big" Ben', "20261111T090000")).toBe("2026-11-11T06:00:00.000Z");
+  });
+
+  it("the name of a block as the text of another line, and unknown blocks, do not cut a time zone short", () => {
+    const note = ["BEGIN:X-NOTE", "END:X-NOTE"];
+    const zone = [
+      "BEGIN:VTIMEZONE", "COMMENT:VTIMEZONE", ...note, "TZID:Noted",
+      ...observance("STANDARD", "DTSTART:19700101T000000", "TZNAME:STANDARD", ...note, "TZOFFSETFROM:+0300", "TZOFFSETTO:+0300"),
+      "END:VTIMEZONE",
+    ].join("\r\n");
+    expect(at(zone, "Noted", "20261111T090000")).toBe("2026-11-11T06:00:00.000Z");
+  });
+
+  it("an observance without DTSTART is left out, the others count", () => {
+    const zone = vtimezone("Half", observance("STANDARD", "TZOFFSETFROM:+0500", "TZOFFSETTO:+0500"), fixedOffset("+0300"));
+    expect(at(zone, "Half", "20261111T090000")).toBe("2026-11-11T06:00:00.000Z");
+  });
+
+  it.each(["RDATE;VALUE=PERIOD:20260601T000000", "RDATE:broken"])("a change listed as %s, which is no time, is left out", (rdate) => {
+    const zone = vtimezone(
+      "Listed",
+      observance("STANDARD", "DTSTART:20260101T000000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", rdate),
+      observance("DAYLIGHT", "DTSTART:20260329T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200"),
+    );
+    expect(at(zone, "Listed", "20260701T090000")).toBe("2026-07-01T07:00:00.000Z");
+  });
+
+  it("a change at an hour the computer's own clock skips still counts", () => {
+    vi.stubEnv("TZ", "Europe/Berlin");
+    expect(at(berlin, "Custom Berlin", "20260701T090000")).toBe("2026-07-01T07:00:00.000Z");
+  });
+
+  it("the last change of a rule with UNTIL in UTC, given as the moment of that change, still counts", () => {
+    const zone = vtimezone(
+      "Till 2026",
+      observance("DAYLIGHT", "DTSTART:20200329T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU"),
+      observance("STANDARD", "DTSTART:20201025T030000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20261025T010000Z"),
+    );
+    expect(at(zone, "Till 2026", "20261201T090000")).toBe("2026-12-01T08:00:00.000Z");
+  });
+
+  /** the starts of events at 9:00 in the zone on these days, read in this order */
+  const nineOClock = (zone: string, tzid: string, ...days: string[]) =>
+    starts(ics(zone, ...days.map((day) => vevent(`UID:${day}`, `DTSTART;TZID=${tzid}:${day}T090000`))), "1990-01-01T00:00:00Z", "2040-01-01T00:00:00Z");
+
+  it("a zone whose rules were replaced, as in New York in 2007, follows the rules of each time", () => {
+    const zone = vtimezone(
+      "East",
+      observance("DAYLIGHT", "DTSTART:19960407T020000", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU;UNTIL=20060402T070000Z"),
+      observance("STANDARD", "DTSTART:19961027T020000", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20061029T060000Z"),
+      observance("DAYLIGHT", "DTSTART:20070311T020000", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU"),
+      observance("STANDARD", "DTSTART:20071104T020000", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU"),
+    );
+    expect(nineOClock(zone, "East", "20000320", "20000701", "20260320", "20261215")).toEqual([
+      "2000-03-20T14:00:00.000Z", "2000-07-01T13:00:00.000Z", "2026-03-20T13:00:00.000Z", "2026-12-15T14:00:00.000Z",
+    ]);
+  });
+
+  it("a change on the last day of a year is not lost between events of different years", () => {
+    const zone = vtimezone(
+      "New Year",
+      observance("STANDARD", "DTSTART:20200701T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0000", "RRULE:FREQ=YEARLY;BYMONTH=7;BYMONTHDAY=1"),
+      observance("DAYLIGHT", "DTSTART:20201231T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100", "RRULE:FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=31"),
+    );
+    expect(nineOClock(zone, "New Year", "20250310", "20270110", "20270810")).toEqual([
+      "2025-03-10T08:00:00.000Z", "2027-01-10T08:00:00.000Z", "2027-08-10T09:00:00.000Z",
+    ]);
+  });
+
+  it("a rule that repeats on the day after its first change counts from that day", () => {
+    const zone = vtimezone(
+      "Two days",
+      observance("STANDARD", "DTSTART:20260301T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100", "RRULE:FREQ=DAILY;COUNT=2"),
+      observance("DAYLIGHT", "DTSTART:20260301T120000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200"),
+    );
+    expect(nineOClock(zone, "Two days", "20260305")).toEqual(["2026-03-05T08:00:00.000Z"]);
   });
 
   it("summer, the spring gap, the repeated autumn hour and the exact moment of the change", () => {
