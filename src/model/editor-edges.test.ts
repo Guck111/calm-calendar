@@ -162,17 +162,6 @@ describe("series rule of the open occurrence", () => {
     await Promise.all([first, failing, current]);
     expect(scope.getState($series)).toEqual({ calendarId: "other", id: "s", lines: ["RRULE:FREQ=DAILY"], start: null, failed: false });
   });
-
-  it("an answer for the series opened before does not fill the one that is still loading", async () => {
-    const answers: ((series: api.SeriesInfo) => void)[] = [];
-    const scope = fork({ handlers: [[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => answers.push(ok))]] });
-    const all = ["s", "other"].map((id) => allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id } }));
-    answers[0]({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
-    await new Promise((done) => setTimeout(done, 0));
-    expect(scope.getState($series)).toMatchObject({ id: "other", lines: null });
-    answers[1]({ recurrence: ["RRULE:FREQ=WEEKLY"], start: null });
-    await Promise.all(all);
-  });
 });
 
 describe("draft from an event", () => {
@@ -385,6 +374,18 @@ describe("the card and the form", () => {
     answer({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
     await opening;
     expect(scope.getState($draft)).toMatchObject({ calendarId: "me@x\u0000home", recurrence: ["RRULE:FREQ=DAILY"] });
+  });
+
+  it("'Cancel' does not bring back the rule of the series opened before, which came while this one still loads", async () => {
+    const answers: ((series: api.SeriesInfo) => void)[] = [];
+    const scope = fork({ handlers: handlers([[loadSeriesFx, () => new Promise<api.SeriesInfo>((ok) => answers.push(ok))]]) });
+    const all = [occurrence, ev({ key: "t", id: "t_1", recurringEventId: "t", recurring: true })].map((e) => allSettled(eventOpened, { scope, params: e }));
+    answers[0]({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
+    await new Promise((done) => setTimeout(done, 0));
+    scopeBind(editCancelled, { scope })();
+    expect(scope.getState($draft)).toMatchObject({ id: "t_1", recurrence: [] });
+    answers[1]({ recurrence: ["RRULE:FREQ=WEEKLY"], start: null });
+    await Promise.all(all);
   });
 
   it("the series rule that comes after the card closed opens nothing and breaks nothing", async () => {

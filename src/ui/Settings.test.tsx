@@ -605,6 +605,17 @@ describe("calendar subscriptions", () => {
     expect(link().value).toBe("https://example.com/page");
   });
 
+  it("a link pasted with a no-break space after it is taken without it, and that space alone is no link", async () => {
+    await show();
+    open("Calendar");
+    fireEvent.change(link(), { target: { value: "\u00a0" } });
+    expect(add().disabled).toBe(true);
+    fireEvent.change(link(), { target: { value: "https://example.com/a.ics\u00a0" } });
+    fireEvent.click(add());
+    await waitFor(() => expect(screen.getByText("Matches")).toBeTruthy());
+    expect(mocks.downloadFeed).toHaveBeenCalledWith("https://example.com/a.ics");
+  });
+
   it("a blank field adds nothing", async () => {
     await show();
     open("Calendar");

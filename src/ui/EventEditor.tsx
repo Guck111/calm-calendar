@@ -566,7 +566,6 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
         }}
         onKeyDown={(e) => {
           // Enter with text in the field adds a guest instead of saving the form
-          // Stryker disable next-line MethodExpression: the browser gives the value of an email field without spaces around it
           if ((e.key === "Enter" || e.key === ",") && text.trim()) {
             e.preventDefault();
             add();
@@ -639,7 +638,6 @@ const AttachmentsField = ({
   const [text, setText] = useState("");
   const [bad, setBad] = useState(false);
   const add = () => {
-    // Stryker disable next-line MethodExpression: the browser gives the value of a link field without spaces around it
     if (!text.trim()) return;
     const file = parseDriveLink(text);
     if (!file) {
@@ -685,7 +683,6 @@ const AttachmentsField = ({
           }}
           onKeyDown={(e) => {
             // Enter with a link in the field attaches the file instead of saving the form
-            // Stryker disable next-line MethodExpression: the browser gives the value of a link field without spaces around it
             if (e.key === "Enter" && text.trim()) {
               e.preventDefault();
               add();

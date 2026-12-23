@@ -196,7 +196,6 @@ const FeedsSection = () => {
 
   const add = async (e: SubmitEvent) => {
     e.preventDefault();
-    // Stryker disable next-line MethodExpression: the browser gives the value of a link field without spaces around it
     const link = url.trim();
     if (!link) return;
     if (!looksLikeUrl(link)) return setError(t.settings.feedFailed);
@@ -256,7 +255,7 @@ const FeedsSection = () => {
             setError(null);
           }}
         />
-        <Button type="submit" disabled={/* Stryker disable next-line MethodExpression: the browser gives the value of a link field without spaces around it */ busy || !url.trim()}>
+        <Button type="submit" disabled={busy || !url.trim()}>
           {t.settings.feedAdd}
         </Button>
       </form>

@@ -524,13 +524,13 @@ describe(".ics time zones defined in the file", () => {
     expect(at(zone, "Till 2026", "20261201T090000")).toBe("2026-12-01T08:00:00.000Z");
   });
 
-  it("changes that contradict each other do not break the calendar: its events still show", () => {
+  it("changes that contradict each other do not break the calendar: a time none of them has is read by the offset after it", () => {
     const zone = vtimezone(
       "Odd",
-      observance("STANDARD", "DTSTART:20260101T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100"),
-      observance("DAYLIGHT", "DTSTART:20260601T050000", "TZOFFSETFROM:+0500", "TZOFFSETTO:+0600"),
+      observance("STANDARD", "DTSTART:20200101T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100"),
+      observance("DAYLIGHT", "DTSTART:20260601T000000", "TZOFFSETFROM:+0500", "TZOFFSETTO:+0600"),
     );
-    expect(read(ics(zone, vevent("UID:odd", "DTSTART;TZID=Odd:20260601T030000")), "2026-05-31T00:00:00Z", "2026-06-02T00:00:00Z")).toHaveLength(1);
+    expect(at(zone, "Odd", "20260531T210000")).toBe("2026-05-31T15:00:00.000Z");
   });
 
   /** the starts of events at 9:00 in the zone on these days, read in this order */

@@ -287,7 +287,6 @@ describe("loading", () => {
     expect(titles(scope)).toEqual(["rent"]);
   });
 
-
   it("signing out of an account without tasks reads the tasks of the others again", async () => {
     const status = statusAround([me, work], [me]);
     const changes = vi.fn(async ({ id }: { accounts: string[]; id: number }) => ({ synced: [], failed: [], id }));

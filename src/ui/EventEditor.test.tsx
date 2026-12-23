@@ -1543,6 +1543,17 @@ describe("guest and attachment fields in detail", () => {
     expect(fireEvent.keyDown(guests(), { key: "," })).toBe(true);
   });
 
+  it("a no-break space alone, as left by a paste, is neither an address nor a link", async () => {
+    await created();
+    fireEvent.click(button(/More/));
+    for (const field of [guests(), link()]) {
+      type(field, "\u00a0");
+      expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(true);
+      fireEvent.blur(field);
+      expect(field.getAttribute("aria-invalid")).toBe("false");
+    }
+  });
+
   it("names are shown instead of addresses; removing one keeps the rest", async () => {
     const { saves } = await opened({
       attendees: [
