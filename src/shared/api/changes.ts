@@ -247,7 +247,8 @@ export const settled = (versions: Versions, change: EventsChanged, saved: Lookup
     // it is in its place already, but an event moved here is to be in every place of this calendar
     if (order < 0 && !sent.includes(REMINDERS) && !come.from) return [];
     events[key] = { account, at, raw: merged, sent: sentAt, reminders: { ...last?.reminders, ...(reminders ? { [account]: reminders } : {}) } };
-    const inAnswer = order < 0 && inSaved ? inSaved.reminders : raw.reminders;
+    // the saved answers may have the event only from the other account of the calendar, whose reminders are its own
+    const inAnswer = (order < 0 && inSaved?.reminders) || raw.reminders;
     // reminders set while this request was on its way may not be in its answer
     const value = reminders && isLater(reminders.at, began, now) ? reminders.value : inAnswer;
     return [{ ...come, raw: { ...merged, reminders: value } }];

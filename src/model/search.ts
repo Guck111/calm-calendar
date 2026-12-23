@@ -49,6 +49,9 @@ export const searchFx = createEffect<
   return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
 });
 
+// an answer on its way at a sign-out may have events of the account gone
+signOutFx.done.watch(() => void lastId++);
+
 export const $query = createStore("")
   .on(queryChanged, (_, q) => q)
   .reset([searchClosed, signOutFx.done]);

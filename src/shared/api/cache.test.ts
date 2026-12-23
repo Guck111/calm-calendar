@@ -133,7 +133,7 @@ describe("overlapping reads of the same page", () => {
     const key = `me|${cacheKey("/events", { pageToken: "page" })}`;
     const removed = vi.spyOn(Map.prototype, "delete");
     let finish!: () => void;
-    googleRequest.mockImplementationOnce(() => new Promise<void>((done) => { finish = done; }));
+    googleRequest.mockImplementationOnce(() => new Promise<object>((done) => { finish = () => done({}); }));
     const first = read();
     googleRequest.mockRejectedValueOnce(network);
     await expect(read()).rejects.toEqual(network);

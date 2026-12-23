@@ -105,7 +105,8 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
-export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current());
+/** but for the empty ones, which have nothing to show */
+export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current()).filter(([, { body }]) => body);
 
 /** the answers saved for one path of an account, with what was asked, newest first */
 export const recallAll = (pathKey: string): { asked: URLSearchParams; saved: CacheEntry }[] =>

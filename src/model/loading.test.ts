@@ -48,7 +48,7 @@ import {
   type Hidden,
 } from "./events";
 import { deleteFx, deleteRequested, fromEvent } from "./editor";
-import { $query, $results, queryChanged, searchFx } from "./search";
+import { $query, $results, queryChanged, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
@@ -1639,7 +1639,7 @@ describe("calendar list", () => {
         [persistDeleteFx, () => undefined], [undoTimerFx, () => -1]],
     });
     await allSettled(queryChanged, { scope, params: "lunch" });
-    await allSettled(searchFx, { scope, params: { query: "lunch", calendars: [], id: 0 } });
+    await allSettled(searchRequested, { scope });
     await allSettled(taskDragStarted, { scope, params: task });
     await allSettled(deleteRequested, { scope, params: { draft: { id: "lunch", calendarId: "owner", title: "lunch" } as EventDraft, scope: "this", event: lunch } });
     void allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id: 1 } });

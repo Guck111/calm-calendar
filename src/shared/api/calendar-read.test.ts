@@ -474,6 +474,13 @@ describe("event list", () => {
       expect(await shown()).toEqual(["since"]);
     });
 
+    it("an empty one counts as none: the failure is told as it is", async () => {
+      save(asked, null as never);
+      await expect(listEvents(CAL, range)).rejects.toEqual(offline);
+      save(around, { items: [at("whole", hour(range.start, 3), hour(range.start, 4))] });
+      expect((await listEvents(CAL, range)).map((e) => e.id)).toEqual(["whole"]);
+    });
+
     it("does not take an answer for another period, calendar or search, nor a part of one", async () => {
       const body = { items: [at("x", hour(range.start, 3), hour(range.start, 4))] };
       save({ ...around, timeMin: hour(range.start, 1).toISOString() }, body);

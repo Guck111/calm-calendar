@@ -241,6 +241,13 @@ describe("an event deleted, moved away or cut off", () => {
     expect(withChange(places, change)[AT_WORK].map((e) => e.start.getDate())).toEqual([12]);
   });
 
+  it("moved to a calendar only the other account has saved, with a late answer, keeps its own reminders", () => {
+    const newer = raw({ summary: "Changed since", updated: new Date(NOW).toISOString(), reminders: undefined });
+    const move = come({ calendarId: OTHER, from: MINE, raw: raw({ reminders: popup(10) }) });
+    const { change } = settled(NO_VERSIONS, message({ comes: [move] }), () => newer);
+    expect(change.comes.map((c) => [c.raw.summary, c.raw.reminders])).toEqual([["Changed since", popup(10)]]);
+  });
+
   it("an answer of the version known has the reminders of Google, not the ones saved before", () => {
     const { change } = settled(NO_VERSIONS, message({ comes: [come({ raw: raw({ reminders: popup(10) }) })] }), () => raw({ reminders: popup(5) }));
     expect(change.comes.map((c) => c.raw.reminders)).toEqual([popup(10)]);

@@ -2,7 +2,7 @@
 import { allSettled, fork, scopeBind, type EventCallable } from "effector";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
-import { fetchStatusFx } from "./auth";
+import { fetchStatusFx, signOutFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { fetchEventsFx } from "./events";
 import { $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
@@ -148,6 +148,27 @@ describe("search while Google asked the app to wait", () => {
     start();
     await wait(1_000);
     expect(search).toHaveBeenCalledTimes(4);
+  });
+
+  it("on its way when an account signs out shows nothing of it under the same text typed again", async () => {
+    const answers: (() => void)[] = [];
+    const scope = fork({ handlers: [
+      [searchFx, ({ id }: { id: number }) => new Promise((done) => answers.push(() => done({ id, results: [dentist], failed: [], cut: false })))],
+      [signOutFx, async () => {}],
+    ] as never });
+    const [type, start, out] = [queryChanged, searchRequested, signOutFx].map((unit) => scopeBind(unit as EventCallable<string | void>, { scope }));
+    for (const text of ["dentist", "lunch"]) {
+      type(text);
+      start();
+    }
+    out();
+    await vi.waitFor(() => expect(scope.getState(signOutFx.pending)).toBe(false));
+    for (const [i, text] of ["dentist", "lunch"].entries()) {
+      type(text);
+      answers[i]();
+      await new Promise((done) => setTimeout(done, 0));
+      expect(scope.getState($results)).toBeNull();
+    }
   });
 
   it("gives the 40 best results", async () => {
