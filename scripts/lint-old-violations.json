@@ -100,12 +100,15 @@
       "react-hooks(exhaustive-deps): React Hook useEffect has an unnecessary dependency: localeVersion.": 1,
       "react-hooks(exhaustive-deps): React Hook useLayoutEffect has missing dependencies: 'setTyped', and 'commit'": 1
     },
-    "src/ui/EventEditor.tsx": {
+    "src/ui/EventDetails.tsx": {
       "eslint(complexity): function has a complexity of 37. Maximum allowed is 20.": 1,
-      "eslint(complexity): function has a complexity of 50. Maximum allowed is 20.": 1,
-      "eslint(max-lines): File has too many lines (930).": 1,
-      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 6
+    },
+    "src/ui/EventEditor.tsx": {
+      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
+    },
+    "src/ui/EventForm.tsx": {
+      "eslint(complexity): function has a complexity of 50. Maximum allowed is 20.": 1
     },
     "src/ui/FreeSlots.tsx": {
       "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,

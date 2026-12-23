@@ -203,7 +203,12 @@
     "src/widget/tasks.ts",
     "src/ui/ConfirmButton.tsx",
     "src/shared/lib/widget-view.ts",
-    "src/ui/isTyping.ts"
+    "src/ui/isTyping.ts",
+    "src/ui/EventDetails.tsx",
+    "src/ui/ScopePrompt.tsx",
+    "src/ui/GuestsField.tsx",
+    "src/ui/AttachmentsField.tsx",
+    "src/ui/EventForm.tsx"
   ],
   [
     "src/shared/api/cache.ts",
