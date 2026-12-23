@@ -190,11 +190,12 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
       {editing ? (
         <TaskEditor task={task} />
       ) : (
-        <>
+        <div className={s.text}>
           <button
             type="button"
             className={s.title}
             data-task-title=""
+            data-day={task.due && dueText(task.due, today)}
             disabled={moving}
             onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
@@ -207,7 +208,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
               {dueText(task.due, today)}
             </span>
           )}
-        </>
+        </div>
       )}
     </li>
   );

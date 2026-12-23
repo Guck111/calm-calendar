@@ -36,6 +36,15 @@ const expectReadsFromStart = async (box: Locator, name: string) => {
   expect(await place(box, "Hike"), `${name}, a short one`).toMatchObject({ starts: true, cut: false, atEdge: true });
 };
 
+/** a title of two lines starts at the edge its neighbours start at */
+const expectWrapsFromStart = async (box: Locator, name: string) => {
+  for (const text of [LATIN, ARABIC]) {
+    expect(await place(box, text), name).toMatchObject({ starts: true });
+    expect(await box.first().evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)), name).toBe(2);
+  }
+  expect(await place(box, "Hike"), `${name}, a short one`).toMatchObject({ starts: true, atEdge: true });
+};
+
 for (const style of ["calm", "classic"]) {
   test.describe(`long titles in Arabic, ${style}`, () => {
     test.use({ lang: "ar", storage: look(style) });
@@ -57,7 +66,7 @@ for (const style of ["calm", "classic"]) {
       await expectReadsFromStart(page.getByRole("option").locator('[class*="title"]'), "a search result");
       await page.keyboard.press("Escape");
       await page.getByRole("tab", { name: t.tasks.title }).click();
-      await expectReadsFromStart(page.locator("aside [data-task-title]"), "a task in the side panel");
+      await expectWrapsFromStart(page.locator("aside [data-task-title]:not([data-day])"), "a task in the side panel");
     });
 
     for (const name of ["widget", "agenda"]) {

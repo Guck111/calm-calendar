@@ -264,6 +264,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - "New task" adds first in the list. Auto: `e2e/ui/tasks.e2e.ts` "adds the task first in its list".
 - Tick moves to Completed, delete one, Clear completed. Auto: `e2e/ui/tasks.e2e.ts` "a ticked task moves to Completed", `e2e/ui/tasks.e2e.ts` "completed tasks: delete one, clear them all".
 - Clearing a completed task with its completed subtask raises no error. Auto: `src/shared/api/demo.test.ts` "clears a completed task together with its completed subtask".
+- A long title wraps to a second line beside and under its day, in every language and right to left. Auto: `e2e/ui/tasks.e2e.ts` "a long title takes two lines, its day stays on the first", `e2e/ui/titles-rtl.e2e.ts` "are cut at their end in Week, Month, Schedule, the search and the side panel".
 - Edit in place, Delete asks twice. Auto: `e2e/ui/tasks.e2e.ts` "a click on a task opens it for editing", `e2e/ui/tasks.e2e.ts` "Delete asks a second time".
 - A failure rolls the task back and says why. Auto: `e2e/ui/tasks.e2e.ts` "without a network a tick goes back and the reason is shown".
 - Offline shows the saved lists. Auto: `src/model/tasks-offline.test.ts`.
