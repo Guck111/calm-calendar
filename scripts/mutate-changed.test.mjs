@@ -127,6 +127,21 @@ describe("the run over the changed lines", () => {
     expect(runs).toHaveLength(1);
   });
 
+  it("runs the tests in UTC, as CI does: another time zone here can catch what lives there", async () => {
+    write("src/a.ts", "1\n");
+    const zones = [];
+    const seen = () => spawnSync(process.execPath, ["-p", "Intl.DateTimeFormat().resolvedOptions().timeZone + new Date(0).getHours()"], { encoding: "utf8" }).stdout.trim();
+    const before = process.env.NODE_OPTIONS;
+    const run = async (options) => {
+      zones.push(seen());
+      writeFileSync(options.incrementalFile, JSON.stringify({ files: {} }));
+    };
+
+    expect(await testChangedLines(["--since", "main"], folder, run)).toBe(0);
+    expect(zones).toEqual(["UTC0"]);
+    expect(process.env.NODE_OPTIONS).toBe(before);
+  });
+
   it("leaves nothing behind when Stryker fails, and does not pass", async () => {
     write("src/a.ts", "1\n");
     const run = stryker();

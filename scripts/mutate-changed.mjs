@@ -22,12 +22,27 @@ export function nearestTests(files, root = ".") {
   });
 }
 
+const UTC = "--import=data:text/javascript,process.env.TZ=%22UTC%22";
+
+/** CI tests in UTC: a mutant caught only in the time zone of this computer would live there. Set from inside each
+ *  process, as Node on Windows ignores TZ from outside */
+async function inUtc(work) {
+  const before = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `${before ?? ""} ${UTC}`;
+  try {
+    return await work();
+  } finally {
+    if (before === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = before;
+  }
+}
+
 /** Tests the mutants of the changed lines and returns those that lived */
 async function survivors({ changed, files, nearest, allowed, runStryker }) {
   const folder = mkdtempSync(join(tmpdir(), "mutate-changed-"));
   const incrementalFile = join(folder, "results.json");
   const run = async (options) => {
-    await runStryker({ mutate: files, incremental: true, incrementalFile, ...options });
+    await inUtc(() => runStryker({ mutate: files, incremental: true, incrementalFile, ...options }));
     const report = JSON.parse(readFileSync(incrementalFile, "utf8"));
     return { report, alive: mutantsInDiff([report], changed, allowed) };
   };
