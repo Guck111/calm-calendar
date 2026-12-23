@@ -537,6 +537,15 @@ describe(".ics time zones defined in the file", () => {
     expect(at(zone, "Odd", "20260531T210000")).toBe("2026-05-31T15:00:00.000Z");
   });
 
+  it("of two changes at one moment, a time that only the second one skips is read by the second", () => {
+    const zone = vtimezone(
+      "Twice",
+      observance("STANDARD", "DTSTART:20260601T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100"),
+      observance("DAYLIGHT", "DTSTART:20260601T003000", "TZOFFSETFROM:+0030", "TZOFFSETTO:+0300"),
+    );
+    expect(at(zone, "Twice", "20260601T010000")).toBe("2026-06-01T00:30:00.000Z");
+  });
+
   /** the starts of events at 9:00 in the zone on these days, read in this order */
   const nineOClock = (zone: string, tzid: string, ...days: string[]) =>
     starts(ics(zone, ...days.map((day) => vevent(`UID:${day}`, `DTSTART;TZID=${tzid}:${day}T090000`))), "1990-01-01T00:00:00Z", "2040-01-01T00:00:00Z");
