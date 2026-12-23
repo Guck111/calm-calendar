@@ -84,6 +84,15 @@
   cursor: pointer;
 }
 
+/* a long title wraps to a second line instead of being cut to a fragment */
+.row .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-align: start;
+}
+
 .title:disabled {
   opacity: 0.5;
   cursor: default;

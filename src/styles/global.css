@@ -261,7 +261,7 @@
   --tab-item-radius: var(--seg-item-radius);
   --seg-active-bg: var(--surface);
   --seg-active-fg: var(--text);
-  --create-radius: 20px;
+  --create-radius: 12px;
   /* the toggle knob in settings; in "Showcase" the dark theme accent is light */
   --switch-knob: #fff;
   --switch-knob-on: #fff;
@@ -410,7 +410,7 @@
 
   --sidebar-width: 248px;
   --sidebar-pad: 14px 14px 12px;
-  --sidebar-gap: 18px;
+  --sidebar-gap: 16px;
   --sidebar-blur: none;
   --brand-size: 17px;
   --brand-weight: var(--display-weight);
