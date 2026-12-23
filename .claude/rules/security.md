@@ -13,7 +13,7 @@ paths:
 # Security and the Rust side
 
 - Tokens stay in Rust and in the Windows credential store. They never reach a page, a log, an error text or the statistics.
-- A new command or plugin permission is granted only to the windows that use it (`src-tauri/capabilities`). `scripts/desktop-permissions.test.mjs` checks this.
+- A new plugin permission is granted only to the windows that use it (`src-tauri/capabilities`, checked by `scripts/desktop-permissions.test.mjs`). The app's own commands are open to every window: check the input in the command.
 - The Google proxy takes only listed path prefixes and methods. Widen the list by the narrowest prefix and add a test of a refused path.
 - Data from outside (.ics files, links, recurrence rules, server answers) is untrusted: limit size, number of items and computing time, and test a hostile input. New downloads use HTTPS only, redirects included.
 - Logs and statistics: no event content, addresses, full links or tokens. For a feed, the site name only.

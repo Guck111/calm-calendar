@@ -13,7 +13,7 @@ Every line comes from a bug that reached a review or a release.
 ## Reading
 - Only the main window reads calendars, events and tasks from Google. A new view asks it for a date range; it does not get a loader of its own. Reads of events go through `readJoined`, which makes one request of overlapping periods.
 - After a change, read again only the calendars it may have altered. Google limits requests per user per minute: count the requests of a new action with 10 calendars.
-- A late answer must not replace a newer one. A failed read keeps what was on screen.
+- A late answer, or an older saved one, must not replace a newer one. A failed read keeps what was on screen, with every event a write removed or added since, rollbacks and splits included.
 - "Could not read" is never "empty": a network error, a rate limit or a locked Windows credential store is not a sign-out and not an empty list.
 
 ## Writing
