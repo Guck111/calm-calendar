@@ -33,8 +33,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
     "src/shared/api/changes.ts": {
-      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1,
-      "import(no-cycle): Dependency cycle detected": 1
+      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1
     },
     "src/shared/api/freebusy.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
@@ -51,7 +50,6 @@
       "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.": 1
     },
     "src/shared/api/saved-events.ts": {
-      "import(no-cycle): Dependency cycle detected": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/shared/api/series/save.ts": {

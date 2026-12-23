@@ -4,7 +4,7 @@ import { sameCalendar } from "./ref";
 import { toCalendarEvent } from "./google-events";
 import type { TouchedCalendars, WrittenEvent } from "./event-requests";
 import { isOlder, staying, type EventsChanged } from "./changes";
-import { guestsAfter } from "./saved-events";
+import { guestsAfter } from "./guest-lists";
 import type { Calendar, CalendarEvent } from "./types";
 
 export type EventsByCalendar = Record<string, CalendarEvent[]>;

@@ -1,5 +1,5 @@
 // Guest lists and the guests' answers in them: what a save sends when Google's list changed while the form was open.
-import { cleanAttendee } from "./google-events";
+import { cleanAttendee, type RawEvent } from "./google-events";
 import type { Attendee, EventDraft } from "./types";
 
 /** what guests answer is theirs, and the new series asks them again (Google keeps an answer sent with a new event):
@@ -54,3 +54,7 @@ export const differs = (a: Answer | undefined, b: Answer | undefined): boolean =
   const [x, y] = [a, b].map((answer): Answer => ({ responseStatus: "needsAction", ...answer }));
   return ANSWERS.some((k) => x[k] !== y[k]);
 };
+
+/** the guests of an event Google answered with: it may leave out those it was not asked to change */
+export const guestsAfter = ({ attendees, attendeesOmitted }: Pick<RawEvent, "attendees" | "attendeesOmitted">, before?: Attendee[]): Attendee[] | undefined =>
+  attendeesOmitted ? before?.map((a) => attendees?.find(({ email }) => email === a.email) ?? a) : attendees;

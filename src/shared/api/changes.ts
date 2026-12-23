@@ -6,7 +6,7 @@ import type { RawEvent } from "./google-events";
 import { toAppError, type HttpMethod } from "./bridge";
 import type { Send } from "./create-once";
 import { parseTime } from "./event-time";
-import { guestsAfter } from "./saved-events";
+import { guestsAfter } from "./guest-lists";
 import type { EventTime } from "./types";
 import { toDateKey } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
