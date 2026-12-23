@@ -143,6 +143,14 @@ describe("changes of one event answered in any order", () => {
     expect(settled(withTen, message({ comes: [thirty] }), nothingSaved).change.comes[0].raw.reminders).toEqual(popup(30));
   });
 
+  it("an answer of the same version leaves nothing in the event but the fields of Google", () => {
+    const { answers: [title, travel] } = atGoogle([writes.title, writes.travel], true);
+    const { versions } = settled(NO_VERSIONS, message({ comes: [title] }), nothingSaved);
+    const { raw: event } = settled(versions, message({ comes: [travel] }), nothingSaved).change.comes[0];
+    expect(event.extendedProperties?.private).toEqual({ calmTravelMinutes: "15" });
+    expect(Object.keys(event).filter((field) => field.includes("."))).toEqual([]);
+  });
+
   it("each event is measured by what is known of itself", () => {
     const { answers: [red] } = atGoogle([writes.red], true);
     const { versions } = settled(NO_VERSIONS, message({ comes: [red] }), nothingSaved);
