@@ -544,7 +544,6 @@ const customTimeZone = (observances: Observance[]): CustomZone => {
       }
       if (Number.isFinite(first)) return first;
       const gap = transitions.find(({ instant, from, to }) => wall >= instant + from && wall < instant + to);
-      // Stryker disable next-line OptionalChaining: a time that fits no offset of the zone is always inside a gap
       return wall - (gap?.from ?? offsetAt(wall));
     },
   };

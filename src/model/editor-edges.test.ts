@@ -285,6 +285,10 @@ describe("form validation", () => {
     expect(check({ allDay: true, startDate: "0050-01-01" })).toBe(t.errors.checkDateTime);
   });
 
+  it.each(["startTime", "endTime"])("a %s with an endless number of hours is refused, not a crash", (field) => {
+    expect(check({ [field]: "99999999999:00" })).toBe(t.errors.checkDateTime);
+  });
+
   it("a day the time zone skipped whole is rejected", () => {
     const skipped = { timeZone: "Pacific/Apia", startDate: "2011-12-30", endDate: "2011-12-31" };
     expect(check(skipped)).toBe(t.errors.checkDateTime);
