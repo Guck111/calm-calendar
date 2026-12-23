@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
-import { LANGS, setLang } from "../i18n";
+import type { CalendarEvent } from "@/shared/api/types";
+import { LANGS, setLang } from "@/shared/i18n";
 import { addDays, addMinutes, daysBetween, fromDateKey, isoWeek, startOfWeek, toDateKey, weekdayIndex } from "./date";
 import { DRAG_STEP, shiftEvent, snap } from "./drag";
 import { parseIcs, unescapeText } from "./ics";

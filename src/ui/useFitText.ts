@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { localeVersion } from "../shared/i18n";
+import { localeVersion } from "@/shared/i18n";
 
 const MIN_SIZE = 12;
 

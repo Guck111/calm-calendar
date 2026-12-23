@@ -162,9 +162,17 @@ const VIOLATIONS = {
   "src/model/long.ts": [Array.from({ length: 501 }, (_, i) => `export const a${i} = ${i};`).join("\n"), "eslint(max-lines)"],
   "src/model/cycle-a.ts": ['import { b } from "./cycle-b";\nexport const a = () => b;', "import(no-cycle)"],
   "src/model/cycle-b.ts": ['import { a } from "./cycle-a";\nexport const b = () => a;', "import(no-cycle)"],
-  "src/shared/lib/layer.ts": ['import { f } from "../../model/any";\nexport const g = f;', "eslint(no-restricted-imports)"],
-  "src/model/layer.ts": ['import type { P } from "../ui/P";\nexport type Q = P;', "eslint(no-restricted-imports)"],
-  "src/ui/layer.ts": ['import { f } from "../app/App";\nexport const g = f;', "eslint(no-restricted-imports)"],
+  "src/model/alias-cycle-a.ts": ['import { b } from "@/model/alias-cycle-b";\nexport const a = () => b;', "import(no-cycle)"],
+  "src/model/alias-cycle-b.ts": ['import { a } from "@/model/alias-cycle-a";\nexport const b = () => a;', "import(no-cycle)"],
+  "src/shared/lib/layer.ts": ['import { f } from "@/model/any";\nexport const g = f;', "shared knows nothing of model"],
+  "src/shared/lib/lazy-layer.ts": ['export const g = () => import("@/ui/P");', "shared knows nothing of model"],
+  "src/model/layer.ts": ['import type { P } from "@/ui/P";\nexport type Q = P;', "model knows nothing of ui"],
+  "src/ui/layer.ts": ['export { f } from "@/app/App";', "ui knows nothing of the windows"],
+  "src/up.ts": ['export { f } from "./ui/../app/App";', "write @/ for src/"],
+  "src/app/up.ts": ['import type { P } from "../ui/P";\nexport type Q = P;', "write @/ for src/"],
+  "src/shared/lib/up.ts": ['import { f } from "../../model/any";\nexport const g = f;', "write @/ for src/"],
+  "src/model/up.test.ts": ['import { f } from "../app/App";\nexport const g = f;', "write @/ for src/"],
+  "e2e/ui/up.ts": ['import { f } from "../../src/app/App";\nexport const g = f;', "write @/ for src/"],
   "src/ui/Conditional.tsx": ["export const C = ({ x }: { x: boolean }) => { if (x) useState(1); return null; };", "react-hooks(rules-of-hooks)"],
   "src/ui/Deps.tsx": ["export const C = ({ x }: { x: number }) => { useEffect(() => { console.log(x); }, []); return null; };", "react-hooks(exhaustive-deps)"],
   "src/ui/Refs.tsx": ["export const C = () => { const r = useRef(1); return <p>{r.current}</p>; };", "react(refs)"],
@@ -186,7 +194,7 @@ describe("the check with the project's settings", () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "lint-"));
     copyFileSync(".oxlintrc.json", join(root, ".oxlintrc.json"));
-    write("tsconfig.json", JSON.stringify({ compilerOptions: { target: "ES2022", module: "ESNext", moduleResolution: "bundler", strict: true, jsx: "react-jsx" }, include: ["src"] }));
+    write("tsconfig.json", JSON.stringify({ compilerOptions: { target: "ES2022", module: "ESNext", moduleResolution: "bundler", strict: true, jsx: "react-jsx", paths: { "@/*": ["./src/*"] } }, include: ["src"] }));
     write("src/app/App.ts", "export const f = 1;");
     write("src/ui/P.ts", "export type P = 1;");
     writeList();
@@ -199,6 +207,16 @@ describe("the check with the project's settings", () => {
     for (const [file, [, rule]] of Object.entries(VIOLATIONS)) {
       expect(problems.filter((p) => p.startsWith(`${file}:`)).join("\n"), file).toContain(rule);
     }
+  }, 30_000);
+
+  it("lets a file import from its own folder, from the layers below and, in a test, from any", () => {
+    write("src/model/a.ts", 'import { g } from "@/shared/lib/g";\nexport const f = g;');
+    write("src/model/b.ts", 'import { f } from "./a";\nexport const h = f;');
+    write("src/shared/lib/g.ts", "export const g = 1;");
+    write("src/shared/lib/g.test.ts", 'import { f } from "@/app/App";\nexport const h = f;');
+    write("e2e/ui/kit.ts", "export const kit = 1;");
+    write("e2e/ui/fake/a.ts", 'import { f } from "@/app/App";\nimport { kit } from "../kit";\nexport const all = [f, kit];');
+    expect(lint(root)).toEqual([]);
   }, 30_000);
 
   it("allows an old violation, and asks to take it off once it is fixed", () => {

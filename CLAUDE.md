@@ -4,6 +4,7 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 
 ## Layout
 
+- `@/` in an import is `src/`.
 - `src/shared/lib`: pure logic (dates, recurrence rules, quick add parser). `src/shared/api`: Google, the bridge to Rust, events between windows.
 - `src/model`: state (Effector). `src/ui`: components. `src/app`, `src/widget`, `src/agenda`, `src/quick`, `src/settings`, `src/alert`: the windows.
 - `src-tauri/src`: sign-in, the proxy to Google, windows, reminders, statistics. `analytics/`: the statistics service (Cloudflare Worker, D1). `site/*.html` is built by `scripts/build-site.mjs`: change the sources, not the pages.

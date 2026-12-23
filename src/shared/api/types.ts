@@ -1,4 +1,4 @@
-import type { Meeting } from "../lib/meeting";
+import type { Meeting } from "@/shared/lib/meeting";
 
 export type AccessRole = "owner" | "writer" | "reader" | "freeBusyReader";
 

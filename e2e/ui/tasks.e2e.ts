@@ -1,6 +1,6 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 import { test, expect, openApp, openMonth, dayOfBlock, rangeText, shownDate } from "./fixtures";
 
 type Dict = typeof en;

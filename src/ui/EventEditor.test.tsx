@@ -2,18 +2,18 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "../model/editor";
-import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/api/types";
-import { oneCopyPerMeeting } from "../shared/api/load";
-import { setLang, t } from "../shared/i18n";
-import { followingRecurrence } from "../shared/api/calendar";
-import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
-import { fromZoned, wallClock } from "../shared/lib/tz";
+import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "@/model/editor";
+import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
+import { oneCopyPerMeeting } from "@/shared/api/load";
+import { setLang, t } from "@/shared/i18n";
+import { followingRecurrence } from "@/shared/api/calendar";
+import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "@/shared/lib/date";
+import { fromZoned, wallClock } from "@/shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_href: string) => {}) }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
 
 beforeEach(() => setLang("en"));
 afterEach(() => {

@@ -38,6 +38,8 @@ const cssTypes = (): Plugin => ({
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  // "paths" of tsconfig.json
+  resolve: { tsconfigPaths: true },
   plugins: [react(), sourceMapsAside(), cssTypes()],
   build: {
     // "hidden": the scripts do not point to their maps

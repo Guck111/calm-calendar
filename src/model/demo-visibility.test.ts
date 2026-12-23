@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
+import { TASK_VISIBILITY_KEY } from "@/shared/api/tasks";
 
 it("hides sample tasks for this run only and keeps real list preferences", async () => {
   const real = { ["me@example.com\u0000home"]: false };

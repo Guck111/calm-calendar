@@ -1,27 +1,27 @@
 // @vitest-environment jsdom
 // The main window: what it shows for each sign-in state, and its timers, bus messages and hotkeys
-import { written as change } from "../shared/api/changes.test-utils";
+import { written as change } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "../model/auth";
-import { fetchCalendarsFx } from "../model/calendars";
-import { connectionChanged, offlineText } from "../model/connection";
-import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
-import { scheduleAsked, windowsShown } from "../model/schedule";
-import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
-import { quickFocusRequested } from "../model/quick";
-import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
-import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
-import { retryClicked, retryFx } from "../model/sync";
-import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
-import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import type { ViewMode } from "../shared/lib/date";
-import { CALENDARS, ME, MINE, appScope, event, renderIn } from "../ui/app-scope.test-utils";
-import { $weekNumbers } from "../model/display";
-import { $secondZone } from "../model/zones";
-import { ErrorBoundary } from "../ui/ErrorBoundary";
+import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
+import { fetchCalendarsFx } from "@/model/calendars";
+import { connectionChanged, offlineText } from "@/model/connection";
+import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
+import { scheduleAsked, windowsShown } from "@/model/schedule";
+import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
+import { quickFocusRequested } from "@/model/quick";
+import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
+import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "@/model/tasks";
+import { retryClicked, retryFx } from "@/model/sync";
+import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "@/model/view";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import type { ViewMode } from "@/shared/lib/date";
+import { CALENDARS, ME, MINE, appScope, event, renderIn } from "@/ui/app-scope.test-utils";
+import { $weekNumbers } from "@/model/display";
+import { $secondZone } from "@/model/zones";
+import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { App } from "./App";
 
 vi.hoisted(() => {
@@ -35,10 +35,10 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async (_command: string) => undefined),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
+vi.mock("@/shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
 const testMode = vi.hoisted(() => ({ demo: false, broken: false }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -51,27 +51,27 @@ vi.mock("../shared/api/bus", async (real) => ({
 }));
 
 // the parts of the window have tests of their own: here they only show where they are
-vi.mock("../ui/AuthScreen", () => ({ AuthScreen: () => "AuthScreen" }));
-vi.mock("../ui/Sidebar", () => ({ Sidebar: () => "Sidebar" }));
-vi.mock("../ui/Toolbar", () => ({ Toolbar: () => "Toolbar" }));
-vi.mock("../ui/TimeGrid", () => ({
+vi.mock("@/ui/AuthScreen", () => ({ AuthScreen: () => "AuthScreen" }));
+vi.mock("@/ui/Sidebar", () => ({ Sidebar: () => "Sidebar" }));
+vi.mock("@/ui/Toolbar", () => ({ Toolbar: () => "Toolbar" }));
+vi.mock("@/ui/TimeGrid", () => ({
   TimeGrid: () => {
     if (testMode.broken) throw new Error("broken view");
     return "TimeGrid";
   },
 }));
-vi.mock("../ui/MonthView", () => ({ MonthView: () => "MonthView" }));
-vi.mock("../ui/ScheduleView", () => ({ ScheduleView: () => "ScheduleView" }));
-vi.mock("../ui/EventEditor", () => ({ EventEditor: () => "EventEditor" }));
-vi.mock("../ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
-vi.mock("../ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
-vi.mock("../ui/Welcome", () => ({ Welcome: () => "Welcome" }));
-vi.mock("../ui/RateCard", () => ({ RateCard: () => "RateCard" }));
-vi.mock("../ui/CalmHint", () => ({ CalmHint: () => "CalmHint" }));
+vi.mock("@/ui/MonthView", () => ({ MonthView: () => "MonthView" }));
+vi.mock("@/ui/ScheduleView", () => ({ ScheduleView: () => "ScheduleView" }));
+vi.mock("@/ui/EventEditor", () => ({ EventEditor: () => "EventEditor" }));
+vi.mock("@/ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
+vi.mock("@/ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
+vi.mock("@/ui/Welcome", () => ({ Welcome: () => "Welcome" }));
+vi.mock("@/ui/RateCard", () => ({ RateCard: () => "RateCard" }));
+vi.mock("@/ui/CalmHint", () => ({ CalmHint: () => "CalmHint" }));
 // an element of its own: on the sign-in screen it stands right after the AuthScreen text
-vi.mock("../ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
-vi.mock("../ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
-vi.mock("../ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
+vi.mock("@/ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
+vi.mock("@/ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
+vi.mock("@/ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 
 const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "UpdateCard", "CommandMenu", "Shortcuts"];
 
@@ -118,8 +118,8 @@ it.each(["header", "toolbar"])("reports a real dismissal before opening Day thro
   testMode.demo = true;
   Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  const { Toolbar } = await vi.importActual<typeof import("../ui/Toolbar")>("../ui/Toolbar");
-  const { TimeGrid } = await vi.importActual<typeof import("../ui/TimeGrid")>("../ui/TimeGrid");
+  const { Toolbar } = await vi.importActual<typeof import("@/ui/Toolbar")>("@/ui/Toolbar");
+  const { TimeGrid } = await vi.importActual<typeof import("@/ui/TimeGrid")>("@/ui/TimeGrid");
   const scope = fork({ handlers: [
     [fetchStatusFx, () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
     [fetchCalendarsFx, () => ({ calendars: [], failed: [], lost: [] })],
@@ -183,7 +183,7 @@ describe("the preview", () => {
 
   it("Esc closes only the card: a draft that came from quick add meanwhile stays under it", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-    const { EventEditor } = await vi.importActual<typeof import("../ui/EventEditor")>("../ui/EventEditor");
+    const { EventEditor } = await vi.importActual<typeof import("@/ui/EventEditor")>("@/ui/EventEditor");
     const scope = await demoApp();
     renderIn(scope, <><App /><EventEditor /></>);
     send("open-draft", { ...DRAFT, calendarId: "demo\u0000sample" });
@@ -364,7 +364,7 @@ describe("an expired sign-in", () => {
 
   it("the form whose save was refused waits with its text and the reason for the new sign-in", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-    const { EventEditor } = await vi.importActual<typeof import("../ui/EventEditor")>("../ui/EventEditor");
+    const { EventEditor } = await vi.importActual<typeof import("@/ui/EventEditor")>("@/ui/EventEditor");
     const { scope, setSignedIn, expire } = await expiringApp([
       [saveFx, async () => Promise.reject({ kind: "not_signed_in", message: "Please sign in again" })],
     ]);

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 import { test, expect, openApp } from "./fixtures";
 
 const panel = (page: Page) => page.locator("aside");

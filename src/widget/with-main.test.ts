@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
 // The widget beside the main window: messages go between the two as in the app, and only Google is faked
-import { written } from "../shared/api/changes.test-utils";
+import { written } from "@/shared/api/changes.test-utils";
 import { fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appStarted, fetchStatusFx as readAccounts } from "../model/auth";
-import { calendarsTouched, copiesLagFx, eventsChanged, rereadRequested } from "../model/events";
-import { scheduleAsked as widgetAsks, shareScheduleFx, windowsShown } from "../model/schedule";
-import { retryFx } from "../model/sync";
-import { clearCache, markOnline } from "../shared/api/cache";
-import { received, type SharedSchedule } from "../shared/api/schedule";
-import type { AuthStatus } from "../shared/api/types";
-import { addMonths, startOfMonth, toDateKey } from "../shared/lib/date";
+import { appStarted, fetchStatusFx as readAccounts } from "@/model/auth";
+import { calendarsTouched, copiesLagFx, eventsChanged, rereadRequested } from "@/model/events";
+import { scheduleAsked as widgetAsks, shareScheduleFx, windowsShown } from "@/model/schedule";
+import { retryFx } from "@/model/sync";
+import { clearCache, markOnline } from "@/shared/api/cache";
+import { received, type SharedSchedule } from "@/shared/api/schedule";
+import type { AuthStatus } from "@/shared/api/types";
+import { addMonths, startOfMonth, toDateKey } from "@/shared/lib/date";
 import { $calendars, $loading, $monthEvents, $upcoming, askScheduleFx, authChanged, fetchStatusFx, monthShifted, monthShown, scheduleAsked, scheduleShared, widgetStarted } from "./model";
 
 const google = vi.hoisted(() => vi.fn());
-vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<object>()), googleRequest: google }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<object>()), googleRequest: google }));
 
 const inHours = (hours: number, from = Date.now()) => new Date(from + hours * 3_600_000).toISOString();
 const raw = (id: string, start = inHours(1), end = inHours(2)) => ({ id, summary: id, start: { dateTime: start }, end: { dateTime: end } });

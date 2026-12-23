@@ -4,9 +4,9 @@ import { firstFailure, isTransient, pauseOf, toAppError } from "./bridge";
 import { listEvents, pageBatch, readAndRemember, savedAnswerHelps, splitRef, type AllCalendars } from "./calendar";
 import { listSavedPart, savedAt } from "./saved-parts";
 import type { AppError, Calendar, CalendarEvent } from "./types";
-import type { DateRange } from "../lib/date";
-import { feedCalendar, type Feed } from "../lib/feeds";
-import { mergeSharedMeetings } from "../lib/shared-meetings";
+import type { DateRange } from "@/shared/lib/date";
+import { feedCalendar, type Feed } from "@/shared/lib/feeds";
+import { mergeSharedMeetings } from "@/shared/lib/shared-meetings";
 
 /** Google's calendars in account order, then the holiday calendar of the country from settings, then .ics subscriptions */
 export const composeCalendars = (google: Calendar[], holiday: Calendar | null, feeds: Feed[]): Calendar[] => [

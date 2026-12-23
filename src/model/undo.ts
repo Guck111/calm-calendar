@@ -2,17 +2,17 @@
 // A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
 // the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import { DEMO } from "../shared/api/demo";
-import { t } from "../shared/i18n";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
+import { DEMO } from "@/shared/api/demo";
+import { t } from "@/shared/i18n";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { readJson, removeJson, saveJson } from "../shared/lib/storage";
+import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, fromEvent, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterOccurrence, moveEvent, sendsNothing, splitRef } from "../shared/api/calendar";
-import { isTransient, overLimit, triedAgainLater } from "../shared/api/bridge";
+import { deletedCopies, laterOccurrence, moveEvent, sendsNothing, splitRef } from "@/shared/api/calendar";
+import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
-import { logError } from "../shared/lib/log";
-import { track } from "../shared/telemetry";
+import { logError } from "@/shared/lib/log";
+import { track } from "@/shared/telemetry";
 import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */

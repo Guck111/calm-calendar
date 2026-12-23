@@ -1,9 +1,9 @@
 import { allSettled, fork } from "effector";
 import { afterEach, expect, it, vi } from "vitest";
-import { draftToBody, toCalendarEvent } from "../shared/api/calendar";
-import { formatTime, toDateKey, toTimeKey, viewRange } from "../shared/lib/date";
-import { overlapsDay } from "../shared/lib/layout";
-import { wallClock } from "../shared/lib/tz";
+import { draftToBody, toCalendarEvent } from "@/shared/api/calendar";
+import { formatTime, toDateKey, toTimeKey, viewRange } from "@/shared/lib/date";
+import { overlapsDay } from "@/shared/lib/layout";
+import { wallClock } from "@/shared/lib/tz";
 import { applyChange, fromEvent, validate } from "./editor";
 import { $range, dateSelected, minuteTicked, viewChanged } from "./view";
 

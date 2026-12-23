@@ -1,17 +1,17 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
-import { deleted, moment, written as change } from "../shared/api/changes.test-utils";
+import { deleted, moment, written as change } from "@/shared/api/changes.test-utils";
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import { savedAt } from "../shared/api/saved-parts";
-import { forgetFeeds } from "../shared/api/feeds";
-import { FEED_ACCOUNT } from "../shared/lib/feeds";
-import type { Task } from "../shared/api/tasks";
-import type { WrittenEvent } from "../shared/api/calendar";
-import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { localTimeZone, type DateRange } from "../shared/lib/date";
-import { logError } from "../shared/lib/log";
+import * as api from "@/shared/api/calendar";
+import { savedAt } from "@/shared/api/saved-parts";
+import { forgetFeeds } from "@/shared/api/feeds";
+import { FEED_ACCOUNT } from "@/shared/lib/feeds";
+import type { Task } from "@/shared/api/tasks";
+import type { WrittenEvent } from "@/shared/api/calendar";
+import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { localTimeZone, type DateRange } from "@/shared/lib/date";
+import { logError } from "@/shared/lib/log";
 import { $authError, fetchStatusFx, sessionLost, signInFx, signOutClicked, signOutFx } from "./auth";
 import {
   $calendarById,
@@ -54,18 +54,18 @@ import { $taskDrag, taskDragStarted } from "./task-drag";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
 import { $now, $range, dateSelected, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
 
-vi.mock("../shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("../shared/api/calendar")>()),
+vi.mock("@/shared/api/calendar", async (original) => ({
+  ...(await original<typeof import("@/shared/api/calendar")>()),
   listEvents: vi.fn(),
   listAllCalendars: vi.fn(),
 }));
-vi.mock("../shared/api/saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
-vi.mock("../shared/api/feeds", async (original) => ({
-  ...(await original<typeof import("../shared/api/feeds")>()),
+vi.mock("@/shared/api/saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
+vi.mock("@/shared/api/feeds", async (original) => ({
+  ...(await original<typeof import("@/shared/api/feeds")>()),
   forgetFeeds: vi.fn(),
 }));
-vi.mock("../shared/lib/log", async (original) => ({
-  ...(await original<typeof import("../shared/lib/log")>()),
+vi.mock("@/shared/lib/log", async (original) => ({
+  ...(await original<typeof import("@/shared/lib/log")>()),
   logError: vi.fn(),
 }));
 

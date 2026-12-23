@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { $storeBuild } from "../model/store-build";
+import { $storeBuild } from "@/model/store-build";
 import {
   $installFailed,
   $installing,
@@ -10,9 +10,9 @@ import {
   updateInstallClicked,
   updateLater,
   updateWanted,
-} from "../model/update";
-import { subscribe } from "../shared/api/bus";
-import { t } from "../shared/i18n";
+} from "@/model/update";
+import { subscribe } from "@/shared/api/bus";
+import { t } from "@/shared/i18n";
 import { Button } from "./Button";
 import { Close } from "./icons";
 // the same corner card as "What else Calm Calendar can do"

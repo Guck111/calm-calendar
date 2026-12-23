@@ -1,8 +1,8 @@
 import { DEMO } from "./active-account";
 import type { AuthStatus } from "./types";
 import { inTauri, invoke } from "./invoke";
-import { t } from "../i18n";
-import { addDays, daysBetween, fromDateKey, toDateKey } from "../lib/date";
+import { t } from "@/shared/i18n";
+import { addDays, daysBetween, fromDateKey, toDateKey } from "@/shared/lib/date";
 import { memoryEvents, memoryTasks, openTask } from "./memory";
 
 export { DEMO, isDemo } from "./active-account";

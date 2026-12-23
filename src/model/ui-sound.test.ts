@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => {
     listeners: new Map<string, (payload: unknown) => void>(),
   };
 });
-vi.mock("../shared/lib/sfx", () => ({ createSfx: () => mocks.played }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/lib/sfx", () => ({ createSfx: () => mocks.played }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   broadcast: mocks.sent,
   subscribe: (name: string, handler: (payload: unknown) => void) => {

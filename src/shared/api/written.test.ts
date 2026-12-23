@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef, deleteOccurrence, loadSeries, moveEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
-import { eventsChanged } from "../../model/events";
+import { eventsChanged } from "@/model/events";
 import { onEventsChanged, type EventsChanged } from "./changes";
 import type { CalendarEvent, EventDraft } from "./types";
 import { affectedBy, inEach, withWritten } from "./written";

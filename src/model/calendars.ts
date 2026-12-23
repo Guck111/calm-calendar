@@ -1,9 +1,9 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
-import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, withoutAccount } from "../shared/api/load";
-import type { AppError } from "../shared/api/types";
-import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "@/shared/api/calendar";
+import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, withoutAccount } from "@/shared/api/load";
+import type { AppError } from "@/shared/api/types";
+import { holidayCalendar, withHolidayChoice } from "@/shared/lib/holidays";
+import { readJson, writeJson } from "@/shared/lib/storage";
 import { $demo, $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { $cachedCalendarsAt, oldest } from "./connection";
 import { $feeds, $holidayRegion } from "./display";

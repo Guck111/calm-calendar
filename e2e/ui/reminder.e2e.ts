@@ -1,7 +1,7 @@
 // The "Reminder" field of the event form: the event's own reminders, several of them, a custom time, all-day events.
 import { test, expect, openApp, eventBlock, dialog } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 const rows = (form: Locator, t: typeof en) => form.getByRole("combobox", { name: t.remind.label, exact: true });
 const chosen = (form: Locator, t: typeof en) =>

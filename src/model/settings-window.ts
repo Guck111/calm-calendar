@@ -1,7 +1,7 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
-import { inTauri } from "../shared/api/bus";
-import { invoke } from "../shared/api/invoke";
-import { logError } from "../shared/lib/log";
+import { inTauri } from "@/shared/api/bus";
+import { invoke } from "@/shared/api/invoke";
+import { logError } from "@/shared/lib/log";
 
 export const settingsRequested = createEvent();
 export const settingsClosed = createEvent();

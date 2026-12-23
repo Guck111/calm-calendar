@@ -1,6 +1,6 @@
 // A date typed by hand: "10/12/2026", "10.12.26", "10122026", "10/12", "2026-12-10", in the language's digits too.
 // The field shows the date as the region writes it in numbers; the value is "YYYY-MM-DD", as <input type="date"> has it.
-import { locale } from "../i18n";
+import { locale } from "@/shared/i18n";
 import { dateFormat, type DateFormat } from "./date-format";
 import { fromDateKey, toDateKey } from "./date";
 import { latinText } from "./time-input";

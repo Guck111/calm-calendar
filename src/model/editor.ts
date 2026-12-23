@@ -1,9 +1,9 @@
-import { fromOf } from "../shared/api/changes";
-import { keepWindowWhile } from "../shared/api/session";
+import { fromOf } from "@/shared/api/changes";
+import { keepWindowWhile } from "@/shared/api/session";
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { logError } from "../shared/lib/log";
-import { track } from "../shared/telemetry";
-import { t } from "../shared/i18n";
+import { logError } from "@/shared/lib/log";
+import { track } from "@/shared/telemetry";
+import { t } from "@/shared/i18n";
 import {
   alreadyGone,
   bodyBaseline,
@@ -31,9 +31,9 @@ import {
   type ResponseStatus,
   type SaveOutcome,
   type SeriesInfo,
-} from "../shared/api/calendar";
-import { wallClock } from "../shared/lib/tz";
-import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "../shared/api/types";
+} from "@/shared/api/calendar";
+import { wallClock } from "@/shared/lib/tz";
+import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import {
   addDays,
   addMinutes,
@@ -43,9 +43,9 @@ import {
   localTimeZone,
   toDateKey,
   toTimeKey,
-} from "../shared/lib/date";
-import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
-import { overLimit } from "../shared/api/bridge";
+} from "@/shared/lib/date";
+import { buildRecurrence, followStart, parseRecurrence } from "@/shared/lib/rrule";
+import { overLimit } from "@/shared/api/bridge";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
 import { actionFailed, actionStarted, calendarsTouched, changePutIn, deleteKey, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";

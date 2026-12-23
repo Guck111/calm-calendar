@@ -1,7 +1,7 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
 import { dateFormat, type DateFormat } from "./date-format";
-import { hourCycle, locale, t, uses12h, weekStart } from "../i18n";
+import { hourCycle, locale, t, uses12h, weekStart } from "@/shared/i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
 

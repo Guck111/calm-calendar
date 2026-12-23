@@ -1,6 +1,6 @@
 // Belarusian words WebView2 has not: it would take them from the language of Windows. Node has the CLDR ones to compare with
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLang } from "../i18n";
+import { setLang } from "@/shared/i18n";
 import { freeTimes } from "./free";
 import { HOLIDAY_REGIONS, regionName, sortedRegions } from "./holidays";
 import { describeReminder, unitName } from "./reminder-options";

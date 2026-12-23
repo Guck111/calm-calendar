@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { googleRequest } from "./bridge";
 import { calendarRef, deleteOccurrence, listEvents, loadSeries, readWithCache, saveEvent } from "./calendar";
 import { clearCompleted, createTask, listTaskLists, listTasks, moveTask, patchTask } from "./tasks";
-import { orderTasks } from "../lib/tasks";
-import { addDays, fromDateKey } from "../lib/date";
-import { fromEvent } from "../../model/editor";
+import { orderTasks } from "@/shared/lib/tasks";
+import { addDays, fromDateKey } from "@/shared/lib/date";
+import { fromEvent } from "@/model/editor";
 import { DEMO, demoStatus, clearDemo } from "./demo";
-import { LANGS, dictOf, lang, setLang } from "../i18n";
+import { LANGS, dictOf, lang, setLang } from "@/shared/i18n";
 
 describe("editing examples across reads", () => {
   afterEach(clearDemo);

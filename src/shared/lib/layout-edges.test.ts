@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { eventsForDay, isAllDayLike, layoutDay, overlapsDay } from "./layout";
 
 const ev = (id: string, start: Date, end: Date, allDay = false): CalendarEvent => ({

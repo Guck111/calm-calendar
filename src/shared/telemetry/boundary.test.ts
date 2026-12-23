@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 const FACADE = "/src/shared/telemetry";
 const COMMANDS = /["'`](track|window_failed|set_usage_stats|stats_notice|stats_notice_answered)["'`]/;
-const RELATIVE_PATH = /["'`](\.{1,2}\/[^"'`]+)["'`]/g;
+const LOCAL_PATH = /["'`]((?:\.{1,2}|@)\/[^"'`]+)["'`]/g;
 
 const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
 const outside = Object.entries(sources).filter(([file]) => !file.startsWith(`${FACADE}/`));
 
 const resolve = (file: string, specifier: string): string => {
-  const parts = file.split("/").slice(0, -1);
-  for (const part of specifier.split("/")) {
+  const parts = specifier.startsWith("@/") ? ["", "src"] : file.split("/").slice(0, -1);
+  for (const part of specifier.replace(/^@\//, "").split("/")) {
     if (part === "..") parts.pop();
     else if (part !== ".") parts.push(part);
   }
@@ -17,7 +17,7 @@ const resolve = (file: string, specifier: string): string => {
 };
 
 const deepImports = (file: string, text: string): string[] =>
-  [...text.matchAll(RELATIVE_PATH)]
+  [...text.matchAll(LOCAL_PATH)]
     .map(([, specifier]) => specifier)
     .filter((specifier) => {
       const target = resolve(file, specifier);
@@ -49,7 +49,11 @@ describe("the statistics facade", () => {
       'await import("../shared/telemetry/track");',
       "await import(`../shared/telemetry/track`);",
     ];
-    for (const text of reaches) expect(deepImports("/src/ui/Settings.tsx", text), text).toHaveLength(1);
+    for (const text of reaches) {
+      expect(deepImports("/src/ui/Settings.tsx", text), text).toHaveLength(1);
+      expect(deepImports("/src/ui/Settings.tsx", text.replace("../", "@/")), `${text} by the alias`).toHaveLength(1);
+    }
+    expect(deepImports("/src/ui/Settings.tsx", 'import { track } from "@/shared/telemetry";')).toEqual([]);
   });
 
   it("knows the commands the facade calls", () => {

@@ -1,5 +1,5 @@
-import type { ShownEvent } from "../shared/api/schedule";
-import { t } from "../shared/i18n";
+import type { ShownEvent } from "@/shared/api/schedule";
+import { t } from "@/shared/i18n";
 
 const LOOK_AHEAD_MS = 12 * 60 * 60_000;
 

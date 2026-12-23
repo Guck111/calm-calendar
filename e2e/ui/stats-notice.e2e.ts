@@ -1,6 +1,6 @@
 // The notice about anonymous usage statistics for people who updated from a version that had none.
 // In the app Rust decides whether it is due; here the mockStatsNotice switch plays that.
-import type { Lang } from "../../src/shared/i18n";
+import type { Lang } from "@/shared/i18n";
 import { test, expect, openApp, DICTS } from "./fixtures";
 
 for (const lang of Object.keys(DICTS) as Lang[]) {

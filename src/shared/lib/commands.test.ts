@@ -1,7 +1,7 @@
 // Command menu (Ctrl+K): what to offer for the typed text. Tests are in Russian — the default language in tests
 import { describe, expect, it } from "vitest";
 import { buildCommands, commandLabel } from "./commands";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 
 const now = new Date(2026, 10, 11, 9, 50);
 const kinds = (text: string) => buildCommands(text, now).map((c) => (c.kind === "view" ? `view:${c.view}` : c.kind));

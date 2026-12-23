@@ -1,10 +1,10 @@
 // Edge cases of the event form, quick add, .ics and description display
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 
 const requests: { method: string; path: string; body: unknown }[] = [];
-vi.mock("../shared/api/bridge", async (importOriginal) => ({
+vi.mock("@/shared/api/bridge", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   googleRequest: async (_account: string, method: string, path: string, _query: unknown, body: unknown) => {
     requests.push({ method, path, body });
@@ -12,11 +12,11 @@ vi.mock("../shared/api/bridge", async (importOriginal) => ({
   },
 }));
 
-const { saveEvent } = await import("../shared/api/calendar");
+const { saveEvent } = await import("@/shared/api/calendar");
 const editor = await import("./editor");
-const { parseQuick, hasValidQuickDate } = await import("../shared/lib/quick");
-const { parseTime } = await import("../shared/lib/ics");
-const { plainText } = await import("../shared/lib/plain-text");
+const { parseQuick, hasValidQuickDate } = await import("@/shared/lib/quick");
+const { parseTime } = await import("@/shared/lib/ics");
+const { plainText } = await import("@/shared/lib/plain-text");
 
 const event: CalendarEvent = {
   key: "c\u0000e1",

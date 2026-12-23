@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addCalendarDays, startOfDay } from "../lib/date";
+import { addCalendarDays, startOfDay } from "@/shared/lib/date";
 
 const googleRequest = vi.fn();
 vi.mock("./bridge", () => ({

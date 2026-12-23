@@ -1,21 +1,21 @@
 // The model of the small windows: the widget, the tray agenda and quick add. Each is a page of its own. The main window
 // reads the calendars, the events and the tasks from Google and sends them here
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { $cachedCalendarsAt, $cachedEventsAt, $offlineSince, oldest } from "../model/connection";
-import { languageChanged, localeChanged } from "../model/locale";
-import { getAuthStatus } from "../shared/api/bridge";
-import { DEMO, isDemo } from "../shared/api/demo";
-import { broadcast, inTauri } from "../shared/api/bus";
-import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "../shared/api/calendar";
-import { composeCalendars, isIn, loadEvents } from "../shared/api/load";
-import { comingDays, gridOf, schedulePeriod, sentBefore, type ScheduleAsked, type SharedSchedule, type ShownEvent } from "../shared/api/schedule";
-import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
-import type { AppError, AuthStatus } from "../shared/api/types";
-import { addDays, addMonths, isSameMonth, startOfDay, startOfMonth, toDateKey } from "../shared/lib/date";
-import { whenPagingStops } from "../shared/lib/paging";
-import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
-import { readJson } from "../shared/lib/storage";
-import { FEEDS_KEY, FEED_ACCOUNT, parseFeeds } from "../shared/lib/feeds";
+import { $cachedCalendarsAt, $cachedEventsAt, $offlineSince, oldest } from "@/model/connection";
+import { languageChanged, localeChanged } from "@/model/locale";
+import { getAuthStatus } from "@/shared/api/bridge";
+import { DEMO, isDemo } from "@/shared/api/demo";
+import { broadcast, inTauri } from "@/shared/api/bus";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "@/shared/api/calendar";
+import { composeCalendars, isIn, loadEvents } from "@/shared/api/load";
+import { comingDays, gridOf, schedulePeriod, sentBefore, type ScheduleAsked, type SharedSchedule, type ShownEvent } from "@/shared/api/schedule";
+import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "@/shared/api/tasks";
+import type { AppError, AuthStatus } from "@/shared/api/types";
+import { addDays, addMonths, isSameMonth, startOfDay, startOfMonth, toDateKey } from "@/shared/lib/date";
+import { whenPagingStops } from "@/shared/lib/paging";
+import { HOLIDAYS_KEY, holidayCalendar } from "@/shared/lib/holidays";
+import { readJson } from "@/shared/lib/storage";
+import { FEEDS_KEY, FEED_ACCOUNT, parseFeeds } from "@/shared/lib/feeds";
 import { dueTasks } from "./tasks";
 
 export const widgetStarted = createEvent();

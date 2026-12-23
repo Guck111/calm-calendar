@@ -2,10 +2,10 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $statsNoticeOpen } from "../model/stats-notice";
-import { $updateVersion } from "../model/update";
-import { $welcomeOpen } from "../model/welcome";
-import { setLang } from "../shared/i18n";
+import { $statsNoticeOpen } from "@/model/stats-notice";
+import { $updateVersion } from "@/model/update";
+import { $welcomeOpen } from "@/model/welcome";
+import { setLang } from "@/shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { Welcome } from "./Welcome";
 
@@ -19,13 +19,13 @@ const mocks = vi.hoisted(() => ({
   setAutostart: vi.fn(async (on: boolean) => on),
   setAlerts: vi.fn(async (_mode: string) => {}),
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
   },
 }));
-vi.mock("../shared/lib/glass", () => ({
+vi.mock("@/shared/lib/glass", () => ({
   readDesktop: mocks.readDesktop,
   readSettings: mocks.readSettings,
   setWidget: mocks.setWidget,

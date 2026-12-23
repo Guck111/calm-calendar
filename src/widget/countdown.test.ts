@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../shared/api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { countdown } from "./countdown";
 
 const at = (h: number, m = 0, d = 4) => new Date(2026, 10, d, h, m);

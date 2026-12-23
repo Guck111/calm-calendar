@@ -2,12 +2,12 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $weekNumbers } from "../model/display";
-import { $draft, $opened } from "../model/editor";
-import { $cursor, $now, $today, $view, dateSelected } from "../model/view";
-import type { CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
+import { $weekNumbers } from "@/model/display";
+import { $draft, $opened } from "@/model/editor";
+import { $cursor, $now, $today, $view, dateSelected } from "@/model/view";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
 import { appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { FOUR_LINES, stubMonthCells } from "./month-cells.test-utils";
 import { MonthView } from "./MonthView";

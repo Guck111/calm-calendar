@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLang } from "../shared/i18n";
+import { setLang } from "@/shared/i18n";
 import { UndoToast } from "./UndoToast";
 
 // the bar's own model is tested in model/undo; here only what the bar sends and shows
 const undo = vi.hoisted(() => ({ calls: [] as string[] }));
-vi.mock("../model/undo", async () => {
+vi.mock("@/model/undo", async () => {
   const { createEvent, createStore } = await import("effector");
   const shown = createEvent<{ id: number; kind: "moved" | "deleted"; title: string } | null>();
   const track = (name: string) => {
@@ -23,7 +23,7 @@ vi.mock("../model/undo", async () => {
     undoResumed: track("resume"),
   };
 });
-const { shown } = (await import("../model/undo")) as unknown as {
+const { shown } = (await import("@/model/undo")) as unknown as {
   shown: (v: { id: number; kind: "moved" | "deleted"; title: string } | null) => void;
 };
 

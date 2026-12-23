@@ -1,7 +1,7 @@
 // Guests' availability in the event form. In the mock, anna@example.com is busy 14:00–15:00 on weekdays,
 // addresses at unknown.test are people Google does not tell about, and my own accounts are busy with their events.
 import type { Locator, Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 import { test, expect, openApp, eventBlock, dialog, rangeText } from "./fixtures";
 
 type Dict = typeof en;

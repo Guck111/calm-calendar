@@ -1,14 +1,14 @@
 // "Add Google Meet": request to create a video meeting when saving the event
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 
 const googleRequest = vi.fn();
-vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   ...(await importOriginal()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { draftToBody, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
+const { draftToBody, saveEvent, toCalendarEvent } = await import("@/shared/api/calendar");
 const { fromEvent } = await import("./editor");
 
 beforeEach(() => {

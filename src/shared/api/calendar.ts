@@ -1,4 +1,4 @@
-import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
+import { findMeeting, inAccount, type MeetingSource } from "@/shared/lib/meeting";
 // Google Calendar API v3: calendars and events
 import { isRemoved } from "./active-account";
 import { DEMO } from "./demo";
@@ -10,8 +10,8 @@ import { fromOf, inOneMessage, type Write } from "./changes";
 import { recallNewest } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { eventTimes, knownZone, parseTime } from "./event-time";
-import { FEED_ACCOUNT } from "../lib/feeds";
-import { locale, t } from "../i18n";
+import { FEED_ACCOUNT } from "@/shared/lib/feeds";
+import { locale, t } from "@/shared/i18n";
 import type {
   AccessRole,
   AppError,
@@ -28,14 +28,14 @@ import type {
   MeetingCopy,
   Scope,
 } from "./types";
-import { addCalendarDays, addDays, combineDateTime, daysBetween, fromDateKey, localTimeZone, toDateKey, toTimeKey, type DateRange } from "../lib/date";
-import { fromZoned, fromZonedParts, wallClock } from "../lib/tz";
-import { isColorId } from "../lib/colors";
-import { logError } from "../lib/log";
+import { addCalendarDays, addDays, combineDateTime, daysBetween, fromDateKey, localTimeZone, toDateKey, toTimeKey, type DateRange } from "@/shared/lib/date";
+import { fromZoned, fromZonedParts, wallClock } from "@/shared/lib/tz";
+import { isColorId } from "@/shared/lib/colors";
+import { logError } from "@/shared/lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, countBeyondRule, filterRDates, followStart, keepsDays, lowerCount, nthOccurrence, occurrenceOn, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, countBeyondRule, filterRDates, followStart, keepsDays, lowerCount, nthOccurrence, occurrenceOn, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "@/shared/lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);

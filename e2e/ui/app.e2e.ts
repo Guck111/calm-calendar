@@ -1,6 +1,6 @@
 // Settings, the sign-out confirmation, the window error screen, right-to-left Arabic, the widget page.
 import { test, expect, openApp, openSettings, eventBlock, DICTS } from "./fixtures";
-import { STYLES } from "../../src/shared/lib/appearance";
+import { STYLES } from "@/shared/lib/appearance";
 
 test.describe("settings", () => {
   test("theme: Dark and Light are applied and remembered", async ({ page, t }) => {

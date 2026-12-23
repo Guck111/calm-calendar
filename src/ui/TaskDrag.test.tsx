@@ -3,11 +3,11 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $taskDrag, scheduleTaskFx } from "../model/task-drag";
-import { $openTask, $tasks, fetchTasksFx, moveTaskFx, patchTaskFx, taskMoved } from "../model/tasks";
-import type { Task } from "../shared/api/tasks";
-import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { $taskDrag, scheduleTaskFx } from "@/model/task-drag";
+import { $openTask, $tasks, fetchTasksFx, moveTaskFx, patchTaskFx, taskMoved } from "@/model/tasks";
+import type { Task } from "@/shared/api/tasks";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
 import { ME, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskChip, byDone } from "./TaskChip";
 import { TaskDragLayer } from "./TaskDragLayer";

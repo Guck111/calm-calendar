@@ -1,6 +1,6 @@
 // Keyboard shortcut list for the "?" window: groups, labels in the UI language and the keys themselves.
 // Keys as on the keyboard; one action may have several variants (Ctrl+F or /).
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 import { hotkeyLabel } from "./hotkeys";
 
 /** keys — variants, each variant is keys pressed together */

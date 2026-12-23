@@ -1,9 +1,9 @@
 import { useUnit } from "effector-react";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import { useEffect, useState, type CSSProperties, type SubmitEvent, type MouseEvent, type ReactNode } from "react";
-import { $calendarById, $writableCalendars } from "../model/calendars";
-import { $conflicts } from "../model/events";
+import { $calendarById, $writableCalendars } from "@/model/calendars";
+import { $conflicts } from "@/model/events";
 import {
   $askScope,
   $busy,
@@ -27,27 +27,27 @@ import {
   remindInQuietChange,
   sameSeries,
   scopeChosen,
-} from "../model/editor";
-import { openExternal } from "../shared/api/open";
-import { longestTravel } from "../shared/lib/conflicts";
-import { placeLink } from "../shared/lib/maps";
-import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
-import { knownZone } from "../shared/api/event-time";
-import { DEMO } from "../shared/api/demo";
-import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
-import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
-import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
+} from "@/model/editor";
+import { openExternal } from "@/shared/api/open";
+import { longestTravel } from "@/shared/lib/conflicts";
+import { placeLink } from "@/shared/lib/maps";
+import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, myResponse, readableWallInstant, type ResponseStatus } from "@/shared/api/calendar";
+import { knownZone } from "@/shared/api/event-time";
+import { DEMO } from "@/shared/api/demo";
+import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "@/shared/api/types";
+import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "@/shared/lib/date";
+import { fromZoned, wallClock, zoneLabel } from "@/shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
-import { describeRule, parseRecurrence } from "../shared/lib/rrule";
+import { describeRule, parseRecurrence } from "@/shared/lib/rrule";
 import { RepeatField } from "./RepeatField";
 import { ReminderField } from "./ReminderField";
-import { MAX_REMINDERS } from "../shared/lib/reminder-options";
+import { MAX_REMINDERS } from "@/shared/lib/reminder-options";
 import { Button, cx } from "./Button";
 import { CardKey } from "./CardKey";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
-import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
-import { eventPageInAccount, fileInAccount } from "../shared/lib/meeting";
-import { $accounts, $demo, hasFeature } from "../model/auth";
+import { MAX_ATTACHMENTS, parseDriveLink } from "@/shared/lib/attachments";
+import { eventPageInAccount, fileInAccount } from "@/shared/lib/meeting";
+import { $accounts, $demo, hasFeature } from "@/model/auth";
 import {
   $askShare,
   $uploadError,
@@ -57,15 +57,15 @@ import {
   shareAnswered,
   shareCancelled,
   uploadClicked,
-} from "../model/upload";
-import { splitRef } from "../shared/api/calendar";
+} from "@/model/upload";
+import { splitRef } from "@/shared/api/calendar";
 import { GiveAccess } from "./GiveAccess";
 import { FindTime, GuestBusy } from "./FindTime";
-import { COLOR_IDS, EVENT_COLORS, eventColor } from "../shared/lib/colors";
+import { COLOR_IDS, EVENT_COLORS, eventColor } from "@/shared/lib/colors";
 import c from "./Check.module.css";
 import k from "./Key.module.css";
 import s from "./EventEditor.module.css";
-import { plainText } from "../shared/lib/plain-text";
+import { plainText } from "@/shared/lib/plain-text";
 import { useBeside } from "./useBeside";
 import { DateField } from "./DateField";
 import { TimeField } from "./TimeField";

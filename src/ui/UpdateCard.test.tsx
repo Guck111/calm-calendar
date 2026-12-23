@@ -2,10 +2,10 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installUpdateFx, readNotInstalledFx, readUpdateFx } from "../model/update";
-import { checkStoreFx } from "../model/store-build";
-import { welcomeClosed } from "../model/welcome";
-import { setLang } from "../shared/i18n";
+import { installUpdateFx, readNotInstalledFx, readUpdateFx } from "@/model/update";
+import { checkStoreFx } from "@/model/store-build";
+import { welcomeClosed } from "@/model/welcome";
+import { setLang } from "@/shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { UpdateCard } from "./UpdateCard";
 
@@ -14,7 +14,7 @@ const bus = vi.hoisted(() => ({
   registering: [] as (() => void)[],
   slow: false,
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   subscribe: (name: string, handler: (payload: unknown) => void, listening?: () => void) => {
     bus.listeners.set(name, handler);

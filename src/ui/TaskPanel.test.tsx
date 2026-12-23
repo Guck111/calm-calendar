@@ -16,13 +16,13 @@ import {
   openTaskRequested,
   patchTaskFx,
   taskOpened,
-} from "../model/tasks";
-import { $taskDrag } from "../model/task-drag";
-import { signInFx } from "../model/auth";
-import { $today } from "../model/view";
-import type { Task, TaskList } from "../shared/api/tasks";
-import { setLang, t } from "../shared/i18n";
-import { formatShortDate } from "../shared/lib/date";
+} from "@/model/tasks";
+import { $taskDrag } from "@/model/task-drag";
+import { signInFx } from "@/model/auth";
+import { $today } from "@/model/view";
+import type { Task, TaskList } from "@/shared/api/tasks";
+import { setLang, t } from "@/shared/i18n";
+import { formatShortDate } from "@/shared/lib/date";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskPanel, dueText } from "./TaskPanel";
 

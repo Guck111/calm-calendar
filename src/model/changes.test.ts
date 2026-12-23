@@ -2,24 +2,24 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { moment } from "../shared/api/changes.test-utils";
-import { flatten, memoryEvents } from "../shared/api/memory";
-import type { SharedSchedule } from "../shared/api/schedule";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
-import { localTimeZone } from "../shared/lib/date";
+import { moment } from "@/shared/api/changes.test-utils";
+import { flatten, memoryEvents } from "@/shared/api/memory";
+import type { SharedSchedule } from "@/shared/api/schedule";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import { localTimeZone } from "@/shared/lib/date";
 
 const mocks = vi.hoisted(() => ({
   google: vi.fn(), logError: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[],
 }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast: mocks.broadcast }));
-vi.mock("../shared/api/bridge", async (original) => ({
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast: mocks.broadcast }));
+vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<object>()),
   googleRequest: mocks.google,
   signOut: async (account: string) => {
     mocks.accounts = mocks.accounts.filter((a) => a !== account);
-    (await import("../shared/api/cache")).clearCache(account);
+    (await import("@/shared/api/cache")).clearCache(account);
   },
   getAuthStatus: async () => ({ clientSource: "file", accounts: mocks.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
 }));

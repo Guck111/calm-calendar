@@ -1,9 +1,9 @@
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
-import { searchEvents, sortByRelevance, type Found } from "../shared/api/calendar";
-import { firstFailure, pauseOf, toAppError } from "../shared/api/bridge";
-import { oneCopyPerMeeting } from "../shared/api/load";
-import { t } from "../shared/i18n";
-import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
+import { searchEvents, sortByRelevance, type Found } from "@/shared/api/calendar";
+import { firstFailure, pauseOf, toAppError } from "@/shared/api/bridge";
+import { oneCopyPerMeeting } from "@/shared/api/load";
+import { t } from "@/shared/i18n";
+import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { $visibleCalendars } from "./calendars";
 import { signOutFx } from "./auth";
 import { languageChanged } from "./locale";

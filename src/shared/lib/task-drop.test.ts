@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "../api/tasks";
-import type { Calendar } from "../api/types";
+import type { Task } from "@/shared/api/tasks";
+import type { Calendar } from "@/shared/api/types";
 import { calendarForTask, eventFromTask, minutesAt, sameDrop, TASK_EVENT_MINUTES } from "./task-drop";
 
 const task: Task = {

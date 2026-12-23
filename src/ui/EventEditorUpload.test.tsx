@@ -3,12 +3,12 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { allSettled } from "effector";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { signInFx } from "../model/auth";
-import { $draft, draftOpened, saveFx } from "../model/editor";
-import { shareFx, trashFx, uploadFx } from "../model/upload";
-import type { Attachment, EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { MAX_ATTACHMENTS } from "../shared/lib/attachments";
+import { signInFx } from "@/model/auth";
+import { $draft, draftOpened, saveFx } from "@/model/editor";
+import { shareFx, trashFx, uploadFx } from "@/model/upload";
+import type { Attachment, EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { MAX_ATTACHMENTS } from "@/shared/lib/attachments";
 import { ME, MINE, appScope, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 

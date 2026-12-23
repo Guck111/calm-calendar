@@ -6,9 +6,9 @@ const mocks = vi.hoisted(() => {
   window.matchMedia = () => ({ matches: false, addEventListener: () => {} }) as unknown as MediaQueryList;
   return { track: vi.fn(), listeners: new Map<string, (payload: unknown) => void>() };
 });
-vi.mock("../shared/lib/sfx", () => ({ createSfx: () => vi.fn() }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/lib/sfx", () => ({ createSfx: () => vi.fn() }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   broadcast: vi.fn(),
   subscribe: (name: string, handler: (payload: unknown) => void) => {

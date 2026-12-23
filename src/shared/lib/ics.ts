@@ -4,7 +4,7 @@
 // FREQ DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (and "2nd Tuesday"), BYMONTHDAY, BYMONTH,
 // plus EXDATE, RDATE and moved occurrences (RECURRENCE-ID). A rule with anything else (BYSETPOS…)
 // shows only the first event of the series — better one correct than many wrong.
-import type { CalendarEvent } from "../api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { WallClockDate, type DateRange } from "./date";
 import { findMeeting } from "./meeting";
 import { fromZonedParts, isTimeZone, wallClock } from "./tz";

@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 // The main window reads the events of the widget and the tray agenda and sends them
-import { written } from "../shared/api/changes.test-utils";
+import { written } from "@/shared/api/changes.test-utils";
 import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "../shared/api/cache";
-import { forgetFeeds } from "../shared/api/feeds";
-import { comingDays, gridOf, received, type SharedSchedule } from "../shared/api/schedule";
-import type { AppError } from "../shared/api/types";
-import { saveFormatSetting } from "../shared/i18n";
-import { addDays, localTimeZone, startOfDay, startOfMonth, type DateRange } from "../shared/lib/date";
+import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "@/shared/api/cache";
+import { forgetFeeds } from "@/shared/api/feeds";
+import { comingDays, gridOf, received, type SharedSchedule } from "@/shared/api/schedule";
+import type { AppError } from "@/shared/api/types";
+import { saveFormatSetting } from "@/shared/i18n";
+import { addDays, localTimeZone, startOfDay, startOfMonth, type DateRange } from "@/shared/lib/date";
 import { appStarted, sessionLost, signOutFx } from "./auth";
 import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
@@ -23,14 +23,14 @@ const google = vi.hoisted(() => vi.fn());
 const signedIn = vi.hoisted(() => ({ accounts: ["work@x"] }));
 const broadcast = vi.hoisted(() => vi.fn());
 const download = vi.hoisted(() => vi.fn());
-vi.mock("../shared/api/bridge", async (original) => ({
-  ...(await original<typeof import("../shared/api/bridge")>()),
+vi.mock("@/shared/api/bridge", async (original) => ({
+  ...(await original<typeof import("@/shared/api/bridge")>()),
   googleRequest: google,
   fetchFeed: download,
   signOut: vi.fn(async () => {}),
   getAuthStatus: async () => ({ clientSource: "file", accounts: signedIn.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
 }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()), broadcast }));
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>()), broadcast }));
 
 const NOW = new Date(2026, 10, 11, 10);
 const DAY = 86_400_000;

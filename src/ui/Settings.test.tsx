@@ -3,11 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $feeds, $holidayRegion, $weekNumbers } from "../model/display";
-import { $uiSound, uiSoundToggled } from "../model/ui-sound";
-import { $secondZoneSetting } from "../model/zones";
-import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang, t } from "../shared/i18n";
-import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
+import { $feeds, $holidayRegion, $weekNumbers } from "@/model/display";
+import { $uiSound, uiSoundToggled } from "@/model/ui-sound";
+import { $secondZoneSetting } from "@/model/zones";
+import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang, t } from "@/shared/i18n";
+import { APP_VERSION, WHATS_NEW_URL } from "@/shared/lib/version";
 import { renderRedrawn } from "./redraw.test-utils";
 import { SettingsDialog } from "./Settings";
 
@@ -54,7 +54,7 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn((_name: string, _props: object) => {}),
 }));
 
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -65,12 +65,12 @@ vi.mock("../shared/api/bus", async (real) => ({
     return () => mocks.heard.delete(name);
   },
 }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track, setUsageStats: mocks.setUsageStats }));
-vi.mock("../shared/api/store", () => ({ isStoreBuild: async () => false }));
-vi.mock("../shared/api/feeds", () => ({ downloadFeed: mocks.downloadFeed, dropFeedCache: mocks.dropFeedCache }));
-vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), openLogsFolder: mocks.openLogsFolder }));
-vi.mock("../shared/lib/glass", () => ({
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track, setUsageStats: mocks.setUsageStats }));
+vi.mock("@/shared/api/store", () => ({ isStoreBuild: async () => false }));
+vi.mock("@/shared/api/feeds", () => ({ downloadFeed: mocks.downloadFeed, dropFeedCache: mocks.dropFeedCache }));
+vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), openLogsFolder: mocks.openLogsFolder }));
+vi.mock("@/shared/lib/glass", () => ({
   get glassSupported() {
     return mocks.glassSupported;
   },

@@ -52,38 +52,50 @@
   },
   "overrides": [
     {
+      "files": ["src/**"],
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+    },
+    {
       "files": ["src/shared/**"],
       "rules": {
-        "eslint/no-restricted-imports": ["error", { "patterns": [{
-          "regex": "^(\\./)?(\\.\\./)+(model|ui|app|widget|agenda|quick|settings|alert)(/|$)",
-          "message": "shared knows nothing of model, ui and the windows"
-        }] }]
+        "eslint/no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "^@/(model|ui|app|widget|agenda|quick|settings|alert)(/|$)", "message": "shared knows nothing of model, ui and the windows" }
+        ] }]
       }
     },
     {
       "files": ["src/model/**"],
       "rules": {
-        "eslint/no-restricted-imports": ["error", { "patterns": [{
-          "regex": "^(\\./)?(\\.\\./)+(ui|app|widget|agenda|quick|settings|alert)(/|$)",
-          "message": "model knows nothing of ui and the windows"
-        }] }]
+        "eslint/no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "^@/(ui|app|widget|agenda|quick|settings|alert)(/|$)", "message": "model knows nothing of ui and the windows" }
+        ] }]
       }
     },
     {
       "files": ["src/ui/**"],
       "rules": {
-        "eslint/no-restricted-imports": ["error", { "patterns": [{
-          "regex": "^(\\./)?(\\.\\./)+(app|widget|agenda|quick|settings|alert)(/|$)",
-          "message": "ui knows nothing of the windows"
-        }] }]
+        "eslint/no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." },
+          { "regex": "^@/(app|widget|agenda|quick|settings|alert)(/|$)", "message": "ui knows nothing of the windows" }
+        ] }]
       }
+    },
+    // tests may cross the layers, by the same short paths
+    {
+      "files": ["src/**/*.{test,test-utils}.{ts,tsx}"],
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "(^|/)\\.\\.(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
+    },
+    {
+      "files": ["e2e/**"],
+      "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "^(\\.\\./)+src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
     },
     { "files": ["src/shared/i18n/**"], "rules": { "eslint/max-lines": "off" } },
     {
       "files": ["**/*.test.{ts,tsx,mjs}", "**/*.test-utils.{ts,tsx}", "e2e/**"],
       "rules": {
         "eslint/max-lines": "off",
-        "eslint/no-restricted-imports": "off",
         "typescript/no-non-null-assertion": "off"
       }
     },

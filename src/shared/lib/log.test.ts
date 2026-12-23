@@ -5,7 +5,7 @@ vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
   invoke: (...args: unknown[]) => invoke(...args),
 }));
-vi.mock(import("../api/invoke"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
+vi.mock(import("@/shared/api/invoke"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
 
 const { describeError, log, logError } = await import("./log");
 
@@ -24,7 +24,7 @@ describe("window log", () => {
   });
 
   it("an error of a failed command keeps the place in our code that called it", async () => {
-    const { invoke: callRust } = await import("../api/invoke");
+    const { invoke: callRust } = await import("@/shared/api/invoke");
     invoke.mockRejectedValueOnce({ kind: "network", message: "offline" });
     const reason = await callRust("events_list").catch((e: unknown) => e);
     const [text, ...frames] = describeError(reason).split("\n");
@@ -33,7 +33,7 @@ describe("window log", () => {
   });
 
   it("a failed command that threw an Error shows its own stack once", async () => {
-    const { invoke: callRust } = await import("../api/invoke");
+    const { invoke: callRust } = await import("@/shared/api/invoke");
     const thrown = new TypeError("no Tauri here");
     invoke.mockRejectedValueOnce(thrown);
     const reason = await callRust("events_list").catch((e: unknown) => e);

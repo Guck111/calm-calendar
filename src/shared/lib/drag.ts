@@ -1,5 +1,5 @@
 // Dragging events in the time grid: step and time recalculation
-import type { CalendarEvent } from "../api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { addDays, addMinutes } from "./date";
 
 export const DRAG_STEP = 15;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Calendar, CalendarEvent } from "../api/types";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { FONTS, FONT_NAMES, followAppearance, hasStoredAppearance, parseAppearance, readAppearance, saveAppearance, startingAppearance } from "./appearance";
 import { EVENT_COLORS, eventColor, isColorId } from "./colors";
 import { findConflicts } from "./conflicts";

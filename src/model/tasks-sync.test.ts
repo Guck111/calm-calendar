@@ -1,8 +1,8 @@
 import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { broadcast } from "../shared/api/bus";
-import type { ChangedTasks, Task, TaskList } from "../shared/api/tasks";
-import type { Account } from "../shared/api/types";
+import { broadcast } from "@/shared/api/bus";
+import type { ChangedTasks, Task, TaskList } from "@/shared/api/tasks";
+import type { Account } from "@/shared/api/types";
 import { $accounts, fetchStatusFx, signOutFx } from "./auth";
 import { refreshRequested } from "./events";
 import { connectionChanged } from "./connection";
@@ -31,17 +31,17 @@ import {
   tasksRetryFx,
 } from "./tasks";
 
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<typeof import("@/shared/api/bus")>()), broadcast: vi.fn() }));
 
 const api = vi.hoisted(() => ({
   listTaskLists: vi.fn(),
   listTasks: vi.fn(),
   listChangedTasks: vi.fn(),
 }));
-vi.mock("../shared/api/tasks", async (original) => ({ ...(await original<typeof import("../shared/api/tasks")>()), ...api }));
+vi.mock("@/shared/api/tasks", async (original) => ({ ...(await original<typeof import("@/shared/api/tasks")>()), ...api }));
 
 const googleRequest = vi.hoisted(() => vi.fn());
-vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
 
 const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };

@@ -2,7 +2,7 @@
 // (?window=quick; the shortcut itself is registered by Rust and checked in the app tests).
 import type { Page } from "@playwright/test";
 import { test, expect, openApp, openSettings } from "./fixtures";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 test("Settings: the shortcut for quick add from anywhere, Ctrl+Alt+Space by default", async ({ page, t }) => {
   await openApp(page);

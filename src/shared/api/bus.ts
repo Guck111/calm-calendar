@@ -1,6 +1,6 @@
 // Events between windows (main window and widget). In a browser without Tauri — quietly do nothing.
 import { emit, listen } from "@tauri-apps/api/event";
-import { logUnhandled } from "../lib/log";
+import { logUnhandled } from "@/shared/lib/log";
 import { inTauri, invoke } from "./invoke";
 
 export { inTauri };

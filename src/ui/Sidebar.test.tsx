@@ -16,21 +16,21 @@ import {
   signInClicked,
   signInReopenClicked,
   signOutClicked,
-} from "../model/auth";
-import { $calendarsWithVisibility, $failedAccounts } from "../model/calendars";
-import { connectionChanged } from "../model/connection";
-import { $weekNumbers } from "../model/display";
-import { $draft } from "../model/editor";
-import { $tier } from "../model/license";
-import { quickCreateFx, quickFocusRequested } from "../model/quick";
-import { $sidebarMode, narrowChanged, sidebarToggled, tasksPanelRequested } from "../model/sidebar";
-import { $lastSynced } from "../model/sync";
-import { $updateVersion } from "../model/update";
-import { soundPlayed } from "../model/ui-sound";
-import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
-import type { Account, Calendar } from "../shared/api/types";
-import { onLocaleChange, saveLangSetting, setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
+} from "@/model/auth";
+import { $calendarsWithVisibility, $failedAccounts } from "@/model/calendars";
+import { connectionChanged } from "@/model/connection";
+import { $weekNumbers } from "@/model/display";
+import { $draft } from "@/model/editor";
+import { $tier } from "@/model/license";
+import { quickCreateFx, quickFocusRequested } from "@/model/quick";
+import { $sidebarMode, narrowChanged, sidebarToggled, tasksPanelRequested } from "@/model/sidebar";
+import { $lastSynced } from "@/model/sync";
+import { $updateVersion } from "@/model/update";
+import { soundPlayed } from "@/model/ui-sound";
+import { $cursor, $now, $today, dateSelected, viewChanged } from "@/model/view";
+import type { Account, Calendar } from "@/shared/api/types";
+import { onLocaleChange, saveLangSetting, setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
 import { CALENDARS, ME, MINE, WORK, appScope, calendar, renderIn } from "./app-scope.test-utils";
 import { GiveAccess } from "./GiveAccess";
 import { Sidebar } from "./Sidebar";
@@ -74,7 +74,7 @@ const show = async ({ accounts, calendars, values = [], handlers = [], narrow = 
     handlers,
   });
   if (accounts) {
-    const { $status } = await import("../model/auth");
+    const { $status } = await import("@/model/auth");
     await allSettled($status, { scope, params: { clientSource: "build", accounts } });
   }
   await allSettled(viewChanged, { scope, params: view });

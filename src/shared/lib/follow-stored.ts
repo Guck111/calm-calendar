@@ -1,4 +1,4 @@
-import { subscribe, type BusEvent } from "../api/bus";
+import { subscribe, type BusEvent } from "@/shared/api/bus";
 
 export type Stored = { key: string; reread: () => void };
 

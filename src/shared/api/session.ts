@@ -3,7 +3,7 @@ import { broadcast } from "./bus";
 import { forgetOthers } from "./cache";
 import type { AuthStatus } from "./types";
 import { INTRO_KEY, clearDemo, demoMoved, enterDemo, demoStatus } from "./demo";
-import { readJson, removeJson, writeJson } from "../lib/storage";
+import { readJson, removeJson, writeJson } from "@/shared/lib/storage";
 
 let reloading = false;
 let unsaved: (() => boolean) | undefined;

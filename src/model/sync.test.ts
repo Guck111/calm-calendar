@@ -1,14 +1,14 @@
 // Time of the last load from Google and retry when Google didn't respond
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AppError } from "../shared/api/types";
+import type { AppError } from "@/shared/api/types";
 import { appStarted, fetchStatusFx, sessionLost } from "./auth";
 import { $loadError, fetchEventsFx, refreshRequested } from "./events";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { connectionChanged } from "./connection";
-import { isTransient } from "../shared/api/bridge";
+import { isTransient } from "@/shared/api/bridge";
 import { $lastSynced, retryClicked, retryDelay, retryFx, syncedText } from "./sync";
-import { t } from "../shared/i18n";
+import { t } from "@/shared/i18n";
 
 afterEach(() => vi.useRealTimers());
 

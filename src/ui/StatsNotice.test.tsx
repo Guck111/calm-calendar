@@ -2,16 +2,16 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $statsNoticeOpen, answerFx, turnOffFx } from "../model/stats-notice";
-import { $updateVersion, installUpdateFx } from "../model/update";
-import { setLang } from "../shared/i18n";
+import { $statsNoticeOpen, answerFx, turnOffFx } from "@/model/stats-notice";
+import { $updateVersion, installUpdateFx } from "@/model/update";
+import { setLang } from "@/shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { StatsNotice } from "./StatsNotice";
 import { UpdateButton } from "./UpdateButton";
 import { UpdateCard } from "./UpdateCard";
 
 const bus = vi.hoisted(() => ({ listeners: new Map<string, () => void>() }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   subscribe: (name: string, handler: () => void) => {
     bus.listeners.set(name, handler);

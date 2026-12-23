@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen } from "../model/calm-hint";
-import { t } from "../shared/i18n";
+import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen } from "@/model/calm-hint";
+import { t } from "@/shared/i18n";
 import { Button } from "./Button";
 import { Close } from "./icons";
 import s from "./Welcome.module.css";

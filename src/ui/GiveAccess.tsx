@@ -1,8 +1,8 @@
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
-import { $authError, $calendarAccessMissing, $signingIn, accessRequested, giveAccessHidden, giveAccessShown } from "../model/auth";
-import type { Feature } from "../shared/api/types";
-import { t } from "../shared/i18n";
+import { $authError, $calendarAccessMissing, $signingIn, accessRequested, giveAccessHidden, giveAccessShown } from "@/model/auth";
+import type { Feature } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
 import { SignInActions } from "./SignInActions";
 import s from "./GiveAccess.module.css";

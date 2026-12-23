@@ -1,10 +1,10 @@
 // The language, the first day of the week and the time format change while the window stays: no store keeps the old ones
 import { allSettled, createWatch, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "../shared/i18n";
-import { toDateKey } from "../shared/lib/date";
-import { $taskError } from "../widget/model";
+import type { AppError, AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "@/shared/i18n";
+import { toDateKey } from "@/shared/lib/date";
+import { $taskError } from "@/widget/model";
 import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
 import { $calendars, $visibility, $visibleCalendars, calendarToggled, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
@@ -17,8 +17,8 @@ import { $reminderEvents } from "./events";
 import { loadReminderEventsFx, sendRemindersFx } from "./reminders";
 import { $query, $results, $searchProblem, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
-import { googleRequest } from "../shared/api/bridge";
-import { clearDemo } from "../shared/api/demo";
+import { googleRequest } from "@/shared/api/bridge";
+import { clearDemo } from "@/shared/api/demo";
 import { $tasks, $tasksError, fetchTasksFx, tasksRequested } from "./tasks";
 import { $uploadError } from "./upload";
 import { $range, dateSelected, viewChanged } from "./view";

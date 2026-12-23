@@ -1,9 +1,9 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
-import { APPEARANCE_KEY, readAppearance } from "../shared/lib/appearance";
-import { followStored } from "../shared/lib/follow-stored";
-import { THEME_KEY, readTheme } from "../shared/lib/theme";
-import { WIDGET_VIEW_KEY, readWidgetView } from "../shared/lib/widget-view";
-import { track } from "../shared/telemetry";
+import { APPEARANCE_KEY, readAppearance } from "@/shared/lib/appearance";
+import { followStored } from "@/shared/lib/follow-stored";
+import { THEME_KEY, readTheme } from "@/shared/lib/theme";
+import { WIDGET_VIEW_KEY, readWidgetView } from "@/shared/lib/widget-view";
+import { track } from "@/shared/telemetry";
 import { settleFx } from "./calm-hint";
 import { UI_SOUND_KEY, readUiSound } from "./ui-sound";
 

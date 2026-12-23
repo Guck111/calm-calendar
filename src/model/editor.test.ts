@@ -1,6 +1,6 @@
 import { allSettled, createWatch, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { $actionError } from "./events";
 import {
   $askScope,

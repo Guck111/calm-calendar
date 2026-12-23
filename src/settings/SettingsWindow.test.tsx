@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLang } from "../shared/i18n";
+import { setLang } from "@/shared/i18n";
 import { SettingsWindow } from "./SettingsWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   broadcast: vi.fn((_name: string, _payload?: unknown) => {}),
   startDragging: vi.fn(async () => {}),
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -19,14 +19,14 @@ vi.mock("../shared/api/bus", async (real) => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ startDragging: mocks.startDragging, setTheme: async () => {} }) }));
-vi.mock("../shared/lib/glass", async (real) => ({
+vi.mock("@/shared/lib/glass", async (real) => ({
   ...(await real<object>()),
   initGlass: () => () => {},
   readDesktop: async () => ({ widget: false, on_top: false, autostart: false }),
   readSettings: async () => ({ notifications: false, private_notifications: false, alerts: "off", quick_hotkey: null }),
   setNotifications: async () => {},
 }));
-vi.mock("../shared/api/store", () => ({ isStoreBuild: async () => false }));
+vi.mock("@/shared/api/store", () => ({ isStoreBuild: async () => false }));
 
 beforeEach(() => {
   setLang("en");

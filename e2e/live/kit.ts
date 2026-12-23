@@ -1,6 +1,6 @@
-import { calendarRef, listEvents, loadSeries, type RawEvent } from "../../src/shared/api/calendar";
-import { fromEvent } from "../../src/model/editor";
-import type { CalendarEvent, EventDraft } from "../../src/shared/api/types";
+import { calendarRef, listEvents, loadSeries, type RawEvent } from "@/shared/api/calendar";
+import { fromEvent } from "@/model/editor";
+import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { google, scope } from "./bridge";
 import { TEAM_CALENDAR, teamCalendarOf, type ListedCalendar } from "./team";
 

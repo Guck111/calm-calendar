@@ -3,8 +3,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache, markOnline } from "../shared/api/cache";
-import type { SharedSchedule } from "../shared/api/schedule";
+import { clearCache, markOnline } from "@/shared/api/cache";
+import type { SharedSchedule } from "@/shared/api/schedule";
 import { appStarted } from "./auth";
 import { $events, $loading, refreshRequested } from "./events";
 import "./reminders";
@@ -15,8 +15,8 @@ import { $now, $today, dateSelected, nextClicked, prevClicked, viewChanged } fro
 const google = vi.hoisted(() => vi.fn());
 const broadcast = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast }));
-vi.mock("../shared/api/bridge", async (original) => ({
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast }));
+vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<object>()),
   googleRequest: google,
   getAuthStatus: async () => ({ clientSource: "file", accounts: [{ email: "work@x", signedIn: true, features: [] }] }),

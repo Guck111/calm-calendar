@@ -5,7 +5,7 @@ vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
   invoke: (...args: unknown[]) => mocks.invoke(...args),
 }));
-vi.mock(import("../api/invoke"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/invoke"), async (importOriginal) => ({
   ...(await importOriginal()),
   get inTauri() {
     return mocks.tauri;
@@ -13,7 +13,7 @@ vi.mock(import("../api/invoke"), async (importOriginal) => ({
 }));
 
 const session = vi.hoisted(() => ({ demo: false }));
-vi.mock("../api/active-account", () => ({ inDemo: () => session.demo }));
+vi.mock("@/shared/api/active-account", () => ({ inDemo: () => session.demo }));
 
 it("distinguishes preview use from account activity and sends no event details", () => {
   session.demo = true;

@@ -1,15 +1,15 @@
 // Invitation response: yes, no, maybe — in the card of someone else's meeting
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent } from "../shared/api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 
 const googleRequest = vi.fn();
-vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   ...(await importOriginal()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { myResponse, respondToEvent, toCalendarEvent } = await import("../shared/api/calendar");
+const { myResponse, respondToEvent, toCalendarEvent } = await import("@/shared/api/calendar");
 const { $opened, eventOpened, rsvpClicked } = await import("./editor");
 
 beforeEach(() => {

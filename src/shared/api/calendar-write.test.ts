@@ -23,12 +23,12 @@ import {
 } from "./calendar";
 import { setCurrent } from "./active-account";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, MeetingCopy, Scope } from "./types";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
 const logError = vi.hoisted(() => vi.fn());
-vi.mock("../lib/log", async (original) => ({ ...(await original<typeof import("../lib/log")>()), logError }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError }));
 
 beforeEach(() => {
   logError.mockReset();

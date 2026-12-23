@@ -1,13 +1,13 @@
 // "Undo" after move and delete: deletion goes to Google not immediately, but when the "Undo" bar has disappeared
 import { allSettled, createWatch, fork, scopeBind, type Scope as AppScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 
 type Change = { draft: EventDraft; scope: Scope };
-import { toCalendarEvent, type AllCalendars } from "../shared/api/calendar";
+import { toCalendarEvent, type AllCalendars } from "@/shared/api/calendar";
 import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, rereadRequested } from "./events";
-import { t } from "../shared/i18n";
+import { t } from "@/shared/i18n";
 import { $visibility, fetchCalendarsFx } from "./calendars";
 import { nextClicked } from "./view";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";

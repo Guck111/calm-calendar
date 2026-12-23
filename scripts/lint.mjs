@@ -14,17 +14,18 @@ import { ALLOWED, allowedGrowth, allowedProblems, readAllowed } from "./allowed-
 const FOLDERS = ["src", "e2e", "analytics/src", "scripts"];
 const LIST = "scripts/lint-old-violations.json";
 const NESTED_TERNARY = "eslint(no-nested-ternary)";
+const IMPORTS = "eslint(no-restricted-imports)";
 const NUMBERS_ONLY = "typescript(strict-boolean-expressions)";
 
-/** The violations oxlint finds. The rule on conditions has no option for objects and mixed unions: only numbers count */
+/** The violations oxlint finds; for an import it says what is wrong only in its help. The rule on conditions has no option for objects and mixed unions: only numbers count */
 export function violations(diagnostics) {
   return diagnostics
     .filter(({ code, message }) => code !== NUMBERS_ONLY || message.includes("number"))
-    .map(({ code = "oxlint", message, filename, labels }) => ({
+    .map(({ code = "oxlint", message, help, filename, labels }) => ({
       file: filename.replaceAll("\\", "/"),
       line: labels[0]?.span.line ?? 1,
       rule: code,
-      message: message.split("\n")[0],
+      message: message.split("\n")[0] + (code === IMPORTS ? ` ${help}` : ""),
     }));
 }
 

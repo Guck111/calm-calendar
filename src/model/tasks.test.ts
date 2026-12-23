@@ -1,9 +1,9 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { broadcast } from "../shared/api/bus";
-import type { Task, TaskList } from "../shared/api/tasks";
-import type { Account } from "../shared/api/types";
-import { orderTasks } from "../shared/lib/tasks";
+import { broadcast } from "@/shared/api/bus";
+import type { Task, TaskList } from "@/shared/api/tasks";
+import type { Account } from "@/shared/api/types";
+import { orderTasks } from "@/shared/lib/tasks";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $actionError } from "./events";
 import {
@@ -33,7 +33,7 @@ import {
   tasksRequested,
 } from "./tasks";
 
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<typeof import("@/shared/api/bus")>()), broadcast: vi.fn() }));
 
 const ME = "me@gmail.com";
 const WORK = "work@company.com";

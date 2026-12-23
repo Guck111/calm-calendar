@@ -1,9 +1,9 @@
 // Public holidays: public Google calendars like "ru.russian#holiday@group.v.calendar.google.com".
 // They can be read with the calendar.events scope, but can't be added to the Google calendar list without a new scope,
 // so the chosen country is stored only in the app. The first part of the id is the language of holiday names.
-import { calendarRef, splitRef } from "../api/calendar";
-import type { Calendar } from "../api/types";
-import { lang, locale, ownWords } from "../i18n";
+import { calendarRef, splitRef } from "@/shared/api/calendar";
+import type { Calendar } from "@/shared/api/types";
+import { lang, locale, ownWords } from "@/shared/i18n";
 
 /** chosen country in localStorage: read by both the main window and the widget */
 export const HOLIDAYS_KEY = "calm.holidays";

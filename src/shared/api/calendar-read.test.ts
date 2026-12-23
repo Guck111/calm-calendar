@@ -1,7 +1,7 @@
 // Reading calendars and events from Google: field defaults, paging, time parsing, search and ordering
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays } from "../lib/date";
-import { FEED_ACCOUNT } from "../lib/feeds";
+import { addDays } from "@/shared/lib/date";
+import { FEED_ACCOUNT } from "@/shared/lib/feeds";
 import {
   calendarRef,
   listAllCalendars,

@@ -1,6 +1,6 @@
-import type { Task } from "../shared/api/tasks";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
+import type { Task } from "@/shared/api/tasks";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
 import { cx } from "./Button";
 import { Check } from "./icons";
 import s from "./TaskCheck.module.css";

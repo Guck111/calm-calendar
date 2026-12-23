@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { $accounts } from "../model/auth";
+import { $accounts } from "@/model/auth";
 import {
   $movingTasks,
   $newSubtaskOf,
@@ -20,14 +20,14 @@ import {
   openTaskRequested,
   taskOpened,
   taskToggled,
-} from "../model/tasks";
-import { $today } from "../model/view";
-import type { Task, TaskList } from "../shared/api/tasks";
-import { DEMO } from "../shared/api/demo";
-import { t } from "../shared/i18n";
-import { titleOf } from "../shared/lib/title";
-import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
-import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
+} from "@/model/tasks";
+import { $today } from "@/model/view";
+import type { Task, TaskList } from "@/shared/api/tasks";
+import { DEMO } from "@/shared/api/demo";
+import { t } from "@/shared/i18n";
+import { titleOf } from "@/shared/lib/title";
+import { addDays, formatShortDate, fromDateKey, isSameDay } from "@/shared/lib/date";
+import { isOverdue, nesting, orderTasks } from "@/shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { DateField } from "./DateField";

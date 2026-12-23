@@ -1,11 +1,11 @@
 // Loading .ics subscriptions: Rust downloads the file (fetch_feed), lib/ics parses it.
 // The parsed file is kept in memory for 10 minutes: views and the widget ask for events often, and the file changes rarely.
 // The last downloaded text is kept in localStorage — without network the subscription shows it.
-import { t } from "../i18n";
-import { expandIcs, parseIcs, type IcsCalendar } from "../lib/ics";
-import { FEED_ACCOUNT, FEEDS_KEY, parseFeeds, type Feed } from "../lib/feeds";
-import type { DateRange } from "../lib/date";
-import { readJson } from "../lib/storage";
+import { t } from "@/shared/i18n";
+import { expandIcs, parseIcs, type IcsCalendar } from "@/shared/lib/ics";
+import { FEED_ACCOUNT, FEEDS_KEY, parseFeeds, type Feed } from "@/shared/lib/feeds";
+import type { DateRange } from "@/shared/lib/date";
+import { readJson } from "@/shared/lib/storage";
 import { fetchFeed } from "./bridge";
 import { splitRef } from "./calendar";
 import type { CalendarEvent } from "./types";

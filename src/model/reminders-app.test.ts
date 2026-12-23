@@ -1,12 +1,12 @@
 // Reminders inside the app: the schedule sent to Rust, the window of two days and what starts a load
-import { deleted, written } from "../shared/api/changes.test-utils";
+import { deleted, written } from "@/shared/api/changes.test-utils";
 import { allSettled, fork } from "effector";
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { formatTime, localTimeZone } from "../shared/lib/date";
+import * as api from "@/shared/api/calendar";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { formatTime, localTimeZone } from "@/shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
 import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
@@ -16,8 +16,8 @@ import { retryFx } from "./sync";
 import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
-vi.mock("../shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
-vi.mock("../shared/api/calendar", async (original) => ({ ...(await original<typeof import("../shared/api/calendar")>()), listEvents: vi.fn() }));
+vi.mock("@/shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
+vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original<typeof import("@/shared/api/calendar")>()), listEvents: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();

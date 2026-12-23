@@ -1,7 +1,7 @@
 import { createEffect, createStore, sample } from "effector";
-import { savedAnswersShown } from "../shared/api/cache";
-import type { ClearRefused, Task } from "../shared/api/tasks";
-import { track } from "../shared/telemetry";
+import { savedAnswersShown } from "@/shared/api/cache";
+import type { ClearRefused, Task } from "@/shared/api/tasks";
+import { track } from "@/shared/telemetry";
 import { $offlineSince } from "./connection";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
 import {

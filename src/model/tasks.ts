@@ -1,9 +1,9 @@
 // Google Tasks of every account that gave the "tasks" permission. A change shows on screen at once and goes
 // to Google after; a refusal puts the screen back and says why.
 import { combine, createEffect, createEvent, createStore, merge, sample, type Effect, type Event } from "effector";
-import { isTransient, toAppError } from "../shared/api/bridge";
-import { pageBatch } from "../shared/api/calendar";
-import { broadcast } from "../shared/api/bus";
+import { isTransient, toAppError } from "@/shared/api/bridge";
+import { pageBatch } from "@/shared/api/calendar";
+import { broadcast } from "@/shared/api/bus";
 import {
   clearCompleted,
   createTask,
@@ -21,13 +21,13 @@ import {
   type TaskList,
   type TaskPlace,
   TASK_VISIBILITY_KEY,
-} from "../shared/api/tasks";
-import type { AppError } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { toDateKey } from "../shared/lib/date";
-import { readJson, writeJson } from "../shared/lib/storage";
-import { isTemp, lastOpenSubtask, mergeTasks, nesting } from "../shared/lib/tasks";
-import { DEMO } from "../shared/api/demo";
+} from "@/shared/api/tasks";
+import type { AppError } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { toDateKey } from "@/shared/lib/date";
+import { readJson, writeJson } from "@/shared/lib/storage";
+import { isTemp, lastOpenSubtask, mergeTasks, nesting } from "@/shared/lib/tasks";
+import { DEMO } from "@/shared/api/demo";
 import { $demo, $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { actionFailed, actionStarted } from "./events";
 import { languageChanged } from "./locale";

@@ -1,6 +1,6 @@
 // When an event is, by the times Google gives
-import { addDays, fromDateKey, localTimeZone, toDateKey } from "../lib/date";
-import { fromZonedParts, isTimeZone, wallClock } from "../lib/tz";
+import { addDays, fromDateKey, localTimeZone, toDateKey } from "@/shared/lib/date";
+import { fromZonedParts, isTimeZone, wallClock } from "@/shared/lib/tz";
 import type { CalendarEvent, EventTime } from "./types";
 
 const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/i;

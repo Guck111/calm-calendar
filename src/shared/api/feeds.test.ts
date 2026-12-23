@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../i18n";
-import { addDays } from "../lib/date";
-import { FEED_ACCOUNT, FEEDS_KEY } from "../lib/feeds";
+import { t } from "@/shared/i18n";
+import { addDays } from "@/shared/lib/date";
+import { FEED_ACCOUNT, FEEDS_KEY } from "@/shared/lib/feeds";
 import { calendarRef, searchEvents } from "./calendar";
 import { downloadFeed, dropFeedCache, dropRemovedFeeds, forgetFeeds, isCalendarText, listFeedEvents, searchFeedEvents } from "./feeds";
 

@@ -2,23 +2,23 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $opened } from "../model/editor";
-import { $ratingState, rateClicked, rateDeclined } from "../model/rating";
-import { $calmHintKnown } from "../model/calm-hint";
-import { $statsNoticeKnown } from "../model/stats-notice";
-import { checkStoreFx } from "../model/store-build";
-import { $welcomeOpen } from "../model/welcome";
-import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../model/view";
-import type { CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
+import { $opened } from "@/model/editor";
+import { $ratingState, rateClicked, rateDeclined } from "@/model/rating";
+import { $calmHintKnown } from "@/model/calm-hint";
+import { $statsNoticeKnown } from "@/model/stats-notice";
+import { checkStoreFx } from "@/model/store-build";
+import { $welcomeOpen } from "@/model/welcome";
+import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "@/model/view";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
 import { ME, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { Button } from "./Button";
 import { RateCard } from "./RateCard";
 import { ScheduleView } from "./ScheduleView";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_url: string) => {}) }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
 
 // Wednesday, November 11, 2026, 12:00; the schedule shows four weeks from the cursor
 const NOW = new Date(2026, 10, 11, 12, 0);

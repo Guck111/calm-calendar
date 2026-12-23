@@ -1,6 +1,6 @@
 // Time zones on Intl, no libraries: conversion between an instant and a wall clock in a time zone,
 // offset from UTC and labels for lists.
-import { locale } from "../i18n";
+import { locale } from "@/shared/i18n";
 import { localTimeZone, WallClockDate } from "./date";
 
 const DAY = 86_400_000;

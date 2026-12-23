@@ -6,8 +6,8 @@ import type { Send } from "./create-once";
 import { parseTime } from "./event-time";
 import { guestsAfter } from "./saved-events";
 import type { EventTime } from "./types";
-import { toDateKey } from "../lib/date";
-import { logError } from "../lib/log";
+import { toDateKey } from "@/shared/lib/date";
+import { logError } from "@/shared/lib/log";
 
 /** Where a series is cut. An all-day one at a day, the same in every time zone of the computer, any other at an instant, ms */
 export type From = { day: string } | { at: number };

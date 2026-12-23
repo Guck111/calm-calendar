@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
-import { setLang } from "../i18n";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
 import { AGENDA_DAYS, isoWeek, shiftCursor, viewDays, viewRange, weekNumberOf } from "./date";
 import { formatFreeSlots, freeSlots, type FreeOptions } from "./free";
 import {

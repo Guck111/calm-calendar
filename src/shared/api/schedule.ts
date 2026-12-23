@@ -1,6 +1,6 @@
 // The events of the small windows (the widget, the tray agenda, quick add). Only the main window reads them from Google
 // and sends them to the others
-import { addDays, monthGrid, startOfMonth, type DateRange } from "../lib/date";
+import { addDays, monthGrid, startOfMonth, type DateRange } from "@/shared/lib/date";
 import type { Calendar, CalendarEvent } from "./types";
 
 const LOOK_AHEAD_DAYS = 45;

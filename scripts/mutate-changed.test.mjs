@@ -59,9 +59,11 @@ describe("the nearest tests of a changed file", () => {
     write("src/ui/View.test.tsx", 'const { a } = await import("../lib/a");');
     write("src/ui/mocked.test.ts", 'vi.mock("../lib/a", () => ({}));');
     write("src/lib/types.test.ts", 'import type { A } from "./a";\nimport { b } from "./b";');
+    write("src/ui/Short.test.tsx", 'import { a } from "@/lib/a";');
+    write("src/ui/other.test.ts", 'import { a } from "@/ui/lib/a";');
     write("src/lib/ab.test.ts", 'import { ab } from "./ab";');
 
-    expect(nearestTests(["src/lib/a.ts"], folder)).toEqual(["src/lib/a.test.ts", "src/ui/View.test.tsx"]);
+    expect(nearestTests(["src/lib/a.ts"], folder)).toEqual(["src/lib/a.test.ts", "src/ui/Short.test.tsx", "src/ui/View.test.tsx"]);
   });
 });
 

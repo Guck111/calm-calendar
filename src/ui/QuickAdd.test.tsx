@@ -2,10 +2,10 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { localeChanged } from "../model/locale";
-import { quickTyped } from "../model/quick-line";
-import type { EventDraft } from "../shared/api/types";
-import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "../shared/i18n";
+import { localeChanged } from "@/model/locale";
+import { quickTyped } from "@/model/quick-line";
+import type { EventDraft } from "@/shared/api/types";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "@/shared/i18n";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { renderRedrawn } from "./redraw.test-utils";
 

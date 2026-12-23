@@ -1,14 +1,14 @@
 // Small models with a stored setting: rating card, second time zone, side panel, welcome card, offline note, quick add
 import { allSettled, createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import type { EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { logError } from "../shared/lib/log";
+import * as api from "@/shared/api/calendar";
+import type { EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
 
-vi.mock("../shared/api/calendar", async (original) => ({ ...(await original<typeof import("../shared/api/calendar")>()), saveEvent: vi.fn(async () => undefined) }));
-vi.mock("../shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
+vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original<typeof import("@/shared/api/calendar")>()), saveEvent: vi.fn(async () => undefined) }));
+vi.mock("@/shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
 let stored: Map<string, string>;
 beforeEach(() => {
@@ -155,7 +155,7 @@ describe("welcome card", () => {
 describe("offline note", () => {
   it("follows the cache's connection state and says how old the data is", async () => {
     const connection = await import("./connection");
-    const cache = await import("../shared/api/cache");
+    const cache = await import("@/shared/api/cache");
     const at = new Date(2026, 10, 4, 9, 30).getTime();
     cache.savedAnswerShown("me@x", at, true);
     expect(connection.$offlineSince.getState()).toBe(at);

@@ -1,6 +1,6 @@
-import { addCalendarDays, addDays, fromDateKey, localTimeZone, startOfDay, toDateKey } from "../lib/date";
-import { occurrences, parseRecurrence, utcStamp } from "../lib/rrule";
-import { fromZonedParts, wallClock } from "../lib/tz";
+import { addCalendarDays, addDays, fromDateKey, localTimeZone, startOfDay, toDateKey } from "@/shared/lib/date";
+import { occurrences, parseRecurrence, utcStamp } from "@/shared/lib/rrule";
+import { fromZonedParts, wallClock } from "@/shared/lib/tz";
 
 type Json = Record<string, unknown>;
 type Lists = Record<string, Json[]>;

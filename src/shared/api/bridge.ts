@@ -1,11 +1,11 @@
 import { sessionStatus } from "./session";
 import { DEMO, demoRequest } from "./demo";
 import { invoke, withCallSite } from "./invoke";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 import type { AppError, AuthStatus, Feature } from "./types";
 import { inTauri } from "./bus";
 import { clearCache, keepOfflineOf } from "./cache";
-import { logWarn } from "../lib/log";
+import { logWarn } from "@/shared/lib/log";
 import { isExpected } from "./expected";
 
 export const isAppError = (e: unknown): e is AppError =>

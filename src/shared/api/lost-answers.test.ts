@@ -1,8 +1,8 @@
 // Google did the request, but its answer never came: what is in Google after the next save of the same draft
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../i18n";
+import { t } from "@/shared/i18n";
 import { setCurrent } from "./active-account";
-import { applyChange, remindInQuietChange } from "../../model/editor";
+import { applyChange, remindInQuietChange } from "@/model/editor";
 import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent, splitRef } from "./calendar";
 import type { AppError, EventDraft, Scope } from "./types";
 

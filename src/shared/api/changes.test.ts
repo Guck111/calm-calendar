@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef, toCalendarEvent, type RawEvent } from "./calendar";
 import { fromOf, inOneMessage, isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type Moment, type Versions } from "./changes";
 import { moment } from "./changes.test-utils";
-import { logError } from "../lib/log";
+import { logError } from "@/shared/lib/log";
 import type { CalendarEvent } from "./types";
 import { withChange, type EventsByCalendar } from "./written";
 
-vi.mock("../lib/log", async (original) => ({ ...(await original<object>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<object>()), logError: vi.fn() }));
 
 const [ME, WORK] = ["me@x", "work@x"];
 /** one calendar of two accounts */

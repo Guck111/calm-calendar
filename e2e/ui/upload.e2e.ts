@@ -1,7 +1,7 @@
 // A file from the computer attached to an event through Google Drive. In the browser the system dialog and Drive
 // are the mock's: "Upload from computer" gives "Quarterly report.pdf" (window.calmMock.upload changes that).
 import type { Locator, Page } from "@playwright/test";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 import { test, expect, openApp, eventBlock, dialog, showMore } from "./fixtures";
 
 type Dict = typeof en;

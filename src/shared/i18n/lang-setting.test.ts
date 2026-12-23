@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   broadcast: vi.fn(),
   listeners: new Map<string, () => void>(),
 }));
-vi.mock("../api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;

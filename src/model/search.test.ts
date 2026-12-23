@@ -1,16 +1,16 @@
 // Event search: what the list under the input shows
 import { allSettled, fork, scopeBind, type EventCallable } from "effector";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
+import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { fetchEventsFx } from "./events";
 import { $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
-import { t } from "../shared/i18n";
-import { searchEvents } from "../shared/api/calendar";
+import { t } from "@/shared/i18n";
+import { searchEvents } from "@/shared/api/calendar";
 
-vi.mock("../shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("../shared/api/calendar")>()),
+vi.mock("@/shared/api/calendar", async (original) => ({
+  ...(await original<typeof import("@/shared/api/calendar")>()),
   searchEvents: vi.fn(),
 }));
 

@@ -26,19 +26,19 @@ import {
   type LangSetting,
   type TimeFormatSetting,
   type WeekStartSetting,
-} from "../shared/i18n";
-import { dateFormat } from "../shared/lib/date-format";
-import { formatTimeAs, formatWeekdayLong } from "../shared/lib/date";
+} from "@/shared/i18n";
+import { dateFormat } from "@/shared/lib/date-format";
+import { formatTimeAs, formatWeekdayLong } from "@/shared/lib/date";
 import { useUnit } from "effector-react";
-import { $secondZoneSetting, secondZoneChanged } from "../model/zones";
-import { $feeds, $holidayRegion, $weekNumbers, feedAdded, feedRemoved, holidayRegionChanged, weekNumbersToggled } from "../model/display";
-import { $uiSound, uiSoundToggled } from "../model/ui-sound";
-import { downloadFeed, dropFeedCache } from "../shared/api/feeds";
-import { looksLikeUrl, sameFeedUrl, type Feed } from "../shared/lib/feeds";
-import { createChangeTracker } from "../shared/lib/changes";
-import { sortedRegions } from "../shared/lib/holidays";
+import { $secondZoneSetting, secondZoneChanged } from "@/model/zones";
+import { $feeds, $holidayRegion, $weekNumbers, feedAdded, feedRemoved, holidayRegionChanged, weekNumbersToggled } from "@/model/display";
+import { $uiSound, uiSoundToggled } from "@/model/ui-sound";
+import { downloadFeed, dropFeedCache } from "@/shared/api/feeds";
+import { looksLikeUrl, sameFeedUrl, type Feed } from "@/shared/lib/feeds";
+import { createChangeTracker } from "@/shared/lib/changes";
+import { sortedRegions } from "@/shared/lib/holidays";
 import { TimeZoneSelect } from "./TimeZoneSelect";
-import { broadcast, inTauri, subscribe } from "../shared/api/bus";
+import { broadcast, inTauri, subscribe } from "@/shared/api/bus";
 import {
   glassSupported,
   initGlass,
@@ -57,10 +57,10 @@ import {
   chooseReminderSound,
   type AlertMode,
   type ReminderSound,
-} from "../shared/lib/glass";
-import { isAppError } from "../shared/api/bridge";
-import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "../shared/lib/hotkeys";
-import { followTheme, readTheme, saveTheme, type Theme } from "../shared/lib/theme";
+} from "@/shared/lib/glass";
+import { isAppError } from "@/shared/api/bridge";
+import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "@/shared/lib/hotkeys";
+import { followTheme, readTheme, saveTheme, type Theme } from "@/shared/lib/theme";
 import {
   ACCENTS,
   FONTS,
@@ -75,13 +75,13 @@ import {
   type Appearance,
   type FontChoice,
   type FontId,
-} from "../shared/lib/appearance";
-import { setUsageStats, track } from "../shared/telemetry";
+} from "@/shared/lib/appearance";
+import { setUsageStats, track } from "@/shared/telemetry";
 import { Button, cx } from "./Button";
-import { openLogsFolder } from "../shared/lib/log";
-import { TELEGRAM_CHANNEL_URL } from "../shared/lib/feedback";
-import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
-import { openExternal } from "../shared/api/open";
+import { openLogsFolder } from "@/shared/lib/log";
+import { TELEGRAM_CHANNEL_URL } from "@/shared/lib/feedback";
+import { APP_VERSION, WHATS_NEW_URL } from "@/shared/lib/version";
+import { openExternal } from "@/shared/api/open";
 import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
 import { FeedbackForm } from "./FeedbackForm";
 import { useDraggable } from "./useDraggable";

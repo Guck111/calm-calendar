@@ -36,8 +36,8 @@ const SCOPES = { "opener:allow-open-url": ["opener:allow-default-urls"] };
 const sourceOf = (file) => readFileSync(file, "utf8");
 const isFile = (path) => existsSync(path) && statSync(path).isFile();
 const localImports = (file) =>
-  [...sourceOf(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.[^"'?]+)["']/g)]
-    .map(([, path]) => ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => resolve(dirname(file), path + end)).find(isFile))
+  [...sourceOf(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']((?:\.|@\/)[^"'?]+)["']/g)]
+    .map(([, path]) => ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => (path.startsWith("@/") ? join(SRC, path.slice(2) + end) : resolve(dirname(file), path + end))).find(isFile))
     .filter((path) => path && /\.tsx?$/.test(path));
 const reached = (from, stop = new Set()) => {
   const seen = new Set();

@@ -2,7 +2,7 @@
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
 import { calendarRef, fetchAllPages, readFresh, type PageReader } from "./calendar";
-import { addCalendarDays, startOfDay } from "../lib/date";
+import { addCalendarDays, startOfDay } from "@/shared/lib/date";
 
 export type TaskList = {
   /** id inside the app: account and Google list id together, like a calendar's */

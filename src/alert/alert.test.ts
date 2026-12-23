@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildAlerts } from "../model/reminders";
-import type { CalendarEvent } from "../shared/api/types";
+import { buildAlerts } from "@/model/reminders";
+import type { CalendarEvent } from "@/shared/api/types";
 import { alertStatus } from "./AlertWindow";
 
 const now = new Date(2026, 10, 4, 18, 0);

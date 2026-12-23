@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "./cache";
-import { toDateKey, toTimeKey } from "../lib/date";
-import { wallClock } from "../lib/tz";
+import { toDateKey, toTimeKey } from "@/shared/lib/date";
+import { wallClock } from "@/shared/lib/tz";
 import { calendarRef, listCalendars, listEvents, readFresh, type RawEvent } from "./calendar";
 
 const googleRequest = vi.hoisted(() => vi.fn());

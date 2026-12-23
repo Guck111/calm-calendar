@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { addCalendarDays } from "./date";
 import { lineRoom, shownLines, weekBars, type MonthBar } from "./month";
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { springFrom, stepSpring, type Spring } from "../shared/lib/spring";
+import { springFrom, stepSpring, type Spring } from "@/shared/lib/spring";
 
 export type Offset = { x: number; y: number };
 

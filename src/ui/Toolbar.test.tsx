@@ -2,17 +2,17 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $status, fetchStatusFx } from "../model/auth";
-import { fetchCalendarsFx } from "../model/calendars";
-import { $weekNumbers } from "../model/display";
-import { $draft } from "../model/editor";
-import { fetchEventsFx, refreshRequested } from "../model/events";
-import { tasksRefreshClicked } from "../model/tasks";
-import { narrowChanged, sidebarToggled } from "../model/sidebar";
-import { $uiSound } from "../model/ui-sound";
-import { $cursor, $view, dateSelected, viewChanged } from "../model/view";
-import { setLang, t } from "../shared/i18n";
-import type { ViewMode } from "../shared/lib/date";
+import { $status, fetchStatusFx } from "@/model/auth";
+import { fetchCalendarsFx } from "@/model/calendars";
+import { $weekNumbers } from "@/model/display";
+import { $draft } from "@/model/editor";
+import { fetchEventsFx, refreshRequested } from "@/model/events";
+import { tasksRefreshClicked } from "@/model/tasks";
+import { narrowChanged, sidebarToggled } from "@/model/sidebar";
+import { $uiSound } from "@/model/ui-sound";
+import { $cursor, $view, dateSelected, viewChanged } from "@/model/view";
+import { setLang, t } from "@/shared/i18n";
+import type { ViewMode } from "@/shared/lib/date";
 import { CALENDARS, ME, appScope, renderIn } from "./app-scope.test-utils";
 import { Toolbar } from "./Toolbar";
 import { ViewMenu } from "./ViewMenu";
@@ -27,7 +27,7 @@ vi.hoisted(() => {
 });
 
 const mocks = vi.hoisted(() => ({ tauri: false, invoke: vi.fn(async (_cmd: string) => undefined) }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;

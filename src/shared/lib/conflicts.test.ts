@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Attendee, CalendarEvent } from "../api/types";
+import type { Attendee, CalendarEvent } from "@/shared/api/types";
 import { findConflicts } from "./conflicts";
 import { mergeSharedMeetings } from "./shared-meetings";
 

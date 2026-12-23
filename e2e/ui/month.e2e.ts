@@ -1,6 +1,6 @@
 // Month: as many lines in a day as its cell has room for.
 import type { Page } from "@playwright/test";
-import { STYLES } from "../../src/shared/lib/appearance";
+import { STYLES } from "@/shared/lib/appearance";
 import { test, expect, look, openApp } from "./fixtures";
 
 const WINDOWS = [

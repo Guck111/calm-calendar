@@ -1,7 +1,7 @@
 // Where a dragged task lands: on a day (it gets that day) or on a time in a day column (an event is made
 // from it: Google keeps no time for a task).
-import type { Task } from "../api/tasks";
-import type { Calendar, EventDraft } from "../api/types";
+import type { Task } from "@/shared/api/tasks";
+import type { Calendar, EventDraft } from "@/shared/api/types";
 import { MINUTES_IN_DAY, addMinutes, fromDateKey, toDateKey, toTimeKey } from "./date";
 import { DRAG_STEP } from "./drag";
 

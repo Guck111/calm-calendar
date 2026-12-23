@@ -2,14 +2,14 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $draft, $opened, eventMoved } from "../model/editor";
-import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../model/view";
-import { soundPlayed } from "../model/ui-sound";
-import { $secondZoneSetting } from "../model/zones";
-import type { CalendarEvent } from "../shared/api/types";
-import { setFormat, setLang } from "../shared/i18n";
-import { formatHour, formatTime } from "../shared/lib/date";
-import { zoneHours } from "../shared/lib/tz";
+import { $draft, $opened, eventMoved } from "@/model/editor";
+import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "@/model/view";
+import { soundPlayed } from "@/model/ui-sound";
+import { $secondZoneSetting } from "@/model/zones";
+import type { CalendarEvent } from "@/shared/api/types";
+import { setFormat, setLang } from "@/shared/i18n";
+import { formatHour, formatTime } from "@/shared/lib/date";
+import { zoneHours } from "@/shared/lib/tz";
 import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { TimeGrid } from "./TimeGrid";
 

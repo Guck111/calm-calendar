@@ -1,5 +1,5 @@
 import { createEvent, createStore, sample, type Event } from "effector";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { readJson, writeJson } from "@/shared/lib/storage";
 
 const differs = (a: unknown, b: unknown): boolean => JSON.stringify(a) !== JSON.stringify(b);
 

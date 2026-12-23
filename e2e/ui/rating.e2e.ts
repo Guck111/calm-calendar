@@ -3,7 +3,7 @@
 // "Now" in the tests is 11 November 2026.
 import type { Page } from "@playwright/test";
 import { test, expect, openApp } from "./fixtures";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 const card = (page: Page, t: typeof en) => page.getByRole("complementary", { name: t.rating.title });
 

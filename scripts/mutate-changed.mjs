@@ -10,7 +10,7 @@ import { forgetStaleResults } from "./forget-stale-results.mjs";
 import { describeMutant, mutantsInDiff } from "./mutants-in-diff.mjs";
 import { isMutated, sourceFiles } from "./stryker-shard.mjs";
 
-const IMPORTED = /\bimport(?!\s+type\b)[^"';]*["'](\.[^"']+)["']/g;
+const IMPORTED = /\bimport(?!\s+type\b)[^"';]*["']((?:\.|@\/)[^"']+)["']/g;
 
 /** The tests that import one of the files themselves */
 export function nearestTests(files, root = ".") {
@@ -18,7 +18,7 @@ export function nearestTests(files, root = ".") {
   return sourceFiles(root).filter((file) => {
     if (!/\.test\.tsx?$/.test(file)) return false;
     const imports = readFileSync(join(root, file), "utf8").matchAll(IMPORTED);
-    return [...imports].some(([, path]) => modules.has(posix.join(posix.dirname(file), path)));
+    return [...imports].some(([, path]) => modules.has(path.startsWith("@/") ? `src/${path.slice(2)}` : posix.join(posix.dirname(file), path)));
   });
 }
 

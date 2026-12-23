@@ -5,7 +5,7 @@ import { moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { $actionError, actionFailed } from "./events";
 import { quickCreateFx } from "./quick";
 import { $tasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "./tasks";
-import type { Task } from "../shared/api/tasks";
+import type { Task } from "@/shared/api/tasks";
 import { restoreMoveFx } from "./undo";
 
 const actions = {

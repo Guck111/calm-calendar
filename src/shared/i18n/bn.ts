@@ -1,6 +1,6 @@
 // Bengali UI strings. Same keys as ru.ts, the compiler checks it.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 const bnUnits: Record<Freq, string> = { DAILY: "দিন", WEEKLY: "সপ্তাহ", MONTHLY: "মাস", YEARLY: "বছর" };
 const bnEvery: Record<Freq, string> = { DAILY: "দিনে", WEEKLY: "সপ্তাহে", MONTHLY: "মাসে", YEARLY: "বছরে" };

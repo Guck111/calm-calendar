@@ -1,8 +1,8 @@
 // Agenda for the tray icon window: today and tomorrow, all-day events on top.
-import type { Task } from "../shared/api/tasks";
-import type { ShownEvent } from "../shared/api/schedule";
-import { addDays, startOfDay, toDateKey } from "../shared/lib/date";
-import { overlapsDay } from "../shared/lib/layout";
+import type { Task } from "@/shared/api/tasks";
+import type { ShownEvent } from "@/shared/api/schedule";
+import { addDays, startOfDay, toDateKey } from "@/shared/lib/date";
+import { overlapsDay } from "@/shared/lib/layout";
 
 export type AgendaDay = { day: Date; events: ShownEvent[]; tasks: Task[] };
 

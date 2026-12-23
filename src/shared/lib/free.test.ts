@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { Attendee, CalendarEvent } from "../api/types";
-import { setLang } from "../i18n";
+import type { Attendee, CalendarEvent } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
 import { freeSlots, isWeekend, type FreeOptions } from "./free";
 import { mergeSharedMeetings } from "./shared-meetings";
 

@@ -1,8 +1,8 @@
 // Display settings: week numbers and holiday calendar. Stored only in this app.
 import { createEvent } from "effector";
-import { HOLIDAYS_KEY, isHolidayRegion } from "../shared/lib/holidays";
-import { FEEDS_KEY, newFeed, parseFeeds, sameFeedUrl } from "../shared/lib/feeds";
-import { followStored } from "../shared/lib/follow-stored";
+import { HOLIDAYS_KEY, isHolidayRegion } from "@/shared/lib/holidays";
+import { FEEDS_KEY, newFeed, parseFeeds, sameFeedUrl } from "@/shared/lib/feeds";
+import { followStored } from "@/shared/lib/follow-stored";
 import { createStoredSetting } from "./stored-setting";
 import { secondZoneSetting } from "./zones";
 

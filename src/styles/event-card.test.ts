@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import globalRaw from "./global.css?raw";
 import stylesRaw from "./styles.css?raw";
-import formRaw from "../ui/EventEditor.module.css?raw";
-import findTimeRaw from "../ui/FindTime.module.css?raw";
+import formRaw from "@/ui/EventEditor.module.css?raw";
+import findTimeRaw from "@/ui/FindTime.module.css?raw";
 
 const declarations = (raw: string, selector: string): Map<string, string> => {
   const css = raw.replace(/\r\n/g, "\n");

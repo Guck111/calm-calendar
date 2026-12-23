@@ -1,10 +1,10 @@
 // Event card and form edge cases: real request handlers, drafts, validation and what follows each action
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as api from "../shared/api/calendar";
-import type { AppError, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
-import { t } from "../shared/i18n";
-import { logError } from "../shared/lib/log";
+import * as api from "@/shared/api/calendar";
+import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import {
@@ -45,14 +45,14 @@ import {
 } from "./editor";
 import { $actionError, actionFailed, calendarsTouched, fetchEventsFx, rereadRequested } from "./events";
 
-vi.mock("../shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("../shared/api/calendar")>()),
+vi.mock("@/shared/api/calendar", async (original) => ({
+  ...(await original<typeof import("@/shared/api/calendar")>()),
   saveEditedEvent: vi.fn(async () => undefined),
   deleteOccurrence: vi.fn(async () => undefined),
   respondToEvent: vi.fn(async () => undefined),
   loadSeries: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
 }));
-vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();

@@ -1,6 +1,6 @@
 // Colors of individual events in Google Calendar (colorId 1–11). Shades as in Google's web version:
 // the API returns the old pale palette, while the user sees these colors.
-import type { Calendar, CalendarEvent } from "../api/types";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
 
 export const EVENT_COLORS: Record<string, string> = {
   "1": "#7986cb", // lavender

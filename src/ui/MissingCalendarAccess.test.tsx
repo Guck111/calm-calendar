@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $calendarAccessFocused, calendarAccessClosed, calendarAccessRetryClicked } from "../model/auth";
-import { LANGS, setLang, type Lang } from "../shared/i18n";
+import { $calendarAccessFocused, calendarAccessClosed, calendarAccessRetryClicked } from "@/model/auth";
+import { LANGS, setLang, type Lang } from "@/shared/i18n";
 import { Provider } from "effector-react";
 import { renderIn } from "./app-scope.test-utils";
 import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";

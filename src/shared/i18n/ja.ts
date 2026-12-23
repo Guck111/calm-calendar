@@ -1,6 +1,6 @@
 // Japanese UI strings. Same keys as ru.ts, the compiler checks it.
 import type { Dict } from "./ru";
-import type { Freq } from "../lib/rrule";
+import type { Freq } from "@/shared/lib/rrule";
 
 const jaUnits: Record<Freq, string> = { DAILY: "日", WEEKLY: "週間", MONTHLY: "か月", YEARLY: "年" };
 

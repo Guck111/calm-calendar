@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { t } from "../shared/i18n";
-import { draftRule, draftZone, seriesRule } from "../shared/api/calendar";
-import type { EventDraft } from "../shared/api/types";
-import { addMonths, toDateKey } from "../shared/lib/date";
+import { t } from "@/shared/i18n";
+import { draftRule, draftZone, seriesRule } from "@/shared/api/calendar";
+import type { EventDraft } from "@/shared/api/types";
+import { addMonths, toDateKey } from "@/shared/lib/date";
 import {
   FREQS,
   PRESETS,
@@ -21,8 +21,8 @@ import {
   type Rule,
   type RuleEnd,
   type Weekday,
-} from "../shared/lib/rrule";
-import { draftStart } from "../model/editor";
+} from "@/shared/lib/rrule";
+import { draftStart } from "@/model/editor";
 import { cx } from "./Button";
 import { DateField } from "./DateField";
 import s from "./EventEditor.module.css";

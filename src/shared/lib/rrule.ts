@@ -1,7 +1,7 @@
 // Event recurrence rule (RRULE from RFC 5545) to the extent the form supports:
 // every day, week, month or year with an interval, weekdays, "2nd Tuesday of the month",
 // end by date or by occurrence count. A more complex rule stays as is and isn't edited.
-import { t, weekStart } from "../i18n";
+import { t, weekStart } from "@/shared/i18n";
 import { dateFormat } from "./date-format";
 import { addCalendarDays, addDays, daysBetween, fromDateKey, minutesOfDay, startOfDay, startOfWeek, toDateKey } from "./date";
 import { formatList } from "./own-words";

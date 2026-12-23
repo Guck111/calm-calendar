@@ -3,16 +3,16 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "../shared/api/tasks";
-import type { AuthStatus, CalendarEvent, Feature } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
-import { ME, event } from "../ui/app-scope.test-utils";
-import { broadcast } from "../shared/api/bus";
-import { connectionChanged, offlineText, savedDataText } from "../model/connection";
-import { $now, $today, askScheduleFx, completeTaskFx, fetchStatusFx, widgetStarted } from "../widget/model";
-import { schedule } from "../widget/schedule.test-utils";
-import type { SharedSchedule } from "../shared/api/schedule";
+import type { Task } from "@/shared/api/tasks";
+import type { AuthStatus, CalendarEvent, Feature } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib/date";
+import { ME, event } from "@/ui/app-scope.test-utils";
+import { broadcast } from "@/shared/api/bus";
+import { connectionChanged, offlineText, savedDataText } from "@/model/connection";
+import { $now, $today, askScheduleFx, completeTaskFx, fetchStatusFx, widgetStarted } from "@/widget/model";
+import { schedule } from "@/widget/schedule.test-utils";
+import type { SharedSchedule } from "@/shared/api/schedule";
 import { AgendaWindow } from "./AgendaWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload?: unknown) => void>(),
   openExternal: vi.fn(async (_url: string) => {}),
 }));
-vi.mock("../shared/api/bus", async (real) => ({
+vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
     return mocks.tauri;
@@ -36,7 +36,7 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
 
 // Wednesday, November 11, 2026, 12:00
 const NOW = new Date(2026, 10, 11, 12, 0);

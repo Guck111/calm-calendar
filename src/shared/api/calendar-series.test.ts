@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { occurrences, parseRecurrence } from "../lib/rrule";
-import { toDateKey } from "../lib/date";
-import { t } from "../i18n";
+import { occurrences, parseRecurrence } from "@/shared/lib/rrule";
+import { toDateKey } from "@/shared/lib/date";
+import { t } from "@/shared/i18n";
 import { deleteOccurrence, laterOccurrence, occurrenceStart, planFollowing, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
 import type { EventDraft } from "./types";
 

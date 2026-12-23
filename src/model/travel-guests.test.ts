@@ -1,18 +1,18 @@
 // Travel time and guests: reading from Google, saving, emails to guests, busy time
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent } from "../shared/api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 
 const googleRequest = vi.fn();
-vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   ...(await importOriginal()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEditedEvent, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
+const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEditedEvent, saveEvent, toCalendarEvent } = await import("@/shared/api/calendar");
 const { applyChange, duplicateDraft, fromEvent, remindInQuietChange } = await import("./editor");
-const { findConflicts } = await import("../shared/lib/conflicts");
-const { mergeSharedMeetings } = await import("../shared/lib/shared-meetings");
-const { freeSlots } = await import("../shared/lib/free");
+const { findConflicts } = await import("@/shared/lib/conflicts");
+const { mergeSharedMeetings } = await import("@/shared/lib/shared-meetings");
+const { freeSlots } = await import("@/shared/lib/free");
 
 beforeEach(() => {
   googleRequest.mockReset();

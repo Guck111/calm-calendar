@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { deleteOccurrence, saveEditedEvent, type RawEvent } from "../../src/shared/api/calendar";
-import { applyChange } from "../../src/model/editor";
+import { deleteOccurrence, saveEditedEvent, type RawEvent } from "@/shared/api/calendar";
+import { applyChange } from "@/model/editor";
 import { scope } from "./bridge";
 import { createSeries, instances, master, masters, opened, patchOccurrence, primaryCalendar, timeline, titled, type Series } from "./kit";
 

@@ -1,7 +1,7 @@
 // Ctrl+K on a chosen event: move to tomorrow, an hour later, add Google Meet, a color.
 import type { Page } from "@playwright/test";
 import { test, expect, openApp, eventBlock, dialog, blockOn, undoLine } from "./fixtures";
-import type { en } from "../../src/shared/i18n/en";
+import type { en } from "@/shared/i18n/en";
 
 const menuOn = async (page: Page, t: typeof en, title: string) => {
   await eventBlock(page, title).focus();

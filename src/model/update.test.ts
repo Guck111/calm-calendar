@@ -1,7 +1,7 @@
 // A newer version found on GitHub (installer builds only): the corner card offers it until "Later" for that version
 import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
-import { logError } from "../shared/lib/log";
+import { logError } from "@/shared/lib/log";
 import { answerFx, checkNoticeFx, noticeKept } from "./stats-notice";
 import { checkStoreFx } from "./store-build";
 import { minuteTicked } from "./view";
@@ -22,7 +22,7 @@ import {
   updateWanted,
 } from "./update";
 
-vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 
 const setup = async ({ found = null as string | null, install = async () => {}, notInstalled = null as NotInstalled, store = false } = {}) => {
   const installs: number[] = [];

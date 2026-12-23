@@ -1,17 +1,17 @@
 // Color of a single event (Google colorId): reading, form, saving, on-screen color
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
+import type { Calendar, CalendarEvent } from "@/shared/api/types";
 
 const googleRequest = vi.fn();
-vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
+vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
   ...(await importOriginal()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { draftToBody, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
+const { draftToBody, saveEvent, toCalendarEvent } = await import("@/shared/api/calendar");
 const { applyChange, eventPatched, fromEvent, moveFx } = await import("./editor");
-const { EVENT_COLORS, eventColor } = await import("../shared/lib/colors");
+const { EVENT_COLORS, eventColor } = await import("@/shared/lib/colors");
 
 beforeEach(() => {
   googleRequest.mockReset();

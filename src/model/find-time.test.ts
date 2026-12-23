@@ -1,10 +1,10 @@
 // Guests' availability in the event form: who is busy at the time of the event, and when everyone is free
 import { allSettled, fork, type Scope } from "effector";
 import { describe, expect, it } from "vitest";
-import type { Account, EventDraft } from "../shared/api/types";
-import type { Busy } from "../shared/lib/find-time";
-import type { Slot } from "../shared/lib/free";
-import { localTimeZone } from "../shared/lib/date";
+import type { Account, EventDraft } from "@/shared/api/types";
+import type { Busy } from "@/shared/lib/find-time";
+import type { Slot } from "@/shared/lib/free";
+import { localTimeZone } from "@/shared/lib/date";
 import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { $draft, draftChanged, draftOpened, editorClosed } from "./editor";
