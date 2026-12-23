@@ -28,7 +28,7 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 ## Documents
 
 - `docs/features.md`: what the app does. `docs/regression.md`: every check before a release. Both are long: search for the section. A changed feature updates both and "Unreleased" in `CHANGELOG.md`.
-- `README.md`, "Checks": how each kind of test runs. `docs/security-operations.md`: releases and incidents.
+- `README.md`, "Checks": how each kind of test runs. `docs/security-operations.md`: releases and incidents. A link to the Store for people (post, README, site) always names its channel: `https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=<channel>` (`telegram`, `github`, `reddit`, `website`).
 
 ## Language
 
