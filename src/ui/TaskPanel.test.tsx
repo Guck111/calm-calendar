@@ -125,12 +125,16 @@ describe("lists", () => {
       formatShortDate(new Date(2026, 10, 20), TODAY),
     ]);
     expect(due.map((d) => d.getAttribute("data-overdue"))).toEqual(["true", "false", "false", "false"]);
+    // the first line of the title leaves room for this text
+    const room = openRows("My Tasks").map((r) => r.querySelector("[data-task-title]")?.getAttribute("data-day"));
+    expect(room).toEqual(due.map((d) => d.textContent));
   });
 
   it("a task without a title or a day", async () => {
     await show({ tasks: [task("blank", { title: "" })] });
     expect(button("(no title)").title).toBe("(no title)");
     expect(openRows("My Tasks")[0].querySelector("[data-task-due]")).toBeNull();
+    expect(button("(no title)").hasAttribute("data-day")).toBe(false);
   });
 
   it("an account without the permission is asked for it; its tasks are not listed", async () => {
