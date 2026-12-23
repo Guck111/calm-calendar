@@ -1,4 +1,5 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
+import { deleted, written as change } from "../shared/api/changes.test-utils";
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "../shared/api/calendar";
@@ -6,6 +7,7 @@ import { savedAt } from "../shared/api/saved-parts";
 import { forgetFeeds } from "../shared/api/feeds";
 import { FEED_ACCOUNT } from "../shared/lib/feeds";
 import type { Task } from "../shared/api/tasks";
+import type { WrittenEvent } from "../shared/api/calendar";
 import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { localTimeZone, type DateRange } from "../shared/lib/date";
@@ -34,9 +36,8 @@ import {
   actionFailed,
   actionStarted,
   calendarsTouched,
-  deletionSaved,
   eventShifted,
-  eventWritten,
+  eventsChanged,
   eventsHidden,
   eventsRestored,
   fetchEventsFx,
@@ -365,7 +366,8 @@ describe("a calendar Google refuses for a while", () => {
 
   const loadedOnce = async () => {
     const refused = new Set<string>();
-    const deletion = vi.fn(async () => undefined);
+    /** as the real one: what Google has deleted is told before the deletion ends */
+    const deletion = vi.fn(async ({ calendarId, id = "" }: EventDraft): Promise<void> => scopeBind(eventsChanged, { scope })(deleted({ calendarId, id })));
     const accounts = new Set(["me@x", "work@x"]);
     listAllCalendars.mockImplementation(async () => ({ calendars: [mine, team].filter((c) => accounts.has(c.account)), failed: [], lost: [] }));
     listEvents.mockImplementation(async (id) => {
@@ -375,7 +377,7 @@ describe("a calendar Google refuses for a while", () => {
     const scope = fork({ handlers: [noRetry, [persistDeleteFx, () => undefined], [undoTimerFx, () => -1],
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [...accounts].map((email) => ({ email, signedIn: true, features: [] })) })],
       [signOutFx, async (account?: string) => void (account ? accounts.delete(account) : accounts.clear())],
-      [deleteFx, async () => deletion()]] });
+      [deleteFx, ({ draft }: { draft: EventDraft }) => deletion(draft)]] });
     await allSettled(fetchStatusFx, { scope });
     const shown = () => scope.getState($events).map((e) => e.key).sort();
     expect(shown()).toEqual(["lunch", "standup"]);
@@ -414,12 +416,12 @@ describe("a calendar Google refuses for a while", () => {
     const { scope, refused } = await loadedOnce();
     [mine, team].forEach((c) => refused.add(c.id));
     const seen = () => scope.getState($events).map((e) => `${e.title} ${e.start.getHours()}`).sort();
-    await allSettled(eventWritten, { scope, params: { calendarId: team.id, raw: raw(standup, { summary: "daily", ...at(15) }) } });
-    await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: { id: "new", summary: "new", ...at(16) } } });
+    await allSettled(eventsChanged, { scope, params: change({ calendarId: team.id, raw: raw(standup, { summary: "daily", ...at(15) }) }) });
+    await allSettled(eventsChanged, { scope, params: change({ calendarId: mine.id, raw: { id: "new", summary: "new", ...at(16) } }) });
     await allSettled(reloadRequested, { scope });
     expect(seen()).toEqual(["daily 15", "lunch 12", "new 16"]);
     expect(scope.getState($loadError)).toBe(busy.message);
-    await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: raw(lunch, { start: { dateTime: "2030-01-01T10:00:00Z" }, end: { dateTime: "2030-01-01T11:00:00Z" } }) } });
+    await allSettled(eventsChanged, { scope, params: change({ calendarId: mine.id, raw: raw(lunch, { start: { dateTime: "2030-01-01T10:00:00Z" }, end: { dateTime: "2030-01-01T11:00:00Z" } }) }) });
     await allSettled(reloadRequested, { scope });
     expect(seen()).toEqual(["daily 15", "new 16"]);
   });
@@ -434,7 +436,7 @@ describe("a calendar Google refuses for a while", () => {
     await allSettled(reloadRequested, { scope });
     expect(shown()).toEqual(["s_14", "s_9"]);
     refused.add(mine.id);
-    await allSettled(eventWritten, { scope, params: { calendarId: mine.id, raw: { id: "s", iCalUID: "s@g", ...at(10) } } });
+    await allSettled(eventsChanged, { scope, params: change({ calendarId: mine.id, raw: { id: "s", iCalUID: "s@g", ...at(10) } }) });
     await allSettled(reloadRequested, { scope });
     expect(scope.getState($events).map((e) => `${e.id} ${e.start.getHours()}`)).toEqual(["s 10"]);
   });
@@ -464,7 +466,7 @@ describe("a calendar Google refuses for a while", () => {
     });
     const run = running(scope);
     await run(reloadRequested, undefined);
-    await run(eventWritten, { calendarId: mine.id, raw: raw(copies[0], at(15)) });
+    await run(eventsChanged, change({ calendarId: mine.id, raw: raw(copies[0], at(15)) }));
     answer();
     await vi.advanceTimersByTimeAsync(0);
     expect(scope.getState($events).map((e) => [e.start.getHours(), e.alsoIn?.length])).toEqual([[15, 1]]);
@@ -483,7 +485,7 @@ describe("a calendar Google refuses for a while", () => {
     const run = running(scope);
     for (const h of [15, 12]) {
       answers = copies.map((e) => ({ ...e, start: noon(h), end: noon(h + 1) }));
-      await run(eventWritten, { calendarId: mine.id, raw: raw(copies[0], at(h)) });
+      await run(eventsChanged, change({ calendarId: mine.id, raw: raw(copies[0], at(h)) }));
       await run(reloadRequested, undefined);
       expect(scope.getState($events).map((e) => e.start.getHours())).toEqual([h]);
     }
@@ -492,7 +494,7 @@ describe("a calendar Google refuses for a while", () => {
   it("a saved change it cannot show is told of until the calendar is read again", async () => {
     const { scope, refused } = await loadedOnce();
     const later = `${t.errors.calendarsFailed(team.name)} · ${t.errors.savedShownLater}`;
-    const series = (c: Calendar) => allSettled(eventWritten, { scope, params: { calendarId: c.id, raw: raw(standup, { recurrence: ["RRULE:FREQ=DAILY"] }) } });
+    const series = (c: Calendar) => allSettled(eventsChanged, { scope, params: change({ calendarId: c.id, raw: raw(standup, { recurrence: ["RRULE:FREQ=DAILY"] }) }) });
     refused.add(team.id);
     await series(mine);
     expect(scope.getState($loadError)).toBeNull();
@@ -501,36 +503,47 @@ describe("a calendar Google refuses for a while", () => {
     await series(team);
     await allSettled(reloadRequested, { scope });
     expect(scope.getState($loadError)).toBe(later);
-    const cut = { recurringEventId: "s", from: new Date() };
-    await allSettled(deletionSaved, { scope, params: { key: "k", calendarId: team.id, id: "other", copies: [] } });
-    await allSettled(deletionSaved, { scope, params: { key: "k", calendarId: mine.id, ...cut, copies: [] } });
+    const cut = (...calendars: Calendar[]) =>
+      ({ goes: calendars.map(({ id }) => ({ calendarId: id, series: "s", from: { at: Date.now() }, at: Date.now() })), comes: [], touched: [] });
+    await allSettled(eventsChanged, { scope, params: deleted({ calendarId: team.id, id: "other" }) });
+    await allSettled(eventsChanged, { scope, params: cut(mine) });
     expect(scope.getState($loadError)).toBe(later);
-    await allSettled(deletionSaved, { scope, params: { key: "k", calendarId: mine.id, ...cut, copies: [{ calendarId: team.id, ...cut }] } });
+    await allSettled(eventsChanged, { scope, params: cut(mine, team) });
     expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
+    // a cut comes with the whole series in the answer: its days are off the screen; a new series made by it is not on it yet
+    const whole = (id: string) => change({ calendarId: team.id, raw: raw(standup, { id, recurrence: ["RRULE:FREQ=DAILY"] }) }).comes;
+    await allSettled(eventsChanged, { scope, params: { ...cut(team), comes: whole("s") } });
+    expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
+    await allSettled(eventsChanged, { scope, params: { ...cut(team), comes: [...whole("s"), ...whole("t")] } });
+    expect(scope.getState($loadError)).toBe(later);
+    await allSettled(eventsChanged, { scope, params: cut(team) });
     await allSettled(viewChanged, { scope, params: "month" });
-    await allSettled(eventWritten, { scope, params: { calendarId: team.id, raw: raw(standup) } });
+    await allSettled(eventsChanged, { scope, params: change({ calendarId: team.id, raw: raw(standup) }) });
     await allSettled(reloadRequested, { scope });
     expect(scope.getState($loadError)).toBe(later);
     refused.clear();
     await allSettled(reloadRequested, { scope });
     expect(scope.getState($loadError)).toBeNull();
     refused.add(team.id);
-    await allSettled(eventWritten, { scope, params: { calendarId: team.id, raw: raw(standup) } });
+    await allSettled(eventsChanged, { scope, params: change({ calendarId: team.id, raw: raw(standup) }) });
     await allSettled(reloadRequested, { scope });
     expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
   });
 
-  it("the event itself stays deleted when only its copy could not be deleted", async () => {
+  it("the event itself stays deleted when its copy could not be deleted, for good or for a while", async () => {
     const { scope, refused, shown, deletion } = await loadedOnce();
     refused.add(team.id);
     const draft: EventDraft = { ...fromEvent(standup), id: standup.id, alsoIn: [{ calendarId: mine.id, id: lunch.id, own: true }] };
-    const failing = async (over: object) => {
-      deletion.mockRejectedValueOnce({ kind: "google", message: "", status: 403, ...over });
+    const failing = async (error: object, gone: { calendarId: string; id: string }[]) => {
+      deletion.mockImplementationOnce(async () => {
+        scopeBind(eventsChanged, { scope })(deleted(...gone));
+        throw { kind: "google", message: "", status: 403, ...error };
+      });
       await allSettled(deleteFx, { scope, params: { draft, scope: "this" } });
     };
-    await failing({});
+    await failing({}, []);
     expect(shown()).toEqual(["lunch", "standup"]);
-    await failing({ account: "me@x" });
+    await failing({ account: "me@x", kind: "network" }, [{ calendarId: team.id, id: standup.id }]);
     expect(shown()).toEqual(["lunch"]);
   });
 
@@ -553,7 +566,11 @@ describe("a calendar Google refuses for a while", () => {
       const scope = fork({
         values: [[$leftoverDeletes, [a, b].map(leftover)], [$deleteJournal, [a, b].map(leftover)]],
         handlers: [noRetry, [persistDeleteFx, () => undefined], [undoTimerFx, () => -1], [fetchStatusFx, async () => signedIn],
-          [deleteFx, ({ draft }: { draft: EventDraft }) => new Promise<void>((done) => sent.push(() => { there = there.filter((e) => e.id !== draft.id); done(); }))]],
+          [deleteFx, ({ draft }: { draft: EventDraft }) => new Promise<void>((done) => sent.push(() => {
+            there = there.filter((e) => e.id !== draft.id);
+            scopeBind(eventsChanged, { scope })(deleted({ calendarId: mine.id, id: draft.id as string }));
+            done();
+          }))]],
       });
       const shown = () => scope.getState($events).map((e) => e.id);
       const all = allSettled(fetchStatusFx, { scope });
@@ -983,7 +1000,7 @@ describe("turning the pages", () => {
       const page = await opened(calendars);
       const read = () => listEvents.mock.calls.splice(0).map(([id]) => id);
       const { scope } = page;
-      return { ...page, read, written: scopeBind(eventWritten, { scope }), touched: scopeBind(calendarsTouched, { scope }), reread: scopeBind(rereadRequested, { scope }) };
+      return { ...page, read, written: (event: WrittenEvent) => scopeBind(eventsChanged, { scope })(change(event)), touched: scopeBind(calendarsTouched, { scope }), reread: scopeBind(rereadRequested, { scope }) };
     };
     const at = (h: number) => ({ dateTime: new Date(2026, 10, 12, h).toISOString() });
     const written = (id: string) => ({ calendarId: team[3].id, raw: { id, start: at(9), end: at(10) } });
@@ -1118,7 +1135,7 @@ describe("turning the pages", () => {
         expect(shown()).toEqual([]);
         scopeBind(calendarToggled, { scope })(family[0].id);
         await wait(0);
-        scopeBind(deletionSaved, { scope })(hidden);
+        scopeBind(eventsChanged, { scope })(deleted({ calendarId: hidden.calendarId, id: "m" }));
         scopeBind(hidingEnded, { scope })(["k"]);
         expect(shown()).toEqual([]);
         events.clear();
@@ -1337,7 +1354,7 @@ describe("turning the pages", () => {
       return weekly(range, id);
     });
     const start = { dateTime: scope.getState($range).start.toISOString() };
-    scopeBind(eventWritten, { scope })({ calendarId: team[0].id, raw: { id: "s", start, end: start, recurrence: ["RRULE:FREQ=DAILY"] } });
+    scopeBind(eventsChanged, { scope })(change({ calendarId: team[0].id, raw: { id: "s", start, end: start, recurrence: ["RRULE:FREQ=DAILY"] } }));
     reload();
     await wait(1_000);
     const banner = `${t.errors.calendarsFailed(team[0].name)} · ${t.errors.savedShownLater}`;

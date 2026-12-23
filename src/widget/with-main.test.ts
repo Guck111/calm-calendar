@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The widget beside the main window: messages go between the two as in the app, and only Google is faked
+import { written } from "../shared/api/changes.test-utils";
 import { fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appStarted, fetchStatusFx as readAccounts } from "../model/auth";
-import { calendarsTouched, copiesLagFx, eventWritten, rereadRequested } from "../model/events";
+import { calendarsTouched, copiesLagFx, eventsChanged, rereadRequested } from "../model/events";
 import { scheduleAsked as widgetAsks, shareScheduleFx, windowsShown } from "../model/schedule";
 import { retryFx } from "../model/sync";
 import { clearCache, markOnline } from "../shared/api/cache";
@@ -104,7 +105,7 @@ describe("the widget beside the main window", () => {
     const scope = main!;
     const [{ id: calendarId }] = widget.getState($calendars);
     reads = [];
-    await run(eventWritten, { scope, params: asMessage({ calendarId, raw: raw("Gym") }) });
+    await run(eventsChanged, { scope, params: asMessage(written({ calendarId, raw: raw("Gym") })) });
     expect(listed()).toEqual(["Gym", "Standup"]);
     expect(reads).toEqual([]);
     events.push(raw("Gym"));

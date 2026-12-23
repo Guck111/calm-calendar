@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarRef, deleteOccurrence, loadSeries, moveEvent, onCalendarsTouched, onEventWritten, respondToEvent, saveEvent, toCalendarEvent, type RawEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
-import { calendarsTouched, eventWritten } from "../../model/events";
+import { calendarRef, deleteOccurrence, loadSeries, moveEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent, type TouchedCalendars, type WrittenEvent } from "./calendar";
+import { eventsChanged } from "../../model/events";
+import { onEventsChanged, type EventsChanged } from "./changes";
 import type { CalendarEvent, EventDraft } from "./types";
 import { affectedBy, inEach, withWritten } from "./written";
 
@@ -104,6 +105,13 @@ describe("a change Google took, put into the events read before it", () => {
     expect(times(withWritten(onItsWay, gone, others))).toEqual({ [MINE]: [], [WORK]: ["later 12-13", "m 9-10"] });
   });
 
+  it("an answer read after the change, with what was changed elsewhere since, stays as it is, the copies too", () => {
+    const at = (minutes: number) => ({ updated: new Date(2026, 10, 9, 8, minutes).toISOString() });
+    const read = { [MINE]: [event(MINE, raw("m", 12, at(5)))], [WORK]: [event(WORK, raw("m", 12, at(5)))] };
+    expect(withWritten(read, { calendarId: MINE, raw: raw("m", 15, at(1)) })).toBe(read);
+    expect(times(withWritten(read, { calendarId: MINE, raw: raw("m", 15, at(6)) }))).toEqual({ [MINE]: ["m 15-16"], [WORK]: ["m 15-16"] });
+  });
+
   it("an event that became all-day takes its copies along", () => {
     const after = withWritten(known(), { calendarId: MINE, raw: raw("m", 9, { start: { date: "2026-11-10" }, end: { date: "2026-11-11" } }) });
     expect(after[WORK].find((e) => e.id === "m")?.allDay).toBe(true);
@@ -187,7 +195,7 @@ describe("what is told about a write", () => {
   }) as EventDraft;
   const told = async (run: () => Promise<unknown>) => {
     const heard: WrittenEvent[] = [];
-    const stop = onEventWritten((w) => heard.push(w));
+    const stop = onEventsChanged(({ comes }) => heard.push(...comes.map(({ sent: _, began: __, at: ___, ...event }) => event)));
     await run();
     stop();
     return heard;
@@ -205,11 +213,11 @@ describe("what is told about a write", () => {
 
   it("reaches the model", async () => {
     const heard = vi.fn();
-    const stop = eventWritten.watch(heard);
+    const stop = eventsChanged.watch(heard);
     googleRequest.mockResolvedValue(raw("m", 9));
     await moveEvent({ ...draft(), id: "m" });
     stop();
-    expect(heard.mock.calls).toEqual([[{ calendarId: MINE, raw: raw("m", 9) }]]);
+    expect(heard.mock.calls).toEqual([[{ goes: [], touched: [], comes: [expect.objectContaining({ calendarId: MINE, raw: raw("m", 9), sent: ["start", "end"] })] }]]);
   });
 
   it("nothing for a read, a refusal, an empty answer or once nobody listens", async () => {
@@ -219,7 +227,7 @@ describe("what is told about a write", () => {
     expect(await told(() => expect(moveEvent({ ...draft(), id: "m" })).rejects.toMatchObject({ status: 403 }))).toEqual([]);
     googleRequest.mockResolvedValue(raw("m", 9));
     const heard = vi.fn();
-    onEventWritten(heard)();
+    onEventsChanged(heard)();
     await moveEvent({ ...draft(), id: "m" });
     expect(heard).not.toHaveBeenCalled();
     expect(await told(() => loadSeries(MINE, "m"))).toEqual([]);
@@ -227,7 +235,7 @@ describe("what is told about a write", () => {
 
   const touched = async (run: () => Promise<unknown>) => {
     const heard: TouchedCalendars[] = [];
-    const stop = onCalendarsTouched((c) => heard.push(c));
+    const stop = onEventsChanged(({ touched }) => heard.push(...touched));
     await run().catch(() => undefined);
     stop();
     return heard;
@@ -257,17 +265,17 @@ describe("what is told about a write", () => {
     googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "" });
     expect(await touched(() => loadSeries(MINE, "m"))).toEqual([]);
     const heard = vi.fn();
-    onCalendarsTouched(heard)();
+    onEventsChanged(heard)();
     await moveEvent({ ...draft(), id: "m" }).catch(() => undefined);
     expect(heard).not.toHaveBeenCalled();
   });
 
   it("the named calendars reach the model", async () => {
-    const heard = vi.fn();
-    const stop = calendarsTouched.watch(heard);
+    const heard = vi.fn<(change: EventsChanged) => void>();
+    const stop = eventsChanged.watch(heard);
     googleRequest.mockRejectedValue({ kind: "network", message: "" });
     await moveEvent({ ...draft(), id: "m" }).catch(() => undefined);
     stop();
-    expect(heard.mock.calls).toEqual([[{ calendarIds: [MINE], id: "m" }]]);
+    expect(heard.mock.calls).toEqual([[{ goes: [], comes: [], touched: [{ calendarIds: [MINE], id: "m" }] }]]);
   });
 });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The main window: what it shows for each sign-in state, and its timers, bus messages and hotkeys
+import { written as change } from "../shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
 import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
 import { scheduleAsked, windowsShown } from "../model/schedule";
-import { actionFailed, calendarsTouched, eventWritten, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
+import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
 import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
@@ -706,17 +707,17 @@ describe("messages from other windows", () => {
     testMode.broken = true;
     renderIn(scope, <ErrorBoundary><App /></ErrorBoundary>);
     expect(screen.getByRole("alert").textContent).toContain("Restart window");
-    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, eventWritten, viewChanged });
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, eventsChanged, viewChanged });
     send("windows-shown", { widget: true, agenda: false, number: 1 });
     send("events-asked", {});
-    const written = { calendarId: MINE, raw: { id: "e" } };
-    send("event-written", written);
+    const written = change({ calendarId: MINE, raw: { id: "e" } });
+    send("events-written", written);
     act(() => void vi.advanceTimersByTime(5 * 60_000));
     fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
     expect(calls).toEqual([
       ["windowsShown", { widget: true, agenda: false, number: 1 }],
       ["scheduleAsked", {}],
-      ["eventWritten", written],
+      ["eventsChanged", written],
       ["refreshRequested", undefined],
     ]);
   });
@@ -733,11 +734,11 @@ describe("messages from other windows", () => {
 
   it("takes an event written in a small window as Google answered with it", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { eventWritten });
+    const calls = watch(scope, { eventsChanged });
     show(scope);
-    const written = { calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } };
-    send("event-written", written);
-    expect(calls).toEqual([["eventWritten", written]]);
+    const written = change({ calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } });
+    send("events-written", written);
+    expect(calls).toEqual([["eventsChanged", written]]);
   });
 
   it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {
@@ -793,7 +794,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-written", "events-asked", "events-changed", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "windows-shown"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-asked", "events-changed", "events-written", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "windows-shown"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

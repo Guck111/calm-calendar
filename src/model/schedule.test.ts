@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The main window reads the events of the widget and the tray agenda and sends them
+import { written } from "../shared/api/changes.test-utils";
 import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "../shared/api/cache";
@@ -13,7 +14,7 @@ import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
 import { feedAdded } from "./display";
 import { localeChanged } from "./locale";
-import { calendarsTouched, copiesLagFx, eventWritten, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
+import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
 import { retryFx } from "./sync";
 import { $now, $today, dateSelected, minuteTicked } from "./view";
 import { scheduleAsked, windowsShown } from "./schedule";
@@ -236,7 +237,7 @@ describe("events for the small windows", () => {
   it("have a change made in the app at once, before anything is read", async () => {
     const scope = await started();
     forget();
-    scopeBind(eventWritten, { scope })({ calendarId: id("team"), raw: raw("Lunch", at(14)) as never });
+    scopeBind(eventsChanged, { scope })(written({ calendarId: id("team"), raw: raw("Lunch", at(14)) as never }));
     expect(titles(last().events)).toEqual(["Dinner", "Lunch", "Standup"]);
     expect(reads).toEqual([]);
   });
@@ -245,7 +246,7 @@ describe("events for the small windows", () => {
     const scope = await started();
     const { answer } = held();
     await run(() => scopeBind(refreshRequested, { scope })());
-    scopeBind(eventWritten, { scope })({ calendarId: id("team"), raw: raw("Lunch", at(14)) as never });
+    scopeBind(eventsChanged, { scope })(written({ calendarId: id("team"), raw: raw("Lunch", at(14)) as never }));
     await run(answer);
     expect(titles(last().events)).toEqual(["Dinner", "Lunch", "Standup"]);
     forget();

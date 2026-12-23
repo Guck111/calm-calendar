@@ -1,0 +1,479 @@
+// @vitest-environment jsdom
+// What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
+// read: the whole app over a Google that keeps its events and series
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { flatten, memoryEvents } from "../shared/api/memory";
+import type { SharedSchedule } from "../shared/api/schedule";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
+import { localTimeZone } from "../shared/lib/date";
+
+const mocks = vi.hoisted(() => ({
+  google: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[],
+}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()), inTauri: true, broadcast: mocks.broadcast }));
+vi.mock("../shared/api/bridge", async (original) => ({
+  ...(await original<object>()),
+  googleRequest: mocks.google,
+  signOut: async (account: string) => void (mocks.accounts = mocks.accounts.filter((a) => a !== account)),
+  getAuthStatus: async () => ({ clientSource: "file", accounts: mocks.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
+}));
+
+type Json = Record<string, unknown>;
+type Request = { method: string; path: string; body?: Json };
+const NOW = new Date(2026, 10, 9, 8);
+const PAUSED: AppError = { kind: "paused", message: "wait", retryIn: 60_000 };
+const OFFLINE: AppError = { kind: "network", message: "offline" };
+const LIMIT: AppError = { kind: "google", status: 403, reason: "rateLimitExceeded", message: "403" };
+const ME = "me@x";
+const WORK = "work@x";
+
+/** by calendar at Google */
+let events: Record<string, Json[]>;
+/** the calendars of each account */
+let lists: Record<string, string[]>;
+/** what the reads of an account get instead of an answer */
+let reads: (account: string) => AppError | undefined;
+/** what a change gets: a refusal, which Google does not do, or a lost answer to one it did */
+let refused: (request: Request) => AppError | undefined;
+let lost: (request: Request) => boolean;
+/** the changes wait for answer() */
+let held: { answer: () => void; request: Request }[] | undefined;
+/** Google gives no days of the new series */
+let noDays: boolean;
+let clock: number;
+let requests: string[];
+
+const EVENTS = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/instances|\/move)?$/;
+const statusOf = (e: unknown) => {
+  const status = Number(/^\d{3}/.exec((e as AppError).message)?.[0]);
+  return Object.assign({}, e, status ? { status } : {});
+};
+const answerOf = (path: string, method: string, query: Record<string, string>, body?: Json): unknown => {
+  const [, calendar] = EVENTS.exec(path) as RegExpExecArray;
+  const name = decodeURIComponent(calendar);
+  try {
+    const answer = memoryEvents(events, name, EVENTS.exec(path) as RegExpExecArray, () => `made${++clock}`, method, query, body) as Json | null;
+    const isEvent = method !== "GET" && answer?.id;
+    // Google does not count a change of the reminders alone
+    if (isEvent && (Object.keys(body ?? {}).some((field) => field !== "reminders") || method === "POST")) answer.updated = new Date(++clock).toISOString();
+    return answer && JSON.parse(JSON.stringify(answer));
+  } catch (e) {
+    throw statusOf(e);
+  }
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"], now: NOW });
+  localStorage.clear();
+  mocks.accounts = [ME];
+  lists = { [ME]: [ME, "team"], [WORK]: [WORK, "team"] };
+  events = { [ME]: [], [WORK]: [], team: [] };
+  [reads, refused, lost, held] = [() => undefined, () => undefined, () => false, undefined];
+  clock = NOW.getTime();
+  noDays = false;
+  requests = [];
+  mocks.google.mockImplementation(async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
+    const isRead = method === "GET" && (path.endsWith("calendarList") || (path.endsWith("/events") && !query.iCalUID));
+    const failure = isRead ? reads(account) : undefined;
+    if (failure) throw failure;
+    if (path.endsWith("calendarList")) {
+      return { items: lists[account].map((id) => ({ id, summary: id, selected: true, accessRole: "owner", primary: id === account, defaultReminders: [{ method: "popup", minutes: 10 }] })) };
+    }
+    if (method === "GET") return noDays && path.endsWith("/instances") && query.timeMin ? { items: [] } : answerOf(path, method, query, body);
+    const request = { method, path, body };
+    requests.push(`${method} ${path.split("/events")[1]}`);
+    const refusal = refused(request);
+    if (refusal) throw refusal;
+    const answer = answerOf(path, method, query, body);
+    const waiting = held;
+    if (waiting) await new Promise<void>((done) => waiting.push({ answer: done, request }));
+    if (lost(request)) throw OFFLINE;
+    return answer;
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+const wait = async (ms = 0) => {
+  await vi.advanceTimersByTimeAsync(ms);
+  for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(0);
+};
+
+/** the main window, started, with the week of 9-15 November on screen and the widget shown */
+const started = async () => {
+  vi.resetModules();
+  mocks.broadcast.mockClear();
+  mocks.invoke.mockClear();
+  const [auth, model, editor, undo, sync, view, schedule, locale] = await Promise.all([
+    import("./auth"), import("./events"), import("./editor"), import("./undo"), import("./sync"), import("./view"), import("./schedule"), import("./locale"), import("./reminders"),
+  ]);
+  sync.retryFx.use(() => new Promise(() => {}));
+  view.viewChanged("week");
+  schedule.windowsShown({ widget: true, agenda: false, number: 1 });
+  auth.appStarted();
+  await wait();
+  const text = (title: string, start: Date | string, account: string) => `${account === ME ? "" : "work: "}${title} ${new Date(start).getDate()}/${new Date(start).getHours()}`;
+  const inWeek = (e: { start: Date | string }) => new Date(e.start) < new Date(2026, 10, 16);
+  const screen = () => model.$events.getState().map((e) => text(e.title, e.start, e.account)).sort();
+  const widget = () => {
+    const sent = mocks.broadcast.mock.calls.filter(([name]) => name === "events-shared").at(-1)?.[1] as SharedSchedule;
+    return (sent.events ?? []).filter(inWeek).map((e) => text(e.title, e.start, e.account)).sort();
+  };
+  /** the coming two days, as sent to Rust */
+  const reminders = () => {
+    locale.localeChanged();
+    const { items } = mocks.invoke.mock.calls.filter(([name]) => name === "schedule_reminders").at(-1)?.[1] as { items: { title: string; start: number; alert?: boolean; key: string }[] };
+    return [...new Set(items.filter((i) => !i.alert).map((i) => text(i.title, new Date(i.start), i.key.split("\u0000")[0])))].sort();
+  };
+  const find = (title: string, day: number, account = ME): CalendarEvent => {
+    const found = model.$events.getState().find((e) => e.title === title && e.start.getDate() === day && e.account === account);
+    if (!found) throw new Error(`no ${title} on ${day}: ${screen().join(", ")}`);
+    return found;
+  };
+  const draftOf = (e: CalendarEvent, over: Partial<EventDraft>): EventDraft => {
+    const series = events[e.calendarId.split("\u0000")[1]].find(({ id }) => id === e.recurringEventId);
+    return { ...editor.fromEvent(e, series?.recurrence as string[] | undefined), ...over };
+  };
+  const save = async (e: CalendarEvent, over: Partial<EventDraft>, scope: Scope = "this") => {
+    const saved = editor.saveFx({ draft: draftOf(e, over), scope }).then(() => undefined, (error: AppError) => error);
+    await wait(20_000);
+    return saved;
+  };
+  const remove = async (e: CalendarEvent, scope: Scope = "this") => {
+    editor.deleteRequested({ draft: draftOf(e, {}), scope, event: e });
+    undo.undoDismissed();
+    await wait();
+  };
+  const refresh = async () => {
+    model.refreshRequested();
+    await wait();
+  };
+  return { auth, model, editor, undo, view, screen, widget, reminders, find, draftOf, save, remove, refresh };
+};
+type App = Awaited<ReturnType<typeof started>>;
+
+const time = (day: number, hour: number) => ({ dateTime: new Date(2026, 10, day, hour).toISOString(), timeZone: "UTC" });
+const single = (title: string, day: number, hour = 12, over: Json = {}): Json =>
+  ({ id: title.toLowerCase(), iCalUID: `${title}@g`, summary: title, start: time(day, hour), end: time(day, hour + 1), updated: NOW.toISOString(), ...over });
+/** every day at 12 from 9 to 13 November */
+const daily = (over: Json = {}): Json => ({ ...single("Daily", 9), recurrence: ["RRULE:FREQ=DAILY;COUNT=5"], ...over });
+/** a day of the series with changes of its own */
+const own = (calendar: string, day: number, over: Json): void => {
+  const found = flatten(events[calendar]).find((e) => e.recurringEventId && new Date((e.start as { dateTime: string }).dateTime).getDate() === day) as Json;
+  events[calendar].push({ ...found, ...over });
+};
+const days = (...list: number[]) => list.map((d) => `Daily ${d}/12`);
+
+/** Makes a change while Google refuses the reads, then starts the app again without a network, then with Google back */
+const everywhere = async (app: App, change: () => Promise<unknown>, expected: string[], after = expected) => {
+  let changed = false;
+  const before = refused;
+  refused = (request) => {
+    changed = true;
+    return before(request);
+  };
+  const mayRead = reads;
+  reads = (account) => (changed ? PAUSED : mayRead(account));
+  await change();
+  // an all-day event has no reminder of its own here
+  const soon = (list: string[]) => list.filter((e) => / (9|10)\/(?!0)/.test(e)).sort();
+  const all = [...expected].sort();
+  expect({ screen: app.screen(), widget: app.widget(), reminders: app.reminders() }).toEqual({ screen: all, widget: all, reminders: soon(expected) });
+  await app.refresh();
+  expect({ screen: app.screen(), widget: app.widget() }).toEqual({ screen: all, widget: all });
+  reads = () => OFFLINE;
+  const offline = await started();
+  expect({ saved: offline.screen(), widget: offline.widget() }).toEqual({ saved: all, widget: all });
+  reads = () => undefined;
+  await offline.refresh();
+  expect(offline.screen()).toEqual([...after].sort());
+};
+
+describe("this and following", () => {
+  const following = async (day: number, over: Partial<EventDraft>, expected: string[], after = expected) => {
+    const app = await started();
+    await everywhere(app, () => app.save(app.find("Daily", day), over, "following"), expected, after);
+  };
+  beforeEach(() => void (events[ME] = [daily()]));
+
+  it("changed: the days stay as they were until Google is read", async () => {
+    await following(11, { location: "Room 1" }, days(9, 10, 11, 12, 13));
+  });
+
+  it("changed: a day with its own title is there once, as it is in the new series", async () => {
+    own(ME, 12, { summary: "Special" });
+    await following(11, { location: "Room 1" }, [...days(9, 10, 11, 13), "Special 12/12"]);
+  });
+
+  it("changed: a day moved to another one is there once, a cancelled one is not", async () => {
+    own(ME, 12, { summary: "Moved", start: time(14, 15), end: time(14, 16) });
+    own(ME, 13, { status: "cancelled" });
+    await following(11, { location: "Room 1" }, [...days(9, 10, 11), "Moved 14/15"]);
+  });
+
+  it("changed: once a refresh in the middle has brought the new series, each day is there once", async () => {
+    own(ME, 12, { summary: "Special" });
+    const app = await started();
+    held = [];
+    const saving = app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held[0].answer();
+    // the new series and its changed day are at Google, the old one is still whole
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    await app.refresh();
+    expect(app.screen()).toHaveLength(8);
+    reads = () => PAUSED;
+    held.splice(0).forEach(({ answer }) => answer());
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held.splice(0).forEach(({ answer }) => answer());
+    await wait(20_000);
+    expect(await saving).toBeUndefined();
+    expect(app.screen()).toEqual([...days(10, 11, 13, 9), "Special 12/12"]);
+    expect(app.widget()).toEqual(app.screen());
+  });
+
+  it("without the repeat: the days after it go at once", async () => {
+    await following(11, { recurrence: [] }, days(9, 10, 11));
+  });
+
+  it("without the repeat: a later day with its own title goes too, and Google is not asked for the days of a single event", async () => {
+    own(ME, 12, { summary: "Special" });
+    await following(11, { recurrence: [] }, days(9, 10, 11));
+    expect(mocks.google.mock.calls.filter(([, , path]) => /made\d+\/instances|[0-9a-f]{32}\/instances/.test(path as string))).toEqual([]);
+  });
+
+  it("without the repeat from the first day: that day alone stays", async () => {
+    await following(9, { recurrence: [] }, days(9));
+  });
+
+  it("refused half way and taken back: all is as it was, also when a refresh in the middle brought both series", async () => {
+    own(ME, 12, { summary: "Special" });
+    own(ME, 13, { summary: "Late" });
+    for (const inTheMiddle of [false, true]) {
+      const app = await started();
+      const before = app.screen();
+      let patched = 0;
+      let refresh = () => Promise.resolve();
+      refused = ({ method, path }) => {
+        if (method === "PATCH" && path.includes("_") && ++patched === 2) {
+          void refresh();
+          return { kind: "google", status: 403, message: "403: no" };
+        }
+        return undefined;
+      };
+      if (inTheMiddle) refresh = async () => {
+        reads = () => undefined;
+        app.model.refreshRequested();
+      };
+      await everywhere(app, async () => expect(await app.save(app.find("Daily", 11), { location: "Room 1" }, "following")).toMatchObject({ status: 403 }), before);
+      expect(requests.at(-1)).toMatch(/^DELETE/);
+      refused = () => undefined;
+    }
+  });
+
+  it("neither confirmed nor taken back: what is shown is what was there, once", async () => {
+    own(ME, 12, { summary: "Special" });
+    const app = await started();
+    const before = app.screen();
+    // the new series is there, but neither the cut of the old one nor the removal of the new one went through
+    refused = ({ method, path }) => (path.endsWith("/daily") || method === "DELETE" ? { kind: "google", status: 403, message: "403: no" } : undefined);
+    reads = () => (requests.length ? PAUSED : undefined);
+    expect(await app.save(app.find("Daily", 11), { location: "Room 1" }, "following")).toMatchObject({ status: 403 });
+    expect(app.screen()).toEqual(before);
+    expect(app.widget()).toEqual(before);
+  });
+
+  it("half way through, with the new series not taken back either: what is shown is what was there, once", async () => {
+    own(ME, 12, { summary: "Special" });
+    own(ME, 13, { summary: "Late" });
+    const app = await started();
+    const before = app.screen();
+    let patched = 0;
+    refused = ({ method, path }) => (method === "DELETE" || (path.includes("_") && ++patched === 2) ? { kind: "google", status: 403, message: "403: no" } : undefined);
+    reads = () => (requests.length ? PAUSED : undefined);
+    expect(await app.save(app.find("Daily", 11), { location: "Room 1" }, "following")).toMatchObject({ status: 403 });
+    expect(app.screen()).toEqual(before);
+    expect(app.widget()).toEqual(before);
+  });
+
+  it("changed: a day the new series does not have stays until Google is read", async () => {
+    own(ME, 12, { summary: "Special" });
+    const app = await started();
+    noDays = true;
+    await everywhere(app, () => app.save(app.find("Daily", 11), { location: "Room 1" }, "following"), [...days(9, 10, 11, 13), "Special 12/12"], days(9, 10, 11, 12, 13));
+  });
+
+  it("deleted: the days before stay, by their place in the series and not by where they were moved", async () => {
+    own(ME, 12, { summary: "Early", start: time(9, 15), end: time(9, 16) });
+    own(ME, 10, { summary: "Late", start: time(14, 15), end: time(14, 16) });
+    const app = await started();
+    await everywhere(app, () => app.remove(app.find("Daily", 11), "following"), [...days(9), "Late 14/15"]);
+  });
+
+  it("in a calendar two accounts have: the same for both", async () => {
+    mocks.accounts = [ME, WORK];
+    events = { [ME]: [], [WORK]: [], team: [daily()] };
+    own("team", 12, { summary: "Special" });
+    const app = await started();
+    reads = () => (requests.length ? PAUSED : undefined);
+    await app.save(app.find("Daily", 11), { recurrence: [] }, "following");
+    expect(app.screen()).toEqual(days(10, 11, 9));
+    const { calendarToggled } = await import("./calendars");
+    calendarToggled(`${ME}\u0000team`);
+    await wait();
+    expect(app.screen()).toEqual(days(10, 11, 9).map((day) => `work: ${day}`));
+  });
+
+  it("deleted from the first day: the series is gone", async () => {
+    const app = await started();
+    await everywhere(app, () => app.remove(app.find("Daily", 9), "following"), []);
+  });
+
+  it("of an all-day series deleted, waiting for Google: the chosen day stays away also after Windows changed its time zone", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "America/New_York");
+    vi.setSystemTime(new Date(2026, 10, 9, 8));
+    events[ME] = [daily({ start: { date: "2026-11-09" }, end: { date: "2026-11-10" } })];
+    const app = await started();
+    refused = () => LIMIT;
+    await app.remove(app.find("Daily", 11), "following");
+    expect(app.screen()).toEqual(["Daily 10/0", "Daily 9/0"]);
+    vi.stubEnv("TZ", "Europe/Berlin");
+    app.view.minuteTicked(new Date());
+    await wait(1_000);
+    expect(app.screen()).toEqual(["Daily 10/0", "Daily 9/0"]);
+  });
+
+  it("of an all-day series deleted: the chosen day goes and the one before stays", async () => {
+    events[ME] = [daily({ start: { date: "2026-11-09" }, end: { date: "2026-11-10" } })];
+    const app = await started();
+    await everywhere(app, () => app.remove(app.find("Daily", 11), "following"), ["Daily 9/0", "Daily 10/0"]);
+  });
+});
+
+describe("an event", () => {
+  beforeEach(() => void (events[ME] = [single("Lunch", 10), single("Other", 11)]));
+
+  it("made at Google though its answer was lost, then saved to another calendar, is there once", async () => {
+    const app = await started();
+    lost = ({ method }) => method === "POST";
+    const { id: _, baseline: __, originalCalendarId: ___, ...draft } = app.draftOf(app.find("Other", 11), { title: "New" });
+    const error = (await app.editor.saveFx({ draft, scope: "this" }).catch((e: AppError) => e)) as AppError;
+    await wait();
+    await app.refresh();
+    expect(app.screen()).toEqual(["Lunch 10/12", "New 11/12", "Other 11/12"]);
+    lost = () => false;
+    await everywhere(app, async () => {
+      await app.editor.saveFx({ draft: { ...draft, ...error.draft, calendarId: `${ME}\u0000team` }, scope: "this" });
+      await wait();
+    }, ["Lunch 10/12", "New 11/12", "Other 11/12"]);
+    expect(events[ME].map((e) => e.summary)).toEqual(["Lunch", "Other"]);
+  });
+
+  it("gone at Google when it is changed leaves at once, and one that could not be moved to a calendar stays", async () => {
+    const app = await started();
+    const lunch = app.find("Lunch", 10);
+    refused = ({ path }) => (path.endsWith("/move") ? { kind: "google", status: 404, message: "404" } : undefined);
+    reads = () => (requests.length ? PAUSED : undefined);
+    expect(await app.save(lunch, { calendarId: `${ME}\u0000team` })).toMatchObject({ status: 404 });
+    expect(app.screen()).toEqual(["Lunch 10/12", "Other 11/12"]);
+    refused = () => undefined;
+    events[ME] = events[ME].filter((e) => e.id !== "lunch");
+    expect(await app.save(lunch, { title: "Late lunch" })).toMatchObject({ status: 404 });
+    expect(app.screen()).toEqual(["Other 11/12"]);
+  });
+});
+
+describe("a meeting of two accounts", () => {
+  const guests = (self: string) => ({ attendees: [ME, WORK].map((email) => ({ email, ...(email === self ? { self: true } : {}) })) });
+  beforeEach(() => {
+    mocks.accounts = [ME, WORK];
+    events = { [ME]: [single("Call", 10, 12, guests(ME))], [WORK]: [single("Call", 10, 12, guests(WORK))], team: [] };
+  });
+
+  it.each([["its sign-in expired", { kind: "not_signed_in", message: "" }], ["it has no network", OFFLINE]] as [string, AppError][])(
+    "deleted in one, not in the other as %s: only the copy left is shown", async (_, failure) => {
+      const app = await started();
+      refused = ({ path }) => (path.includes(encodeURIComponent(WORK)) ? failure : undefined);
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.remove(app.find("Call", 10));
+      await app.refresh();
+      expect(app.screen()).toEqual(["work: Call 10/12"]);
+      expect(app.widget()).toEqual(["work: Call 10/12"]);
+    });
+
+  it("deleted in one while Google asks the other to wait is hidden in both", async () => {
+    const app = await started();
+    refused = ({ path }) => (path.includes(encodeURIComponent(WORK)) ? LIMIT : undefined);
+    reads = () => (requests.length ? PAUSED : undefined);
+    await app.remove(app.find("Call", 10));
+    await app.refresh();
+    expect([app.screen(), app.widget(), app.reminders()]).toEqual([[], [], []]);
+  });
+});
+
+it("an answer that comes after a sign-out and a new sign-in is not measured by what was known before them", async () => {
+  events[ME] = [single("Lunch", 10)];
+  const app = await started();
+  const lunch = app.find("Lunch", 10);
+  const late = { goes: [], touched: [], comes: [{ calendarId: lunch.calendarId, raw: single("Lunch", 10) as never, sent: [], began: Date.now(), at: Date.now() }] };
+  await wait(5);
+  await app.remove(lunch);
+  app.model.eventsChanged(late);
+  expect(app.widget()).toEqual([]);
+  app.auth.signOutClicked(ME);
+  await wait();
+  mocks.accounts = [ME];
+  app.auth.appStarted();
+  await wait();
+  app.model.eventsChanged(late);
+  expect(app.widget()).toEqual(["Lunch 10/12"]);
+});
+
+describe("answers to changes made at once", () => {
+  /** every order in which the answers of the changes can come */
+  const orders = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest])));
+  const inOrder = async (change: (app: App) => Promise<void> | void, check: (app: App) => void) => {
+    for (const order of orders([0, 1])) {
+      localStorage.clear();
+      events = { [ME]: [single("Lunch", 10)], [WORK]: [], team: [] };
+      [held, requests, reads] = [[], [], () => (requests.length ? PAUSED : undefined)];
+      const app = await started();
+      await change(app);
+      await vi.waitFor(() => expect(held).toHaveLength(2));
+      const answers = held;
+      for (const i of order) {
+        answers[i].answer();
+        await wait();
+      }
+      check(app);
+      reads = () => OFFLINE;
+      held = undefined;
+      check(await started());
+    }
+  };
+  const colorOf = (app: App) => app.model.$events.getState().map((e) => [e.start.getDate(), e.start.getHours(), e.colorId]);
+  const move = (app: App, day: number, hour: number) =>
+    app.editor.eventMoved({ event: app.find("Lunch", 10), start: new Date(2026, 10, day, hour), end: new Date(2026, 10, day, hour + 1) });
+  const color = (app: App, colorId: string) => app.editor.eventPatched({ event: app.find("Lunch", 10), patch: { colorId } });
+
+  it("a drag and a color are both there", async () => {
+    await inOrder((app) => {
+      color(app, "5");
+      move(app, 11, 15);
+    }, (app) => expect(colorOf(app)).toEqual([[11, 15, "5"]]));
+  });
+
+  it("a change does not bring back the event deleted after it", async () => {
+    await inOrder(async (app) => {
+      const lunch = app.find("Lunch", 10);
+      color(app, "5");
+      await wait(5);
+      void app.editor.deleteFx({ draft: { ...app.editor.fromEvent(lunch), id: lunch.id }, scope: "this" });
+    }, (app) => expect(app.screen()).toEqual([]));
+  });
+});
