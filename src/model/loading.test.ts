@@ -682,6 +682,21 @@ describe("turning the pages", () => {
     await wait(1_000);
   });
 
+  it("the first change of the zone since the start of the window moves the all-day events too", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    const { scope, reload, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id) => [ev("trip", id, "me@x", 0, { start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), allDay: true })]);
+    reload();
+    await wait(1_000);
+    listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+    // west of every other zone: the old midnight is the day before there
+    vi.stubEnv("TZ", "Pacific/Pago_Pago");
+    scopeBind(minuteTicked, { scope })(new Date());
+    await wait(1_000);
+    expect(scope.getState($events).map((e) => e.start)).toEqual([new Date(2026, 10, 11)]);
+  });
+
   it("a week read just before the clock of the computer was set back is read again", async () => {
     const { next, prev, wait, asked } = await opened(team.slice(0, 1));
     next();
