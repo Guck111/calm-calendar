@@ -101,7 +101,7 @@
     "original": "dayNumber(year + 1, 1, 1) > through",
     "replacement": "true",
     "times": 1,
-    "why": "the changes are only listed again, and one listed twice is still one"
+    "why": "the changes are only listed again, and one listed twice is still one; only two yearly changes at one moment over New Year could change places, and their order is chance today too: it depends on the other events of the file"
   },
   {
     "line": "if (dayNumber(year + 1, 1, 1) > through) {",
@@ -117,7 +117,7 @@
     "original": "dayNumber(year + 2, 1, 1) - 1",
     "replacement": "dayNumber(year + 2, 1, 1) + 1",
     "times": 1,
-    "why": "the changes are listed two days further, and the next listing goes on from there"
+    "why": "the changes are listed two days further, and the next listing goes on from there; only two yearly changes at one moment over New Year could change places, and their order is chance today too: it depends on the other events of the file"
   },
   {
     "line": "} else if (!zone) {",

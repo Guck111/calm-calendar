@@ -104,6 +104,19 @@ describe("the list itself", () => {
     expect(problems(entry({ in: "second" }), entry({ times: 2 }))).toEqual([]);
   });
 
+  it("refuses the same entry twice: a copy would allow one more without anybody's consent", () => {
+    const twice = `${ALLOWED}: EqualityOperator in "${LINE}": the same entry twice, one with "times" says it`;
+    expect(problems(entry(), entry({ why: "another reason" }))).toEqual([twice]);
+  });
+
+  it("wants an entry taken off when its line is there without the code it changes, over several lines too", () => {
+    const block = { mutator: "BlockStatement", line: "export const first = (n: number) => {", replacement: "{}" };
+    const whole = `{ ${LINE} return 0; }`;
+    expect(problems(entry(block), entry({ ...block, original: whole }))).toEqual([
+      `${ALLOWED}: BlockStatement in "${block.line}": the line has no "n > 0" any more, take it off`,
+    ]);
+  });
+
   it("wants a reason and a whole number of times", () => {
     for (const over of [{ why: " " }, { why: undefined }, { times: 0 }, { times: undefined }, { times: 1.5 }]) {
       expect(problems(entry(over))[0]).toContain('needs "why" and "times"');

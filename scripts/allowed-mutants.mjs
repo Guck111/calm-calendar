@@ -45,31 +45,39 @@ export function allowance(entries) {
   };
 }
 
+/** what makes two entries the same: everything but the times and the reason */
+const keyOf = ({ line, mutator, original, replacement, in: name }) => JSON.stringify([line, mutator, original, replacement, name]);
+
 const nameOf = ({ mutator, line }) => `${mutator} in "${line}"`;
 
 /** The entries that say too little, or no longer fit the code in `root` */
 export function allowedProblems(root) {
   const entries = readAllowed(root);
   if (entries.length === 0) return [];
+  const wanted = new Set(entries.map(({ line }) => line));
   const places = readdirSync(join(root, "src"), { recursive: true })
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
     .flatMap((file) => {
       const lines = readFileSync(join(root, "src", file), "utf8").split(/\r?\n/);
-      const wanted = new Set(entries.map(({ line }) => line));
-      return lines.flatMap((line, i) => (wanted.has(flat(line)) ? [{ line: flat(line), in: nameAround(lines, i) }] : []));
+      return lines.flatMap((line, i) => (wanted.has(flat(line)) ? [{ line: flat(line), in: nameAround(lines, i), codeFromHere: flat(lines.slice(i).join("\n")) }] : []));
     });
-  return entries.flatMap((entry) => {
+  const startsIn = ({ line, codeFromHere }, original) => {
+    const start = codeFromHere.indexOf(original);
+    return start >= 0 && start < line.length;
+  };
+  return entries.flatMap((entry, i) => {
     const problem = (text) => [`${ALLOWED}: ${nameOf(entry)}${text}`];
     if (!entry.why?.trim() || !Number.isInteger(entry.times) || entry.times < 1) return problem(' needs "why" and "times", a whole number');
-    const found = places.filter((place) => isAt(entry, place)).length;
-    if (found === 0) return problem(": no such line in the code any more, take it off");
-    return found > entry.times ? problem(`: the line is in the code ${found} times, name the function around it with "in"`) : [];
+    if (entries.findIndex((one) => keyOf(one) === keyOf(entry)) < i) return problem(': the same entry twice, one with "times" says it');
+    const found = places.filter((place) => isAt(entry, place));
+    if (found.length === 0) return problem(": no such line in the code any more, take it off");
+    if (!found.some((place) => startsIn(place, entry.original))) return problem(`: the line has no "${entry.original}" any more, take it off`);
+    return found.length > entry.times ? problem(`: the line is in the code ${found.length} times, name the function around it with "in"`) : [];
   });
 }
 
 /** What the new list allows and the old one does not */
 export function allowedGrowth(now, before) {
-  const keyOf = ({ line, mutator, original, replacement, in: name }) => JSON.stringify([line, mutator, original, replacement, name]);
   const times = new Map(before.map((entry) => [keyOf(entry), entry.times]));
   return now.filter((entry) => entry.times > (times.get(keyOf(entry)) ?? 0)).map(nameOf);
 }

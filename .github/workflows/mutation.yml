@@ -17,6 +17,7 @@ on:
       - "scripts/mutation-plan.mjs"
       - "scripts/mutation-score.mjs"
       - "scripts/mutants-in-diff.mjs"
+      - "scripts/allowed-mutants.mjs"
       - "scripts/forget-stale-results.mjs"
       - ".github/workflows/mutation.yml"
   schedule:
