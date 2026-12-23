@@ -57,6 +57,8 @@ export type CopyAnswer = Pick<MeetingCopy, "calendarId" | "attendance">;
 export type CalendarEvent = {
   /** unique across all calendars */
   key: string;
+  /** when Google changed it last */
+  updated?: string;
   id: string;
   /** calendar inside the app (Calendar.id) */
   calendarId: string;

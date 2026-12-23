@@ -25,7 +25,7 @@ $built = Join-Path $root "src-tauri\target\debug\calm-calendar.exe"
 $exe = Join-Path $root "src-tauri\target\promo\target\debug\calm-calendar.exe"
 
 Get-Process calm-calendar -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+  Where-Object { $_.Path -in $exe, $built } | Stop-Process -Force
 
 Push-Location $root
 try {

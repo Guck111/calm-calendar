@@ -2,7 +2,7 @@
 import { allSettled, fork, scopeBind, type EventCallable } from "effector";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
-import { fetchStatusFx } from "./auth";
+import { fetchStatusFx, signOutFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { fetchEventsFx } from "./events";
 import { $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
@@ -98,7 +98,7 @@ describe("search while Google asked the app to wait", () => {
     ] });
     await allSettled(fetchStatusFx, { scope });
     const [type, start, close] = [queryChanged, searchRequested, searchClosed].map((unit) => scopeBind(unit as EventCallable<string | void>, { scope }));
-    type("dentist");
+    type(" dentist ");
     start();
     await vi.advanceTimersByTimeAsync(59_999);
     return { search, scope, type, start, close, wait: (ms: number) => vi.advanceTimersByTimeAsync(ms) };
@@ -106,32 +106,69 @@ describe("search while Google asked the app to wait", () => {
 
   it.each([
     ["no calendar was searched", { home: PAUSED, work: PAUSED }, [], t.search.failed(PAUSED.message)],
-    ["one was not searched", { work: PAUSED } as Record<string, AppError>, [found], t.search.partial("work")],
+    ["one was not searched, and only that one is asked", { work: PAUSED } as Record<string, AppError>, [found], t.search.partial("work")],
   ])("says so and goes again by itself after the wait: %s", async (_, refusals: Record<string, AppError>, atFirst, problem) => {
     const { search, scope, wait } = await searched(refusals);
     expect(search).toHaveBeenCalledTimes(2);
     expect(scope.getState($results)).toEqual(atFirst);
     expect(scope.getState($searchProblem)).toBe(problem);
-    for (const id of Object.keys(refusals)) delete refusals[id];
+    const refusedOnes = Object.keys(refusals);
+    for (const id of refusedOnes) delete refusals[id];
     await wait(1);
-    expect(search).toHaveBeenCalledTimes(4);
+    expect(search.mock.calls.slice(2).map(([id, query]) => [id, query])).toEqual(refusedOnes.map((id) => [id, "dentist"]));
     expect(scope.getState($results)).toEqual([found]);
     expect(scope.getState($searchProblem)).toBeNull();
     await wait(600_000);
-    expect(search).toHaveBeenCalledTimes(4);
+    expect(search).toHaveBeenCalledTimes(2 + refusedOnes.length);
+  });
+
+  it("refused twice in a row still keeps what the others gave, and asks all of them for another text", async () => {
+    const { search, scope, type, start, wait } = await searched({ work: PAUSED });
+    await wait(1);
+    expect(search.mock.calls.slice(2).map(([id]) => id)).toEqual(["work"]);
+    expect(scope.getState($results)).toEqual([found]);
+    await wait(60_000);
+    expect(search.mock.calls.slice(3).map(([id]) => id)).toEqual(["work"]);
+    type("lunch");
+    start();
+    await wait(1);
+    expect(search.mock.calls.slice(4).map(([id, query]) => [id, query])).toEqual([["home", "lunch"], ["work", "lunch"]]);
   });
 
   it("does not go again for a text that is no longer there, nor twice for one searched again meanwhile", async () => {
+    const errors = vi.spyOn(console, "error");
     for (const change of ["type", "close"] as const) {
       const search = await searched({ home: PAUSED, work: PAUSED });
       search[change]("lunch");
       await search.wait(600);
       expect(search.search).toHaveBeenCalledTimes(2);
     }
+    expect(errors).not.toHaveBeenCalled();
     const { search, start, wait } = await searched({ home: PAUSED, work: PAUSED });
     start();
     await wait(1_000);
     expect(search).toHaveBeenCalledTimes(4);
+  });
+
+  it("on its way when an account signs out shows nothing of it under the same text typed again", async () => {
+    const answers: (() => void)[] = [];
+    const scope = fork({ handlers: [
+      [searchFx, ({ id }: { id: number }) => new Promise((done) => answers.push(() => done({ id, results: [dentist], failed: [], cut: false })))],
+      [signOutFx, async () => {}],
+    ] as never });
+    const [type, start, out] = [queryChanged, searchRequested, signOutFx].map((unit) => scopeBind(unit as EventCallable<string | void>, { scope }));
+    for (const text of ["dentist", "lunch"]) {
+      type(text);
+      start();
+    }
+    out();
+    await vi.waitFor(() => expect(scope.getState(signOutFx.pending)).toBe(false));
+    for (const [i, text] of ["dentist", "lunch"].entries()) {
+      type(text);
+      answers[i]();
+      await new Promise((done) => setTimeout(done, 0));
+      expect(scope.getState($results)).toBeNull();
+    }
   });
 
   it("gives the 40 best results", async () => {

@@ -1,11 +1,13 @@
 // Events without a network: what Google has taken since is in the answers saved before it
+import { written } from "./changes.test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromEvent } from "../../model/editor";
-import { eventWritten } from "../../model/events";
+import { eventsChanged } from "../../model/events";
 import { addDays, toDateKey, toTimeKey } from "../lib/date";
 import { wallClock } from "../lib/tz";
 import { amendSaved, cacheKey, clearCache, remember } from "./cache";
 import { calendarRef, deleteOccurrence, listEvents, moveEvent, patchEvent, respondToEvent, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
+import { savedEvent } from "./saved-events";
 import type { CalendarEvent, Scope } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -73,8 +75,8 @@ describe("without a network after a change", () => {
 
   it("a change made in another window is kept too, as that window tells of it", async () => {
     const { change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [TEAM]: [raw("b", 10, 9)] });
-    await change(async () => eventWritten({ calendarId: MINE, raw: raw("new", 12, 9) }), {});
-    await change(async () => eventWritten({ calendarId: TEAM, raw: raw("a", 11, 9), from: MINE }), {});
+    await change(async () => eventsChanged(written({ calendarId: MINE, raw: raw("new", 12, 9) })), {});
+    await change(async () => eventsChanged(written({ calendarId: TEAM, raw: raw("a", 11, 9), from: MINE })), {});
     expect(await shown(MINE)).toEqual(["new 12/9"]);
     expect(await shown(TEAM)).toEqual(["a 11/9", "b 10/9"]);
   });
@@ -255,7 +257,7 @@ describe("without a network after a change", () => {
     await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", d, h, { start: offsetFree(d, h, zone), end: offsetFree(d, h + 1, zone) }) });
     expect(await shown(MINE)).toEqual([`a ${d}/${h}`]);
     expect(await shown(WORK)).toEqual([`copy ${d}/${h}`]);
-    await change(async () => eventWritten({ calendarId: TEAM, raw: raw("in an empty calendar", d, h, { start: offsetFree(d, h, "Asia/Tokyo"), end: offsetFree(d, h + 1, "Asia/Tokyo") }) }), {});
+    await change(async () => eventsChanged(written({ calendarId: TEAM, raw: raw("in an empty calendar", d, h, { start: offsetFree(d, h, "Asia/Tokyo"), end: offsetFree(d, h + 1, "Asia/Tokyo") }) })), {});
     expect(await shown(TEAM)).toEqual([`in an empty calendar ${d}/${h}`]);
     for (const calendar of [MINE, WORK]) {
       const [e] = (await Promise.all(weeks.map((range) => listEvents(calendar, range)))).flat();
@@ -282,9 +284,9 @@ describe("without a network after a change", () => {
 
   it("an event is gone once Google answers that it is cancelled, without a time, or moved to a calendar never read", async () => {
     const { change, shown } = await saved({ [MINE]: [raw("a", 10, 9), raw("b", 11, 9), raw("c", 12, 9)] });
-    await change(async () => eventWritten({ calendarId: MINE, raw: { id: "a", status: "cancelled" } }), {});
+    await change(async () => eventsChanged(written({ calendarId: MINE, raw: { id: "a", status: "cancelled" } })), {});
     expect(await shown(MINE)).toEqual(["b 11/9", "c 12/9"]);
-    await change(async () => eventWritten({ calendarId: calendarRef("me@x", "never read"), raw: raw("b", 11, 9), from: MINE }), {});
+    await change(async () => eventsChanged(written({ calendarId: calendarRef("me@x", "never read"), raw: raw("b", 11, 9), from: MINE })), {});
     expect(await shown(MINE)).toEqual(["c 12/9"]);
   });
 
@@ -298,6 +300,47 @@ describe("without a network after a change", () => {
     answer({ items: [raw("a", 10, 9)] });
     expect((await reading).map((e) => e.start.getDate())).toEqual([10]);
     expect(await shown(MINE)).toEqual(["a 11/15"]);
+  });
+
+  it.each([["with a newer state of the event is saved as it came", 3, "a 13"], ["with an older one takes the change, whatever else is newer in it", 1, "a 12"]] as const)(
+    "an answer that comes after the change %s", async (_, version, expected) => {
+    const at = (minutes: number) => ({ updated: new Date(2026, 10, 9, 8, minutes).toISOString() });
+    const { event, change } = await saved({ [MINE]: [raw("a", 10, 9, at(1)), raw("b", 11, 9, at(9))] });
+    let answer = (_: unknown) => {};
+    googleRequest.mockImplementation(() => new Promise((done) => (answer = done)));
+    const range = { start: day(9), end: day(14) };
+    const reading = listEvents(MINE, range);
+    const draft = draftOf(event("a"));
+    await vi.waitFor(() => expect(googleRequest).toHaveBeenCalled());
+    const read = answer;
+    await change(() => moveEvent(draft), { PATCH: raw("a", 12, 9, at(2)) });
+    read({ items: [raw("a", 13, 9, at(version)), raw("b", 11, 9, at(9))] });
+    await reading;
+    expect((await listEvents(MINE, range)).map((e) => `${e.id} ${e.start.getDate()}`).sort()).toEqual([expected, "b 11"]);
+  });
+
+  it("the newest of an event in all of them is found, in either account that has the calendar", async () => {
+    clearCache();
+    const at = (minutes: number) => ({ updated: new Date(2026, 10, 9, 8, minutes).toISOString() });
+    const put = (account: string, id: string, items: RawEvent[]) =>
+      remember(`${account}|${cacheKey(`/calendar/v3/calendars/${encodeURIComponent(id)}/events`, { timeMin: items[0].updated as string })}`, { items }, 1);
+    expect(savedEvent(TEAM, "a")).toBeUndefined();
+    put("me@x", "team@group", [raw("a", 10, 9, at(1)), raw("other", 10, 9, at(8))]);
+    put("work@x", "team@group", [raw("a", 10, 9, at(3))]);
+    put("me@x", "team@group", [raw("a", 10, 9, at(2))]);
+    put("me@x", "mine", [raw("a", 10, 9, at(7))]);
+    expect([TEAM, TEAM_AT_WORK].map((c) => savedEvent(c, "a")?.updated)).toEqual([at(3).updated, at(3).updated]);
+  });
+
+  it("the newest of an event in all of them has the reminders the account asked for has itself", async () => {
+    clearCache();
+    const popup = (minutes: number) => ({ reminders: { useDefault: false, overrides: [{ method: "popup", minutes }] } });
+    const put = (account: string, minutes: number, list: Partial<RawEvent>) =>
+      remember(`${account}|${cacheKey("/calendar/v3/calendars/team%40group/events", { timeMin: "x" })}`, { items: [raw("a", 10, 9, { updated: new Date(2026, 10, 9, 8, minutes).toISOString(), ...list })] }, 1);
+    put("work@x", 3, popup(30));
+    expect(savedEvent(TEAM, "a")).toMatchObject({ id: "a", reminders: undefined });
+    put("me@x", 1, popup(5));
+    expect([TEAM, TEAM_AT_WORK].map((c) => savedEvent(c, "a")?.reminders)).toEqual([popup(5).reminders, popup(30).reminders]);
   });
 
   it("other saved answers and their age stay as they were", async () => {

@@ -233,8 +233,9 @@ describe("events in memory", () => {
 
   it("moves an event to another calendar", () => {
     const moved = day("a", 1);
-    const { ask, events } = store([moved, day("b", 2)]);
-    expect(ask("POST", "/a/move", { destination: "new" })).toEqual(moved);
+    const reminders = { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] };
+    const { ask, events } = store([{ ...moved, reminders }, day("b", 2)]);
+    expect(ask("POST", "/a/move", { destination: "new" })).toEqual({ ...moved, reminders, status: "cancelled" });
     expect(events).toEqual({ cal: [day("b", 2)], new: [moved] });
     ask("POST", "/b/move", { destination: "new" });
     expect(events.new).toEqual([moved, day("b", 2)]);

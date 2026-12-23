@@ -1,4 +1,5 @@
 // Reminders inside the app: the schedule sent to Rust, the window of two days and what starts a load
+import { deleted, written } from "../shared/api/changes.test-utils";
 import { allSettled, fork } from "effector";
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -8,7 +9,7 @@ import { t } from "../shared/i18n";
 import { formatTime, localTimeZone } from "../shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
-import { calendarsTouched, copiesLagFx, deletionSaved, eventsHidden, eventsRestored, eventWritten, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
+import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
 import { localeChanged } from "./locale";
 import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
@@ -438,7 +439,7 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([ME]);
     await allSettled(eventsRestored, { scope, params: { hidden, events: [] } });
     expect(sent()).toEqual([ME, WORK]);
-    await allSettled(deletionSaved, { scope, params: hidden });
+    await allSettled(eventsChanged, { scope, params: deleted(hidden) });
     await allSettled(localeChanged, { scope });
     expect(sent()).toEqual([ME]);
   });
@@ -452,13 +453,13 @@ describe("schedule sent to the app", () => {
     let answer = () => {};
     state.held = new Promise<void>((done) => (answer = done));
     const reading = allSettled(reloadRequested, { scope });
-    void allSettled(deletionSaved, { scope, params: { key: "k", calendarId: WORK, id: "e", copies: [] } });
-    void allSettled(eventWritten, { scope, params: moved(20) });
+    void allSettled(eventsChanged, { scope, params: deleted({ calendarId: WORK, id: "e" }) });
+    void allSettled(eventsChanged, { scope, params: written(moved(20)) });
     answer();
     await reading;
     expect(starts()).toEqual([`${ME} 20`]);
     state.busy = [ME];
-    await allSettled(eventWritten, { scope, params: moved(22) });
+    await allSettled(eventsChanged, { scope, params: written(moved(22)) });
     await allSettled(reloadRequested, { scope });
     expect(starts()).toEqual([`${ME} 22`, `${WORK} ${meetings[WORK].start.getHours()}`]);
   });
@@ -476,9 +477,9 @@ describe("schedule sent to the app", () => {
     state.held = new Promise<void>((done) => (answer = done));
     state.events = { [ME]: { ...copies[0], ...time }, [WORK]: copies[1] };
     void allSettled(reloadRequested, { scope });
-    void allSettled(eventWritten, { scope, params: {
+    void allSettled(eventsChanged, { scope, params: written({
       calendarId: ME, raw: { id: "m", iCalUID: "m@google", start: { dateTime: time.start.toISOString() }, end: { dateTime: time.end.toISOString() } },
-    } });
+    }) });
     answer();
     await settle();
     expect(hours()).toEqual([20, 20]);

@@ -50,8 +50,10 @@ export const keepTemporarilyFailed = (
 export type CalendarRange = {
   range: DateRange;
   events: CalendarEvent[];
-  /** when Google was asked, ms; absent for a saved copy */
+  /** when Google was asked, ms; absent for a saved copy and for an answer that may be out of date */
   at?: number;
+  /** the same, whatever became of the answer since: how old what is shown is */
+  asked?: number;
   /** Google refused it for good: there are no events */
   refused?: AppError;
 };
@@ -130,28 +132,31 @@ export const loadEvents = async (
   const pages = pageBatch();
   const at = Date.now();
   const savedParts = new Map<string, CalendarRange>();
-  const answerOf = async ({ id }: Calendar): Promise<CalendarRange> => {
+  const answerOf = async ({ id, account }: Calendar): Promise<CalendarRange> => {
     const known = fresh?.includes(id) ? earlier[id] : undefined;
     if (known?.refused) throw known.refused;
     if (known) return known;
     // a saved copy may know nothing of the changes Google has taken since, the events on screen have them
-    const orShown = (saved: CalendarRange): CalendarRange => {
+    const orShown = (saved: CalendarRange, offline: boolean): CalendarRange => {
       const shown = earlier[id];
-      return shown && hasEventsFor(shown, range) ? { ...shown, at: undefined } : saved;
+      if (!shown || !hasEventsFor(shown, range)) return saved;
+      if (shown.asked !== undefined) pages.shown(account, shown.asked, offline);
+      return { ...shown, at: undefined };
     };
     try {
-      return { range: read, events: await listEvents(id, read, readAndRemember), at };
+      return { range: read, events: await listEvents(id, read, readAndRemember), at, asked: at };
     } catch (e) {
       if (!savedAnswerHelps(e)) throw e;
+      const offline = toAppError(e).kind === "network";
       const newest = savedAt(id, range);
       if (newest !== undefined) {
         // the newest saved copy may be of the period itself alone
         const saved = savedAt(id, read) === newest ? read : range;
-        return orShown({ range: saved, events: await pages.whole((page) => listEvents(id, saved, page), toAppError(e)) });
+        return orShown({ range: saved, events: await pages.whole((page) => listEvents(id, saved, page), toAppError(e)), asked: newest }, offline);
       }
       const part = needed && (await pages.whole((page) => listSavedPart(id, range, needed, page), toAppError(e)));
       if (!part) throw e;
-      if (covers(part.range, range)) return orShown(part);
+      if (covers(part.range, range)) return orShown(part, offline);
       savedParts.set(id, part);
       throw e;
     }

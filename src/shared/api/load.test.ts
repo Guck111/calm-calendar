@@ -227,7 +227,7 @@ describe("a calendar Google refuses for a while", () => {
     expect(loaded.events.map((e) => e.key)).toEqual(["standup", "from home"]);
     expect(loaded).toMatchObject({ failed: ["work"], temporarilyFailed: ["work"] });
     expect(loaded.error).toBeUndefined();
-    expect(loaded.answers).toEqual({ work: earlier.work, home: { range, events: [ev("from home", "home", "b@x")], at: expect.any(Number) as number } });
+    expect(loaded.answers).toEqual({ work: earlier.work, home: { range, events: [ev("from home", "home", "b@x")], at: expect.any(Number) as number, asked: expect.any(Number) as number } });
   });
 
   it.each([

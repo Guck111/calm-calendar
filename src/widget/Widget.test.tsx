@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { EventsChanged } from "../shared/api/changes";
+import { written } from "../shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
@@ -31,7 +33,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload?: unknown) => void>(),
   openExternal: vi.fn(async (_url: string) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
-  onEventWritten: vi.fn((_: (written: { calendarId: string; raw: { id: string } }) => void): (() => void) => () => {}),
+  onEventsChanged: vi.fn((_: (change: EventsChanged) => void): (() => void) => () => {}),
   setSize: vi.fn(async (_size: unknown) => {}),
   setPosition: vi.fn(async (_position: unknown) => {}),
   startDragging: vi.fn(async () => {}),
@@ -55,7 +57,8 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent, onEventWritten: mocks.onEventWritten }));
+vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("../shared/api/changes", async (real) => ({ ...(await real<object>()), onEventsChanged: mocks.onEventsChanged }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     setSize: mocks.setSize,
@@ -422,12 +425,12 @@ describe("following the main window", () => {
 
 describe("quick add in the widget", () => {
   it("sends the main window what Google answered to a change made here, until it closes", async () => {
-    const written = { calendarId: MINE, raw: { id: "e" } };
-    const listeners = new Set<(w: typeof written) => void>();
-    mocks.onEventWritten.mockImplementation((l) => (listeners.add(l), () => listeners.delete(l)));
+    const change = written({ calendarId: MINE, raw: { id: "e" } });
+    const listeners = new Set<(change: EventsChanged) => void>();
+    mocks.onEventsChanged.mockImplementation((l) => (listeners.add(l), () => listeners.delete(l)));
     await show();
-    listeners.forEach((l) => l(written));
-    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "event-written")).toEqual([["event-written", written]]);
+    listeners.forEach((l) => l(change));
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-written")).toEqual([["events-written", change]]);
     cleanup();
     expect(listeners.size).toBe(0);
   });

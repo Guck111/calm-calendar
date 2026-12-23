@@ -50,7 +50,7 @@ const save = (data: Stored): void => {
       text = written;
       return;
     } catch {
-      entries = entries.sort(([, a], [, b]) => b.at - a.at).slice(0, Math.floor(entries.length / 2));
+      entries = entries.sort(([, a], [, b]) => ageOrder(b.at) - ageOrder(a.at)).slice(0, Math.floor(entries.length / 2));
       memory = Object.fromEntries(entries);
     }
   }
@@ -66,6 +66,10 @@ const current = (): Stored => {
   if (store && store.getItem(KEY) !== text) memory = null;
   return load();
 };
+
+/** The age of a saved answer to compare it by. One from the future was saved before the computer's clock was set back: how
+ *  old it is nobody knows, so every other one counts as newer */
+export const ageOrder = (at: number): number => (at <= Date.now() ? at : 0);
 
 const isLater = (at: number, requestedAt: number): boolean => at > requestedAt && at <= Date.now();
 
@@ -92,7 +96,7 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
     keys
-      .sort((a, b) => data[a].at - data[b].at)
+      .sort((a, b) => ageOrder(data[a].at) - ageOrder(data[b].at))
       .slice(0, keys.length - MAX_ENTRIES)
       .forEach((k) => delete data[k]);
   }
@@ -101,14 +105,14 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
-export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current());
+/** but for the empty ones, which have nothing to show */
+export const savedAnswers = (): [key: string, saved: CacheEntry][] => Object.entries(current()).filter(([, { body }]) => body);
 
 /** the answers saved for one path of an account, with what was asked, newest first */
 export const recallAll = (pathKey: string): { asked: URLSearchParams; saved: CacheEntry }[] =>
   savedAnswers()
     .filter(([key]) => key.startsWith(`${pathKey}?`))
-    .map(([key, saved]) => ({ asked: new URLSearchParams(key.split("?")[1]), saved }))
-    .sort((a, b) => b.saved.at - a.saved.at);
+    .map(([key, saved]) => ({ asked: new URLSearchParams(key.split("?")[1]), saved }));
 
 type Amend = (key: string, body: unknown) => unknown;
 /** the changes made while each read is on its way: its answer may be from before them */

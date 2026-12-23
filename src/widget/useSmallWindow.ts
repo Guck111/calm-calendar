@@ -3,7 +3,7 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
 import { broadcast, subscribe } from "../shared/api/bus";
-import { onEventWritten } from "../shared/api/calendar";
+import { onEventsChanged } from "../shared/api/changes";
 import { received, type SharedSchedule } from "../shared/api/schedule";
 import type { SharedTasks } from "../shared/api/tasks";
 import { authChanged, monthShown, scheduleAsked, scheduleShared, scheduleShown, tasksAsked, tasksShared, widgetStarted } from "./model";
@@ -33,7 +33,7 @@ export const useSmallWindow = ({ schedule, month = false }: Follows): void => {
     start();
     const offs = [
       subscribe("auth-changed", () => onAuth()),
-      onEventWritten((written) => broadcast("event-written", written)),
+      onEventsChanged((change) => broadcast("events-written", change)),
       // what was sent before this window listened is asked for
       subscribe<SharedSchedule>("events-shared", (schedule) => sent(received(schedule)), () => ask()),
     ];

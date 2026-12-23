@@ -1,4 +1,5 @@
 // What the saved answers have of a period: which one is the newest, and parts of it when none has it whole
+import { ageOrder } from "./cache";
 import { eventsQuery, listEvents, savedOf, type PageReader } from "./calendar";
 import { recallNewest, savedPeriods } from "./saved-events";
 import type { CalendarEvent } from "./types";
@@ -15,7 +16,7 @@ export const listSavedPart = async (
     savedPeriods(savedOf(calendarId), eventsQuery({ ...range, start })).map(({ timeMin, timeMax, at }) => ({ start: new Date(timeMin), end: new Date(timeMax), at }));
   const parts = [range.start, needed].map(partFrom).find((periods) => periods.some(({ end }) => end > needed));
   if (!parts) return undefined;
-  const newestFirst = [...parts].sort((a, b) => b.at - a.at);
+  const newestFirst = [...parts].sort((a, b) => ageOrder(b.at) - ageOrder(a.at));
   const lists = await Promise.all(newestFirst.map((period) => listEvents(calendarId, period, read)));
   // an event over the end of one period is in the next one too: the newer answer knows its time, or that it is gone
   const isKnownNewer = (e: CalendarEvent, i: number) =>

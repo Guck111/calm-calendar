@@ -1,9 +1,11 @@
+import { fromOf } from "../shared/api/changes";
 import { keepWindowWhile } from "../shared/api/session";
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { t } from "../shared/i18n";
 import {
+  alreadyGone,
   bodyBaseline,
   deleteOccurrence,
   deletedCopies,
@@ -13,7 +15,6 @@ import {
   laterOccurrence,
   loadSeries,
   moveEvent,
-  occurrenceStart,
   movedTo,
   onlyCopiesFailed,
   patchEvent,
@@ -47,7 +48,7 @@ import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rru
 import { overLimit } from "../shared/api/bridge";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
-import { actionFailed, actionStarted, calendarsTouched, deleteKey, deletionSaved, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";
+import { actionFailed, actionStarted, calendarsTouched, changePutIn, deleteKey, eventShifted, rereadRequested, type Hidden, type HiddenCopy } from "./events";
 import { languageChanged } from "./locale";
 
 export const eventOpened = createEvent<CalendarEvent>();
@@ -643,7 +644,7 @@ export const deletionKey = (c: Change): string => deleteKey(c.draft.originalCale
 export const hiddenFor = ({ draft, scope }: Change): Hidden => {
   const inCalendar = (calendarId: string, id: string, recurringEventId?: string): HiddenCopy =>
     scope === "following" && recurringEventId
-      ? { calendarId, recurringEventId, from: occurrenceStart({ start: draftStart(draft), originalStart: draft.originalStart, timeZone: draft.timeZone }) }
+      ? { calendarId, recurringEventId, from: fromOf(draft.originalStart, draftStart(draft), draft.timeZone, draft.allDay) }
       : { calendarId, id };
   return {
     key: deletionKey({ draft, scope }),
@@ -654,14 +655,6 @@ export const hiddenFor = ({ draft, scope }: Change): Hidden => {
 
 const toldBySplit = (e: AppError): boolean => e.splitHere === true;
 sample({ clock: deleteFx.failData.filter({ fn: (e) => !toldBySplit(e) && !overLimit(e) }), fn: deleteFailure, target: actionFailed });
-// before the reload: it takes the events as they are now
-sample({ clock: deleteFx.done, fn: ({ params }) => hiddenFor(params), target: deletionSaved });
-sample({
-  clock: deleteFx.fail.filter({ fn: ({ error }) => onlyCopiesFailed(error) }),
-  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is a copy in no calendar, so it hides nothing
-  fn: ({ params }) => ({ ...hiddenFor(params), copies: [] }),
-  target: deletionSaved,
-});
 // Google may take the copies in the user's other accounts away too, and no event tells of it
 sample({
   clock: deleteFx.finally,
@@ -670,8 +663,16 @@ sample({
 });
 const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
 sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
-const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
-sample({ clock: mayHaveChanged, fn: () => undefined, target: rereadRequested });
+/** a write that failed has changed something before that */
+const $partDone = createStore(false).on(changePutIn, () => true).reset([saveFx, rsvpFx]);
+// a part of the save may be done, or the event is gone in Google
+sample({
+  clock: merge([saveFx.failData, rsvpFx.failData]),
+  source: $partDone,
+  filter: (partDone, e) => partDone || Boolean(e.draft) || alreadyGone(e),
+  fn: () => undefined,
+  target: rereadRequested,
+});
 // UI errors during save (Rust logs Google responses) go to the log
 for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveFx]] as const) {
   fx.failData.watch((e) => e.kind === "other" && logError(`${name} event failed`, e));

@@ -6,7 +6,7 @@ import type { AppError, Creation, EventDraft } from "./types";
 
 type Body = Record<string, unknown>;
 type Query = Record<string, string>;
-type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: Query, body?: Body) => Promise<T>;
+export type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: Query, body?: Body) => Promise<T>;
 
 /** Google may have done the request: its answer did not come, or could not be read. Without the saved sign-in the request
  *  never left the computer */
@@ -34,8 +34,20 @@ export const triedOnce = (creation: Creation, body: Body): Creation => ({
   tried: [...creation.tried, Object.fromEntries(Object.entries(body).map(([field, value]) => [field, fieldText(value)]))],
 });
 
-/** "As in the calendar" also drops the event's own list of reminders */
-const CLEARED: Body = { reminders: { useDefault: true, overrides: null } };
+/** "As in the calendar" also drops the event's own list of reminders. No repeat is an empty list, as for a series */
+const CLEARED: Body = { reminders: { useDefault: true, overrides: null }, recurrence: [] };
+
+const HIDDEN = "extendedProperties";
+type Hidden = Record<string, Record<string, unknown>>;
+/** Google changes the hidden fields one by one: one tried before and not wanted now stays unless it is named with a null
+ *  https://developers.google.com/workspace/calendar/api/guides/extended-properties */
+const hiddenNow = (tried: Creation["tried"], now: Hidden = {}): Hidden => {
+  const before = tried.flatMap((sent) => (sent[HIDDEN] ? Object.entries(JSON.parse(sent[HIDDEN]) as Hidden) : []));
+  const result: Hidden = {};
+  for (const [scope, fields] of before) for (const key of Object.keys(fields)) result[scope] = { ...result[scope], [key]: null };
+  for (const [scope, fields] of Object.entries(now)) result[scope] = { ...result[scope], ...fields };
+  return result;
+};
 
 /** Fields that may differ in the event one of the earlier requests made. Start and end go together, Google checks them
  *  as a pair */
@@ -43,25 +55,32 @@ const changedSince = (tried: Creation["tried"], body: Body): Body => {
   const differs = (field: string) => tried.some((sent) => sent[field] !== (field in body ? fieldText(body[field]) : undefined));
   const changed = [...tried.flatMap(Object.keys), ...Object.keys(body)].filter(differs);
   if (changed.includes("start") || changed.includes("end")) changed.push("start", "end");
-  return Object.fromEntries(changed.map((field) => [field, body[field] ?? CLEARED[field] ?? null]));
+  return Object.fromEntries(changed.map((field) =>
+    [field, field === HIDDEN ? hiddenNow(tried, body[HIDDEN] as Hidden | undefined) : (body[field] ?? CLEARED[field] ?? null)]));
 };
 
-const isThere = async (send: Send, { calendarId, id }: Creation): Promise<boolean> => {
+type Made = { id: string; status?: string };
+
+const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Made | undefined> => {
   try {
-    return (await send<{ status?: string }>(calendarId, "GET", `/${id}`)).status !== "cancelled";
+    const event = await send<Made>(calendarId, "GET", `/${id}`);
+    return event.status === "cancelled" ? undefined : event;
   } catch (e) {
-    if (toAppError(e).status === 404) return false;
+    if (toAppError(e).status === 404) return undefined;
     throw e;
   }
 };
 
-/** @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
+/** @param look called before Google is asked for an event of an earlier request; what it returns is told of that event when
+ *  it is as it is to be: no request brings it then
+ *  @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
  *  @returns id of the event */
 export const createOnce = async (
   send: Send,
   creation: Creation,
   body: Body,
-  query?: Query,
+  query: Query | undefined,
+  look: () => (event: Made) => void,
   idsLeft = creation.tried.length,
 ): Promise<string> => {
   const { id, calendarId, tried } = creation;
@@ -73,14 +92,16 @@ export const createOnce = async (
     if (toAppError(e).status !== 409) throw e;
     taken = e;
   }
-  if (!(await isThere(send, creation))) {
+  const found = look();
+  const made = await madeBefore(send, creation);
+  if (!made) {
     if (!idsLeft) throw taken;
-    return createOnce(send, { ...creation, id: nextId(id) }, body, query, idsLeft - 1);
+    return createOnce(send, { ...creation, id: nextId(id) }, body, query, look, idsLeft - 1);
   }
   const changed = changedSince(tried, body);
   if (Object.keys(changed).length) {
     await send(calendarId, "PATCH", `/${id}`, "conferenceData" in changed ? { conferenceDataVersion: "1", ...query } : query, changed);
-  }
+  } else found(made);
   return id;
 };
 
