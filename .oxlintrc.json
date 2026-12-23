@@ -91,7 +91,8 @@
       "files": ["e2e/**"],
       "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "regex": "^(\\.\\./)+src(/|$)", "message": "write @/ for src/: @/shared/..., @/model/..." }] }] }
     },
-    { "files": ["src/shared/i18n/**"], "rules": { "eslint/max-lines": "off" } },
+    // dictionaries: a line for every text of a language, nothing to split by subject
+    { "files": ["src/shared/i18n/**", "analytics/src/texts.ts"], "rules": { "eslint/max-lines": "off" } },
     {
       "files": ["**/*.test.{ts,tsx,mjs}", "**/*.test-utils.{ts,tsx}", "e2e/**"],
       "rules": {

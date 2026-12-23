@@ -1,9 +1,6 @@
 {
   "nestedTernaries": 99,
   "files": {
-    "analytics/src/texts.ts": {
-      "eslint(max-lines): File has too many lines (860).": 1
-    },
     "src/agenda/agenda.ts": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
     },
