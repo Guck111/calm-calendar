@@ -1,7 +1,8 @@
 ; An .msi installed after the .exe goes to its own folder (src-tauri/wix/install-dir.wxs), so both copies can live side
 ; by side and share the autostart entry, the settings folders and, with an .msi of Tauri CLI 2.13.0 or earlier,
-; HKCU\${MANUPRODUCTKEY}, where that .msi keeps its InstallDir (a later one keeps it in HKLM). Tauri's uninstaller of the .exe removes the autostart entry, and with "Delete the application data" ticked
-; (or /DELETEAPPDATA) the whole key and the settings folders: the hooks keep what still belongs to the .msi copy.
+; HKCU\${MANUPRODUCTKEY}, where that .msi keeps its InstallDir (a later one keeps it in HKLM). Tauri's uninstaller of
+; the .exe removes the autostart entry, and with "Delete the application data" ticked (or /DELETEAPPDATA) the whole key
+; and the settings folders: the hooks keep what still belongs to the .msi copy.
 ; The autostart entry read before the uninstall. A Var, declared out here: the hooks go inside Section Uninstall, and the
 ; template's macros between the two hooks overwrite the registers
 Var CalmAutostart
