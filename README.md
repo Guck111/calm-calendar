@@ -7,7 +7,7 @@
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE)
 
-**[⬇ Get it from Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW)** · **[Installer on GitHub](https://github.com/Guck111/calm-calendar/releases/latest)** · **[Website](https://calmcalendar.co.uk)** · **[What's new](CHANGELOG.md)** · **[All features](docs/features.md)** · **[Telegram channel](https://t.me/+hEZ09zPGc-9mZDVi)**
+**[⬇ Get it from Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=github)** · **[Installer on GitHub](https://github.com/Guck111/calm-calendar/releases/latest)** · **[Website](https://calmcalendar.co.uk)** · **[What's new](CHANGELOG.md)** · **[All features](docs/features.md)** · **[Telegram channel](https://t.me/+hEZ09zPGc-9mZDVi)**
 
 ![Calm Calendar week view with Google Calendar events on Windows](site/shots/yellow/week-light.webp)
 
@@ -15,7 +15,7 @@ Please [report security issues privately](SECURITY.md).
 
 ## Download and install
 
-1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
+1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=github), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
 
    From a terminal, the Store version installs with:
 
