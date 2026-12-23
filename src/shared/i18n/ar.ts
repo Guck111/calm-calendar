@@ -323,6 +323,8 @@ export const ar: Dict = {
     placeholder: "بحث (Ctrl+F)",
     label: "البحث في الأحداث",
     searching: "جارٍ البحث…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `النتائج: ${n}`,
     nothing: "لم يُعثر على شيء",
     failed: (message: string) => `تعذّر البحث: ${message}`,
     partial: (names: string) => `لم تستجب بعض التقويمات: ${names}`,

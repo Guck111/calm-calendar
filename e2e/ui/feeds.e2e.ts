@@ -75,7 +75,7 @@ test.describe("with a subscription already added", () => {
   test("search finds events of the subscription", async ({ page, t }) => {
     await openApp(page);
     await page.keyboard.press("Control+f");
-    await page.getByRole("textbox", { name: t.search.label }).fill("football");
+    await page.getByRole("combobox", { name: t.search.label }).fill("football");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox").getByRole("option").filter({ hasText: "Football: City vs United" })).toBeVisible();
   });

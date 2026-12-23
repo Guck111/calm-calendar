@@ -293,6 +293,8 @@ export const ja: Dict = {
     placeholder: "検索 (Ctrl+F)",
     label: "予定を検索",
     searching: "検索中…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `${n} 件見つかりました`,
     nothing: "見つかりませんでした",
     failed: (message: string) => `検索できませんでした: ${message}`,
     partial: (names: string) => `応答しなかったカレンダー: ${names}`,

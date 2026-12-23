@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import { type Scope } from "effector";
+import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $opened } from "@/model/editor";
-import { $query, searchFocusRequested, searchFx } from "@/model/search";
+import { $query, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
 import { $cursor, $view } from "@/model/view";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -38,7 +38,7 @@ const show = async (answers: Found[] = [{ results: [dentist, trip] }]) => {
   return { scope, search };
 };
 
-const box = () => screen.getByRole("textbox", { name: "Search events" }) as HTMLInputElement;
+const box = () => screen.getByRole("combobox", { name: "Search events" }) as HTMLInputElement;
 const type = async (text: string) => {
   fireEvent.change(box(), { target: { value: text } });
   await act(async () => void vi.advanceTimersByTime(350));
@@ -97,6 +97,84 @@ describe("search", () => {
     expect(scope.getState($query)).toBe("zzz");
   });
 
+  it("the first result is chosen, arrows go round the results and Enter opens the chosen one", async () => {
+    const scrolled: [string | null, unknown][] = [];
+    Element.prototype.scrollIntoView = function (this: Element, where) {
+      scrolled.push([this.textContent, where]);
+    };
+    const { scope } = await show();
+    await type("den");
+    const chosen = () => screen.getByRole("option", { selected: true });
+    const key = (k: string) => fireEvent.keyDown(box(), { key: k });
+    const followed = () => expect(document.getElementById(box().getAttribute("aria-activedescendant") as string)).toBe(chosen());
+    expect(chosen().textContent).toContain("Dentist");
+    followed();
+    expect(key("ArrowDown")).toBe(false);
+    expect(chosen().textContent).toContain("Trip");
+    expect(chosen().className).toContain("active");
+    expect(screen.getByRole("option", { selected: false }).className).not.toContain("active");
+    followed();
+    key("ArrowDown");
+    expect(chosen().textContent).toContain("Dentist");
+    expect(key("ArrowUp")).toBe(false);
+    expect(chosen().textContent).toContain("Trip");
+    expect(scrolled.map(([row, where]) => [row?.includes("Trip"), where])).toEqual([true, false, true].map((trips) => [trips, { block: "nearest" }]));
+    key("Enter");
+    expect(scope.getState($opened)?.key).toBe("t");
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("the mouse chooses by hovering and leaves the focus in the field; other text starts from the first result", async () => {
+    await show();
+    await type("den");
+    const trips = screen.getByRole("option", { name: /Trip/ });
+    fireEvent.mouseMove(trips);
+    expect(trips.getAttribute("aria-selected")).toBe("true");
+    expect(fireEvent.mouseDown(trips)).toBe(false);
+    expect(trips.tabIndex).toBe(-1);
+    await type("dent");
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
+  });
+
+  it("a screen reader hears how many results there are, and whether the list is open", async () => {
+    await show([{ results: [dentist, trip] }, new Error("No internet")]);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    expect(screen.queryByText("Nothing found")).toBeNull();
+    expect([box().getAttribute("aria-expanded"), box().getAttribute("aria-controls"), box().getAttribute("aria-activedescendant")]).toEqual(["false", null, null]);
+    await type("den");
+    expect(status.textContent).toBe("Results: 2");
+    expect(box().getAttribute("aria-expanded")).toBe("true");
+    expect(box().getAttribute("aria-controls")).toBe("search-list");
+    expect(screen.getByRole("listbox", { name: "Search events" }).id).toBe("search-list");
+    expect(screen.queryByText("Nothing found")).toBeNull();
+    await type("dent");
+    // the alert says it
+    expect(status.textContent).toBe("");
+  });
+
+  it("the keys that choose a word while Japanese is typed do nothing here", async () => {
+    const { scope } = await show();
+    await type("den");
+    for (const key of ["ArrowDown", "Enter", "Escape"]) expect(fireEvent.keyDown(box(), { key, isComposing: true })).toBe(true);
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
+    expect([scope.getState($opened), scope.getState($query)]).toEqual([null, "den"]);
+  });
+
+  it("arrows with no results do nothing, and with fewer results than before the last one is chosen", async () => {
+    const { scope } = await show([{ results: [] }, { results: [dentist, trip] }, { results: [dentist] }]);
+    await type("zzz");
+    expect(fireEvent.keyDown(box(), { key: "ArrowDown" })).toBe(false);
+    expect(box().hasAttribute("aria-activedescendant")).toBe(false);
+    // the same text searched again
+    const again = () => act(async () => void allSettled(searchRequested, { scope }));
+    await again();
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    await again();
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
+  });
+
   it("Esc clears and leaves the search; other keys don't", async () => {
     const { scope } = await show();
     await type("dentist");
@@ -112,9 +190,12 @@ describe("search", () => {
   it("nothing found says so; a new search of the same text says it is searching", async () => {
     await show([{ results: [] }, "pending"]);
     await type("zzz");
-    expect(screen.getByRole("listbox").textContent).toBe("Nothing found");
+    // on screen and to a screen reader
+    const said = () => [screen.getByRole("status").textContent, screen.getByText(/./, { selector: "[aria-hidden=true]" }).textContent];
+    expect(said()).toEqual(["Nothing found", "Nothing found"]);
+    expect(screen.queryByRole("listbox")).toBeNull();
     await type("zzz ");
-    expect(screen.getByRole("listbox").textContent).toBe("Searching…");
+    expect(said()).toEqual(["Searching…", "Searching…"]);
   });
 
   it("a failed search says why instead of 'nothing found'", async () => {

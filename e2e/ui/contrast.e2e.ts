@@ -87,7 +87,7 @@ for (const style of STYLES) {
       await expectSurface(page.getByRole("complementary", { name: t.welcome.title }), "a corner card");
       await page.keyboard.press("Control+f");
       await page.keyboard.type("team");
-      await expectSurface(page.locator("main header").getByRole("listbox"), "the search results");
+      await expectSurface(page.locator("main header").getByRole("listbox").locator(".."), "the search results");
       await page.keyboard.press("Escape");
       await expectSurface(await openSettings(page, t), "Settings");
       await page.keyboard.press("Escape");

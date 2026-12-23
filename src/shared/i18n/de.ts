@@ -306,6 +306,8 @@ export const de: Dict = {
     placeholder: "Suchen (Strg+F)",
     label: "Termine suchen",
     searching: "Suche läuft…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Treffer: ${n}`,
     nothing: "Nichts gefunden",
     failed: (message: string) => `Suche fehlgeschlagen: ${message}`,
     partial: (names: string) => `Einige Kalender haben nicht geantwortet: ${names}`,

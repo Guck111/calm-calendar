@@ -48,7 +48,7 @@ test("search for the text", async ({ page, t }) => {
   await page.keyboard.type("sprint");
   await menu.getByRole("option", { name: t.commands.search("sprint") }).click();
   await expect(menu).toBeHidden();
-  await expect(page.getByRole("textbox", { name: t.search.label })).toHaveValue("sprint");
+  await expect(page.getByRole("combobox", { name: t.search.label })).toHaveValue("sprint");
   await expect(page.getByRole("option").filter({ hasText: "Sprint demo" })).toBeVisible();
 });
 

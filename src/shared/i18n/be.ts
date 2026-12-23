@@ -374,6 +374,8 @@ export const be: Dict = {
     placeholder: "Пошук (Ctrl+F)",
     label: "Пошук падзей",
     searching: "Шукаю…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Знойдзена: ${n}`,
     nothing: "Нічога не знойдзена",
     failed: (message: string) => `Не ўдалося выканаць пошук: ${message}`,
     partial: (names: string) => `Не адказалі календары: ${names}`,

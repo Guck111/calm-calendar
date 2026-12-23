@@ -22,6 +22,7 @@ import { parseQuick, quickToDraft } from "@/shared/lib/quick";
 import { tasksPanelRequested } from "@/model/sidebar";
 import { cx } from "./Button";
 import { TitlePhrase } from "./TitlePhrase";
+import { useChoice } from "./useChoice";
 import s from "./CommandMenu.module.css";
 
 const LIST_ID = "command-menu-list";
@@ -34,7 +35,6 @@ type DialogProps = {
 
 const CommandDialog = ({ onClose, subject }: DialogProps) => {
   const [text, setText] = useState("");
-  const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const [move, patch, showShortcuts, showWelcome, openFree, showTasks] = useUnit([
     eventMoved,
@@ -61,7 +61,8 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
     new Date(),
     subject && { title: subject.title, allDay: subject.allDay, hasMeet: Boolean(subject.meeting) },
   ).filter((command) => !demo || !["welcome", "meet"].includes(command.kind));
-  const current = Math.min(active, Math.max(0, commands.length - 1));
+  const choice = useChoice(LIST_ID, commands.length);
+  const { current } = choice;
 
   useEffect(() => input.current?.focus(), []);
 
@@ -117,11 +118,10 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      setActive((current + step + commands.length) % Math.max(1, commands.length));
-    } else if (e.key === "Enter") {
+    // the keys choose a word while Japanese or Chinese is typed
+    if (e.nativeEvent.isComposing) return;
+    choice.onArrow(e);
+    if (e.key === "Enter") {
       e.preventDefault();
       if (commands[current]) run(commands[current]);
     } else if (e.key === "Escape") {
@@ -137,16 +137,17 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
           ref={input}
           className={s.input}
           role="combobox"
+          aria-label={t.commands.title}
+          aria-autocomplete="list"
           aria-expanded="true"
           aria-controls={LIST_ID}
-          aria-activedescendant={commands.length ? `${LIST_ID}-${current}` : undefined}
-          aria-label={t.commands.title}
+          aria-activedescendant={choice.rowId}
           placeholder={t.commands.placeholder}
           spellCheck={false}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            setActive(0);
+            choice.restart();
           }}
           onKeyDown={onKeyDown}
         />
@@ -155,14 +156,12 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
           {commands.map((c, i) => (
             <li
               key={`${c.kind}-${i}`}
-              id={`${LIST_ID}-${i}`}
               role="option"
               aria-label={commandLabel(c)}
               aria-selected={i === current}
               className={cx(s.item, "text" in c && s.phrase, i === current && s.active)}
-              onMouseMove={() => setActive(i)}
-              onMouseDown={(e) => e.preventDefault()}
               onClick={() => run(c)}
+              {...choice.row(i)}
             >
               {c.kind === "create" || c.kind === "search" ? (
                 <TitlePhrase phrase={t.commands[c.kind]} title={c.text} className={s.title} />

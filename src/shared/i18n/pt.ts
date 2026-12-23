@@ -312,6 +312,8 @@ export const pt: Dict = {
     placeholder: "Pesquisar (Ctrl+F)",
     label: "Pesquisar eventos",
     searching: "Pesquisando…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Resultados: ${n}`,
     nothing: "Nada encontrado",
     failed: (message: string) => `Não foi possível pesquisar: ${message}`,
     partial: (names: string) => `Algumas agendas não responderam: ${names}`,

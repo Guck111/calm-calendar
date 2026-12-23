@@ -230,7 +230,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - A series over a change of clocks and an all-day series, renamed or deleted "this and following" from a day before the change: every occurrence stays where it was. Live: `e2e/live/series.live.ts` "a new title from an occurrence keeps every occurrence where it was", `e2e/live/series.live.ts` "deleting from an occurrence leaves exactly the occurrences before it" (cases "weekly across the change of clocks", "all-day, weekly with COUNT").
 
 ### Time zones
-- Form time zone field, "Your time". Auto: `e2e/ui/features.e2e.ts` "an event in New York time: the form shows your time".
+- Form time zone field, "Your time". Auto: `e2e/ui/features.e2e.ts` "an event in New York time: the form shows your time", `src/ui/EventEditor.test.tsx` "the time in mine ends when the event ends, also with an end zone of its own and over a clock change".
 - Zone kept on edit and drag. Auto: `src/model/timezones.test.ts` "dragging keeps the event", `src/model/timezones.test.ts` "saving without edits changes neither the instant nor the time zone".
 - A different end zone is kept until the zone changes. Auto: `src/model/timezones.test.ts` "the end time zone is kept as long as".
 - Second time zone column in Week and Day. Auto: `e2e/ui/features.e2e.ts` "second time zone: an extra hour column in Week and Day".
@@ -318,6 +318,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Quick add in the widget and the shortcut window. Auto: `e2e/ui/hotkey.e2e.ts` "the quick add window: type, Enter, the field is empty again", `e2e/app/main.app.mjs` "quick add creates an event for tomorrow".
 
 ### Search
+- Arrows and the mouse choose a result, Enter opens it; a screen reader hears the number of results and the chosen one, in the command menu too. Auto: `src/ui/Search.test.tsx` "the first result is chosen, arrows go round the results and Enter opens the chosen one", `e2e/ui/views.e2e.ts` "the accessibility tree has the field, its list, the chosen row and what is said".
 - Ctrl+F or /, a click opens the event on its day. Auto: `e2e/ui/views.e2e.ts` "search: Ctrl+F, results, a click opens the event on its day".
 - Upcoming first, then the past newest first. Auto: `src/shared/api/calendar-read.test.ts` "upcoming results first, nearest first; then past ones, newest first".
 - One meeting in several accounts found once. Auto: `src/model/search.test.ts` "keeps the copies of one meeting together within the 40 results".

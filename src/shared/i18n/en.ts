@@ -304,6 +304,8 @@ export const en: Dict = {
     placeholder: "Search (Ctrl+F)",
     label: "Search events",
     searching: "Searching…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Results: ${n}`,
     nothing: "Nothing found",
     failed: (message: string) => `Couldn't search: ${message}`,
     partial: (names: string) => `Some calendars didn't respond: ${names}`,

@@ -333,6 +333,8 @@ export const ru = {
     placeholder: "Поиск (Ctrl+F)",
     label: "Поиск событий",
     searching: "Ищу…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Найдено: ${n}`,
     nothing: "Ничего не найдено",
     failed: (message: string) => `Не удалось выполнить поиск: ${message}`,
     partial: (names: string) => `Не ответили календари: ${names}`,

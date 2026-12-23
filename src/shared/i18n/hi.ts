@@ -301,6 +301,8 @@ export const hi: Dict = {
     placeholder: "खोजें (Ctrl+F)",
     label: "इवेंट खोजें",
     searching: "खोज रहे हैं…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `परिणाम: ${n}`,
     nothing: "कुछ नहीं मिला",
     failed: (message: string) => `खोज नहीं हो सकी: ${message}`,
     partial: (names: string) => `कुछ कैलेंडर ने जवाब नहीं दिया: ${names}`,

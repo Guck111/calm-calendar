@@ -190,7 +190,7 @@ describe("toolbar", () => {
 
   it("search and free time sit in the toolbar", async () => {
     await show();
-    expect(screen.getByRole("textbox", { name: "Search events" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Search events" })).toBeTruthy();
     expect(button("Free time")).toBeTruthy();
   });
 

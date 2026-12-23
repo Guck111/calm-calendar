@@ -116,10 +116,6 @@
     "src/ui/RepeatField.tsx": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
-    "src/ui/Search.tsx": {
-      "jsx-a11y(role-has-required-aria-props): `option` role is missing required aria props `aria-selected`.": 1,
-      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
-    },
     "src/ui/Settings.tsx": {
       "eslint(max-lines): File has too many lines (792).": 1,
       "jsx-a11y(interactive-supports-focus): Elements with the 'tablist' interactive role must be focusable.": 1,

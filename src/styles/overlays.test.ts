@@ -162,10 +162,10 @@ describe("screens built from the designed parts", () => {
     ]);
   });
 
-  it("search results and found times are task rows", () => {
-    expect([rule(searchRaw, ".item").get("border-radius"), rule(searchRaw, ".item:hover,\n.item:focus-visible").get("background")]).toEqual([
+  it("search results and found times are task rows, the chosen result looks like the chosen command", () => {
+    expect([rule(searchRaw, ".item").get("border-radius"), rule(searchRaw, ".active").get("background")]).toEqual([
       "var(--row-radius)",
-      "var(--row-hover)",
+      rule(commandsRaw, ".active").get("background"),
     ]);
     expect([rule(findTimeRaw, ".slot").get("border-radius"), rule(findTimeRaw, ".slot:hover").get("background")]).toEqual([
       "var(--row-radius)",

@@ -293,6 +293,8 @@ export const zh: Dict = {
     placeholder: "搜索 (Ctrl+F)",
     label: "搜索活动",
     searching: "正在搜索…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `找到 ${n} 个结果`,
     nothing: "未找到结果",
     failed: (message: string) => `无法搜索：${message}`,
     partial: (names: string) => `部分日历未响应：${names}`,

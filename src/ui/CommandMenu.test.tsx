@@ -137,6 +137,13 @@ describe("the list", () => {
     expect(selected()).toBe("Today");
   });
 
+  it("the keys that choose a word while Japanese is typed do not move the choice, run or close", async () => {
+    await show();
+    ctrlK();
+    for (const key of ["ArrowDown", "Enter", "Escape"]) expect(fireEvent.keyDown(box(), { key, isComposing: true })).toBe(true);
+    expect(selected()).toBe("New event");
+  });
+
   it("the mouse chooses by hovering and doesn't take the focus", async () => {
     await show();
     ctrlK();

@@ -104,7 +104,7 @@ test("holidays: a country's calendar as a separate group, read only", async ({ p
 test("search: Ctrl+F, results, a click opens the event on its day", async ({ page, t }) => {
   await openApp(page);
   await page.keyboard.press("Control+f");
-  const field = page.getByRole("textbox", { name: t.search.label });
+  const field = page.getByRole("combobox", { name: t.search.label });
   await expect(field).toBeFocused();
   await field.fill("sprint");
   const result = page.getByRole("option").filter({ hasText: "Sprint demo" });
@@ -112,6 +112,54 @@ test("search: Ctrl+F, results, a click opens the event on its day", async ({ pag
   await result.click();
   await expect(dialog(page).getByRole("heading", { name: "Sprint demo" })).toBeVisible();
 });
+
+for (const where of ["search", "command menu"] as const) {
+  test(`${where}: the accessibility tree has the field, its list, the chosen row and what is said`, async ({ page, t }) => {
+    await openApp(page);
+    const search = where === "search";
+    await page.keyboard.press(search ? "Control+f" : "Control+k");
+    const name = search ? t.search.label : t.commands.title;
+    const field = page.getByRole("combobox", { name });
+    await expect(field).toBeFocused();
+    await field.fill(search ? "team" : "day");
+    const list = page.getByRole("listbox", { name });
+    await expect(list).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    type Value = { value?: unknown; relatedNodes?: { backendDOMNodeId: number }[] };
+    type Node = { role?: Value; name?: Value; backendDOMNodeId: number; properties?: { name: string; value: Value }[] };
+    const tree = async () => {
+      const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as unknown as { nodes: Node[] };
+      const prop = (n: Node | undefined, key: string) => n?.properties?.find((p) => p.name === key)?.value;
+      const input = nodes.find((n) => prop(n, "focused")?.value === true && n.role?.value === "combobox");
+      const options = nodes.filter((n) => n.role?.value === "option");
+      const at = prop(input, "activedescendant")?.relatedNodes?.[0].backendDOMNodeId;
+      return {
+        expanded: prop(input, "expanded")?.value,
+        chosen: options.filter((n) => prop(n, "selected")?.value === true).map((n) => n.name?.value),
+        followed: options.filter((n) => n.backendDOMNodeId === at).map((n) => n.name?.value),
+        options: options.length,
+      };
+    };
+    const names = await list.getByRole("option").allTextContents();
+    expect(names.length).toBeGreaterThan(1);
+    const first = await tree();
+    expect(first).toMatchObject({ expanded: true, options: names.length });
+    expect(first.chosen).toHaveLength(1);
+    expect(first.followed).toEqual(first.chosen);
+    await page.keyboard.press("ArrowDown");
+    const second = await tree();
+    expect(second.followed).toEqual(second.chosen);
+    expect(second.chosen).not.toEqual(first.chosen);
+    const said = search ? page.locator("main").getByRole("status") : page.getByRole("dialog").getByRole("status");
+    if (search) await expect(said).toHaveText(t.search.found(names.length));
+    // a command is offered for any text: only a blank search finds nothing
+    if (!search) return;
+    await field.fill("zzzz");
+    await expect(said).toHaveText(t.search.nothing);
+    await expect(list).toHaveCount(0);
+    expect((await tree()).expanded).toBe(false);
+  });
+}
 
 test("hiding a calendar hides its events", async ({ page }) => {
   await openApp(page);
