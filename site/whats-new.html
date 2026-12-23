@@ -69,6 +69,30 @@
         </p>
       </header>
 
+      <section class="release" id="v0.20.8">
+        <h2>0.20.8 <time datetime="2026-12-23">23 December 2026</time></h2>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>&quot;Too many requests&quot; no longer empties the calendar</strong>: when Google asks the app to slow down, all its windows wait together, a minute at first and longer if Google goes on refusing, and then update by themselves, a search too. Until then the events already on screen stay, and what you change goes to Google and shows on screen as before. A change of a recurring event may show only after the wait, and the app says so.</li>
+          <li><strong>A deleted event no longer comes back when Google is busy with too many requests</strong>: it stays off the screen, and the app deletes it in Google by itself after the wait. Before, the event returned and could then vanish at the next start without a word.</li>
+          <li><strong>Paging with a held arrow or quick clicks is lighter</strong>: the page turns at every step, and the events are read for the one you stop on. A single press loads at once, as before. Days and weeks next to the one you turned to are read with it, so the next steps show their events without waiting.</li>
+          <li><strong>A change asks Google for much less</strong>: after you create, move, edit or delete an event, the calendar window reads again only the calendars the change may have touched, not all of them.</li>
+          <li><strong>The widget, the tray agenda and quick add read nothing from Google</strong>: the calendar window, also when it is hidden in the tray, reads the events for them and sends them over. They show a change at once, open with the latest events, and a small window that is not on screen costs no requests.</li>
+          <li><strong>One request instead of three</strong>: on every update the calendar window asks Google for the events on screen, for the reminders and for the widget together. With the calendar at the current days and the widget on screen that is about a third of the requests.</li>
+          <li>When the sign-in of one of several accounts expires, its events leave the widget and the tray agenda at once, not minutes later.</li>
+          <li><strong>Your changes stay when the connection is lost</strong>: without a network the calendar shows saved data, and now it has what you moved, added or deleted before. An event no longer returns to its old time, and a deleted one does not come back. A change of a whole recurring event may still show only once you are online.</li>
+          <li>Without a network the widget shows the saved days it has also on a new day, and says that not everything loaded.</li>
+          <li>After you remove the repeat of an event, its other days leave the screen at once, also while Google is busy and when you remove it from a later day.</li>
+          <li><strong>No event shows twice while Google is busy or the network is gone</strong>: a day with its own changes after &quot;This and following&quot;, an event the app took back after a failed save, or one saved to another calendar after its answer was lost.</li>
+          <li>A meeting deleted in one of your accounts stays away from it when the other account could not be reached.</li>
+          <li>When Google's answer to a new event is lost and you save it again without &quot;Remind even in Do not disturb&quot;, the mark is taken off.</li>
+          <li>An all-day event stays on its day after Windows changes its time zone, also without a network.</li>
+          <li>If the calendar itself fails to draw, the widget, the tray agenda and the reminders go on.</li>
+          <li>Two quick changes of one event, such as a drag and a new color, both stay on screen, whichever answer comes first.</li>
+          <li>Deletions left from the last time the app was closed go to Google one after another, and their events are not shown meanwhile.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.20.7">
         <h2>0.20.7 <time datetime="2026-12-22">22 December 2026</time></h2>
         <h3>Fixed</h3>
