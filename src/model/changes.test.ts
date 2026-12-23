@@ -475,6 +475,19 @@ it("an answer that comes after a sign-out and a new sign-in is not measured by w
   expect(app.widget()).toEqual(["Lunch 10/12"]);
 });
 
+it("a change that cannot be put in for an answer the app does not understand is saved, without an error, and read", async () => {
+  events[ME] = [single("Lunch", 10)];
+  const app = await started();
+  const real = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+  mocks.google.mockImplementation(async (...args: unknown[]) => {
+    const answer = await real(...args);
+    return args[1] === "PATCH" ? { ...(answer as Json), attendees: 5, attendeesOmitted: true, extendedProperties: 5, start: 5 } : answer;
+  });
+  expect(await app.save(app.find("Lunch", 10), { title: "Late lunch", location: "Room 1" })).toBeUndefined();
+  expect(app.screen()).toEqual(["Late lunch 10/12"]);
+  expect(app.widget()).toEqual(["Late lunch 10/12"]);
+});
+
 describe("answers to changes made at once", () => {
   /** every order in which the answers of the changes can come */
   const orders = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest])));

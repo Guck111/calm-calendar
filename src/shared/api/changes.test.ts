@@ -37,10 +37,10 @@ const atGoogle = (writes: Write[], sameVersion: boolean) => {
     const changesIt = Object.keys(body).some((field) => field !== "reminders");
     if (changesIt && !(sameVersion && version > NOW)) version++;
     // Google takes a hidden field sent as null away, and leaves out what is empty
-    const hidden = Object.entries({ ...state.extendedProperties?.private, ...extendedProperties?.private }).filter(([, value]) => value !== null);
+    const hidden = Object.entries({ ...(extendedProperties !== null && state.extendedProperties?.private), ...extendedProperties?.private }).filter(([, value]) => value !== null);
     const { extendedProperties: _, ...others } = state;
     state = { ...others, ...rest, ...(rest.conferenceData ? { hangoutLink: "https://meet.google.com/abc-defg-hij" } : {}), ...(hidden.length ? { extendedProperties: { private: Object.fromEntries(hidden) } } : {}), ...(changesIt ? { updated: new Date(version).toISOString() } : {}) };
-    const sent = Object.keys(rest).concat(reminders ? ["reminders"] : [], Object.keys(extendedProperties?.private ?? {}).map((key) => `extendedProperties.private.${key}`));
+    const sent = Object.keys(rest).concat(reminders ? ["reminders"] : [], extendedProperties === null ? ["extendedProperties"] : [], Object.keys(extendedProperties?.private ?? {}).map((key) => `extendedProperties.private.${key}`));
     return { calendarId: account === ME ? MINE : AT_WORK, raw: { ...state, reminders: own[account] }, sent, began: NOW + i, at: NOW + 100 };
   });
   return { answers, end: { [MINE]: { ...state, reminders: own[ME] }, [AT_WORK]: { ...state, reminders: own[WORK] } } };
@@ -56,6 +56,7 @@ describe("changes of one event answered in any order", () => {
     travel: { body: { extendedProperties: { private: { calmTravelMinutes: "15" } } } },
     quiet: { body: { extendedProperties: { private: { calmRemindInQuiet: "1" } } } },
     "no travel": { body: { extendedProperties: { private: { calmTravelMinutes: null as never } } } },
+    "nothing hidden": { body: { extendedProperties: null as never } },
     call: { body: { conferenceData: { conferenceId: "abc" } as never } },
     "title and 10 minutes": { body: { summary: "Dinner", reminders: popup(10) } },
     "10 minutes": { body: { reminders: popup(10) } },
@@ -68,6 +69,8 @@ describe("changes of one event answered in any order", () => {
     it.each([
       ["drag", "red"], ["red", "blue"], ["drag", "further"], ["travel", "quiet"], ["quiet", "title", "travel"], ["travel", "no travel"], ["title", "travel"], ["call", "title"], ["title", "call"], ["drag", "10 minutes"], ["title and 10 minutes", "drag"], ["10 minutes", "drag"],
       ["10 minutes", "30 minutes"], ["10 minutes", "a drag at work"], ["a drag at work", "10 minutes"], ["10 minutes", "20 minutes at work"],
+      ["drag", "10 minutes", "20 minutes at work"], ["10 minutes", "20 minutes at work", "drag"], ["20 minutes at work", "10 minutes", "a drag at work"],
+      ["travel", "nothing hidden"], ["nothing hidden", "quiet"], ["travel", "nothing hidden", "quiet"],
       ["drag", "red", "10 minutes"], ["10 minutes", "drag", "30 minutes"], ["red", "10 minutes", "blue"], ["20 minutes at work", "drag", "10 minutes"],
     ])("%s, %s, %s", (...names) => {
       const { answers, end } = atGoogle(names.flatMap((name) => writes[name] ?? []), sameVersion);
@@ -307,6 +310,28 @@ describe("one write of several requests", () => {
     }, (_, suffix) => raw(suffix === "/e" ? {} : { id: suffix.slice(1) || "s", ...(suffix ? { recurringEventId: "s" } : {}) }));
     expect(told.comes.map(({ raw: { id } }) => id)).toEqual(["e"]);
     expect(told.touched).toEqual([{ calendarIds: [MINE], id: "s" }]);
+  });
+
+  it("a field cleared whole is told by its name", async () => {
+    const cleared = { summary: null, attendees: null, attachments: [], conferenceData: null, reminders: { useDefault: true, overrides: null } };
+    for (const [hidden, names] of [[null, ["extendedProperties"]], [{}, []], [{ private: null, shared: { a: null } }, ["extendedProperties.private", "extendedProperties.shared.a"]]] as const) {
+      const { messages: [told], outcome } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, { ...cleared, extendedProperties: hidden }), () => raw());
+      expect(outcome).toEqual(raw());
+      expect(told.comes[0].sent).toEqual([...Object.keys(cleared), ...names]);
+      expect(told.touched).toEqual([]);
+    }
+  });
+
+  it("a write Google has taken does not fail for what is noted of it: its calendar is read again", async () => {
+    const strange = new Proxy({}, { ownKeys: () => { throw new Error("cannot be listed"); } });
+    const { messages: [told], outcome } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, strange), () => raw());
+    expect(outcome).toEqual(raw());
+    expect(told).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE], id: "e" }] });
+    const deaf = onEventsChanged(() => { throw new Error("cannot be put in"); });
+    const { messages, outcome: saved } = await heard(({ send }) => send(MINE, "PATCH", "/e", undefined, {}), () => raw());
+    deaf();
+    expect(saved).toEqual(raw());
+    expect(messages).toHaveLength(1);
   });
 
   it("nothing is told of a write that asked Google for nothing, or once nobody listens", async () => {
