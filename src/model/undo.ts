@@ -174,7 +174,6 @@ sample({
 });
 
 // after undoing a move the list is reloaded: the screen shows what is in Google
-// before the reload: it takes the events as they are now
 sample({ clock: restoreMoveFx.finally, target: rereadRequested });
 restoreMoveFx.failData.watch((e) => e.kind === "other" && logError("undo move failed", e));
 sample({ clock: restoreMoveFx, fn: () => undefined, target: actionStarted });
@@ -463,3 +462,10 @@ const barSignedOut = sample({
 }).filterMap((p) => p);
 $pending.reset(barSignedOut);
 $leftoverDeletes.on(barSignedOut.filterMap((p) => (p as Partial<Deleted>).change), (left, change) => [...left, change]);
+// Until then the event is still in Google: another account that has its calendar shows it
+sample({
+  clock: signOutFx.done,
+  source: $deleteJournal,
+  fn: (journal, { params: account }) => journal.filter((c) => !account || splitRef(calendarOf(c.draft)).account === account).map(keyOf),
+  target: hidingEnded,
+});

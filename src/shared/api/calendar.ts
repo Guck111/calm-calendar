@@ -4,9 +4,9 @@ import { isRemoved } from "./active-account";
 import { DEMO } from "./demo";
 import { firstFailure, pauseOf, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
-import { cacheKey, markOnline, recall, rememberResponse, savedAnswerShown } from "./cache";
+import { cacheKey, markOnline, rememberResponse, savedAnswerShown } from "./cache";
 import { readJoined } from "./joined-reads";
-import { forgetSaved, keepWritten, recallLonger } from "./saved-events";
+import { forgetSaved, keepWritten, recallNewest } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { eventTimes, knownZone, parseTime } from "./event-time";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -158,18 +158,25 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
 /** a calendar shared between two accounts of the app has an id in each of them, but its events are the same ones */
 export const sameCalendar = (a: string, b: string): boolean => splitRef(a).googleId === splitRef(b).googleId;
 
+/** reads one page of an answer */
+export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
+
+/** asks Google and remembers the response */
+export const readAndRemember: PageReader = async (account, path, query) => {
+  if (account === DEMO) return googleRequest(account, "GET", path, query);
+  const body = await rememberResponse(`${account}|${cacheKey(path, query)}`, () => readJoined(account, path, query));
+  markOnline();
+  return body as never;
+};
+
 /** Read with a fallback: remember the response, and without network, or while the computer does not give out the saved
  *  sign-in, return the last saved one.
  *  onSaved: the caller takes the saved answer's time and tells of it itself once it shows the answer */
 export const readWithCache = async <T>(
   account: string, path: string, query: Record<string, string>, onSaved?: (at: number, offline: boolean) => void,
 ): Promise<T> => {
-  if (account === DEMO) return googleRequest<T>(account, "GET", path, query);
-  const key = `${account}|${cacheKey(path, query)}`;
   try {
-    const body = await rememberResponse(key, () => readJoined<T>(account, path, query));
-    markOnline();
-    return body;
+    return await readAndRemember<T>(account, path, query);
   } catch (e) {
     return savedAnswer(e, account, path, query, onSaved);
   }
@@ -181,7 +188,7 @@ export const savedAnswerHelps = (e: unknown): boolean => isAppError(e) && (e.kin
 const savedAnswer = <T>(
   failure: unknown, account: string, path: string, query: Record<string, string>, onSaved?: (at: number, offline: boolean) => void,
 ): T => {
-  const saved = savedAnswerHelps(failure) ? recall(`${account}|${cacheKey(path, query)}`) ?? recallLonger(`${account}|${path}`, query) : undefined;
+  const saved = savedAnswerHelps(failure) ? recallNewest(`${account}|${path}`, query) : undefined;
   if (!saved) throw failure;
   const offline = (failure as AppError).kind === "network";
   if (onSaved) onSaved(saved.at, offline);
@@ -189,16 +196,13 @@ const savedAnswer = <T>(
   return saved.body as T;
 };
 
-/** reads one page of an answer */
-export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
-
 export const readFresh: PageReader = (account, path, query) => readJoined(account, path, query);
 
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
   /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown
    *  @param failure why Google was not reached a moment ago: only the saved pages are looked at, without a request */
-  const whole = async <T>(load: (read: PageReader) => Promise<T>, failure?: AppError, onSaved?: () => void): Promise<T> => {
+  const whole = async <T>(load: (read: PageReader) => Promise<T>, failure?: AppError): Promise<T> => {
     const saved: [string, number, boolean][] = [];
     const read: PageReader = async (account, path, query) => {
       const note = (at: number, offline: boolean) => void saved.push([account, at, offline]);
@@ -209,7 +213,6 @@ export const pageBatch = () => {
       oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
       savedAnswerShown(account, at, offline);
     }
-    if (saved.length) onSaved?.();
     return result;
   };
   return {
@@ -366,7 +369,7 @@ export const onEventWritten = (listener: (written: WrittenEvent) => void): (() =
 };
 
 /** the start of the keys of a calendar's saved answers */
-const savedOf = (calendar: string): string => {
+export const savedOf = (calendar: string): string => {
   const { account, googleId } = splitRef(calendar);
   return `${account}|${eventsPath(googleId)}`;
 };
@@ -420,17 +423,19 @@ const api = async <T = unknown>(
 /** path of a single event relative to the calendar's events */
 const one = (eventId: string) => `/${enc(eventId)}`;
 
+export const eventsQuery = ({ start, end }: DateRange): Record<string, string> => ({
+  singleEvents: "true",
+  orderBy: "startTime",
+  timeMin: start.toISOString(),
+  timeMax: end.toISOString(),
+  maxResults: "2500",
+});
+
 export const listEvents = async (calendarId: string, range: DateRange, read?: PageReader): Promise<CalendarEvent[]> => {
   const { account, googleId } = splitRef(calendarId);
   // .ics subscription: a file by link, Google is not involved
   if (account === FEED_ACCOUNT) return listFeedEvents(calendarId, range);
-  const { items, timeZone } = await fetchPages<RawEvent>(account, eventsPath(googleId), {
-    singleEvents: "true",
-    orderBy: "startTime",
-    timeMin: range.start.toISOString(),
-    timeMax: range.end.toISOString(),
-    maxResults: "2500",
-  }, read);
+  const { items, timeZone } = await fetchPages<RawEvent>(account, eventsPath(googleId), eventsQuery(range), read);
   // an event moved between two pages comes with both, the later one has its new time
   const once = [...new Map(items.map((e) => [e.id, e])).values()];
   return once.flatMap((e) => toCalendarEvent(calendarId, e, timeZone) ?? []);

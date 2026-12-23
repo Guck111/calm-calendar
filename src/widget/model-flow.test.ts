@@ -137,6 +137,23 @@ describe("calendars and events of a small window", () => {
     expect(await comes("started again", 2, 1)).toEqual(["started again"]);
   });
 
+  it("of another month are asked for again once the main window has started again; those of the current one need no asking", async () => {
+    const scope = await started();
+    await allSettled(monthShown, { scope });
+    const comes = (run: number, number: number) =>
+      allSettled(scheduleShared, { scope, params: schedule({ accounts: [ME], events: [], order: { run, number } }) });
+    await comes(1, 1);
+    vi.mocked(broadcast).mockClear();
+    await comes(2, 1);
+    expect(asked("events-asked")).toEqual([]);
+    await allSettled(monthShifted, { scope, params: 1 });
+    vi.mocked(broadcast).mockClear();
+    await comes(2, 2);
+    expect(asked("events-asked")).toEqual([]);
+    await comes(3, 1);
+    expect(asked("events-asked")).toEqual([{ month: "2026-12-01" }]);
+  });
+
   it("are loading until the main window has read them", async () => {
     const scope = await started();
     const state = () => [$calendarsTried, $loading, $loadFailed].map((store) => scope.getState(store));

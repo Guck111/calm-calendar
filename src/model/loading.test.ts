@@ -1,12 +1,14 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "../shared/api/calendar";
+import { savedAt } from "../shared/api/saved-parts";
 import { forgetFeeds } from "../shared/api/feeds";
 import { FEED_ACCOUNT } from "../shared/lib/feeds";
 import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
+import { localTimeZone, type DateRange } from "../shared/lib/date";
 import { logError } from "../shared/lib/log";
 import { $authError, fetchStatusFx, sessionLost, signInFx, signOutClicked, signOutFx } from "./auth";
 import {
@@ -49,13 +51,14 @@ import { $query, $results, queryChanged, searchFx } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
-import { $now, $range, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
+import { $now, $range, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
   listEvents: vi.fn(),
   listAllCalendars: vi.fn(),
 }));
+vi.mock("../shared/api/saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
 vi.mock("../shared/api/feeds", async (original) => ({
   ...(await original<typeof import("../shared/api/feeds")>()),
   forgetFeeds: vi.fn(),
@@ -618,6 +621,93 @@ describe("turning the pages", () => {
   };
   afterEach(() => void vi.useRealTimers());
 
+  it("an all-day event read a moment before Windows changed its time zone is on its own day after a step back", async () => {
+    // without TZ, Node on Windows does not go back to the zone of the computer
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const { scope, next, prev, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id, range) => {
+      const [start, end] = [new Date(2026, 10, 11), new Date(2026, 10, 12)];
+      return start < range.end && end > range.start ? [ev("holiday", id, "me@x", 0, { start, end, allDay: true })] : [];
+    });
+    next();
+    await wait(1_000);
+    vi.stubEnv("TZ", "America/New_York");
+    scopeBind(minuteTicked, { scope })(new Date());
+    await wait(1_000);
+    prev();
+    await wait(1_000);
+    expect(scope.getState($events).map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 11), new Date(2026, 10, 12)]]);
+  });
+
+  it.each(["week", "month"] as const)("an all-day event stays on its day when Windows changes its time zone without a network: %s", async (view) => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    for (const [before, after] of [["Europe/Berlin", "America/New_York"], ["America/New_York", "Asia/Tokyo"], ["America/New_York", "Africa/Cairo"]]) {
+      vi.stubEnv("TZ", before);
+      const { scope, reload, wait } = await opened(team.slice(0, 1), view);
+      const meeting = new Date(Date.UTC(2026, 10, 12, 12));
+      listEvents.mockImplementation(async (id) => [
+        ev("trip", id, "me@x", 0, { start: new Date(2026, 10, 11), end: new Date(2026, 10, 13), allDay: true }),
+        ev("meeting", id, "me@x", 0, { start: meeting, end: new Date(+meeting + 3_600_000) }),
+      ]);
+      reload();
+      await wait(1_000);
+      listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+      vi.stubEnv("TZ", after);
+      scopeBind(minuteTicked, { scope })(new Date());
+      await wait(1_000);
+      expect(scope.getState($events).map((e) => [e.id, e.start])).toEqual([["trip", new Date(2026, 10, 11)], ["meeting", meeting]]);
+      expect(scope.getState($events)[0].end).toEqual(new Date(2026, 10, 13));
+    }
+  });
+
+  it("an all-day event is on its day in a week turned to after two changes of the zone without a network", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const { scope, next, prev, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id) => [ev("trip", id, "me@x", 0, { start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), allDay: true })]);
+    next();
+    await wait(1_000);
+    listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+    for (const after of ["America/New_York", "Asia/Tokyo"]) {
+      vi.stubEnv("TZ", after);
+      scopeBind(minuteTicked, { scope })(new Date());
+      await wait(1_000);
+    }
+    prev();
+    expect(scope.getState($events).map((e) => e.start)).toEqual([new Date(2026, 10, 11)]);
+    await wait(1_000);
+  });
+
+  it("the first change of the zone since the start of the window moves the all-day events too", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    const { scope, reload, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id) => [ev("trip", id, "me@x", 0, { start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), allDay: true })]);
+    reload();
+    await wait(1_000);
+    listEvents.mockRejectedValue({ kind: "network", message: "offline" });
+    // west of every other zone: the old midnight is the day before there
+    vi.stubEnv("TZ", "Pacific/Pago_Pago");
+    scopeBind(minuteTicked, { scope })(new Date());
+    await wait(1_000);
+    expect(scope.getState($events).map((e) => e.start)).toEqual([new Date(2026, 10, 11)]);
+  });
+
+  it("a week read just before the clock of the computer was set back is read again", async () => {
+    const { next, prev, wait, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(1);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    prev();
+    await wait(1_000);
+    expect(asked()).toBe(2);
+  });
+
   it.each([0, 1_500])("60 weeks, one a second, with 20 calendars stay below the 600 requests Google allows a minute (an answer takes %s ms)", async (ms) => {
     const { next, wait, right, slow, asked } = await opened();
     slow(ms);
@@ -828,9 +918,11 @@ describe("turning the pages", () => {
   it("a step made while another week was on its way is asked for when that load did not bring it", async () => {
     const { scope, next, wait, slow, asked } = await opened(team.slice(0, 1));
     const saved = scope.getState($range);
+    const isLong = (range: DateRange) => range.end.getTime() - range.start.getTime() > 8 * 86_400_000;
+    vi.mocked(savedAt).mockImplementation((_, range) => (isLong(range) ? undefined : 1));
     listEvents.mockImplementation(async (id, range) => {
       await new Promise((done) => setTimeout(done, 1_500));
-      if (range.end.getTime() - range.start.getTime() > 8 * 86_400_000 && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
+      if (isLong(range) && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
       return weekly(range, id);
     });
     slow(0);

@@ -7,7 +7,7 @@ import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, saveFx } from "./editor";
-import { $events, $actionError, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, rereadRequested } from "./events";
+import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo";
@@ -258,13 +258,17 @@ describe("deletion log edge cases", () => {
     const inWork = (id: string): CalendarEvent => ({ ...event(id, 9), key: `${WORK}\u0000primary\u0000${id}`, calendarId: `${WORK}\u0000primary`, account: WORK });
 
     const google = async ({ events, left = [], answers = [] }: { events: CalendarEvent[]; left?: Change[]; answers?: (AppError | null)[] }) => {
-      const state = { events, paused: [] as string[], atOnce: 0, most: 0 };
+      const state = { events, accounts: ["me@example.com", WORK], paused: [] as string[], atOnce: 0, most: 0 };
       const sent: string[] = [];
       const read = vi.fn(async ({ id }: { id: number }) => ({ events: state.events, failed: [], lost: false, id }));
       const scope = fork({
         values: [[$leftoverDeletes, left], [$deleteJournal, left]],
         handlers: [
-          [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: ["me@example.com", WORK].map((email) => ({ email, signedIn: true, features: [] })) })],
+          [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: state.accounts.map((email) => ({ email, signedIn: true, features: [] })) })],
+          [signOutFx, async (account: string | void) => {
+            state.accounts = state.accounts.filter((a) => account && a !== account);
+            state.events = state.events.filter((e) => state.accounts.includes(e.account));
+          }],
           [fetchCalendarsFx, async () => ({ calendars: [], failed: state.paused, lost: [], temporarilyFailed: state.paused })],
           [fetchEventsFx, read],
           [retryFx, async () => Promise.reject(new Error("no retry here"))],
@@ -324,6 +328,59 @@ describe("deletion log edge cases", () => {
       const { remove, shown } = await google({ events: [dentist, lunch], answers: [{ kind: "network", message: "offline" }] });
       await remove(dentist);
       expect(shown()).toEqual(["dentist", "lunch"]);
+    });
+
+    describe("of a calendar two accounts have", () => {
+      const inTeam = (account: string): CalendarEvent => ({ ...event("standup", 9), key: `${account}\u0000team\u0000standup`, calendarId: `${account}\u0000team`, account });
+      const [mine, atWork] = [inTeam("me@example.com"), inTeam(WORK)];
+
+      it("the event is shown in the other one after a sign-out of the account that deleted it, until a new sign-in", async () => {
+        const { state, scope, sent, remove, shown, refresh } = await google({ events: [mine, atWork, lunch], answers: [limit] });
+        await remove(mine);
+        expect(shown()).toEqual(["lunch"]);
+        await allSettled(signOutFx, { scope, params: "me@example.com" });
+        await refresh();
+        expect(shown()).toEqual(["standup"]);
+        expect(sent).toEqual(["standup"]);
+        state.accounts.push("me@example.com");
+        await allSettled(fetchStatusFx, { scope });
+        expect(sent).toEqual(["standup", "standup"]);
+        expect(shown()).toEqual([]);
+      });
+
+      it("the event stays off the screen after a sign-out of the other account", async () => {
+        const { state, scope, remove, shown, refresh } = await google({ events: [mine, atWork, lunch], answers: [limit] });
+        state.paused = ["me@example.com"];
+        await remove(mine);
+        await allSettled(signOutFx, { scope, params: WORK });
+        await refresh();
+        expect(shown()).toEqual(["lunch"]);
+      });
+
+      it("the event is shown to an account added after a sign-out of all", async () => {
+        const { state, scope, remove, shown } = await google({ events: [mine, lunch], answers: [limit] });
+        await remove(mine);
+        await allSettled(signOutFx, { scope, params: undefined });
+        state.accounts = [WORK];
+        state.events = [atWork];
+        await allSettled(fetchStatusFx, { scope });
+        await allSettled(refreshRequested, { scope });
+        expect(shown()).toEqual(["standup"]);
+      });
+    });
+
+    it("an event refused again and again is kept once among the hidden ones, and hides no other one's place there", async () => {
+      const walk = event("walk", 18);
+      const offline: AppError = { kind: "network", message: "offline" };
+      const { scope, remove, shown, refresh } = await google({ events: [dentist, lunch, walk], answers: [limit, limit, offline, limit, limit] });
+      await remove(dentist);
+      await remove(lunch);
+      expect(shown()).toEqual(["walk"]);
+      await remove(walk);
+      expect(shown()).toEqual(["walk"]);
+      await refresh();
+      expect(scope.getState($hidden).map((h) => h.key).sort()).toEqual([dentist.key, lunch.key, walk.key]);
+      expect(shown()).toEqual([]);
     });
 
     it("an event whose calendar was changed in the form is hidden where it is, and a later save of it keeps it", async () => {

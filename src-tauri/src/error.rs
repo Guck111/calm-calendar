@@ -3,7 +3,7 @@ use std::panic::Location;
 
 /// The line of our code where a failure was made, or where `?` or `.into()` passed it on. Made only by the
 /// constructors and the `From` conversions here: `map_err(Error::from)` would give a line inside `core`
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Place(&'static Location<'static>);
 
 #[derive(Debug, thiserror::Error)]

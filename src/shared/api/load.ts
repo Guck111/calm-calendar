@@ -1,10 +1,11 @@
 // What every window reads the same way: which calendars it shows and their events in a range.
 // The main window and the small ones (widget, tray agenda, quick add) keep their own state on top of it.
 import { firstFailure, isTransient, pauseOf, toAppError } from "./bridge";
-import { listEvents, pageBatch, savedAnswerHelps, type AllCalendars } from "./calendar";
+import { listEvents, pageBatch, readAndRemember, savedAnswerHelps, splitRef, type AllCalendars } from "./calendar";
+import { listSavedPart, savedAt } from "./saved-parts";
 import type { AppError, Calendar, CalendarEvent } from "./types";
 import type { DateRange } from "../lib/date";
-import { FEED_ACCOUNT, feedCalendar, type Feed } from "../lib/feeds";
+import { feedCalendar, type Feed } from "../lib/feeds";
 import { mergeSharedMeetings } from "../lib/shared-meetings";
 
 /** Google's calendars in account order, then the holiday calendar of the country from settings, then .ics subscriptions */
@@ -18,6 +19,13 @@ export const composeCalendars = (google: Calendar[], holiday: Calendar | null, f
 export type ListedCalendars = { calendars: Calendar[]; cachedAt: Partial<Record<string, number>>; missing?: string[] };
 
 export const NOTHING_LISTED: ListedCalendars = { calendars: [], cachedAt: {} };
+
+export const changeEvents = (answers: CalendarAnswers, change: (events: CalendarEvent[]) => CalendarEvent[]): CalendarAnswers =>
+  Object.fromEntries(Object.entries(answers as Record<string, CalendarRange>).map(([id, a]) => [id, { ...a, events: change(a.events) }]));
+
+/** the answers of the calendars left after a sign-out; no account: a sign-out of all */
+export const withoutAnswersOf = (answers: CalendarAnswers, account: string | void): CalendarAnswers =>
+  Object.fromEntries(Object.entries(answers).filter(([id]) => account && splitRef(id).account !== account));
 
 export const withoutAccount = ({ calendars, cachedAt }: ListedCalendars, account: string): ListedCalendars => ({
   calendars: calendars.filter((c) => c.account !== account),
@@ -80,6 +88,12 @@ export const oneCopyPerMeeting = (events: CalendarEvent[], calendars: Calendar[]
     new Set(calendars.filter((c) => c.owned).map((c) => c.id)),
   );
 
+/** Google gave an answer at this moment, less than maxAge ms ago; one from the future was given before the clock was set back */
+export const isRecent = (at: number | undefined, maxAge: number): boolean => {
+  const age = Date.now() - (at ?? NaN);
+  return age >= 0 && age < maxAge;
+};
+
 export const covers = (loaded: DateRange, range: DateRange): boolean => loaded.start <= range.start && loaded.end >= range.end;
 
 export const isIn = ({ start, end }: DateRange) => (e: Pick<CalendarEvent, "start" | "end">): boolean => e.start < end && (e.end > start || e.start >= start);
@@ -103,17 +117,20 @@ export type Reading = {
   read?: DateRange;
   /** calendars whose earlier answer is new enough: they are not asked */
   fresh?: string[];
+  /** a day of the range: when no saved answer is for the whole range, those for a part of it with this day are better than none */
+  needed?: Date;
 };
 
 /** Events of the calendars in the range; a meeting several accounts were invited to comes once.
  *  A calendar that failed for a while keeps the events of its earlier answer if they are for the whole range.
  *  An error only if no calendar answered (offline, sign-in expired) and nothing was kept */
 export const loadEvents = async (
-  calendars: Calendar[], range: DateRange, earlier: CalendarAnswers = {}, { read = range, fresh }: Reading = {},
+  calendars: Calendar[], range: DateRange, earlier: CalendarAnswers = {}, { read = range, fresh, needed }: Reading = {},
 ): Promise<LoadedEvents> => {
   const pages = pageBatch();
   const at = Date.now();
-  const answerOf = async ({ id, account }: Calendar): Promise<CalendarRange> => {
+  const savedParts = new Map<string, CalendarRange>();
+  const answerOf = async ({ id }: Calendar): Promise<CalendarRange> => {
     const known = fresh?.includes(id) ? earlier[id] : undefined;
     if (known?.refused) throw known.refused;
     if (known) return known;
@@ -122,14 +139,21 @@ export const loadEvents = async (
       const shown = earlier[id];
       return shown && hasEventsFor(shown, range) ? { ...shown, at: undefined } : saved;
     };
-    let saved = false;
     try {
-      const events = await pages.whole((page) => listEvents(id, read, page), undefined, () => (saved = true));
-      return saved ? orShown({ range: read, events }) : { range: read, events, at };
+      return { range: read, events: await listEvents(id, read, readAndRemember), at };
     } catch (e) {
-      // the saved copy may be of the period itself; the file of a subscription is the same for any period
-      if (read === range || account === FEED_ACCOUNT || !savedAnswerHelps(e)) throw e;
-      return orShown({ range, events: await pages.whole((page) => listEvents(id, range, page), toAppError(e)) });
+      if (!savedAnswerHelps(e)) throw e;
+      const newest = savedAt(id, range);
+      if (newest !== undefined) {
+        // the newest saved copy may be of the period itself alone
+        const saved = savedAt(id, read) === newest ? read : range;
+        return orShown({ range: saved, events: await pages.whole((page) => listEvents(id, saved, page), toAppError(e)) });
+      }
+      const part = needed && (await pages.whole((page) => listSavedPart(id, range, needed, page), toAppError(e)));
+      if (!part) throw e;
+      if (covers(part.range, range)) return orShown(part);
+      savedParts.set(id, part);
+      throw e;
     }
   };
   const results = await Promise.allSettled(calendars.map(answerOf));
@@ -141,13 +165,16 @@ export const loadEvents = async (
     const error = toAppError(result.reason);
     if (fresh?.includes(id) && earlier[id]) return earlier[id];
     // kept to be shown, but not new any more
-    if (isTransient(error)) return earlier[id] && { ...earlier[id], at: undefined };
+    if (isTransient(error)) {
+      const known = earlier[id] ?? savedParts.get(id);
+      return known && { ...known, at: undefined };
+    }
     // an expired sign-in may be renewed at any moment
     return error.kind === "not_signed_in" ? undefined : { range: read, events: [], at, refused: error };
   });
   const answers = Object.fromEntries(calendars.flatMap(({ id }, i) => (kept[i] ? [[id, kept[i]]] : [])));
   const nothingAnswered = calendars.length > 0 && errors.length === calendars.length;
-  if (nothingAnswered && !Object.values(answers).some((a) => hasEventsFor(a, range))) throw firstFailure(errors);
+  if (nothingAnswered && !savedParts.size && !Object.values(answers).some((a) => hasEventsFor(a, range))) throw firstFailure(errors);
   const waiting = calendars.filter((_, i) => errorByCalendar[i] !== null && isTransient(errorByCalendar[i]));
   return {
     ...pages.ageByAccount(),

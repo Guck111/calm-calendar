@@ -1,3 +1,4 @@
+import { combine } from "effector";
 import { useUnit } from "effector-react";
 import { useEffect, useRef, useState } from "react";
 import { inTauri, subscribe } from "../shared/api/bus";
@@ -35,6 +36,7 @@ import {
 } from "../model/view";
 import { AuthScreen } from "../ui/AuthScreen";
 import { eventElement, useEventKeys } from "./useEventKeys";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { EventEditor } from "../ui/EventEditor";
 import { CommandMenu } from "../ui/CommandMenu";
 import { UndoToast } from "../ui/UndoToast";
@@ -56,18 +58,14 @@ import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
 
+/** signed in, or looking at the examples */
+const $ready = combine($signedIn, $demo, (signedIn, demo) => signedIn || demo);
 
-/** Timers, refresh on returning to the window, and hotkeys */
-const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) => {
+/** Timers, messages of the other windows and refresh on returning to the window. The widget, the tray agenda and the
+ *  reminders live on them, so they go on when the calendar itself fails to draw */
+const Background = () => {
+  const [signedIn, demo] = useUnit([$ready, $demo]);
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
-  const [prev, next, today, setView, create] = useUnit([
-    prevClicked,
-    nextClicked,
-    todayClicked,
-    viewChanged,
-    quickFocusRequested,
-  ]);
-
   const [openDay, openDraft, reload, reread, touched, written] = useUnit([dayOpened, draftOpened, reloadRequested, rereadRequested, calendarsTouched, eventWritten]);
   const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
     taskSavedElsewhere,
@@ -173,6 +171,18 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
     };
   }, [signedIn, refresh, syncTasks, windowShown]);
 
+  return null;
+};
+
+const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
+  const [prev, next, today, setView, create] = useUnit([
+    prevClicked,
+    nextClicked,
+    todayClicked,
+    viewChanged,
+    quickFocusRequested,
+  ]);
+
   useEffect(() => {
     if (!signedIn || editorOpen) return;
     const actions: Record<string, () => void> = {
@@ -271,11 +281,11 @@ const SignInCard = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export const App = () => {
-  const [status, statusError, signedIn, view, editorOpen, actionError, loadError, offline] = useUnit([
+const Screen = () => {
+  const [status, statusError, ready, view, editorOpen, actionError, loadError, offline] = useUnit([
     $status,
     $statusError,
-    $signedIn,
+    $ready,
     $view,
     $editorOpen,
     $actionError,
@@ -297,8 +307,7 @@ export const App = () => {
     dismiss(true);
     writeJson(INTRO_KEY, true);
   };
-  const ready = signedIn || demo;
-  useAppEffects(ready, editorOpen || intro, demo);
+  useHotkeys(ready, editorOpen || intro);
   useEventKeys(ready);
 
   if (statusError && !ready) return <StatusFailed message={statusError} />;
@@ -337,3 +346,12 @@ export const App = () => {
     </>
   );
 };
+
+export const App = () => (
+  <>
+    <Background />
+    <ErrorBoundary>
+      <Screen />
+    </ErrorBoundary>
+  </>
+);

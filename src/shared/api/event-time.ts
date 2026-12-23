@@ -1,7 +1,7 @@
 // When an event is, by the times Google gives
-import { addDays, fromDateKey, localTimeZone } from "../lib/date";
-import { fromZonedParts, isTimeZone } from "../lib/tz";
-import type { EventTime } from "./types";
+import { addDays, fromDateKey, localTimeZone, toDateKey } from "../lib/date";
+import { fromZonedParts, isTimeZone, wallClock } from "../lib/tz";
+import type { CalendarEvent, EventTime } from "./types";
 
 const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/i;
 
@@ -39,4 +39,11 @@ export const eventTimes = (
   const end = parseTime(to, (from as EventTime).timeZone, calendarZone);
   const byDefault = start.allDay ? addDays(start.date, 1) : start.date;
   return { start: start.date, end: end && end.date > start.date ? end.date : byDefault, allDay: start.allDay };
+};
+
+/** All-day events are at the midnights of the computer's zone. After Windows changed it from the given one they go to
+ *  the midnights of the same days there */
+export const onSameDays = (zoneBefore: string) => (events: CalendarEvent[]): CalendarEvent[] => {
+  const here = (midnight: Date) => fromDateKey(toDateKey(wallClock(midnight, zoneBefore)));
+  return events.map((e) => (e.allDay ? { ...e, start: here(e.start), end: here(e.end) } : e));
 };

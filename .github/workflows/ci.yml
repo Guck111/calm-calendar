@@ -76,6 +76,7 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npx tsc -p e2e
+      - run: npx tsc -p promo
 
       - run: npm ci --prefix analytics
       - name: Unused files, exports and dependencies

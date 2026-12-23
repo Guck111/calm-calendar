@@ -36,6 +36,29 @@ describe("saved responses in two windows", () => {
     expect(main.recall("c")?.body).toBe("widget");
   });
 
+  it("are parsed again only after another window changed them", async () => {
+    const [main, widget] = [await openWindow(), await openWindow()];
+    main.remember("a", "main", 1);
+    const parse = vi.spyOn(JSON, "parse");
+    for (let i = 0; i < 20; i++) expect(main.recall("a")?.body).toBe("main");
+    expect(parse).not.toHaveBeenCalled();
+    widget.remember("a", "widget", 2);
+    parse.mockClear();
+    for (let i = 0; i < 20; i++) expect(main.recall("a")?.body).toBe("widget");
+    expect(parse).toHaveBeenCalledTimes(1);
+    shared.clear();
+    expect(main.recall("a")).toBeUndefined();
+  });
+
+  it("that did not fit are not taken for saved ones", async () => {
+    const main = await openWindow();
+    main.remember("a", "old", 1);
+    const write = vi.spyOn(fakeStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    main.remember("a", "new", 2);
+    expect(main.recall("a")?.body).toBe("old");
+    write.mockRestore();
+  });
+
   it("an older read in the widget cannot replace a fresher page from the main window", async () => {
     const widget = await openWindow();
     const main = await openWindow();

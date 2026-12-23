@@ -7,6 +7,7 @@ use crate::i18n;
 use crate::tray_mark;
 use crate::windowing::{self, AGENDA_SIZE};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -91,11 +92,17 @@ pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
 struct ShownWindows {
     widget: bool,
     agenda: bool,
+    /// a message may overtake the one before it: the page keeps to the one with the higher number
+    number: u64,
 }
 
+static TOLD: AtomicU64 = AtomicU64::new(1);
+
 fn shown_windows<R: Runtime>(app: &AppHandle<R>) -> ShownWindows {
+    // before the look at the windows: a later message then never tells of an earlier state
+    let number = TOLD.fetch_add(1, Ordering::SeqCst);
     let shown = |label| window(app, label).is_some_and(|w| w.is_visible().unwrap_or(false));
-    ShownWindows { widget: shown(WIDGET), agenda: shown(AGENDA) }
+    ShownWindows { widget: shown(WIDGET), agenda: shown(AGENDA), number }
 }
 
 /// To the main window: after each change, and when it asks at its start
@@ -578,15 +585,21 @@ mod tests {
         let build = |label: &str| WebviewWindowBuilder::new(&app, label, Default::default()).build().unwrap();
         let (tell, told) = std::sync::mpsc::channel();
         build(MAIN).listen("windows-shown", move |event| tell.send(event.payload().to_owned()).unwrap());
-        tell_shown(app.handle());
-        assert_eq!(told.try_recv().unwrap(), r#"{"widget":false,"agenda":false}"#);
+        let mut last = 0;
+        let mut comes = || {
+            tell_shown(app.handle());
+            let message: serde_json::Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+            let number = message["number"].as_u64().unwrap();
+            assert!(number > last);
+            last = number;
+            (message["widget"].as_bool().unwrap(), message["agenda"].as_bool().unwrap())
+        };
+        assert_eq!(comes(), (false, false));
         // a window of the test app is always visible
         build(WIDGET);
-        tell_shown(app.handle());
-        assert_eq!(told.try_recv().unwrap(), r#"{"widget":true,"agenda":false}"#);
+        assert_eq!(comes(), (true, false));
         build(AGENDA);
-        tell_shown(app.handle());
-        assert_eq!(told.try_recv().unwrap(), r#"{"widget":true,"agenda":true}"#);
+        assert_eq!(comes(), (true, true));
     }
 
     #[test]

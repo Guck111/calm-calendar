@@ -43,7 +43,7 @@ const startMain = async () => {
     ] as never,
   });
   main = scope;
-  await run(windowsShown, { scope, params: { widget: true, agenda: false } });
+  await run(windowsShown, { scope, params: { widget: true, agenda: false, number: 1 } });
   await run(appStarted, { scope });
 };
 const openWidget = async () => {

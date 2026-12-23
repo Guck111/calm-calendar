@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 // The main window reads the events of the widget and the tray agenda and sends them
 import { allSettled, createWatch, fork, scopeBind, type Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache, markOnline, onConnectionChange } from "../shared/api/cache";
-import { received, type SharedSchedule } from "../shared/api/schedule";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "../shared/api/cache";
+import { forgetFeeds } from "../shared/api/feeds";
+import { comingDays, gridOf, received, type SharedSchedule } from "../shared/api/schedule";
 import type { AppError } from "../shared/api/types";
+import { saveFormatSetting } from "../shared/i18n";
+import { addDays, localTimeZone, startOfDay, startOfMonth, type DateRange } from "../shared/lib/date";
 import { appStarted, sessionLost, signOutFx } from "./auth";
 import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
+import { feedAdded } from "./display";
+import { localeChanged } from "./locale";
 import { calendarsTouched, copiesLagFx, eventWritten, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
 import { retryFx } from "./sync";
 import { $now, $today, dateSelected, minuteTicked } from "./view";
@@ -16,9 +21,11 @@ import { scheduleAsked, windowsShown } from "./schedule";
 const google = vi.hoisted(() => vi.fn());
 const signedIn = vi.hoisted(() => ({ accounts: ["work@x"] }));
 const broadcast = vi.hoisted(() => vi.fn());
+const download = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bridge", async (original) => ({
   ...(await original<typeof import("../shared/api/bridge")>()),
   googleRequest: google,
+  fetchFeed: download,
   signOut: vi.fn(async () => {}),
   getAuthStatus: async () => ({ clientSource: "file", accounts: signedIn.accounts.map((email) => ({ email, signedIn: true, features: [] })) }),
 }));
@@ -26,8 +33,9 @@ vi.mock("../shared/api/bus", async (original) => ({ ...(await original<object>()
 
 const NOW = new Date(2026, 10, 11, 10);
 const DAY = 86_400_000;
-const SHOWN = { widget: true, agenda: false };
-const HIDDEN = { widget: false, agenda: false };
+const SHOWN = { widget: true, agenda: false, number: 1 };
+const BOTH_SHOWN = { ...SHOWN, agenda: true };
+const HIDDEN = { widget: false, agenda: false, number: 1 };
 
 type Raw = { id: string; summary: string; start: { dateTime: string }; end: { dateTime: string }; iCalUID?: string; description?: string };
 const raw = (id: string, start: Date, over: Partial<Raw> = {}): Raw => ({
@@ -81,11 +89,12 @@ const forget = () => {
   reads = [];
   broadcast.mockClear();
 };
+const BOTH = ["work@x", "home@x"];
 const id = (calendar: string) => `work@x\u0000${calendar}`;
 
 const opened = (retry: (ms: number) => unknown = () => new Promise(() => {})): Scope =>
   fork({
-    values: [[$now, NOW], [$today, new Date(2026, 10, 11)]] as never,
+    values: [[$now, new Date()], [$today, startOfDay(new Date())]] as never,
     handlers: [[copiesLagFx, () => {}], [retryFx, retry]] as never,
   });
 /** a week far from the coming days: on screen, its events are a request of their own */
@@ -164,7 +173,7 @@ describe("events for the small windows", () => {
 
   it("are read when the tray agenda opens", async () => {
     const scope = await started(HIDDEN);
-    await run(() => scopeBind(windowsShown, { scope })({ widget: false, agenda: true }));
+    await run(() => scopeBind(windowsShown, { scope })({ ...HIDDEN, agenda: true }));
     expect(readsOf("coming")).toEqual(["home", "team"]);
     expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
   });
@@ -174,12 +183,12 @@ describe("events for the small windows", () => {
     const show = scopeBind(windowsShown, { scope });
     forget();
     vi.setSystemTime(+NOW + 59_000);
-    await run(() => show({ widget: true, agenda: true }));
+    await run(() => show(BOTH_SHOWN));
     expect(readsOf("coming")).toEqual([]);
     vi.setSystemTime(+NOW + 60_000);
     await run(() => show(SHOWN));
     expect(readsOf("coming")).toEqual([]);
-    await run(() => show({ widget: true, agenda: true }));
+    await run(() => show(BOTH_SHOWN));
     expect(readsOf("coming")).toEqual(["home", "team"]);
   });
 
@@ -206,7 +215,7 @@ describe("events for the small windows", () => {
     const { answer } = held();
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(readsOf("coming")).toHaveLength(2);
-    await run(() => scopeBind(windowsShown, { scope })({ widget: true, agenda: true }));
+    await run(() => scopeBind(windowsShown, { scope })(BOTH_SHOWN));
     expect(readsOf("coming")).toHaveLength(2);
     await run(answer);
   });
@@ -260,6 +269,113 @@ describe("events for the small windows", () => {
     expect(titles(last().events)).toEqual(["Dinner"]);
     expect(last().calendars?.map((c) => c.name)).toEqual(["home"]);
     await settle();
+  });
+
+  it("changed while the windows were hidden are read for a window shown before the earlier read has ended", async () => {
+    const scope = await started();
+    const { answer, freed } = held();
+    await run(() => scopeBind(refreshRequested, { scope })());
+    scopeBind(windowsShown, { scope })(HIDDEN);
+    freed();
+    events.team = [raw("Planning", at(12))];
+    scopeBind(calendarsTouched, { scope })({ calendarIds: [id("team")] });
+    await run(() => scopeBind(rereadRequested, { scope })());
+    await run(() => scopeBind(windowsShown, { scope })(SHOWN));
+    await run(answer);
+    expect(titles(last().events)).toEqual(["Dinner", "Planning"]);
+  });
+
+  it("are all read again for a window shown after a refresh it missed while an earlier read was on its way", async () => {
+    const scope = await started();
+    const { answer, freed } = held();
+    await run(() => scopeBind(refreshRequested, { scope })());
+    scopeBind(windowsShown, { scope })(HIDDEN);
+    freed();
+    events = { team: [raw("Planning", at(12))], home: [raw("Lunch", at(13))] };
+    await run(() => scopeBind(refreshRequested, { scope })());
+    await run(answer);
+    forget();
+    vi.setSystemTime(+NOW + 30_000);
+    await run(() => scopeBind(windowsShown, { scope })(SHOWN));
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+    expect(titles(last().events)).toEqual(["Lunch", "Planning"]);
+  });
+
+  it("are not read again for a window shown after a change in one calendar it missed, but for that calendar", async () => {
+    const scope = await started();
+    const { answer, freed } = held();
+    await run(() => scopeBind(refreshRequested, { scope })());
+    scopeBind(windowsShown, { scope })(HIDDEN);
+    freed();
+    scopeBind(calendarsTouched, { scope })({ calendarIds: [id("team")] });
+    await run(() => scopeBind(rereadRequested, { scope })());
+    await run(answer);
+    forget();
+    await run(() => scopeBind(windowsShown, { scope })(SHOWN));
+    expect(readsOf("coming")).toEqual(["team"]);
+  });
+
+  it("follow the last word of Rust about the windows, though an older one comes after it", async () => {
+    const scope = await started({ ...HIDDEN, number: 2 });
+    await run(() => scopeBind(windowsShown, { scope })({ ...SHOWN, number: 1 }));
+    expect(readsOf("coming")).toEqual([]);
+    await run(() => scopeBind(windowsShown, { scope })({ ...SHOWN, number: 3 }));
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+  });
+
+  it("keep an all-day event on its day when Windows changes its time zone without a network", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    events = { team: [], home: [{ id: "trip", summary: "Trip", start: { date: "2026-11-12" }, end: { date: "2026-11-13" } } as never] };
+    google.mockImplementation(async (_account: string, _method: string, path: string) =>
+      (path.endsWith("calendarList") ? { items: [{ id: "home", summary: "home", selected: true, accessRole: "owner" }] } : { items: events.home }));
+    const scope = await started();
+    google.mockRejectedValue({ kind: "network", message: "offline" });
+    vi.stubEnv("TZ", "America/New_York");
+    await run(() => scopeBind(minuteTicked, { scope })(new Date()));
+    expect(last().events?.map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 12), new Date(2026, 10, 13)]]);
+  });
+
+  it("read before the clock of the computer was set back are read again", async () => {
+    const scope = await started();
+    forget();
+    vi.setSystemTime(+NOW - 3_600_000);
+    await run(() => scopeBind(windowsShown, { scope })(BOTH_SHOWN));
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+  });
+
+  it("have a meeting both accounts were invited to once, as the copy that can be edited", async () => {
+    signedIn.accounts = BOTH;
+    events.team = [raw("Review", at(12), { iCalUID: "review@google.com" })];
+    await started();
+    expect(last().events?.filter((e) => e.title === "Review")).toMatchObject([{ account: "work@x", alsoIn: [{ calendarId: "home@x\u0000team" }] }]);
+  });
+
+  it("are read from a subscription too, though not from Google, and sent with its calendar", async () => {
+    onTestFinished(() => forgetFeeds());
+    const url = "https://calendar.example/shifts.ics";
+    const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:shift", "SUMMARY:Shift", "DTSTART;VALUE=DATE:20261112", "DTEND;VALUE=DATE:20261113", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    download.mockResolvedValue(ics);
+    const scope = await started();
+    forget();
+    await run(() => scopeBind(feedAdded, { scope })({ url, name: "Shifts" }));
+    expect(download).toHaveBeenCalledWith(url);
+    expect(last().calendars?.map((c) => c.name)).toEqual(["home", "team", "Shifts"]);
+    expect(titles(last().events)).toEqual(["Dinner", "Shift", "Standup"]);
+    expect(readsOf("coming")).toEqual(["home", "team"]);
+  });
+
+  it("reach the days another first day of the week adds to the month grid", async () => {
+    events.home.push(raw("October 26", new Date(2026, 9, 26, 12)));
+    onTestFinished(() => saveFormatSetting({ weekStart: "system" }));
+    saveFormatSetting({ weekStart: "sunday" });
+    const scope = await started();
+    await run(() => scopeBind(localeChanged, { scope })());
+    expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
+    saveFormatSetting({ weekStart: "monday" });
+    await run(() => scopeBind(localeChanged, { scope })());
+    expect(titles(last().events)).toEqual(["Dinner", "October 26", "Standup"]);
   });
 
   it("are read again for a new day", async () => {
@@ -344,7 +460,7 @@ describe("a month the widget is turned to", () => {
     forget();
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(readsOf("month")).toEqual(["home", "team"]);
-    await run(() => scopeBind(windowsShown, { scope })({ widget: false, agenda: true }));
+    await run(() => scopeBind(windowsShown, { scope })({ ...HIDDEN, agenda: true }));
     forget();
     await run(() => scopeBind(refreshRequested, { scope })());
     expect(readsOf("month")).toEqual([]);
@@ -457,6 +573,115 @@ describe("what could not be read for the small windows", () => {
   });
 });
 
+describe("a start without a network", () => {
+  const down: AppError = { kind: "network", message: "offline" };
+  const offlineAt = async (now: Date) => {
+    vi.setSystemTime(now);
+    refused = { "work@x": down, team: down, home: down };
+    forget();
+    await started(SHOWN, undefined, now);
+  };
+  /** what an earlier version saved, or this one for another window */
+  const save = (calendar: string, { start, end }: DateRange, list: Raw[], when: Date) => {
+    const query = { singleEvents: "true", orderBy: "startTime", timeMin: start.toISOString(), timeMax: end.toISOString(), maxResults: "2500" };
+    remember(`work@x|${cacheKey(`/calendar/v3/calendars/${calendar}/events`, query)}`, { items: list }, +when);
+  };
+  const today = startOfDay(NOW);
+  const grid = gridOf(startOfMonth(NOW));
+  const listed = () => remember("work@x|/calendar/v3/users/me/calendarList?minAccessRole=reader", { items: [{ id: "team", summary: "team", selected: true, accessRole: "owner" }] }, +NOW);
+
+  it("on the next day shows what the saved answer has of the days, and says that it is not all", async () => {
+    events.home.push(raw("In the grid", at(1)), raw("The last day", at(25, 11)));
+    await started();
+    await offlineAt(new Date(+NOW + DAY));
+    expect(titles(last().events)).toEqual(["Dinner", "In the grid", "Standup", "The last day"]);
+    expect(last()).toMatchObject({ failed: true, eventsSavedAt: +NOW });
+  });
+
+  it("after an update shows the days and the grid that version 0.20.7 saved apart, each event once", async () => {
+    const [past, trip, late] = [raw("Past", at(1)), raw("Trip", at(10), { end: { dateTime: at(13).toISOString() } }), raw("Late", at(20, 11))];
+    listed();
+    save("team", grid, [past, trip], NOW);
+    save("team", comingDays(today), [trip, late], new Date(+NOW + 1000));
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(titles(last().events)).toEqual(["Late", "Past", "Trip"]);
+    expect(last()).toMatchObject({ failed: false, eventsSavedAt: +NOW });
+  });
+
+  it("takes each day from the newest answer that has it", async () => {
+    listed();
+    save("team", grid, [raw("meeting", at(12)), raw("Past", at(1))], new Date(+NOW - 20 * DAY));
+    save("team", comingDays(today), [raw("meeting", new Date(2026, 10, 12, 15))], NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start.getHours()]).sort()).toEqual([["Past", 12], ["meeting", 15]]);
+  });
+
+  it.each([["before today, too", { start: grid.start, end: addDays(grid.start, 7) }], ["of today on alone", null]])("shows the days %s, when the days between them were not saved", async (_, before) => {
+    listed();
+    if (before) save("team", before, [raw("Past", new Date(+before.start + DAY))], NOW);
+    save("team", { start: today, end: addDays(today, 30) }, [raw("Soon", at(12))], NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(titles(last().events)).toEqual(["Soon"]);
+    expect(last().failed).toBe(true);
+  });
+
+  it("has an event once, at the time the newer answer gives, though an older one has it on another day", async () => {
+    listed();
+    save("team", grid, [raw("moved", at(12))], NOW);
+    save("team", { ...comingDays(today), end: addDays(today, 60) }, [raw("moved", at(20, 11)), raw("Late", at(20, 11))], new Date(+NOW - DAY));
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start]).sort()).toEqual([["Late", at(20, 11)], ["moved", at(12)]]);
+    expect(last().failed).toBe(false);
+  });
+
+  describe("an event over the days of two answers", () => {
+    const long = (from: Date, to: Date): Raw => ({ ...raw("Trip", from), end: { dateTime: to.toISOString() } });
+    const [older, newer] = [new Date(+NOW - DAY), NOW];
+    const early = { start: grid.start, end: addDays(today, 5) };
+    const late = { start: today, end: addDays(today, 60) };
+    const shown = async (saved: [DateRange, Raw[], Date][]) => {
+      listed();
+      saved.forEach(([period, list, when]) => save("team", period, list, when));
+      await offlineAt(new Date(+NOW + 60_000));
+      return received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start.getDate(), e.end.getDate()]);
+    };
+    const trip = long(at(10), at(13));
+
+    it.each([
+      ["is gone when the newer one of the later days has it no more", [[early, [trip], older], [late, [], newer]], []],
+      ["is gone when the newer one of the earlier days has it no more", [[late, [long(at(15), at(18))], older], [early, [], newer]], []],
+      ["is where the newer one has it, within its days", [[early, [trip], older], [late, [long(at(20), at(22))], newer]], [["Trip", 20, 22]]],
+      ["is where the newer one has it, over the edge of its days", [[early, [long(at(10), at(12))], older], [late, [trip], newer]], [["Trip", 10, 13]]],
+      ["stays when it is only in days the newer one does not have", [[early, [long(at(8), at(10))], older], [late, [], newer]], [["Trip", 8, 10]]],
+      ["stays when it ends as the newer one begins", [[early, [long(at(8), today)], older], [late, [], newer]], [["Trip", 8, 11]]],
+      ["stays when it begins as the newer one ends", [[late, [long(early.end, at(18))], older], [early, [], newer]], [["Trip", 16, 18]]],
+      ["stays when only an older one of its days does not have it", [[early, [trip], newer], [late, [], older]], [["Trip", 10, 13]]],
+    ] as [string, [DateRange, Raw[], Date][], unknown[]][])("%s", async (_, saved, expected) => {
+      expect(await shown(saved)).toEqual(expected);
+    });
+  });
+
+  it("does not take a page of an answer for all of it, but an older whole one", async () => {
+    listed();
+    save("team", { start: today, end: addDays(today, 30) }, [raw("Whole", at(13))], new Date(+NOW - DAY));
+    const { start, end } = comingDays(today);
+    const query = { singleEvents: "true", orderBy: "startTime", timeMin: start.toISOString(), timeMax: end.toISOString(), maxResults: "2500" };
+    remember(`work@x|${cacheKey("/calendar/v3/calendars/team/events", query)}`, { items: [raw("A page", at(12))], nextPageToken: "2" }, +NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(titles(last().events)).toEqual(["Whole"]);
+  });
+
+  it.each([
+    ["later ones", { start: addDays(today, 2), end: addDays(today, 60) }],
+    ["those before today", { start: grid.start, end: today }],
+  ])("shows no events, only that they did not load, when only %s were saved", async (_, period) => {
+    listed();
+    save("team", period, [raw("Another day", at(20)), raw("Past", at(2))], NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(last()).toMatchObject({ events: null, failed: true });
+  });
+});
+
 describe("a retry", () => {
   const BUSY: AppError = { kind: "google", status: 503, message: "busy" };
 
@@ -559,7 +784,6 @@ describe("a retry", () => {
   });
 });
 
-const BOTH = ["work@x", "home@x"];
 describe("a sign-out", () => {
   it("of an account takes its events, calendars and saved age away at once", async () => {
     signedIn.accounts = ["work@x", "home@x"];
@@ -628,6 +852,18 @@ describe("a sign-out", () => {
     expect(last()).toMatchObject({ accounts: ["home@x"], events: null });
     await run(next.answer);
     expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
+  });
+
+  it("while no small window is shown leaves nothing of the account for a new sign-in to it", async () => {
+    signedIn.accounts = BOTH;
+    const scope = await started();
+    await run(() => scopeBind(windowsShown, { scope })(HIDDEN));
+    signedIn.accounts = ["work@x"];
+    await run(() => void scopeBind(signOutFx, { scope })("home@x"));
+    signedIn.accounts = BOTH;
+    await run(() => scopeBind(appStarted, { scope })());
+    expect(last().accounts).toEqual(BOTH);
+    expect(last().events?.map((e) => e.account)).toEqual(["work@x", "work@x"]);
   });
 
   it("is not what an added account is: the events stay while its own are read", async () => {

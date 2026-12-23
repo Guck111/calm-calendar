@@ -9,7 +9,7 @@ type Query = Record<string, string>;
 type Read = { query: Query; answer: (body: unknown) => void };
 
 const waiting = new Map<string, Read[]>();
-/** calendars whose joined answer did not fit on one page. Their reads go one by one: the 48 hours of the reminders do
+/** calendars whose joined answer filled its page and did not end there. Their reads go one by one: the 48 hours of the reminders do
  *  not wait for all the pages of a longer period */
 const tooLong = new Set<string>();
 
@@ -30,7 +30,8 @@ const send = (account: string, path: string, reads: Read[]): void => {
   const whole = ask({ ...query, timeMax: reads.map((read) => read.query.timeMax).sort().at(-1) as string });
   reads.forEach((read) => read.answer(whole.then((body) => {
     if (!body.nextPageToken) return partOf(body, read.query);
-    tooLong.add(`${account}|${path}`);
+    // Google may also end a page early, with any number of events: the next answer may be whole again
+    if ((body.items?.length ?? 0) >= Number(query.maxResults)) tooLong.add(`${account}|${path}`);
     return ask(read.query);
   })));
 };

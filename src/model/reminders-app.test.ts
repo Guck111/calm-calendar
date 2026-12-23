@@ -1,16 +1,16 @@
 // Reminders inside the app: the schedule sent to Rust, the window of two days and what starts a load
 import { allSettled, fork } from "effector";
 import { invoke } from "@tauri-apps/api/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
+import { formatTime, localTimeZone } from "../shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
 import { calendarsTouched, copiesLagFx, deletionSaved, eventsHidden, eventsRestored, eventWritten, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
 import { localeChanged } from "./locale";
-import { nextClicked, todayClicked, viewChanged } from "./view";
+import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
 import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
 
@@ -308,6 +308,27 @@ describe("schedule sent to the app", () => {
       await settle();
       expect(read()).toEqual(["c"]);
     });
+  });
+
+  it("an all-day event is reminded of by the midnight of the new zone after Windows changed it without a network", async () => {
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    let offline = false;
+    const trip = ev(0, { start: new Date(2026, 10, 6), end: new Date(2026, 10, 7), allDay: true });
+    const send = vi.fn(async (_: { events: CalendarEvent[] }) => 1);
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [{ id: "c", selected: true } as Calendar], failed: [], lost: [] })],
+      [loadReminderEventsFx, async () => (offline ? { byCalendar: {}, failed: ["c"] } : { byCalendar: { c: [trip] }, failed: [] })],
+      [sendRemindersFx, send],
+    ] });
+    await allSettled(minuteTicked, { scope, params: new Date() });
+    await allSettled(fetchStatusFx, { scope });
+    offline = true;
+    vi.stubEnv("TZ", "America/New_York");
+    await allSettled(minuteTicked, { scope, params: new Date() });
+    expect(send.mock.lastCall?.[0].events.map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 6), new Date(2026, 10, 7)]]);
   });
 
   it("a new sign-in after an expired one sends the reminders again without a restart of the window", async () => {
