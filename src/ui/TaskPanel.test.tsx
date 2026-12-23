@@ -2,18 +2,19 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, taskOpened } from "@/model/tasks";
+import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, taskOpened, taskSet } from "@/model/tasks";
 import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "@/model/tasks-changes";
-import { fetchTasksFx } from "@/model/tasks-requests";
+import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrag } from "@/model/task-drag";
-import { signInFx } from "@/model/auth";
+import { fetchStatusFx, signInFx } from "@/model/auth";
 import { $today } from "@/model/view";
 import type { Task, TaskList } from "@/shared/api/tasks";
 import { setLang, t } from "@/shared/i18n";
 import { formatShortDate } from "@/shared/lib/date";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
+import { TaskChip } from "./TaskChip";
 import { TaskPanel, dueText } from "./TaskPanel";
-import "@/model/tasks-reading";
+import { tasksRequested } from "@/model/tasks-reading";
 import "@/model/tasks-shared";
 
 // Wednesday, November 11, 2026
@@ -532,6 +533,229 @@ describe("subtasks", () => {
     expect(sent.patches).toEqual([{ notes: "Passport too" }]);
     expect(sent.moved).toEqual([["papers", { previous: "bank" }]]);
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  });
+});
+
+describe("typed text", () => {
+  const status = (...accounts: { email: string; signedIn: boolean }[]) => ({
+    clientSource: "build",
+    accounts: accounts.map((a) => ({ ...a, features: ["tasks"] })),
+  });
+  /** the panel with accounts that sign in and out, and what Google holds */
+  const signing = async (tasks: Task[] = [bank, tap]) => {
+    const now = { accounts: [{ email: ME, signedIn: true }, { email: WORK, signedIn: true }], tasks, failed: [] as string[] };
+    const shown = await show({
+      tasks,
+      accounts: [ME, WORK],
+      handlers: [
+        [fetchStatusFx, async () => status(...now.accounts)],
+        [fetchTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => ({
+          lists: accounts.includes(ME) && !now.failed.length ? [mine, home] : [], tasks: accounts.includes(ME) && !now.failed.length ? now.tasks : [], failed: now.failed, id,
+        })],
+        [syncTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => ({
+          synced: accounts.filter((account) => !now.failed.includes(account)).map((account) => ({ account, lists: account === ME ? [mine, home] : [], tasks: account === ME ? now.tasks : [] })), failed: now.failed, id,
+        })],
+      ],
+    });
+    const accountsAre = async (...accounts: { email: string; signedIn: boolean }[]) => {
+      now.accounts = accounts;
+      await act(async () => { await allSettled(fetchStatusFx, { scope: shown.scope }); });
+    };
+    return { ...shown, now, accountsAre };
+  };
+  const mail = (signedIn: boolean) => [{ email: ME, signedIn }, { email: WORK, signedIn: true }] as const;
+  const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
+
+  it("of an open task outlives an expired sign-in; what changed in Google meanwhile stays", async () => {
+    const { sent, now, accountsAre } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank today");
+    type(field("Title"), "Call the bank now");
+    type(screen.getByLabelText("Date"), "2026-11-13");
+    await accountsAre(...mail(false));
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    now.tasks = [{ ...bank, notes: "Changed on the phone" }, tap];
+    await accountsAre(...mail(true));
+    expect([field("Title").value, field("Notes").value]).toEqual(["Call the bank now", "Changed on the phone"]);
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank now", due: "2026-11-13" }]);
+  });
+
+  it("of an open task comes back also when the first read after the sign-in fails", async () => {
+    const { now, accountsAre, scope } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    await accountsAre(...mail(false));
+    now.failed = [ME];
+    await accountsAre(...mail(true));
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    now.failed = [];
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(field("Title").value).toBe("Call the bank now");
+  });
+
+  it("of an open task comes back without taking the focus from where it is", async () => {
+    const { accountsAre } = await signing();
+    await click(button("Call the bank"));
+    type(field("Notes"), "Ask Anna");
+    await accountsAre(...mail(false));
+    const other = document.body.appendChild(document.createElement("input"));
+    other.focus();
+    await accountsAre(...mail(true));
+    expect(field("Notes").value).toBe("Ask Anna");
+    expect(document.activeElement).toBe(other);
+    other.remove();
+    await accountsAre(...mail(false));
+    await accountsAre(...mail(true));
+    expect(document.activeElement).toBe(field("Title"));
+  });
+
+  it("does not come back once it was saved or given up, nor over another open task", async () => {
+    const { scope, accountsAre } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Something else");
+    fireEvent.keyDown(field("Title"), { key: "Escape" });
+    await accountsAre(...mail(false));
+    await accountsAre(...mail(true));
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    await click(button("Call the bank"));
+    expect(field("Title").value).toBe("Call the bank");
+    type(field("Title"), "Call the bank now");
+    await accountsAre(...mail(false));
+    await act(async () => { await allSettled(taskOpened, { scope, params: tap.key }); });
+    await accountsAre(...mail(true));
+    expect(field("Title").value).toBe("Fix the tap");
+    // it waits until its task is opened: a later read opens nothing by itself
+    fireEvent.keyDown(field("Title"), { key: "Escape" });
+    await settle();
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    // the accounts are looked up again at every refresh
+    await accountsAre(...mail(true));
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    await click(button("Call the bank"));
+    expect(field("Title").value).toBe("Call the bank now");
+  });
+
+  it("is empty where the task has nothing, and a read with nothing typed brings no error", async () => {
+    const { accountsAre } = await signing([task("plain", { title: "Plain task" })]);
+    const error = vi.spyOn(console, "error");
+    await accountsAre(...mail(false));
+    await accountsAre(...mail(true));
+    expect(error).not.toHaveBeenCalled();
+    await click(button("Plain task"));
+    expect([field("Notes").value, (screen.getByLabelText("Date") as HTMLInputElement).value]).toEqual(["", ""]);
+  });
+
+  it("goes with its account and with a deleted task", async () => {
+    const { accountsAre } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    type(within(list("Home")).getByRole("textbox", { name: "New task" }), "Water the plants");
+    await accountsAre({ email: WORK, signedIn: true });
+    await accountsAre(...mail(true));
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    expect((within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement).value).toBe("");
+    await click(button("Fix the tap"));
+    type(field("Title"), "Fix both taps");
+    await click(button("Delete"));
+    await click(button("Delete?"));
+    await accountsAre(...mail(false));
+    await accountsAre(...mail(true));
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  });
+
+  it("of a new task and a new subtask outlives an expired sign-in", async () => {
+    const { accountsAre } = await signing();
+    const line = () => within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    type(line(), "Water the plants");
+    await click(button("Fix the tap"));
+    await click(button("Add a subtask"));
+    type(field("New subtask"), "Buy a washer");
+    await accountsAre(...mail(false));
+    await accountsAre(...mail(true));
+    expect(line().value).toBe("Water the plants");
+    await click(button("Fix the tap"));
+    await click(button("Add a subtask"));
+    expect(field("New subtask").value).toBe("Buy a washer");
+    fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+    await settle();
+    await click(button("Fix the tap"));
+    await click(button("Add a subtask"));
+    expect(field("New subtask").value).toBe("");
+  });
+
+  it("of an open task is saved before another one opens from the widget; the same task asked for again saves nothing yet", async () => {
+    const { scope, sent } = await show();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank today");
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    expect(sent.patches).toEqual([]);
+    expect(field("Title").value).toBe("Call the bank today");
+    await act(async () => { await allSettled(taskOpened, { scope, params: tap.key }); });
+    expect(sent.patches).toEqual([{ title: "Call the bank today" }]);
+    expect(field("Title").value).toBe("Fix the tap");
+    // saved is saved: the task opens with what Google has by then
+    act(() => void allSettled(taskSet, { scope, params: { ...bank, title: "Call another bank" } }));
+    const other = document.body.appendChild(document.createElement("input"));
+    other.focus();
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    expect(field("Title").value).toBe("Call another bank");
+    expect(document.activeElement).toBe(field("Title"));
+    other.remove();
+  });
+
+  it("is no longer than Google keeps", async () => {
+    await show();
+    await click(button("Call the bank"));
+    const limits = () => [field("Title").maxLength, field("Notes").maxLength];
+    expect(limits()).toEqual([1024, 8192]);
+    await click(button("Add a subtask"));
+    expect(field("New subtask").maxLength).toBe(1024);
+    expect((within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement).maxLength).toBe(1024);
+  });
+
+  it("cannot be typed into a task just added until Google has answered, in the panel and on its day", async () => {
+    let answer!: (t: Task) => void;
+    const { scope } = await show({ handlers: [[createTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
+    const line = within(list("Home")).getByRole("textbox", { name: "New task" });
+    type(line, "Water the plants");
+    fireEvent.keyDown(line, { key: "Enter" });
+    await settle();
+    expect(button("Water the plants")).toHaveProperty("disabled", true);
+    const added = scope.getState($tasks).find((x) => x.title === "Water the plants") as Task;
+    const chip = renderIn(scope, <TaskChip task={added} />);
+    expect([...chip.container.querySelectorAll("button")].map((b) => b.disabled)).toEqual([true, true]);
+    chip.unmount();
+    await act(async () => answer(task("real", { title: "Water the plants", listId: "home" })));
+    expect(button("Water the plants")).toHaveProperty("disabled", false);
+  });
+});
+
+describe("the focus after the editor", () => {
+  it("goes back to the task: after Save, Esc, and a move once Google has answered", async () => {
+    let answer!: (t: Task) => void;
+    await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
+    expect(document.activeElement).toBe(document.body);
+    await click(button("Fix the tap"));
+    await click(button("Save"));
+    expect(document.activeElement).toBe(button("Fix the tap"));
+    await click(button("Fix the tap"));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Title" }), { key: "Escape" });
+    await settle();
+    expect(document.activeElement).toBe(button("Fix the tap"));
+    await click(button("Fix the tap"));
+    await click(button("Make a subtask of “Call the bank”"));
+    await act(async () => answer({ ...tap, parent: "bank" }));
+    expect(document.activeElement).toBe(button("Fix the tap"));
+  });
+
+  it("stays where it went", async () => {
+    await show();
+    await click(button("Fix the tap"));
+    await click(button("Add a subtask"));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "New subtask" }));
   });
 });
 

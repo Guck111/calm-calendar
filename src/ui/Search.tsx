@@ -46,6 +46,8 @@ export const Search = () => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey && e.code === "KeyF") || (!isTyping(e.target) && e.key === "/")) {
         e.preventDefault();
+        // a card or a window is open over the search
+        if (document.querySelector('[role="dialog"]')) return;
         input.current?.focus();
         input.current?.select();
       }

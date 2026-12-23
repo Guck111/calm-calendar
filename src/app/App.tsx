@@ -202,6 +202,8 @@ const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      // a card or a window is open over the calendar: the keys belong to it
+      if (document.querySelector('[role="dialog"]')) return;
       // on a selected event, arrows move between events (useEventKeys), not between weeks
       if (e.key.startsWith("Arrow") && eventElement(e.target)) return;
       // e.code doesn't depend on the keyboard layout: works with Russian too

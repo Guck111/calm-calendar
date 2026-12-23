@@ -2,6 +2,7 @@ import { useUnit } from "effector-react";
 import { $movingTasks, taskToggled } from "@/model/tasks-changes";
 import { openTaskRequested, taskOpened } from "@/model/tasks";
 import type { Task } from "@/shared/api/tasks";
+import { isTemp } from "@/shared/lib/tasks";
 import { t } from "@/shared/i18n";
 import { titleOf } from "@/shared/lib/title";
 import { cx } from "./Button";
@@ -20,8 +21,9 @@ type Props = {
  *  in the side panel. Unlike an event it has no fill: it is something to do, not time that is taken */
 export const TaskChip = ({ task, line }: Props) => {
   const [toggle, open, showOpenTask, movingTasks] = useUnit([taskToggled, taskOpened, openTaskRequested, $movingTasks]);
-  // until Google answers a move the task is not changed: the answer would undo the change
-  const moving = movingTasks.includes(task.key);
+  // until Google answers a move the task is not changed: the answer would undo the change. Nor is a task just added:
+  // it changes its key with the answer
+  const moving = movingTasks.includes(task.key) || isTemp(task);
   const startDrag = useTaskDrag();
   const title = titleOf(task);
   return (

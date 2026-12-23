@@ -236,6 +236,53 @@ test("line breaks pasted into the title become spaces, and Ctrl+Z takes the past
   await expect(row(mine, "Renew passport and visa")).toBeVisible();
 });
 
+test("the typed text of an open task is back after the sign-in expired, in fields as tall as it; Ctrl+Z works in them", async ({ page, t }) => {
+  const expired = (on: boolean) => page.evaluate((v) => localStorage.setItem("calm.mockExpired", JSON.stringify(v)), on);
+  await openTasks(page, t);
+  await page.locator("aside").getByRole("button", { name: "Renew passport", exact: true }).click();
+  const title = page.locator("aside").getByRole("textbox", { name: t.tasks.name });
+  const notes = page.locator("aside").getByRole("textbox", { name: t.tasks.notes });
+  await title.fill(`${LONG.en}, ${LONG.en}`);
+  await notes.fill(`${LONG.en}. `.repeat(3).trim());
+  const height = async () => [(await title.boundingBox())!.height, (await notes.boundingBox())!.height];
+  const before = await height();
+  expect(before[0]).toBeGreaterThan(60);
+  await expired(true);
+  // not a click of the mouse: that would leave the task and save it
+  await page.getByRole("button", { name: t.toolbar.refresh }).evaluate((el: HTMLButtonElement) => el.click());
+  await expect(title).toHaveCount(0);
+  await expired(false);
+  await page.getByRole("button", { name: t.auth.signIn }).first().click();
+  await expect(title).toHaveValue(`${LONG.en}, ${LONG.en}`);
+  expect(await height()).toEqual(before);
+  await title.press("End");
+  await page.keyboard.type("!");
+  await page.keyboard.press("Control+z");
+  await expect(title).toHaveValue(`${LONG.en}, ${LONG.en}`);
+  // Enter saves, and the focus goes to the line of the task
+  await title.press("Enter");
+  await expect(title).toHaveCount(0);
+  await expect(page.locator("aside [data-task-title]:focus")).toHaveText(`${LONG.en}, ${LONG.en}`);
+});
+
+test("a long title just added takes its two lines at once, and can be opened when Google has answered", async ({ page, t }) => {
+  await openTasks(page, t);
+  const slow = (ms: number) => page.evaluate((v) => ((globalThis as unknown as { calmMock: { slow: number } }).calmMock.slow = v), ms);
+  await slow(1500);
+  const field = list(page, "Home").getByRole("textbox", { name: t.tasks.add });
+  await field.fill(LONG.en);
+  await field.press("Enter");
+  const added = list(page, "Home").getByRole("button", { name: LONG.en });
+  await expect(added).toBeDisabled();
+  const height = () => added.evaluate((el) => el.clientHeight);
+  expect(await height()).toBe(40);
+  await expect(added).toBeEnabled();
+  expect(await height()).toBe(40);
+  await expect(field).toBeFocused();
+  await added.click();
+  await expect(page.locator("aside").getByRole("textbox", { name: t.tasks.name })).toHaveValue(LONG.en);
+});
+
 test("with the date's calendar open, keys stay in it and a click elsewhere in the panel saves the task", async ({ page, t }) => {
   await openTasks(page, t);
   const mine = list(page, "My Tasks");
