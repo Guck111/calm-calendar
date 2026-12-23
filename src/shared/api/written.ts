@@ -66,8 +66,8 @@ export const withWritten = (known: EventsByCalendar, written: WrittenEvent, show
   // a series that lost its rule is a single event now: its days go
   const isDay = (e: CalendarEvent) => e.recurringEventId === raw.id;
   const old = known[from]?.find((e) => e.id === raw.id) ?? known[from]?.find(isDay);
-  // read after the change: it is there, with what came later
-  if (old && isOlder(raw, old)) return known;
+  // read after the change: it is there, with what came later. An event moved is there no more, whatever its time
+  if (old && !written.from && isOlder(raw, old)) return known;
   const eventIn = (id: string, reminders?: Pick<CalendarEvent, "reminders" | "emailReminders">) => {
     const read = toCalendarEvent(id, raw, old?.timeZone);
     return read && { ...read, attendees: guestsAfter({ ...raw, attendees: read.attendees }, old?.attendees), ...reminders };

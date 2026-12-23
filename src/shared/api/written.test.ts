@@ -208,7 +208,7 @@ describe("what is told about a write", () => {
     const invited = event(MINE, raw("m", 9, { attendees: [{ email: "me@x", self: true }] }));
     expect(await told(() => respondToEvent(invited, "accepted"))).toEqual([{ calendarId: MINE, raw: raw("m", 9) }]);
     const team = calendarRef("me@x", "team");
-    expect((await told(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toEqual({ calendarId: team, raw: raw("m", 9), from: MINE });
+    expect((await told(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toMatchObject({ calendarId: team, raw: raw("m", 9), from: MINE });
   });
 
   it("reaches the model", async () => {

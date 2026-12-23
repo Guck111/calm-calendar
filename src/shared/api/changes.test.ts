@@ -226,6 +226,10 @@ describe("an event deleted, moved away or cut off", () => {
     const { change } = settled(NO_VERSIONS, message({ comes: [move] }), () => read);
     expect(withChange(places, change)[MINE]).toEqual([]);
     expect(withChange(places, change)[OTHER].map(seen)).toMatchObject([{ title: "Changed since", reminders: [5] }]);
+    // the time in the answer is of a change before the move, so it says nothing of the event in the first calendar
+    const later = { ...places, [MINE]: [placedIn(MINE, raw({ updated: at(5) }))] };
+    const moved = withChange(later, settled(NO_VERSIONS, message({ comes: [move] }), nothingSaved).change);
+    expect([moved[MINE], moved[OTHER].length]).toEqual([[], 1]);
     // deleted there before the answer came
     const gone = settled(settled(NO_VERSIONS, message({ goes: [{ calendarId: OTHER, id: "e", at: moment(NOW) }] }), nothingSaved).versions, message({ comes: [move] }), nothingSaved);
     expect(withChange(places, gone.change)).toEqual({ [MINE]: [], [OTHER]: [] });
@@ -332,7 +336,7 @@ describe("one write of several requests", () => {
       goes: [], touched: [],
       comes: [
         { calendarId: MINE, raw: raw(), sent: ["summary", hidden("private", "a"), hidden("private", "b.c"), hidden("shared", "d")], began: at(NOW + 10), at: at(NOW + 20) },
-        { calendarId: OTHER, from: MINE, raw: raw(), sent: [], began: at(NOW + 20), at: at(NOW + 30) },
+        { calendarId: OTHER, from: MINE, raw: expect.objectContaining({ id: "e", summary: "Lunch" }) as RawEvent, sent: [], began: at(NOW + 20), at: at(NOW + 30) },
       ],
     }]);
     const counts = messages[0].comes.flatMap(({ began, at: answered }) => [began.n, answered.n]);
@@ -365,6 +369,12 @@ describe("one write of several requests", () => {
     }
     expect(await told("POST", "/e/move", 404, "other")).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE, OTHER], id: "e" }] });
     expect(await told("POST", "", 404)).toEqual({ goes: [], comes: [], touched: [{ calendarIds: [MINE] }] });
+  });
+
+  it("the answer to a move, which is of the calendar left, is told as the event in the new one", async () => {
+    const answer = raw({ status: "cancelled", organizer: { email: "other" }, reminders: popup(45) });
+    const { messages: [told] } = await heard(({ send }) => send(MINE, "POST", "/e/move", { destination: "other" }), () => answer);
+    expect(told.comes).toMatchObject([{ calendarId: OTHER, from: MINE, raw: { ...answer, status: "confirmed", organizer: { email: "other", self: true }, reminders: { useDefault: true } } }]);
   });
 
   it("names a calendar the write only read, once", async () => {

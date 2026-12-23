@@ -114,6 +114,13 @@ export type Write = {
   look: (calendarId: string) => (event: { id: string }) => void;
 };
 
+/** The event in the calendar it was moved to. Google's answer to a move is of the calendar left: there the event is
+ *  "cancelled", with the time and the reminders from before (seen live;
+ *  https://developers.google.com/workspace/calendar/api/v3/reference/events/move says only that an event is returned).
+ *  The new calendar is its organizer now, and the reminders are the default ones there */
+const arrived = (raw: RawEvent): RawEvent =>
+  ({ ...raw, status: "confirmed", organizer: { ...raw.organizer, self: true }, reminders: { useDefault: true } });
+
 const isOf = (id: string) => ({ raw }: Come): boolean => raw.id === id || raw.recurringEventId === id;
 
 /** request: sends to Google. What the write did is told once it ends, also with an error: a part may be done */
@@ -143,8 +150,10 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
     note(() => {
       const raw = answer as RawEvent | null | undefined;
       if (method === "DELETE") goes({ calendarId, id });
-      if (raw?.id) change.comes.push({ calendarId: movedTo || calendarId, raw, ...(movedTo ? { from: calendarId } : {}), sent: sentIn(body), began, at: moment() });
-      else touch();
+      if (raw?.id) {
+        const come = movedTo ? { calendarId: movedTo, raw: arrived(raw), from: calendarId } : { calendarId, raw };
+        change.comes.push({ ...come, sent: sentIn(body), began, at: moment() });
+      } else touch();
     }, touch);
     return answer;
   };

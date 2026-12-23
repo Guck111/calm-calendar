@@ -202,9 +202,10 @@ export const memoryEvents = (
   if (!current) throw method === "DELETE" ? { kind: "google", message: "410: Gone" } : notFound();
   if (method === "GET") return current;
   if (m[3] === "/move") {
-    const [moved] = list.splice(index, 1);
+    // seen live: the event gets the reminders of its new calendar, and the answer is of the one it left, as if deleted
+    const [{ reminders: _, ...moved }] = list.splice(index, 1);
     (events[q.destination] ??= []).push(moved);
-    return moved;
+    return { ...current, status: "cancelled" };
   }
   if (method === "PATCH") {
     const next = { ...current, ...withAnswers(current, body), ...mergedProperties(current, body) };

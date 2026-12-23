@@ -60,7 +60,8 @@ const perform = (calendar: string, method: string, id: string | undefined, actio
   if (action === "move") {
     events.delete(event.id);
     (calendars[query.destination] ??= new Map()).set(event.id, event);
-    return event;
+    // seen live: the answer is of the calendar left
+    return { ...event, status: "cancelled" };
   }
   if (method === "DELETE") return void events.set(event.id, { id: event.id, status: "cancelled" });
   if (query.sendUpdates === "all") invitations.push(`changed ${event.id}`);

@@ -59,6 +59,12 @@ const answerOf = (path: string, method: string, query: Record<string, string>, b
   const name = decodeURIComponent(calendar);
   try {
     const answer = memoryEvents(events, name, EVENTS.exec(path) as RegExpExecArray, () => `made${++clock}`, method, query, body) as Json | null;
+    if (path.endsWith("/move")) {
+      // seen live: the answer has the time of the change before the move, the event itself a new one
+      const moved = events[query.destination].find((e) => e.id === answer?.id) as Json;
+      moved.updated = new Date(++clock).toISOString();
+      return JSON.parse(JSON.stringify(answer));
+    }
     const isEvent = method !== "GET" && answer?.id;
     // Google does not count a change of the reminders alone
     if (isEvent && (Object.keys(body ?? {}).some((field) => field !== "reminders") || method === "POST")) answer.updated = new Date(++clock).toISOString();
@@ -558,6 +564,67 @@ describe("an event", () => {
     const refusal = await cost();
     refused = () => undefined;
     expect([refusal, await cost() > refusal]).toEqual([0, true]);
+  });
+
+  describe("moved to another calendar", () => {
+    const TEAM = `${ME}\u0000team`;
+    const own = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 45 }] } };
+    const at = (app: App) => app.model.$events.getState().filter((e) => e.id === "lunch").map((e) => [e.title, e.start.getHours(), e.calendarId, e.reminders, e.organizerSelf]);
+    beforeEach(() => void (events[ME] = [single("Lunch", 10, 12, { ...own, organizer: { email: ME, self: true } }), single("Other", 11)]));
+
+    it.each([
+      ["alone", {}, ["Lunch", 12]],
+      ["with a new title and time", { title: "Dinner", startDate: "2026-11-10", startTime: "15:00", endDate: "2026-11-10", endTime: "16:00", timeZone: localTimeZone() }, ["Dinner", 15]],
+    ] as [string, Partial<EventDraft>, [string, number]][])("%s: it is there, with the reminders of that calendar, as Google resets its own", async (_, over, [title, hour]) => {
+      const app = await started();
+      await everywhere(app, async () => {
+        expect(await app.save(app.find("Lunch", 10), { calendarId: TEAM, ...over })).toBeUndefined();
+        expect(at(app)).toEqual([[title, hour, TEAM, "default", true]]);
+      }, [`${title} 10/${hour}`, "Other 11/12"]);
+    });
+
+    it("that another account has too: it is there for both", async () => {
+      mocks.accounts = [ME, WORK];
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Lunch", 10), { calendarId: TEAM });
+      expect(app.widget()).toEqual(["Lunch 10/12", "Other 11/12"]);
+      const { calendarToggled } = await import("./calendars");
+      calendarToggled(TEAM);
+      await wait();
+      expect(app.screen()).toEqual(["Other 11/12", "work: Lunch 10/12"]);
+    });
+
+    it("right after a drag, then dragged again, then moved back: each change is there", async () => {
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      const drag = async (hour: number) => {
+        app.editor.eventMoved({ event: app.find("Lunch", 10), start: new Date(2026, 10, 10, hour), end: new Date(2026, 10, 10, hour + 1) });
+        await wait(100);
+      };
+      await drag(14);
+      await app.save(app.find("Lunch", 10), { calendarId: TEAM });
+      expect(at(app)).toEqual([["Lunch", 14, TEAM, "default", true]]);
+      await drag(16);
+      await app.save(app.find("Lunch", 10), { reminders: [5] });
+      expect(at(app)).toEqual([["Lunch", 16, TEAM, [5], true]]);
+      await app.save(app.find("Lunch", 10), { calendarId: `${ME}\u0000${ME}` });
+      expect(at(app)).toEqual([["Lunch", 16, `${ME}\u0000${ME}`, "default", true]]);
+      expect(app.widget()).toEqual(["Lunch 10/16", "Other 11/12"]);
+    });
+
+    it("then deleted, and the deletion undone: it comes back", async () => {
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Lunch", 10), { calendarId: TEAM });
+      const event = app.find("Lunch", 10);
+      app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
+      await wait();
+      expect(app.screen()).toEqual(["Other 11/12"]);
+      app.undo.undoClicked();
+      await wait();
+      expect(at(app)).toEqual([["Lunch", 12, TEAM, "default", true]]);
+    });
   });
 
   it("moved to another calendar and time, with a refresh before the last answer, is once in a month read before", async () => {
