@@ -19,14 +19,13 @@ import {
 import { remindInQuietChange } from "@/model/event-draft";
 import { $askShare, saveRequested, $uploading } from "@/model/upload";
 import { DEMO } from "@/shared/api/demo";
-import { draftZone } from "@/shared/api/google-events";
+import { draftInstant, draftZone } from "@/shared/api/google-events";
 import { splitRef } from "@/shared/api/ref";
 import type { Calendar, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "@/shared/lib/colors";
 import { formatShortDate, formatSpan as travelSpan, formatTime, isSameDay, localTimeZone } from "@/shared/lib/date";
 import { MAX_REMINDERS } from "@/shared/lib/reminder-options";
-import { fromZoned } from "@/shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 import { RepeatField } from "./RepeatField";
 import { ReminderField } from "./ReminderField";
@@ -41,12 +40,11 @@ import { ChevronRight, Close } from "./icons";
 import { DeleteButton, ScopePrompt } from "./ScopePrompt";
 import { TimeField } from "./TimeField";
 
-/** "In your time: Thu, Nov 5, 0:30–1:30" in the form, if the event time zone isn't the system one */
+/** "Your time: Thu, Nov 5, 0:30–1:30" in the form, if the event time zone isn't the system one: the instants a save sends */
 const LocalTimeNote = ({ draft }: { draft: EventDraft }) => {
   const zone = draftZone(draft);
   if (zone === localTimeZone()) return null;
-  const start = fromZoned(draft.startDate, draft.startTime, zone);
-  const end = fromZoned(draft.endDate, draft.endTime, draft.endTimeZone ?? zone);
+  const [start, end] = [draftInstant(draft, "start"), draftInstant(draft, "end")];
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
   const text = isSameDay(start, end)
     ? `${formatShortDate(start)}, ${formatTime(start)}–${formatTime(end)}`

@@ -1125,6 +1125,28 @@ describe("More in the form", () => {
     }
   });
 
+  it("the time in mine ends when the event ends, also with an end zone of its own and over a clock change", async () => {
+    // a flight that lands in another zone; a night when the clocks of New York and Berlin go back, an hour of it twice
+    const cases = [
+      { start: new Date("2026-11-10T16:00:00Z"), end: new Date("2026-11-10T18:05:00Z"), timeZone: OTHER_ZONE, endTimeZone: "Europe/London" },
+      { start: new Date("2026-11-01T03:30:00Z"), end: new Date("2026-11-01T06:30:00Z"), timeZone: "America/New_York", endTimeZone: "Europe/London" },
+      { start: new Date("2026-10-24T22:30:00Z"), end: new Date("2026-10-25T01:30:00Z"), timeZone: "Europe/Berlin" },
+    ];
+    for (const over of cases) {
+      await opened(over);
+      fireEvent.click(button("Edit"));
+      const ends = `${formatShortDate(over.start)}, ${formatTime(over.start)}`;
+      const note = screen.queryByText(/^Your time:/)?.textContent;
+      if (over.timeZone === localTimeZone()) expect(note).toBeUndefined();
+      else {
+        expect(note).toContain(ends);
+        expect(note?.endsWith(formatTime(over.end))).toBe(true);
+        expect(note?.includes(" — ")).toBe(formatShortDate(over.start) !== formatShortDate(over.end));
+      }
+      cleanup();
+    }
+  });
+
   it("attachments: a Drive link is added once, other links are refused, a file can be removed", async () => {
     const { saves } = await created();
     fireEvent.click(more());
