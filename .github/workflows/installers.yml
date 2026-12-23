@@ -99,6 +99,18 @@ jobs:
             if (!$entry -or !$entry.Length) { throw 'Missing WebView2 bootstrapper' }
           } finally { $archive.Dispose() }
 
+      # the last release made by Tauri CLI 2.13.0, whose .msi wrote its folder to HKCU, not to HKLM. Its version stays here
+      - name: Download a released .msi to update from
+        shell: pwsh
+        env:
+          URL: https://github.com/Guck111/calm-calendar/releases/download/v0.20.8/Calm.Calendar_0.20.8_x64_en-US.msi
+          SHA256: fa4c7432c3bf60cb04fa36c89194460c4bacc2f51a79a5ae237c7d6fa6930842
+        run: |
+          $msi = "$env:RUNNER_TEMP\older.msi"
+          Invoke-WebRequest $env:URL -OutFile $msi
+          $hash = (Get-FileHash $msi -Algorithm SHA256).Hash
+          if ($hash -ne $env:SHA256) { throw "The SHA-256 of $env:URL is $hash" }
+
       # the runner runs everything as administrator, so the per-machine .msi installs without a UAC prompt
       - name: Check the installers
         shell: pwsh
@@ -106,6 +118,7 @@ jobs:
           ./scripts/installer-checks.ps1
           -Exe (Resolve-Path src-tauri/target/release/bundle/nsis/*.exe)
           -Msi (Resolve-Path src-tauri/target/release/bundle/msi/*.msi)
+          -OlderMsi "$env:RUNNER_TEMP\older.msi"
           -Logs "$env:RUNNER_TEMP\installer-logs"
 
       - if: failure() || cancelled()

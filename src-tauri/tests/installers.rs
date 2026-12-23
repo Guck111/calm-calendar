@@ -35,25 +35,36 @@ fn the_nsis_uninstaller_runs_our_hook_after_removing_the_app() {
     assert!(hooks.contains("!macro NSIS_HOOK_POSTUNINSTALL"));
 }
 
+/// The .exe leaves its folder in the default value of HKCU, an .msi in InstallDir: made by Tauri CLI 2.13.0 and earlier
+/// in HKCU, by a later one in HKLM
 #[test]
-fn the_msi_reads_the_key_tauris_installers_write_the_install_folder_to() {
+fn the_msi_looks_for_the_install_folder_where_each_of_our_installers_leaves_it() {
     let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
     let key = format!(
-        r#"Root="HKCU" Key="Software\{}\{}""#,
+        r#"Key="Software\{}\{}""#,
         config["bundle"]["publisher"].as_str().unwrap(),
         config["productName"].as_str().unwrap()
     );
     let fragment = read(&bundle_windows()["wix"]["fragmentPaths"][0]);
-    assert_eq!(fragment.matches(&key).count(), 2, "{key}");
+    let property = |id: &str| {
+        let opening = format!("<Property Id=\"{id}\">");
+        let (_, rest) = fragment.split_once(&opening).expect("the property");
+        rest.split_once("</Property>").expect("its end").0
+    };
+    assert!(property("NSISINSTALLDIR").contains(&format!(r#"Root="HKCU" {key} Type="raw""#)));
+    for root in ["HKCU", "HKLM"] {
+        let search = format!(r#"Root="{root}" {key} Name="InstallDir" Type="raw""#);
+        assert!(property("MSIINSTALLDIR").contains(&search), "{search}");
+    }
 }
 
-/// The fragment takes the install folder the way main.wxs of this CLI does, only from HKCU. A later main.wxs also looks
-/// in HKLM: an update of the CLI asks for the fragment to be compared with the new template first
+/// The fragment looks for the install folder where main.wxs of this CLI and of the earlier ones writes it. A later one
+/// may write it elsewhere: an update of the CLI asks for the fragment to be compared with the new template first
 #[test]
 fn the_msi_fragment_was_compared_with_the_wix_template_of_the_tauri_cli_in_use() {
     let lock: serde_json::Value = serde_json::from_str(include_str!("../../package-lock.json")).unwrap();
     assert_eq!(
-        lock["packages"]["node_modules/@tauri-apps/cli"]["version"], "2.13.0",
+        lock["packages"]["node_modules/@tauri-apps/cli"]["version"], "2.13.1",
         "compare src-tauri/wix/install-dir.wxs with main.wxs of the new Tauri CLI, then put its version here"
     );
 }
