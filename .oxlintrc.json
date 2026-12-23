@@ -95,7 +95,7 @@
         "typescript/no-non-null-assertion": "off"
       }
     },
-    // "use" in a Playwright fixture is not a React hook
-    { "files": ["e2e/**"], "rules": { "react/rules-of-hooks": "off" } }
+    // no React here: "use" is a Playwright fixture or a helper of a test
+    { "files": ["e2e/**", "scripts/**"], "rules": { "react/rules-of-hooks": "off" } }
   ]
 }

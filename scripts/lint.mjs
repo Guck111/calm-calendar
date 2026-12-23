@@ -106,7 +106,7 @@ export function lint(root, { update = false } = {}) {
 
   if (nested.length > old.nestedTernaries) {
     problems.push(
-      ...nested.map(({ file, line }) => `${file}:${line} nested ternary`),
+      ...nested.map(({ file, line }) => `${file}:${line} nested ternary`).sort(),
       `${nested.length} nested ternaries, at most ${old.nestedTernaries} allowed: write the new one without nesting`,
     );
   }
