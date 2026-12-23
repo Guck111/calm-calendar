@@ -734,6 +734,23 @@ describe("typed text", () => {
 });
 
 describe("the focus after the editor", () => {
+  it("Enter held down saves once and does not open the task again; held on the task it opens it and saves nothing", async () => {
+    const { sent } = await show();
+    await click(button("Fix the tap"));
+    const title = screen.getByRole("textbox", { name: "Title" });
+    type(title, "Fix both taps");
+    expect(fireEvent.keyDown(title, { key: "Enter", repeat: true })).toBe(false);
+    await settle();
+    expect(sent.patches).toEqual([]);
+    fireEvent.keyDown(title, { key: "Enter" });
+    await settle();
+    expect(sent.patches).toEqual([{ title: "Fix both taps" }]);
+    // the browser makes a click of a key a button did not refuse
+    expect(fireEvent.keyDown(button("Fix both taps"), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(button("Fix both taps"), { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button("Fix both taps"), { key: "ArrowDown", repeat: true })).toBe(true);
+  });
+
   it("goes back to the task: after Save, Esc, and a move once Google has answered", async () => {
     let answer!: (t: Task) => void;
     await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });

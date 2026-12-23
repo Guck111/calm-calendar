@@ -76,6 +76,8 @@ const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
 const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
   if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
   e.preventDefault();
+  // the key that opened the task is still down
+  if (e.repeat) return;
   (e.currentTarget.form as HTMLFormElement).requestSubmit();
 };
 
@@ -260,6 +262,10 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             data-day={task.due && dueText(task.due, today)}
+            onKeyDown={(e) => {
+              // Enter that saved the task is still down: it must not open it again
+              if (e.key === "Enter" && e.repeat) e.preventDefault();
+            }}
             disabled={moving}
             onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
