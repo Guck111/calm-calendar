@@ -720,6 +720,14 @@ describe("typed text", () => {
     // a later read opens nothing by itself
     await act(async () => { await allSettled(tasksRequested, { scope }); });
     expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+    // what a person opens after that takes the focus as ever
+    const chip = document.body.appendChild(document.createElement("button"));
+    for (const [open, name] of [[subtaskStarted, "New subtask"], [taskOpened, "Title"]] as const) {
+      chip.focus();
+      await act(async () => { await allSettled(open, { scope, params: tap.key }); });
+      expect(document.activeElement).toBe(field(name));
+    }
+    chip.remove();
   });
 
   it("that waits takes the focus when a person opens its place, from a button that stays too", async () => {

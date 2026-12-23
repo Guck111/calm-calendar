@@ -23,6 +23,7 @@ export const taskResumed = createEvent<string>();
 /** the same for the line of a new subtask: its task's key */
 export const subtaskResumed = createEvent<string>();
 /** the task or the line on screen came back by itself: nobody asked for it, so it does not take the focus */
+// Stryker disable next-line BooleanLiteral: every way to open a task or a line sets it
 export const $cameBack = createStore(false)
   .on([taskResumed, subtaskResumed], () => true)
   .on([taskOpened, subtaskStarted], () => false);
