@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/i18n";
 import { setCurrent } from "./active-account";
-import { applyChange, remindInQuietChange } from "@/model/editor";
+import { applyChange, remindInQuietChange } from "@/model/event-draft";
 import { bodyBaseline } from "./google-events";
 import { calendarRef, splitRef } from "./ref";
 import { deleteOccurrence } from "./event-delete";

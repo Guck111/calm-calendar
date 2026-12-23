@@ -6,7 +6,8 @@ const track = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
-const { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, eventPatched, fromEvent, moveFx, patchFx, saveFx } = await import("./editor");
+const { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, eventPatched, moveFx, patchFx, saveFx } = await import("./editor");
+const { fromEvent } = await import("./event-draft");
 const { quickCreateFx } = await import("./quick");
 const { $actionError, $events, actionFailed, fetchEventsFx } = await import("./events");
 const { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");

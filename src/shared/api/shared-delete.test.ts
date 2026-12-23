@@ -1,6 +1,6 @@
 // Deleting a meeting two accounts are invited to, through the demo Google: it does not come back from the other account
 import { describe, expect, it } from "vitest";
-import { fromEvent } from "@/model/editor";
+import { fromEvent } from "@/model/event-draft";
 import { addDays } from "@/shared/lib/date";
 import { deleteOccurrence } from "./event-delete";
 import { listCalendars } from "./calendar";

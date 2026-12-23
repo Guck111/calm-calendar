@@ -11,7 +11,7 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
 const { draftToBody, toCalendarEvent } = await import("@/shared/api/google-events");
 const { planFollowing } = await import("@/shared/api/series/plan");
 const { saveEvent } = await import("@/shared/api/event-save");
-const { applyChange, duplicateDraft, fromEvent } = await import("./editor");
+const { applyChange, duplicateDraft, fromEvent } = await import("./event-draft");
 const { parseDriveLink, MAX_ATTACHMENTS } = await import("@/shared/lib/attachments");
 
 beforeEach(() => {

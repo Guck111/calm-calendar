@@ -2,7 +2,7 @@ import { calendarRef } from "@/shared/api/ref";
 import { listEvents } from "@/shared/api/calendar";
 import { loadSeries } from "@/shared/api/series/read";
 import type { RawEvent } from "@/shared/api/google-events";
-import { fromEvent } from "@/model/editor";
+import { fromEvent } from "@/model/event-draft";
 import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { google, scope } from "./bridge";
 import { TEAM_CALENDAR, teamCalendarOf, type ListedCalendar } from "./team";

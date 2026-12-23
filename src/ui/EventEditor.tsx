@@ -24,10 +24,10 @@ import {
   editClicked,
   editorClosed,
   scopeCancelled,
-  remindInQuietChange,
   sameSeries,
   scopeChosen,
 } from "@/model/editor";
+import { remindInQuietChange } from "@/model/event-draft";
 import { openExternal } from "@/shared/api/open";
 import { longestTravel } from "@/shared/lib/conflicts";
 import { placeLink } from "@/shared/lib/maps";

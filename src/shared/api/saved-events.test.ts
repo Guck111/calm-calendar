@@ -1,7 +1,7 @@
 // Events without a network: what Google has taken since is in the answers saved before it
 import { written } from "./changes.test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fromEvent } from "@/model/editor";
+import { fromEvent } from "@/model/event-draft";
 import { eventsChanged } from "@/model/events";
 import { addDays, toDateKey, toTimeKey } from "@/shared/lib/date";
 import { wallClock } from "@/shared/lib/tz";

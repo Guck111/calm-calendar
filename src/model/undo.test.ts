@@ -6,7 +6,8 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/ty
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "@/shared/api/google-events";
 import type { AllCalendars } from "@/shared/api/calendar";
-import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
+import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
+import { fromEvent } from "./event-draft";
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, rereadRequested } from "./events";
 import { t } from "@/shared/i18n";
 import { $visibility, fetchCalendarsFx } from "./calendars";

@@ -1,6 +1,7 @@
 [
   [
-    "src/model/editor.ts"
+    "src/model/editor.ts",
+    "src/model/event-draft.ts"
   ],
   [
     "src/shared/api/calendar.ts",

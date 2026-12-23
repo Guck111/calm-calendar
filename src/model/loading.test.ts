@@ -49,7 +49,8 @@ import {
   rereadRequested,
   type Hidden,
 } from "./events";
-import { deleteFx, deleteRequested, fromEvent } from "./editor";
+import { deleteFx, deleteRequested } from "./editor";
+import { fromEvent } from "./event-draft";
 import { $query, $results, queryChanged, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";

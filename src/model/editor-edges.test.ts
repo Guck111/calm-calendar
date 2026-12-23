@@ -21,7 +21,6 @@ import {
   $recurrenceEdited,
   $series,
   $sharedOccurrence,
-  applyChange,
   createClicked,
   deleteClicked,
   deleteFx,
@@ -29,12 +28,10 @@ import {
   draftChanged,
   draftOpened,
   duplicateClicked,
-  duplicateDraft,
   editCancelled,
   editClicked,
   editorClosed,
   eventOpened,
-  fromEvent,
   loadSeriesFx,
   moveFx,
   patchFx,
@@ -44,8 +41,8 @@ import {
   saveFx,
   scopeChosen,
   slotClicked,
-  validate,
 } from "./editor";
+import { applyChange, duplicateDraft, fromEvent, validate } from "./event-draft";
 import { $actionError, actionFailed, calendarsTouched, fetchEventsFx, rereadRequested } from "./events";
 
 vi.mock("@/shared/api/event-save", async (original) => ({

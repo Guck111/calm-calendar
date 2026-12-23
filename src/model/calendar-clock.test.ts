@@ -4,7 +4,7 @@ import { draftToBody, toCalendarEvent } from "@/shared/api/google-events";
 import { formatTime, toDateKey, toTimeKey, viewRange } from "@/shared/lib/date";
 import { overlapsDay } from "@/shared/lib/layout";
 import { wallClock } from "@/shared/lib/tz";
-import { applyChange, fromEvent, validate } from "./editor";
+import { applyChange, fromEvent, validate } from "./event-draft";
 import { $range, dateSelected, minuteTicked, viewChanged } from "./view";
 
 afterEach(() => vi.unstubAllEnvs());

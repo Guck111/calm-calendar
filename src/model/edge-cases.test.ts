@@ -14,6 +14,7 @@ vi.mock("@/shared/api/bridge", async (importOriginal) => ({
 
 const { saveEvent } = await import("@/shared/api/event-save");
 const editor = await import("./editor");
+const draft = await import("./event-draft");
 const { parseQuick, hasValidQuickDate } = await import("@/shared/lib/quick");
 const { parseTime } = await import("@/shared/lib/ics");
 const { plainText } = await import("@/shared/lib/plain-text");
@@ -37,22 +38,22 @@ beforeEach(() => void (requests.length = 0));
 
 describe("saving sends only the changed fields", () => {
   it("a new title doesn't send the old time back to Google", async () => {
-    await saveEvent({ ...editor.fromEvent(event), title: "Новое" });
+    await saveEvent({ ...draft.fromEvent(event), title: "Новое" });
     expect(requests).toEqual([{ method: "PATCH", path: "/calendar/v3/calendars/c/events/e1", body: { summary: "Новое" } }]);
   });
 
   it("start and end go together", async () => {
-    await saveEvent(editor.applyChange(editor.fromEvent(event), { endTime: "17:00" }));
+    await saveEvent(draft.applyChange(draft.fromEvent(event), { endTime: "17:00" }));
     expect(Object.keys(requests[0].body as object).sort()).toEqual(["end", "start"]);
   });
 
   it("nothing changed — no request", async () => {
-    await saveEvent(editor.fromEvent(event));
+    await saveEvent(draft.fromEvent(event));
     expect(requests).toEqual([]);
   });
 
   it("a new event is sent whole", async () => {
-    const copy = editor.duplicateDraft(event, ["c"]);
+    const copy = draft.duplicateDraft(event, ["c"]);
     expect(copy.baseline).toBeUndefined();
     await saveEvent(copy);
     expect(requests[0]).toMatchObject({ method: "POST", body: { summary: "Встреча", location: "Офис" } });
@@ -127,22 +128,22 @@ describe("dates and times in the form", () => {
   };
 
   it("a cleared field stays empty and is an error, not the old value", () => {
-    const next = editor.applyChange(base, { startTime: "" });
+    const next = draft.applyChange(base, { startTime: "" });
     expect(next.startTime).toBe("");
     expect(next.endTime).toBe("10:00");
-    expect(editor.validate(next)).not.toBeNull();
-    expect(editor.validate(editor.applyChange(base, { endDate: "" }))).not.toBeNull();
-    expect(editor.validate({ ...base, allDay: true, startDate: "" })).not.toBeNull();
+    expect(draft.validate(next)).not.toBeNull();
+    expect(draft.validate(draft.applyChange(base, { endDate: "" }))).not.toBeNull();
+    expect(draft.validate({ ...base, allDay: true, startDate: "" })).not.toBeNull();
   });
 
   it("a nonexistent date is an error", () => {
-    expect(editor.validate({ ...base, startDate: "2026-02-30", endDate: "2026-03-01" })).not.toBeNull();
+    expect(draft.validate({ ...base, startDate: "2026-02-30", endDate: "2026-03-01" })).not.toBeNull();
   });
 
   it("the hour skipped by the switch to summer time is an error", () => {
     const warsaw = { ...base, timeZone: "Europe/Warsaw", startDate: "2026-03-29", endDate: "2026-03-29" };
-    expect(editor.validate({ ...warsaw, startTime: "02:30", endTime: "04:00" })).not.toBeNull();
-    expect(editor.validate({ ...warsaw, startTime: "03:00", endTime: "04:00" })).toBeNull();
+    expect(draft.validate({ ...warsaw, startTime: "02:30", endTime: "04:00" })).not.toBeNull();
+    expect(draft.validate({ ...warsaw, startTime: "03:00", endTime: "04:00" })).toBeNull();
   });
 });
 

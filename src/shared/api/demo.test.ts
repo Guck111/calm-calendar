@@ -9,7 +9,7 @@ import { saveEvent } from "./event-save";
 import { clearCompleted, createTask, listTaskLists, listTasks, moveTask, patchTask } from "./tasks";
 import { orderTasks } from "@/shared/lib/tasks";
 import { addDays, fromDateKey } from "@/shared/lib/date";
-import { fromEvent } from "@/model/editor";
+import { fromEvent } from "@/model/event-draft";
 import { DEMO, demoStatus, clearDemo } from "./demo";
 import { LANGS, dictOf, lang, setLang } from "@/shared/i18n";
 

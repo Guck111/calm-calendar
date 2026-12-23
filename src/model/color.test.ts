@@ -11,7 +11,8 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
 
 const { draftToBody, toCalendarEvent } = await import("@/shared/api/google-events");
 const { saveEvent } = await import("@/shared/api/event-save");
-const { applyChange, eventPatched, fromEvent, moveFx } = await import("./editor");
+const { applyChange, fromEvent } = await import("./event-draft");
+const { eventPatched, moveFx } = await import("./editor");
 const { EVENT_COLORS, eventColor } = await import("@/shared/lib/colors");
 
 beforeEach(() => {

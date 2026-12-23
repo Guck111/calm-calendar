@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "@/shared/api/types";
 import { toCalendarEvent } from "@/shared/api/google-events";
 import { fetchCalendarsFx } from "./calendars";
-import { $draft, $mode, $opened, duplicateClicked, duplicateDraft, eventOpened } from "./editor";
+import { $draft, $mode, $opened, duplicateClicked, eventOpened } from "./editor";
+import { duplicateDraft } from "./event-draft";
 
 const MINE = "me@example.com\u0000primary";
 const HOLIDAYS = "me@example.com\u0000pl#holiday";

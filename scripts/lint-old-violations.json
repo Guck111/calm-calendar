@@ -17,9 +17,11 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/model/editor.ts": {
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/model/event-draft.ts": {
       "eslint(complexity): function has a complexity of 24. Maximum allowed is 20.": 1,
-      "eslint(max-lines): File has too many lines (536).": 1,
-      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 3
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
     "src/model/events.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1

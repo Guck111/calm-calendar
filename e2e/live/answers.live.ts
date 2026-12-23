@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { deleteOccurrence } from "@/shared/api/event-delete";
 import { saveEditedEvent } from "@/shared/api/event-save";
 import type { RawEvent } from "@/shared/api/google-events";
-import { applyChange } from "@/model/editor";
+import { applyChange } from "@/model/event-draft";
 import { scope } from "./bridge";
 import { createSeries, instances, master, masters, opened, patchOccurrence, primaryCalendar, timeline, titled, type Series } from "./kit";
 

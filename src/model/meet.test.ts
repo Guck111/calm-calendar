@@ -10,7 +10,7 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
 
 const { draftToBody, toCalendarEvent } = await import("@/shared/api/google-events");
 const { saveEvent } = await import("@/shared/api/event-save");
-const { fromEvent } = await import("./editor");
+const { fromEvent } = await import("./event-draft");
 
 beforeEach(() => {
   googleRequest.mockReset();

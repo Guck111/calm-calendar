@@ -6,7 +6,8 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/ty
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, saveFx } from "./editor";
+import { deleteFx, deleteRequested, eventMoved, moveFx, saveFx } from "./editor";
+import { fromEvent } from "./event-draft";
 import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";

@@ -1,6 +1,7 @@
 import { allSettled, fork } from "effector";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { applyChange, draftOpened, saveClicked, saveFx } from "@/model/editor";
+import { applyChange } from "./event-draft";
+import { draftOpened, saveClicked, saveFx } from "./editor";
 import { draftToBody } from "@/shared/api/google-events";
 import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { addDays, localTimeZone, startOfDay, startOfMonth } from "@/shared/lib/date";

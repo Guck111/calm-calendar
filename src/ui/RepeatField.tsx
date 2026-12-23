@@ -23,7 +23,7 @@ import {
   type RuleEnd,
   type Weekday,
 } from "@/shared/lib/rrule";
-import { draftStart } from "@/model/editor";
+import { draftStart } from "@/model/event-draft";
 import { cx } from "./Button";
 import { DateField } from "./DateField";
 import s from "./EventEditor.module.css";
