@@ -54,7 +54,13 @@ const onOneLine = (field: HTMLTextAreaElement): string => {
   return field.value;
 };
 
-/** the same for a paste, by the browser's own command: Ctrl+Z takes it back */
+/** the cursor where it stands in a field of one line */
+const focusAtEnd = (field: HTMLTextAreaElement) => {
+  field.focus();
+  field.setSelectionRange(-1, -1);
+};
+
+/** a paste goes in as one line too, by the browser's own command: Ctrl+Z takes it back */
 const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
   const text = e.clipboardData.getData("text/plain");
   if (!/[\r\n]/.test(text)) return;
@@ -89,13 +95,8 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const [due, setDue] = useState(task.due ?? "");
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const field = input.current as HTMLTextAreaElement;
-    field.focus();
-    // where the cursor of a field of one line stands
-    field.setSelectionRange(-1, -1);
-    // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
-  }, []);
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+  useEffect(() => focusAtEnd(input.current as HTMLTextAreaElement), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
 
