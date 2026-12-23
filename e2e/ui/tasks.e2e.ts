@@ -99,6 +99,7 @@ for (const lang of ["en", "de", "ja", "ar"] as const) {
                 return { from: Math.min(...on.map((r) => r.left)), to: Math.max(...on.map((r) => r.right)) };
               });
             });
+            for (const line of lines) expect(line.to).toBeGreaterThan(line.from);
             const rtl = lang === "ar";
             expect(rtl ? lines[0].from : -lines[0].to).toBeGreaterThanOrEqual(rtl ? long.day.x + long.day.width : -long.day.x);
             expect(rtl ? -lines[1].from : lines[1].to).toBeGreaterThan(rtl ? -(long.day.x + long.day.width) : long.day.x);
@@ -168,6 +169,50 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await mine.getByRole("button", { name: t.common.save }).click();
   await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
 });
+
+for (const lang of ["en", "ar"] as const) {
+  for (const style of ["calm", "classic"]) {
+    test.describe(`the fields of an open task, ${lang}, ${style}`, () => {
+      test.use({ lang, storage: look(style) });
+
+      test("grow and shrink with their text", async ({ page, t }) => {
+        await openTasks(page, t);
+        const mine = list(page, "My Tasks");
+        await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+        for (const name of [t.tasks.name, t.tasks.notes]) {
+          const field = mine.getByRole("textbox", { name });
+          const height = () => field.evaluate((el) => el.clientHeight);
+          const whole = () => field.evaluate((el) => el.scrollHeight <= el.clientHeight);
+          const short = await height();
+          await field.fill(`${LONG[lang]} ${LONG[lang]}`);
+          expect(await height()).toBeGreaterThan(short + 15);
+          expect(await whole()).toBe(true);
+          await field.fill("a");
+          expect(await height()).toBe(short);
+        }
+      });
+
+      test("leave Save in reach however long the texts are, in the smallest window", async ({ page, t }) => {
+        await page.setViewportSize({ width: 760, height: 540 });
+        await openApp(page);
+        await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+        await page.locator("aside").getByRole("tab", { name: t.tasks.title }).click();
+        const mine = list(page, "My Tasks");
+        await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+        const [title, notes] = [t.tasks.name, t.tasks.notes].map((name) => mine.getByRole("textbox", { name }));
+        for (const field of [notes, title]) await field.fill(LONG[lang].repeat(40));
+        const save = mine.getByRole("button", { name: t.common.save });
+        // one screen holds the field that is typed in and the button
+        await save.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await expect(save).toBeInViewport();
+        await expect(title).toBeInViewport();
+        await title.focus();
+        await page.keyboard.press("Tab");
+        await expect(notes).toBeFocused();
+      });
+    });
+  }
+}
 
 test("with the date's calendar open, keys stay in it and a click elsewhere in the panel saves the task", async ({ page, t }) => {
   await openTasks(page, t);

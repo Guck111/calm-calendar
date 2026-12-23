@@ -274,10 +274,23 @@
   box-shadow: var(--task-field-focus-ring);
 }
 
+/* both grow with their text. The limit leaves "Save" in reach in the smallest window, past it they scroll */
+.name,
+.notes {
+  field-sizing: content;
+  max-height: 30vh;
+}
+
+.name {
+  /* one line stands in the middle, as in the date under it */
+  align-content: center;
+  resize: none;
+}
+
 .notes {
   padding-block: var(--task-notes-pad-block);
   resize: vertical;
-  min-height: 44px;
+  min-height: max(44px, calc(2lh + 2 * var(--task-notes-pad-block)));
   line-height: 1.4;
 }
 

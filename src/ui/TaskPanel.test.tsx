@@ -217,6 +217,31 @@ describe("editing a task", () => {
     expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
   });
 
+  it("Enter in the title saves, but not the Enter that picks a word while Japanese is typed", async () => {
+    const { sent, title } = await open();
+    expect([title.selectionStart, title.selectionEnd]).toEqual([title.value.length, title.value.length]);
+    type(title, "銀行に電話");
+    expect(fireEvent.keyDown(title, { key: "a" })).toBe(true);
+    expect(fireEvent.keyDown(title, { key: "Enter", isComposing: true })).toBe(true);
+    await settle();
+    expect([sent.patches, editor()]).toEqual([[], title]);
+    expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);
+    await settle();
+    expect(sent.patches).toEqual([{ title: "銀行に電話" }]);
+    expect(editor()).toBeNull();
+  });
+
+  it("line breaks pasted into the title become spaces, the cursor stays after the pasted text", async () => {
+    const { sent, title } = await open();
+    const pasted = "Call\nthe\nbank now";
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, pasted);
+    title.setSelectionRange(8, 8);
+    fireEvent.input(title);
+    expect([title.value, title.selectionStart, title.selectionEnd]).toEqual(["Call the bank now", 8, 8]);
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank now" }]);
+  });
+
   it("Save sends only what changed and closes", async () => {
     const { sent, title, date } = await open();
     type(title, "Call the bank again");

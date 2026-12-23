@@ -43,6 +43,24 @@ export const dueText = (due: string, today: Date): string => {
   return formatShortDate(day, today);
 };
 
+/** A title is one line for Google: pasted line breaks become spaces, and the cursor stays where it was */
+const onOneLine = (field: HTMLTextAreaElement): string => {
+  if (field.value.includes("\n")) {
+    const { selectionStart } = field;
+    field.value = field.value.replaceAll("\n", " ");
+    field.setSelectionRange(selectionStart, selectionStart);
+  }
+  return field.value;
+};
+
+/** the field of a title grows like a text, and Enter saves in it as in a field of one line. The Enter that picks a word
+ *  while Japanese or Chinese is typed is not that one */
+const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  e.preventDefault();
+  e.currentTarget.form?.requestSubmit();
+};
+
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */
 const TaskEditor = ({ task }: { task: Task }) => {
@@ -60,8 +78,12 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const [notes, setNotes] = useState(task.notes ?? "");
   const [due, setDue] = useState(task.due ?? "");
   const form = useRef<HTMLFormElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+    // where the cursor of a field of one line stands
+    input.current?.setSelectionRange(-1, -1);
+  }, []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
 
@@ -94,11 +116,13 @@ const TaskEditor = ({ task }: { task: Task }) => {
 
   return (
     <form ref={form} className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
-      <input
+      <textarea
         ref={input}
-        className={s.field}
+        className={cx(s.field, s.name)}
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        onChange={(e) => setTitle(onOneLine(e.target))}
+        onKeyDown={saveOnEnter}
+        rows={1}
         aria-label={t.tasks.name}
         placeholder={t.tasks.name}
       />
