@@ -222,8 +222,14 @@ const goesBack = (from: Box, to: Box, rtl: boolean): boolean => {
   return (above && (before || sameColumn)) || (sameRow && before);
 };
 
-/** The arrow of "Refresh" turns while the calendar window reads: what comes meanwhile would stand behind Tab */
-const loaded = (page: Page) => expect(page.locator('main header [class*="spinning"]')).toHaveCount(0, { timeout: 20_000 });
+/** "Refresh" is busy while the calendar window reads: what comes meanwhile would stand behind Tab */
+const loaded = (page: Page) => expect(page.locator('main header [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
+
+/** walks only a part of the screen: the focus goes right before it */
+const enter = async (page: Page, part: string) => {
+  await expect(page.locator(part)).not.toHaveCount(0);
+  await page.evaluate((selector) => walker.enter(selector), part);
+};
 
 type Options = {
   /** a part of the screen, as a selector: the rest of it has a walk of its own */
@@ -287,46 +293,39 @@ export const walk = async (page: Page, { within, onlySeen = false }: Options = {
     }
   };
 
-  /** from the start of the screen, or of its part, until Tab comes round */
-  const goRound = async () => {
-    if (within) await page.evaluate((selector) => walker.enter(selector), within);
-    let first: number | null = null;
-    last = null;
-    for (let nowhere = 0, presses = 0; presses < MAX_PRESSES; presses++) {
-      await page.keyboard.press("Tab");
-      if (!(await page.evaluate(() => walker.isInPart()))) return;
-      const stop = await current();
-      if (!stop) {
-        if (++nowhere > 1) return;
-        last = null;
-        continue;
-      }
-      if (stop.id === first) return;
-      first ??= stop.id;
-      if (reached.has(stop.id)) continue;
-      if (stop.outside) {
-        problems.push(`Tab leaves the window on top: ${stop.text}`);
-        return;
-      }
-      if (last && stop.previous && !onlySeen && goesBack(stop.previous, stop.box, rtl)) problems.push(`Tab goes back on screen: ${last.text} → ${stop.text}`);
-      last = stop;
-      await hear(stop);
-      await look(stop);
-      if (stop.group) {
-        await aroundGroup(stop.group);
-        // the arrows on the tabs go through all the views
-        await loaded(page);
-      }
-      if (stop.options) await throughOptions();
-    }
-  };
-  const missed = () => page.evaluate(([ids, other]) => walker.missed(ids as number[], other as string[]), [[...reached], Object.keys(OTHER_WAY)]);
-
-  if (within && (await page.locator(within).count()) === 0) return [`no such part of the screen: ${within}`];
   await loaded(page);
-  await goRound();
+  if (within) await enter(page, within);
+  let first: number | null = null;
+  for (let nowhere = 0, presses = 0; presses < MAX_PRESSES; presses++) {
+    await page.keyboard.press("Tab");
+    if (!(await page.evaluate(() => walker.isInPart()))) break;
+    const stop = await current();
+    if (!stop) {
+      if (++nowhere > 1) break;
+      last = null;
+      continue;
+    }
+    if (stop.id === first) break;
+    first ??= stop.id;
+    if (reached.has(stop.id)) continue;
+    if (stop.outside) {
+      problems.push(`Tab leaves the window on top: ${stop.text}`);
+      break;
+    }
+    if (last && stop.previous && !onlySeen && goesBack(stop.previous, stop.box, rtl)) problems.push(`Tab goes back on screen: ${last.text} → ${stop.text}`);
+    last = stop;
+    await hear(stop);
+    await look(stop);
+    if (stop.group) {
+      await aroundGroup(stop.group);
+      // the arrows on the tabs go through all the views
+      await loaded(page);
+    }
+    if (stop.options) await throughOptions();
+  }
   if (!onlySeen) {
-    problems.push(...(await missed()).map((text) => `not reached by keyboard: ${text}`));
+    const missed = await page.evaluate(([ids, other]) => walker.missed(ids as number[], other as string[]), [[...reached], Object.keys(OTHER_WAY)]);
+    problems.push(...missed.map((text) => `not reached by keyboard: ${text}`));
   }
   await page.evaluate(() => walker.leave());
   await cdp.detach();
