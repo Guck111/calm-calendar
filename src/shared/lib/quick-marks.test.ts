@@ -131,6 +131,7 @@ describe("quick add: U+200B in a copied phrase", () => {
     ["de", `Zahnarzt mo${MARK}rgen um 19:00`, "Zahnarzt"],
     ["ru", `в${MARK}стреча завтра в 19:00`, "Встреча"],
     ["en", `tomor${MARK}row 7pm team${MARK}dinner`, "Teamdinner"],
+    ["ru", `урок 7 ч${MARK}т 19:00`, "Урок 7"],
   ])("%s: «%s»: a piece of a word is no word", (lang, phrase, title) => {
     expect(read(lang, phrase).title).toBe(title);
     expect(read(lang, phrase).start.getHours()).toBe(19);

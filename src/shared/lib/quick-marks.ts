@@ -36,14 +36,12 @@ export const withoutMarks = (input: string, inWords: boolean, read: (phrase: str
   const spaced = (piece: string) => piece.replaceAll(MARK, inWords ? MAYBE_SPACE : " ");
   const joined = (piece: string) => piece.replaceAll(MARK, "");
   const allApart = pieces.map((piece, i) => (isMarked(i) ? spaced(piece) : piece));
-  if (pieces.length === 1) return allApart.join("");
-  const apart = read(allApart.join(""));
 
-  /** true: one word, false: two; null: the title has it, and it changes nothing else */
+  /** true: one word, false: two; null: both leave the same title */
   const isOneWord = (piece: string, i: number): boolean | null => {
-    const whole = read([...allApart.slice(0, i), joined(piece), ...allApart.slice(i + 1)].join(""));
-    const [left, leftApart, word] = [lettersOf(whole), lettersOf(apart), joined(piece).normalize("NFC").toLowerCase()];
-    if (left === leftApart && whole.start.getTime() === apart.start.getTime()) return null;
+    const left = lettersOf(read([...allApart.slice(0, i), joined(piece), ...allApart.slice(i + 1)].join("")));
+    const [leftApart, word] = [lettersOf(read(allApart.join(""))), joined(piece).normalize("NFC").toLowerCase()];
+    if (left === leftApart) return null;
     // «tomor\u200brow»: whole, the word is known and gone from the title
     return !left.includes(word) && left.length <= leftApart.length;
   };
