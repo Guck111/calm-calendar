@@ -1,7 +1,7 @@
 // What is typed in the tasks and not saved yet. An expired sign-in takes the lists off the panel, and the editor with
 // them: the text waits here, and the task opens with it again once its account is read after the next sign-in.
 import { createEvent, createStore, sample } from "effector";
-import { taskKey, type Task } from "@/shared/api/tasks";
+import { taskKey, type Task, type TaskChanges } from "@/shared/api/tasks";
 import { $accounts } from "./auth";
 import { createTaskFx, patchTaskFx } from "./tasks-changes";
 import { $newSubtaskOf, $openTask, $taskAccounts, $tasks, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
@@ -42,8 +42,16 @@ const refusedLine = sample({
   fn: (_, { params: { list, title, parent } }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title }),
 });
 
-/** back: what a refused save gave back; what is typed is newer, and so is a change of the same field that Google took */
-export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft }>>({})
+type Draft = { typed: TaskDraft; back?: TaskDraft };
+/** a draft without the fields of a newer change; no draft, if nothing else of it waits */
+const overtaken = (all: Kept<Draft>, { key, account }: Task, changes: TaskChanges, { typed, back = {} }: Draft): Kept<Draft> => {
+  const left = without(back as Record<string, string>, Object.keys(changes));
+  return Object.keys({ ...left, ...typed }).length > 0 ? { ...all, [key]: { account, typed, back: left } } : without(all, [key]);
+};
+
+/** back: what a refused save gave back; what is typed is newer, and so is a change of the same field that Google took or
+ *  that was made past the editor, like a day the task is dragged to */
+export const $taskDrafts = createStore<Kept<Draft>>({})
   .on(taskTyped, (all, { task, typed }) => ({
     ...all,
     [task.key]: { ...all[task.key], account: task.account, typed: { ...all[task.key]?.typed, ...typed } },
@@ -52,12 +60,12 @@ export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft
     const { typed = {}, back: before } = all[task.key] ?? {};
     return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
   })
-  .on(patchTaskFx.done, (all, { params: { task, changes } }) => {
-    const { typed = {}, back: before = {} } = all[task.key] ?? {};
-    const back = without(before as Record<string, string>, Object.keys(changes));
-    const waits = Object.keys({ ...back, ...typed }).length > 0;
-    return waits ? { ...all, [task.key]: { account: task.account, typed, back } } : without(all, [task.key]);
+  .on(patchTaskFx, (all, { task, changes, typed: fromEditor }) => {
+    const draft = all[task.key];
+    if (fromEditor || !draft) return all;
+    return overtaken(all, task, changes, { ...draft, typed: without(draft.typed as Record<string, string>, Object.keys(changes)) });
   })
+  .on(patchTaskFx.done, (all, { params: { task, changes } }) => overtaken(all, task, changes, all[task.key] ?? { typed: {} }))
   .on(taskDraftDone, (all, key) => without(all, [key]))
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);

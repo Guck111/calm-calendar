@@ -592,6 +592,46 @@ describe("typed text", () => {
     expect(sent.patches).toEqual([{ title: "Call the bank now", due: "2026-11-13" }]);
   });
 
+  it("a day typed before the sign-in expired gives way to a newer day the task was dragged to; the rest of the text stays", async () => {
+    const { sent, scope, accountsAre } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    type(screen.getByLabelText("Date"), "2026-11-13");
+    await accountsAre(...mail(false));
+    await accountsAre(...mail(true));
+    await act(async () => { await allSettled(taskChanged, { scope, params: { key: bank.key, changes: { due: "2026-11-25" } } }); });
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("11/25/2026");
+    await act(async () => { await allSettled(taskOpened, { scope, params: tap.key }); });
+    expect(sent.patches).toEqual([{ due: "2026-11-25" }, { title: "Call the bank now" }]);
+  });
+
+  it("a day a refused save gave back gives way at once to a day the task is dragged to, before Google answers", async () => {
+    const answers = [async () => { throw { kind: "not_signed_in", message: "Sign in again" }; }, () => new Promise(() => {})];
+    const { now, scope, accountsAre } = await signing([bank, tap], [mine, home], [[patchTaskFx, () => answers.shift()!()]]);
+    now.accounts = [...mail(false)];
+    await click(button("Call the bank"));
+    type(screen.getByLabelText("Date"), "2026-11-13");
+    await click(button("Save"));
+    await accountsAre(...mail(true));
+    act(() => { void allSettled(taskChanged, { scope, params: { key: bank.key, changes: { due: "2026-11-25" } } }); });
+    await settle();
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("11/25/2026");
+    expect(scope.getState($taskDrafts)).toEqual({});
+  });
+
+  it("typed while a save of the same field is on its way stays", async () => {
+    let answer!: (task: Task) => void;
+    const { scope } = await signing([bank, tap], [mine, home], [[patchTaskFx, () => new Promise((yes) => (answer = yes as never))]]);
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    await click(button("Save"));
+    await click(button("Call the bank now"));
+    type(field("Title"), "Call the bank tomorrow");
+    await act(async () => answer({ ...bank, title: "Call the bank now" }));
+    expect(field("Title").value).toBe("Call the bank tomorrow");
+    expect(scope.getState($taskDrafts)).toMatchObject({ [bank.key]: { typed: { title: "Call the bank tomorrow" } } });
+  });
+
   it("of an open task comes back also when the first read after the sign-in fails", async () => {
     const { now, accountsAre, scope } = await signing();
     await click(button("Call the bank"));
