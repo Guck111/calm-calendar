@@ -22,6 +22,28 @@ export const afterEarlierWrites = <T>(id: string, write: () => Promise<T>): Prom
   });
 };
 
+let created = 0;
+/** a new event or task: nothing waits for it but the end of the app */
+export const asWrite = <T>(create: () => Promise<T>): Promise<T> =>
+  // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
+  afterEarlierWrites(`new ${++created}`, create);
+
+/** the next task of the page: a timer of a window long hidden may wait for a minute */
+const nextTask = () => new Promise<void>((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => done();
+  port2.postMessage(null);
+});
+
+/** Once no write of this window is on its way or waits for another, the ones that failed too. The answer to a write may
+ *  start the next one, as when completed tasks are deleted one by one: it is there by the next task */
+export const changesSent = async (): Promise<void> => {
+  while (lastWriteByEvent.size) {
+    await Promise.allSettled(lastWriteByEvent.values());
+    await nextTask();
+  }
+};
+
 /** A day waits with its series: "This and following" takes the days changed before it along */
 export const afterEarlierWritesOf = <T>(event: Pick<EventDraft, "id" | "recurringEventId">, write: () => Promise<T>): Promise<T> =>
   afterEarlierWrites(event.recurringEventId ?? (event.id as string), write);

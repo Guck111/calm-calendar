@@ -14,7 +14,7 @@ import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, saveFollowing } from "./series/save";
 import type { CalendarEvent, EventDraft, Scope } from "./types";
-import { afterEarlierWritesOf, noteMove } from "./write-queue";
+import { afterEarlierWritesOf, asWrite, noteMove } from "./write-queue";
 
 /** Fields of the request body that a form field writes */
 const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
@@ -76,7 +76,7 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 
 /** a save that failed after Google was only asked found something else there than on screen */
 const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> =>
-  (draft.id ? afterEarlierWritesOf(draft, () => onDayNow(write, draft, (now) => saveShown(write, now, scope))) : saveShown(write, draft, scope)).catch((e: unknown) => {
+  (draft.id ? afterEarlierWritesOf(draft, () => onDayNow(write, draft, (now) => saveShown(write, now, scope))) : asWrite(() => saveShown(write, draft, scope))).catch((e: unknown) => {
     write.touch(draft.originalCalendarId ?? draft.calendarId);
     throw e;
   });
