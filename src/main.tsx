@@ -20,6 +20,7 @@ import { followUiSound } from "./model/ui-sound";
 import { keepImeKeys } from "./shared/lib/ime";
 import { catchUnhandled } from "./shared/lib/log";
 import { keepFocus } from "./ui/focus";
+import { keepPresses } from "./ui/own-press";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 // one page for six windows: main, widget (?window=widget), prominent reminder
@@ -46,7 +47,8 @@ document.documentElement.dataset.window = isWidget
 
 // unhandled errors of any window go to the log
 catchUnhandled();
-// before anything listens to the keys
+// Before anything listens to the keys. The presses first: they have to see the keys of an input method, and leave them to it
+keepPresses();
 keepImeKeys();
 keepFocus();
 

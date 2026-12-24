@@ -154,3 +154,43 @@ test("a form is not sent by the Enter that confirms a word, and is by the next o
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("main").getByText("会議").first()).toBeVisible();
 });
+
+// a Korean word ends with the key that comes after it: its space and its new line belong to the text
+for (const [name, key, code, text] of [["space", " ", "Space", " "], ["Enter", "Enter", "Enter", "\r"]] as const) {
+  test(`${name} that ends a word stays in the text, held down too`, async ({ page, t }) => {
+    const cdp = await page.context().newCDPSession(page);
+    const field = await FIELDS["description of an event"](page, t);
+    await field.focus();
+    const typed = text === "\r" ? "\n" : text;
+    for (const repeats of [0, 3]) {
+      await field.fill("");
+      await compose(cdp, "회의");
+      await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: 229 });
+      await cdp.send("Input.insertText", { text: "회의" });
+      await cdp.send("Input.dispatchKeyEvent", { type: "char", key, code, text });
+      for (let i = 0; i < repeats; i++) await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, text, autoRepeat: true, windowsVirtualKeyCode: text.charCodeAt(0) });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: text.charCodeAt(0) });
+      await expect(field).toHaveValue(`회의${typed.repeat(repeats + 1)}`);
+    }
+  });
+}
+
+test("a letter of a word in one field does not take the space of another", async ({ page, t }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const field = await FIELDS["description of an event"](page, t);
+  await page.getByPlaceholder(t.editor.titlePlaceholder).focus();
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Process", code: "KeyG", windowsVirtualKeyCode: 229 });
+  await compose(cdp, "회");
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "g", code: "KeyG", windowsVirtualKeyCode: 71 });
+  await field.click();
+  for (const text of ["a", " ", "b"]) await cdp.send("Input.dispatchKeyEvent", { type: "char", text, key: text });
+  await expect(field).toHaveValue("a b");
+});
+
+test("a space sent as a character, without a key, stays in the text", async ({ page, t }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const field = await FIELDS["description of an event"](page, t);
+  await field.focus();
+  for (const text of ["a", " ", "b"]) await cdp.send("Input.dispatchKeyEvent", { type: "char", text, key: text });
+  await expect(field).toHaveValue("a b");
+});

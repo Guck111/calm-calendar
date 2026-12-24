@@ -119,6 +119,13 @@ describe("the page", () => {
     close();
   });
 
+  it.each(["", "?window=widget", "?window=settings"])("at '%s' keeps a press with the control where it began", async (search) => {
+    await open(search);
+    const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
+  });
+
   it.each(["", "?window=widget", "?window=quick", "?window=settings", "?window=agenda", "?window=alert"])("at '%s' keeps the keys of an input method from every handler", async (search) => {
     await open(search);
     const heard = vi.fn();
