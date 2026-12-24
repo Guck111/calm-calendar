@@ -3,7 +3,7 @@ import { isColorId } from "@/shared/lib/colors";
 import { addDays, fromDateKey, localTimeZone, toDateKey } from "@/shared/lib/date";
 import { findMeeting, inAccount, type MeetingSource } from "@/shared/lib/meeting";
 import type { FromJson } from "@/shared/lib/json";
-import { fromZoned } from "@/shared/lib/tz";
+import { fromZoned, sameZone } from "@/shared/lib/tz";
 import { eventTimes, knownZone, parseTime } from "./event-time";
 import { eventKey, splitRef } from "./ref";
 import type { Attachment, Attendee, CalendarEvent, EventDraft, EventTime } from "./types";
@@ -113,13 +113,14 @@ export const hasGuests = (list: Attendee[] | undefined): boolean => Boolean(list
 export const movedTo = (e: CalendarEvent, calendarId: string): CalendarEvent =>
   e.calendarId === calendarId ? e : { ...e, calendarId, key: eventKey(calendarId, e.id) };
 
+const otherZone = (end: string | undefined, start: string | undefined) => (start && sameZone(end ?? start, start) ? undefined : end);
+
 export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?: string): CalendarEvent | null => {
   if (raw.status === "cancelled") return null;
   const times = eventTimes(raw, calendarZone);
   if (!times) return null;
   const timeZone = times.allDay ? undefined : (knownZone((raw.start as EventTime).timeZone) ?? knownZone(calendarZone));
-  const endZone = knownZone(raw.end?.timeZone);
-  const endTimeZone = endZone && endZone !== timeZone ? endZone : undefined;
+  const endTimeZone = otherZone(knownZone(raw.end?.timeZone), timeZone);
   return {
     key: eventKey(calendarId, raw.id),
     id: raw.id,

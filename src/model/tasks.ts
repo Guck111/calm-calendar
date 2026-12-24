@@ -192,7 +192,7 @@ const closedIfNotRead = (key: string | null, { tasks }: { tasks: Task[] }) =>
 
 export const $newSubtaskOf = createStore<string | null>(null)
   .on([subtaskStarted, subtaskResumed], (_, key) => key)
-  .on(taskOpened, () => null)
+  .on(taskOpened, (line, opened) => (opened === null ? line : null))
   .on(tasksRemoved, closedIfRemoved)
   .on([tasksLoaded, tasksMerged], closedIfNotRead)
   .reset(tasksEmptied);

@@ -264,6 +264,8 @@ export const en: Dict = {
     empty: "No tasks",
     loadFailed: (message: string) => `Couldn't load tasks: ${message}`,
     saveFailed: (message: string) => `Couldn't save the task: ${message}`,
+    /** a field of a task takes no more than Google keeps */
+    pasteCut: (max: number) => `Google keeps ${max} characters here: the end of the pasted text was cut off`,
     noCalendar: "This account has no calendar you can add events to",
   },
   findTime: {

@@ -2,6 +2,7 @@
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
+import { actionFailed } from "@/model/events";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
   $cameBack,
@@ -72,6 +73,17 @@ const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
   document.execCommand("insertText", false, text.replace(/\r\n?|\n/g, " "));
 };
 
+/** the browser cuts a paste at the end of the field and says nothing */
+const useCutPaste = () => {
+  const failed = useUnit(actionFailed);
+  return (e: ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+    const { value, selectionStart, selectionEnd, maxLength } = e.currentTarget;
+    const text = e.clipboardData.getData("text/plain").replaceAll("\r\n", "\n");
+    const kept = value.length - (Number(selectionEnd) - Number(selectionStart));
+    if (kept + text.length > maxLength) failed(t.tasks.pasteCut(maxLength));
+  };
+};
+
 /** the field of a title grows like a text, and Enter saves in it as in a field of one line */
 const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
   if (e.key !== "Enter") return;
@@ -95,9 +107,10 @@ const TaskEditor = ({ task }: { task: Task }) => {
   ]);
   const { into, outOf, canHaveSubtasks } = nesting(tasks, task, movingTasks);
   const [drafts, keepTyped, done] = useUnit([$taskDrafts, taskTyped, taskDraftDone]);
-  const typed: TaskDraft | undefined = drafts[task.key]?.typed;
-  const { title, notes, due } = { title: task.title, notes: task.notes ?? "", due: task.due ?? "", ...typed };
+  const { back, typed } = drafts[task.key] ?? {};
+  const { title, notes, due } = { title: task.title, notes: task.notes ?? "", due: task.due ?? "", ...back, ...typed };
   const type = (change: TaskDraft) => keepTyped({ task, typed: change });
+  const sayIfCut = useCutPaste();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const resumed = useRef(useUnit($cameBack));
@@ -106,7 +119,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
 
-  const store = () => change({ key: task.key, changes: { title, notes, due: due || null } });
+  const store = () => change({ key: task.key, changes: { title, notes, due: due || null }, typed: true });
   // another task opened from the widget or its day takes this one's place
   useEffect(() => taskOpened.watch((key) => {
     if (key === null || key === task.key) return;
@@ -151,7 +164,10 @@ const TaskEditor = ({ task }: { task: Task }) => {
         value={title}
         maxLength={TITLE_MAX}
         onChange={(e) => type({ title: onOneLine(e.target) })}
-        onPaste={pasteOnOneLine}
+        onPaste={(e) => {
+          sayIfCut(e);
+          pasteOnOneLine(e);
+        }}
         onKeyDown={saveOnEnter}
         rows={1}
         aria-label={t.tasks.name}
@@ -162,6 +178,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
         value={notes}
         maxLength={NOTES_MAX}
         onChange={(e) => type({ notes: e.target.value })}
+        onPaste={sayIfCut}
         aria-label={t.tasks.notes}
         placeholder={t.tasks.notes}
         rows={2}
@@ -285,20 +302,29 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
 };
 
 /** the line for a new subtask, right under its task: Google puts a new subtask first. Enter adds and keeps the line
- *  for the next one; Esc closes it, and leaving it adds what is typed and closes it. Going to another window leaves
+ *  for the next one; Esc closes it, and leaving it adds what is typed and closes it. While titles of refused saves wait
+ *  behind the one in the line, it stays open with the next of them. Going to another window leaves
  *  it as it is */
 const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
-  const title = lines[task.key]?.text ?? "";
+  const { text: title = "", next = [] } = lines[task.key] ?? {};
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
+  const sayIfCut = useCutPaste();
   const input = useRef<HTMLInputElement>(null);
   const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
-  const add = () => {
-    if (title.trim()) create({ listId: task.listId, title, parent: task.id });
+  const add = (text = title) => {
+    if (text.trim()) create({ listId: task.listId, title: text, parent: task.id });
     setTitle("");
   };
+  const closeIfLast = () => {
+    if (next.length === 0) close(null);
+  };
+  // another task opened from the widget or its day closes the line
+  useEffect(() => taskOpened.watch((key) => {
+    if (key !== null) [title, ...next].forEach((text) => add(text));
+  }));
   return (
     <li className={cx(s.row, s.sub)} data-depth={1}>
       <label className={s.add}>
@@ -309,17 +335,19 @@ const NewSubtask = ({ task }: { task: Task }) => {
           value={title}
           maxLength={TITLE_MAX}
           onChange={(e) => setTitle(e.target.value)}
+          onPaste={sayIfCut}
           onKeyDown={(e) => {
-            if (e.key === "Enter") add();
+            // Enter of the button that opened the line may still be down
+            if (e.key === "Enter" && !e.repeat) add();
             if (e.key !== "Escape") return;
             e.stopPropagation();
             setTitle("");
-            close(null);
+            closeIfLast();
           }}
           onBlur={() => {
             if (!document.hasFocus()) return;
             add();
-            close(null);
+            closeIfLast();
           }}
           placeholder={t.tasks.newSubtask}
           aria-label={t.tasks.newSubtask}
@@ -332,6 +360,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 const NewTask = ({ list }: { list: TaskList }) => {
   const [create, lines, typed] = useUnit([taskCreated, $typedLines, lineTyped]);
   const title = lines[list.id]?.text ?? "";
+  const sayIfCut = useCutPaste();
   const setTitle = (text: string) => typed({ id: list.id, account: list.account, text });
   return (
     <label className={s.add}>
@@ -341,8 +370,9 @@ const NewTask = ({ list }: { list: TaskList }) => {
         value={title}
         maxLength={TITLE_MAX}
         onChange={(e) => setTitle(e.target.value)}
+        onPaste={sayIfCut}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || !title.trim()) return;
+          if (e.key !== "Enter" || e.repeat || !title.trim()) return;
           create({ listId: list.id, title });
           setTitle("");
         }}

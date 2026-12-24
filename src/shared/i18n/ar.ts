@@ -282,6 +282,7 @@ export const ar: Dict = {
     empty: "لا توجد مهام",
     loadFailed: (message: string) => `تعذّر تحميل المهام: ${message}`,
     saveFailed: (message: string) => `تعذّر حفظ المهمة: ${message}`,
+    pasteCut: (max: number) => `يحفظ Google هنا ${max} حرفًا كحد أقصى: حُذفت نهاية النص الملصق`,
     noCalendar: "لا يوجد في هذا الحساب تقويم يمكن إضافة أحداث إليه",
   },
   findTime: {

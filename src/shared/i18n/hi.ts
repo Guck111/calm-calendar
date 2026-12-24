@@ -260,6 +260,7 @@ export const hi: Dict = {
     empty: "कोई टास्क नहीं",
     loadFailed: (message: string) => `टास्क लोड नहीं हो सके: ${message}`,
     saveFailed: (message: string) => `टास्क सहेजा नहीं जा सका: ${message}`,
+    pasteCut: (max: number) => `Google यहाँ ज़्यादा से ज़्यादा ${max} वर्ण रखता है: चिपकाए गए टेक्स्ट का आखिरी हिस्सा काट दिया गया`,
     noCalendar: "इस खाते में ऐसा कोई कैलेंडर नहीं है जिसमें इवेंट जोड़े जा सकें",
   },
   findTime: {
