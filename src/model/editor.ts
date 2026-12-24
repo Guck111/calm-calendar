@@ -10,7 +10,7 @@ import { movedTo } from "@/shared/api/google-events";
 import { type CopyNotMarked, deletedCopies } from "@/shared/api/meeting-copies";
 import { splitRef } from "@/shared/api/ref";
 import { laterOccurrence, recurrenceEdited } from "@/shared/api/series/plan";
-import { loadSeries, type SeriesInfo } from "@/shared/api/series/read";
+import { type Day, loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
 import { keepWindowWhile } from "@/shared/api/session";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
@@ -94,9 +94,7 @@ export const patchFx = createEffect<{ draft: EventDraft & { id: string }; patch:
 );
 
 /** the series rule and start are stored on the master event: load them when an occurrence is opened */
-export const loadSeriesFx = createEffect<{ calendarId: string; id: string }, SeriesInfo, AppError>(({ calendarId, id }) =>
-  loadSeries(calendarId, id),
-);
+export const loadSeriesFx = createEffect<{ calendarId: string; id: string; day: Day }, SeriesInfo, AppError>(({ day }) => loadSeriesOf(day));
 
 /** Series id alone doesn't tell series apart: copies of one invitation in calendars of different accounts share it */
 export const sameSeries = (a: { calendarId: string; id: string }, b: { calendarId: string; id: string }): boolean =>
@@ -223,7 +221,7 @@ sample({
   clock: eventOpened,
   filter: (e) => Boolean(e.recurringEventId),
   // Stryker disable next-line StringLiteral: the filter above lets through only an event with a series
-  fn: (e) => ({ calendarId: e.calendarId, id: e.recurringEventId ?? "" }),
+  fn: (e) => ({ calendarId: e.calendarId, id: e.recurringEventId ?? "", day: e }),
   target: loadSeriesFx,
 });
 

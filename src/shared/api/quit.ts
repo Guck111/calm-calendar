@@ -4,5 +4,12 @@ import { subscribe } from "./bus";
 import { invoke } from "./invoke";
 import { changesSent } from "./write-queue";
 
+const beforeAnswer: (() => void)[] = [];
+/** what still waits for the person is sent now: they will not come back to it */
+export const onQuit = (send: () => void): void => void beforeAnswer.push(send);
+
 export const answerQuit = (): (() => void) =>
-  subscribe("quit-asked", () => void changesSent().then(() => invoke("quit_ready")));
+  subscribe("quit-asked", () => {
+    beforeAnswer.forEach((send) => send());
+    void changesSent().then(() => invoke("quit_ready"));
+  });

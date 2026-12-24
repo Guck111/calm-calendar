@@ -9,6 +9,7 @@ import { connectionChanged } from "./connection";
 import { retryClicked, retryFx } from "./sync";
 import { $taskLists, $tasks, $tasksError, taskListToggled } from "./tasks";
 import {
+  $inGoogle,
   clearCompletedFx,
   completedCleared,
   taskMoved,
@@ -864,6 +865,13 @@ describe("own changes", () => {
     await allSettled(taskSavedElsewhere, { scope, params: done });
     expect(scope.getState($tasks)).toEqual([done, rent, tap]);
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+  });
+
+  it("a task ticked in the widget whose account has signed out meanwhile is not kept", async () => {
+    const scope = await started([[signOutFx, async () => undefined]]);
+    await allSettled(signOutFx, { scope, params: ME });
+    await allSettled(taskSavedElsewhere, { scope, params: { ...bank, completed: true } });
+    expect(scope.getState($inGoogle)).toEqual({});
   });
 
   it("a task ticked in the widget while the lists are read: the lists are read again", async () => {
