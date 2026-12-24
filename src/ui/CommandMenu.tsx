@@ -21,6 +21,7 @@ import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
 import { parseQuick, quickToDraft } from "@/shared/lib/quick";
 import { tasksPanelRequested } from "@/model/sidebar";
 import { cx } from "./Button";
+import { useLayer } from "./layers";
 import { TitlePhrase } from "./TitlePhrase";
 import { useChoice } from "./useChoice";
 import s from "./CommandMenu.module.css";
@@ -66,6 +67,8 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
   const { current } = choice;
 
   useEffect(() => input.current?.focus(), []);
+  const dialog = useRef<HTMLDivElement>(null);
+  useLayer(dialog, onClose);
 
   const change = (c: Extract<Command, { kind: "tomorrow" | "later" | "meet" | "color" }>, event: CalendarEvent) => {
     switch (c.kind) {
@@ -123,17 +126,12 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
     if (e.key === "Enter") {
       e.preventDefault();
       if (commands[current]) run(commands[current]);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      // the form or the card under the menu stays
-      e.stopPropagation();
-      onClose();
     }
   };
 
   return (
     <div className={s.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={s.dialog} role="dialog" aria-modal="true" aria-label={t.commands.title}>
+      <div ref={dialog} className={s.dialog} role="dialog" aria-modal="true" aria-label={t.commands.title}>
         <input
           ref={input}
           className={s.input}

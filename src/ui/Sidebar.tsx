@@ -40,6 +40,7 @@ import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Tasks } from "./icons";
 import k from "./Key.module.css";
 import s from "./Sidebar.module.css";
+import { useLayer } from "./layers";
 import { UpdateButton } from "./UpdateButton";
 
 
@@ -57,7 +58,7 @@ const MiniMonth = () => {
   // the same month is kept as is: a new object would redraw the mini calendar once more on every date pick
   useEffect(() => setMonth((m) => (isSameMonth(m, cursor) ? m : startOfMonth(cursor))), [cursor]);
   const inRange = (d: Date) => view !== "month" && view !== "day" && d >= range.start && d < range.end;
-  const picked = (d: Date) => view === "day" && isSameDay(d, cursor) && !isSameDay(d, today);
+  const picked = (d: Date) => view === "day" && isSameDay(d, cursor);
 
   return (
     <section className={s.mini}>
@@ -96,12 +97,13 @@ const MiniMonth = () => {
               inRange(d) && s.inRange,
               inRange(d) && (i % 7 === 0 || !inRange(days[i - 1])) && s.rangeStart,
               inRange(d) && (i % 7 === 6 || !inRange(days[i + 1])) && s.rangeEnd,
-              picked(d) && s.picked,
+              picked(d) && !isSameDay(d, today) && s.picked,
               isSameDay(d, today) && s.today,
             )}
             onClick={() => select(d)}
-            aria-label={formatFullDate(d)}
-            aria-current={isSameDay(d, today) ? "date" : picked(d) || undefined}
+            // aria-current has one value: of the open day that is today the name says the second thing
+            aria-label={picked(d) && isSameDay(d, today) ? `${formatFullDate(d)}, ${t.common.today}` : formatFullDate(d)}
+            aria-current={picked(d) || (isSameDay(d, today) ? "date" : undefined)}
           >
             {formatDayNumber(d)}
           </button>,
@@ -309,17 +311,14 @@ export const Sidebar = ({ intro = false }: { intro?: boolean }) => {
   const [create, { shown, over }, close, mode] = useUnit([createClicked, $sidebar, sidebarClosed, $sidebarMode]);
   const pulledOut = shown && over;
 
-  useEffect(() => {
-    if (!pulledOut) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [pulledOut, close]);
+  const panel = useRef<HTMLElement>(null);
+  // a card or a form is drawn over it
+  useLayer(panel, close, { open: pulledOut, atBottom: true });
 
   return (
     <>
       {pulledOut && <div className={s.scrim} data-scrim="" onMouseDown={() => close()} />}
-      <aside id="sidebar" data-holds-focus={pulledOut ? "" : undefined} className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
+      <aside ref={panel} id="sidebar" data-holds-focus={pulledOut ? "" : undefined} className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
         <PanelHidden.Provider value={!shown}>
           <Brand />
           <button type="button" className={cx(k.key, k.accentGlass, s.create)} onClick={() => create()} title={t.common.newEvent}>

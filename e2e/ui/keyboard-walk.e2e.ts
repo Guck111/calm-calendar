@@ -1,7 +1,7 @@
 // Every screen by keyboard: see walker.ts for what is checked. A new screen is one more line of SCREENS.
 import type { Page } from "@playwright/test";
 import type { en } from "@/shared/i18n/en";
-import { test, expect, openApp, eventBlock, dialog, showMore, windowsLanguages } from "./fixtures";
+import { test, expect, openApp, command, eventBlock, dialog, showMore, windowsLanguages } from "./fixtures";
 import { walk } from "./walker";
 
 // a full Month is a hundred stops: 16 seconds on a machine of CI
@@ -192,6 +192,47 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   "keyboard shortcuts": { open: view("?") },
+  "free time over a card": {
+    open: async (page, t) => {
+      await card(page, "Design sync");
+      await command(page, t, t.toolbar.freeSlots);
+      await expect(page.getByRole("dialog", { name: t.free.title })).toBeVisible();
+    },
+  },
+  "keyboard shortcuts over the form": {
+    open: async (page, t) => {
+      await form(page, t);
+      await command(page, t, t.shortcuts.title);
+      await expect(page.getByRole("dialog", { name: t.shortcuts.title })).toBeVisible();
+    },
+  },
+  "the form over free time": {
+    open: async (page, t) => {
+      await openApp(page);
+      await page.getByRole("button", { name: t.toolbar.freeSlots }).click();
+      await command(page, t, t.common.newEvent);
+      await expect(page.getByPlaceholder(t.editor.titlePlaceholder)).toBeVisible();
+    },
+  },
+  "the form over the side panel": {
+    open: async (page, t) => {
+      await page.setViewportSize({ width: 760, height: 700 });
+      await openApp(page);
+      await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+      await page.getByRole("button", { name: t.sidebar.create }).click();
+      await expect(page.getByPlaceholder(t.editor.titlePlaceholder)).toBeVisible();
+    },
+  },
+  "the command menu over the question about an update": {
+    storage: { mockUpdate: "0.20.0" },
+    open: async (page, t) => {
+      await openApp(page);
+      await page.locator("aside").getByRole("button", { name: t.update.now, exact: true }).click();
+      await page.keyboard.press("Control+k");
+      // a click finds out what lies over it
+      await page.getByRole("dialog", { name: t.commands.title }).getByRole("combobox").click();
+    },
+  },
   "the first-run card": { open: (page) => openApp(page), storage: { welcome: false }, within: "aside[aria-labelledby]" },
   "the card about statistics": { open: (page) => openApp(page), storage: { mockStatsNotice: true }, within: "aside[aria-labelledby]" },
   "the card about an update": { open: (page) => openApp(page), storage: { mockUpdate: "0.20.0" }, within: "aside[aria-labelledby]" },

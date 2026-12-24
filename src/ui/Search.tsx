@@ -20,6 +20,7 @@ import { formatShortDate, formatTime } from "@/shared/lib/date";
 import { eventStyle } from "./eventColor";
 import { cx } from "./Button";
 import { isTyping } from "./isTyping";
+import { isCovered } from "./layers";
 import { useChoice } from "./useChoice";
 import s from "./Search.module.css";
 import { Told } from "./Told";
@@ -52,7 +53,7 @@ export const Search = () => {
       if ((e.ctrlKey && e.code === "KeyF") || (!isTyping(e.target) && e.key === "/")) {
         e.preventDefault();
         // a card or a window is open over the search
-        if (document.querySelector('[role="dialog"]')) return;
+        if (isCovered()) return;
         input.current?.focus();
         input.current?.select();
       }

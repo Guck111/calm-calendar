@@ -86,6 +86,9 @@ it("the small month: full dates, today and the open day are marked, a turn of th
   expect([TODAY, "Thursday, November 12, 2026", "Friday, November 13, 2026"].map(mark)).toEqual(["date", "true", null]);
   fireEvent.click(screen.getByRole("button", { name: "Next month" }));
   expect(told()).toContain("December 2026");
+  cleanup();
+  await at("day", <Sidebar />);
+  expect(mark(`${TODAY}, Today`)).toBe("true");
 });
 
 it("the side panel holds the focus only while it is pulled out over the calendar", async () => {

@@ -1,8 +1,8 @@
 // The window of an event next to it in the calendar: its card or its form.
 import { useUnit } from "effector-react";
-import { type CSSProperties, useEffect } from "react";
+import type { CSSProperties } from "react";
 import { $calendarById, $writableCalendars } from "@/model/calendars";
-import { $askScope, $draft, editCancelled, editorClosed, $mode, $opened, scopeCancelled } from "@/model/editor";
+import { $askScope, $draft, editCancelled, editorClosed, $editorSession, $mode, $opened, scopeCancelled } from "@/model/editor";
 import { $askShare, shareCancelled } from "@/model/upload";
 import { t } from "@/shared/i18n";
 import { eventColor } from "@/shared/lib/colors";
@@ -10,10 +10,11 @@ import { cx } from "./Button";
 import { EventForm } from "./EventForm";
 import { EventDetails } from "./EventDetails";
 import s from "./EventEditor.module.css";
+import { useLayer } from "./layers";
 import { useBeside } from "./useBeside";
 
 export const EventEditor = () => {
-  const [draft, opened, mode, writable, byId, ask, close, cancel, cancelScope, askShare, cancelShare] = useUnit([
+  const [draft, opened, mode, writable, byId, ask, close, cancel, cancelScope, askShare, cancelShare, session] = useUnit([
     $draft,
     $opened,
     $mode,
@@ -25,27 +26,20 @@ export const EventEditor = () => {
     scopeCancelled,
     $askShare,
     shareCancelled,
+    $editorSession,
   ]);
-
-  // the listener depends on whether the form is open, not on the draft: typing doesn't re-subscribe it
-  const open = Boolean(draft);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // a question in the form closes first
-      if (askShare) return cancelShare();
-      if (ask) return cancelScope();
-      // from editing an existing event Esc returns to the view
-      if (mode === "edit" && opened) cancel();
-      else close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, mode, opened, ask, askShare, close, cancel, cancelScope, cancelShare]);
 
   const viewed = mode === "view" ? opened : null;
   const { card, place } = useBeside(draft && viewed ? viewed.key : null);
+  const onEscape = () => {
+    // a question in the form closes first
+    if (askShare) return cancelShare();
+    if (ask) return cancelScope();
+    // from editing an existing event Esc returns to the view
+    if (mode === "edit" && opened) cancel();
+    else close();
+  };
+  useLayer(card, onEscape, { open: draft !== null, content: session });
 
   if (!draft) return null;
 
