@@ -353,6 +353,17 @@ const guidePage = (guide) =>
       .replaceAll("{{@", `{{${guide.key}_`),
   );
 
+/** Korean lines break between words, but the browser also breaks one after a closing quote, before the particle that
+ *  belongs to it («‘참여’를»): a word joiner (U+2060) keeps them together. Only in the text people see: the title, the
+ *  attributes and the structured data are for search engines */
+const joinParticles = (html) => {
+  const body = html.indexOf("<body");
+  const joined = html
+    .slice(body)
+    .replace(/<script[\s\S]*?<\/script>|>[^<]+/g, (part) => (part.startsWith("<") ? part : part.replace(/([”’])(?=[가-힣])/g, "$1\u2060")));
+  return html.slice(0, body) + joined;
+};
+
 // fills the slots every page shares, checks nothing is left unresolved, writes the file.
 // A page without translations passes its own alternates and language links
 const hashes = {};
@@ -376,6 +387,7 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
     .replaceAll("{{GUIDE_LINKS}}", GUIDES.map((guide) => `          <li><a href="${guide.file}"${guide.file === file ? ' aria-current="page"' : ""}>{{${guide.key}_nav}}</a></li>`).join("\n"));
   for (const [key, value] of Object.entries(s)) html = html.replaceAll(`{{${key}}}`, value);
   html = html.replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, "\n\n"); // collapse blank lines left by empty slots
+  if (lang === "ko") html = joinParticles(html);
 
   const leftover = html.match(/\{\{[^}]+\}\}/g);
   if (leftover) problems.push(`${outPath(lang, file)}: unresolved ${[...new Set(leftover)].join(", ")}`);

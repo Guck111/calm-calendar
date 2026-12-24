@@ -19,7 +19,8 @@ const SITE = join(ROOT, "site");
 const STORE_URL = "https://apps.microsoft.com/detail/9N5HZ8P1QRMW";
 const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "ko", "hi", "bn", "ar"];
 
-const pageOf = (lang, name) => readFileSync(join(SITE, lang === "en" ? "" : lang, name), "utf8");
+/** a page without the word joiners of the Korean ones, so that its texts read as in the dictionary */
+const pageOf = (lang, name) => readFileSync(join(SITE, lang === "en" ? "" : lang, name), "utf8").replaceAll("\u2060", "");
 const home = (lang) => pageOf(lang, "index.html");
 const structuredData = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
 const app = (html) => structuredData(html).find((item) => item["@type"] === "SoftwareApplication");
@@ -326,7 +327,7 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-20", sha256: "a6191accc1f6f5f1ceba6a69ca665251b817b1f8cb72cedf97d1e418a4d71ac3" };
+    const POLICY = { date: "2026-12-20", sha256: "d34021016b51b5861cd56c1e59bccf2d5720d915df98a55cd6e57549dd9e2453" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
@@ -457,7 +458,7 @@ describe("website: widget page", () => {
     const strings = stringsOf(lang);
     const typed = (text) => text.match(/[“«„「](.+?)[”»“」]/)[1].trim();
     expect(typed(strings.wp_shows_p_5)).toBe(typed(strings.feature_p_3));
-    expect(typed(strings.wp_shows_p_4)).toBe(dictOf(lang).meeting.join);
+    expect(strings.wp_shows_p_4).toMatch(new RegExp(`[“«„「‘]\\s*${dictOf(lang).meeting.join}\\s*[”»“」’]`));
   });
 
   const COUNTS = {

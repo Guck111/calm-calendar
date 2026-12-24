@@ -107,6 +107,34 @@ const paleTexts = async (page: Page) => {
 };
 
 test.describe("website", () => {
+  test("ko: no line begins with the particle of a quoted word before it", async ({ page }) => {
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const file of PAGES) {
+        await open(page, `ko/${file}`);
+        const torn = await page.evaluate(() => {
+          document.querySelectorAll("details").forEach((d) => (d.open = true));
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          const found: string[] = [];
+          for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+            if (!node.parentElement || node.parentElement.closest("script")) continue;
+            for (const m of node.data.matchAll(/[”’]\u2060?(?=[가-힣])/g)) {
+              const top = (at: number) => {
+                const range = document.createRange();
+                range.setStart(node as Text, at);
+                range.setEnd(node as Text, at + 1);
+                return range.getBoundingClientRect().top;
+              };
+              if (top(m.index + m[0].length) > top(m.index) + 4) found.push(node.data.slice(Math.max(0, m.index - 12), m.index + 8));
+            }
+          }
+          return found;
+        });
+        expect(torn, `${file}, ${width} px`).toEqual([]);
+      }
+    }
+  });
+
   for (const theme of ["dark", "light"]) {
     for (const palette of ["yellow", "scarlet", "violet"]) {
       test(`${theme} ${palette}: every text can be read`, async ({ page }) => {
