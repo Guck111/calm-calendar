@@ -81,6 +81,7 @@ describe("quick add: U+200B in a copied phrase", () => {
     ["ru", `завтра${MARK}19:00 релиз${MARK}2.5`, "Релиз 2.5", at(19)],
     ["de", `Freitag 14.${MARK}November 19:00 Party`, "Freitag Party", new Date(2026, 10, 14, 19)],
     ["de", `Party 14.11.${MARK}19 Uhr`, "Party", new Date(2026, 10, 14, 19)],
+    ["hi", `कल को रात 7 बजे${MARK}पार्टी`, "पार्टी", at(19)],
     ["ko", `내일반납${MARK}오후7시5분두시간반`, "반납", at(19, 5)],
     ["ru", `работа${MARK}с 7 вечера завтра до 21:00`, "Работа", at(19)],
     ["ru", `кино${MARK}в четверг 19:00`, "Кино", at(19)],

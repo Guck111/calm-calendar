@@ -64,7 +64,7 @@ const parseText = (
   const text = normalizeInput(input).replace(new RegExp(SPACES, "g"), " ");
   const phraseLanguage = phraseLang(text, language);
   const parsed = PARSERS[phraseLanguage](text, now, calendars);
-  const result = { ...parsed, title: capitalizeTitle(parsed.title.replace(/\s+/g, " "), phraseLanguage) };
+  const result = { ...parsed, title: capitalizeTitle(parsed.title.replace(/\s+/g, " ").trim(), phraseLanguage) };
   // «в 25:30» is not dropped quietly turning the event into an all-day one: the hint asks to check the time
   return impossibleClock(text) ? { ...result, start: new Date(NaN), end: new Date(NaN) } : result;
 };

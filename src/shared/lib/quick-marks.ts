@@ -35,10 +35,11 @@ export const withoutMarks = (input: string, inWords: boolean, read: (phrase: str
   const apart = (piece: string) => piece.replace(MARKED_WORDS, (words) => words.replaceAll(MARK, inWords ? MAYBE_SPACE : " "));
   const whole = (piece: string) => piece.replaceAll(MARK, "");
 
+  let leftApart: string | undefined;
   /** true: one word, false: two; null: both leave the same title */
   const isOneWord = ({ 0: words, index }: RegExpExecArray): boolean | null => {
     const left = lettersOf(read(apart(phrase.slice(0, index)) + whole(words) + apart(phrase.slice(index + words.length))));
-    const leftApart = lettersOf(read(apart(phrase)));
+    leftApart ??= lettersOf(read(apart(phrase)));
     if (left === leftApart) return null;
     // «tomor\u200brow»: whole, the word is known and gone from the title
     return !left.includes(whole(words).normalize("NFC").toLowerCase()) && left.length <= leftApart.length;
