@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskStarted, taskOpened, taskSet } from "@/model/tasks";
-import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "@/model/tasks-changes";
+import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskStarted, taskOpened, taskResumed, taskSet } from "@/model/tasks";
+import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, taskChanged } from "@/model/tasks-changes";
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrafts, $typedLines, lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
@@ -881,6 +881,78 @@ describe("typed text", () => {
       await enter(field("New subtask"));
       await accountsAre(...mail(true));
       expect(field("New subtask").value).toBe("Buy a washer");
+    });
+
+    it("a day a task was dragged to does not come back, nor does a text that Google took later", async () => {
+      const { accountsAre, scope, refuse } = await expired();
+      await act(async () => { await allSettled(taskChanged, { scope, params: { key: tap.key, changes: { due: "2026-11-18" } } }); });
+      await accountsAre(...mail(true));
+      expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+      await click(button("Fix the tap"));
+      expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("11/12/2026");
+      type(field("Title"), "Fix both taps");
+      type(field("Notes"), "In the kitchen");
+      await click(button("Save"));
+      // the text waits, and a newer title of the same task reaches Google
+      refuse.mockImplementationOnce((async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })) as never);
+      await act(async () => { await allSettled(taskChanged, { scope, params: { key: tap.key, changes: { title: "Call a plumber" } } }); });
+      await click(button("Call a plumber"));
+      expect([field("Title").value, field("Notes").value]).toEqual(["Call a plumber", "In the kitchen"]);
+    });
+
+    it("nothing opens by itself once Google took all that waited", async () => {
+      const { accountsAre, now, scope, refuse } = await expired();
+      now.accounts = [...mail(true)];
+      await click(button("Fix the tap"));
+      type(field("Title"), "Fix both taps");
+      await click(button("Save"));
+      refuse.mockImplementationOnce((async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })) as never);
+      await act(async () => { await allSettled(taskChanged, { scope, params: { key: tap.key, changes: { title: "Call a plumber" } } }); });
+      await accountsAre(...mail(false));
+      await accountsAre(...mail(true));
+      expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    });
+
+    it("closing the editor leaves a subtask being typed as it is", async () => {
+      const { scope, sent } = await show();
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a wash");
+      await act(async () => { await allSettled(taskResumed, { scope, params: bank.key }); });
+      fireEvent.keyDown(field("Title"), { key: "Escape" });
+      await settle();
+      expect(sent.created).toEqual([]);
+      expect(field("New subtask").value).toBe("Buy a wash");
+    });
+
+    it("the line of a subtask stays open while more of them wait; another task opened adds them all", async () => {
+      const { accountsAre, refuse, scope } = await expired();
+      const add = async (title: string) => {
+        type(field("New subtask"), title);
+        await enter(field("New subtask"));
+      };
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      for (const title of ["A", "B", "C", "D", "E"]) {
+        type(field("New subtask"), title);
+        fireEvent.keyDown(field("New subtask"), { key: "Enter" });
+      }
+      await settle();
+      await accountsAre(...mail(true));
+      const created: string[] = [];
+      refuse.mockImplementation((async ({ title, parent }: { title: string; parent: string }) => (created.push(title), task(title, { title, parent }))) as never);
+      expect(field("New subtask").value).toBe("A");
+      vi.spyOn(document, "hasFocus").mockReturnValue(true);
+      fireEvent.blur(field("New subtask"));
+      await settle();
+      expect([created, field("New subtask").value]).toEqual([["A"], "B"]);
+      fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+      await settle();
+      expect(field("New subtask").value).toBe("C");
+      await add("C and more");
+      await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+      expect(created).toEqual(["A", "C and more", "D", "E"]);
+      expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
     });
 
     it("a move, a deletion and a clearing ask to sign in too", async () => {

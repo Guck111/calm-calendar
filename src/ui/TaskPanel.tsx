@@ -119,7 +119,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
 
-  const store = () => change({ key: task.key, changes: { title, notes, due: due || null } });
+  const store = () => change({ key: task.key, changes: { title, notes, due: due || null }, typed: true });
   // another task opened from the widget or its day takes this one's place
   useEffect(() => taskOpened.watch((key) => {
     if (key === null || key === task.key) return;
@@ -302,23 +302,29 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
 };
 
 /** the line for a new subtask, right under its task: Google puts a new subtask first. Enter adds and keeps the line
- *  for the next one; Esc closes it, and leaving it adds what is typed and closes it. Going to another window leaves
+ *  for the next one; Esc closes it, and leaving it adds what is typed and closes it. While titles of refused saves wait
+ *  behind the one in the line, it stays open with the next of them. Going to another window leaves
  *  it as it is */
 const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
-  const title = lines[task.key]?.text ?? "";
+  const { text: title = "", next = [] } = lines[task.key] ?? {};
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
   const sayIfCut = useCutPaste();
   const input = useRef<HTMLInputElement>(null);
   const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
-  const add = () => {
-    if (title.trim()) create({ listId: task.listId, title, parent: task.id });
+  const add = (text = title) => {
+    if (text.trim()) create({ listId: task.listId, title: text, parent: task.id });
     setTitle("");
   };
+  const closeIfLast = () => {
+    if (next.length === 0) close(null);
+  };
   // another task opened from the widget or its day closes the line
-  useEffect(() => taskOpened.watch(add));
+  useEffect(() => taskOpened.watch((key) => {
+    if (key !== null) [title, ...next].forEach((text) => add(text));
+  }));
   return (
     <li className={cx(s.row, s.sub)} data-depth={1}>
       <label className={s.add}>
@@ -336,12 +342,12 @@ const NewSubtask = ({ task }: { task: Task }) => {
             if (e.key !== "Escape") return;
             e.stopPropagation();
             setTitle("");
-            close(null);
+            closeIfLast();
           }}
           onBlur={() => {
             if (!document.hasFocus()) return;
             add();
-            close(null);
+            closeIfLast();
           }}
           placeholder={t.tasks.newSubtask}
           aria-label={t.tasks.newSubtask}

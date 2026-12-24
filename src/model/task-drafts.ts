@@ -24,16 +24,17 @@ const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
 const refusedText = sample({
   clock: patchTaskFx.fail,
   source: $accounts,
-  filter: (accounts, { params, error }) => error.kind === "not_signed_in" && accounts.some((a) => a.email === params.task.account),
-  fn: (_, { params: { task, changes } }): { task: Task; back: TaskDraft } => ({
+  filter: (accounts, { params, error }) =>
+    Boolean(params.typed) && error.kind === "not_signed_in" && accounts.some((a) => a.email === params.task.account),
+  fn: (_, { params: { task, changes: { title, notes, due } } }): { task: Task; back: TaskDraft } => ({
     task,
     back: {
-      ...(changes.title === undefined ? {} : { title: changes.title }),
-      ...(changes.notes === undefined ? {} : { notes: changes.notes }),
-      ...(changes.due === undefined ? {} : { due: changes.due ?? "" }),
+      ...(title === undefined ? {} : { title }),
+      ...(notes === undefined ? {} : { notes }),
+      ...(due === undefined ? {} : { due: due ?? "" }),
     },
   }),
-}).filter({ fn: ({ back }) => Object.keys(back).length > 0 });
+});
 const refusedLine = sample({
   clock: createTaskFx.fail,
   source: $accounts,
@@ -41,7 +42,7 @@ const refusedLine = sample({
   fn: (_, { params: { list, title, parent } }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title }),
 });
 
-/** back: what a refused save gave back; what is typed is newer */
+/** back: what a refused save gave back; what is typed is newer, and so is a change of the same field that Google took */
 export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft }>>({})
   .on(taskTyped, (all, { task, typed }) => ({
     ...all,
@@ -50,6 +51,13 @@ export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft
   .on(refusedText, (all, { task, back }) => {
     const { typed = {}, back: before } = all[task.key] ?? {};
     return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
+  })
+  .on(patchTaskFx.done, (all, { params: { task, changes } }) => {
+    const draft = all[task.key];
+    if (!draft?.back) return all;
+    const back = without(draft.back as Record<string, string>, Object.keys(changes));
+    const waits = Object.keys({ ...back, ...draft.typed }).length > 0;
+    return waits ? { ...all, [task.key]: { ...draft, back } } : without(all, [task.key]);
   })
   .on(taskDraftDone, (all, key) => without(all, [key]))
   .on(tasksRemoved, without)

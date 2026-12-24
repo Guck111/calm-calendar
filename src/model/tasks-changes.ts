@@ -12,7 +12,9 @@ import { soundPlayed } from "./ui-sound";
 
 /** tick or un-tick: the task's key */
 export const taskToggled = createEvent<string>();
-export const taskChanged = createEvent<{ key: string; changes: TaskChanges }>();
+/** typed: a save of the editor, whose text must not be lost; a day a task is dragged to is not */
+type Change = { key: string; changes: TaskChanges; typed?: boolean };
+export const taskChanged = createEvent<Change>();
 /** the app gives a task the day of the event made from it */
 export const taskScheduled = createEvent<{ key: string; changes: TaskChanges }>();
 /** with a parent (its Google id) the new task is a subtask */
@@ -24,7 +26,7 @@ export const taskDeleted = createEvent<string>();
 export const completedCleared = createEvent<string>();
 
 /** alone: no other change of the task is on its way, so the task on screen is as Google has it */
-type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean };
+type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean; typed?: boolean };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
 type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
 export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
@@ -110,7 +112,7 @@ const applyChanges = (task: Task, changes: TaskChanges): Task => {
   return next;
 };
 
-const changeRequested = createEvent<{ key: string; changes: TaskChanges }>();
+const changeRequested = createEvent<Change>();
 
 sample({
   clock: taskToggled,
@@ -121,15 +123,15 @@ sample({
 sample({ clock: taskChanged, target: changeRequested });
 sample({ clock: taskToggled, fn: () => "switch" as const, target: soundPlayed });
 
-const acceptedOf = (asked: Event<{ key: string; changes: TaskChanges }>) =>
+const acceptedOf = (asked: Event<Change>) =>
   sample({
     clock: asked,
     source: { tasks: $tasks, versions: $versions, moving: $moving, saving: $saving },
-    fn: ({ tasks, versions, moving, saving }, { key, changes }) => {
+    fn: ({ tasks, versions, moving, saving }, { key, changes, typed }) => {
       const task = tasks.find((x) => x.key === key);
       if (!task || isTemp(task) || moving[key]) return null;
       const real = realChanges(task, changes);
-      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1, alone: !saving[key] } : null;
+      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1, alone: !saving[key], typed } : null;
     },
   }).filterMap((p) => p ?? undefined);
 const askedChangeAccepted = acceptedOf(changeRequested);
