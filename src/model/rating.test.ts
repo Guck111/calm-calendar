@@ -3,6 +3,7 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import { settleFx } from "./calm-hint";
+import { settleKoreanFx } from "./korean-hint";
 import { checkNoticeFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed, welcomeRequested } from "./welcome";
@@ -40,6 +41,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
       [checkStoreFx, () => store],
       [checkNoticeFx, () => false],
       [settleFx, () => false],
+      [settleKoreanFx, () => false],
       [readNotInstalledFx, () => null],
       [requestRatingFx, () => void requests.push(1)],
     ],
@@ -49,6 +51,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
   await allSettled(minuteTicked, { scope, params: day(today) });
   await allSettled(checkNoticeFx, { scope });
   await allSettled(settleFx, { scope });
+  await allSettled(settleKoreanFx, { scope });
   await allSettled(checkStoreFx, { scope });
   return { scope, requests, open: () => scope.getState($ratingOpen) };
 };

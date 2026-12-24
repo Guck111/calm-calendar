@@ -183,7 +183,7 @@ it("finds static window methods, new windows, plugin commands named as text and 
 const builtWindows = (sources) => {
   const code = sources.map((source) => source.replace(/#\[cfg\(test\)\]\r?\nmod tests\b[\s\S]*$/, "")).join("\n");
   const constants = Object.fromEntries([...code.matchAll(/const (\w+): &str = "([^"]+)";/g)].map(([, name, value]) => [name, value]));
-  const built = [...code.matchAll(/WebviewWindowBuilder::new\(\s*[^,()]+,\s*(?:"([\w-]+)"|(?:[\w:]+::)?(\w+)),\s*(?:tauri::)?WebviewUrl::App\("index\.html\?window=([\w-]+)"/g)]
+  const built = [...code.matchAll(/WebviewWindowBuilder::new\(\s*[^,()]+,\s*(?:"([\w-]+)"|(?:[\w:]+::)?(\w+)),\s*(?:tauri::)?WebviewUrl::App\((?:format!\()?"index\.html\?window=([\w-]+)(?:\{\w+\})?"/g)]
     .map(([, text, name, query]) => ({ label: text ?? constants[name], query }));
   const calls = code.split("WebviewWindowBuilder::new(").length - 1;
   if (built.length !== calls) throw new Error(`${calls - built.length} of ${calls} WebviewWindowBuilder::new calls do not open index.html?window= under a label this test can read`);
@@ -193,8 +193,9 @@ const builtWindows = (sources) => {
 it("reads every window the Rust code builds outside its tests, under a constant or a text label", () => {
   const constant = 'const NOTES: &str = "notes";\ntauri::WebviewWindowBuilder::new(&app, crate::NOTES, tauri::WebviewUrl::App("index.html?window=notes".into()));';
   const text = 'WebviewWindowBuilder::new(app, "notes", WebviewUrl::App("index.html?window=notes".into()))';
+  const added = 'WebviewWindowBuilder::new(app, "notes", WebviewUrl::App(format!("index.html?window=notes{page}").into()))';
   const test = '#[cfg(test)]\nmod tests {\n    WebviewWindowBuilder::new(&app, MAIN, Default::default());\n}';
-  expect(builtWindows([constant, text, test])).toEqual([{ label: "notes", query: "notes" }, { label: "notes", query: "notes" }]);
+  expect(builtWindows([constant, text, added, test])).toEqual([{ label: "notes", query: "notes" }, { label: "notes", query: "notes" }, { label: "notes", query: "notes" }]);
   expect(() => builtWindows(['WebviewWindowBuilder::new(app, label(), WebviewUrl::App(page.into()))'])).toThrow("1 of 1");
 });
 

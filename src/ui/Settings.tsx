@@ -14,6 +14,7 @@ import { secondZoneChanged, $secondZoneSetting } from "@/model/zones";
 import { isAppError } from "@/shared/api/bridge";
 import { broadcast, inTauri, subscribe } from "@/shared/api/bus";
 import { openExternal } from "@/shared/api/open";
+import { isSettingsSection, SETTINGS_SECTIONS, type SettingsSection } from "@/shared/lib/settings-section";
 import { lang, langName, LANGS, type LangSetting, localeVersion, readLangSetting, saveLangSetting, t } from "@/shared/i18n";
 import {
   ACCENTS,
@@ -78,11 +79,7 @@ const soundError = (e: unknown): string => {
   if (kind === "file_too_large") return t.sound.tooLarge;
   return kind === "unsupported_file" ? t.sound.badFile : t.errors.settingFailed;
 };
-/** Sections of the settings: the list at the start edge, one of them open next to it */
-const SECTIONS = ["look", "calendar", "reminders", "quick", "help"] as const;
-type SectionId = (typeof SECTIONS)[number];
-
-const SECTION_ICON: Record<SectionId, typeof Help> = {
+const SECTION_ICON: Record<SettingsSection, typeof Help> = {
   look: Contrast,
   calendar: CalendarDays,
   reminders: Bell,
@@ -90,7 +87,7 @@ const SECTION_ICON: Record<SectionId, typeof Help> = {
   help: Help,
 };
 
-const sectionName = (id: SectionId): string =>
+const sectionName = (id: SettingsSection): string =>
   ({
     look: t.settings.groupLook,
     calendar: t.settings.groupCalendar,
@@ -100,7 +97,7 @@ const sectionName = (id: SectionId): string =>
   })[id];
 
 /** Options of one section. A closed one stays mounted, so what was typed in it is kept */
-const Pane = ({ id, current, children }: { id: SectionId; current: SectionId; children: ReactNode }) => (
+const Pane = ({ id, current, children }: { id: SettingsSection; current: SettingsSection; children: ReactNode }) => (
   <div
     id={`settings-panel-${id}`}
     className={s.group}
@@ -122,12 +119,13 @@ type Props = {
   onReschedule: () => void;
   /** in a separate window: no dimming, the window is dragged by the header using Windows */
   onHeadDrag?: (e: ReactPointerEvent<HTMLElement>) => void;
+  startSection?: SettingsSection;
 };
 
 /** settings written through Rust, one change counter each */
 type SettingKey = GlassTarget | "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
 
-export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => {
+export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag, startSection = "look" }: Props) => {
   const standalone = !!onHeadDrag;
   const drag = useDraggable<HTMLDivElement>();
   const [theme, setTheme] = useState(readTheme);
@@ -151,8 +149,8 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   // Stryker disable next-line ObjectLiteral: a switch without a value is drawn off
   const [desktop, setDesktop] = useState<DesktopState>({ widget: false, on_top: false, autostart: false });
   const [error, setError] = useStateFor<string>(() => lang);
-  const [section, setSection] = useState<SectionId>("look");
-  const openSection = (id: SectionId) => {
+  const [section, setSection] = useState(startSection);
+  const openSection = (id: SettingsSection) => {
     setSection(id);
     setError(null);
   };
@@ -345,7 +343,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
 
   useEffect(
-    () => subscribe<string>("settings-section", (id) => SECTIONS.includes(id as SectionId) && openSection(id as SectionId)),
+    () => subscribe<string>("settings-section", (id) => isSettingsSection(id) && openSection(id)),
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
     [],
   );
@@ -428,7 +426,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             aria-orientation="vertical"
             aria-label={t.common.settings}
           >
-            {SECTIONS.map((id) => {
+            {SETTINGS_SECTIONS.map((id) => {
               const Icon = SECTION_ICON[id];
               return (
                 <button

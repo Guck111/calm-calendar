@@ -589,11 +589,14 @@
   --font-fallback: "Segoe UI Variable Text", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif;
 }
 /* Korean has spaces and breaks its lines at them; only a word longer than the line is broken inside */
-:root:lang(ko) {
+:root:lang(ko),
+[lang="ko"] {
   word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:root:lang(ko) {
   /* «오전 10:00–오후 12:30» is longer than a time of any other language */
   --schedule-time-col: 160px;
-  overflow-wrap: break-word;
   --font-fallback: "Segoe UI Variable Text", "Malgun Gothic", system-ui, sans-serif;
 }
 :root:lang(zh) {

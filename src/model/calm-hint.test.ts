@@ -2,14 +2,13 @@
 import { allSettled, createWatch, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_APPEARANCE } from "@/shared/lib/appearance";
-import { broadcast } from "@/shared/api/bus";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
-import { $calmHintDue, $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx, styleChanged } from "./calm-hint";
+import { $calmHintDue, $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, styleChanged } from "./calm-hint";
 import { $ratingOpen, $ratingState } from "./rating";
 import { checkStoreFx } from "./store-build";
 import { updateFound, updateLater } from "./update";
-import { $settingsDialogOpen, openSettingsFx } from "./settings-window";
+import { $settingsDialogOpen, $settingsDialogSection, openSettingsFx } from "./settings-window";
 import { $statsNoticeKnown, checkNoticeFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";
@@ -109,21 +108,19 @@ type Start = { due?: boolean | Promise<boolean>; welcome?: boolean; notice?: boo
 
 const prepare = async ({ due = true, welcome = false, notice = false }: Start) => {
   const opened: number[] = [];
-  const looked: number[] = [];
   const scope = fork({
     handlers: [
       [fetchStatusFx, async () => ({ clientSource: "build", accounts: [] })],
-      [showLookFx, () => void looked.push(1)],
       [settleFx, () => due],
       [checkNoticeFx, () => notice],
       [checkStoreFx, () => true],
       [openSettingsFx, () => void opened.push(1)],
     ] as never,
-    values: [[$ratingState, { since: "2026-11-01", answered: false }]] as never,
+    values: [[$ratingState, { since: "2026-11-01", answered: false }], [$settingsDialogSection, "calendar"]] as never,
   });
   if (!welcome) await allSettled(welcomeClosed, { scope });
   await allSettled(minuteTicked, { scope, params: new Date(2026, 11, 9, 12) });
-  return { scope, opened, looked, open: () => scope.getState($calmHintOpen) };
+  return { scope, opened, open: () => scope.getState($calmHintOpen) };
 };
 
 const setup = async (start: Start = {}) => {
@@ -194,12 +191,11 @@ describe("the card about Calm", () => {
 
   it("closing it hides it for good", async () => {
     store("calm.calmHint", true);
-    const { scope, open, opened, looked } = await setup();
+    const { scope, open, opened } = await setup();
     await allSettled(calmHintClosed, { scope });
     expect(open()).toBe(false);
     expect(stored("calm.calmHint")).toBe(false);
     expect(opened).toEqual([]);
-    expect(looked).toEqual([]);
     expect(scope.getState($settingsDialogOpen)).toBe(false);
   });
 
@@ -243,13 +239,13 @@ describe("the card about Calm", () => {
 
   it("“Open Settings” opens them on Appearance and hides the card for good", async () => {
     store("calm.calmHint", true);
-    const { scope, open, opened, looked } = await setup();
+    const { scope, open, opened } = await setup();
     await allSettled(calmHintOpened, { scope });
     expect(open()).toBe(false);
     expect(stored("calm.calmHint")).toBe(false);
     expect(scope.getState($settingsDialogOpen)).toBe(true);
     expect(opened).toEqual([]);
-    expect(looked).toEqual([1]);
+    expect(scope.getState($settingsDialogSection)).toBe("look");
   });
 
   it("usage statistics count that it was seen, once a run, and how it was answered", async () => {
@@ -264,10 +260,5 @@ describe("the card about Calm", () => {
       ["calm_hint", { action: "open" }],
       ["calm_hint", { action: "close" }],
     ]);
-  });
-
-  it("an open settings window is told to turn to Appearance", async () => {
-    await showLookFx();
-    expect(broadcast).toHaveBeenCalledWith("settings-section", "look");
   });
 });

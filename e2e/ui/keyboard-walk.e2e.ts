@@ -1,7 +1,7 @@
 // Every screen by keyboard: see walker.ts for what is checked. A new screen is one more line of SCREENS.
 import type { Page } from "@playwright/test";
 import type { en } from "@/shared/i18n/en";
-import { test, expect, openApp, eventBlock, dialog, showMore } from "./fixtures";
+import { test, expect, openApp, eventBlock, dialog, showMore, windowsLanguages } from "./fixtures";
 import { walk } from "./walker";
 
 // a full Month is a hundred stops: 16 seconds on a machine of CI
@@ -203,6 +203,14 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   "the card asking for a rating": { open: (page) => openApp(page), storage: { mockStore: true, rating: { since: "2026-10-28", answered: false } }, within: "aside[aria-labelledby]" },
+  "the card about Korean": {
+    storage: { mockEarlierRun: true, appearance: { style: "calm", accent: "yellow", display: "auto", text: "auto" } },
+    within: "aside[aria-labelledby]",
+    open: async (page) => {
+      await windowsLanguages(page, ["en-GB", "ko-KR"]);
+      await openApp(page);
+    },
+  },
   "sign-in over the examples": { open: (page, t) => page.goto("/").then(() => expect(page.getByRole("dialog", { name: t.auth.signIn })).toBeVisible()), storage: { mockDemo: true } },
   "the client of Google": { open: (page) => page.goto("/").then(() => expect(page.locator("textarea")).toBeVisible()), storage: { mockDemo: true, mockNoClient: true } },
   "an expired sign-in": { open: (page, t) => page.goto("/").then(() => expect(page.getByRole("button", { name: t.auth.signIn })).toBeVisible()), storage: { mockExpired: true } },

@@ -50,6 +50,7 @@ import { TaskDragLayer } from "@/ui/TaskDragLayer";
 import { Welcome } from "@/ui/Welcome";
 import { RateCard } from "@/ui/RateCard";
 import { CalmHint } from "@/ui/CalmHint";
+import { KoreanHint } from "@/ui/KoreanHint";
 import { UpdateCard } from "@/ui/UpdateCard";
 import { StatsNotice } from "@/ui/StatsNotice";
 import { Shortcuts } from "@/ui/Shortcuts";
@@ -354,7 +355,7 @@ const Screen = () => {
         <SavedTold />
         <UndoToast />
         <TaskDragLayer />
-        {!demo && <><Welcome /><RateCard /><CalmHint /></>}
+        {!demo && <><Welcome /><RateCard /><CalmHint /><KoreanHint /></>}
         {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /></>}
       </div>
       {intro && <SignInCard onClose={closeIntro} />}

@@ -29,6 +29,8 @@
     "src/ui/FreeSlots.tsx",
     "src/ui/GiveAccess.tsx",
     "src/ui/GuestsField.tsx",
+    "src/ui/HintCard.tsx",
+    "src/ui/KoreanHint.tsx",
     "src/ui/MissingCalendarAccess.tsx",
     "src/ui/MonthView.tsx",
     "src/ui/QuickAdd.tsx",

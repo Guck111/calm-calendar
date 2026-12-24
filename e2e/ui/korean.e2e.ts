@@ -1,5 +1,5 @@
 // Korean: times are long («오전 10:00–오후 12:30»), lines break between words, dates go from the month to the weekday.
-import { test, expect, openApp, openSettings } from "./fixtures";
+import { test, expect, openApp, openSettings, eventBlock, dialog } from "./fixtures";
 
 const STYLES = ["calm", "classic", "paper", "obsidian", "showcase", "mono"];
 
@@ -53,4 +53,10 @@ test("the texts of Settings break between words", async ({ page, t }) => {
     return [...text.data].flatMap((char, i, all) => (i > 0 && /[가-힣]/.test(char) && /[가-힣]/.test(all[i - 1]) && line(i) > line(i - 1) + 4 ? [all.slice(i - 3, i + 3).join("")] : []));
   });
   expect(broken).toEqual([]);
+});
+
+test("a long word in the card of an event breaks anywhere, as in other languages", async ({ page }) => {
+  await openApp(page);
+  await eventBlock(page, "Design sync").click();
+  await expect(dialog(page).getByRole("heading", { name: "Design sync" })).toHaveCSS("overflow-wrap", "anywhere");
 });

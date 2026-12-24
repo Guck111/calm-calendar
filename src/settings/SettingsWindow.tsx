@@ -4,6 +4,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { invoke } from "@/shared/api/invoke";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { broadcast, inTauri } from "@/shared/api/bus";
+import { sectionInAddress } from "@/shared/lib/settings-section";
 import { SettingsDialog } from "@/ui/Settings";
 
 const close = () => {
@@ -20,4 +21,6 @@ const drag = (e: ReactPointerEvent<HTMLElement>) => {
   void getCurrentWindow().startDragging();
 };
 
-export const SettingsWindow = () => <SettingsDialog onClose={close} onReschedule={reschedule} onHeadDrag={drag} />;
+export const SettingsWindow = () => (
+  <SettingsDialog onClose={close} onReschedule={reschedule} onHeadDrag={drag} startSection={sectionInAddress(window.location.search)} />
+);

@@ -50,6 +50,17 @@ describe("settings window", () => {
     expect(screen.getByRole("dialog", { name: "Settings" }).getAttribute("aria-modal")).toBe("false");
   });
 
+  it.each([
+    ["?window=settings&section=calendar", "Calendar"],
+    ["?window=settings&section=nowhere", "Appearance"],
+    ["?window=settings", "Appearance"],
+  ])("%s opens on %s", async (address, section) => {
+    window.history.replaceState(null, "", address);
+    await show();
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe(section);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("the cross and Esc close the window", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

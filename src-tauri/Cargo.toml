@@ -61,8 +61,8 @@ windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Gra
 windows-version = "0.101"
 # the Run key entry of autostart: which copy of the app it starts; the proxy set in Windows settings (proxy.rs)
 windows-registry = "0.101"
-# Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs); Win32_System_Recovery: opening again after an update of the package (restart.rs), Win32_System_Threading: its test
-windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Foundation_Collections", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Storage_Search", "Win32_Media_Audio", "Win32_System_Recovery", "Win32_System_Threading"] }
+# Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs); Win32_System_Recovery: opening again after an update of the package (restart.rs), Win32_System_Threading: its test; System_UserProfile: the languages of Windows (i18n.rs)
+windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Foundation_Collections", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Storage_Search", "Win32_Media_Audio", "Win32_System_Recovery", "Win32_System_Threading", "System_UserProfile"] }
 
 [profile.release]
 codegen-units = 1

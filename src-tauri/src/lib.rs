@@ -249,6 +249,12 @@ fn first_run(first: State<'_, FirstRun>) -> bool {
     first.0
 }
 
+/// Every language of Windows, the preferred one first: a page sees only the one of its interface
+#[tauri::command]
+async fn windows_languages() -> Result<Vec<String>> {
+    i18n::windows_languages()
+}
+
 /// The Store's "Rate and review" dialog over the main window
 #[tauri::command]
 fn request_store_rating(app: AppHandle) {
@@ -302,8 +308,8 @@ async fn fetch_feed(app: AppHandle, url: String) -> error::Result<String> {
 /// Open the settings window (gear in the main window) or raise the already open one.
 /// Async: a window created in a sync command hangs the app for good on Windows
 #[tauri::command]
-async fn open_settings(app: AppHandle) {
-    settings::show(&app);
+async fn open_settings(app: AppHandle, section: Option<String>) {
+    settings::show(&app, section.as_deref());
 }
 
 /// Close the settings window (cross or Esc in it)
@@ -748,6 +754,7 @@ pub fn run() {
             open_logs,
             store_rating_available,
             first_run,
+            windows_languages,
             request_store_rating,
             update_found,
             update_not_installed,

@@ -5,12 +5,10 @@ import { requestStoreRating } from "@/shared/api/store";
 import { daysBetween, fromDateKey, toDateKey } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { readJson, writeJson } from "@/shared/lib/storage";
-import { $calmHintKnown, $calmHintOpen } from "./calm-hint";
+import { $cornerFree } from "./corner";
+import { $koreanHintKnown, $koreanHintOpen } from "./korean-hint";
 import { $today } from "./view";
-import { $statsNoticeKnown, $statsNoticeOpen } from "./stats-notice";
 import { $storeBuild } from "./store-build";
-import { $offeredUpdate } from "./update";
-import { $welcomeOpen } from "./welcome";
 
 const KEY = "calm.rating";
 const WAIT_DAYS = 14;
@@ -41,15 +39,11 @@ export const $ratingOpen = combine(
   $ratingState,
   $today,
   $storeBuild,
-  $welcomeOpen,
-  $statsNoticeKnown,
-  $statsNoticeOpen,
-  $calmHintKnown,
-  $calmHintOpen,
-  $offeredUpdate,
-  // one corner card at a time
-  (state, today, storeBuild, welcomeOpen, noticeKnown, noticeOpen, calmHintKnown, calmHintOpen, update) =>
-    storeBuild && !welcomeOpen && noticeKnown && !noticeOpen && calmHintKnown && !calmHintOpen && update === null && ratingDue(state, today),
+  $cornerFree,
+  $koreanHintKnown,
+  $koreanHintOpen,
+  (state, today, storeBuild, cornerFree, koreanHintKnown, koreanHintOpen) =>
+    storeBuild && cornerFree && koreanHintKnown && !koreanHintOpen && ratingDue(state, today),
 );
 
 sample({ clock: rateClicked, target: requestRatingFx });
