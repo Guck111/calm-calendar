@@ -266,6 +266,36 @@ test("the typed text of an open task is back after the sign-in expired, in field
   await expect(page.locator("aside [data-task-title]:focus")).toHaveText(`${LONG.en}, ${LONG.en}`);
 });
 
+test("the text is back also when the save itself finds the sign-in expired, of a task and of a new one", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  await mine.getByRole("textbox", { name: t.tasks.notes }).fill("Ask Anna");
+  await page.evaluate(() => localStorage.setItem("calm.mockExpired", "true"));
+  await mine.getByRole("textbox", { name: t.tasks.add }).fill("Water the plants");
+  await page.keyboard.press("Enter");
+  await expect(mine).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("calm.mockExpired", "false"));
+  await page.getByRole("button", { name: t.auth.signIn }).first().click();
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Ask Anna");
+  await expect(mine.getByRole("textbox", { name: t.tasks.add })).toHaveValue("Water the plants");
+});
+
+test("a paste longer than Google keeps is cut at the limit, with line breaks too, and the app says so", async ({ page, t }) => {
+  await openTasks(page, t);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  for (const [name, max] of [[t.tasks.name, 1024], [t.tasks.notes, 8192]] as const) {
+    const field = mine.getByRole("textbox", { name });
+    await page.evaluate((text) => navigator.clipboard.writeText(text), "two words\n".repeat(1000));
+    await field.press("Control+a");
+    await page.keyboard.press("Control+v");
+    expect((await field.inputValue()).length).toBe(max);
+    await expect(page.getByText(t.tasks.pasteCut(max))).toBeVisible();
+  }
+});
+
 test("Enter held down saves a task and leaves it closed, and held on its line leaves it open", async ({ page, t }) => {
   await openTasks(page, t);
   const cdp = await page.context().newCDPSession(page);

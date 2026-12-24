@@ -333,6 +333,7 @@ export const be: Dict = {
     empty: "Задач няма",
     loadFailed: (message: string) => `Не ўдалося загрузіць задачы: ${message}`,
     saveFailed: (message: string) => `Не ўдалося захаваць задачу: ${message}`,
+    pasteCut: (max: number) => `Google захоўвае тут не больш за ${max} сімвалаў: канец устаўленага тэксту абрэзаны`,
     noCalendar: "У гэтым уліковым запісе няма календара, куды можна дадаць падзею",
   },
   findTime: {
