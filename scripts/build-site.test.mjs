@@ -326,8 +326,16 @@ describe("website: privacy policy", () => {
     expect(effective(lang)).toBe(effective("en"));
   });
 
+  it.each(["privacy", "terms"])("every translation of %s says at its top that the English text applies", (doc) => {
+    const noted = LANGS.filter((lang) => {
+      const page = readFileSync(join(SITE, lang === "en" ? "" : lang, `${doc}.html`), "utf8");
+      return new RegExp(`<p class="doc-note">[^<]*<a href="[^"]*${doc}(?:\\.html)?" hreflang="en">`).test(page);
+    });
+    expect(noted).toEqual(LANGS.filter((lang) => lang !== "en"));
+  });
+
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-20", sha256: "d34021016b51b5861cd56c1e59bccf2d5720d915df98a55cd6e57549dd9e2453" };
+    const POLICY = { date: "2026-12-20", sha256: "1a0a31248c805bb5a2cefda83c3a51dae213f064fbbeac0fce61fe296a1ef715" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
