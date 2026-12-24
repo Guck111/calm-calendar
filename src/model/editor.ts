@@ -93,26 +93,27 @@ export const patchFx = createEffect<{ draft: EventDraft & { id: string }; patch:
   ({ draft, patch }) => patchEvent(draft, Object.keys(patch) as (keyof EventDraft)[]),
 );
 
+type SeriesAsked = { calendarId: string; id: string; day: Day };
 /** the series rule and start are stored on the master event: load them when an occurrence is opened */
-export const loadSeriesFx = createEffect<{ calendarId: string; id: string; day: Day }, SeriesInfo, AppError>(({ day }) => loadSeriesOf(day));
+export const loadSeriesFx = createEffect<SeriesAsked, SeriesInfo, AppError>(({ day }) => loadSeriesOf(day));
+
+/** Only the answer to the last question counts. The days of a series this app has split are of different series by now,
+ *  and the same day may have been opened before the split and after it */
+const $seriesAsked = createStore<SeriesAsked | null>(null).on(loadSeriesFx, (_, asked) => asked);
+const isLast = (last: SeriesAsked | null, { params }: { params: SeriesAsked }): boolean => params === last;
+const seriesCame = sample({ clock: loadSeriesFx.done, source: $seriesAsked, filter: isLast, fn: (_, answer) => answer });
+const seriesFailed = sample({ clock: loadSeriesFx.fail, source: $seriesAsked, filter: isLast, fn: () => undefined });
 
 /** Series id alone doesn't tell series apart: copies of one invitation in calendars of different accounts share it */
 export const sameSeries = (a: { calendarId: string; id: string }, b: { calendarId: string; id: string }): boolean =>
   a.calendarId === b.calendarId && a.id === b.id;
 
+type OpenSeries = { calendarId: string; id: string; lines: string[] | null; start: EventTime | null; failed: boolean };
 /** rule and start of the currently open series: lines and start are null while loading and on error */
-export const $series = createStore<{
-  calendarId: string;
-  id: string;
-  lines: string[] | null;
-  start: EventTime | null;
-  failed: boolean;
-} | null>(null)
+export const $series = createStore<OpenSeries | null>(null)
   .on(loadSeriesFx, (_, { calendarId, id }) => ({ calendarId, id, lines: null, start: null, failed: false }))
-  .on(loadSeriesFx.done, (state, { params, result }) =>
-    state && sameSeries(state, params) ? { ...state, lines: result.recurrence, start: result.start } : state,
-  )
-  .on(loadSeriesFx.fail, (state, { params }) => (state && sameSeries(state, params) ? { ...state, failed: true } : state));
+  .on(seriesCame, (state, { result }) => ({ ...(state as OpenSeries), lines: result.recurrence, start: result.start }))
+  .on(seriesFailed, (state) => ({ ...(state as OpenSeries), failed: true }));
 
 /** Number of the card or form on screen: grows each time one opens or closes. The form can be closed while a save is
  *  on the way and another event opened: the end of that save must not close or mark the new form */
@@ -164,7 +165,7 @@ export const $draft = createStore<EventDraft | null>(null)
   .on(draftOpened, (_, d) => d)
   .on(draftChanged, (d, patch) => (d ? applyChange(d, patch) : d))
   // series rule arrived: fill it in if the user hasn't started changing it yet
-  .on(loadSeriesFx.done, (d, { params, result }) =>
+  .on(seriesCame, (d, { params, result }) =>
     d &&
     d.recurringEventId &&
     sameSeries({ calendarId: d.originalCalendarId ?? d.calendarId, id: d.recurringEventId }, params) &&
