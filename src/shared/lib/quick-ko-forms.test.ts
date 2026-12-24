@@ -172,6 +172,13 @@ describe("the usual forms of Korean, each with each", () => {
   });
 });
 
+it("an hour right after a title is read as with a space", () => {
+  const found = TIMES.filter(([time]) => /^(?:\d|오전|오후|저녁)/.test(time)).flatMap((time) =>
+    TITLES.flatMap((title) => wrong(`내일 ${title}${time[0].replaceAll(" ", "")}`, timed(title, nov(5), time))),
+  );
+  expect(found).toEqual([]);
+});
+
 describe("Korean phrases one by one", () => {
   const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
   const hour = (title: string, start: Date, minutes = 60): Expected => ({ title, start, end: new Date(start.getTime() + minutes * 60_000) });
@@ -273,6 +280,20 @@ describe("Korean phrases one by one", () => {
     ["내일 치과3시", hour("치과", at(nov(5), 3))],
     ["내일 PT3시", hour("PT", at(nov(5), 3))],
     ["내일 치과3시에", hour("치과", at(nov(5), 3))],
+    ["내일 회의14시반", hour("회의", at(nov(5), 14, 30))],
+    ["내일 미팅2시반~4시", hour("미팅", at(nov(5), 2, 30), 90)],
+    ["내일 미팅2시부터네시까지", hour("미팅", at(nov(5), 2), 120)],
+    ["내일 치과3시경", hour("치과", at(nov(5), 3))],
+    ["내일 치과3시정도", hour("치과", at(nov(5), 3))],
+    ["내일 치과3시정각에", hour("치과", at(nov(5), 3))],
+    ["내일 치과3시반장", wholeDay("치과3시반장", nov(5))],
+    // a length right after a Latin word
+    ["내일 오후 7시 PT50분", hour("PT", at(nov(5), 19), 50)],
+    ["내일 오후 7시 PT50min", hour("PT", at(nov(5), 19), 50)],
+    ["내일 오후 7시 HIIT20분간", hour("HIIT", at(nov(5), 19), 20)],
+    ["내일 오후 7시 SAP2시간 교육", hour("SAP 교육", at(nov(5), 19), 120)],
+    ["내일 오후 7시 SAP1시간30분 교육", hour("SAP 교육", at(nov(5), 19), 90)],
+    ["내일 오후 7시 N2시간관리", hour("N2시간관리", at(nov(5), 19))],
     ["내일점심1시약속", hour("점심 약속", at(nov(5), 13))],
     ["내일 3 시 30 분 회의", hour("회의", at(nov(5), 3, 30))],
     ["내일 3 시부터5 시까지 회의", hour("회의", at(nov(5), 3), 120)],
@@ -282,6 +303,13 @@ describe("Korean phrases one by one", () => {
     ["회식 11.20 19:00", hour("회식", at(nov(20), 19))],
     ["11.20 2~4시 면접", hour("면접", at(nov(20), 2), 120)],
     ["11.20 14:00~11.21 15:00 출장", { title: "출장", start: at(nov(20), 14), end: at(nov(21), 15) }],
+    ["11.20 정오 12시 전시회", hour("전시회", at(nov(20), 12))],
+    ["12.24~12.26 부산 여행", { title: "부산 여행", start: dec(24), end: dec(27) }],
+    ["12.24-26 부산 여행", { title: "부산 여행", start: dec(24), end: dec(27) }],
+    ["12.24~12.26까지 휴가", { title: "휴가", start: dec(24), end: dec(27) }],
+    ["12.24~14시 회의", hour("12.24~ 회의", at(nov(5), 14))],
+    ["기온 3.5~7.2 확인", wholeDay("기온 3.5~7.2 확인", nov(4))],
+    ["버전 2.10~2.12 비교", wholeDay("버전 2.10~2.12 비교", nov(4))],
     ["11.20 면접", wholeDay("11.20 면접", nov(4))],
     ["버전 2.1 오후 3시 배포", hour("버전 2.1 배포", at(nov(5), 15))],
     ["v2.1 오후 3시 배포", hour("V2.1 배포", at(nov(5), 15))],
@@ -308,6 +336,11 @@ describe("Korean phrases one by one", () => {
     ["11월 첫째 주 월요일 회의", wholeDay("회의", new Date(2027, 10, 1))],
     ["11월 첫째 주 수요일 회의", wholeDay("회의", nov(4))],
     ["다음 달 다섯째 주 목요일 회의", wholeDay("회의", dec(31))],
+    ["내년 12월 첫째 주 금요일 송년회", wholeDay("송년회", new Date(2027, 11, 3))],
+    ["2027년 12월 둘째 주 토요일 송년회", wholeDay("송년회", new Date(2027, 11, 11))],
+    ["올해 12월 첫째 주 금요일 송년회", wholeDay("송년회", dec(4))],
+    ["내년 1월 넷째 주 월요일 회의", wholeDay("회의", new Date(2027, 0, 25))],
+    ["올해 3월 첫째 주 월요일 기록", wholeDay("기록", new Date(2026, 2, 2))],
     ["다음 달 둘째 주 계획", wholeDay("다음 달 둘째 주 계획", nov(4))],
     // nothing of the time is left in the title
     ["내일 7:30분 요가", hour("요가", at(nov(5), 7, 30))],
@@ -321,7 +354,10 @@ describe("Korean phrases one by one", () => {
     ["내일7시정도에저녁식사", hour("저녁식사", at(nov(5), 19))],
     ["내일7시반30분정도저녁식사", hour("저녁식사", at(nov(5), 19, 30), 30)],
     ["내일 3시 정도전 특강", hour("정도전 특강", at(nov(5), 3))],
-    ["내일 3시 정도전시회", hour("전시회", at(nov(5), 3))],
+    ["내일 3시 정도전시회", hour("정도전시회", at(nov(5), 3))],
+    ["내일 오후 3시 정도윤 상담", hour("정도윤 상담", at(nov(5), 15))],
+    ["내일 오후 3시 30분 정도원 통화", hour("정도원 통화", at(nov(5), 15, 30))],
+    ["내일 3시 30분 정도의 회의", hour("회의", at(nov(5), 3, 30))],
     ["내일 3시 1~2시간 공부", hour("공부", at(nov(5), 3), 120)],
     ["내일 3시 회의 10-20분", hour("회의", at(nov(5), 3), 20)],
     ["1~2시간 공부 내일", wholeDay("1~2시간 공부", nov(5))],
@@ -341,6 +377,7 @@ describe("Korean phrases one by one", () => {
     // the hour of a name next to a clear time
     ["내일 세시봉 공연 저녁 8시", hour("세시봉 공연", at(nov(5), 20))],
     ["금요일 한시현 면접 15:00", hour("한시현 면접", at(nov(6), 15))],
+    ["밤 10개 사기 내일 세시회의", hour("밤 10개 사기 회의", at(nov(5), 3))],
     ["내일 세시회의", hour("회의", at(nov(5), 3))],
     ["내일 세시회의 저녁 준비", hour("회의 저녁 준비", at(nov(5), 15))],
   ];

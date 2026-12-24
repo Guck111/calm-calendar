@@ -37,7 +37,7 @@ const DAYS = [
   day("3일 뒤", date(2026, 11, 7)), day("일주일 후", date(2026, 11, 11)), day("두 달 뒤", date(2027, 1, 4)),
   day("금요일부터 일요일까지", date(2026, 11, 6), date(2026, 11, 8)), day("12월 24일~26일", date(2026, 12, 24), date(2026, 12, 26)),
   day("11.20", date(2026, 11, 20)), day("금요일 쯤", date(2026, 11, 6)),
-  day("다음 달 둘째 주 토요일", date(2026, 12, 12)), day("12월 첫째 주 금요일", date(2026, 12, 4)), day("이번 달 마지막 주 월요일", date(2026, 11, 30)),
+  day("다음 달 둘째 주 토요일", date(2026, 12, 12)), day("12월 첫째 주 금요일", date(2026, 12, 4)), day("내년 3월 셋째 주 수요일", date(2027, 3, 17)), day("12.24~12.26", date(2026, 12, 24), date(2026, 12, 26)), day("이번 달 마지막 주 월요일", date(2026, 11, 30)),
 ];
 
 const TIMES = [
@@ -74,7 +74,7 @@ const TITLES = [
   title("반장선출"), title("반차휴가"), title("1/4분기 실적 발표"), title("A팀 회의"),
   // a number before a word that begins like an hour or a minute, or right after a letter
   title("JLPT N2 시험"), title("물리1 시험"), title("챕터 3 시작"), title("오징어게임2 시청"), title("EV6 시승"), title("Q3 분석"), title("데이터 2 분석"), title("2 분기 보고"),
-  title("시험 2 시뮬레이션"), title("챕터3시작"), title("N2시험"), title("Q3분석"), title("A4 분량 정리"),
+  title("시험 2 시뮬레이션"), title("챕터3시작"), title("N2시험"), title("Q3분석"), title("A4 분량 정리"), title("정도윤 상담"), title("경주 여행"),
 ];
 
 const ORDERS: Part["kind"][][] = [
@@ -95,8 +95,8 @@ const written = ({ day, time, length, title, order }: Parts): Part[] => {
 const sticks = (left: Part, right: Part): boolean => {
   if (left.kind === "title") return right.kind === "time" && /^(?:오전|오후|새벽|아침|저녁|낮|밤)/.test(right.text);
   if (left.kind === "time" && right.kind === "day") return false;
-  // «로» may begin the word, as in 로비; «후반» is the second half; two numbers or two Latin words are one
-  const unclear = /(?:^|[^으])로\||\d\||\d\.\|\d|[a-z]\|[a-z]|후\|반/i.test(`${left.text}|${right.text}`);
+  // «로» may begin the word, as in 로비, and «정도» a name, as in 정도윤; «후반» is the second half; two numbers or two Latin words are one
+  const unclear = /(?:^|[^으])로\||\d\||\d\.\|\d|[a-z]\|[a-z]|후\|반|\|정도/i.test(`${left.text}|${right.text}`);
   // «25일» written together with a word or a length may count days
   return !unclear && !(/^\d+일$/.test(left.text) && right.kind !== "time");
 };
