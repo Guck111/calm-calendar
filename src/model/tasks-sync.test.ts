@@ -1,7 +1,7 @@
 import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { broadcast } from "@/shared/api/bus";
-import type { ChangedTasks, Task, TaskList } from "@/shared/api/tasks";
+import type { ChangedTasks, Task, TaskChanges, TaskList } from "@/shared/api/tasks";
 import type { Account } from "@/shared/api/types";
 import { $accounts, fetchStatusFx, signOutFx } from "./auth";
 import { refreshRequested } from "./events";
@@ -802,6 +802,22 @@ describe("own changes", () => {
     expect(sent).toBe(2);
     expect(inGoogle.status).toBe("needsAction");
     expect(scope.getState($tasks).find((x) => x.id === "bank")?.completed).toBe(false);
+  });
+
+  it("ticked in the widget between two changes that both fail, the task is as the widget left it", async () => {
+    const answers = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    const scope = await started([[patchTaskFx, () => answers[n++].promise]]);
+    const change = (changes: TaskChanges) => allSettled(taskChanged, { scope, params: { key: bank.key, changes } });
+    const all = [change({ title: "Call the bank" })];
+    await nextTurn();
+    const done = { ...bank, completed: true };
+    scopeBind(taskSavedElsewhere, { scope })(done);
+    all.push(change({ due: "2026-12-25" }));
+    await nextTurn();
+    answers.forEach(({ reject }) => reject({ kind: "network", message: "offline" }));
+    await Promise.all(all);
+    expect(scope.getState($tasks)[0]).toEqual(done);
   });
 
   it("a new task, an edit and a move go to Google as they were asked", async () => {

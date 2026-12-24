@@ -48,7 +48,7 @@ const refusing = () =>
     ],
   });
 
-const patched = (changes: Partial<Task>) => ({ task: task("bank"), changes, version: 1 });
+const patched = (changes: Partial<Task>) => ({ task: task("bank"), changes, version: 1, alone: true });
 
 beforeEach(() => {
   track.mockReset();

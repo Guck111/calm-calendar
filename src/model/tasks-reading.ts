@@ -13,7 +13,7 @@ import {
   $listsReadAt, $marks, $readBehind, $reading, $requestId, $taskAccounts, $taskAccountsKey, $taskLists,
   readFailed, readPartlyFailed, taskSet, tasksEmptied, tasksLoaded, tasksSynced,
 } from "./tasks";
-import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, versionBumped } from "./tasks-changes";
+import { clearCompletedFx, $inGoogle, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, versionBumped } from "./tasks-changes";
 import { fetchTasksFx, syncTasksFx, type Known, type ReadKind, type Request, type SyncRequest } from "./tasks-requests";
 
 /** read the lists and tasks again */
@@ -214,4 +214,5 @@ sample({
 // the read on its way, or the answer to a change made here before, could bring the task as it was before the widget changed it
 sample({ clock: taskSavedElsewhere, fn: (task) => task.key, target: versionBumped });
 sample({ clock: taskSavedElsewhere, target: taskSet });
+$inGoogle.on(taskSavedElsewhere, (all, task) => ({ ...all, [task.key]: task }));
 sample({ clock: taskSavedElsewhere, source: { reading: $reading, asked: $readKind }, filter: ({ reading }) => reading, fn: ({ asked }) => asked, target: readKindAsked });

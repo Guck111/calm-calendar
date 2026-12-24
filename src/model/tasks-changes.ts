@@ -22,7 +22,8 @@ export const taskDeleted = createEvent<string>();
 /** delete the completed tasks of a list: the list's id */
 export const completedCleared = createEvent<string>();
 
-type Patch = { task: Task; changes: TaskChanges; version: number };
+/** alone: no other change of the task is on its way, so the task on screen is as Google has it */
+type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
 type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
 export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
@@ -62,6 +63,12 @@ const withoutOne = (all: Record<string, number>, key: string) => {
 const $saving = createStore<Record<string, number>>({})
   .on(patchTaskFx, (all, { task }) => withOne(all, task.key))
   .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
+/** the task as Google last answered while changes of it are on their way: a refused change goes back to it, not to what
+ *  the change before it showed */
+export const $inGoogle = createStore<Record<string, Task>>({})
+  .on(patchTaskFx, (all, { task, alone }) => (alone ? { ...all, [task.key]: task } : all))
+  .on(patchTaskFx.done, (all, { result }) => ({ ...all, [result.key]: result }))
+  .on(accountGone, (all, gone) => Object.fromEntries(Object.entries(all).filter(([, task]) => !isGone(task, gone))));
 const $moving = createStore<Record<string, number>>({})
   .on(moveTaskFx, (all, { task }) => withOne(all, task.key))
   .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
@@ -112,12 +119,12 @@ sample({ clock: taskToggled, fn: () => "switch" as const, target: soundPlayed })
 const acceptedOf = (asked: Event<{ key: string; changes: TaskChanges }>) =>
   sample({
     clock: asked,
-    source: { tasks: $tasks, versions: $versions, moving: $moving },
-    fn: ({ tasks, versions, moving }, { key, changes }) => {
+    source: { tasks: $tasks, versions: $versions, moving: $moving, saving: $saving },
+    fn: ({ tasks, versions, moving, saving }, { key, changes }) => {
       const task = tasks.find((x) => x.key === key);
       if (!task || isTemp(task) || moving[key]) return null;
       const real = realChanges(task, changes);
-      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1 } : null;
+      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1, alone: !saving[key] } : null;
     },
   }).filterMap((p) => p ?? undefined);
 const askedChangeAccepted = acceptedOf(changeRequested);
@@ -130,20 +137,13 @@ sample({ clock: changeAccepted, target: patchTaskFx });
 const isCurrent = (versions: Record<string, number>, { task, version }: Patch) => versions[task.key] === version;
 
 // Google's answer carries what only it knows (the new position of a completed task)
-sample({
-  clock: patchTaskFx.done,
-  source: $versions,
-  filter: (versions, { params }) => isCurrent(versions, params),
-  fn: (_, { result }) => result,
-  target: taskSet,
+const lastChangeAnswered = sample({
+  clock: patchTaskFx.finally,
+  source: { versions: $versions, inGoogle: $inGoogle },
+  filter: ({ versions }, { params }) => isCurrent(versions, params),
+  fn: ({ inGoogle }, { params: { task } }) => inGoogle[task.key] ?? task,
 });
-sample({
-  clock: patchTaskFx.fail,
-  source: $versions,
-  filter: (versions, { params }) => isCurrent(versions, params),
-  fn: (_, { params }) => params.task,
-  target: taskSet,
-});
+sample({ clock: lastChangeAnswered, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
 sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });
 refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account);
@@ -282,6 +282,9 @@ const $removals = createStore<Record<string, Removal["removed"]>>({})
 
 sample({ clock: removal, fn: (r) => r.removed.map((x) => x.task.key), target: tasksRemoved });
 sample({ clock: removal, fn: (r) => r.task, target: deleteTaskFx });
+// a task deleted meanwhile comes back as Google has it, if the deletion is refused
+$removals.on(lastChangeAnswered, (all, task) =>
+  Object.fromEntries(Object.entries(all).map(([key, removed]) => [key, removed.map((x) => (x.task.key === task.key ? { ...x, task } : x))])));
 const deletionRefused = sample({
   clock: deleteTaskFx.fail,
   source: $removals,
