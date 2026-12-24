@@ -117,10 +117,12 @@ const PHRASES = DAYS.flatMap(([day, date], d) =>
 );
 
 describe("the usual forms of Korean, each with each", () => {
-  it("a day, a time and a title in any order", () => {
-    const found = PHRASES.flatMap(({ day, date, time, title }) =>
-      [`${day} ${time[0]} ${title}`, `${title} ${day} ${time[0]}`, `${day} ${title} ${time[0]}`].flatMap((text) => wrong(text, timed(title, date, time))),
-    );
+  it.each<[string, (day: string, time: string, title: string) => string]>([
+    ["a day, a time and a title", (day, time, title) => `${day} ${time} ${title}`],
+    ["a title, a day and a time", (day, time, title) => `${title} ${day} ${time}`],
+    ["a day, a title and a time", (day, time, title) => `${day} ${title} ${time}`],
+  ])("%s", (_, inOrder) => {
+    const found = PHRASES.flatMap(({ day, date, time, title }) => wrong(inOrder(day, time[0], title), timed(title, date, time)));
     expect(found).toEqual([]);
   });
 
@@ -167,5 +169,99 @@ describe("the usual forms of Korean, each with each", () => {
         ),
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe("Korean phrases one by one", () => {
+  const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+  const hour = (title: string, start: Date, minutes = 60): Expected => ({ title, start, end: new Date(start.getTime() + minutes * 60_000) });
+  const CASES: [string, Expected][] = [
+    ["내일 모레 오후 3시 회의", hour("회의", at(nov(6), 15))],
+    ["낼 모레 회의", wholeDay("회의", nov(6))],
+    ["내일은 모레 회의 준비", wholeDay("모레 회의 준비", nov(5))],
+    ["오후 3시 90분 회의", hour("회의", at(nov(5), 15), 90)],
+    ["10시 75분 회의", hour("회의", at(nov(5), 10), 75)],
+    ["3pm 30분 회의", hour("회의", at(nov(5), 15), 30)],
+    ["3pm15명 회의", hour("15명 회의", at(nov(5), 15))],
+    ["한 시간 삼십 분 뒤 전화", hour("전화", at(nov(4), 19, 30))],
+    ["내일7시저녁식사", hour("저녁식사", at(nov(5), 19))],
+    ["내일7시반에저녁식사", hour("저녁식사", at(nov(5), 19, 30))],
+    ["3시반납", hour("반납", at(nov(5), 3))],
+    ["3시반회의", hour("회의", at(nov(5), 3, 30))],
+    // a name after the half: 지민, not the ring 반지
+    ["3시반지민생일", hour("지민생일", at(nov(5), 3, 30))],
+    ["3시반응급실", hour("응급실", at(nov(5), 3, 30))],
+    ["3시반지를 찾기", hour("반지를 찾기", at(nov(5), 3))],
+    ["내일 3시반포도 따기", hour("포도 따기", at(nov(5), 3, 30))],
+    ["내일 3시반장례식", hour("장례식", at(nov(5), 3, 30))],
+    ["내일 3시반장모임", hour("반장모임", at(nov(5), 3))],
+    ["3pm 반 회의", hour("회의", at(nov(5), 15, 30))],
+    ["3PM 반에 회의", hour("회의", at(nov(5), 15, 30))],
+    ["3pm반회의", hour("회의", at(nov(5), 15, 30))],
+    ["내일 3시 반으로 변경", hour("변경", at(nov(5), 3, 30))],
+    ["회의 3시 30분으로 변경", hour("회의 변경", at(nov(5), 3, 30))],
+    ["회의 15:30으로 변경", hour("회의 변경", at(nov(5), 15, 30))],
+    ["회의 정오로 변경", hour("회의 변경", at(nov(5), 12))],
+    ["내년 12/24 파티", wholeDay("파티", new Date(2027, 11, 24))],
+    ["회의, 내일, 오후 3시, 강남", hour("회의, 강남", at(nov(5), 15))],
+    // chestnuts, not the night
+    ["내일 7시 군밤 사기", hour("군밤 사기", at(nov(5), 7))],
+    ["내일 3시반장이 발표", hour("반장이 발표", at(nov(5), 3))],
+    ["내일 3시반장들 모임", hour("반장들 모임", at(nov(5), 3))],
+    ["내일 3시반차결재", hour("반차결재", at(nov(5), 3))],
+    ["회의를 3시에서 금요일 오후 5시로 변경", hour("회의를 오후 5시로 변경", at(nov(6), 3))],
+    ["내년 12. 25. 여행", wholeDay("여행", new Date(2027, 11, 25))],
+    ["내일 3시 회의 30분으로 단축", hour("회의 단축", at(nov(5), 3), 30)],
+    ["3pm 삼십 분 회의", hour("회의", at(nov(5), 15), 30)],
+    ["3pm 십 분 회의", hour("회의", at(nov(5), 15), 10)],
+    ["회의 , 내일", wholeDay("회의", nov(5))],
+    ["1/4분기 실적 발표 내일", wholeDay("1/4분기 실적 발표", nov(5))],
+    ["1/4 분기 실적 발표 내일", wholeDay("1/4 분기 실적 발표", nov(5))],
+    ["1/4 회의", wholeDay("회의", new Date(2027, 0, 4))],
+    ["올해 1.2억 예산 회의 내일 3시", hour("올해 1.2억 예산 회의", at(nov(5), 3))],
+    ["내년 2.5% 인상 검토", wholeDay("내년 2.5% 인상 검토", nov(4))],
+    ["내년 2.1 버전 출시", wholeDay("내년 2.1 버전 출시", nov(4))],
+    ["내년 2.1.3 버전 출시", wholeDay("내년 2.1.3 버전 출시", nov(4))],
+    ["내년12.25.여행", wholeDay("여행", new Date(2027, 11, 25))],
+    ["내일 3시반장에게 전화", hour("반장에게 전화", at(nov(5), 3))],
+    ["내일 3시반장과 면담", hour("반장과 면담", at(nov(5), 3))],
+    ["우유 , 빵 내일", wholeDay("우유 , 빵", nov(5))],
+    ["오후 세 시 육십 분 회의", hour("회의", at(nov(5), 15), 60)],
+    ["정오부터 금요일까지 휴가", { title: "휴가", start: at(nov(5), 12), end: at(nov(6), 13) }],
+    ["자정부터 금요일까지 휴가", { title: "휴가", start: nov(5), end: at(nov(7), 1) }],
+    ["9시부터 금요일 오후 6시까지 교육", { title: "교육", start: at(nov(5), 9), end: at(nov(6), 18) }],
+    ["밤 9시부터 금요일 오후 6시까지 교육", { title: "교육", start: at(nov(4), 21), end: at(nov(6), 18) }],
+    ["다다음 달 5일 병원", wholeDay("병원", new Date(2027, 0, 5))],
+    ["내년 12월 5일 결혼식", wholeDay("결혼식", new Date(2027, 11, 5))],
+    ["내후년 12월 5일 결혼식", wholeDay("결혼식", new Date(2028, 11, 5))],
+    ["올해 3월 5일 기록", wholeDay("기록", new Date(2026, 2, 5))],
+    ["내년 계획", wholeDay("내년 계획", nov(4))],
+    ["이번 금요일 회의", wholeDay("회의", nov(6))],
+    ["이번 일 많음", wholeDay("이번 일 많음", nov(4))],
+    ["금요일로 변경", wholeDay("변경", nov(6))],
+    ["회의 3시로 변경", hour("회의 변경", at(nov(5), 3))],
+    ["3일 뒤로 연기", wholeDay("연기", nov(7))],
+    ["3시로비 청소", hour("로비 청소", at(nov(5), 3))],
+    ["내일의사 상담", wholeDay("의사 상담", nov(5))],
+    ["오늘의사진", wholeDay("오늘의사진", nov(4))],
+    ["내일, 오후 3시, 회의", hour("회의", at(nov(5), 15))],
+    ["회의, 내일, 강남", wholeDay("회의, 강남", nov(5))],
+    // the time of the first day stands at each of them, as in «내일부터 금요일까지 오후 3시 출장»
+    ["오후 3시부터 금요일까지 출장", { title: "출장", start: at(nov(5), 15), end: at(nov(6), 16) }],
+    ["밤 9시부터 금요일까지 출장", { title: "출장", start: at(nov(4), 21), end: at(nov(6), 22) }],
+    ["오후 6시부터 금요일까지 출장", { title: "출장", start: at(nov(4), 18), end: at(nov(6), 19) }],
+    ["오후 6시 10분부터 금요일까지 출장", { title: "출장", start: at(nov(4), 18, 10), end: at(nov(6), 19, 10) }],
+    ["내일 오후 3시부터 내일까지 출장", hour("출장", at(nov(5), 15))],
+    ["25시부터 금요일까지 출장", wholeDay("25시부터 출장", nov(6))],
+    ["모레 오후 3시부터 25일까지는 출장", { title: "출장", start: at(nov(6), 15), end: at(nov(25), 16) }],
+    ["내일 두 시~금요일까지 출장", { title: "출장", start: at(nov(5), 2), end: at(nov(6), 3) }],
+    ["오후 3시부터 내일까지 출장", hour("출장", at(nov(5), 15))],
+    // a day before the first one is not its end
+    ["금요일 오후 3시부터 내일까지 출장", hour("내일까지 출장", at(nov(6), 15))],
+    ["9시부터 금요일 회의", hour("회의", at(nov(6), 9))],
+  ];
+
+  it.each(CASES)("%s", (text, expected) => {
+    expect(wrong(text, expected)).toEqual([]);
   });
 });
