@@ -1,6 +1,7 @@
 // Korean phrases for quick add put together from parts whose meaning is known beforehand: every day × hour or range × length ×
 // title × order, with spaces and without. The answer comes from the parts, never from the parser.
 import { addDays, addMinutes, daysBetween, startOfDay } from "./date";
+import { GRID_NOW, type GridPhrase } from "./quick-grid.test-utils";
 
 /** minutes from the midnight that begins the day; an end after the next midnight is over 24 hours */
 type Hours = { from: number; to?: number };
@@ -12,11 +13,6 @@ type LengthPart = { kind: "length"; text: string; minutes?: number };
 type TitlePart = { kind: "title"; text: string; hint?: "evening" | "noon" };
 type Part = DayPart | TimePart | LengthPart | TitlePart;
 type Parts = { day: DayPart; time: TimePart; length: LengthPart; title: TitlePart; order: Part["kind"][]; glued: boolean };
-export type KoreanPhrase = { lang: "ko"; phrase: string; title: string; start: Date; end: Date; allDay: boolean };
-
-/** Wednesday, 4 November 2026, 18:00 */
-export const GRID_NOW = new Date(2026, 10, 4, 18, 0);
-
 const date = (year: number, month: number, day: number) => new Date(year, month - 1, day);
 const day = (text: string, on?: Date, last?: Date): DayPart => ({ kind: "day", text, date: on, last });
 /** 1530 is half past three; an end smaller than the start is on the next day */
@@ -112,7 +108,7 @@ const hoursOf = ({ time: { hours, bare: unsaid }, title: { hint } }: Parts): Hou
 };
 
 /** Without a day the hour is the nearest one, without an hour the event takes the whole day, without a length an hour */
-const answerOf = (parts: Parts): Omit<KoreanPhrase, "lang" | "phrase"> => {
+const answerOf = (parts: Parts): Omit<GridPhrase, "lang" | "phrase"> => {
   const { day: { date: on, last }, title: { text }, length: long } = parts;
   const hours = hoursOf(parts);
   const today = startOfDay(GRID_NOW);
@@ -146,14 +142,15 @@ const partsAt = (index: number): Parts | null => {
   return isPhrase(parts) ? parts : null;
 };
 
-const phraseOf = (parts: Parts): KoreanPhrase => ({ lang: "ko", phrase: textOf(parts), ...answerOf(parts) });
+const phraseOf = (parts: Parts): GridPhrase => ({ lang: "ko", phrase: textOf(parts), ...answerOf(parts) });
 
-/** Every phrase, over five million; with `shards` only the part number `shard` of them, from 0 */
-export function* koreanPhrases({ shard = 0, shards = 1 } = {}): Generator<KoreanPhrase> {
+/** Every `step`-th of over ten million phrases
+ *  @public scripts/quick-grid.mjs reads them */
+export function* koreanPhrases(step = 1): Generator<GridPhrase> {
   let found = 0;
   for (let i = 0; i < SIZE; i++) {
     const parts = partsAt(i);
-    if (parts && found++ % shards === shard) yield phraseOf(parts);
+    if (parts && found++ % step === 0) yield phraseOf(parts);
   }
 }
 
@@ -169,7 +166,7 @@ const randomOf = (seed: number) => {
 };
 
 /** `count` of them, the same ones for the same seed */
-export function* koreanSample(count: number, seed: number): Generator<KoreanPhrase> {
+export function* koreanSample(count: number, seed: number): Generator<GridPhrase> {
   const random = randomOf(seed);
   for (let found = 0; found < count; ) {
     const parts = partsAt(Math.floor(random() * SIZE));
