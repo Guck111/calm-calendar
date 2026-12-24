@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskStarted, taskOpened, taskResumed, taskSet } from "@/model/tasks";
-import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, taskChanged } from "@/model/tasks-changes";
+import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, taskChanged, taskScheduled } from "@/model/tasks-changes";
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrafts, $typedLines, lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
@@ -605,6 +605,25 @@ describe("typed text", () => {
     expect(sent.patches).toEqual([{ due: "2026-11-25" }, { title: "Call the bank now" }]);
   });
 
+  it("stays in the editor that a wrong date keeps open, when Google refuses the rest", async () => {
+    await show({ tasks: [bank, tap], handlers: [[patchTaskFx, async () => { throw { kind: "network", message: "No network" }; }]] });
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    type(screen.getByLabelText("Date"), "11/31/2026");
+    fireEvent.blur(field("Title"), { relatedTarget: button("Fix the tap") });
+    await settle();
+    expect(field("Title").value).toBe("Call the bank now");
+  });
+
+  it("a day typed gives way when an event is made of the task on its own day", async () => {
+    const { sent, scope } = await signing();
+    await click(button("Call the bank"));
+    type(screen.getByLabelText("Date"), "2026-11-13");
+    await act(async () => { await allSettled(taskScheduled, { scope, params: { key: bank.key, changes: { due: bank.due } } }); });
+    await act(async () => { await allSettled(taskOpened, { scope, params: tap.key }); });
+    expect(sent.patches).toEqual([]);
+  });
+
   it("a day a refused save gave back gives way at once to a day the task is dragged to, before Google answers", async () => {
     const answers = [async () => { throw { kind: "not_signed_in", message: "Sign in again" }; }, () => new Promise(() => {})];
     const { now, scope, accountsAre } = await signing([bank, tap], [mine, home], [[patchTaskFx, () => answers.shift()!()]]);
@@ -952,15 +971,35 @@ describe("typed text", () => {
       expect([field("Title").value, field("Notes").value]).toEqual(["Call a plumber", "In the kitchen"]);
     });
 
-    it("a text whose save is refused does not come back over the next save, which Google took", async () => {
+    /** Google answers each change when the test says so */
+    const answered = async () => {
       const answers: { yes: (task: Task) => void; no: (error: unknown) => void }[] = [];
-      const { scope } = await signing([bank, tap], [mine, home], [[patchTaskFx, () => new Promise<Task>((yes, no) => answers.push({ yes, no }))]]);
-      for (const title of ["Call the bank now", "Call the bank tomorrow"]) {
-        await act(async () => { void allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title }, typed: true } }); });
-      }
-      await act(async () => answers[0].no({ kind: "not_signed_in", message: "Sign in again" }));
-      expect(scope.getState($taskDrafts)).toMatchObject({ [bank.key]: { back: { title: "Call the bank now" } } });
-      await act(async () => answers[1].yes({ ...bank, title: "Call the bank tomorrow" }));
+      const shown = await signing([bank, tap], [mine, home], [[patchTaskFx, () => new Promise<Task>((yes, no) => answers.push({ yes, no }))]]);
+      shown.now.accounts = [...mail(false)];
+      const change = (changes: object, typed?: boolean) =>
+        act(async () => { void allSettled(taskChanged, { scope: shown.scope, params: { key: bank.key, changes, typed } }); });
+      const refuse = (i: number) => act(async () => answers[i].no({ kind: "not_signed_in", message: "Sign in again" }));
+      return { ...shown, answers, change, refuse };
+    };
+
+    it("a day whose save is refused does not come back over a later day the task was dragged to; the notes saved with it do", async () => {
+      const { scope, accountsAre, change, refuse } = await answered();
+      await change({ due: "2026-11-13", notes: "Ask Anna" }, true);
+      await change({ due: "2026-11-25" });
+      await refuse(0);
+      await refuse(1);
+      await accountsAre(...mail(true));
+      expect([field("Notes").value, (screen.getByLabelText("Date") as HTMLInputElement).value]).toEqual(["Ask Anna", "11/09/2026"]);
+      expect(scope.getState($taskDrafts)).toMatchObject({ [bank.key]: { back: { notes: "Ask Anna" } } });
+    });
+
+    it("a day given back is gone once a later save of the day reaches Google", async () => {
+      const { scope, change, refuse, answers, accountsAre } = await answered();
+      await change({ due: "2026-11-13" }, true);
+      await refuse(0);
+      await accountsAre(...mail(true));
+      await change({ due: "2026-11-14" }, true);
+      await act(async () => answers[1].yes({ ...bank, due: "2026-11-14" }));
       expect(scope.getState($taskDrafts)).toEqual({});
     });
 
