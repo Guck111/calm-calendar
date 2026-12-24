@@ -3,6 +3,7 @@ import { googleRequest, type HttpMethod, toAppError } from "./bridge";
 import { type FullEvent, hasGuests, type RawEvent, sendsAttachments } from "./google-events";
 import { splitRef } from "./ref";
 import type { AppError, Attendee, EventDraft } from "./types";
+import { movedAwayTo } from "./write-queue";
 
 const enc = encodeURIComponent;
 
@@ -63,13 +64,14 @@ export const saveQuery = (draft: EventDraft, emails = notify(draft)): Record<str
 export const getEvent = (calendarId: string, eventId: string): Promise<FullEvent> =>
   api<FullEvent>(calendarId, "GET", one(eventId));
 
-/** Calendar the event is in now; after an unanswered move Google is asked */
+/** Calendar the event is in now; after a move of this app, answered or not, Google is asked */
 export const currentCalendar = async (draft: EventDraft): Promise<string> => {
   const before = draft.originalCalendarId ?? draft.calendarId;
-  if (!draft.movingTo) return before;
+  const movingTo = draft.movingTo ?? movedAwayTo(before, draft.id as string);
+  if (!movingTo) return before;
   try {
-    const { status } = await getEvent(draft.movingTo, draft.id as string);
-    return status === "cancelled" ? before : draft.movingTo;
+    const { status } = await getEvent(movingTo, draft.id as string);
+    return status === "cancelled" ? before : movingTo;
   } catch (e) {
     if (alreadyGone(toAppError(e))) return before;
     throw e;

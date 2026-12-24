@@ -789,26 +789,21 @@ it.each([
 });
 
 describe("answers to changes made at once", () => {
-  /** every order in which the answers of the changes can come */
-  const orders = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest])));
+  /** the second change goes once the first is answered */
   const inOrder = async (change: (app: App) => Promise<void> | void, check: (app: App) => void) => {
-    for (const order of orders([0, 1])) {
-      localStorage.clear();
-      events = { [ME]: [single("Lunch", 10)], [WORK]: [], team: [] };
-      [held, requests, reads] = [[], [], () => (requests.length ? PAUSED : undefined)];
-      const app = await started();
-      await change(app);
-      await vi.waitFor(() => expect(held).toHaveLength(2));
-      const answers = held;
-      for (const i of order) {
-        answers[i].answer();
-        await wait();
-      }
-      check(app);
-      reads = () => OFFLINE;
-      held = undefined;
-      check(await started());
+    events = { [ME]: [single("Lunch", 10)], [WORK]: [], team: [] };
+    [held, requests, reads] = [[], [], () => (requests.length ? PAUSED : undefined)];
+    const app = await started();
+    await change(app);
+    for (const i of [0, 1]) {
+      await vi.waitFor(() => expect(held).toHaveLength(i + 1));
+      held?.[i].answer();
+      await wait();
     }
+    check(app);
+    reads = () => OFFLINE;
+    held = undefined;
+    check(await started());
   };
   const colorOf = (app: App) => app.model.$events.getState().map((e) => [e.start.getDate(), e.start.getHours(), e.colorId]);
   const move = (app: App, day: number, hour: number) =>

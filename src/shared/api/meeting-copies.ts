@@ -5,6 +5,7 @@ import { REMIND_IN_QUIET_KEY, savedInQuiet } from "./google-events";
 import { splitRef } from "./ref";
 import { openedDayNow } from "./series/read";
 import type { AppError, EventDraft, MeetingCopy, Scope } from "./types";
+import { afterEarlierWritesOf } from "./write-queue";
 
 /** copies of a meeting the changed Do not disturb mark did not reach: their accounts and the error of each copy */
 export type CopyNotMarked = { account: string; error: AppError };
@@ -17,10 +18,10 @@ export const markCopies = async (send: Send, draft: EventDraft, scope: Scope): P
   const body = { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } } };
   const copies = (draft.alsoIn ?? []).filter((c) => !c.readOnly);
   const settled = await Promise.allSettled(
-    copies.map(async (c) => {
+    copies.map((c) => afterEarlierWritesOf(c, async () => {
       const id = scope === "following" ? (c.recurringEventId ?? c.id) : ((await openedDayNow(copyDraft(draft, c)))?.id ?? c.id);
       return send(c.calendarId, "PATCH", one(id), { sendUpdates: "none" }, body);
-    }),
+    })),
   );
   const failed = copies.flatMap((c, i) => {
     const r = settled[i];

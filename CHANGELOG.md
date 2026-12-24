@@ -23,6 +23,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **"Your time" in the event form shows the right end** when an event starts in one time zone and ends in another, as a flight does. Such an event also shows each end by the clock of its city, on the card and in the form.
 - **Search results can be chosen with the arrow keys**: the chosen one is marked and Enter opens it. A screen reader now says how many results there are and which one is chosen.
 - **Typing in Japanese, Chinese and other languages with an input method**: Enter that confirms a word no longer adds an unfinished task or event, and Esc that takes a word back no longer closes the form or clears the line.
+- **Quick changes in a row end as you left them**: a task ticked and unticked at once, or an event dragged and then saved with another time, could keep the first change in Google on a slow connection.
+- An event you saved to another calendar and deleted right away is deleted there too.
 
 ## 0.20.8 — 2026-12-23
 

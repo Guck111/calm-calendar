@@ -186,6 +186,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Deletions left from before go one after another with one reload after the last; the rest of an account waits with the one refused for too many requests. Auto: `src/model/undo-edges.test.ts` "deletions left from before go one after another", `src/model/undo-edges.test.ts` "the rest of the account waits with the one Google refused".
 - Google's reason crosses the bridge, so a 403 rate limit is retried. Auto: `src/shared/api/bridge.test.ts` "Google's reason crosses the bridge".
 - Two quick moves of one event reach Google in order, the last one wins. Auto: `src/shared/api/calendar-write.test.ts` "keeps the third drag behind the second and releases the queue after the last write", `src/shared/api/calendar-write.test.ts` "waits for the previous move of this event only, even on failure".
+- Any two changes of one event reach Google in the order they were made, also after the first one failed: a drag, a color, a save, an answer, a deletion, "This and following"; a change made alone waits for nothing. Auto: `src/shared/api/write-order.test.ts` "an event: while the first change has no answer, the second is not sent".
+- An event saved to another calendar and dragged or deleted while the save is on its way, or deleted before "Undo" was over, is changed or deleted where it is now. Auto: `src/shared/api/lost-answers.test.ts` "a change chosen while the event was still on screen in the first calendar".
 - Attach a Drive file by link, other links refused. Auto: `e2e/ui/attachments.e2e.ts` "attach a Drive file by its link, refuse other links, remove one".
 - Upload from the computer. Auto: `src/ui/EventEditorUpload.test.tsx`, `src/model/upload.test.ts`, `e2e/ui/upload.e2e.ts`.
 - The Windows file dialog of Upload from computer. Claude: the file name goes into the dialog with WM_SETTEXT (acceptance tooling).
@@ -276,6 +278,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The focus goes back to the task after its editor. Auto: `src/ui/TaskPanel.test.tsx` "goes back to the task: after Save, Esc, and a move once Google has answered".
 - The keys of the calendar, `/` and Ctrl+F rest under an open window. Auto: `src/app/App.test.tsx` "do nothing under an open window, Free time for one", `src/ui/Search.test.tsx` "under an open window Ctrl+F and / leave the focus there".
 - A failure rolls the task back and says why. Auto: `e2e/ui/tasks.e2e.ts` "without a network a tick goes back and the reason is shown".
+- Two changes of one task reach Google in the order they were made: ticked and unticked at once, it stays open. Auto: `src/shared/api/write-order.test.ts` "a task: while the first change has no answer, the second is not sent", `src/model/tasks-sync.test.ts` "a task ticked and unticked at once is open in Google and on screen, though the first answer is late".
 - Offline shows the saved lists. Auto: `src/model/tasks-offline.test.ts`.
 - An account without permission shows "Give access". Auto: `e2e/ui/tasks.e2e.ts` "an account that has not allowed tasks".
 - A list's checkbox hides its tasks, remembered. Auto: `e2e/ui/tasks.e2e.ts` "the switch of a list hides its tasks in the calendar and is remembered".

@@ -11,9 +11,13 @@ vi.mock("./bridge", async (original) => ({
 const { calendarRef, splitRef } = await import("./ref");
 const { calendarVisible, listAllCalendars } = await import("./calendar");
 const { saveEvent } = await import("./event-save");
+const { forgetMovesOfOthers } = await import("./write-queue");
 const { toCalendarEvent } = await import("./google-events");
 
-beforeEach(() => googleRequest.mockReset());
+beforeEach(() => {
+  googleRequest.mockReset();
+  forgetMovesOfOthers([]);
+});
 
 const ME = "me@gmail.com";
 const WORK = "work@company.com";
@@ -66,7 +70,7 @@ describe("multiple accounts", () => {
 
     googleRequest.mockClear();
     await expect(
-      saveEvent(draft({ id: "e1", originalCalendarId: calendarRef(ME, "primary"), calendarId: calendarRef(WORK, "primary") })),
+      saveEvent(draft({ id: "e2", originalCalendarId: calendarRef(ME, "primary"), calendarId: calendarRef(WORK, "primary") })),
     ).rejects.toMatchObject({ kind: "other" });
     expect(googleRequest).not.toHaveBeenCalled();
   });

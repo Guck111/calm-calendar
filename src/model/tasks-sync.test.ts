@@ -786,6 +786,24 @@ describe("own changes", () => {
     expect(scope.getState($tasks)[0]).toEqual(done);
   });
 
+  it("a task ticked and unticked at once is open in Google and on screen, though the first answer is late", async () => {
+    const inGoogle: Record<string, unknown> = { id: "bank", title: "bank", status: "needsAction", position: "1" };
+    const late = deferred<void>();
+    const scope = await started();
+    let sent = 0;
+    googleRequest.mockImplementation(async (_account, _method, _path, _query, body: object) => {
+      if (!sent++) await late.promise;
+      return { ...Object.assign(inGoogle, body) };
+    });
+    const ticks = [1, 2].map(() => allSettled(taskToggled, { scope, params: bank.key }));
+    await nextTurn();
+    late.resolve();
+    await Promise.all(ticks);
+    expect(sent).toBe(2);
+    expect(inGoogle.status).toBe("needsAction");
+    expect(scope.getState($tasks).find((x) => x.id === "bank")?.completed).toBe(false);
+  });
+
   it("a new task, an edit and a move go to Google as they were asked", async () => {
     google([mine], [bank, tap]);
     const scope = await started();

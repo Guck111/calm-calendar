@@ -8,6 +8,7 @@ import { moveEvent, patchEvent, saveEditedEvent, saveEvent, sendsNothing } from 
 import { myResponse, respondToEvent, withResponse } from "./attendance";
 import { setCurrent } from "./active-account";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, MeetingCopy, Scope } from "./types";
+import { forgetMovesOfOthers } from "./write-queue";
 import { t } from "@/shared/i18n";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -16,6 +17,7 @@ const logError = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError }));
 
 beforeEach(() => {
+  forgetMovesOfOthers([]);
   logError.mockReset();
   googleRequest.mockReset();
   googleRequest.mockResolvedValue({ id: "created" });
@@ -1959,7 +1961,7 @@ describe("consecutive drags", () => {
     const drag = (calendarId = PRIMARY) => moveEvent({ ...draft({ calendarId }), id: "drag" });
     const first = drag();
     const second = moveEvent({ ...draft({ originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "other") }), id: "drag" });
-    expect(gates).toHaveLength(1);
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
     gates[0]();
     await first;
     expect(gates).toHaveLength(2);
@@ -1971,7 +1973,7 @@ describe("consecutive drags", () => {
     gates[1]();
     await Promise.all([second, third]);
     const next = drag();
-    expect(requests()).toHaveLength(5);
+    await vi.waitFor(() => expect(requests()).toHaveLength(5));
     await next;
   });
 

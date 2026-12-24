@@ -13,7 +13,7 @@ import { eventKey, splitRef } from "./ref";
 import { sameLines, seriesZone, splitPoint, trimBefore } from "./series/plan";
 import { lastFromGoogle, openedDayNow, seriesIfSeen } from "./series/read";
 import type { AppError, EventDraft, EventTime, Scope } from "./types";
-import { afterEarlierWrites, cutInQueue, splitInQueue } from "./write-queue";
+import { afterEarlierWritesOf, cutInQueue, splitInQueue } from "./write-queue";
 
 const deleteEvent = (send: Send, calendarId: string, eventId: string, query?: Record<string, string>): Promise<undefined> =>
   send(calendarId, "DELETE", one(eventId), query).then(() => undefined);
@@ -64,7 +64,10 @@ const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): 
  *  again. deleteOccurrence throws the event's own error before a copy's unless the copy's will be tried again */
 export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
-const deleteCopy = async (write: Write, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> => {
+const deleteCopy = (write: Write, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> =>
+  afterEarlierWritesOf(draft, () => deleteNow(write, draft, scope, query));
+
+const deleteNow = async (write: Write, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> => {
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
   if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, query);
@@ -73,7 +76,7 @@ const deleteCopy = async (write: Write, draft: EventDraft, scope: Scope, query?:
     ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
     : { calendarId, id: draft.id as string };
   try {
-    const result = await afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(write.send, calendarId, seriesId, draft, scope, query));
+    const result = await deleteInSeries(write.send, calendarId, seriesId, draft, scope, query);
     write.goes(deleted);
     return result;
   } finally {
