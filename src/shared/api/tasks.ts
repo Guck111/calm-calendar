@@ -2,7 +2,7 @@
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
 import { calendarRef } from "./ref";
-import { afterEarlierWrites } from "./write-queue";
+import { afterEarlierWrites, asWrite } from "./write-queue";
 import { fetchAllPages, readFresh, type PageReader } from "./pages";
 import { addCalendarDays, startOfDay } from "@/shared/lib/date";
 
@@ -179,7 +179,7 @@ export const createTask = async (
     ...(task.due ? { due: dueToApi(task.due) } : {}),
   };
   const query = task.parent ? { parent: task.parent } : undefined;
-  return toTask(list, await googleRequest<RawTask>(list.account, "POST", tasksPath(list), query, body));
+  return toTask(list, await asWrite(() => googleRequest<RawTask>(list.account, "POST", tasksPath(list), query, body)));
 };
 
 const taskPath = (task: Pick<Task, "listId" | "id">): string => {

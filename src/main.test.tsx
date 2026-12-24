@@ -40,6 +40,7 @@ vi.mock("./shared/lib/theme", () => ({
   followTheme: step("followTheme"),
 }));
 vi.mock("./shared/api/install", () => ({ readFirstRun: Object.assign(async () => false, { toString: () => "readFirstRun" }) }));
+vi.mock("./shared/api/quit", () => ({ answerQuit: step("answerQuit") }));
 vi.mock("./shared/api/feeds", () => ({ dropRemovedFeeds: step("dropRemovedFeeds") }));
 vi.mock("./shared/lib/appearance", () => ({
   startingAppearance: (...args: unknown[]) => {
@@ -142,6 +143,7 @@ describe("the page", () => {
       "applyAppearance(soft)",
       "followAppearance",
       "followUiSound",
+      "answerQuit",
       "initGlass",
       "followLang",
       "followFormat",
@@ -159,6 +161,7 @@ describe("the page", () => {
     expect(mocks.setup).not.toContain("dropRemovedFeeds");
     expect(mocks.setup).toContain("followLang");
     expect(mocks.setup).toContain("followFormat");
+    expect(mocks.setup).toContain("answerQuit");
   });
 
   it("draws the same window again in place when the language or a format changes", async () => {

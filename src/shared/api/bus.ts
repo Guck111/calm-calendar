@@ -6,7 +6,7 @@ import { inTauri, invoke } from "./invoke";
 
 export { inTauri };
 
-export type BusEvent = "open-sign-in" | "events-changed" | "events-written" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "format-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "events-shared" | "events-asked" | "refresh-asked" | "windows-shown" | "tasks-changed" | "tasks-asked" | "tasks-shared" | "open-tasks" | "update-found" | "settings-section" | "ui-sound-changed" | "widget-view-changed";
+export type BusEvent = "open-sign-in" | "events-changed" | "events-written" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "format-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "events-shared" | "events-asked" | "refresh-asked" | "windows-shown" | "tasks-changed" | "tasks-asked" | "tasks-shared" | "open-tasks" | "update-found" | "settings-section" | "ui-sound-changed" | "widget-view-changed" | "quit-asked";
 
 export const broadcast = (name: BusEvent, payload?: unknown): void => {
   if (inTauri) void emit(name, payload);

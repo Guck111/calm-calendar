@@ -509,7 +509,12 @@ fn on_menu(app: &AppHandle, id: &str) {
     let items = app.state::<TrayItems>().0.lock().ok().and_then(|i| i.clone());
     match (id, items) {
         ("open", _) => show_main(app, None),
-        ("quit", _) => app.exit(0),
+        ("quit", _) => {
+            if crate::quit::begin(app) {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });
+            }
+        }
         ("widget" | "on_top", Some(items)) => {
             let settings = WidgetSettings {
                 visible: items.widget.is_checked().unwrap_or(true),
@@ -549,6 +554,48 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon(tray_mark::image(config::load_settings(app).tray_palette, tray_px()));
     tray.build(app)?;
     Ok(())
+}
+
+fn show_tray(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.set_visible(visible);
+    }
+}
+
+impl crate::quit::Host for AppHandle {
+    fn quit(&self) -> &crate::quit::Quit {
+        self.state::<crate::quit::Quit>().inner()
+    }
+
+    fn windows(&self) -> Vec<String> {
+        self.webview_windows().into_keys().collect()
+    }
+
+    fn take_off_screen(&self) {
+        for window in self.webview_windows().values() {
+            let _ = window.hide();
+        }
+        show_tray(self, false);
+    }
+
+    fn put_back(&self) {
+        show_tray(self, true);
+        apply_widget(self, config::load_widget(self));
+        let app = self.clone();
+        tauri::async_runtime::spawn(async move {
+            if !app.state::<crate::reminders::Reminders>().open_alerts().await.is_empty() {
+                show_alert(&app);
+            }
+        });
+    }
+
+    fn ask_pages(&self) {
+        let _ = self.emit("quit-asked", ());
+    }
+
+    fn end(&self) {
+        self.exit(0);
+    }
 }
 
 pub fn set_tray_palette(app: &AppHandle, palette: tray_mark::Palette) {
