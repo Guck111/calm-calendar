@@ -54,8 +54,8 @@ export type EuVocab = {
   /** the same, but only after the "at" preposition: «à 7 heures» (without «à» it's a duration) */
   hourWordAfterAt?: string;
   /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks). between, and:
-   *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3». to: the end of a range that began with v.from: «de las 9 a las 11», but «vuelo 14h a las 10:00» */
-  clockMark?: { word: string; between: string; and: string; to: string };
+   *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3» */
+  clockMark?: { word: string; between: string; and: string };
   /** parts of the day: morning — am, afternoon and evening — pm */
   am: string;
   pm: string;
@@ -87,7 +87,7 @@ const NEXT_TIME = re("(?<!\\sde\\s+)(?:1[3-9]|2[0-3])\\s*h(?:r?s|\\d{2})?");
  *  minutes, or in a range where one end is surely a time; otherwise «2h», «9h» and «24h» stay a length */
 const clockMarks = (v: EuVocab, part: string) => {
   if (!v.clockMark) return { minutes: "", ranges: [], singles: [] };
-  const { word, between, and, to: toHour } = v.clockMark;
+  const { word, between, and } = v.clockMark;
   const mark = `\\s*(?:${word})`;
   const late = "(?<=(?<![\\d:.])(?:1[3-9]|2[0-3]))";
   const sure = `${CLOCK}(?:${late}|(?<=[:.]\\d{2}|(?<!\\d)(?:1[3-9]|2[0-3])h\\d{2}))`;
@@ -101,8 +101,6 @@ const clockMarks = (v: EuVocab, part: string) => {
     /** «21:30 h» */
     minutes: `(?:\\s+(?:${word}))?`,
     ranges: [
-      // «de las 9 a las 11», «desde las 16h a las 20h»
-      re(`(?:${v.from})\\s+${CLOCK}(?:${end})?\\s+(?:${toHour})\\s+${CLOCK}(?:${end})?${part}`),
       // «de 9h a 11h», «de 9 a 11h», «a las 9 a 11h», «entre 19h y 21h»
       re(`(?:${v.from}|${v.at})\\s+${CLOCK}${end}${to}${CLOCK}(?:${end})?${part}`),
       re(`(?:${v.from}|${v.at})\\s+${CLOCK}${to}${CLOCK}${end}${part}`),

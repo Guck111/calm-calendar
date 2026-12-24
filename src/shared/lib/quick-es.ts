@@ -43,11 +43,12 @@ export const parseQuickEs = makeEuParser({
   nextAfter: "que\\s+viene",
   at: "(?:a|desde)\\s+las?",
   from: "(?:de|desde)(?:\\s+las?)?",
-  to: "a|hasta(?:\\s+las?)?",
+  // «de las 9 a las 11», but «vuelo 14h a las 10:00»
+  to: "a|hasta(?:\\s+las?)?|(?<=(?:de|desde)\\s+(?:las?\\s+)?\\d[\\d:.h]*\\s*(?:h|hs|hrs)?\\s+)a\\s+las?",
   // a bare «2h» is a duration; «a las 19h» and «21h» are times
   hourWord: "(?!)",
   hourWordAfterAt: "h|hs|hrs|horas?",
-  clockMark: { word: "h|hs|hrs", between: "entre(?:\\s+las?)?", and: "y(?:\\s+las?)?", to: "a\\s+las?" },
+  clockMark: { word: "h|hs|hrs", between: "entre(?:\\s+las?)?", and: "y(?:\\s+las?)?" },
   am: `(?:de|por)\\s+la\\s+(?:${MAÑANA}|madrugada)`,
   pm: "(?:de|por)\\s+la\\s+(?:tarde|noche)|del\\s+mediod[ií]a",
   noon: "(?:al\\s+|el\\s+)?mediod[ií]a",

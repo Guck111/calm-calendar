@@ -106,6 +106,7 @@ describe("quick add: a length or a number of the title is not an hour", () => {
   it("with another time in the phrase «14h» and «1.30h» are its length", () => {
     expect(read("es", "vuelo 14h mañana a las 10:00")).toEqual({ title: "Vuelo", start: at(10), end: at(0, 0, 6), allDay: false });
     expect(read("es", "mañana 10:00 vuelo 14h")).toEqual({ title: "Vuelo", start: at(10), end: at(0, 0, 6), allDay: false });
+    expect(read("es", "mañana vuelo 14h a las 10:00")).toMatchObject({ start: at(10), end: at(0, 0, 6) });
     expect(read("es", "vuelo 1.30h mañana a las 10:00").start).toEqual(at(10));
   });
 });
