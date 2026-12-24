@@ -72,7 +72,7 @@ export const sharedPart = ([h, m]: [number, number], [endH, endM]: [number, numb
   part && (toHour(h, part) * 60 + m < endH * 60 + endM || /ноч/iu.test(part)) ? part : undefined;
 
 /** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20».
- *  `numbers`: where an hour always has its mark, any bare number `prefix`: the words that make it an hour */
+ *  `numbers`: where an hour always has its mark, any bare number. `prefix`: the words that make it an hour */
 export const looseNumber = (prefix: string, numbers = "0?[1-6]"): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])(?:${numbers}))`;
 
 /** Joins the ends of a range. Over the gap after a loose number only a word that means nothing else does, «call 2 tomorrow to

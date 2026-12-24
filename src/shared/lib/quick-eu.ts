@@ -307,6 +307,9 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     "iu",
   );
 
+  /** «10h vendredi 5 amis»: an hour the phrase begins with, right before the day, is the hour */
+  const HOUR_THEN_DAY = new RegExp(`^\\s*(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord})\\s+(?:${DAY_WORDS})(?!\\p{L})`, "iu");
+
   /** the number that is the hour when the phrase has no sure time; weak: not even «9h». «mañana 9 guardia 12 hs» is at 9,
    *  «viernes 5 amigos 9 hs» is not at 5 */
   const hourOf = (phrase: string, weak: boolean): RegExp | undefined => {
@@ -337,7 +340,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const first = read(input, BARE_HOUR.test(input) ? NO_WORD_AFTER : "", now, calendars);
-    if (first.sure) return first.result;
+    if (first.sure || HOUR_THEN_DAY.test(input)) return first.result;
     const hour = hourOf(input, first.weak);
     return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
   };

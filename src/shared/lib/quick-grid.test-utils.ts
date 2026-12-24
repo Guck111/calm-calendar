@@ -176,7 +176,7 @@ const at = (day: string, time = "0:00", plus = 0): Date => {
 const UNCLEAR: Record<string, (part: Part, next: Part, parts: Part[], sep: string) => boolean> = {
   // «fri 5 friends»: 5:00, as in «fri 18 cinema». «demain 5 amis 9h»: from 5:00 for 9 hours, as in «demain 9 garde 12h»
   "a number right after a day, with no sure time": (part, next, parts, sep) =>
-    sep === " " && part.kind === "day" && next.kind === "title" && /^\d/.test(next.text) && !parts.some(({ kind, text }) => /hour|range|bare/.test(kind) && text !== "9h"),
+    sep === " " && part.kind === "day" && next.kind === "title" && /^\d/.test(next.text) && !parts.some(({ kind, text }, i) => /hour|range|bare/.test(kind) && (text !== "9h" || (i === 0 && part === parts[1]))),
   // With a day between them they are apart: «salle 12 vendredi à 15h» is at 15:00. In French and Portuguese that holds for every
   // number with no «h», so «réunion 9 vendredi à 11h» is at 11:00 too, though 0.20.8 read 9:00–11:00: the one stated exception
   // to "nothing worse than the last release"
