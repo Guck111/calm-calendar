@@ -353,14 +353,14 @@ const guidePage = (guide) =>
       .replaceAll("{{@", `{{${guide.key}_`),
   );
 
-/** Korean lines break between words, but the browser also breaks one after a closing quote, before the particle that
- *  belongs to it («‘참여’를»): a word joiner (U+2060) keeps them together. Only in the text people see: the title, the
+/** Korean lines break between words, but the browser also breaks one after a closing quote or bracket, before the particle that
+ *  belongs to it («‘참여’를»), and after # and @: a word joiner (U+2060) keeps them together. Only in the text people see: the title, the
  *  attributes and the structured data are for search engines */
 const joinParticles = (html) => {
   const body = html.indexOf("<body");
   const joined = html
     .slice(body)
-    .replace(/<script[\s\S]*?<\/script>|>[^<]+/g, (part) => (part.startsWith("<") ? part : part.replace(/([”’])(?=[가-힣])/g, "$1\u2060")));
+    .replace(/<script[\s\S]*?<\/script>|>[^<]+/g, (part) => (part.startsWith("<") ? part : part.replace(/([”’)#@])(?=[가-힣])/g, "$1\u2060")));
   return html.slice(0, body) + joined;
 };
 

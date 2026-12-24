@@ -107,8 +107,8 @@ const paleTexts = async (page: Page) => {
 };
 
 test.describe("website", () => {
-  test("ko: no line begins with the particle of a quoted word before it", async ({ page }) => {
-    for (const width of [1280, 360]) {
+  test("ko: no line begins with a particle parted from its quote or bracket, or with a word parted from its # or @", async ({ page }) => {
+    for (const width of [1280, 480, 390, 360]) {
       await page.setViewportSize({ width, height: 900 });
       for (const file of PAGES) {
         await open(page, `ko/${file}`);
@@ -118,7 +118,7 @@ test.describe("website", () => {
           const found: string[] = [];
           for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
             if (!node.parentElement || node.parentElement.closest("script")) continue;
-            for (const m of node.data.matchAll(/[”’]\u2060?(?=[가-힣])/g)) {
+            for (const m of node.data.matchAll(/[”’)#@]\u2060?(?=[가-힣])/g)) {
               const top = (at: number) => {
                 const range = document.createRange();
                 range.setStart(node as Text, at);
