@@ -71,7 +71,7 @@ describe("the key cap", () => {
 describe("quick add", () => {
   it("the side panel and the hotkey window show an example, the widget a short hint", () => {
     show();
-    expect(screen.getByPlaceholderText("e.g. tomorrow 7pm English class 50 min")).toBeTruthy();
+    expect(screen.getByPlaceholderText("e.g. Fri 7pm dinner")).toBeTruthy();
     cleanup();
     show({ variant: "widget" });
     expect(screen.getByPlaceholderText("+ New event")).toBeTruthy();

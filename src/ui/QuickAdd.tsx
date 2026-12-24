@@ -23,6 +23,12 @@ export type QuickAddHandle = { focus: () => void };
 
 const FOCUS_KEY = "N";
 
+const placeholders = {
+  main: () => t.quick.sidePlaceholder(t.quick.sideExample),
+  widget: () => t.quick.widgetPlaceholder,
+  popup: () => t.quick.placeholder(t.quick.example),
+};
+
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
   const [{ text, sent }, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
   const [setText, refused, setBusy, setError] = useUnit([quickTyped, quickRefused, quickSaving, quickFailed]);
@@ -88,7 +94,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={variant === "widget" ? t.quick.widgetPlaceholder : t.quick.placeholder(t.quick.example)}
+          placeholder={placeholders[variant]()}
           disabled={busy}
           spellCheck={false}
           aria-label={t.quick.label}

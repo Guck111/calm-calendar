@@ -295,6 +295,9 @@ export const en: Dict = {
     loadFailed: "Couldn't load the calendars. Retry",
     example: "tomorrow 7pm English class 50 min",
     placeholder: (example: string) => `e.g. ${example}`,
+    /** the side panel has 133 px for it: e2e/ui/quick-example.e2e.ts measures it */
+    sideExample: "Fri 7pm dinner",
+    sidePlaceholder: (example: string) => `e.g. ${example}`,
     widgetPlaceholder: "+ New event",
     label: "Quick add an event",
     keys: "Enter or click to add · Ctrl+Enter for details",

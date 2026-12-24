@@ -284,6 +284,8 @@ export const ja: Dict = {
     loadFailed: "カレンダーを読み込めませんでした。再試行",
     example: "明日19時 英会話 50分",
     placeholder: (example: string) => `例: ${example}`,
+    sideExample: "明日19時 英会話",
+    sidePlaceholder: (example: string) => `例: ${example}`,
     widgetPlaceholder: "＋ 新しい予定",
     label: "予定をすばやく追加",
     keys: "Enter またはクリックで追加 · Ctrl+Enter で詳細",

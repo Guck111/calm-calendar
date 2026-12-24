@@ -317,6 +317,8 @@ export const uk: Dict = {
     loadFailed: "Не вдалося завантажити календарі. Повторити",
     example: "завтра 19:00 англійська 50 хв",
     placeholder: (example: string) => `Наприклад: ${example}`,
+    sideExample: "пт 19:00 кіно",
+    sidePlaceholder: (example: string) => `Напр.: ${example}`,
     widgetPlaceholder: "+ Нова подія",
     label: "Швидке створення події",
     keys: "Enter або клік — створити · Ctrl+Enter — докладніше",

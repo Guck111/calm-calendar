@@ -5,7 +5,7 @@ import type { CalendarEvent } from "@/shared/api/types";
 import { parseQuick } from "@/shared/lib/quick";
 import { formatHour, formatTime, startOfWeek, toDateKey, viewTitle, weekdayLabels } from "@/shared/lib/date";
 import { describeRule, parseRecurrence } from "@/shared/lib/rrule";
-import { LANGS, dictOf, setLang, t } from "./index";
+import { LANGS, dictOf, setLang, t, type Lang } from "./index";
 import jaSource from "./ja.ts?raw";
 import koSource from "./ko.ts?raw";
 import { ru } from "./ru";
@@ -187,6 +187,40 @@ describe("English, US region", () => {
     const [r] = buildReminders([later], [], now);
     expect(plain(r.body)).toBe("In 1 h 30 min · 8:05 PM–9:00 PM");
     expect(r.privateTitle).toBe("Event");
+  });
+});
+
+describe("the short example of quick add in the side panel", () => {
+  // Wednesday 11 November 2026, 9:50
+  const now = new Date(2026, 10, 11, 9, 50);
+  const READ: Record<Lang, [day: number, hour: number, title: string]> = {
+    en: [13, 19, "Dinner"],
+    ru: [13, 19, "Кино"],
+    uk: [13, 19, "Кіно"],
+    be: [13, 19, "Кіно"],
+    es: [13, 21, "Cena"],
+    fr: [16, 19, "Dîner"],
+    pt: [13, 19, "Jantar"],
+    de: [13, 19, "Kino"],
+    ja: [12, 19, "英会話"],
+    ko: [12, 19, "회식"],
+    zh: [12, 19, "晚饭"],
+    hi: [12, 19, "चाय"],
+    ar: [12, 19, "عشاء"],
+    bn: [12, 19, "জিম"],
+  };
+
+  it.each(LANGS)("%s: quick add reads its day, time and title", (l) => {
+    setLang(l);
+    const { start, end, allDay, title } = parseQuick(t.quick.sideExample, now);
+    const [day, hour, name] = READ[l];
+    expect({ start, end, allDay, title }).toEqual({
+      start: new Date(2026, 10, day, hour),
+      end: new Date(2026, 10, day, hour + 1),
+      allDay: false,
+      title: name,
+    });
+    expect(t.quick.sidePlaceholder(t.quick.sideExample)).toContain(t.quick.sideExample);
   });
 });
 

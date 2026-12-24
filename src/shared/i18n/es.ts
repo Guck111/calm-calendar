@@ -297,6 +297,8 @@ export const es: Dict = {
     loadFailed: "No se pudieron cargar los calendarios. Reintentar",
     example: "mañana a las 19:00 clase de inglés 50 min",
     placeholder: (example: string) => `p. ej.: ${example}`,
+    sideExample: "vie 21:00 cena",
+    sidePlaceholder: (example: string) => `p. ej.: ${example}`,
     widgetPlaceholder: "+ Nuevo evento",
     label: "Creación rápida de eventos",
     keys: "Enter o clic para crear · Ctrl+Enter para más detalles",

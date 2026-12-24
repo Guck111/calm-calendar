@@ -292,6 +292,8 @@ export const hi: Dict = {
     loadFailed: "कैलेंडर लोड नहीं हुए। फिर से कोशिश करें",
     example: "कल शाम 7 बजे इंग्लिश क्लास 50 मिनट",
     placeholder: (example: string) => `जैसे: ${example}`,
+    sideExample: "कल शाम 7 बजे चाय",
+    sidePlaceholder: (example: string) => `जैसे: ${example}`,
     widgetPlaceholder: "+ नया इवेंट",
     label: "झटपट इवेंट जोड़ें",
     keys: "जोड़ने के लिए Enter या क्लिक · ज़्यादा जानकारी के लिए Ctrl+Enter",

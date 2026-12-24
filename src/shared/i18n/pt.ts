@@ -303,6 +303,8 @@ export const pt: Dict = {
     loadFailed: "Não foi possível carregar as agendas. Tentar de novo",
     example: "amanhã 19h aula de inglês 50 min",
     placeholder: (example: string) => `ex.: ${example}`,
+    sideExample: "sexta 19h jantar",
+    sidePlaceholder: (example: string) => `ex.: ${example}`,
     widgetPlaceholder: "+ Novo evento",
     label: "Criação rápida de evento",
     keys: "Enter ou clique para criar · Ctrl+Enter para detalhes",
