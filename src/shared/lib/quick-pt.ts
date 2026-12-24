@@ -8,7 +8,7 @@ const FEIRA = "(?:[-\\s]feira)?";
 
 // «curso de 3hs às 9» is a length and a time. A range is «das 9hs às 11hs», and «de 9hs às 11hs» with both marks
 const HS = "\\s*hr?s";
-const NOT_AFTER_LENGTH = `(?<!(?<!(?:das|desde(?:\\s+[àa]s)?)\\s+|[\\d:.])(?:0?\\d|1[0-2])${HS}\\s+)`;
+const NOT_AFTER_LENGTH = `(?<!(?<!(?:das|desde(?:\\s+[àa]s)?)\\s+|[\\d:.])(?:0?\\d|1[0-2]|2[4-9]|[3-9]\\d)${HS}\\s+)`;
 
 export const parseQuickPt = makeEuParser({
   today: "hoje",
@@ -49,6 +49,7 @@ export const parseQuickPt = makeEuParser({
   nextAfter: "que\\s+vem",
   at: "[àa]s?|desde\\s+[àa]s?",
   from: "das?|de(?:sde)?(?:\\s+[àa]s?)?",
+  until: `at[ée](?:\\s+[àa]s?)?`,
   to: `${NOT_AFTER_LENGTH}[àa]s?|${betweenHs("[àa]s?")}|at[ée](?:\\s+[àa]s?)?`,
   // «19h» is a time; a duration is «durante 2h» or «2 horas»
   hourWord: "h",

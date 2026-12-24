@@ -77,19 +77,18 @@ const pieceEnd = (text: string, end: number): number => {
   return end + (DOTS_AFTER.exec(text)?.[0].length ?? 0);
 };
 
-/** Stands where a piece was cut out: what was on both sides of it does not become one piece. In «sala 5 sex. às 19h» there
- *  is no «5 às 19h» once the day is gone. Not at the edges: what is left still begins and ends the phrase. Nor after what
- *  begins a time (`opener`): «de 9h demain à 11h» is a range */
+/** A phrase closes up where a piece was cut out: «с 9 утра завтра до 18:00» is a range. Only after a number that may be no
+ *  time of its own (`loose`) this mark stays there: in «sala 5 sex. às 19h» there is no «5 às 19h» once the day is gone */
 export const GAP = "\u0000";
 
-export const cutter = (input: string, opener?: RegExp): Cut => {
+export const cutter = (input: string, loose?: RegExp): Cut => {
   const state = { text: ` ${input} ` };
   const remove = (m: RegExpMatchArray) => {
     const at = m.index ?? 0;
     const before = state.text.slice(0, at);
     const after = state.text.slice(pieceEnd(state.text, at + m[0].length));
-    // the gap of a calendar cut out before goes too: «from 9 fri #work to 11»
-    const left = opener?.test(before) ? `${before} ${after.replace(new RegExp(`^[\\s${GAP}]+`), "")}` : `${before} ${GAP} ${after}`;
+    // a mark right after the piece was left by its own number, «Nov 6 #work»
+    const left = loose?.test(before) ? `${before} ${GAP} ${after}` : `${before}  ${after.replace(new RegExp(`^\\s*${GAP}`), "")}`;
     state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };
   return {

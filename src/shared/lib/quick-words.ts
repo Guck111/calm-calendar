@@ -1,6 +1,6 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { L, type Cut } from "./quick-core";
+import { GAP, L, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
 
@@ -38,7 +38,7 @@ export const yearNear = (now: Date): string =>
   `(${Array.from({ length: 2 * YEARS_AROUND + 1 }, (_, i) => now.getFullYear() - YEARS_AROUND + i).join("|")})(?!\\d)`;
 
 /** The hour right after a day: «fri 18 cinema». Not a number the clock does not have, nor an amount: «fri 5% off» */
-export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/])";
+export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/ºª]|\\p{L})";
 export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|miles?|lbs?|км|кг|см|мм|шт|чел|руб|грн|كم|كغ)${WORD_END}))`;
 
 /** «fri 18 dinner at 5 Elm Street»: beside a number after the day, «at 5» is an hour only with no word after it */
@@ -62,6 +62,14 @@ export const betweenHs = (word: string): string => {
 const HIDDEN_ZERO = 0xe000;
 export const hideDigits = (piece: string): string => piece.replace(/\d/g, (digit) => String.fromCharCode(HIDDEN_ZERO + Number(digit)));
 export const showDigits = (title: string): string => title.replace(/[\ue000-\ue009]/g, (hidden) => String(hidden.charCodeAt(0) - HIDDEN_ZERO));
+
+/** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20». `prefix`: the words that make it an hour */
+export const looseNumber = (prefix: string): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])0?[1-6])`;
+
+/** Joins the ends of a range. Over the gap after a loose number only a word that means nothing else does, «call 2 tomorrow to
+ *  3», or a dash before a sure time: «room 5 fri - 7 people» is no range */
+export const joinsRange = (words: string, sureEnd: string, clearWords = words): string =>
+  `(?:\\s*(?:-|–|—|${words})\\s*|\\s*${GAP}\\s*(?:(?:${clearWords})\\s*|[-–—]\\s*(?=${sureEnd})))`;
 
 /** The first pattern found in the string is cut out of it */
 export const takeFirst = (cut: Cut, patterns: RegExp[]) => {

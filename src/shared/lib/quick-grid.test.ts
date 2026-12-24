@@ -21,8 +21,6 @@ describe("quick add: of two readings", () => {
     // at 8:00, or for eight hours
     ["es", "dormir 8 hs viernes", "Dormir", at(8), at(9)],
     ["es", "guardia 12hs viernes", "Guardia", at(12), at(13)],
-    // a room 5 at 10:00, or five hours
-    ["ar", "الجمعة غرفة 5 ساعة 10:00", "غرفة", at(10), at(15)],
   ])("%s: «%s» has an hour", (lang, phrase, title, start, end) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start, end, allDay: false });
   });
@@ -104,6 +102,44 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["bn", "আজ সন্ধ্যা ৭.৩০ থেকে ৯.৩০ মিটিং", "মিটিং", at(19, 30, 4), at(21, 30, 4)],
   ])("%s: «%s»", (lang, phrase, title, start, end) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start, end, allDay: false });
+  });
+
+  // the third review: a day inside a time, a length with «hs», a number of the title beside an hour
+  it.each<[GridLang, string, string, Date, Date]>([
+    ["ru", "работа с 9 утра в пятницу до 18:00", "Работа", at(9), at(18)],
+    ["ru", "с 10 утра в пятницу до 6 вечера уборка", "Уборка", at(10), at(18)],
+    ["ru", "встреча с 2 дня в пятницу до 4 дня", "Встреча", at(14), at(16)],
+    ["ru", "ужин 19 пт до 21", "Ужин", at(19), at(21)],
+    ["ru", "пт с 11 до 1 дня обед", "Обед", at(11), at(13)],
+    ["ru", "пт с 10 до 2 ночи смена", "Смена", at(22), at(2, 0, 7)],
+    ["ru", "поезд 11 ночи пт", "Поезд", at(23), at(0, 0, 7)],
+    ["fr", "réunion 9h30 vendredi à 11h", "Réunion", at(9, 30), at(11)],
+    ["fr", "de vendredi 9h à 18h", "", at(9), at(18)],
+    ["de", "Besprechung 9.30 Uhr Freitag bis 11 Uhr", "Besprechung", at(9, 30), at(11)],
+    ["en", "dinner 7 fri - 9pm", "Dinner", at(19), at(21)],
+    ["en", "call 2 fri to 3", "Call", at(2), at(3)],
+    ["en", "dinner at @Joes 7 with Ann fri", "Dinner with Ann", at(7), at(8)],
+    ["en", "meeting from fri 9.30 to 11", "Meeting", at(9, 30), at(11)],
+    ["es", "curso de 8 hs el viernes a las 9 hs", "Curso", at(9), at(17)],
+    ["es", "guardia 12 hs viernes 7 hs", "Guardia", at(7), at(19)],
+    ["pt", "plantão 12hs sexta 7h", "Plantão", at(7), at(19)],
+    ["pt", "plantão 24hs sexta às 7h", "Plantão", at(7), at(7, 0, 7)],
+    ["pt", "9h sexta aula 8hs", "Aula", at(9), at(17)],
+    ["es", "vie 10k 9 hs", "10k", at(9), at(10)],
+    ["pt", "sex 10º aniversário 9hs", "10º aniversário", at(9), at(10)],
+    ["ar", "غرفة 5 ساعة 10:30 الجمعة", "غرفة 5", at(10, 30), at(11, 30)],
+    ["ar", "الجمعة ساعتين 9-11 اجتماع", "اجتماع", at(9), at(11)],
+    ["zh", "周五 3点  30分 开会", "开会", at(3, 30), at(4, 30)],
+  ])("%s: «%s» is read whole", (lang, phrase, title, start, end) => {
+    expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start, end, allDay: false });
+  });
+
+  it.each<[GridLang, string, string]>([
+    ["hi", "शुक्रवार सुबह 5.25 किमी दौड़", "सुबह 5.25 किमी दौड़"],
+    ["ja", "牛乳 , 卵 金曜日", "牛乳 , 卵"],
+    ["en", "book room for Friday 2h with Ann", "Book room with Ann"],
+  ])("%s: «%s» is a whole day with its title", (lang, phrase, title) => {
+    expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
   });
 
   it.each<[string, string]>([["rent $1200 Nov 6", "Rent $1200"], ["pay 50 Nov 6", "Pay 50"], ["pay $20 Nov 6", "Pay $20"], ["pay $20 Nov 6 - 2 people", "Pay $20 - 2 people"]])("en: «%s» keeps the sum", (phrase, title) => {
