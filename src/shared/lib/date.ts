@@ -1,7 +1,7 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
 import { dateFormat, type DateFormat } from "./date-format";
-import { hourCycle, lang, locale, t, uses12h, weekStart } from "@/shared/i18n";
+import { hourCycle, lang, locale, ownWords, t, uses12h, weekStart } from "@/shared/i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
 
@@ -226,24 +226,26 @@ export const timeParts = (d: Date): { hour: string; minute: string; period: stri
 };
 /** «오전 9:30»: the big clock has its AM or PM before the digits */
 export const periodLeadsClock = inKorean;
+const joined = (parts: Intl.DateTimeFormatPart[]): string => parts.map((p) => p.value).join("");
+/** The parts as `format` writes them: Chrome has a plain space there for the narrow one of the parts, and a language with
+ *  dates of our own is written from the parts */
+const textOf = (parts: Intl.DateTimeFormatPart[]): string => (ownWords ? joined(parts) : joined(parts).replaceAll("\u202f", " "));
+/** Digits apart from AM or PM, both from one pass of the formatter */
+const clockOf = (parts: Intl.DateTimeFormatPart[]): { time: string; period: string } => ({
+  time: joined(parts.filter((p) => p.type !== "dayPeriod")).trim(),
+  period: parts.find((p) => p.type === "dayPeriod")?.value ?? "",
+});
 /** Time for the big clock: digits apart from AM/PM so they can be set smaller */
-export const formatClock = (d: Date): { time: string; period: string } => {
-  const parts = formatter(timeOptions(), d).formatToParts(d);
-  const period = parts.find((p) => p.type === "dayPeriod")?.value ?? "";
-  const time = parts
-    .filter((p) => p.type !== "dayPeriod")
-    .map((p) => p.value)
-    .join("")
-    .trim();
-  return { time, period };
-};
+export const formatClock = (d: Date): { time: string; period: string } => clockOf(formatter(timeOptions(), d).formatToParts(d));
 /** «14:30–15:30», «2:30–3:30 PM», «오후 2:30–3:30»: AM or PM that both ends share is named once, on the side where the
  *  language writes it, as CLDR has it in every language of the app; ends on two days name both */
 export const formatTimeRange = (start: Date, end: Date): string => {
-  const [from, to] = [formatClock(start), formatClock(end)];
-  if (!from.period || from.period !== to.period || !isSameDay(start, end)) return `${formatTime(start)}–${formatTime(end)}`;
-  const leads = timeParts(start).order[0] === "period";
-  return leads ? `${formatTime(start)}–${to.time}` : `${from.time}–${formatTime(end)}`;
+  // a week writes hundreds of ranges at every redraw: each end is formatted once
+  if (!uses12h() || !isSameDay(start, end)) return `${formatTime(start)}–${formatTime(end)}`;
+  const [first, last] = [start, end].map((d) => formatter(timeOptions(), d).formatToParts(d));
+  const [from, to] = [clockOf(first), clockOf(last)];
+  if (from.period !== to.period) return `${textOf(first)}–${textOf(last)}`;
+  return first[0].type === "dayPeriod" ? `${textOf(first)}–${to.time}` : `${from.time}–${textOf(last)}`;
 };
 /** hour label in the grid: "09:00" or "9 AM" */
 export const formatHour = (h: number): string => {

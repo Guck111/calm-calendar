@@ -125,6 +125,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Week and Day grid with the now line. Auto: `e2e/ui/views.e2e.ts` "the now line crosses events on other days", `e2e/ui/views.e2e.ts` "the now line's glow keeps the week from scrolling sideways or past midnight", `e2e/ui/views.e2e.ts` "the now line's glow keeps the Day view from scrolling sideways".
 - Today's head label, "· Today" dropped when narrow. Gap: no test yet.
 - Past is dimmed, ended events are flat. Auto: `e2e/ui/views.e2e.ts` "past events are flat in Week and dimmed in Month and Schedule".
+- A week with hundreds of events: a redraw writes each time once. Auto: `src/shared/lib/date-range-cost.test.ts` "one text for each end".
 - Month fills six weeks. Auto: `src/shared/lib/date-edges.test.ts` "the month view shows six weeks".
 - Month: a click on an empty spot creates an event at 9:00. Auto: `src/ui/MonthView.test.tsx` "a click on an empty spot of a day creates an event at 9:00 that day".
 - A multi-day event is one bar on one line. Auto: `src/shared/lib/month.test.ts` "a bar over several days starts, goes on and ends", `src/shared/lib/month.test.ts` "a bar keeps one line".
