@@ -171,6 +171,16 @@ describe("series rule of the open occurrence", () => {
     await Promise.all([first, failing, current]);
     expect(scope.getState($series)).toEqual({ calendarId: "other", id: "s", lines: ["RRULE:FREQ=DAILY"], start: null, failed: false });
   });
+
+  it("a late failure for another day of the same series does not mark the open one", async () => {
+    const waiting: { ok: (l: SeriesInfo) => void; no: (e: unknown) => void }[] = [];
+    const scope = fork({ handlers: [[loadSeriesFx, () => new Promise<SeriesInfo>((ok, no) => waiting.push({ ok, no }))]] });
+    const opened = [occurrence, { ...occurrence, key: "later", id: "s_later" }].map((day) => allSettled(eventOpened, { scope, params: day }));
+    waiting[0].no({ kind: "network", message: "x" });
+    waiting[1].ok({ recurrence: ["RRULE:FREQ=WEEKLY"], start: null });
+    await Promise.all(opened);
+    expect(scope.getState($series)).toMatchObject({ lines: ["RRULE:FREQ=WEEKLY"], failed: false });
+  });
 });
 
 describe("draft from an event", () => {
