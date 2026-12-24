@@ -18,15 +18,16 @@ export type TimeRange = { h: number; m: number; endH?: number; endM?: number };
 
 // \b in JS doesn't understand Cyrillic, so word boundaries use Unicode classes.
 // \p{M} — Hindi and Bengali vowel signs: they are part of the word, not a boundary.
-export const L = "(?<![\\p{L}\\p{M}\\d])";
-export const R = "(?![\\p{L}\\p{M}\\d])";
+// Nor is there a boundary inside a number: the 30 of «10:30» and the 7 of «7.30» are not numbers of their own.
+// Seconds after the minutes, «10:05:30», do not hide the time
+export const L = "(?<![\\p{L}\\p{M}\\d]|\\d[:.](?=\\d))";
+export const R = "(?![\\p{L}\\p{M}\\d]|(?<=(?<![\\d:.])\\d+)[:.]\\d)";
 // the group is needed so the boundaries apply to all alternatives of «завтра|tmrw», not just the outer ones
 export const re = (body: string) => new RegExp(`${L}(?:${body})${R}`, "iu");
 
 /** The dot of a short word, «ven.», «нояб.», before a number that belongs to it: «ven. 18 ciné». After a longer word the
- *  dot ends a sentence: «dîner jeudi. 5 amis viennent»; so it does after `full`, short words written in full («мая») */
-export const shortDot = (letters = 4, full = "(?!)") =>
-  `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})(?<!${full})\\.)?`;
+ *  dot ends a sentence: «dîner jeudi. 5 amis viennent» */
+export const shortDot = (letters = 4) => `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})\\.)?`;
 
 /** Zeros of digits typed instead of 0–9: Arabic, Persian, Devanagari, Bengali, full-width */
 const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];

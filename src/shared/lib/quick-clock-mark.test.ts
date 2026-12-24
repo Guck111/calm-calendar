@@ -87,7 +87,7 @@ describe("quick add: a length or a number of the title is not an hour", () => {
     ["es", "mañana curso de 20h", "Curso"],
     ["es", "mañana 16h de estudio", "Estudio"],
     ["es", "mañana salas 2 y 3", "Salas 2 y 3"],
-    ["pt", "amanhã 20hs de curso", "20hs de curso"],
+    ["pt", "amanhã 20hs de curso", "Curso"],
     ["es", "mañana 20 horas de curso", "Curso"],
     ["es", "durante 14h vuelo mañana", "Vuelo"],
     ["es", "mañana reunión 21", "Reunión 21"],

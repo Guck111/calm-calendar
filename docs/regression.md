@@ -322,6 +322,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Dates in words, weekdays, "in 3 days". Auto: `src/shared/lib/quick-en.test.ts`, `src/shared/lib/quick-core.test.ts`.
 - Time forms and ranges. Auto: `src/shared/lib/quick-draft.test.ts`, `src/shared/lib/quick-core-edges.test.ts`.
 - A dot after a short day, month or unit; the dots of the title stay. Auto: `src/shared/lib/quick-dots.test.ts`.
+- The common forms of a day, an hour, a range and a length in every language. Auto: `src/shared/lib/quick-forms.test.ts`.
+- A word that only begins like a month, a sum, a distance and a second time stay what they are. Auto: `src/shared/lib/quick-numbers.test.ts`.
 - "21h" in Spanish and Portuguese is a time, "2h" and "curso de 20h" are not. Auto: `src/shared/lib/quick-clock-mark.test.ts`.
 - Length, one hour by default, all-day without a time. Auto: `src/shared/lib/quick-units.test.ts`.
 - `#calendar` and `@place`. Auto: `src/shared/lib/quick-draft.test.ts` "a timed event with its own calendar and place".

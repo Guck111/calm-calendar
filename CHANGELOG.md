@@ -37,6 +37,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - Esc in the command menu no longer closes the event form under it together with what you typed.
 - **Quick add understands short days and months with a dot**: "Fri. 7pm dinner" or «ven. 19h dîner» left a dot in the title, and the hour in "Fri. 18 cinema" was not read.
 - **Quick add in Spanish reads "21h" as a time**: «mañana 21h cena» became an all-day event. Also «21:30h», «9.30h», «de 19h a 21h» and, in Portuguese, «21hs». "2h" is still a length.
+- **Quick add no longer takes a word for a month or a sum for a year**: "Fri 10:30 marketing meeting" went to 30 March, "5 Nov 18:00 dinner" to 18 November, «5 ноября 1500 руб» to the year 1500. The number in "Fri 5% off" and "Sat 10 km run" stays in the title, and "at 7.30" is half past seven.
 - In the contrast themes of Windows the focus is seen on today in Schedule and on the open day in the small month.
 
 ## 0.20.8 — 2026-12-23

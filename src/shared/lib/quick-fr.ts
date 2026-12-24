@@ -1,5 +1,6 @@
 // French quick add: "demain 19h cours d'anglais 50 min #perso @Bureau".
 import { makeEuParser } from "./quick-eu";
+import { monthsOf } from "./quick-words";
 
 const APOS = "['’]";
 
@@ -11,7 +12,20 @@ export const parseQuickFr = makeEuParser({
   inN: "dans",
   dayUnit: "jours?",
   weekUnit: "semaines?",
-  months: ["janv", "f[ée]v", "mars", "avr", "mai", "juin", "juil", "ao[ûu]", "sept", "oct", "nov", "d[ée]c"],
+  months: monthsOf([
+    "janvier",
+    "f[ée]vrier",
+    "mars/4",
+    "avril",
+    "mai",
+    "juin/4",
+    "juillet/4",
+    "ao[ûu]t/99",
+    "septembre",
+    "octobre",
+    "novembre",
+    "d[ée]cembre",
+  ]),
   ordinal: "er|re|e",
   numericDate: "slash",
   weekdays: ["lun(?:di)?", "mar(?:di)?", "mer(?:credi)?", "jeu(?:di)?", "ven(?:dredi)?", "sam(?:edi)?", "dim(?:anche)?"],

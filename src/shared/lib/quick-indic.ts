@@ -16,6 +16,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
+import { monthsOf, yearNear } from "./quick-words";
 
 /** All fields are pieces of regular expressions without capturing groups, except where stated */
 export type IndicVocab = {
@@ -68,12 +69,11 @@ export const makeIndicParser = (raw: IndicVocab) => {
   const v = Object.fromEntries(
     Object.entries(raw).map(([k, val]) => [k, Array.isArray(val) ? val.map((s) => s.normalize("NFC")) : val.normalize("NFC")]),
   ) as IndicVocab;
-  const alt = (xs: string[]) => xs.map((x) => `(?:${x})`).join("|");
+
+  const MONTHS = monthsOf(v.months);
 
   type DateHit = { date: Date; evening?: boolean };
 
-  const MONTH = `(${alt(v.months)})[\\p{L}\\p{M}]*`;
-  const monthIndex = (s: string) => v.months.findIndex((m) => new RegExp(`^(?:${m})`, "iu").test(s));
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
 
   const parseDate = (cut: Cut, now: Date): DateHit | null => {
@@ -89,10 +89,8 @@ export const makeIndicParser = (raw: IndicVocab) => {
     if (weeks) return { date: addDays(today, Number(weeks[1]) * 7) };
 
     // «5 नवंबर», «৫ই নভেম্বর 2027», «5 Nov»
-    const named = cut.take(re(`(\\d{1,2})${ORD}\\s+${MONTH}(?:\\s+(\\d{4}))?`));
-    if (named && monthIndex(named[2]) >= 0) {
-      return { date: upcomingDate(today, monthIndex(named[2]), Number(named[1]), named[3] ? Number(named[3]) : null) };
-    }
+    const named = cut.take(re(`(\\d{1,2})${ORD}\\s+(${MONTHS.name})(?:\\s+${yearNear(now)})?`));
+    if (named) return { date: upcomingDate(today, MONTHS.index(named[2]), Number(named[1]), named[3] ? Number(named[3]) : null) };
     // «12/11» — in India and Bangladesh the day comes first
     const numeric = cut.take(re("(0?[1-9]|[12]\\d|3[01])/(0?[1-9]|1[0-2])(?:/(\\d{4}))?"));
     if (numeric) {

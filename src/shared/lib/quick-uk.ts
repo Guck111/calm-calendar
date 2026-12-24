@@ -18,11 +18,25 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
+import { HOUR, NOT_AMOUNT, monthsOf, yearNear } from "./quick-words";
 
 /** the apostrophe is written with three characters, and often skipped: «п'ятниця», «п’ятниця», «пʼятниця», «пятниця» */
 const APOS = "['’ʼ]?";
 
-const MONTHS = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"];
+const MONTHS = monthsOf([
+  "січня|січень",
+  "лютого|лютий",
+  "березня|березень",
+  "квітня/4|квітень/4",
+  "травня/4|травень/4",
+  "червня/4|червень/4",
+  "липня|липень",
+  "серпня/4|серпень/4",
+  "вересня|вересень",
+  "жовтня/4|жовтень/4",
+  "листопада/4|листопад/4",
+  "грудня/4|грудень/4",
+]);
 /** from Monday */
 const WEEKDAYS = [
   "пн|пон(?:еділ(?:ок|ка))?",
@@ -65,16 +79,15 @@ const parseDate = (cut: Cut, now: Date): Date | null => {
   }
 
   // «5 листопада», «5 лист»
-  const named = cut.take(re(`(\\d{1,2})\\s+(${MONTHS.join("|")})[\\p{L}]*(?:\\.?\\s+(\\d{4}))?`));
+  const named = cut.take(re(`(\\d{1,2})\\s+(${MONTHS.name})(?:${MONTHS.dot}\\s+${yearNear(now)}(?:\\s*(?:року|рік|р)(?!\\p{L}))?)?`));
   if (named) {
-    const month = MONTHS.findIndex((m) => new RegExp(`^${m}`, "iu").test(named[2]));
-    return upcomingDate(today, month, Number(named[1]), named[3] ? Number(named[3]) : null);
+    return upcomingDate(today, MONTHS.index(named[2]), Number(named[1]), named[3] ? Number(named[3]) : null);
   }
 
   // «05.11», «5.11.2026»; «о 10.30» is a time
-  const dotted = cut.take(re("(?<!(?:о|об)\\s)(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}))?"));
+  const dotted = cut.take(re("(?<!(?<!\\p{L})(?:о|об)\\s)(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}|\\d{2})(?:\\s*(?:року|рік|р)(?!\\p{L}))?)?"));
   if (dotted) {
-    return upcomingDate(today, Number(dotted[2]) - 1, Number(dotted[1]), dotted[3] ? Number(dotted[3]) : null);
+    return upcomingDate(today, Number(dotted[2]) - 1, Number(dotted[1]), dotted[3] ? Number(dotted[3].padStart(4, "20")) : null);
   }
 
   // «14-го», «14 числа», «…, 14» at the end
@@ -134,12 +147,12 @@ const DAY_WORDS = [
   "завтра",
   "післязавтра",
   // not before a date: «пт 6 листопада»
-  ...WEEKDAYS.map((w) => `(?:[ув]\\s+)?(?:${w})${shortDot()}(?!\\s+\\d{1,2}\\s+(?:${MONTHS.join("|")}))`),
-  `\\d{1,2}\\s+(?:${MONTHS.join("|")})[\\p{L}]*${shortDot()}`,
-  "\\d{1,2}\\.\\d{1,2}(?:\\.\\d{4})?",
+  ...WEEKDAYS.map((w) => `(?:[ув]\\s+)?(?:${w})${shortDot()}(?!\\s+\\d{1,2}\\s+${MONTHS.name})`),
+  `\\d{1,2}\\s+${MONTHS.name}${MONTHS.dot}`,
+  "\\d{1,2}\\.\\d{1,2}(?:\\.(?:\\d{4}|\\d{2}))?",
 ].join("|");
 const BARE_HOUR = new RegExp(
-  `${L}(${DAY_WORDS})\\s+(\\d{1,2})(?![\\d:.,])(?!\\s*(?:хв(?:илин[аиу]?)?|м|г|год(?:ин[аиу]?)?|дн(?:і|ів)|день|тиж(?:день|ні|нів))${R})`,
+  `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_AMOUNT}(?!\\s*(?:хв(?:илин[аиу]?)?|м|г|год(?:ин[аиу]?)?|дн(?:і|ів)|день|тиж(?:день|ні|нів))${R})`,
   "iu",
 );
 

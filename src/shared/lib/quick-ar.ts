@@ -1,6 +1,7 @@
 // Arabic quick add: "غدًا الساعة 7 مساءً درس إنجليزي 50 دقيقة #شخصي @المكتب".
 import type { QuickCalendar, QuickResult } from "./quick-core";
 import { makeEuParser } from "./quick-eu";
+import { monthsOf } from "./quick-words";
 
 /** «مساءً» is written as «مساءً», «مساءا» and «مساء»; tanween is a separate mark */
 const TANWEEN = "(?:اً|ًا|ا|ً)?";
@@ -14,7 +15,7 @@ const parse = makeEuParser({
   inN: "بعد|خلال",
   dayUnit: "أيام|ايام|يوم[اً]*",
   weekUnit: "أسابيع|اسابيع|أسبوع|اسبوع",
-  months: [
+  months: monthsOf([
     "يناير|كانون\\s+الثاني",
     "فبراير|شباط",
     "مارس|آذار|اذار",
@@ -27,7 +28,7 @@ const parse = makeEuParser({
     "أكتوبر|اكتوبر|تشرين\\s+الأول|تشرين\\s+الاول",
     "نوفمبر|تشرين\\s+الثاني",
     "ديسمبر|كانون\\s+الأول|كانون\\s+الاول",
-  ],
+  ], Infinity),
   numericDate: "slash",
   weekdays: ["ال[اإأ]?ثنين", "الثلاثاء", "ال[أا]ربعاء", "الخميس", "الجمعة", "السبت", "ال[أا]حد"],
   on: "يوم",
