@@ -21,6 +21,10 @@ test("the schedule has room for the longest time before the title in every style
     return found;
   }, STYLES);
   expect(over).toEqual([]);
+  // the titles of tasks and of events stand on one line
+  const lefts = await page.locator("main li").getByText(/^(Book flights to Lisbon|Focus time|1:1 with Sam)$/).evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left)));
+  expect(lefts).toHaveLength(3);
+  expect(new Set(lefts).size).toBe(1);
 });
 
 test("the widget: the part of the day before the clock, the weekday after the date", async ({ page }) => {

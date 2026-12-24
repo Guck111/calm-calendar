@@ -67,7 +67,7 @@
 .event {
   width: 100%;
   display: grid;
-  grid-template-columns: var(--schedule-mark-col) 120px minmax(0, 1fr) minmax(0, auto);
+  grid-template-columns: var(--schedule-mark-col) var(--schedule-time-col) minmax(0, 1fr) minmax(0, auto);
   align-items: center;
   gap: var(--schedule-line-gap);
   min-height: var(--schedule-line-height);
@@ -81,11 +81,6 @@
   transition:
     background 0.2s,
     box-shadow 0.2s;
-}
-
-/* «오전 10:00–오후 12:30» is longer than any other time */
-:where(:lang(ko)) .event {
-  grid-template-columns: var(--schedule-mark-col) 160px minmax(0, 1fr) minmax(0, auto);
 }
 
 .event:hover {

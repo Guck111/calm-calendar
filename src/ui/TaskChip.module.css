@@ -48,7 +48,7 @@
 /* Schedule: the same columns as an event line — mark, time, title */
 .line {
   display: grid;
-  grid-template-columns: var(--schedule-mark-col) 120px minmax(0, 1fr);
+  grid-template-columns: var(--schedule-mark-col) var(--schedule-time-col) minmax(0, 1fr);
   gap: var(--schedule-line-gap);
   height: auto;
   min-height: var(--schedule-line-height);

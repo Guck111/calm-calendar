@@ -2,7 +2,7 @@
 // or in English "tomorrow 7pm English class 50 min #personal". The language is the UI one.
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
-import { addDays, formatTime, formatWeekdayDayMonth, isSameDay, startOfDay, toDateKey, toTimeKey } from "./date";
+import { addDays, daysBetween, formatTime, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
 import { capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
@@ -89,6 +89,7 @@ export const quickWhen = (r: QuickResult): string => {
     const days = isSameDay(last, r.start) ? day : `${day}–${formatWeekdayDayMonth(last)}`;
     return `${days} · ${t.common.allDayLower}`;
   }
-  const nextDay = startOfDay(r.end).getTime() !== startOfDay(r.start).getTime();
-  return `${day} · ${formatTime(r.start)}–${formatTime(r.end)}${nextDay ? ` ${t.quick.nextDay}` : ""}`;
+  const days = daysBetween(r.start, r.end);
+  if (days > 1) return `${day}, ${formatTime(r.start)}–${formatWeekdayDayMonth(r.end)}, ${formatTime(r.end)}`;
+  return `${day} · ${formatTime(r.start)}–${formatTime(r.end)}${days ? ` ${t.quick.nextDay}` : ""}`;
 };
