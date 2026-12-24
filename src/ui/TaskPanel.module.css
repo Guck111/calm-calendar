@@ -144,8 +144,15 @@
   align-items: center;
   gap: 10px;
   padding: 3px 8px;
+  border-radius: var(--row-radius);
   color: var(--text-3);
   cursor: text;
+}
+
+/* "New subtask" takes the rest of its row and no more: the width of the input alone goes past the side panel */
+.row .add {
+  flex: 1;
+  min-width: 0;
 }
 
 .addInput {
@@ -168,8 +175,21 @@
   outline: none;
 }
 
+/* the frame is inside of the line: the side panel cuts what goes past its edge */
 .add:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
   color: var(--task-add-focus);
+}
+
+@media (forced-colors: active) {
+  .add:focus-within {
+    outline-color: Highlight;
+  }
+
+  .addInput:focus {
+    outline: none !important;
+  }
 }
 
 .completed {
