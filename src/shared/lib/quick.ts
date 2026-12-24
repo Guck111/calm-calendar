@@ -49,10 +49,9 @@ export const parseQuick = (
   language: Lang = uiLang,
 ): QuickResult => {
   const phrase = spaceNumbers(input);
-  const joined = parseText(phrase, now, calendars, language);
-  const spaced = phrase.split(WORD_MARK).join(" ");
-  if (spaced === phrase) return joined;
-  const apart = parseText(spaced, now, calendars, language);
+  // with no mark between letters there is one reading
+  const readings = [...new Set([phrase, phrase.split(WORD_MARK).join(" ")])].map((text) => parseText(text, now, calendars, language));
+  const [joined, apart = joined] = readings;
   const [left, leftApart] = [joined, apart].map(({ title }) => title.replaceAll(" ", "").length);
   // «tomor\u200brow»: whole, the word is known and gone from the title
   const shortestWhole = Math.min(...phrase.split(/[^\p{L}\p{M}\u200b]/u).filter((word) => WORD_MARK.test(word)).map((word) => word.replaceAll("\u200b", "").length));

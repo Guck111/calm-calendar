@@ -50,11 +50,14 @@ describe("quick add: U+200B in a copied phrase", () => {
   it("the words of the title get their spaces", () => {
     expect(read("hi", "कल शाम 7 बजे टीम मीटिंग".replaceAll(" ", MARK)).title).toBe("टीम मीटिंग");
     expect(read("en", "tomorrow 7 pm team dinner".replaceAll(" ", MARK)).title).toBe("Team dinner");
+    expect(read("ko", "내일 오후 7시 팀 회의".replaceAll(" ", MARK)).title).toBe("팀 회의");
   });
 
   it.each<[Lang, string, string]>([
     ["en", `tomor${MARK}row 7pm dinner`, "Dinner"],
     ["en", `tomorrow 7pm mar${MARK}keting`, "Marketing"],
+    ["en", `tomor${MARK}row 7pm mar${MARK}keting`, "Marketing"],
+    ["ja", `明日午後7時会${MARK}議`, "会議"],
     ["ru", `завтра 19:00 марке${MARK}тинг`, "Маркетинг"],
     ["hi", `कल शाम 7 बजे मीटिं${MARK}ग`, "मीटिंग"],
     ["hi", `कल${MARK}शाम 7 बजे टीम${MARK}मीटिंग`, "टीम मीटिंग"],
@@ -80,7 +83,12 @@ describe("quick add: U+200B in a copied phrase", () => {
     expect(read(lang, phrase)).toMatchObject({ title, start, allDay: false });
   });
 
+  it("en: a length with it between the words is a length", () => {
+    expect(read("en", `tomorrow 7pm gym half an${MARK}hour`)).toMatchObject({ title: "Gym", start: at(19), end: at(19, 30) });
+  });
+
   it("the name of a calendar and of a place stays whole", () => {
+    expect(read("en", `tomorrow 7pm dinner @Cafe${MARK}7`)).toMatchObject({ title: "Dinner", location: "Cafe7" });
     expect(read("en", `tomorrow 7pm dinner #Wo${MARK}rk @${MARK}Cof${MARK}fee`)).toMatchObject({ title: "Dinner", start: at(19), calendarId: "work", location: "Coffee" });
   });
 
