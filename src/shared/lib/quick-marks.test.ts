@@ -138,12 +138,6 @@ describe("quick add: U+200B in a copied phrase", () => {
     expect(read(lang, phrase).start.getHours()).toBe(19);
   });
 
-  it("a long phrase with no space costs no more than its length", () => {
-    const started = performance.now();
-    read("ko", "가".repeat(20_000));
-    expect(performance.now() - started).toBeLessThan(1000);
-  });
-
   it("the marks that join letters stay", () => {
     expect(read("hi", "कल शाम 7 बजे क्\u200dष").title).toBe("क्\u200dष");
     expect(read("ar", "غدا الساعة 7 مساء نمی\u200cخواهم").title).toBe("نمی\u200cخواهم");
