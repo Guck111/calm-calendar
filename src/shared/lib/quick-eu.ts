@@ -19,7 +19,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, takeFirst, yearNear, type Months } from "./quick-words";
+import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, hideDigits, showDigits, takeFirst, yearNear, type Months } from "./quick-words";
 
 /** All fields are pieces of regular expressions without capturing groups */
 export type EuVocab = {
@@ -56,8 +56,9 @@ export type EuVocab = {
   hourWordAfterAt?: string;
   /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks). between, and:
    *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3». hourAlone: the ones that
-   *  write a time in a phrase with no other one, «dentista 9 hs», from 7 to 12: «3 hs» is a length */
-  clockMark?: { word: string; between: string; and: string; hourAlone: string };
+   *  write a time in a phrase with no other one, «dentista 9 hs», from 7 to 12: «3 hs» is a length.
+   *  every: «cada 8 hs» is neither, it stays in the title */
+  clockMark?: { word: string; between: string; and: string; hourAlone: string; every: string };
   /** parts of the day: morning — am, afternoon and evening — pm */
   am: string;
   pm: string;
@@ -131,7 +132,7 @@ const clockMarks = (v: EuVocab, part: string) => {
   };
 };
 
-export const makeEuParser = (v: EuVocab) => {
+export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars: QuickCalendar[]) => QuickResult) => {
   const MONTH = `(${v.months.name})\\.?`;
   const OF = v.of ? `(?:\\s+(?:${v.of}))?` : "";
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
@@ -275,7 +276,7 @@ export const makeEuParser = (v: EuVocab) => {
     ...v.weekdays.map((w) => `${opt(v.on)}(?:${w})${shortDot()}`),
     `\\d{1,2}${ORD}\\.?${OF}\\s+${v.months.name}${v.months.dot}`,
   ].join("|");
-  const MARKED_HOUR = v.clockMark && new RegExp(`()(?<![\\p{L}\\p{M}\\d:.,/]|\\sde\\s+)(0?[7-9]|1[0-2])(?=\\s*(?:${v.clockMark.hourAlone})(?!\\p{L}|\\s+(?:${v.of})\\s\\p{L}))`, "iu");
+  const MARKED_HOUR = v.clockMark && new RegExp(`()(?<![\\p{L}\\p{M}\\d:.,/]|(?<!\\p{L})(?:${v.of}|${v.inN}|${v.forWord})\\s+)(0?[7-9]|1[0-2])(?=\\s*(?:${v.clockMark.hourAlone})(?!\\p{L}|\\s+(?:${v.of})\\s\\p{L}))`, "iu");
   const BARE_HOUR = new RegExp(
     `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_DURATION}${NOT_AMOUNT}(?!\\s*(?:${v.hourWord})(?!\\p{L}))${v.of ? `(?!\\s+(?:${v.of})\\s\\p{L})` : ""}(?!\\.?\\s*${v.months.name})`,
     "iu",
@@ -286,6 +287,9 @@ export const makeEuParser = (v: EuVocab) => {
   const OPENER = re(
     `(?:(?:${v.from}|${v.at}|${v.clockMark?.between ?? v.at})\\s+${NOT_LENGTH}${CLOCK}${RANGE_END}|\\d{1,2}:\\d{2}${RANGE_END}|(?!0?[1-3]\\s*h)\\d{1,2}\\s*(?:${v.hourWord}|${v.clockMark?.word ?? v.hourWord}))\\s*$`,
   );
+
+  /** «cada 8 hs», «cada 30 min»: neither an hour nor a length, wherever it stands */
+  const EVERY = v.clockMark && new RegExp(`(?<!\\p{L})(?:${v.clockMark.every})\\s+\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");
 
   const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]) => {
     const cut = cutter(phrase, OPENER);
@@ -299,11 +303,17 @@ export const makeEuParser = (v: EuVocab) => {
     return { sure: time !== null && !time.unsure, result: assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now) };
   };
 
-  return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
+  const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     // «mañana 9 guardia 12 hs» is at 9, «viernes 5 amigos 9 hs» is not at 5
     const bare = BARE_HOUR.exec(input);
     const hour = MARKED_HOUR?.test(input) && Number(bare?.[2] ?? 0) < 7 ? MARKED_HOUR : bare && BARE_HOUR;
     const first = read(input, hour ? NO_WORD_AFTER : "", now, calendars);
     return first.sure || !hour ? first.result : read(input.replace(hour, `$1 ${GAP} ${v.atText} $2`), "", now, calendars).result;
+  };
+
+  return (input, now, calendars) => {
+    if (!EVERY) return parse(input, now, calendars);
+    const result = parse(input.replace(EVERY, hideDigits), now, calendars);
+    return { ...result, title: showDigits(result.title) };
   };
 };

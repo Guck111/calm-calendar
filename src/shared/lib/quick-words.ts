@@ -58,6 +58,11 @@ export const betweenHs = (word: string): string => {
   return `(?<=(?:0?[6-9]|1[01])\\s*hr?s\\s+)(?:${word})(?=\\s+\\d{1,2}${end})|(?<=12\\s*hr?s\\s+)(?:${word})(?=\\s+1[3-7]${end})`;
 };
 
+/** Digits no pattern sees, for a piece that must stay in the title as it is: characters of the private use area */
+const HIDDEN_ZERO = 0xe000;
+export const hideDigits = (piece: string): string => piece.replace(/\d/g, (digit) => String.fromCharCode(HIDDEN_ZERO + Number(digit)));
+export const showDigits = (title: string): string => title.replace(/[\ue000-\ue009]/g, (hidden) => String(hidden.charCodeAt(0) - HIDDEN_ZERO));
+
 /** The first pattern found in the string is cut out of it */
 export const takeFirst = (cut: Cut, patterns: RegExp[]) => {
   for (const pattern of patterns) {

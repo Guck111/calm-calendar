@@ -18,6 +18,9 @@ describe("quick add: of two readings", () => {
     ["pt", "Sala 5 às 9 sex.", "Sala", at(5), at(9)],
     ["fr", "ven. cours 2h à 9h", "Cours", at(2), at(9)],
     ["ja", "金曜日 英会話 19時 50分", "英会話", at(19, 50), at(20, 50)],
+    // at 8:00, or for eight hours
+    ["es", "dormir 8 hs viernes", "Dormir", at(8), at(9)],
+    ["es", "guardia 12hs viernes", "Guardia", at(12), at(13)],
     // a room 5 at 10:00, or five hours
     ["ar", "الجمعة غرفة 5 ساعة 10:00", "غرفة", at(10), at(15)],
   ])("%s: «%s» has an hour", (lang, phrase, title, start, end) => {
@@ -30,6 +33,12 @@ describe("quick add: of two readings", () => {
     ["pt", "Lista do que vou ter. Sala 5", "Lista do que vou ter. Sala 5", at(0, 0, 4)],
     ["es", "viernes 3 hs taller", "Taller", at(0)],
     ["es", "viernes 9h taller", "Taller", at(0)],
+    ["es", "cada 8 hs antibiótico viernes", "Cada 8 hs antibiótico", at(0)],
+    ["es", "ayuno durante 8 hs viernes", "Ayuno", at(0)],
+    ["es", "entrega en 8 hs viernes", "Entrega", at(0)],
+    ["pt", "gotas a cada 8hs sexta", "Gotas a cada 8hs", at(0)],
+    ["es", "pausa cada 30 min viernes", "Pausa cada 30 min", at(0)],
+    ["pt", "gotas cada 12 horas sexta", "Gotas cada 12 horas", at(0)],
   ])("%s: «%s» is a whole day", (lang, phrase, title, start) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start, allDay: true });
   });
@@ -83,6 +92,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["es", "taller 9 a 11h viernes", "Taller", at(9), at(11)],
     ["es", "entre 9 viernes y 11h taller", "Taller", at(9), at(11)],
     ["de", "Freitag 18 Kino um 5 Ecken", "Kino um 5 Ecken", at(18), at(19)],
+    ["es", "tomar pastilla cada 8 hs a las 9 viernes", "Tomar pastilla cada 8 hs", at(9), at(10)],
     ["es", "viernes 5 amigos 9 hs", "5 amigos", at(9), at(10)],
     ["ru", "пт к 9 утра врач", "Врач", at(9), at(10)],
     ["bn", "আজ সন্ধ্যা ৭.৩০ থেকে ৯.৩০ মিটিং", "মিটিং", at(19, 30, 4), at(21, 30, 4)],
