@@ -67,6 +67,8 @@ export const $taskDrafts = createStore<Kept<Draft>>({})
     [task.key]: { ...all[task.key], account: task.account, typed: { ...all[task.key]?.typed, ...typed } },
   }))
   .on(refusedText, (all, { task, back }) => {
+    // an empty draft would open the task after the sign-in with nothing in it
+    if (Object.keys(back).length === 0) return all;
     const { typed = {}, back: before } = all[task.key] ?? {};
     return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
   })

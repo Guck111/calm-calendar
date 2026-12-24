@@ -993,6 +993,17 @@ describe("typed text", () => {
       expect(scope.getState($taskDrafts)).toMatchObject({ [bank.key]: { back: { notes: "Ask Anna" } } });
     });
 
+    it("a refused day alone, with a later day the task was dragged to, opens nothing after the sign-in", async () => {
+      const { accountsAre, change, refuse } = await answered();
+      await change({ due: "2026-11-13" }, true);
+      await change({ due: "2026-11-25" });
+      await refuse(0);
+      await refuse(1);
+      await accountsAre(...mail(true));
+      expect(button("Call the bank")).toBeTruthy();
+      expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    });
+
     it("a day given back is gone once a later save of the day reaches Google", async () => {
       const { scope, change, refuse, answers, accountsAre } = await answered();
       await change({ due: "2026-11-13" }, true);
