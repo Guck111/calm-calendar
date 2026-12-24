@@ -804,23 +804,25 @@ mod tests {
     #[tokio::test]
     async fn a_reminder_is_not_shown_again_when_notifications_are_turned_off_and_on_right_after_it() {
         let state = Reminders::default();
-        for now in [0, MIN, LATE_LIMIT_MS] {
-            state.replace(vec![r("a", 0)]).await;
-            let shown = state.take_due(now, AlertMode::Off, false, true).await;
-            assert_eq!(keys(&shown.notifications), if now == 0 { vec!["a"] } else { vec![] }, "{now}");
+        let due = 100 * MIN;
+        for late in [0, MIN, LATE_LIMIT_MS] {
+            state.replace(vec![r("a", due)]).await;
+            let shown = state.take_due(due + late, AlertMode::Off, false, true).await;
+            assert_eq!(keys(&shown.notifications), if late == 0 { vec!["a"] } else { vec![] }, "{late}");
             drop(shown);
             state.keep_alerts_only(|| false).await;
-            state.take_due(now, AlertMode::Off, false, true).await;
+            state.take_due(due + late, AlertMode::Off, false, true).await;
         }
     }
 
     #[tokio::test]
     async fn a_reminder_out_of_the_schedule_is_forgotten_once_it_would_be_too_late_to_show() {
         let state = Reminders::default();
-        state.replace(vec![r("a", 0)]).await;
-        state.take_due(0, AlertMode::Off, false, true).await;
+        let due = 100 * MIN;
+        state.replace(vec![r("a", due)]).await;
+        state.take_due(due, AlertMode::Off, false, true).await;
         state.replace(vec![]).await;
-        state.take_due(LATE_LIMIT_MS + 1, AlertMode::Off, false, true).await;
+        state.take_due(due + LATE_LIMIT_MS + 1, AlertMode::Off, false, true).await;
         assert!(state.shown.lock().await.is_empty());
     }
 
