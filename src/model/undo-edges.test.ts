@@ -92,7 +92,10 @@ describe("an event deleted while its save to another calendar was on its way", (
   const WORK = "me@example.com\u0000work";
   const now: Moment = { run: "test", n: 1, wall: Date.now() };
   const savedTo = (id: string, from: string, calendarId: string): EventsChanged =>
-    ({ goes: [], touched: [], comes: [{ calendarId, from, raw: { id, status: "confirmed" }, sent: [], began: now, at: now }] });
+    ({ goes: [], touched: [], comes: [
+      { calendarId: from, raw: { id: "copy", status: "confirmed" }, sent: [], began: now, at: now },
+      { calendarId, from, raw: { id, status: "confirmed" }, sent: [], began: now, at: now },
+    ] });
   const deletedDentist = async () => {
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
@@ -139,6 +142,8 @@ describe("an event deleted while its save to another calendar was on its way", (
   });
 
   it("a save with no deletion waiting, or under the bar of a move, brings no bar and no deletion", async () => {
+    // effector tells of an error in a store only there
+    const errors = vi.spyOn(console, "error");
     const scope = fork({ handlers: [[moveFx, async () => undefined], [undoTimerFx, () => new Promise<number>(() => {})]] });
     scopeBind(eventsChanged, { scope })(savedTo("dentist", CAL, SPORT));
     expect([scope.getState($undo), scope.getState($deleteJournal)]).toEqual([null, []]);
@@ -146,6 +151,8 @@ describe("an event deleted while its save to another calendar was on its way", (
     await vi.waitFor(() => expect(scope.getState($undo)?.kind).toBe("moved"));
     scopeBind(eventsChanged, { scope })(savedTo("dentist", CAL, SPORT));
     expect(scope.getState($undo)?.kind).toBe("moved");
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 

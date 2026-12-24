@@ -1603,17 +1603,18 @@ describe("deleting", () => {
 
     it("is not forgotten when a write of another event ends meanwhile", async () => {
       trimmedOnPatch();
-      const first = deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
-      const later = deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
-      await first;
       const series = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
       let read!: () => void;
       const late = new Promise<void>((done) => (read = done));
       googleRequest.mockImplementation(async (...args: unknown[]) => {
         const answer = await series(...args);
-        if (args[1] === "GET") await late;
+        if (args[1] !== "PATCH" && requests().length === 3) await late;
         return answer;
       });
+      const first = deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+      const later = deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
+      await first;
+      await vi.waitFor(() => expect(requests()).toHaveLength(3));
       await moveEvent({ ...draft(), id: "other" });
       read();
       await expect(later).resolves.toBeUndefined();
