@@ -2,6 +2,7 @@
 import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
+import { actionFailed } from "@/model/events";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
   $cameBack,
@@ -72,6 +73,17 @@ const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
   document.execCommand("insertText", false, text.replace(/\r\n?|\n/g, " "));
 };
 
+/** the browser cuts a paste at the end of the field and says nothing */
+const useCutPaste = () => {
+  const failed = useUnit(actionFailed);
+  return (e: ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+    const { value, selectionStart, selectionEnd, maxLength } = e.currentTarget;
+    const text = e.clipboardData.getData("text/plain").replaceAll("\r\n", "\n");
+    const kept = value.length - (Number(selectionEnd) - Number(selectionStart));
+    if (kept + text.length > maxLength) failed(t.tasks.pasteCut(maxLength));
+  };
+};
+
 /** the field of a title grows like a text, and Enter saves in it as in a field of one line */
 const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
   if (e.key !== "Enter") return;
@@ -95,9 +107,10 @@ const TaskEditor = ({ task }: { task: Task }) => {
   ]);
   const { into, outOf, canHaveSubtasks } = nesting(tasks, task, movingTasks);
   const [drafts, keepTyped, done] = useUnit([$taskDrafts, taskTyped, taskDraftDone]);
-  const typed: TaskDraft | undefined = drafts[task.key]?.typed;
-  const { title, notes, due } = { title: task.title, notes: task.notes ?? "", due: task.due ?? "", ...typed };
+  const { back, typed } = drafts[task.key] ?? {};
+  const { title, notes, due } = { title: task.title, notes: task.notes ?? "", due: task.due ?? "", ...back, ...typed };
   const type = (change: TaskDraft) => keepTyped({ task, typed: change });
+  const sayIfCut = useCutPaste();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const resumed = useRef(useUnit($cameBack));
@@ -151,7 +164,10 @@ const TaskEditor = ({ task }: { task: Task }) => {
         value={title}
         maxLength={TITLE_MAX}
         onChange={(e) => type({ title: onOneLine(e.target) })}
-        onPaste={pasteOnOneLine}
+        onPaste={(e) => {
+          sayIfCut(e);
+          pasteOnOneLine(e);
+        }}
         onKeyDown={saveOnEnter}
         rows={1}
         aria-label={t.tasks.name}
@@ -162,6 +178,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
         value={notes}
         maxLength={NOTES_MAX}
         onChange={(e) => type({ notes: e.target.value })}
+        onPaste={sayIfCut}
         aria-label={t.tasks.notes}
         placeholder={t.tasks.notes}
         rows={2}
@@ -291,6 +308,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
   const title = lines[task.key]?.text ?? "";
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
+  const sayIfCut = useCutPaste();
   const input = useRef<HTMLInputElement>(null);
   const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
@@ -299,6 +317,8 @@ const NewSubtask = ({ task }: { task: Task }) => {
     if (title.trim()) create({ listId: task.listId, title, parent: task.id });
     setTitle("");
   };
+  // another task opened from the widget or its day closes the line
+  useEffect(() => taskOpened.watch(add));
   return (
     <li className={cx(s.row, s.sub)} data-depth={1}>
       <label className={s.add}>
@@ -309,8 +329,10 @@ const NewSubtask = ({ task }: { task: Task }) => {
           value={title}
           maxLength={TITLE_MAX}
           onChange={(e) => setTitle(e.target.value)}
+          onPaste={sayIfCut}
           onKeyDown={(e) => {
-            if (e.key === "Enter") add();
+            // Enter of the button that opened the line may still be down
+            if (e.key === "Enter" && !e.repeat) add();
             if (e.key !== "Escape") return;
             e.stopPropagation();
             setTitle("");
@@ -332,6 +354,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 const NewTask = ({ list }: { list: TaskList }) => {
   const [create, lines, typed] = useUnit([taskCreated, $typedLines, lineTyped]);
   const title = lines[list.id]?.text ?? "";
+  const sayIfCut = useCutPaste();
   const setTitle = (text: string) => typed({ id: list.id, account: list.account, text });
   return (
     <label className={s.add}>
@@ -341,8 +364,9 @@ const NewTask = ({ list }: { list: TaskList }) => {
         value={title}
         maxLength={TITLE_MAX}
         onChange={(e) => setTitle(e.target.value)}
+        onPaste={sayIfCut}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || !title.trim()) return;
+          if (e.key !== "Enter" || e.repeat || !title.trim()) return;
           create({ listId: list.id, title });
           setTitle("");
         }}

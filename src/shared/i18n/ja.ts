@@ -252,6 +252,7 @@ export const ja: Dict = {
     empty: "タスクはありません",
     loadFailed: (message: string) => `タスクを読み込めませんでした: ${message}`,
     saveFailed: (message: string) => `タスクを保存できませんでした: ${message}`,
+    pasteCut: (max: number) => `Google がここに保存できるのは ${max} 文字までです。貼り付けたテキストの末尾は切り取られました`,
     noCalendar: "このアカウントには予定を追加できるカレンダーがありません",
   },
   findTime: {

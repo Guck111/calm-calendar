@@ -39,7 +39,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/shared/api/google-events.ts": {
-      "eslint(complexity): function has a complexity of 27. Maximum allowed is 20.": 1,
+      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
     },
     "src/shared/api/memory.ts": {

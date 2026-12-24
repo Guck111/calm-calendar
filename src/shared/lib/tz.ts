@@ -46,6 +46,10 @@ export const zoneOffset = (zone: string, instant: Date): number => {
   return Math.round((asUtc - Math.floor(instant.getTime() / 1000) * 1000) / 60_000);
 };
 
+/** Two names of one zone, as Asia/Calcutta and Asia/Kolkata: Google may give either */
+export const sameZone = (a: string, b: string): boolean =>
+  a === b || partsFormat(a).resolvedOptions().timeZone === partsFormat(b).resolvedOptions().timeZone;
+
 /** The clocks of the two zones show the same on every day of a year back and a year ahead */
 export const sameClock = (a: string, b: string, now = Date.now()): boolean =>
   Array.from({ length: 731 }, (_, i) => new Date(now - 365 * DAY + i * DAY)).every((day) => zoneOffset(a, day) === zoneOffset(b, day));

@@ -289,6 +289,7 @@ export const ru = {
     empty: "Задач нет",
     loadFailed: (message: string) => `Не удалось загрузить задачи: ${message}`,
     saveFailed: (message: string) => `Не удалось сохранить задачу: ${message}`,
+    pasteCut: (max: number) => `Google хранит здесь не больше ${max} символов: конец вставленного текста обрезан`,
     noCalendar: "В этом аккаунте нет календаря, куда можно добавить событие",
   },
   findTime: {

@@ -261,6 +261,7 @@ export const bn: Dict = {
     empty: "কোনো টাস্ক নেই",
     loadFailed: (message: string) => `টাস্ক লোড করা যায়নি: ${message}`,
     saveFailed: (message: string) => `টাস্ক সংরক্ষণ করা যায়নি: ${message}`,
+    pasteCut: (max: number) => `Google এখানে সর্বোচ্চ ${max}টি অক্ষর রাখে: পেস্ট করা টেক্সটের শেষ অংশ কেটে দেওয়া হয়েছে`,
     noCalendar: "এই অ্যাকাউন্টে ইভেন্ট যোগ করার মতো কোনো ক্যালেন্ডার নেই",
   },
   findTime: {

@@ -1,8 +1,9 @@
 // What is typed in the tasks and not saved yet. An expired sign-in takes the lists off the panel, and the editor with
 // them: the text waits here, and the task opens with it again once its account is read after the next sign-in.
 import { createEvent, createStore, sample } from "effector";
-import type { Task } from "@/shared/api/tasks";
+import { taskKey, type Task } from "@/shared/api/tasks";
 import { $accounts } from "./auth";
+import { createTaskFx, patchTaskFx } from "./tasks-changes";
 import { $newSubtaskOf, $openTask, $taskAccounts, $tasks, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
@@ -19,14 +20,52 @@ const without = <T>(all: Record<string, T>, keys: string[]) => Object.fromEntrie
 const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
   Object.fromEntries(Object.entries(all).filter(([, x]) => accounts.some((a) => a.email === x.account)));
 
-export const $taskDrafts = createStore<Kept<{ typed: TaskDraft }>>({})
-  .on(taskTyped, (all, { task, typed }) => ({ ...all, [task.key]: { account: task.account, typed: { ...all[task.key]?.typed, ...typed } } }))
+/** A save that found the sign-in expired gives its text back, unless the account signed out meanwhile */
+const refusedText = sample({
+  clock: patchTaskFx.fail,
+  source: $accounts,
+  filter: (accounts, { params, error }) => error.kind === "not_signed_in" && accounts.some((a) => a.email === params.task.account),
+  fn: (_, { params: { task, changes } }): { task: Task; back: TaskDraft } => ({
+    task,
+    back: {
+      ...(changes.title === undefined ? {} : { title: changes.title }),
+      ...(changes.notes === undefined ? {} : { notes: changes.notes }),
+      ...(changes.due === undefined ? {} : { due: changes.due ?? "" }),
+    },
+  }),
+}).filter({ fn: ({ back }) => Object.keys(back).length > 0 });
+const refusedLine = sample({
+  clock: createTaskFx.fail,
+  source: $accounts,
+  filter: (accounts, { params, error }) => error.kind === "not_signed_in" && accounts.some((a) => a.email === params.list.account),
+  fn: (_, { params: { list, title, parent } }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title }),
+});
+
+/** back: what a refused save gave back; what is typed is newer */
+export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft }>>({})
+  .on(taskTyped, (all, { task, typed }) => ({
+    ...all,
+    [task.key]: { ...all[task.key], account: task.account, typed: { ...all[task.key]?.typed, ...typed } },
+  }))
+  .on(refusedText, (all, { task, back }) => {
+    const { typed = {}, back: before } = all[task.key] ?? {};
+    return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
+  })
   .on(taskDraftDone, (all, key) => without(all, [key]))
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
 
-export const $typedLines = createStore<Kept<{ text: string }>>({})
-  .on(lineTyped, (all, { id, account, text }) => (text ? { ...all, [id]: { account, text } } : without(all, [id])))
+/** next: the titles of refused saves. They come into the line one by one, each once the one before has left it */
+export const $typedLines = createStore<Kept<{ text: string; next?: string[] }>>({})
+  .on(lineTyped, (all, { id, account, text }) => {
+    const { next = [] } = all[id] ?? {};
+    if (text) return { ...all, [id]: { account, text, next } };
+    return next.length ? { ...all, [id]: { account, text: next[0], next: next.slice(1) } } : without(all, [id]);
+  })
+  .on(refusedLine, (all, { id, account, text }) => {
+    const line = all[id];
+    return { ...all, [id]: line ? { ...line, next: [...(line.next ?? []), text] } : { account, text } };
+  })
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
 

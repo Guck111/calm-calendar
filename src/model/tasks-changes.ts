@@ -6,6 +6,7 @@ import type { AppError } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { isTemp, lastOpenSubtask, nesting } from "@/shared/lib/tasks";
 import { actionFailed, actionStarted } from "./events";
+import { sessionLost } from "./auth";
 import { $taskLists, $tasks, accountGone, isGone, taskAdded, taskReplaced, taskSet, tasksRemoved, tasksRestored } from "./tasks";
 import { soundPlayed } from "./ui-sound";
 
@@ -325,3 +326,6 @@ sample({
   target: tasksRemoved,
 });
 refusedWhileSignedIn(clearCompletedFx, ([first]) => first.account);
+
+const refusals = merge([patchTaskFx.failData, createTaskFx.failData, moveTaskFx.failData, deleteTaskFx.failData, clearCompletedFx.failData]);
+sample({ clock: refusals, filter: (e) => e.kind === "not_signed_in", target: sessionLost });

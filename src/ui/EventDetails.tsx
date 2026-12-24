@@ -29,7 +29,7 @@ import { eventPageInAccount, fileInAccount } from "@/shared/lib/meeting";
 import { plainText } from "@/shared/lib/plain-text";
 import { describeRule, parseRecurrence } from "@/shared/lib/rrule";
 import { titleOf } from "@/shared/lib/title";
-import { wallClock, zoneLabel, zoneMoment } from "@/shared/lib/tz";
+import { sameZone, wallClock, zoneLabel, zoneMoment } from "@/shared/lib/tz";
 import { Button, cx } from "./Button";
 import { CardKey } from "./CardKey";
 import s from "./EventEditor.module.css";
@@ -105,7 +105,7 @@ const ZoneNote = ({ event }: { event: CalendarEvent }) => {
         <div>{zoneMoment(event.end, event.endTimeZone)}</div>
       </div>
     );
-  if (zone === localTimeZone()) return null;
+  if (sameZone(zone, localTimeZone())) return null;
   const range = formatTimeRange(wallClock(event.start, zone), wallClock(event.end, zone));
   return (
     <p className={s.note}>

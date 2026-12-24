@@ -256,6 +256,7 @@ export const ko: Dict = {
     empty: "할 일이 없습니다",
     loadFailed: (message: string) => `할 일을 불러오지 못했습니다: ${message}`,
     saveFailed: (message: string) => `할 일을 저장하지 못했습니다: ${message}`,
+    pasteCut: (max: number) => `Google은 여기에 최대 ${max}자까지 저장합니다. 붙여넣은 텍스트의 끝부분이 잘렸습니다`,
     noCalendar: "이 계정에는 일정을 추가할 수 있는 캘린더가 없습니다",
   },
   findTime: {

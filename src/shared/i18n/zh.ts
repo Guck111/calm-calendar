@@ -252,6 +252,7 @@ export const zh: Dict = {
     empty: "没有任务",
     loadFailed: (message: string) => `无法加载任务：${message}`,
     saveFailed: (message: string) => `无法保存任务：${message}`,
+    pasteCut: (max: number) => `Google 在此最多保存 ${max} 个字符，粘贴文本的末尾已被截掉`,
     noCalendar: "此账号没有可添加活动的日历",
   },
   findTime: {

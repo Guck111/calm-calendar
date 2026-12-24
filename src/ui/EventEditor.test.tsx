@@ -4,6 +4,7 @@ import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "@/model/editor";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
+import { toCalendarEvent } from "@/shared/api/google-events";
 import { oneCopyPerMeeting } from "@/shared/api/load";
 import { setLang, t } from "@/shared/i18n";
 import { followingRecurrence } from "@/shared/api/series/plan";
@@ -1413,6 +1414,15 @@ describe("details of the card and the form", () => {
     cleanup();
     await opened({ timeZone: home });
     expect(document.querySelector("[class*=note]")).toBeNull();
+  });
+
+  it("two names of one zone are one zone, so the card has a single line", async () => {
+    const at = (zone: string) => ({ dateTime: "2026-11-12T10:00:00+05:30", timeZone: zone });
+    const raw = { id: "e1", status: "confirmed", summary: "Call", start: at("Asia/Calcutta"), end: { ...at("Asia/Kolkata"), dateTime: "2026-11-12T11:00:00+05:30" } };
+    const { timeZone, endTimeZone, start, end } = toCalendarEvent(MINE, raw as never) as CalendarEvent;
+    await opened({ timeZone, endTimeZone, start, end });
+    expect(screen.queryByText(/^(Calcutta|Kolkata): /)).toBeNull();
+    expect(document.querySelectorAll("[class*=note]")).toHaveLength(1);
   });
 
   it("the form says when the event ends in its own zone, follows the fields and stops when one zone is left", async () => {
