@@ -140,7 +140,7 @@ npm test               # dates, event layout, quick add parser, reminders, forms
 npm run typecheck      # types; first writes the classes of the CSS modules to .css-types/ (scripts/css-types.mjs), as npm ci does
 npx tsc -p e2e         # types of the end-to-end tests
 npx tsc -p promo       # types of the build for screenshots and videos
-npm run lint           # code rules (oxlint) of the app, analytics/, e2e/ and scripts/; install analytics/ first here too
+npm run lint           # code rules (oxlint) of the app, analytics/src/, e2e/ and scripts/; install analytics/ first here too
 npm run knip           # unused files, exports and dependencies of the app and analytics/ (install analytics/ first: npm ci --prefix analytics); knip.ts lists the entry points
 cd src-tauri; cargo test
 cargo clippy --all-targets -- -D warnings   # Rust lints; CI fails on any warning

@@ -1,6 +1,6 @@
 // Window with all keyboard shortcuts: "?" anywhere except an input field, or a command in the Ctrl+K menu.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { t } from "@/shared/i18n";
 import { shortcutsRequested } from "@/model/shortcuts";
 import { DEFAULT_QUICK_HOTKEY } from "@/shared/lib/hotkeys";
@@ -9,21 +9,19 @@ import { shortcutGroups } from "@/shared/lib/shortcuts";
 import { Button } from "./Button";
 import { Close } from "./icons";
 import { isTyping } from "./isTyping";
+import { isCovered, useLayer } from "./layers";
 import p from "./Popup.module.css";
 import k from "./Shortcuts.module.css";
 
 const ShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
   const [hotkey, setHotkey] = useState<string | null>(DEFAULT_QUICK_HOTKEY);
   useEffect(() => void readSettings().then((st) => setHotkey(st.quick_hotkey)), []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useRef<HTMLDivElement>(null);
+  useLayer(dialog, onClose);
 
   return (
     <div className={p.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`${p.dialog} ${k.dialog}`} role="dialog" aria-modal="true" aria-label={t.shortcuts.title}>
+      <div ref={dialog} className={`${p.dialog} ${k.dialog}`} role="dialog" aria-modal="true" aria-label={t.shortcuts.title}>
         <div className={p.head}>
           <h2>{t.shortcuts.title}</h2>
           <Button variant="ghost" icon onClick={onClose} aria-label={t.common.close} autoFocus>
@@ -70,7 +68,7 @@ export const Shortcuts = () => {
       // "?" is Shift+/ on the English layout, Shift+7 on the Russian one; e.key is the same
       if (e.key !== "?" && !(e.code === "Slash" && e.shiftKey)) return;
       // not opened on top of another window (card, form, menu)
-      if (document.querySelector('[role="dialog"]')) return;
+      if (isCovered()) return;
       e.preventDefault();
       request();
     };

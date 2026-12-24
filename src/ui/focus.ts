@@ -4,23 +4,27 @@
 // - when what had the focus is gone (deleted, saved, folded away), the focus goes to what stood next to it. Left alone,
 //   the browser drops it to the page: the next Tab starts anywhere, and a screen reader says nothing.
 // Only after a key: with the mouse nothing moves.
+import { isOnList, topWindow } from "./layers";
 import { FIELD_POPUP } from "./useFieldPopup";
 
 /** a window that holds the focus; the attribute is for one that is not a dialog */
-const PANEL = "[data-holds-focus]";
-const MODAL = `[role="dialog"][aria-modal="true"], ${PANEL}`;
+const MODAL = '[role="dialog"][aria-modal="true"], [data-holds-focus]';
 const STOPS = "button, a[href], input, select, textarea, summary, [tabindex]";
 /** the view of the calendar, whose content is another after a turn of the page: nothing in it stands for what is gone */
 const VIEW = "[data-focus-view]";
 /** where the focus rests when nothing near is left */
 const REST = "[data-focus-rest]";
 
+/** One opening of a window, `from` where the focus was: the side panel stays in the page when it is closed, and the next
+ *  time it opens from another place. null: opened with the mouse, or with the focus nowhere */
+type Opening = { el: HTMLElement; from: Place | null };
+
 type Place = {
   el: HTMLElement;
   parents: HTMLElement[];
   /** all that could have the focus then, in the order of the page */
   order: HTMLElement[];
-  modal: HTMLElement | null;
+  opening: Opening | null;
 };
 
 const isShown = (el: HTMLElement): boolean => el.isConnected && !el.closest("[inert]") && (el.checkVisibility?.({ visibilityProperty: true }) ?? !el.closest("[hidden]"));
@@ -42,8 +46,6 @@ const tabOrder = (modal: HTMLElement): HTMLElement[] => {
   return all.filter((el) => !isSkipped(el, all));
 };
 
-const topModal = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(MODAL)].filter(isShown).at(-1) ?? null;
-const isOpen = (modal: HTMLElement): boolean => modal.matches(MODAL) && isShown(modal);
 const isAfter = (el: Node, other: Node): boolean => (el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 const parentsOf = (el: HTMLElement): HTMLElement[] => {
@@ -72,6 +74,8 @@ const standIn = (lost: Place): HTMLElement | null => {
   const moved = movedEvent(lost);
   if (moved) return moved;
   for (const parent of lost.parents) {
+    // it stood next to the whole calendar, as "Undo" and the cards in the corner do: any event would be a stranger
+    if (parent.querySelector(VIEW)) break;
     const near = folding(parent) ?? nextTo(lost, parent);
     if (near) return near;
     if (parent.matches(VIEW)) break;
@@ -94,17 +98,15 @@ export const keepFocus = (): (() => void) => {
   /** a control that is off for a while, as a line that is being saved is: it gets the focus back */
   let waiting: Wait | null = null;
   let frame = 0;
-  /** where the focus came from, for each window over the page; null: it was opened with the mouse */
-  const openers = new WeakMap<HTMLElement, Place | null>();
-  /** the side panel stays in the page when it is closed, and the next time it opens from another place */
-  let panel: HTMLElement | null = null;
+  // Stryker disable next-line ArrayDeclaration: a text among them is no window and is dropped
+  let openings: Opening[] = [];
 
-  const placeOf = (el: HTMLElement): Place => ({ el, parents: parentsOf(el), order: stopsIn(document), modal: el.closest<HTMLElement>(MODAL) });
-
-  const opened = (modal: HTMLElement) => {
-    if (openers.has(modal)) return;
-    openers.set(modal, byKey ? (last ?? waiting?.lost ?? null) : null);
-    if (modal.matches(PANEL)) panel = modal;
+  const openingOf = (el: HTMLElement): Opening => {
+    const known = openings.find((opening) => opening.el === el);
+    if (known) return known;
+    const opening = { el, from: byKey ? (last ?? waiting?.lost ?? null) : null };
+    openings.push(opening);
+    return opening;
   };
 
   const stopWaiting = () => {
@@ -116,26 +118,33 @@ export const keepFocus = (): (() => void) => {
     const el = e.target as HTMLElement;
     // the list of a field gives the focus back to it by itself
     if (el.closest(`[${FIELD_POPUP}]`)) return;
-    const place = placeOf(el);
-    if (place.modal) opened(place.modal);
+    const modal = el.closest<HTMLElement>(MODAL);
+    const place = { el, parents: parentsOf(el), order: stopsIn(document), opening: modal && openingOf(modal) };
     if (el !== waiting?.instead) stopWaiting();
     last = place;
   };
 
   /** where the focus goes when `lost` is gone; null: nowhere, the window it was in was opened with the mouse */
   const successor = (lost: Place): HTMLElement | null => {
-    if (!lost.modal || isOpen(lost.modal)) return standIn(lost);
-    const opener = openers.get(lost.modal);
-    if (!opener) return null;
-    return isStop(opener.el) ? opener.el : successor(opener);
+    if (!lost.opening || openings.includes(lost.opening)) return standIn(lost);
+    const { from } = lost.opening;
+    if (!from) return null;
+    return isStop(from.el) ? from.el : successor(from);
   };
 
-  const moveFrom = (lost: Place) => successor(lost)?.focus();
+  /** the same within reach: what is under the window on top is not */
+  const reachable = (lost: Place): HTMLElement | null => {
+    const next = successor(lost);
+    const top = topWindow();
+    return next && top && !top.contains(next) ? (tabOrder(top)[0] ?? null) : next;
+  };
+
+  const moveFrom = (lost: Place) => reachable(lost)?.focus();
 
   const waitFor = (lost: Place) => {
     const wait: Wait = { lost };
     wait.timer = window.setTimeout(() => {
-      wait.instead = successor(lost);
+      wait.instead = reachable(lost);
       wait.instead?.focus();
     }, WAIT_MS);
     waiting = wait;
@@ -153,22 +162,19 @@ export const keepFocus = (): (() => void) => {
   };
 
   const check = () => {
+    openings = openings.filter(({ el }) => isOnList(el));
     if (waiting && !isOff(waiting.lost.el)) {
       const { lost } = waiting;
       stopWaiting();
       if (isStop(lost.el)) lost.el.focus();
       else moveFrom(lost);
     }
-    const modal = topModal();
-    if (modal && !openers.has(modal)) {
-      opened(modal);
+    const modal = topWindow();
+    if (modal && !openings.some(({ el }) => el === modal)) {
+      openingOf(modal);
       if (byKey && !modal.contains(document.activeElement)) tabOrder(modal)[0]?.focus();
     }
     if (last) follow(last);
-    if (panel && !isOpen(panel)) {
-      openers.delete(panel);
-      panel = null;
-    }
   };
 
   // two frames: a component that knows better where the focus goes puts it there first
@@ -185,7 +191,7 @@ export const keepFocus = (): (() => void) => {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Tab" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
-    const modal = topModal();
+    const modal = topWindow();
     if (!modal) return;
     const stops = tabOrder(modal);
     const from = document.activeElement ?? document.body;
@@ -203,6 +209,8 @@ export const keepFocus = (): (() => void) => {
   const early = { capture: true, signal };
   const onAnyKey = () => {
     byKey = true;
+    // let go on purpose, as the search is by Esc: the focus is nowhere, and nothing brings it back there
+    if (last && document.activeElement === document.body && isStop(last.el)) last = null;
     // the person goes on from where the focus waits
     if (waiting?.instead) stopWaiting();
   };
@@ -213,7 +221,7 @@ export const keepFocus = (): (() => void) => {
   window.addEventListener("keydown", onAnyKey, early);
   window.addEventListener("pointerdown", onPointer, early);
   // a screen reader presses a button with a click of its own, without a key
-  window.addEventListener("click", (e) => void (byKey ||= e.detail === 0), early);
+  window.addEventListener("click", (e) => e.detail === 0 && onAnyKey(), early);
   // after the handlers of the page: the list of a field gives the focus back before Tab goes on from it
   const late = { signal };
   window.addEventListener("keydown", onKeyDown, late);

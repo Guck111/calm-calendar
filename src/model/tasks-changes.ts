@@ -6,12 +6,15 @@ import type { AppError } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { isTemp, lastOpenSubtask, nesting } from "@/shared/lib/tasks";
 import { actionFailed, actionStarted } from "./events";
+import { sessionLost } from "./auth";
 import { $taskLists, $tasks, accountGone, isGone, taskAdded, taskReplaced, taskSet, tasksRemoved, tasksRestored } from "./tasks";
 import { soundPlayed } from "./ui-sound";
 
 /** tick or un-tick: the task's key */
 export const taskToggled = createEvent<string>();
-export const taskChanged = createEvent<{ key: string; changes: TaskChanges }>();
+/** typed: a save of the editor, whose text must not be lost; a day a task is dragged to is not */
+type Change = { key: string; changes: TaskChanges; typed?: boolean };
+export const taskChanged = createEvent<Change>();
 /** the app gives a task the day of the event made from it */
 export const taskScheduled = createEvent<{ key: string; changes: TaskChanges }>();
 /** with a parent (its Google id) the new task is a subtask */
@@ -23,7 +26,7 @@ export const taskDeleted = createEvent<string>();
 export const completedCleared = createEvent<string>();
 
 /** alone: no other change of the task is on its way, so the task on screen is as Google has it */
-type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean };
+type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean; typed?: boolean };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
 type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
 export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
@@ -68,7 +71,13 @@ const $saving = createStore<Record<string, number>>({})
  *  is still to come then */
 export const $inGoogle = createStore<Record<string, Task>>({})
   .on(patchTaskFx, (all, { task, alone }) => (alone ? { ...all, [task.key]: task } : all))
-  .on(patchTaskFx.done, (all, { result }) => ({ ...all, [result.key]: result }))
+  // an answer that comes after the sign-out of its account is of no task here
+  .on(sample({
+    clock: patchTaskFx.doneData,
+    source: $taskLists,
+    filter: (lists, { account }) => lists.some((x) => x.account === account),
+    fn: (_, task) => task,
+  }), (all, task) => ({ ...all, [task.key]: task }))
   // Stryker disable next-line ArrowFunction: it only frees memory: the tasks of a new sign-in are read once no change is on its way, and the next change writes them anew
   .on(accountGone, (all, gone) =>
     // Stryker disable next-line MethodExpression: the same
@@ -109,7 +118,7 @@ const applyChanges = (task: Task, changes: TaskChanges): Task => {
   return next;
 };
 
-const changeRequested = createEvent<{ key: string; changes: TaskChanges }>();
+const changeRequested = createEvent<Change>();
 
 sample({
   clock: taskToggled,
@@ -120,15 +129,15 @@ sample({
 sample({ clock: taskChanged, target: changeRequested });
 sample({ clock: taskToggled, fn: () => "switch" as const, target: soundPlayed });
 
-const acceptedOf = (asked: Event<{ key: string; changes: TaskChanges }>) =>
+const acceptedOf = (asked: Event<Change>) =>
   sample({
     clock: asked,
     source: { tasks: $tasks, versions: $versions, moving: $moving, saving: $saving },
-    fn: ({ tasks, versions, moving, saving }, { key, changes }) => {
+    fn: ({ tasks, versions, moving, saving }, { key, changes, typed }) => {
       const task = tasks.find((x) => x.key === key);
       if (!task || isTemp(task) || moving[key]) return null;
       const real = realChanges(task, changes);
-      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1, alone: !saving[key] } : null;
+      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1, alone: !saving[key], typed } : null;
     },
   }).filterMap((p) => p ?? undefined);
 const askedChangeAccepted = acceptedOf(changeRequested);
@@ -325,3 +334,6 @@ sample({
   target: tasksRemoved,
 });
 refusedWhileSignedIn(clearCompletedFx, ([first]) => first.account);
+
+const refusals = merge([patchTaskFx.failData, createTaskFx.failData, moveTaskFx.failData, deleteTaskFx.failData, clearCompletedFx.failData]);
+sample({ clock: refusals, filter: (e) => e.kind === "not_signed_in", target: sessionLost });

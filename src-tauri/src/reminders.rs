@@ -5,7 +5,7 @@
 use crate::config::AlertMode;
 use crate::sound::Sound;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_notification::NotificationExt;
@@ -70,7 +70,8 @@ pub struct Reminders {
     snoozed: Mutex<Vec<Reminder>>,
     /// prominent reminders currently in the window on top of all windows
     open: Mutex<Vec<Reminder>>,
-    shown: Mutex<HashSet<String>>,
+    /// when each was due, by its key
+    shown: Mutex<HashMap<String, i64>>,
     changed: Notify,
 }
 
@@ -262,7 +263,7 @@ impl Reminders {
         {
             let mut shown = self.shown.lock().await;
             for r in items.iter().filter(|r| r.at <= now) {
-                if !shown.insert(r.key.clone()) || now - r.at > LATE_LIMIT_MS {
+                if shown.insert(r.key.clone(), r.at).is_some() || now - r.at > LATE_LIMIT_MS {
                     continue;
                 }
                 match route(r, mode, quiet, notifications_on) {
@@ -272,10 +273,11 @@ impl Reminders {
                 }
             }
             // snoozed ones are shown once; so the set doesn't grow forever,
-            // forget keys that are not in the schedule
+            // forget keys that are not in the schedule. One taken out right after it was shown may come back while it could
+            // still be shown: notifications turned off and on again
             self.snoozed.lock().await.retain(|r| r.at > now);
             let keys: HashSet<&String> = items.iter().map(|r| &r.key).collect();
-            shown.retain(|k| keys.contains(k));
+            shown.retain(|k, at| keys.contains(k) || now - *at <= LATE_LIMIT_MS);
         }
         let notifications = without_repeated_alerts(notifications);
         let alerted = !new_alerts.is_empty();
@@ -788,7 +790,7 @@ mod tests {
         state.replace(vec![r("on_limit", 0), r("too_late", -1)]).await;
         let pass = state.take_due(LATE_LIMIT_MS, AlertMode::Off, false, true).await;
         assert_eq!(keys(&pass.notifications), ["on_limit"]);
-        assert!(state.shown.lock().await.contains("too_late"));
+        assert!(state.shown.lock().await.contains_key("too_late"));
     }
 
     #[tokio::test]
@@ -800,14 +802,28 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn reminder_returning_to_the_schedule_is_shown_again() {
+    async fn a_reminder_is_not_shown_again_when_notifications_are_turned_off_and_on_right_after_it() {
         let state = Reminders::default();
-        state.replace(vec![r("a", 0)]).await;
-        state.take_due(0, AlertMode::Off, false, true).await;
+        let due = 100 * MIN;
+        for late in [0, MIN, LATE_LIMIT_MS] {
+            state.replace(vec![r("a", due)]).await;
+            let shown = state.take_due(due + late, AlertMode::Off, false, true).await;
+            assert_eq!(keys(&shown.notifications), if late == 0 { vec!["a"] } else { vec![] }, "{late}");
+            drop(shown);
+            state.keep_alerts_only(|| false).await;
+            state.take_due(due + late, AlertMode::Off, false, true).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reminder_out_of_the_schedule_is_forgotten_once_it_would_be_too_late_to_show() {
+        let state = Reminders::default();
+        let due = 100 * MIN;
+        state.replace(vec![r("a", due)]).await;
+        state.take_due(due, AlertMode::Off, false, true).await;
         state.replace(vec![]).await;
-        state.take_due(MIN, AlertMode::Off, false, true).await;
-        state.replace(vec![r("a", MIN)]).await;
-        assert_eq!(keys(&state.take_due(MIN, AlertMode::Off, false, true).await.notifications), ["a"]);
+        state.take_due(due + LATE_LIMIT_MS + 1, AlertMode::Off, false, true).await;
+        assert!(state.shown.lock().await.is_empty());
     }
 
     #[tokio::test]

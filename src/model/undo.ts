@@ -18,6 +18,7 @@ import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
+import { maybeMoved } from "./moved-meanwhile";
 import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
@@ -44,7 +45,7 @@ export const undoDismissed = createEvent();
 
 /** Undo move: the previous time is saved the same way as a move, but gives no new "Undo" bar */
 export const restoreMoveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, void, AppError>(
-  ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
+  async ({ event, start, end }) => void (await moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id })),
 );
 
 /** waits ms and returns its bar's token */
@@ -100,9 +101,9 @@ const moveStarted = sample({
   clock: moveFx.done,
   source: { token: $token, pending: $pending },
   filter: ({ pending }) => pending?.kind !== "deleted",
-  fn: ({ token }, { params }): { prev: Pending | null; next: Pending } => ({
+  fn: ({ token }, { params, result }): { prev: Pending | null; next: Pending } => ({
     prev: null,
-    next: { kind: "moved", token: token + 1, title: params.event.title, event: params.event },
+    next: { kind: "moved", token: token + 1, title: params.event.title, event: result ?? params.event },
   }),
 });
 
@@ -316,10 +317,6 @@ sample({ clock: settled, target: hidingEnded });
 /** the deletion of an event an earlier save took to another calendar meanwhile: it is looked for there, after a restart too */
 const followed = (list: Change[], { was, calendarId }: { was: string; calendarId: string }): Change[] =>
   list.map((c) => (deleteKey(c.draft.movingTo ?? calendarOf(c.draft), c.draft.id as string) === was ? { ...c, draft: { ...c.draft, movingTo: calendarId } } : c));
-
-/** no answer to the move came: Google is asked for the event in both calendars */
-const maybeMoved = saveFx.fail.filterMap(({ params, error: { draft } }) =>
-  draft?.movingTo ? { was: keyOf(params), calendarId: draft.movingTo } : undefined);
 
 const withoutKeys = (list: Change[], keys: string[]) =>
   list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;

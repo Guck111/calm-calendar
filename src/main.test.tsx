@@ -40,6 +40,7 @@ vi.mock("./shared/lib/theme", () => ({
   followTheme: step("followTheme"),
 }));
 vi.mock("./shared/api/install", () => ({ readFirstRun: Object.assign(async () => false, { toString: () => "readFirstRun" }) }));
+vi.mock("./shared/api/quit", () => ({ answerQuit: step("answerQuit") }));
 vi.mock("./shared/api/feeds", () => ({ dropRemovedFeeds: step("dropRemovedFeeds") }));
 vi.mock("./shared/lib/appearance", () => ({
   startingAppearance: (...args: unknown[]) => {
@@ -108,10 +109,21 @@ describe("the page", () => {
   it.each(["", "?window=widget", "?window=settings"])("at '%s' keeps Tab inside a window over the page", async (search) => {
     await open(search);
     document.body.insertAdjacentHTML("beforeend", '<div role="dialog" aria-modal="true"><button type="button">Close</button></div>');
+    // the page has loaded its modules anew
+    const { openLayer } = await import("./ui/layers");
+    const close = openLayer(document.body.lastElementChild as HTMLElement, () => {});
     const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     document.body.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
     expect(document.activeElement?.textContent).toBe("Close");
+    close();
+  });
+
+  it.each(["", "?window=widget", "?window=settings"])("at '%s' keeps a press with the control where it began", async (search) => {
+    await open(search);
+    const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
   });
 
   it.each(["", "?window=widget", "?window=quick", "?window=settings", "?window=agenda", "?window=alert"])("at '%s' keeps the keys of an input method from every handler", async (search) => {
@@ -138,6 +150,7 @@ describe("the page", () => {
       "applyAppearance(soft)",
       "followAppearance",
       "followUiSound",
+      "answerQuit",
       "initGlass",
       "followLang",
       "followFormat",
@@ -155,6 +168,7 @@ describe("the page", () => {
     expect(mocks.setup).not.toContain("dropRemovedFeeds");
     expect(mocks.setup).toContain("followLang");
     expect(mocks.setup).toContain("followFormat");
+    expect(mocks.setup).toContain("answerQuit");
   });
 
   it("draws the same window again in place when the language or a format changes", async () => {

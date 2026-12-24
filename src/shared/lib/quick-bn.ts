@@ -5,6 +5,9 @@ const HOUR = "ঘণ্টা|ঘন্টা";
 /** «-এ» is written joined: «শুক্রবারে», «রাতে», «সকালে» */
 const LOC = "(?:ে|য়)?";
 
+/** «নভেম্বর», «নভেম্বরে», «নভেম্বরের»: a month with each of its case endings */
+const inCases = (month: string): string => ["", "ের", "র", "ে", "তে"].map((ending) => `${month}${ending}/99`).join("|");
+
 export const parseQuickBn = makeIndicParser({
   today: "আজ",
   // «কাল» means both yesterday and tomorrow; in a calendar it's tomorrow. «সকাল» and «বিকাল» are not affected: there is a letter before «কাল»
@@ -14,18 +17,18 @@ export const parseQuickBn = makeIndicParser({
   inDays: "(\\d+)\\s+দিন\\s+(?:পরে|পর)",
   inWeeks: "(\\d+)\\s+সপ্তাহ\\s+(?:পরে|পর)",
   months: [
-    "জানুয়ারি|জানুয়ারী|jan",
-    "ফেব্রুয়ারি|ফেব্রুয়ারী|feb",
-    "মার্চ|mar",
-    "এপ্রিল|apr",
-    "মে|may",
-    "জুন|jun",
-    "জুলাই|jul",
-    "আগস্ট|অগাস্ট|aug",
-    "সেপ্টেম্বর|sep",
-    "অক্টোবর|oct",
-    "নভেম্বর|nov",
-    "ডিসেম্বর|dec",
+    [inCases("জানুয়ারি"), inCases("জানুয়ারী"), "january"].join("|"),
+    [inCases("ফেব্রুয়ারি"), inCases("ফেব্রুয়ারী"), "february"].join("|"),
+    [inCases("মার্চ"), "march"].join("|"),
+    [inCases("এপ্রিল"), "april"].join("|"),
+    [inCases("মে"), "may"].join("|"),
+    [inCases("জুন"), "june"].join("|"),
+    [inCases("জুলাই"), "জুলাইয়ে/99", "জুলাইয়ের/99", "july"].join("|"),
+    [inCases("আগস্ট"), inCases("অগাস্ট"), "august"].join("|"),
+    [inCases("সেপ্টেম্বর"), "september"].join("|"),
+    [inCases("অক্টোবর"), "october"].join("|"),
+    [inCases("নভেম্বর"), "november"].join("|"),
+    [inCases("ডিসেম্বর"), "december"].join("|"),
   ],
   // «১লা», «২রা», «৪ঠা», «৫ই», «২১শে»
   ordinal: "ই|লা|রা|ঠা|শে",

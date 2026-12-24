@@ -4,6 +4,7 @@ import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "@/model/editor";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
+import { toCalendarEvent } from "@/shared/api/google-events";
 import { oneCopyPerMeeting } from "@/shared/api/load";
 import { setLang, t } from "@/shared/i18n";
 import { followingRecurrence } from "@/shared/api/series/plan";
@@ -11,6 +12,7 @@ import { formatFullDate, formatShortDate, formatTime, formatTimeRange, localTime
 import { fromZoned, wallClock } from "@/shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
+import { isCovered } from "./layers";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_href: string) => {}) }));
 vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
@@ -521,7 +523,7 @@ describe("event form", () => {
     const { saves } = await created();
     type(screen.getByLabelText("End time"), "08:00");
     fireEvent.click(button("Save"));
-    await waitFor(() => expect(dialog()?.textContent).toMatch(/end/i));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/end/i));
     expect(saves).not.toHaveBeenCalled();
   });
 
@@ -1329,7 +1331,7 @@ describe("details of the card and the form", () => {
     renderIn(scope, <EventEditor />);
     expect(dialog()?.querySelector("[class*=error]")).toBeNull();
     fireEvent.click(button("Yes"));
-    await waitFor(() => expect(screen.getByText("No internet")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("No internet"));
   });
 
   it("the current answer is the key in the event's color", async () => {
@@ -1413,6 +1415,22 @@ describe("details of the card and the form", () => {
     cleanup();
     await opened({ timeZone: home });
     expect(document.querySelector("[class*=note]")).toBeNull();
+  });
+
+  it("a zone of the end alone is kept, the zone of this computer too", () => {
+    const end = { dateTime: "2026-11-12T11:00:00Z", timeZone: localTimeZone() };
+    const raw = { id: "e1", status: "confirmed", summary: "Call", start: { dateTime: "2026-11-12T10:00:00Z" }, end };
+    expect(toCalendarEvent(MINE, raw as never)).toMatchObject({ endTimeZone: localTimeZone() });
+  });
+
+  it("two names of one zone are one zone, so the card has a single line, and none on a computer in that zone", async () => {
+    const at = (zone: string) => ({ dateTime: "2026-11-12T10:00:00+05:30", timeZone: zone });
+    const raw = { id: "e1", status: "confirmed", summary: "Call", start: at("Asia/Calcutta"), end: { ...at("Asia/Kolkata"), dateTime: "2026-11-12T11:00:00+05:30" } };
+    const { timeZone, endTimeZone, start, end } = toCalendarEvent(MINE, raw as never) as CalendarEvent;
+    await opened({ timeZone, endTimeZone, start, end });
+    expect(screen.queryByText(/^(Calcutta|Kolkata): /)).toBeNull();
+    const here = ["Asia/Calcutta", "Asia/Kolkata"].includes(localTimeZone());
+    expect(document.querySelectorAll("[class*=note]")).toHaveLength(here ? 0 : 1);
   });
 
   it("the form says when the event ends in its own zone, follows the fields and stops when one zone is left", async () => {
@@ -1530,6 +1548,15 @@ describe("details of the card and the form", () => {
     type(screen.getByPlaceholderText("Title"), "Gym");
     expect(fireEvent.submit(screen.getByPlaceholderText("Title").closest("form") as HTMLFormElement)).toBe(false);
     await waitFor(() => expect(saves).toHaveBeenCalled());
+  });
+
+  it("a saved form gives the keys back to the calendar", async () => {
+    await created();
+    expect(isCovered()).toBe(true);
+    type(screen.getByPlaceholderText("Title"), "Gym");
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(isCovered()).toBe(false);
   });
 
   it("the form's cross closes it, its Delete deletes", async () => {
@@ -1656,6 +1683,10 @@ describe("guest and attachment fields in detail", () => {
     fireEvent.blur(link());
     expect(link().getAttribute("aria-invalid")).toBe("false");
     expect(fireEvent.keyDown(link(), { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    type(link(), "not a link");
+    fireEvent.keyDown(link(), { key: "Enter" });
+    expect(screen.getByRole("alert").textContent).toBe(t.editor.badAttachment);
     type(link(), "https://drive.google.com/file/d/abc/view");
     fireEvent.keyDown(link(), { key: "a" });
     expect(screen.queryByText("Google Drive")).toBeNull();

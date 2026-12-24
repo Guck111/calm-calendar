@@ -256,6 +256,7 @@ export const ko: Dict = {
     empty: "할 일이 없습니다",
     loadFailed: (message: string) => `할 일을 불러오지 못했습니다: ${message}`,
     saveFailed: (message: string) => `할 일을 저장하지 못했습니다: ${message}`,
+    pasteCut: (max: number) => `Google은 여기에 최대 ${max}자까지 저장합니다. 붙여넣은 텍스트의 끝부분이 잘렸습니다`,
     noCalendar: "이 계정에는 일정을 추가할 수 있는 캘린더가 없습니다",
   },
   findTime: {
@@ -475,7 +476,7 @@ export const ko: Dict = {
     title: "Calm Calendar가 마음에 드시나요?",
     text: "Microsoft Store에 평점을 남기면 다른 사람들이 앱을 찾는 데 도움이 됩니다. 몇 초면 됩니다.",
     rate: "Store에서 평가하기",
-    later: "나중에",
+    later: "지금은 안 함",
   },
   calmHint: {
     title: "새로운 스타일: Calm",

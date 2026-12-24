@@ -39,7 +39,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/shared/api/google-events.ts": {
-      "eslint(complexity): function has a complexity of 27. Maximum allowed is 20.": 1,
+      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
     },
     "src/shared/api/memory.ts": {
@@ -53,7 +53,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/shared/api/series/save.ts": {
-      "eslint(complexity): async function has a complexity of 30. Maximum allowed is 20.": 1
+      "eslint(complexity): async function has a complexity of 28. Maximum allowed is 20.": 1
     },
     "src/shared/lib/free.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
@@ -113,7 +113,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/ui/Settings.tsx": {
-      "eslint(max-lines): File has too many lines (778).": 1,
+      "eslint(max-lines): File has too many lines (775).": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
       "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'openSection'": 1,
       "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'untouched'": 3
@@ -152,7 +152,6 @@
       "react-hooks(exhaustive-deps): React Hook useMemo has unnecessary dependency: localeVersion": 1
     },
     "src/ui/UpdateButton.tsx": {
-      "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
     },
     "src/ui/ViewMenu.tsx": {

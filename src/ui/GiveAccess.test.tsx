@@ -140,6 +140,6 @@ describe("give access", () => {
 
   it("shows why the sign-in failed", async () => {
     await show("drive", [[$authError, "Sign-in timed out"]]);
-    expect(screen.getByText("Sign-in timed out")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Sign-in timed out");
   });
 });

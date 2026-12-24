@@ -2,6 +2,7 @@
 // through the group and choose at once, as the browser's own radio buttons do.
 import { type ComponentPropsWithRef, type KeyboardEvent, useRef } from "react";
 import { isRtl } from "@/shared/i18n";
+import { isCovered } from "./layers";
 
 /** for each button of the group */
 export const choice = (role: "radio" | "tab", chosen: boolean) => ({
@@ -42,7 +43,9 @@ export const ChoiceGroup = (props: Props) => {
     <div
       {...props}
       onPointerDown={(e) => {
-        byMouse.current = e.currentTarget.closest('[role="dialog"]') === null;
+        // a press between the buttons leaves the focus where it was
+        const button = (e.target as Element).closest('[role="radio"], [role="tab"]');
+        byMouse.current = button !== null && !isCovered() && !e.currentTarget.closest('[role="dialog"]');
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) byMouse.current = false;

@@ -13,12 +13,14 @@ import { initGlass } from "./shared/lib/glass";
 import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
 import { applyAppearance, followAppearance, startingAppearance, syncSolidMain, syncTrayIcon } from "./shared/lib/appearance";
 import { dropRemovedFeeds } from "./shared/api/feeds";
+import { answerQuit } from "./shared/api/quit";
 import { readFirstRun } from "./shared/api/install";
 import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
 import { followUiSound } from "./model/ui-sound";
 import { keepImeKeys } from "./shared/lib/ime";
 import { catchUnhandled } from "./shared/lib/log";
 import { keepFocus } from "./ui/focus";
+import { keepPresses } from "./ui/own-press";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 // one page for six windows: main, widget (?window=widget), prominent reminder
@@ -45,7 +47,8 @@ document.documentElement.dataset.window = isWidget
 
 // unhandled errors of any window go to the log
 catchUnhandled();
-// before anything listens to the keys
+// Before anything listens to the keys. The presses first: they have to see the keys of an input method, and leave them to it
+keepPresses();
 keepImeKeys();
 keepFocus();
 
@@ -56,6 +59,7 @@ const appearance = await startingAppearance(readFirstRun);
 applyAppearance(appearance);
 followAppearance();
 followUiSound();
+answerQuit();
 initGlass();
 // the language, the first day of the week or the time format changed in another window: taken here too;
 // the main window tells Rust the language (tray menu)

@@ -28,6 +28,12 @@ afterEach(() => setLang("ru"));
 const plain = (s: string) => s.replace(/[\u2009\u202f]/g, " ");
 
 describe("dictionaries", () => {
+  it("the Store package names every language of the app and no other, in the same order", () => {
+    const [storeManifest] = Object.values(import.meta.glob<string>("/src-tauri/msix/AppxManifest.xml", { query: "?raw", import: "default", eager: true }));
+    const inPackage = [...storeManifest.matchAll(/<Resource Language="([a-z]+)-[a-z]+"/g)].map((m) => m[1]);
+    expect(inPackage).toEqual(LANGS);
+  });
+
   // identical keys at any depth: English can't silently fall behind Russian
   const keys = (o: object, prefix = ""): string[] =>
     Object.entries(o).flatMap(([k, v]) =>

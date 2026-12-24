@@ -77,7 +77,7 @@ const notMarkedText = (failed: CopyNotMarked[]) => {
 
 /** dragging in the grid: save the new time right away, without the form; for a series — only this occurrence */
 export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: Date }>();
-export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, void, AppError>(
+export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, CalendarEvent | undefined, AppError>(
   ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
 );
 /** resent: one of the deletions left from before, sent one after another: the events are read again after the last one */

@@ -2,21 +2,9 @@
 // to the page. And what a screen reader is told when something changes by itself.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "@/shared/i18n/en";
-import { test, expect, openApp, eventBlock, dialog, dayOfBlock, blockOn, showMore } from "./fixtures";
+import { test, expect, openApp, command, eventBlock, dialog, dayOfBlock, blockOn, showMore } from "./fixtures";
 
 type Dict = typeof en;
-
-/** opens the menu of commands and runs one */
-const command = async (page: Page, t: Dict, text: string) => {
-  await page.keyboard.press("Control+k");
-  const menu = page.getByRole("dialog", { name: t.commands.title });
-  await expect(menu.getByRole("combobox")).toBeFocused();
-  await page.keyboard.type(text);
-  const chosen = menu.getByRole("option", { selected: true });
-  while ((await chosen.innerText()) !== text) await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  await expect(menu).toBeHidden();
-};
 
 const told = (page: Page, text: string | RegExp) => page.locator('[aria-live="polite"]').filter({ hasText: text });
 
@@ -96,6 +84,37 @@ test.describe("a window that closes", () => {
   });
 });
 
+test("a window opened after Esc in the search leaves the letters to the calendar", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("/");
+  const search = page.getByRole("combobox", { name: t.search.label });
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  await expect(dialog(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  // the focus would come back a little after the window is gone
+  await page.waitForTimeout(300);
+  await page.keyboard.press("t");
+  await expect(page.locator("main header h2")).toHaveText("9 – 15 November 2026");
+  await expect(search).toHaveValue("");
+});
+
+test("an event opened from the search gives the focus back to it", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("/");
+  const search = page.getByRole("combobox", { name: t.search.label });
+  await search.fill("Dentist");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(search).toBeFocused();
+});
+
 test.describe("after the mouse", () => {
   test("a task ticked with it leaves the arrows to the weeks and the focus where it was", async ({ page, t }) => {
     await openApp(page);
@@ -165,6 +184,84 @@ test.describe("Esc closes the top window only", () => {
     await expect(title).toHaveValue("Typed");
   });
 
+  for (const name of ["Free time", "the list of shortcuts"]) {
+    test(`${name} over a new event: Tab stays in it, what was typed stays under it`, async ({ page, t }) => {
+      const [label, told] = name === "Free time" ? [t.toolbar.freeSlots, t.free.title] : [t.shortcuts.title, t.shortcuts.title];
+      await openApp(page);
+      await page.getByRole("button", { name: t.sidebar.create }).press("Enter");
+      const title = page.getByPlaceholder(t.editor.titlePlaceholder);
+      await title.fill("Typed");
+      await command(page, t, label);
+      const over = page.getByRole("dialog", { name: told });
+      for (const key of ["Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+        await page.keyboard.press(key);
+        await expect(over.locator(":focus")).toHaveCount(1);
+      }
+      await page.keyboard.press("Escape");
+      await expect(over).toHaveCount(0);
+      await expect(title).toHaveValue("Typed");
+      await expect(title).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(title).toHaveCount(0);
+      await expect(page.getByRole("button", { name: t.sidebar.create })).toBeFocused();
+    });
+  }
+
+  test("a new event over Free time is on top: seen, and closed first", async ({ page, t }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: t.toolbar.freeSlots }).press("Enter");
+    const free = page.getByRole("dialog", { name: t.free.title });
+    await expect(free.locator(":focus")).toHaveCount(1);
+    await command(page, t, t.common.newEvent);
+    // a click checks that nothing lies over it
+    await page.getByPlaceholder(t.editor.titlePlaceholder).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByPlaceholder(t.editor.titlePlaceholder)).toHaveCount(0);
+    await expect(free).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(free).toHaveCount(0);
+  });
+
+  test("a new event in the window of a card that Free time covers comes on top", async ({ page, t }) => {
+    await openApp(page);
+    await eventBlock(page, "Dentist").focus();
+    await page.keyboard.press("Enter");
+    await command(page, t, t.toolbar.freeSlots);
+    const free = page.getByRole("dialog", { name: t.free.title });
+    await expect(free.locator(":focus")).toHaveCount(1);
+    await command(page, t, t.common.newEvent);
+    await page.getByPlaceholder(t.editor.titlePlaceholder).click();
+    await page.keyboard.press("Tab");
+    await expect(free.locator(":focus")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByPlaceholder(t.editor.titlePlaceholder)).toHaveCount(0);
+    await expect(free.locator(":focus")).toHaveCount(1);
+  });
+
+  test("a form over the side panel pulled out: one Esc, one of them; the keys of the calendar wait for both", async ({ page, t }) => {
+    await page.setViewportSize({ width: 760, height: 700 });
+    await openApp(page);
+    const period = page.locator("main header h2");
+    const week = await period.innerText();
+    const button = page.getByRole("button", { name: t.toolbar.sidebar });
+    await button.press("Enter");
+    const create = page.getByRole("button", { name: t.sidebar.create });
+    await expect(create).toBeFocused();
+    await create.press("Enter");
+    await expect(page.getByPlaceholder(t.editor.titlePlaceholder)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(create).toBeFocused();
+    for (const key of ["ArrowRight", "m", "?", "/"]) await page.keyboard.press(key);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(period).toHaveText(week);
+    await expect(create).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(period).not.toHaveText(week);
+  });
+
   test("the question about a series gives the focus back to the form", async ({ page, t }) => {
     const form = await editForm(page, "Team standup");
     await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Standup");
@@ -188,8 +285,22 @@ test.describe("something is gone", () => {
     await expect(eventBlock(page, "Dentist")).toBeFocused();
   });
 
+  test("Undo by a key: the focus rests on the period, not on another event", async ({ page, t }) => {
+    await openApp(page);
+    await eventBlock(page, "Dentist").focus();
+    await page.keyboard.press("Delete");
+    await expect(dialog(page).getByRole("button", { name: t.editor.delete })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: t.editor.undo }).press("Enter");
+    await expect(eventBlock(page, "Dentist")).toBeVisible();
+    await expect(page.locator("main header h2")).toBeFocused();
+  });
+
   test("the only event of a day alone on screen: the focus rests on the date", async ({ page, t }) => {
     await openApp(page);
+    // without the tasks of the day too
+    await page.locator("aside").getByRole("tab", { name: t.tasks.title }).click();
+    for (const list of ["Home", "Office"]) await page.locator("aside").getByText(list, { exact: true }).click();
     await page.getByRole("button", { name: "Saturday, 14 November 2026" }).last().click();
     const events = page.locator("main [data-event-key]");
     await expect(page.locator("main header h2")).toContainText("14");
@@ -200,7 +311,7 @@ test.describe("something is gone", () => {
       await page.keyboard.press("Enter");
       await expect(events).toHaveCount(left - 1);
     }
-    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
+    await expect(page.locator("main header h2")).toBeFocused();
   });
 
   test("a guest, a reminder and a subscription", async ({ page, t }) => {
@@ -219,7 +330,7 @@ test.describe("something is gone", () => {
     await form.getByRole("button", { name: t.remind.add }).press("Enter");
     await form.getByRole("button", { name: t.remind.remove }).last().press("Enter");
     await expect(form.getByRole("button", { name: t.remind.remove })).toHaveCount(0);
-    await expect(form.locator(":focus")).toHaveCount(1);
+    await expect(form.getByRole("button", { name: t.remind.add })).toBeFocused();
   });
 
   test("a subscription in Settings: added, the line keeps the focus; removed, the focus stays in the section", async ({ page, t }) => {
@@ -244,11 +355,12 @@ test.describe("something is gone", () => {
     const count = await remove.count();
     await remove.first().press("Enter");
     await expect(remove).toHaveCount(count - 1);
-    await expect(page.locator("aside :focus")).toHaveCount(1);
+    // it was the only one: the list of the completed is gone with it
+    expect(count).toBe(1);
+    await expect(page.locator("aside").getByRole("textbox", { name: t.tasks.add }).first()).toBeFocused();
     await command(page, t, t.welcome.command);
     await page.getByRole("complementary", { name: t.welcome.title }).getByRole("button", { name: t.welcome.done }).press("Enter");
-    await expect(page.locator(":focus")).toHaveCount(1);
-    await expect(page.locator("body")).not.toBeFocused();
+    await expect(page.locator("main header h2")).toBeFocused();
   });
 });
 

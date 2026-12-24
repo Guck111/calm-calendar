@@ -99,6 +99,18 @@ export const eventBlock = (page: Page, title: string) =>
 /** The event card or form */
 export const dialog = (page: Page) => page.getByRole("dialog");
 
+/** opens the menu of commands and runs one */
+export const command = async (page: Page, t: typeof en, text: string) => {
+  await page.keyboard.press("Control+k");
+  const menu = page.getByRole("dialog", { name: t.commands.title });
+  await expect(menu.getByRole("combobox")).toBeFocused();
+  await page.keyboard.type(text);
+  const chosen = menu.getByRole("option", { selected: true });
+  while ((await chosen.innerText()) !== text) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+};
+
 /** "More" in the event form: time zone, travel time, color, attachments */
 export const moreButton = (form: Locator, t: typeof en) =>
   form.getByRole("button", { name: new RegExp(`^${t.editor.more}`) });

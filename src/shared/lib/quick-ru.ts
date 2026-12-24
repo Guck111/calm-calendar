@@ -18,8 +18,22 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
+import { HOUR, NOT_AMOUNT, monthsOf, yearNear } from "./quick-words";
 
-const MONTHS = ["янв", "фев", "мар", "апр", "ма[йя]", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const MONTHS = monthsOf([
+  "января|январь",
+  "февраля|февраль",
+  "марта|март",
+  "апреля|апрель",
+  "мая|май",
+  "июня|июнь",
+  "июля|июль",
+  "августа|август",
+  "сентября|сентябрь",
+  "октября|октябрь",
+  "ноября|ноябрь",
+  "декабря|декабрь",
+]);
 /** from Monday */
 const WEEKDAYS = [
   "пн|пон(?:едельник)?",
@@ -62,16 +76,15 @@ const parseDate = (cut: Cut, now: Date): Date | null => {
   }
 
   // «5 ноября», «5 нояб»
-  const named = cut.take(re(`(\\d{1,2})\\s+(${MONTHS.join("|")})[\\p{L}]*(?:\\.?\\s+(\\d{4}))?`));
+  const named = cut.take(re(`(\\d{1,2})\\s+(${MONTHS.name})(?:${MONTHS.dot}\\s+${yearNear(now)}(?:\\s*(?:года|год|г)(?!\\p{L}))?)?`));
   if (named) {
-    const month = MONTHS.findIndex((m) => new RegExp(`^${m}`, "iu").test(named[2]));
-    return upcomingDate(today, month, Number(named[1]), named[3] ? Number(named[3]) : null);
+    return upcomingDate(today, MONTHS.index(named[2]), Number(named[1]), named[3] ? Number(named[3]) : null);
   }
 
   // «05.11», «5.11.2026» — a date if the month is 1 to 12; «в 10.30» is a time, left alone
-  const dotted = cut.take(re("(?<!в\\s)(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}))?"));
+  const dotted = cut.take(re("(?<!(?<!\\p{L})в\\s)(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}|\\d{2}(?!:))(?:\\s*(?:года|год|г)(?!\\p{L}))?)?"));
   if (dotted) {
-    return upcomingDate(today, Number(dotted[2]) - 1, Number(dotted[1]), dotted[3] ? Number(dotted[3]) : null);
+    return upcomingDate(today, Number(dotted[2]) - 1, Number(dotted[1]), dotted[3] ? Number(dotted[3].padStart(4, "20")) : null);
   }
 
   // «14-го», «14 числа», «…, 14» at the end of the string — the nearest such day of month
@@ -131,12 +144,12 @@ const DAY_WORDS = [
   "завтра",
   "послезавтра",
   // not before a date: «пт 6 ноября»
-  ...WEEKDAYS.map((w) => `(?:во?\\s+)?(?:${w})${shortDot()}(?!\\s+\\d{1,2}\\s+(?:${MONTHS.join("|")}))`),
-  `\\d{1,2}\\s+(?:${MONTHS.join("|")})[\\p{L}]*${shortDot(4, "мая|июня|июля")}`,
-  "\\d{1,2}\\.\\d{1,2}(?:\\.\\d{4})?",
+  ...WEEKDAYS.map((w) => `(?:во?\\s+)?(?:${w})${shortDot()}(?!\\s+\\d{1,2}\\s+${MONTHS.name})`),
+  `\\d{1,2}\\s+${MONTHS.name}${MONTHS.dot}`,
+  "\\d{1,2}\\.\\d{1,2}(?:\\.(?:\\d{4}|\\d{2}))?",
 ].join("|");
 const BARE_HOUR = new RegExp(
-  `${L}(${DAY_WORDS})\\s+(\\d{1,2})(?![\\d:.,])(?!\\s*(?:мин(?:ут[аы]?)?|м|ч|час(?:а|ов)?|дн(?:я|ей|ь)?|день|недел(?:ю|и|ь))${R})`,
+  `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_AMOUNT}(?!\\s*(?:мин(?:ут[аы]?)?|м|ч|час(?:а|ов)?|дн(?:я|ей|ь)?|день|недел(?:ю|и|ь))${R})`,
   "iu",
 );
 

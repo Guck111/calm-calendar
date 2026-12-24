@@ -285,6 +285,7 @@ export const uk: Dict = {
     empty: "Завдань немає",
     loadFailed: (message: string) => `Не вдалося завантажити завдання: ${message}`,
     saveFailed: (message: string) => `Не вдалося зберегти завдання: ${message}`,
+    pasteCut: (max: number) => `Google зберігає тут не більше ${max} символів: кінець вставленого тексту обрізано`,
     noCalendar: "У цьому обліковому записі немає календаря, куди можна додати подію",
   },
   findTime: {

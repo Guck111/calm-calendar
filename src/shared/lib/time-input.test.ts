@@ -73,6 +73,24 @@ describe("reading a typed time", () => {
     for (const typed of ["２１・０５", "21/05"]) expect([typed, parseTime(typed)]).toEqual([typed, null]);
   });
 
+  it.each([
+    ["오후 3시 반", 15 * 60 + 30],
+    ["오후3시반", 15 * 60 + 30],
+    ["9시 반", 9 * 60 + 30],
+    ["午後3時半", 15 * 60 + 30],
+    ["정오", 12 * 60],
+    [" 자정 ", 0],
+    ["正午", 12 * 60],
+  ])("half past, noon and midnight in words: %s", (typed, minutes) => {
+    setLang(typed.includes("午") ? "ja" : "ko");
+    expect(parseTime(typed)).toBe(minutes);
+  });
+
+  it.each(["반", "오후 반", "3시 반 반"])("half of nothing is no time: %s", (typed) => {
+    setLang("ko");
+    expect(parseTime(typed)).toBeNull();
+  });
+
   it("full-width digits and marks of a Japanese keyboard", () => {
     setLang("ja", "ja-JP");
     expect(parseTime("１０：３０")).toBe(hm(10, 30));

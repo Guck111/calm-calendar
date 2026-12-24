@@ -113,7 +113,8 @@ describe("quick add: a dot that ends a sentence or belongs to the title", () => 
     expect(read(lang, phrase)).toEqual({ title, start: day(start), allDay: true });
   });
 
-  it("the minutes after a dot are not glued to the title", () => {
-    expect(read("en", "call at 7.30 tomorrow").title).toBe("Call .30");
+  it("a dot between digits is part of the number", () => {
+    expect(read("en", "call at 7.30 tomorrow")).toEqual({ title: "Call", start: time("2026-11-05 07:30"), allDay: false });
+    expect(read("en", "pay 10.50 to Anna tomorrow")).toEqual({ title: "Pay 10.50 to Anna", start: day("2026-11-05"), allDay: true });
   });
 });

@@ -1,5 +1,6 @@
 // Spanish quick add: "mañana a las 19:00 clase de inglés 50 min #personal @Oficina".
 import { makeEuParser } from "./quick-eu";
+import { monthsOf } from "./quick-words";
 
 const MAÑANA = "ma[ñn]ana";
 
@@ -12,7 +13,20 @@ export const parseQuickEs = makeEuParser({
   inN: "en|dentro\\s+de",
   dayUnit: "d[ií]as?",
   weekUnit: "semanas?",
-  months: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+  months: monthsOf([
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre|setiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+  ]),
   of: "de|del",
   numericDate: "slash",
   weekdays: [
@@ -27,21 +41,22 @@ export const parseQuickEs = makeEuParser({
   on: "el|este",
   nextBefore: "pr[óo]xim[oa]",
   nextAfter: "que\\s+viene",
-  at: "a\\s+las?",
-  from: "de|desde",
-  to: "a|hasta",
+  at: "(?:a|desde)\\s+las?",
+  from: "(?:de|desde)(?:\\s+las?)?",
+  // «de las 9 a las 11», but «vuelo de 2h a las 10:00» and «cena de 10 a las 21:00»
+  to: "a|hasta(?:\\s+las?)?|(?<=(?:(?:de|desde)\\s+las?|desde)\\s+\\d[\\d:.h]*\\s*(?:h|hs|hrs)?\\s+)a\\s+las?",
   // a bare «2h» is a duration; «a las 19h» and «21h» are times
   hourWord: "(?!)",
   hourWordAfterAt: "h|hs|hrs|horas?",
-  clockMark: { word: "h|hs|hrs", between: "entre", and: "y" },
+  clockMark: { word: "h|hs|hrs", between: "entre(?:\\s+las?)?", and: "y(?:\\s+las?)?" },
   am: `(?:de|por)\\s+la\\s+(?:${MAÑANA}|madrugada)`,
   pm: "(?:de|por)\\s+la\\s+(?:tarde|noche)|del\\s+mediod[ií]a",
   noon: "(?:al\\s+|el\\s+)?mediod[ií]a",
   midnight: "(?:la\\s+)?medianoche",
   forWord: "durante|por",
   minute: "min(?:utos?)?|m",
-  hour: "h(?:oras?)?|hrs?",
+  hour: "h(?:oras?)?|hr?s?",
   halfHour: "media\\s+hora",
   atText: "a las",
-  prepositions: "a|en|el|la|las|de|del|desde|hasta|para|por",
+  prepositions: "a|y|en|el|la|las|de|del|desde|hasta|para|por",
 });

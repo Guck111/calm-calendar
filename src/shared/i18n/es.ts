@@ -265,6 +265,7 @@ export const es: Dict = {
     empty: "No hay tareas",
     loadFailed: (message: string) => `No se pudieron cargar las tareas: ${message}`,
     saveFailed: (message: string) => `No se pudo guardar la tarea: ${message}`,
+    pasteCut: (max: number) => `Google guarda aquí hasta ${max} caracteres: se ha cortado el final del texto pegado`,
     noCalendar: "Esta cuenta no tiene ningún calendario donde añadir eventos",
   },
   findTime: {

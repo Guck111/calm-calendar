@@ -13,31 +13,40 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **AM and PM are named once in a range**: "2:30–3:30 PM" instead of "2:30 PM–3:30 PM", in every language with 12-hour time, so the time fits narrow events of the week. A range from morning to afternoon still names both.
 - **Long task titles can be read in the side panel**: a long title wraps to a second line instead of being cut to a fragment, and when you open a task, its title and notes grow with their text. Some corners, heights and gaps of the panel follow one scale.
 - **The example in the quick add field of the side panel is seen whole** in every language: it is shorter, "e.g. Fri 7pm dinner" instead of a longer one cut off in the middle.
+- **If you have both the `.exe` and the `.msi` version from GitHub** and remove the `.exe` one of 0.20.8 or earlier, leave "Delete the application data" unticked, or update it first: once the `.msi` is updated to this version, the older uninstaller no longer sees it and would delete the settings they share.
 - **"New task", "New subtask" and the line of the widget show a frame while you type**, so you see where you are.
 
 ### Fixed
 
-- **What you type in a task is no longer lost** when your Google sign-in expires, when you click another task in the widget, or when Google is only just answering about a new task.
+- **What you type in a task is no longer lost** when your Google sign-in expires, also if the app finds it out only as you save, when you click another task in the widget, or when Google is only just answering about a new task.
 - A subtask you were typing is there at once after you sign in again.
 - When Google does not give the tasks of one of your accounts, they stay on screen, with the task you are editing, and are read again later.
-- Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it.
+- Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it. When a paste is cut there, the app says so.
 - When two quick changes of a task do not reach Google, the task goes back to what Google has. Before, the first of them stayed on screen.
 - After you save or close a task, the keyboard stays on it.
-- With an event card or another window open, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
+- With an event card or another window open, or the side panel pulled out in a narrow window, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
 - **"Your time" in the event form shows the right end** when an event starts in one time zone and ends in another, as a flight does. Such an event also shows each end by the clock of its city, on the card and in the form.
 - **Search results can be chosen with the arrow keys**: the chosen one is marked and Enter opens it. A screen reader now says how many results there are and which one is chosen.
+- **An example copied from a page works in quick add**: characters you do not see, which pages and messages put between words, no longer hide a calendar or a time.
 - **Typing in Japanese, Chinese and other languages with an input method**: Enter that confirms a word no longer adds an unfinished task or event, and Esc that takes a word back no longer closes the form or clears the line.
 - **Quick changes in a row end as you left them**: a task ticked and unticked at once, or an event dragged and then saved with another time, could keep the first change in Google on a slow connection.
-- An event you saved to another calendar and deleted right away is deleted there too.
+- **Quitting from the tray sends your last changes to Google**: a second quick change of an event or a task that still waited for the first one was lost. The windows go at once, and the app ends within 5 seconds, also when the network hangs.
+- A reminder no longer comes a second time when you turn event notifications off and on right after it.
+- An event you saved to another calendar and deleted right away leaves the screen at once and is deleted there too, also when you quit the app right after.
 - **"This and following" deleted without a network is deleted after a restart too**: if you quit before the network was back, the next start said it could not delete the event, and the days came back. A deletion still waiting from the previous version goes as well.
-- **A later day of a recurring event keeps a change made right after "This and following"**: dragged or renamed before the calendar had read the new days, it could go back to its old time or name.
+- **A later day of a recurring event keeps a change made right after "This and following"**: dragged or renamed before the calendar had read the new days, it could go back to its old time or name. The same holds after a second such change, and Undo gives the day the time it has now.
 - **An event of every day keeps its changed days when "This and following" gives it another time zone**: when the new zone had another date at that moment, a day you had cancelled could come back, and a moved or renamed one could land on the wrong day.
 - **The whole app works without a mouse**: Tab stays inside an open card, form or window instead of wandering under it, and when it closes you are back where you were. After you delete an event, a task or a guest, you are on the next one, not at the start of the window. In the views, the colors and the lists of Settings the arrow keys choose.
-- **Screen readers say more**: the full date of a day in the small month, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
-- Esc in the command menu no longer closes the event form under it together with what you typed.
+- **Screen readers say more**: the full date of a day in the small month and which day is open, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
+- **Esc closes one window at a time**: over an event form, the command menu, "Free time" and the list of shortcuts no longer close the form with what you typed, nor does the form close the side panel under it in a narrow window.
+- **One key press does one thing**: Enter on a search result opened the event and at once its form. The same press, or a key held a little longer, no longer presses a button in the window it has just opened.
 - **Quick add understands short days and months with a dot**: "Fri. 7pm dinner" or «ven. 19h dîner» left a dot in the title, and the hour in "Fri. 18 cinema" was not read.
 - **Quick add in Spanish reads "21h" as a time**: «mañana 21h cena» became an all-day event. Also «21:30h», «9.30h», «de 19h a 21h» and, in Portuguese, «21hs». "2h" is still a length.
+- **Quick add no longer takes a word for a month or a sum for a year**: "Fri 10:30 marketing meeting" went to 30 March, "5 Nov 18:00 dinner" to 18 November, «5 ноября 1500 руб» to the year 1500. The number in "Fri 5% off" and "Sat 10 km run" stays in the title, and "at 7.30" is half past seven.
 - In the contrast themes of Windows the focus is seen on today in Schedule and on the open day in the small month.
+- **A new version is offered sooner in the Microsoft Store version**: the app asks the Store every four hours instead of once a day, so a version that came out just after a check no longer waits until the next day.
+- **The Update button comes back after a restart**: an update found before you closed the app was not offered again until the next daily check. Now the app looks again soon after the start. Thanks to alabotski on GitHub for the log and the detailed report.
+- "Open log folder" opens the right folder in the Microsoft Store version. Before, Windows could say that the location is not available.
 
 ## 0.20.8 — 2026-12-23
 

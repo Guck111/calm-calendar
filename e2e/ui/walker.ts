@@ -63,7 +63,15 @@ const install = () => {
     const { left, right, top, bottom } = el.getBoundingClientRect();
     return { left, right, top, bottom };
   };
-  const topWindow = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [data-holds-focus]')].filter(isShown).at(-1) ?? null;
+  /** the window a person sees on top: each one covers the rest of the page, so only the middle of this one can be pressed */
+  const topWindow = () => {
+    const windows = [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [data-holds-focus]')].filter(isShown);
+    const isSeen = (el: Element) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    };
+    return windows.find(isSeen) ?? null;
+  };
 
   const pressOf = (el: Element) => {
     // the chosen one of the radio buttons stays chosen

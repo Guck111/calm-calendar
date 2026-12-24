@@ -153,8 +153,8 @@ const COPIED = [
 ];
 
 export type FollowingPlan =
-  /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[] }
+  /** editing from the first occurrence means editing the whole series; placeOf: only when its days move */
+  | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[]; placeOf?: PlaceInNew }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[]; placeOf: PlaceInNew };
 
@@ -376,8 +376,10 @@ export const planFollowing = (
   const now = guestsNowIn(draft, changed, master.attendees, answers);
   const mine = mineIn(draft.calendarId, master);
   if (!split) {
-    const patch = { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) };
-    return { kind: "series", patch, days: answeredOtherDays(changedDays, master, now.attendees) };
+    const isRescheduled = recurrenceEdited(draft) || "start" in changed;
+    const patch = { ...now, ...(isRescheduled ? { recurrence } : {}) };
+    const days = answeredOtherDays(changedDays, master, now.attendees);
+    return { kind: "series", patch, days, ...(isRescheduled ? { placeOf: (original) => placesInNew(draft, timed, master, recurrence, zone)(original) } : {}) };
   }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };

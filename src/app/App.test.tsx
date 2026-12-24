@@ -2,6 +2,7 @@
 // The main window: what it shows for each sign-in state, and its timers, bus messages and hotkeys
 import { written as change } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { $savedTitle } from "@/model/saved";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +26,7 @@ import { CALENDARS, ME, MINE, appScope, event, renderIn } from "@/ui/app-scope.t
 import { $weekNumbers } from "@/model/display";
 import { $secondZone } from "@/model/zones";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { openLayer } from "@/ui/layers";
 import { App } from "./App";
 
 vi.hoisted(() => {
@@ -198,7 +200,9 @@ describe("the preview", () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const { EventEditor } = await vi.importActual<typeof import("@/ui/EventEditor")>("@/ui/EventEditor");
     const scope = await demoApp();
-    renderIn(scope, <><App /><EventEditor /></>);
+    show(scope);
+    // the form stands in the app, under the card
+    renderIn(scope, createPortal(<EventEditor />, document.querySelector("[inert]")!));
     send("open-draft", { ...DRAFT, calendarId: "demo\u0000sample" });
     expect(scope.getState($draft)?.title).toBe("Lunch");
     press("Escape");
@@ -946,10 +950,9 @@ describe("hotkeys", () => {
     const scope = await signedInApp();
     const calls = watch(scope, keys);
     show(scope);
-    const free = document.body.appendChild(document.createElement("div"));
-    free.setAttribute("role", "dialog");
+    const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
     for (const key of ["ArrowRight", "d", "n"]) press(key);
-    free.remove();
+    close();
     expect(calls).toEqual([]);
     press("d");
     expect(calls).toEqual([["viewChanged", "day"]]);
@@ -1036,14 +1039,21 @@ describe("hotkeys", () => {
     expect(calls).toEqual([["todayClicked", undefined]]);
   });
 
-  it("are off while the editor is open", async () => {
-    const scope = await signedInApp();
-    const calls = watch(scope, keys);
+  it("work once the sign-in status has come", async () => {
+    let come = (_: unknown) => {};
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, () => new Promise((resolve) => (come = resolve))],
+        [fetchCalendarsFx, async () => ({ calendars: CALENDARS, failed: [], lost: [] })],
+      ] as never,
+    });
+    const calls = watch(scope, { todayClicked });
     show(scope);
-    await act(() => allSettled(draftOpened, { scope, params: { title: "", startDate: "2026-11-11" } as EventDraft }));
     press("t");
-    press("ArrowLeft");
     expect(calls).toEqual([]);
+    await act(async () => come({ clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] }));
+    press("t");
+    expect(calls).toEqual([["todayClicked", undefined]]);
   });
 
   it("are off while signed out and after closing", async () => {

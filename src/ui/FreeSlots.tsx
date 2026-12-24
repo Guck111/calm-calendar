@@ -21,6 +21,7 @@ import { Button, cx } from "./Button";
 import { Clock, Close } from "./icons";
 import { TimeField } from "./TimeField";
 import { Told } from "./Told";
+import { useLayer } from "./layers";
 import { inFieldPopup } from "./useFieldPopup";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
@@ -65,11 +66,7 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
   // the week would look free
   const waiting = loading || Boolean(loadError);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useLayer(popup, onClose);
 
   return (
     <div
