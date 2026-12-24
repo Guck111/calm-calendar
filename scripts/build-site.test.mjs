@@ -335,11 +335,23 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-24", sha256: "9f3e5083ddadc0cebe4d1b37ddd307c7ee832052b42cc4f805e023b6131f74bf" };
+    const POLICY = { date: "2026-12-24", sha256: "89b1df05bb2cf850e63a4a9d1138d9257b3f207fd81bb0199948c39fdcbf1988" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
     expect({ date, sha256 }, "the text changed: give the policy a new effective date in every language, then put both here").toEqual(POLICY);
+  });
+
+  it("the privacy policy tells how often the app looks for updates", () => {
+    const schedule = readFileSync(join(ROOT, "src-tauri", "src", "update_schedule.rs"), "utf8");
+    const every = (source) => schedule.match(new RegExp(`fn every\\(self\\)[\\s\\S]*?Source::${source} => ([^,]+),`))[1];
+    const policy = readFileSync(join(SITE, "privacy.html"), "utf8");
+    // another time in the code is another text here, in every language
+    expect([every("GitHub"), every("Store")]).toEqual(["DAY", "4 * HOUR"]);
+    expect(policy).toMatch(/it asks GitHub .* once a day for the number of the latest version/);
+    expect(policy).toContain("asks only Microsoft Store, every four hours, whether an update is out");
+    // `found_before` and `retry_after` of the schedule
+    expect(policy).toContain("sooner in two cases: at every start of the app while an update it found is not installed, and after a check that failed");
   });
 
   it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {

@@ -195,7 +195,7 @@
   "gd_steps_title": "三步完成安装",
   "gd_step_h_1": "安装 Calm Calendar",
   "gd_step_p_1": "点击“从 Microsoft Store 获取”。Store 会安装应用并自动保持更新。",
-  "gd_step_github": "也可以从 GitHub 下载安装程序：.exe 只为你自己安装，.msi 为这台电脑的所有用户安装。这个版本每天检查一次更新，并提示你安装。",
+  "gd_step_github": "也可以从 GitHub 下载安装程序：.exe 只为你自己安装，.msi 为这台电脑的所有用户安装。这个版本会自动检查更新，并提示你安装。",
   "gd_step_unsigned": "这些安装程序没有签名，所以 Windows 可能会提示发布者未知。请在提示中展开详细信息，然后选择仍要运行。",
   "gd_step_h_2": "用 Google 账号登录",
   "gd_step_p_2": "登录会在浏览器中打开，在 Google 自己的页面上完成，所以应用永远看不到你的密码。请在那里勾选日历的两个复选框。",

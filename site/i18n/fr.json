@@ -195,7 +195,7 @@
   "gd_steps_title": "Installez-la en trois étapes",
   "gd_step_h_1": "Installez Calm Calendar",
   "gd_step_p_1": "Cliquez sur « Télécharger sur le Microsoft Store ». Le Store installe l’application et la tient à jour.",
-  "gd_step_github": "Ou prenez un programme d’installation sur GitHub : le .exe installe l’application pour vous seul, le .msi pour tous les utilisateurs de l’ordinateur. Cette version cherche les mises à jour une fois par jour et propose de les installer.",
+  "gd_step_github": "Ou prenez un programme d’installation sur GitHub : le .exe installe l’application pour vous seul, le .msi pour tous les utilisateurs de l’ordinateur. Cette version cherche elle-même les mises à jour et propose de les installer.",
   "gd_step_unsigned": "Ces programmes d’installation ne sont pas signés : Windows peut donc indiquer que l’éditeur est inconnu. Ouvrez les détails de cet avertissement et choisissez de l’exécuter quand même.",
   "gd_step_h_2": "Connectez-vous avec Google",
   "gd_step_p_2": "La connexion s’ouvre dans votre navigateur, sur la page de Google, donc l’application ne voit jamais votre mot de passe. Cochez-y les deux cases de l’agenda.",
