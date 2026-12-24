@@ -286,10 +286,9 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
   const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
-  const dateIn = (at: string) => toDateKey(wallInstant(draft.originalStart, at) as Date);
-  const dateInNew = dateIn(draftZone(draft));
-  const movedByZone = dateIn(zone) !== dateInNew && toDateKey(to) === dateInNew;
-  return old && next ? { old, oldStart, next, keepsDays: !(movedByZone && isEveryDay(next)) && keepsDays(old, oldStart, next, to) } : undefined;
+  // the date of the opened day in the new zone: when the zone alone changed it, or nothing did
+  const onSameDay = toDateKey(to) === toDateKey(wallInstant(draft.originalStart, draftZone(draft)) as Date);
+  return old && next ? { old, oldStart, next, keepsDays: !(onSameDay && isEveryDay(next)) && keepsDays(old, oldStart, next, to) } : undefined;
 };
 
 const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], zone: string): PlaceInNew => {
