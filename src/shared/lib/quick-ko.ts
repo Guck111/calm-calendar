@@ -38,7 +38,7 @@ const digit = (s: string): number => SINO.indexOf(s) + 1;
 
 /** «30», «세», «삼십오» → the number */
 const numberOf = (s: string): number => {
-  if (/^\d/.test(s)) return Number(s);
+  if (!Number.isNaN(Number(s))) return Number(s);
   const native = NATIVE.indexOf(s);
   if (native >= 0) return native + 1;
   if (!s.includes("십")) return digit(s);
@@ -63,11 +63,8 @@ type DateRule = { body: string; read: (m: RegExpMatchArray, from: Date, today: D
 
 /** the nearest day of the month with this number: «31일» skips the months without it */
 const nearestDay = (from: Date, day: number): Date => {
-  for (let ahead = 0; ahead < 3; ahead++) {
-    const date = new Date(from.getFullYear(), from.getMonth() + ahead, day);
-    if (date.getDate() === day && date >= from) return date;
-  }
-  return new Date(NaN);
+  const months = [0, 1, 2].map((ahead) => new Date(from.getFullYear(), from.getMonth() + ahead, day));
+  return months.find((date) => date.getDate() === day && date >= from) ?? new Date(NaN);
 };
 
 const afterUnits = (from: Date, n: number, unit: string): Date => {
@@ -148,7 +145,7 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   };
   const range = cut.takeWhere(DATE_RANGE, (m) => {
     const { date, last } = read(m);
-    return last > date;
+    return last >= date;
   });
   if (range) return read(range);
   const one = cut.take(ONE_DATE);
@@ -185,19 +182,18 @@ const READ_CLOCK = whole(
 type Clock = { h: number; m: number; part?: string; colon: boolean };
 
 const readClock = (piece: string): Clock | null => {
-  const g = piece.match(READ_CLOCK);
-  if (!g) return null;
-  const colon = g[2] !== undefined;
-  const minutes = g[6] ? "30" : (g[3] ?? g[5] ?? "0");
-  const clock = { h: numberOf(g[2] ?? g[4]), m: numberOf(minutes), part: g[1], colon };
+  // Stryker disable next-line ArrayDeclaration: a piece one of the patterns has found always reads
+  const [, part, digits, digitMinutes, hour, minutes, half] = piece.match(READ_CLOCK) ?? [];
+  const m = half ? "30" : (digitMinutes ?? minutes);
+  const clock = { h: numberOf(digits ?? hour), m: m ? numberOf(m) : 0, part, colon: digits !== undefined };
   return clock.h <= 23 && clock.m <= 59 ? clock : null;
 };
 
 /** The hour of the day; 24 and more is after the midnight that ends the day: «밤 12시», «밤 1시» */
 const hourOf = (h: number, part: string | undefined): number => {
   if (h > 12 || !part) return h;
-  if (part === "밤") return h === 12 || h < 5 ? 24 + (h % 12) : h + 12;
-  if (part === "점심" || part === "낮") return h < 6 ? h + 12 : h;
+  if (part === "밤") return h < 5 ? h + 24 : h + 12;
+  if (part === "점심" || part === "낮") return h < 7 ? h + 12 : h;
   return (h % 12) + (part === "오후" || part === "저녁" ? 12 : 0);
 };
 
@@ -243,9 +239,10 @@ const LENGTH = rx(`(${SPAN})(?:간| ?동안| ?짜리)?(?! ?[전후뒤])`);
 const LATER = rx(`(${SPAN}) ?[후뒤]${WORD_TAIL}${END}`);
 
 const minutesOf = (piece: string): number => {
-  const g = piece.match(READ_SPAN);
-  if (g?.[1] === "반") return 30;
-  return (g?.[1] ? Math.round(numberOf(g[1]) * 60) : 0) + (g?.[2] ? numberOf(g[2]) : 0) + (g?.[3] ? 30 : 0);
+  // Stryker disable next-line ArrayDeclaration: a piece one of the patterns has found always reads
+  const [, hours, minutes, half] = piece.match(READ_SPAN) ?? [];
+  if (hours === "반") return 30;
+  return (hours ? Math.round(numberOf(hours) * 60) : 0) + (minutes ? numberOf(minutes) : 0) + (half ? 30 : 0);
 };
 
 // ---- the phrase
@@ -255,17 +252,17 @@ const fullRanges = (text: string): string =>
   text
     .replace(/(월 ?\d{1,2}) ?[~–—-] ?(?=\d{1,2} ?일)/gu, "$1일~")
     .replace(/(?<![\d/])(\d{1,2})\/(\d{1,2}) ?[~–—-] ?(\d{1,2})일?(?![\d:/.]| ?시)/gu, (all, month: string, first: string, last: string) =>
-      Number(last) > Number(first) ? `${month}/${first}~${month}/${last}` : all,
+      Number(last) >= Number(first) ? `${month}/${first}~${month}/${last}` : all,
     );
 
 const cleanTitle = (text: string): string =>
   text
-    .replace(/\( *\)/g, " ")
+    .replace(/\( *\)/g, "")
     .split(" ")
     .filter((part) => part && !/^(?:에|에서|부터|까지)$/u.test(part))
     .join(" ")
-    .replace(/^(?:[,~·–—-]+ )+/u, "")
-    .replace(/(?:,| [~·–—-]+)+$/u, "");
+    .replace(/^[,~·–—-]+ /u, "")
+    .replace(/(?:,| [~·–—-]+)$/u, "");
 
 /** The part of the day a phrase says apart from the hour: «오늘 저녁 회식 8시», «1시 점심», «7시 저녁 식사» */
 const NEAR = rx(`(?<=(?:${START}(?:오늘|내일|모레)|요일) ?)(?:저녁|밤)${END}|${START}(?:점심|저녁(?= ?(?:식사|약속|밥)))`);

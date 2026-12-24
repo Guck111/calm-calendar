@@ -1,7 +1,7 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
 import { dateFormat, type DateFormat } from "./date-format";
-import { hourCycle, locale, t, uses12h, weekStart } from "@/shared/i18n";
+import { hourCycle, lang, locale, t, uses12h, weekStart } from "@/shared/i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
 
@@ -188,7 +188,7 @@ export const formatWeekdayShort = fmt({ weekday: "short" });
 export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: "long" })(d));
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });
 /** Korean writes the month, then the day, then the weekday; the parts the app joins itself follow that order there */
-const inKorean = (): boolean => /^ko\b/.test(locale);
+const inKorean = (): boolean => lang === "ko";
 /** The date under the widget's clock: «Среда, 4 ноября», «11월 4일 수요일» */
 export const formatWeekdayAndDate = (d: Date): string =>
   inKorean() ? fmt({ weekday: "long", day: "numeric", month: "long" })(d) : `${formatWeekdayLong(d)}, ${formatDayMonth(d)}`;

@@ -183,6 +183,7 @@ describe("clock and date", () => {
     const clock = screen.getByRole("button", { name: /12:00/ });
     expect(clock.title).toBe("Open calendar");
     expect(clock.textContent).toBe("12:00PM");
+    expect(clock.querySelector("span")?.className).not.toMatch(/leading/);
     expect(screen.getByText("Wednesday, November 11")).toBeTruthy();
     fireEvent.click(clock);
     expect(mocks.openMain).toHaveBeenCalledWith();
@@ -856,6 +857,20 @@ describe("tasks in the widget", () => {
   it("no tasks due, no task list", async () => {
     await show({ status: withTasks, tasks: [task("Tomorrow's", "2026-11-12")] });
     expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+  });
+});
+
+describe("in Korean", () => {
+  it("the part of the day stands before the clock, the weekday after the date, compact too", async () => {
+    setLang("ko", "ko-KR");
+    await show({ upcoming: [timed("f", "회의", new Date(2026, 10, 13, 15, 0), new Date(2026, 10, 13, 16, 0))] });
+    const clock = screen.getByRole("button", { name: /12:00/ });
+    expect(clock.textContent).toBe("오후12:00");
+    expect(clock.querySelector("span")?.className).toMatch(/leading/);
+    expect(screen.getByText("11월 11일 수요일")).toBeTruthy();
+    expect(screen.getByText("13일 (금) 오후 3:00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "접기" }));
+    expect(screen.getByText("11월 11일 (수)")).toBeTruthy();
   });
 });
 
