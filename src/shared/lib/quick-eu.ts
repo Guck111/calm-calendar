@@ -71,6 +71,9 @@ export type EuVocab = {
   minute: string;
   hour: string;
   halfHour: string;
+  /** the numbers with no «h» that are a room or a table rather than an hour, all of them in French and Portuguese: «salle 12
+   *  vendredi à 15h» is at 15:00, and so «réunion 9 vendredi à 11h» is at 11:00, not from 9 to 11 as up to 0.20.8 */
+  bareNumber?: string;
   /** a length whose word also stands before an hour: «2 ساعة» */
   looseLength?: string;
   /** what to insert between a day and a bare hour: «mañana 9 gym» → «mañana a las 9 gym» */
@@ -315,7 +318,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   /** «cours de 2h», «curso 8 hs», «guardia 24hs», but not «das 9hs» */
   const LENGTH = `(?:(?<=(?<!\\p{L})de\\s+)|(?<!(?<!\\p{L})(?:${PREFIX})\\s+))(?<![\\d:.,])(?:0?[1-3]\\s*h(?:\\d{2})?|(?:0?\\d|1[0-2]|2[4-9]|[3-9]\\d)\\s*(?:${v.clockMark?.hourAlone ?? "(?!)"}))`;
-  const LOOSE = re(`(?:${looseNumber(PREFIX)}|${LENGTH}|${v.looseLength ?? "(?!)"})\\s*$`);
+  const LOOSE = re(`(?:${looseNumber(PREFIX, v.bareNumber)}|${LENGTH}|${v.looseLength ?? "(?!)"})\\s*$`);
 
   /** «cada 8 hs», «c/8 hs», «cada 30 min», «de 8 em 8 horas»: neither an hour nor a length, wherever it stands */
   const EVERY = new RegExp(`(?<!\\p{L})(?:${v.clockMark?.every ?? "(?!)"})\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");

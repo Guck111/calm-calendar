@@ -92,7 +92,7 @@ const FORMS: Record<GridLang, Forms> = {
     around: [["de 9h", "à 11h", "9:00", "11:00"], ["à 7h", "du soir", "19:00"], ["19h", "- 21h", "19:00", "21:00"], ["19:00", "à 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["de 9h", "9:00"], ["de 9h30", "9:30"], ["9h30", "9:30"], ["9h", "9:00"], ["9:30", "9:30"], ["de 9", "9:00"], ["14h30", "14:30"]], ends: [["à 16h", "16:00"], ["jusqu'à 16h", "16:00"], ["- 16h", "16:00"], ["à 16h30", "16:30"]] }],
     lengths: [["50 min", 50], ["50 min.", 50], ["2h", 120], ["1h30", 90], ["2 heures", 120], ["pendant 2h", 120], ["une demi-heure", 30]],
-    titles: ["Dîner", "Dîner| avec Ola", "Marketing", "Hôpital", "Décoration", "Salle 5", "Salle 5 fermée", "5 amis", "Acheter 6 œufs", "Payer 50€", "Vol 1234", "Course 10k"],
+    titles: ["Dîner", "Dîner| avec Ola", "Marketing", "Hôpital", "Décoration", "Salle 5", "Salle 5 fermée", "Salle 12", "5 amis", "Acheter 6 œufs", "Payer 50€", "Vol 1234", "Course 10k"],
   },
   pt: {
     days: [["hoje", "4"], ["amanhã", "5"], ["depois de amanhã", "6"], ["em 3 dias", "7"], ["sex", "6"], ["sex.", "6"], ["sexta", "6"], ["na sexta-feira", "6"], ["ter.", "10"], ["6 nov.", "6"], ["6 de novembro", "6"], ["6/11", "6"], ["24 dez", "24/12"], ["5 de dezembro de 2026", "5/12"]],
@@ -102,7 +102,7 @@ const FORMS: Record<GridLang, Forms> = {
     around: [["das 9h", "às 11h", "9:00", "11:00"], ["às 7", "da noite", "19:00"], ["19h", "às 21h", "19:00", "21:00"], ["21hs", "- 23hs", "21:00", "23:00"]],
     spans: [{ starts: [["das 9h", "9:00"], ["das 9", "9:00"], ["9h30", "9:30"], ["das 9h30", "9:30"], ["9h", "9:00"], ["9:30", "9:30"], ["das 9hs", "9:00"], ["desde as 9h", "9:00"]], ends: [["às 11h", "11:00"], ["às 11", "11:00"], ["às 11hs", "11:00"], ["- 11h", "11:00"], ["até as 11h", "11:00"], ["às 11h30", "11:30"]] }],
     lengths: [["8hs", 480], ["de 8hs", 480], ["24hs", 1440], ["50 min", 50], ["50 min.", 50], ["2h", 120], ["2 horas", 120], ["2hs", 120], ["durante 8hs", 480], ["de 2hs", 120], ["durante 2h", 120], ["meia hora", 30]],
-    titles: ["Jantar", "Jantar| com Ana", "Marketing", "Hospital", "Sala 5", "Sala 5 fechada", "5 amigos", "Comprar 6 ovos", "Gotas a cada 8hs", "Pagar 50€", "Voo 1234", "10º aniversário"],
+    titles: ["Jantar", "Jantar| com Ana", "Marketing", "Hospital", "Sala 5", "Sala 5 fechada", "Sala 12", "5 amigos", "Comprar 6 ovos", "Gotas a cada 8hs", "Pagar 50€", "Voo 1234", "10º aniversário"],
   },
   de: {
     days: [["heute", "4"], ["morgen", "5"], ["übermorgen", "6"], ["in 3 Tagen", "7"], ["Fr", "6"], ["Fr.", "6"], ["am Freitag", "6"], ["nächsten Freitag", "6"], ["6. Nov.", "6"], ["6. November", "6"], ["6.11.", "6"], ["24. Dezember", "24/12"], ["5. Dez. 2026", "5/12"], ["5.12.2026", "5/12"]],
@@ -177,9 +177,12 @@ const UNCLEAR: Record<string, (part: Part, next: Part, parts: Part[], sep: strin
   // «fri 5 friends»: 5:00, as in «fri 18 cinema». «demain 5 amis 9h»: from 5:00 for 9 hours, as in «demain 9 garde 12h»
   "a number right after a day, with no sure time": (part, next, parts, sep) =>
     sep === " " && part.kind === "day" && next.kind === "title" && /^\d/.test(next.text) && !parts.some(({ kind, text }) => /hour|range|bare/.test(kind) && text !== "9h"),
+  // With a day between them they are apart: «salle 12 vendredi à 15h» is at 15:00. In French and Portuguese that holds for every
+  // number with no «h», so «réunion 9 vendredi à 11h» is at 11:00 too, though 0.20.8 read 9:00–11:00: the one stated exception
+  // to "nothing worse than the last release"
   // «sala 5 às 9», «salle 5 à 9h», «cours 2h à 9h»: from 5 to 9, from 2 to 9
   "a number before the word that joins a range": (part, next, _, sep) =>
-    sep === " " && /title|length/.test(part.kind) && /\s\d$|^\dh(?:30)?$|\d ?hr?s$/.test(part.text) && /hour|range/.test(next.kind) && /^(?:às|à|a las) /.test(next.text) && (/hs$/.test(part.text) || !/^a las/.test(next.text)),
+    sep === " " && /title|length/.test(part.kind) && /\s\d{1,2}$|^\dh(?:30)?$|\d ?hr?s$/.test(part.text) && /hour|range/.test(next.kind) && /^(?:às|à|a las) /.test(next.text) && (/hs$/.test(part.text) || !/^a las/.test(next.text)),
   // «dinner 9 Nov 6 to 11»: the ninth of November
   "an hour with no mark before a month": (part, _, parts) =>
     /^\d$/.test(part.text) && parts.slice(parts.indexOf(part)).find(({ kind }) => kind !== "tag" && kind !== "hour")?.text.search(/^\p{L}+\.? \d/u) === 0,

@@ -63,6 +63,7 @@ export const parseQuickPt = makeEuParser({
   minute: "min(?:utos?)?|m",
   hour: "h|horas?|hr?s?",
   halfHour: "meia\\s+hora",
+  bareNumber: "\\d{1,2}",
   atText: "às",
   prepositions: "a|e|à|às|as|o|na|no|de|da|do|das|em|para|por|ao",
 });

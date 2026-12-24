@@ -71,8 +71,9 @@ export const nightHour = (h: number): number => (h === 12 ? 0 : h + ([8, 9, 10, 
 export const sharedPart = ([h, m]: [number, number], [endH, endM]: [number, number], part: string | undefined, toHour: (h: number, part?: string) => number): string | undefined =>
   part && (toHour(h, part) * 60 + m < endH * 60 + endM || /ноч/iu.test(part)) ? part : undefined;
 
-/** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20». `prefix`: the words that make it an hour */
-export const looseNumber = (prefix: string): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])0?[1-6])`;
+/** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20».
+ *  `numbers`: where an hour always has its mark, any bare number `prefix`: the words that make it an hour */
+export const looseNumber = (prefix: string, numbers = "0?[1-6]"): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])(?:${numbers}))`;
 
 /** Joins the ends of a range. Over the gap after a loose number only a word that means nothing else does, «call 2 tomorrow to
  *  3», or a dash before a sure time: «room 5 fri - 7 people» is no range */
