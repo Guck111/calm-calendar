@@ -22,7 +22,7 @@ const whole = (body: string) => rx(`^(?:${body})$`);
 const START = "(?<!\\p{L})";
 const END = "(?!\\p{L})";
 /** particles after a date or a time; the ones that also begin words need the word to end */
-const TAIL = `(?:에는|에서|에|부터|까지|(?:은|는|의|마다)${END})?`;
+const TAIL = `(?:에는|에서(?!울)|에|부터|까지|(?:은|는|의|마다)${END})?`;
 const WORD_TAIL = `(?:(?:에는|에|부터|까지|은|는|의|마다)${END})?`;
 const TO = "(?:[~–—-]|부터|에서)";
 
@@ -54,9 +54,9 @@ const RELATIVE: Record<string, number> = { 오늘: 0, 금일: 0, 내일: 1, 명�
 /** «오늘의집», «내일배움카드»: names that begin with a day */
 const NOT_RELATIVE = "(?!의\\p{L}|날|배움|채움)";
 /** «3일 동안», «2일차», «1일권», «3일 후»: days counted, not a day of the month */
-const NOT_COUNTED = "(?! ?(?:간|동안|연속|이내|만에|내내|전|후|뒤|차|째|치|권))";
-/** «1박 2일», «주 5일»: also counted */
-const COUNTED_BEFORE = "박 ?|(?<!(?:다음|이번|담) ?)주 ?";
+const NOT_COUNTED = "(?! ?(?:간|동안|연속|이내|만에|내내|안에|정도|걸|전|후|뒤|차|째|치|권))";
+/** «1박 2일», «주 5일»: also counted, but «숙박 28일», «광주 28일» and «다음 주 5일» are not */
+const COUNTED_BEFORE = "[\\d한두세네] ?박 ?|(?<!\\p{L}|(?:다음|이번|담) )주 ?";
 /** «12월 24일 (목)», «12월 24일 목요일»: the weekday of a date; two weekdays in a row are two days */
 const WEEKDAY_NOTE = `(?: ?\\([${DAYS}](?:요일)?\\)|(?<!요일|욜) ?[${DAYS}]요일)?`;
 /** «목요일 12월 24일» */
@@ -65,10 +65,12 @@ const WEEKDAY_LEAD = `(?:${START}[${DAYS}]요일 ?(?=\\d))?`;
 /** from — the day to look for the nearest one: today, or the first day of a range; «내일» and «다음 주» count from today */
 type DateRule = { body: string; read: (m: RegExpMatchArray, from: Date, today: Date) => Date };
 
-/** the nearest day of the month with this number: «31일» skips the months without it */
-const nearestDay = (from: Date, day: number): Date => {
-  const months = [0, 1, 2].map((ahead) => new Date(from.getFullYear(), from.getMonth() + ahead, day));
-  return months.find((date) => date.getDate() === day && date >= from) ?? new Date(NaN);
+/** the nearest day of the month with this number, «31일» skips the months without it; of the next three such days
+ *  «4일 금요일» is the one on a Friday, if there is any */
+const nearestDay = (from: Date, day: number, weekday?: string): Date => {
+  const months = [0, 1, 2, 3].map((ahead) => new Date(from.getFullYear(), from.getMonth() + ahead, day));
+  const days = months.filter((date) => date.getDate() === day && date >= from);
+  return days.find((date) => DAYS[mondayIndex(date)] === weekday) ?? days[0];
 };
 
 const afterUnits = (from: Date, n: number, unit: string): Date => {
@@ -76,11 +78,12 @@ const afterUnits = (from: Date, n: number, unit: string): Date => {
   return unit.startsWith("주") ? addDays(from, n * 7) : addMonths(from, n);
 };
 
+const DAY_NUMBER = "(3[01]|[12]\\d|0?[1-9]) ?일";
+const DAY_OF_MONTH = `(?<![\\d월/.]|${COUNTED_BEFORE})${DAY_NUMBER}`;
+const DAY_ENDS = `${NOT_COUNTED}(?=${TAIL}${END}|(?:오전|오후))`;
+
 /** «27일»: a day of the month alone. It may also count days, so any other date in the phrase wins over it */
-const DAY_ALONE: DateRule = {
-  body: `(?<![\\d월/.]|${COUNTED_BEFORE})(3[01]|[12]\\d|0?[1-9]) ?일${NOT_COUNTED}(?=${TAIL}${END}|(?:오전|오후))`,
-  read: (m, from) => nearestDay(from, Number(m[1])),
-};
+const DAY_ALONE: DateRule = { body: `${DAY_OF_MONTH}${DAY_ENDS}`, read: (m, from) => nearestDay(from, Number(m[1])) };
 
 /** Each other kind of a date: its pattern and how to read it, the longer ones before their own beginnings */
 const DATES: DateRule[] = [
@@ -112,6 +115,9 @@ const DATES: DateRule[] = [
     body: `(?<![\\d\\p{L}~–—-])(\\d{1,3}|${NATIVE_NUMBER}) ?(일|주일?|달|개월) ?[후뒤]${WORD_TAIL}${END}`,
     read: (m, _from, today) => afterUnits(today, numberOf(m[1]), m[2]),
   },
+  // «4일 월요일», «4일(월)», «월요일 4일»: with its weekday it is surely a date
+  { body: `${DAY_OF_MONTH}(?= ?\\(?([${DAYS}])(?:요일|\\)))`, read: (m, from) => nearestDay(from, Number(m[1]), m[2]) },
+  { body: `${START}([${DAYS}])요일 ?${DAY_NUMBER}${DAY_ENDS}`, read: (m, from) => nearestDay(from, Number(m[2]), m[1]) },
   {
     body: `${START}(${longestFirst(Object.keys(RELATIVE))})${NOT_RELATIVE}`,
     read: (m, _from, today) => addDays(today, RELATIVE[m[1]]),
@@ -127,17 +133,18 @@ const DATES: DateRule[] = [
   },
 ];
 
-const pieceOf = (rules: DateRule[]): string => {
-  const bodies = rules.map((d) => d.body.replace(/(?<!\\)\((?!\?)/g, "(?:")).join("|");
-  return `${WEEKDAY_LEAD}(?:${bodies})${WEEKDAY_NOTE}`;
-};
+const bodiesOf = (rules: DateRule[]): string => `(?:${rules.map((d) => d.body.replace(/(?<!\\)\((?!\?)/g, "(?:")).join("|")})`;
+const pieceOf = (rules: DateRule[]): string => `${WEEKDAY_LEAD}${bodiesOf(rules)}${WEEKDAY_NOTE}`;
 const SURE_DATE = pieceOf(DATES);
 const ANY_DATE = pieceOf([...DATES, DAY_ALONE]);
 const DATE_RANGE = rx(`(${ANY_DATE}) ?${TO} ?(${ANY_DATE})${TAIL}`);
 const SURE = rx(SURE_DATE);
 const ONE_DATE = rx(`${SURE_DATE}${TAIL}`);
+const DATE_ITSELF = rx(`${bodiesOf(DATES)}${TAIL}`);
 const ONE_DAY = rx(`${pieceOf([DAY_ALONE])}${TAIL}`);
 const DATE_READERS = [...DATES, DAY_ALONE].map((d) => ({ pattern: rx(d.body), read: d.read }));
+
+const WEEKDAYS_IN_PIECE = new RegExp(`([${DAYS}])(?:요일|\\))`, "gu");
 
 /** The date of a piece that one of the patterns has found */
 const readDate = (piece: string, from: Date, today: Date): Date => {
@@ -147,6 +154,10 @@ const readDate = (piece: string, from: Date, today: Date): Date => {
   }
   return new Date(NaN);
 };
+
+/** «내일 월요일» on a Thursday: that weekday is not of this date */
+const weekdaysFit = (piece: string, date: Date): boolean =>
+  [...piece.matchAll(WEEKDAYS_IN_PIECE)].every((m) => DAYS.indexOf(m[1]) === mondayIndex(date));
 
 type DateHit = { date: Date; last?: Date };
 
@@ -162,8 +173,13 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   };
   const range = cut.takeWhere(DATE_RANGE, (m) => SURE.test(m[0]) && inOrder(m));
   if (range) return read(range);
-  const sure = cut.take(ONE_DATE);
-  if (sure) return { date: readDate(sure[0], today, today) };
+  const sure = cut.text.match(ONE_DATE);
+  if (sure) {
+    const date = readDate(sure[0], today, today);
+    // a weekday of another date stays in the title
+    cut.take(weekdaysFit(sure[0], date) ? ONE_DATE : DATE_ITSELF);
+    return { date };
+  }
   const days = cut.takeWhere(DATE_RANGE, inOrder);
   if (days) return read(days);
   const one = cut.take(ONE_DAY);
@@ -201,12 +217,16 @@ const READ_CLOCK = whole(
 
 type Clock = { h: number; m: number; part?: string; colon: boolean };
 
-/** near — the part of the day the phrase says apart from the hour: not for «09:30», which is in 24 hours */
+/** What a part of the day said apart means for an hour: «내일 10시 회의 후 저녁» is a meeting in the morning,
+ *  «09:30» is in 24 hours */
+const nearFor = (hour: string, near: string | undefined): string | undefined =>
+  hour.startsWith("0") || ((near === "오후" || near === "저녁") && numberOf(hour) > 8) ? undefined : near;
+
 const readClock = (piece: string, near?: string): Clock | null => {
   // Stryker disable next-line ArrayDeclaration: a piece one of the patterns has found always reads
   const [, part, digits, digitMinutes, hour, minutes, half] = piece.match(READ_CLOCK) ?? [];
   const m = half ? "30" : (digitMinutes ?? minutes);
-  const clock = { h: numberOf(digits ?? hour), m: m ? numberOf(m) : 0, part: part ?? (digits?.startsWith("0") ? undefined : near), colon: digits !== undefined };
+  const clock = { h: numberOf(digits ?? hour), m: m ? numberOf(m) : 0, part: part ?? nearFor(digits ?? hour, near), colon: digits !== undefined };
   return clock.h <= 23 && clock.m <= 59 ? clock : null;
 };
 
