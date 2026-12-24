@@ -10,12 +10,13 @@ import { fr } from "@/shared/i18n/fr";
 import { pt } from "@/shared/i18n/pt";
 import { de } from "@/shared/i18n/de";
 import { ja } from "@/shared/i18n/ja";
+import { ko } from "@/shared/i18n/ko";
 import { zh } from "@/shared/i18n/zh";
 import { hi } from "@/shared/i18n/hi";
 import { ar } from "@/shared/i18n/ar";
 import { bn } from "@/shared/i18n/bn";
 
-export const DICTS = { en, ru, uk, be, es, fr, pt, de, ja, zh, hi, ar, bn };
+export const DICTS = { en, ru, uk, be, es, fr, pt, de, ja, ko, zh, hi, ar, bn };
 
 /** "Now" in every test: Wednesday 11 November 2026, 9:50 in Warsaw. The mock data is built around it:
  *  the week is 9–15 November (Monday first in en-GB), a stand-up every weekday at 9:30 */

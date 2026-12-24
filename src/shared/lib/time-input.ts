@@ -29,7 +29,7 @@ export const displayTime = (key: string): string => {
 };
 
 /** Everything that is not part of the time itself: spaces, separators (the Arabic "٫" and "،" too), direction marks */
-const NOISE = /[\s.:：,\-\u066b\u060c\u200e\u200f\u061c時时點点分]/gu;
+const NOISE = /[\s.:：,\-\u066b\u060c\u200e\u200f\u061c時时點点分시분]/gu;
 const withoutNoise = (text: string): string => text.replace(NOISE, "");
 
 type Words = { locale: string; am: Set<string>; pm: Set<string> };

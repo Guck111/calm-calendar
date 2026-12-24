@@ -86,6 +86,9 @@ describe("reading a typed time", () => {
     ["bn", "en-US", "২১:০৫"],
     ["ja", "ja-JP", "21時05分"],
     ["ja", "ja-JP", "午後9時5分"],
+    ["ko", "ko-KR", "21시 5분"],
+    ["ko", "ko-KR", "오후 9시 5분"],
+    ["ko", "ko-KR", "오후 9:05"],
     ["zh", "zh-CN", "21时05分"],
     ["zh", "zh-CN", "下午9点5分"],
     ["zh", "zh-TW", "下午9點5分"],
@@ -106,7 +109,7 @@ describe("reading a typed time", () => {
   });
 
   it("the time as the field shows it reads back as the same time, in each format", () => {
-    for (const [l, region] of [["en", "en-US"], ["en", "en-GB"], ["ru", "ru-RU"], ["ja", "ja-JP"], ["ar", "ar-EG"], ["zh", "zh-CN"], ["hi", "hi-IN"], ["bn", "bn-BD"], ["fr", "fr-CA"], ["fr", "fr-FR"], ["de", "de-DE"], ["es", "es-MX"], ["pt", "pt-PT"], ["be", "be-BY"], ["uk", "uk-UA"]] as const) {
+    for (const [l, region] of [["en", "en-US"], ["en", "en-GB"], ["ru", "ru-RU"], ["ja", "ja-JP"], ["ko", "ko-KR"], ["ar", "ar-EG"], ["zh", "zh-CN"], ["hi", "hi-IN"], ["bn", "bn-BD"], ["fr", "fr-CA"], ["fr", "fr-FR"], ["de", "de-DE"], ["es", "es-MX"], ["pt", "pt-PT"], ["be", "be-BY"], ["uk", "uk-UA"]] as const) {
       setLang(l, region);
       for (const timeFormat of ["system", "12h", "24h"] as const) {
         setFormat({ timeFormat });

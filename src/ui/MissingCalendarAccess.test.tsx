@@ -24,6 +24,8 @@ const GOOGLE_LABELS: Record<Lang, [string, string, string]> = {
   pt: ["Ver a lista de agendas do Google em que você se inscreveu", "Ver e editar eventos em todas as suas agendas", "Selecionar tudo"],
   de: ["Liste der Google-Kalender, die Sie abonniert haben, abrufen", "Termine in allen Kalendern abrufen und bearbeiten", "Alle auswählen"],
   ja: ["登録している Google カレンダーの一覧の参照", "すべてのカレンダーの予定の表示と編集", "すべて選択"],
+  // not seen on the page yet: our translation, to be compared with the page
+  ko: ["구독 중인 Google Calendar 목록 보기", "모든 캘린더의 일정 보기 및 수정", "모두 선택"],
   zh: ["查看您订阅的 Google 日历的列表", "查看和修改您在所有日历上的活动", "全选"],
   hi: ["आपने Google के जिन कैलेंडर की सदस्यता ली है उनकी सूची देखना", "अपने सभी कैलेंडर पर इवेंट देखें और उनमें बदलाव करें", "सभी चुनें"],
   ar: ["الاطّلاع على قائمة تقاويم Google التي اشتركت فيها", "عرض الأحداث وتعديلها في جميع تقاويمك", "اختيار الكل"],
@@ -41,6 +43,7 @@ const QUOTES: Record<Lang, [string, string]> = {
   pt: ["“", "”"],
   de: ["„", "“"],
   ja: ["「", "」"],
+  ko: ["‘", "’"],
   zh: ["“", "”"],
   hi: ["“", "”"],
   ar: ["«", "»"],

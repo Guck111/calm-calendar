@@ -178,7 +178,7 @@ export const formatWeekNumber = (rowStart: Date): string => {
 
 export const formatMonthYear = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ month: "long", year: "numeric" })(d)));
-/** The month next to a day number: «мая», not «май». Japanese and Chinese name it by a number, there it keeps its sign: «11月» */
+/** The month next to a day number: «мая», not «май». Japanese, Korean and Chinese name it by a number, there it keeps its sign: «11月» */
 export const formatMonthShort = (d: Date): string => {
   const parts = formatter({ day: "numeric", month: "short" }, d).formatToParts(d);
   const named = parts.find((p) => p.type === "month" && Number.isNaN(Number(p.value)));
@@ -258,7 +258,7 @@ const monthAndYear = (cursor: Date) => {
   return { parts, month: at("month"), year: at("year") };
 };
 
-/** Chinese and Japanese put the year before the month: «2026年11月» */
+/** Chinese, Japanese and Korean put the year before the month: «2026年11月» */
 export const yearFirst = (): boolean => monthAndYear(new Date(2026, 0, 1)).year === 0;
 
 /** The month as it reads next to the year: «November», but «11月» in Chinese, not «十一月» */

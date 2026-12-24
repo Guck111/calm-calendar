@@ -587,6 +587,12 @@
 :root:lang(ja) {
   --font-fallback: "Segoe UI Variable Text", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif;
 }
+/* Korean has spaces and breaks its lines at them; only a word longer than the line is broken inside */
+:root:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  --font-fallback: "Segoe UI Variable Text", "Malgun Gothic", system-ui, sans-serif;
+}
 :root:lang(zh) {
   --font-fallback: "Segoe UI Variable Text", "Microsoft YaHei UI", system-ui, sans-serif;
 }

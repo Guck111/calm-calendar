@@ -16,6 +16,7 @@ pub enum Lang {
     Pt,
     De,
     Ja,
+    Ko,
     Zh,
     Hi,
     Ar,
@@ -23,7 +24,7 @@ pub enum Lang {
 }
 
 /// Order doesn't matter: it's only used to look up the code and the Windows language
-const ALL: &[Lang] = &[Lang::En, Lang::Ru, Lang::Uk, Lang::Be, Lang::Es, Lang::Fr, Lang::Pt, Lang::De, Lang::Ja, Lang::Zh, Lang::Hi, Lang::Ar, Lang::Bn];
+const ALL: &[Lang] = &[Lang::En, Lang::Ru, Lang::Uk, Lang::Be, Lang::Es, Lang::Fr, Lang::Pt, Lang::De, Lang::Ja, Lang::Ko, Lang::Zh, Lang::Hi, Lang::Ar, Lang::Bn];
 
 pub struct TrayText {
     pub open: &'static str,
@@ -193,6 +194,22 @@ impl Lang {
                 signed_in: "完了しました。このタブを閉じてアプリに戻ってください。",
                 sign_in_failed: "ログインできませんでした。アプリに戻ってもう一度お試しください。",
                 webview2_failed: "Microsoft Edge WebView2 Runtime をインストールできませんでした。インターネット接続を確認して、もう一度お試しください。",
+            },
+            Lang::Ko => Texts {
+                code: "ko",
+                hl: "ko",
+                langid: 0x12,
+                rtl: false,
+                tray: TrayText {
+                    open: "캘린더 열기",
+                    widget: "바탕 화면 위젯",
+                    on_top: "위젯을 항상 위에 표시",
+                    autostart: "Windows 로그인 시 실행",
+                    quit: "종료",
+                },
+                signed_in: "완료되었습니다. 이 탭을 닫고 앱으로 돌아가세요.",
+                sign_in_failed: "로그인하지 못했습니다. 앱으로 돌아가 다시 시도하세요.",
+                webview2_failed: "Microsoft Edge WebView2 Runtime을 설치하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
             },
             Lang::Zh => Texts {
                 code: "zh",
@@ -381,6 +398,8 @@ mod tests {
         // 0x0422 — Ukrainian, 0x0423 — Belarusian
         assert_eq!(Lang::from_langid(0x0422), Some(Lang::Uk));
         assert_eq!(Lang::from_langid(0x0423), Some(Lang::Be));
+        // 0x0412 — Korean
+        assert_eq!(Lang::from_langid(0x0412), Some(Lang::Ko));
         assert_eq!(Lang::from_langid(0x0415), None);
     }
 }

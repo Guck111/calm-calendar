@@ -61,12 +61,14 @@ describe("views", () => {
     expect([viewTitle("month", wed), viewTitle("day", wed)]).toEqual(["November", "Wednesday, November 4"]);
   });
 
-  it("Chinese and Japanese put the year before the month, the month in digits as with a year", () => {
+  it("Chinese, Japanese and Korean put the year before the month, the month in digits as with a year", () => {
     expect(yearFirst()).toBe(false);
     setLang("zh");
     expect([yearFirst(), viewYear("month", wed), viewTitle("month", wed)]).toEqual([true, "2026年", "11月"]);
     setLang("ja");
     expect([yearFirst(), viewYear("day", wed), viewTitle("month", wed)]).toEqual([true, "2026年", "11月"]);
+    setLang("ko");
+    expect([yearFirst(), viewYear("day", wed), viewTitle("month", wed)]).toEqual([true, "2026년", "11월"]);
   });
 
   it("the month title keeps no word that joins it to the year", () => {
@@ -104,6 +106,7 @@ describe("date and time labels", () => {
     ["en", "en-GB", 4, "May"],
     ["pt", "pt-BR", 4, "mai."],
     ["ja", "ja-JP", 10, "11月"],
+    ["ko", "ko-KR", 10, "11월"],
     ["zh", "zh-CN", 4, "5月"],
   ] as const)("the month next to a day number in %s (%s), month %i: %s", (lang, region, month, expected) => {
     setLang(lang, region);
