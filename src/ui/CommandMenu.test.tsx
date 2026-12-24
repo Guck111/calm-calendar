@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $draft, eventMoved, eventOpened, eventPatched } from "@/model/editor";
+import { $draft, createClicked, draftChanged, editClicked, editorClosed, eventMoved, eventOpened, eventPatched } from "@/model/editor";
 import { freeSlotsRequested } from "@/model/free";
 import { $query, searchFocusRequested, searchRequested } from "@/model/search";
 import { shortcutsRequested } from "@/model/shortcuts";
@@ -12,8 +12,9 @@ import { welcomeRequested } from "@/model/welcome";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang, t } from "@/shared/i18n";
 import { localTimeZone } from "@/shared/lib/date";
-import { MINE, SHARED, appScope, event, renderIn } from "./app-scope.test-utils";
+import { MINE, SHARED, appScope, calendar, event, renderIn } from "./app-scope.test-utils";
 import { CommandMenu } from "./CommandMenu";
+import { openLayer } from "./layers";
 import "@/model/tasks-changes";
 import "@/model/tasks-reading";
 import "@/model/tasks-shared";
@@ -187,6 +188,74 @@ describe("the list", () => {
       ["week", "flex", "pre"],
       [undefined, "list-item", "nowrap"],
     ]);
+  });
+});
+
+describe("over an open window", () => {
+  /** every command there is, by the empty line and by names */
+  const offered = () => {
+    ctrlK();
+    const all = ["", "lunch tomorrow", "free", "tasks", "theme", "tomato", "move", "hour", "meet"].flatMap((text) => {
+      type(text);
+      return screen.queryAllByRole("option").map((o) => o.textContent ?? "");
+    });
+    press("Escape");
+    return [...new Set(all)].filter((label) => label !== "Nothing found");
+  };
+  const SAFE = ["Today", "Day", "Week", "Month", "Schedule", "Keyboard shortcuts", "What Calm Calendar can do", "Free time", "Tasks", "Theme: Light", "Theme: Dark", "Theme: System"];
+
+  it.each(["a new event", "an event being edited"])("the form of %s: only what leaves it alone, and every command keeps what is typed", async (name) => {
+    const { scope } = await show([event()]);
+    if (name === "a new event") await allSettled(createClicked, { scope });
+    else {
+      await allSettled(eventOpened, { scope, params: event() });
+      await allSettled(editClicked, { scope });
+    }
+    await allSettled(draftChanged, { scope, params: { title: "Typed" } });
+    const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
+    const typed = scope.getState($draft);
+    const labels = offered();
+    expect(new Set(labels)).toEqual(new Set(SAFE));
+    ctrlK();
+    expect(screen.queryByText("Dentist", { selector: "p" })).toBeNull();
+    press("Escape");
+    for (const label of [...labels, "friday"]) {
+      ctrlK();
+      type(label);
+      if (label === "friday") press("Enter");
+      else await act(async () => void fireEvent.click(screen.getByRole("option", { name: label })));
+      expect(scope.getState($draft)).toEqual(typed);
+    }
+    expect(scope.getState($cursor)).toEqual(new Date(2026, 10, 13));
+    close();
+  });
+
+  it("a form saved and closed under the menu: the chosen command stays, and the event as it was before the save is not offered", async () => {
+    const { scope } = await show([event()]);
+    await allSettled(eventOpened, { scope, params: event() });
+    await allSettled(editClicked, { scope });
+    ctrlK();
+    for (let i = 0; i < 3; i++) press("ArrowDown");
+    expect(selected()).toBe("Month");
+    await act(async () => void (await allSettled(editorClosed, { scope })));
+    expect(labels().slice(0, 2)).toEqual(["New event", "Today"]);
+    expect(selected()).toBe("Month");
+    press("Enter");
+    expect(scope.getState($view)).toBe("month");
+  });
+
+  it("a card: a new event may take its place; the search under it is not offered, and is again once it is closed", async () => {
+    const { scope } = await show([event()]);
+    await allSettled(eventOpened, { scope, params: event() });
+    const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
+    ctrlK();
+    type("dentist");
+    expect(labels()).toEqual(["Create “dentist”"]);
+    press("Escape");
+    close();
+    ctrlK();
+    type("dentist");
+    expect(labels()).toEqual(["Create “dentist”", "Search for “dentist”"]);
   });
 });
 
@@ -387,10 +456,12 @@ describe("in the preview", () => {
   });
 
   it.each([["demo", false], ["me@example.com", true]])("a Google Meet call is offered only after sign-in: %s", async (account, offered) => {
-    const scope = await appScope({ accounts: [account], events: [event()] });
-    block("k1");
+    const own = calendar(`${account}\u0000primary`);
+    const scope = await appScope({ accounts: [account], calendars: [own] });
+    await allSettled(eventOpened, { scope, params: event({ calendarId: own.id }) });
     renderIn(scope, <CommandMenu />);
     ctrlK();
+    expect(labels()[0]).toBe("Move to tomorrow");
     expect(labels().some((label) => label?.includes(t.editor.addMeet))).toBe(offered);
   });
 });
