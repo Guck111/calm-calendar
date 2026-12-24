@@ -16,6 +16,7 @@ import { dropRemovedFeeds } from "./shared/api/feeds";
 import { readFirstRun } from "./shared/api/install";
 import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
 import { followUiSound } from "./model/ui-sound";
+import { keepImeKeys } from "./shared/lib/ime";
 import { catchUnhandled } from "./shared/lib/log";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
@@ -43,6 +44,8 @@ document.documentElement.dataset.window = isWidget
 
 // unhandled errors of any window go to the log
 catchUnhandled();
+// before anything listens to the keys
+keepImeKeys();
 
 // apply theme, style and fonts before the first render to avoid flicker
 applyTheme(readTheme());

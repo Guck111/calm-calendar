@@ -105,6 +105,17 @@ describe("the page", () => {
     expect(document.documentElement.dataset.window).toBe(kind);
   });
 
+  it.each(["", "?window=widget", "?window=quick", "?window=settings", "?window=agenda", "?window=alert"])("at '%s' keeps the keys of an input method from every handler", async (search) => {
+    await open(search);
+    const heard = vi.fn();
+    const field = document.body.appendChild(document.createElement("input"));
+    field.addEventListener("keydown", heard);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }));
+    expect(heard).not.toHaveBeenCalled();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
   it("sets up the looks, the language and the date format before the first render; only the main window tells Rust the language, the tray palette and whether its background is solid and cleans up after removed subscriptions", async () => {
     mocks.render.mockImplementation(() => mocks.setup.push("render"));
     await open("");
