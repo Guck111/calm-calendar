@@ -27,6 +27,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - With an event card or another window open, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
 - **"Your time" in the event form shows the right end** when an event starts in one time zone and ends in another, as a flight does. Such an event also shows each end by the clock of its city, on the card and in the form.
 - **Search results can be chosen with the arrow keys**: the chosen one is marked and Enter opens it. A screen reader now says how many results there are and which one is chosen.
+- **An example copied from a page works in quick add**: characters you do not see, which pages and messages put between words, no longer hide a calendar or a time.
 - **Typing in Japanese, Chinese and other languages with an input method**: Enter that confirms a word no longer adds an unfinished task or event, and Esc that takes a word back no longer closes the form or clears the line.
 - **Quick changes in a row end as you left them**: a task ticked and unticked at once, or an event dragged and then saved with another time, could keep the first change in Google on a slow connection.
 - An event you saved to another calendar and deleted right away leaves the screen at once and is deleted there too, also when you quit the app right after.

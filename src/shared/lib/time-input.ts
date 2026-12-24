@@ -60,11 +60,17 @@ const JAPANESE_MARKS: Record<string, string> = { "・": "/", "。": ".", "、": 
 
 export const latinText = (typed: string): string => latinDigits(typed).replace(/[・。、ー]/g, (mark) => JAPANESE_MARKS[mark]);
 
+/** Noon and midnight in a word */
+const NAMED_TIMES: Record<string, number | undefined> = { 정오: 12 * 60, 자정: 0, 正午: 12 * 60 };
+
 /** What was typed → minutes from midnight; null when it is not a time.
  *  "9", "09", "905", "0905", "9:5", "9:05", "21.05", "21h05" and the same with AM or PM in English or in the language */
 export const parseTime = (typed: string): number | null => {
   const { am, pm } = wordsOf();
-  const text = latinText(typed.toLowerCase());
+  // «오후 3시 반», «午後3時半»: half past
+  const text = latinText(typed.toLowerCase()).replace(/([시時点點])\s*[반半]/u, "$1 30");
+  const named = NAMED_TIMES[withoutNoise(text)];
+  if (named !== undefined) return named;
   const groups = text.split(/\D/).filter(Boolean);
   const rest = withoutNoise(text.replace(/\d/g, ""));
   // "h" between hours and minutes, as French writes them: "21 h 05", "9 h 05 p.m." in Canada

@@ -1,0 +1,171 @@
+// The usual Korean ways to write a day, a time and a length, each with each, in every order, with spaces and without
+import { describe, expect, it } from "vitest";
+import { parseQuick } from "./quick";
+
+// Wednesday, 4 November 2026, 18:00
+const now = new Date(2026, 10, 4, 18, 0);
+const nov = (d: number) => new Date(2026, 10, d);
+const dec = (d: number) => new Date(2026, 11, d);
+
+const DAYS: [string, Date][] = [
+  ["내일", nov(5)],
+  ["모레", nov(6)],
+  ["금요일", nov(6)],
+  ["이번 주 금요일", nov(6)],
+  ["금주 금요일", nov(6)],
+  ["다음 주 금요일", nov(13)],
+  ["차주 금요일", nov(13)],
+  ["내주 금요일", nov(13)],
+  ["25일", nov(25)],
+  ["25일날", nov(25)],
+  ["25일 수요일", nov(25)],
+  ["수요일 25일", nov(25)],
+  ["25일(수)", nov(25)],
+  ["이번 달 25일", nov(25)],
+  ["금월 25일", nov(25)],
+  ["다음 달 20일", dec(20)],
+  ["내달 20일", dec(20)],
+  ["익월 20일", dec(20)],
+  ["12월 24일", dec(24)],
+  ["12월 24일(목)", dec(24)],
+  ["12월 24일 목요일", dec(24)],
+  ["12/24", dec(24)],
+  ["12. 24.", dec(24)],
+  ["12. 24.(목)", dec(24)],
+  ["2026-12-24", dec(24)],
+  ["2026년 12월 24일", dec(24)],
+  ["3일 후", nov(7)],
+  ["일주일 뒤", nov(11)],
+];
+const PARTICLES = ["에", "에는", "엔", "은", "쯤", "까지", "까지는", "부터"];
+
+/** hours and minutes of the start; of the end, if it is not an hour later */
+const TIMES: [string, number, number?][] = [
+  ["오후 3시", 1500],
+  ["오후 3시에", 1500],
+  ["오후 3시엔", 1500],
+  ["오후 3시쯤", 1500],
+  ["오후 3시 반", 1530],
+  ["오후 3시 30분", 1530],
+  ["오후 3:30", 1530],
+  ["오후 세 시", 1500],
+  ["오후 세 시 반", 1530],
+  ["오후 열두 시", 1200],
+  ["세 시", 300],
+  ["열한 시 삼십 분", 1130],
+  ["15시", 1500],
+  ["15:30", 1530],
+  ["3pm", 1500],
+  ["PM 3시", 1500],
+  ["저녁 7시", 1900],
+  ["밤 9시", 2100],
+  ["낮 2시", 1400],
+  ["정오", 1200],
+  ["정오에", 1200],
+  ["오후 2시~4시", 1400, 1600],
+  ["오후 2~4시", 1400, 1600],
+  ["오후 2시부터 4시까지", 1400, 1600],
+  ["오전 10시부터 오후 2시까지", 1000, 1400],
+  ["오후 두 시부터 네 시까지", 1400, 1600],
+  ["14:00~15:30", 1400, 1530],
+  ["오후 2시~3시 30분", 1400, 1530],
+  ["정오부터 2시까지", 1200, 1400],
+  ["9시부터 정오까지", 900, 1200],
+  ["저녁 7시부터 자정까지", 1900, 2400],
+  ["10-11am", 1000, 1100],
+  ["2-4pm", 1400, 1600],
+  ["11-1pm", 1100, 1300],
+  ["10-12pm", 1000, 1200],
+  ["9~오후 6시", 900, 1800],
+];
+/** minutes; after a time that has no end of its own */
+const LENGTHS: [string, number][] = [
+  ["2시간", 120],
+  ["2시간 동안", 120],
+  ["1시간 반", 90],
+  ["1시간 30분", 90],
+  ["두 시간", 120],
+  ["30분간", 30],
+  ["30분 동안", 30],
+  ["30min", 30],
+  ["2h", 120],
+];
+/** the first ones begin like a counting word or a particle */
+const TITLES = ["치과", "치과 예약", "전기세 납부", "전체 회의", "전화", "후원 행사", "차량 점검", "간식 준비", "권한 점검", "에어컨 수리", "회의", "지민 생일", "서울역"];
+
+/** without spaces, but two numbers in a row keep theirs: «12/24 15시» */
+const together = (text: string) => text.replace(/(?<![\d.]) | (?!\d)/g, "");
+const atClock = (day: Date, clock: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(clock / 100), clock % 100);
+const show = (title: string, start: Date, end: Date) => `${title} | ${start.toString().slice(4, 21)} | ${end.toString().slice(4, 21)}`;
+
+type Expected = { title: string; start: Date; end: Date };
+const wrong = (text: string, { title, start, end }: Expected): string[] => {
+  const r = parseQuick(text, now, [], "ko");
+  const [got, wanted] = [show(r.title, r.start, r.end), show(title, start, end)];
+  return got === wanted ? [] : [`${text} → ${got}, not ${wanted}`];
+};
+
+const timed = (title: string, day: Date, [, from, to]: (typeof TIMES)[number]): Expected => {
+  const start = atClock(day, from);
+  return { title, start, end: to === undefined ? new Date(start.getTime() + 3_600_000) : atClock(day, to) };
+};
+const wholeDay = (title: string, day: Date): Expected => ({ title, start: day, end: new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1) });
+
+/** every day with every time, every day and every time with every title; all three together would take ten seconds */
+const PHRASES = DAYS.flatMap(([day, date], d) =>
+  TIMES.flatMap((time, i) => TITLES.filter((_, n) => d === 0 || i === 0 || (d + i) % TITLES.length === n).map((title) => ({ day, date, time, title }))),
+);
+
+describe("the usual forms of Korean, each with each", () => {
+  it("a day, a time and a title in any order", () => {
+    const found = PHRASES.flatMap(({ day, date, time, title }) =>
+      [`${day} ${time[0]} ${title}`, `${title} ${day} ${time[0]}`, `${day} ${title} ${time[0]}`].flatMap((text) => wrong(text, timed(title, date, time))),
+    );
+    expect(found).toEqual([]);
+  });
+
+  // «7시엔씨소프트»: «엔» with no space after it may begin the title
+  it("the same without spaces", () => {
+    const found = PHRASES.filter(({ time }) => !time[0].endsWith("엔")).flatMap(({ day, date, time, title }) => wrong(together(`${day} ${time[0]} ${title}`), timed(together(title), date, time)));
+    expect(found).toEqual([]);
+  });
+
+  it("a day alone, with a particle or without", () => {
+    const found = DAYS.flatMap(([day, date]) =>
+      ["", ...PARTICLES].flatMap((particle) => TITLES.flatMap((title) => wrong(`${day}${particle} ${title}`, wholeDay(title, date)))),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("a length after the time or at the end", () => {
+    const found = TIMES.filter(([, , end]) => end === undefined).flatMap((time) =>
+      LENGTHS.flatMap(([length, minutes]) =>
+        TITLES.flatMap((title) => {
+          const { start } = timed(title, nov(5), time);
+          const expected = { title, start, end: new Date(start.getTime() + minutes * 60_000) };
+          return [`내일 ${time[0]} ${length} ${title}`, `내일 ${time[0]} ${title} ${length}`].flatMap((text) => wrong(text, expected));
+        }),
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("two days, with spaces and without", () => {
+    const ends = ["내일", "금요일", "25일", "12월 24일", "12/24", "다음 주 금요일", "내달 20일"].map((day) => [day, new Map(DAYS).get(day)!] as const);
+    const found = ends.flatMap(([from, first]) =>
+      ends
+        .filter(([, last]) => last > first)
+        .flatMap(([to, last]) =>
+          TITLES.flatMap((title) => {
+            const end = wholeDay(title, last).end;
+            const texts = [`${from}부터 ${to}까지 ${title}`, `${from}~${to} ${title}`, `${title} ${from}부터 ${to}까지`];
+            return [
+              ...texts.flatMap((text) => wrong(text, { title, start: first, end })),
+              ...texts.slice(0, 2).flatMap((text) => wrong(together(text), { title: together(title), start: first, end })),
+            ];
+          }),
+        ),
+    );
+    expect(found).toEqual([]);
+  });
+});
