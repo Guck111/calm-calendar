@@ -80,14 +80,16 @@ const pieceEnd = (text: string, end: number): number => {
 /** Stands where a piece was cut out: what was on both sides of it does not become one piece. In «sala 5 sex. às 19h» there
  *  is no «5 às 19h» once the day is gone. Not at the edges: what is left still begins and ends the phrase. Nor after what
  *  begins a time (`opener`): «de 9h demain à 11h» is a range */
-const GAP = "\u0000";
+export const GAP = "\u0000";
 
 export const cutter = (input: string, opener?: RegExp): Cut => {
   const state = { text: ` ${input} ` };
   const remove = (m: RegExpMatchArray) => {
     const at = m.index ?? 0;
     const before = state.text.slice(0, at);
-    const left = `${before} ${opener?.test(before) ? "" : GAP} ${state.text.slice(pieceEnd(state.text, at + m[0].length))}`;
+    const after = state.text.slice(pieceEnd(state.text, at + m[0].length));
+    // the gap of a calendar cut out before goes too: «from 9 fri #work to 11»
+    const left = opener?.test(before) ? `${before} ${after.replace(new RegExp(`^[\\s${GAP}]+`), "")}` : `${before} ${GAP} ${after}`;
     state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };
   return {

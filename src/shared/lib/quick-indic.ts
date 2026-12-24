@@ -3,6 +3,7 @@
 // The language provides the vocabulary (IndicVocab), the patterns are shared. All patterns and the string are normalized to NFC.
 import { addDays, startOfDay } from "./date";
 import {
+  GAP,
   assemble,
   cleanTitle,
   cutter,
@@ -63,6 +64,9 @@ export type IndicVocab = {
   prepositions: string;
 };
 
+/** what makes a number a sum, a distance or a weight */
+const AMOUNT = "रुपये|रुपए|रुपया|रु|किमी|किलोमीटर|किलो|किग्रा|मीटर|लीटर|लाख|करोड़|हज़ार|हजार|টাকা|কিমি|কিলোমিটার|কিলো|কেজি|মিটার|লিটার|লাখ|কোটি|হাজার".normalize("NFC");
+
 type Part = "am" | "pm" | "night";
 
 export const makeIndicParser = (raw: IndicVocab) => {
@@ -112,6 +116,9 @@ export const makeIndicParser = (raw: IndicVocab) => {
       `(?:(\\d{1,2})(?:([:.])(\\d{2}))?|(${v.oneAndHalf})|(${v.twoAndHalf}))\\s*(${v.hourWord})?$`,
     "iu",
   );
+
+  /** the start of a range or a part of the day, with a day after it: «शाम 7 से कल 9 बजे तक», «10 बजे कल से 12 बजे» */
+  const OPENER = re(`(?:${CLOCK}(?:\\s*(?:${v.from}))?|${v.am}|${v.pm}|${v.night})\\s*$`);
 
   type Clock = { h: number; m: number; part?: Part; marked: boolean };
 
@@ -170,8 +177,8 @@ export const makeIndicParser = (raw: IndicVocab) => {
         if (validTime(h, c.m)) return { h, m: c.m };
       }
     }
-    // «this evening 7.30» is a time too, once nothing else in the phrase is
-    const dotted = evening && cut.take(re("(1[0-2]|[1-9])\\.([0-5]\\d)"));
+    // «this evening 7.30» is a time too, once nothing else in the phrase is; «this evening rent 9.50» is not
+    const dotted = evening && cut.take(re(`(?<=^\\s*|${GAP}\\s*)(1[0-2]|[1-9])\\.([0-5]\\d)(?!\\s*(?:\\p{Sc}|(?:${AMOUNT}|${v.hour})(?![\\p{L}\\p{M}])))`));
     return dotted ? { h: to24(Number(dotted[1]), undefined, evening), m: Number(dotted[2]) } : null;
   };
 
@@ -189,7 +196,7 @@ export const makeIndicParser = (raw: IndicVocab) => {
   };
 
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-    const cut = cutter(input);
+    const cut = cutter(input, OPENER);
     const tags = takeTags(cut, calendars);
     const date = parseDate(cut, now);
     const time = parseTime(cut, date?.evening ?? false);

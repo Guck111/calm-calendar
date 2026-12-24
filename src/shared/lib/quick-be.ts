@@ -127,7 +127,7 @@ const parseTime = (cut: Cut, end: string): TimeRange | null => {
   // «а 7 вечара», «у 19»
   const short = cut.take(re(`(?:а|${IN})\\s+(\\d{1,2})(?:\\s*${PART}|${end})(?!\\s*(?:хв(?:ілін[аыу]?)?|гадз(?:ін[аыу]?)?|г)${R})`))
     // «7 вечара» without a preposition: from five on it is no number of evenings, that would be «5 вечароў»
-    ?? cut.take(re(`([5-9]|1[0-2])\\s*${PART}`));
+    ?? cut.take(re(`(?:(?:а|${IN}|з|ад|да|пасля)\\s+)?([5-9]|1[0-2])\\s*${PART}`));
   if (short) {
     const h = toHour(Number(short[1]), short[2]);
     if (validTime(h, 0)) return { h, m: 0 };
@@ -158,8 +158,8 @@ const BARE_HOUR = new RegExp(
   "iu",
 );
 
-/** the start of a range or an hour, with a day after it: «с 9 завтра до 11», «а 7 завтра …» */
-const OPENER = re(`(?:з|ад|а|${IN})\\s+${CLOCK}\\s*$`);
+/** the start of a range or an hour, with a day after it: «с 9 завтра до 11», «19:00 завтра до 21:00», «а 7 завтра …» */
+const OPENER = re(`(?:(?:з|ад|а|${IN})\\s+${CLOCK}|\\d{1,2}:\\d{2})\\s*$`);
 
 /** end: what must not follow an hour */
 const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {

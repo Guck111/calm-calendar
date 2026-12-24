@@ -2,6 +2,7 @@
 // Same flow as the Russian parser (quick.ts): recognised parts are cut out, the rest is the title.
 import { addDays, startOfDay } from "./date";
 import {
+  GAP,
   L,
   assemble,
   cleanTitle,
@@ -50,8 +51,8 @@ const ORDINAL = "(?:st|nd|rd|th)?";
 const DAY_BEFORE = new RegExp(`(?<![\\d:.,\\p{Sc}-])(?:0?[1-9]|[12]\\d|3[01])${ORDINAL}\\s+(?:of\\s+)?$`, "iu");
 /** "5th of November": no number of a word before it */
 const SURE_DAY = "\\d{1,2}(?:(?:st|nd|rd|th)\\s+(?:of\\s+)?|\\s+of\\s+)";
-/** what a date like "5 Nov" stands after: nothing, a comma, a weekday, a time, a length. After a word, "Room 5 Nov 6", the number is the word's */
-const BEFORE_DATE = `(?:^|,|${L}(?:on|noon|midnight|${WEEKDAYS.join("|")})\\.?|\\d[:.]\\d{2}|\\d\\s*[ap]\\.?m\\.?|${L}(?:at|to|until|till)\\s+\\d{1,2}|\\d\\s*[-–—]\\s*\\d{1,2}|(?:\\d\\s*|${L})(?:${UNITS})\\.?)\\s*`;
+/** what a date like "5 Nov" stands after: nothing, a comma, a calendar, a weekday, a time, a length. After a word, "Room 5 Nov 6", the number is the word's */
+const BEFORE_DATE = `(?:^|,|${GAP}|[#@]\\S+|${L}(?:on|noon|midnight|${WEEKDAYS.join("|")})\\.?|\\d[:.]\\d{2}|\\d\\s*[ap]\\.?m\\.?|${L}(?:at|to|until|till)\\s+\\d{1,2}|\\d\\s*[-–—]\\s*\\d{1,2}|(?:\\d\\s*|${L})(?:${UNITS})\\.?)\\s*`;
 const [SURE_DAY_BEFORE, DATE_AFTER] = [SURE_DAY, BEFORE_DATE].map((before) => new RegExp(`(?:${before})$`, "iu"));
 /** "at 7 Nov 6": the seven is an hour */
 const HOUR_BEFORE = new RegExp(`(?:${L}(?:at|from|to|until|till)\\s+|[-–—]\\s*)$`, "iu");
@@ -194,8 +195,8 @@ const BARE_HOUR = new RegExp(
   "iu",
 );
 
-/** the start of a range with a day after it: "from 9 tomorrow to 11" */
-const OPENER = re(`(?:from|at)\\s+${DOT_CLOCK}\\s*(?:${PART})?\\s*$`);
+/** the start of a range with a day after it: "from 9 tomorrow to 11", "7pm tomorrow - 9pm" */
+const OPENER = re(`(?:(?:from|at)\\s+${DOT_CLOCK}|\\d{1,2}:\\d{2}|${DOT_CLOCK}\\s*${PART})\\s*$`);
 
 /** end: what must not follow an hour */
 const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
