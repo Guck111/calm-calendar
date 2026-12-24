@@ -44,6 +44,7 @@ describe("quick add: a word that only begins like a month or a unit", () => {
 
   it.each<[Lang, string, string]>([
     ["en", "5 marathons", "5 marathons"],
+    ["bn", "৫ মেয়ে", "৫ মেয়ে".normalize("NFC").replace("৫", "5")],
     ["ru", "купить 3 марки", "Купить 3 марки"],
     ["uk", "5 листів", "5 листів"],
   ])("%s: «%s» has no date", (lang, phrase, title) => {
