@@ -128,8 +128,8 @@ export const makeCjkParser = (v: CjkVocab) => {
     `^(?:(${v.am})|(${v.pm}))?\\s*(\\d{1,2})(?:\\s*(?:${v.hour})(?:\\s*(\\d{1,2})\\s*分|\\s*(半))?|:(\\d{2}))$`,
   );
 
-  /** the start of a range or a part of the day, with a day after it: «14時から 明日 15時まで» */
-  const OPENER = rx(`(?:${TIME}\\s*(?:${v.rangeSep})|\\d\\s*(?:${v.hour})|:\\d{2}|${v.am}|${v.pm})\\s*$`);
+  /** «14時から 明日 15時まで»: every hour has a word of its own, so nothing joins by mistake once a day between is cut */
+  const OPENER = rx("");
 
   type Clock = { h: number; m: number; part?: "am" | "pm" };
   const readClock = (s: string): Clock | null => {

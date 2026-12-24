@@ -80,6 +80,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["es", "viernes 9 guardia 12 hs", "Guardia", at(9), at(21)],
     ["es", "viernes 7 guardia 12 hs", "Guardia", at(7), at(19)],
     ["es", "de 9h viernes a 11h taller", "Taller", at(9), at(11)],
+    ["es", "taller 9 a 11h viernes", "Taller", at(9), at(11)],
     ["es", "entre 9 viernes y 11h taller", "Taller", at(9), at(11)],
     ["de", "Freitag 18 Kino um 5 Ecken", "Kino um 5 Ecken", at(18), at(19)],
     ["es", "viernes 5 amigos 9 hs", "5 amigos", at(9), at(10)],
