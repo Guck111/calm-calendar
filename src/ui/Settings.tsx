@@ -63,6 +63,7 @@ import s from "./Settings.module.css";
 import { displayChanged, FeedsSection } from "./SettingsFeeds";
 import { FormatSection } from "./SettingsFormat";
 import { TimeZoneSelect } from "./TimeZoneSelect";
+import { useLayer } from "./layers";
 import { useDraggable } from "./useDraggable";
 import { useStateFor } from "./useStateFor";
 
@@ -360,11 +361,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag, startSection
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
     [],
   );
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useLayer(drag.ref, onClose);
 
   const pickTheme = (t: Theme) => {
     saveTheme(t);

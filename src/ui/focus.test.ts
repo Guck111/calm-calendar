@@ -2,6 +2,7 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepFocus } from "./focus";
+import { openLayer } from "./layers";
 
 let stop: () => void;
 
@@ -11,7 +12,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   stop();
-  document.body.innerHTML = "";
+  clear();
   delete (HTMLElement.prototype as Partial<HTMLElement>).checkVisibility;
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -26,11 +27,34 @@ const key = (init: KeyboardEventInit) => fireEvent.keyDown(document.activeElemen
 const tab = (init: KeyboardEventInit = {}) => !key({ key: "Tab", ...init });
 const mouse = () => fireEvent.pointerDown(document.body);
 
+/** the windows of the page join the list of the open ones as their components do */
+const closers = new Map<Element, () => void>();
+const close = (id: string) => {
+  closers.get($(id))?.();
+  closers.delete($(id));
+};
+const join = () => {
+  for (const el of document.querySelectorAll<HTMLElement>('[role="dialog"], [data-holds-focus]')) if (!closers.has(el)) closers.set(el, openLayer(el, () => {}));
+};
+const clear = () => {
+  for (const leave of closers.values()) leave();
+  closers.clear();
+  document.body.innerHTML = "";
+};
+const remove = (id: string) => {
+  close(id);
+  $(id).remove();
+};
 const show = async (html: string) => {
+  clear();
   document.body.innerHTML = html;
+  join();
   await settle();
 };
-const add = (html: string) => document.body.insertAdjacentHTML("beforeend", html);
+const add = (html: string) => {
+  document.body.insertAdjacentHTML("beforeend", html);
+  join();
+};
 const dialog = (inside: string, id = "dialog") => `<div role="dialog" aria-modal="true" id="${id}">${inside}</div>`;
 
 /** focus by keyboard */
@@ -144,7 +168,7 @@ describe("Tab inside the window on top", () => {
     $("a").focus();
     tab();
     expect(focused()).toBe("b");
-    $("menu").hidden = true;
+    remove("menu");
     tab();
     expect(focused()).toBe("a");
     await show('<aside data-holds-focus=""><button id="c"></button></aside><button id="page"></button>');
@@ -155,13 +179,101 @@ describe("Tab inside the window on top", () => {
 });
 
 describe("a window over the page", () => {
+  it("the last opened holds Tab, wherever it stands in the page", async () => {
+    await show(`<header id="toolbar"></header>${dialog('<input id="title"><input id="place">', "form")}`);
+    goTo("title");
+    $("toolbar").innerHTML = dialog('<button id="close"></button><button id="copy"></button>', "free");
+    join();
+    await settle();
+    expect(focused()).toBe("close");
+    $("copy").focus();
+    expect(tab()).toBe(true);
+    expect(focused()).toBe("close");
+    remove("free");
+    await settle();
+    expect(focused()).toBe("title");
+  });
+
+  it("opened after the focus was let go on purpose leaves it nowhere", async () => {
+    for (const itself of [true, false]) {
+      await show('<input id="search">');
+      goTo("search");
+      $("search").blur();
+      key({ key: "?" });
+      add(dialog('<button id="close"></button>'));
+      if (itself) $("close").focus();
+      await settle();
+      expect(focused()).toBe("close");
+      remove("dialog");
+      await settle();
+      expect(focused()).toBe("");
+    }
+  });
+
+  it("opened by the key of a field that lets the focus go gives it back to the field", async () => {
+    await show('<input id="search">');
+    goTo("search");
+    key({ key: "Enter" });
+    $("search").blur();
+    add(dialog('<button id="close"></button>'));
+    $("close").focus();
+    await settle();
+    remove("dialog");
+    await settle();
+    expect(focused()).toBe("search");
+  });
+
+  it("closed under another window leaves the focus in that one", async () => {
+    await show('<button id="open"></button>');
+    goTo("open");
+    add(dialog('<input id="title">', "form"));
+    await settle();
+    // opened later, and the form has kept the focus
+    add(dialog('<button id="close"></button><button id="copy"></button>', "free"));
+    await settle();
+    $("title").focus();
+    remove("form");
+    await settle();
+    expect(focused()).toBe("close");
+  });
+
+  it("opened by a key with the focus nowhere is entered", async () => {
+    await show("<p></p>");
+    key({ key: "?" });
+    add(dialog('<button id="close"></button>'));
+    await settle();
+    expect(focused()).toBe("close");
+  });
+
+  it("the panel and a form opened from each other: the focus goes back to where the first came from", async () => {
+    await show('<button id="open"></button><aside id="panel"><button id="create"></button></aside>');
+    const pull = async (out: boolean) => {
+      $("panel").toggleAttribute("data-holds-focus", out);
+      if (out) join();
+      else close("panel");
+      $("panel").hidden = !out;
+      await settle();
+    };
+    goTo("open");
+    await pull(true);
+    $("create").focus();
+    add(dialog('<input id="title">', "form"));
+    await settle();
+    await pull(false);
+    await pull(true);
+    $("create").focus();
+    remove("form");
+    await pull(false);
+    expect(focused()).toBe("open");
+  });
+
   it("opened by a key takes the focus, and gives it back when it closes", async () => {
     await show('<button id="open"></button><button id="next"></button>');
     goTo("open");
     add(dialog('<button id="close"></button><button id="save"></button>'));
     await settle();
     expect(focused()).toBe("close");
-    $("dialog").remove();
+    remove("dialog");
     await settle();
     expect(focused()).toBe("open");
   });
@@ -173,7 +285,7 @@ describe("a window over the page", () => {
     $("title").focus();
     await settle();
     expect(focused()).toBe("title");
-    $("dialog").remove();
+    remove("dialog");
     await settle();
     expect(focused()).toBe("open");
   });
@@ -183,11 +295,11 @@ describe("a window over the page", () => {
     goTo("open");
     add(dialog('<input id="command">', "menu"));
     $("command").focus();
-    $("menu").remove();
+    remove("menu");
     add(dialog('<input id="title">', "form"));
     $("title").focus();
     await settle();
-    $("form").remove();
+    remove("form");
     await settle();
     expect(focused()).toBe("open");
   });
@@ -195,12 +307,12 @@ describe("a window over the page", () => {
   it("closed over another window gives the focus back to it", async () => {
     await show('<button id="open"></button>');
     goTo("open");
-    add(dialog('<input id="title">', "form"));
+    add(dialog('<input id="title"><input id="place">', "form"));
     $("title").focus();
     add(dialog('<input id="command">', "menu"));
     $("command").focus();
     await settle();
-    $("menu").remove();
+    remove("menu");
     await settle();
     expect(focused()).toBe("title");
   });
@@ -211,7 +323,7 @@ describe("a window over the page", () => {
     add(dialog('<button id="delete"></button>'));
     $("delete").focus();
     $("b").remove();
-    $("dialog").remove();
+    remove("dialog");
     await settle();
     expect(focused()).toBe("c");
   });
@@ -225,7 +337,7 @@ describe("a window over the page", () => {
     expect(focused()).toBe("open");
     $("close").focus();
     key({ key: "Escape" });
-    $("dialog").remove();
+    remove("dialog");
     await settle();
     expect(focused()).toBe("");
 
@@ -234,7 +346,7 @@ describe("a window over the page", () => {
     await settle();
     expect(focused()).toBe("close");
     mouse();
-    $("dialog").remove();
+    remove("dialog");
     await settle();
     expect(focused()).toBe("");
   });
@@ -267,7 +379,7 @@ describe("a window over the page", () => {
       add(dialog('<button id="close"></button>'));
       await settle();
       const at = focused();
-      $("dialog").remove();
+      remove("dialog");
       $("open").focus();
       await settle();
       return at;
@@ -295,6 +407,8 @@ describe("a window over the page", () => {
     const pull = (out: boolean) => {
       $("panel").hidden = !out;
       $("panel").toggleAttribute("data-holds-focus", out);
+      if (out) join();
+      else close("panel");
     };
     for (const from of ["one", "two"]) {
       goTo(from);
@@ -304,7 +418,7 @@ describe("a window over the page", () => {
       // a dialog over it does not make it forget
       add(dialog('<button id="close"></button>'));
       await settle();
-      $("dialog").remove();
+      remove("dialog");
       await settle();
       expect(focused()).toBe("create");
       $("create").blur();
@@ -319,6 +433,7 @@ it("the side panel that only stops holding the focus gives it back", async () =>
   await show('<button id="open"></button><aside id="panel"><button id="create"></button></aside>');
   goTo("open");
   $("panel").toggleAttribute("data-holds-focus", true);
+  join();
   await settle();
   expect(focused()).toBe("create");
 });
@@ -447,6 +562,14 @@ describe("what had the focus is gone", () => {
     expect(focused()).toBe("period");
   });
 
+  it("what stood next to the whole calendar, as Undo: rests on the period, not on an event", async () => {
+    await show('<div><main><h2 id="period" tabindex="-1" data-focus-rest></h2><div data-focus-view><button id="event"></button></div></main><p id="line"><button id="undo"></button></p></div>');
+    goTo("undo");
+    $("line").innerHTML = "";
+    await settle();
+    expect(focused()).toBe("period");
+  });
+
   it("the last event of the page: goes to the one before it", async () => {
     await show('<main><h2 id="period" tabindex="-1" data-focus-rest></h2><div data-focus-view><p><button id="a"></button><button id="b"></button></p><p id="day"><button id="c"></button></p></div></main>');
     goTo("c");
@@ -460,7 +583,7 @@ describe("what had the focus is gone", () => {
     add(dialog('<button id="close"></button>'));
     await settle();
     mouse();
-    $("dialog").remove();
+    remove("dialog");
     await settle();
     key({ key: "ArrowRight" });
     add("<p></p>");
@@ -552,7 +675,7 @@ describe("a control that is off for a while", () => {
       expect(focused()).toBe("command");
       await off("line", false);
       expect(focused()).toBe("command");
-      $("dialog").remove();
+      remove("dialog");
       await settle();
       expect(focused()).toBe("line");
     }

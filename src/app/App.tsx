@@ -12,7 +12,7 @@ import type { EventsChanged } from "@/shared/api/changes";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { track } from "@/shared/telemetry";
 import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "@/model/auth";
-import { $editorOpen, draftOpened } from "@/model/editor";
+import { draftOpened } from "@/model/editor";
 import { quickFocusRequested } from "@/model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
 import { openTaskRequested, taskOpened } from "@/model/tasks";
@@ -62,6 +62,7 @@ import { TimeGrid } from "@/ui/TimeGrid";
 import { Told } from "@/ui/Told";
 import { Toolbar } from "@/ui/Toolbar";
 import { isTyping } from "@/ui/isTyping";
+import { isCovered, useLayer } from "@/ui/layers";
 import { openTaskIsValid } from "@/ui/openTaskIsValid";
 import s from "./App.module.css";
 
@@ -184,7 +185,7 @@ const Background = () => {
   return null;
 };
 
-const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
+const useHotkeys = (signedIn: boolean) => {
   const [prev, next, today, setView, create] = useUnit([
     prevClicked,
     nextClicked,
@@ -194,7 +195,7 @@ const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
   ]);
 
   useEffect(() => {
-    if (!signedIn || editorOpen) return;
+    if (!signedIn) return;
     const actions: Record<string, () => void> = {
       // in right-to-left, the left arrow goes forward, like the buttons
       ArrowLeft: () => (isRtl() ? next() : prev()),
@@ -209,7 +210,7 @@ const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       // a card or a window is open over the calendar: the keys belong to it
-      if (document.querySelector('[role="dialog"]')) return;
+      if (isCovered()) return;
       // on a selected event, arrows move between events (useEventKeys), not between weeks
       if (e.key.startsWith("Arrow") && eventElement(e.target)) return;
       // e.code doesn't depend on the keyboard layout: works with Russian too
@@ -222,7 +223,7 @@ const useHotkeys = (signedIn: boolean, editorOpen: boolean) => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [signedIn, editorOpen, prev, next, today, setView, create]);
+  }, [signedIn, prev, next, today, setView, create]);
 };
 
 /** Bar above the calendar: load error or "offline", with a "Retry" button.
@@ -270,17 +271,10 @@ const StatusFailed = ({ message }: { message: string }) => {
 
 const SignInCard = ({ onClose }: { onClose: () => void }) => {
   const needsClient = useUnit($needsClient);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  const card = useRef<HTMLDivElement>(null);
+  useLayer(card, onClose);
   return (
-    <div className={s.overlay} role="dialog" aria-modal="true" aria-label={t.auth.signIn}>
+    <div ref={card} className={s.overlay} role="dialog" aria-modal="true" aria-label={t.auth.signIn}>
       <div className={s.signIn}>
         <div className={s.intro}>
           <button autoFocus={!needsClient} type="button" className={s.close} aria-label={t.common.close} onClick={onClose}>×</button>
@@ -299,12 +293,11 @@ const SavedTold = () => {
 };
 
 const Screen = () => {
-  const [status, statusError, ready, view, editorOpen, actionError, loadError, offline] = useUnit([
+  const [status, statusError, ready, view, actionError, loadError, offline] = useUnit([
     $status,
     $statusError,
     $ready,
     $view,
-    $editorOpen,
     $actionError,
     $loadError,
     $offlineText,
@@ -324,7 +317,7 @@ const Screen = () => {
     dismiss(true);
     writeJson(INTRO_KEY, true);
   };
-  useHotkeys(ready, editorOpen || intro);
+  useHotkeys(ready);
   useEventKeys(ready);
 
   if (statusError && !ready) return <StatusFailed message={statusError} />;

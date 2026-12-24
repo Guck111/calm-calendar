@@ -23,7 +23,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it.
 - When two quick changes of a task do not reach Google, the task goes back to what Google has. Before, the first of them stayed on screen.
 - After you save or close a task, the keyboard stays on it.
-- With an event card or another window open, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
+- With an event card or another window open, or the side panel pulled out in a narrow window, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
 - **"Your time" in the event form shows the right end** when an event starts in one time zone and ends in another, as a flight does. Such an event also shows each end by the clock of its city, on the card and in the form.
 - **Search results can be chosen with the arrow keys**: the chosen one is marked and Enter opens it. A screen reader now says how many results there are and which one is chosen.
 - **Typing in Japanese, Chinese and other languages with an input method**: Enter that confirms a word no longer adds an unfinished task or event, and Esc that takes a word back no longer closes the form or clears the line.
@@ -33,8 +33,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **A later day of a recurring event keeps a change made right after "This and following"**: dragged or renamed before the calendar had read the new days, it could go back to its old time or name.
 - **An event of every day keeps its changed days when "This and following" gives it another time zone**: when the new zone had another date at that moment, a day you had cancelled could come back, and a moved or renamed one could land on the wrong day.
 - **The whole app works without a mouse**: Tab stays inside an open card, form or window instead of wandering under it, and when it closes you are back where you were. After you delete an event, a task or a guest, you are on the next one, not at the start of the window. In the views, the colors and the lists of Settings the arrow keys choose.
-- **Screen readers say more**: the full date of a day in the small month, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
-- Esc in the command menu no longer closes the event form under it together with what you typed.
+- **Screen readers say more**: the full date of a day in the small month and which day is open, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
+- **Esc closes one window at a time**: over an event form, the command menu, "Free time" and the list of shortcuts no longer close the form with what you typed, nor does the form close the side panel under it in a narrow window.
 - **Quick add understands short days and months with a dot**: "Fri. 7pm dinner" or «ven. 19h dîner» left a dot in the title, and the hour in "Fri. 18 cinema" was not read.
 - **Quick add in Spanish reads "21h" as a time**: «mañana 21h cena» became an all-day event. Also «21:30h», «9.30h», «de 19h a 21h» and, in Portuguese, «21hs». "2h" is still a length.
 - In the contrast themes of Windows the focus is seen on today in Schedule and on the open day in the small month.

@@ -96,7 +96,7 @@ describe("upload from the computer", () => {
     // nothing is said next to the button until an upload fails
     expect(button("Upload from computer").nextElementSibling).toBeNull();
     await click(button("Upload from computer"));
-    expect(screen.getByText("The file is larger than 100 MB")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("The file is larger than 100 MB");
     expect(button("Upload from computer").disabled).toBe(false);
   });
 

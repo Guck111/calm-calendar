@@ -128,7 +128,8 @@ const tab = (name: string) => screen.getByRole("tab", { name });
 const open = (name: string) => fireEvent.click(tab(name));
 const toggle = (label: string) => screen.getByRole("switch", { name: new RegExp(`^${label}`) }) as HTMLInputElement;
 const select = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
-const error = (text: string) => waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+/** an error is told by itself, not only shown */
+const error = (text: string) => waitFor(() => expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toContain(text));
 
 describe("settings window", () => {
   it("opens on Appearance; a click on a section opens it and hides the rest", async () => {

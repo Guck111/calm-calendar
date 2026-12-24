@@ -4,6 +4,7 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { setLang } from "@/shared/i18n";
 import { choice, ChoiceGroup } from "./ChoiceGroup";
+import { openLayer } from "./layers";
 
 afterEach(() => {
   cleanup();
@@ -70,6 +71,18 @@ it("chosen with the mouse on the page, once or twice, the arrows are the page's;
   render(<div role="dialog"><Group of="radio" /></div>);
   press2("a");
   expect(press({ key: "ArrowRight" })).toBe(true);
+});
+
+it("a press between the buttons leaves the arrows to the group, and so does one in the panel over the calendar", () => {
+  render(<Group of="radio" />);
+  fireEvent.pointerDown(screen.getByRole("radiogroup"));
+  screen.getByRole("radio", { name: "b" }).focus();
+  expect(press({ key: "ArrowRight" })).toBe(true);
+  expect(focused()).toBe("c");
+  const close = openLayer(screen.getByRole("radiogroup"), () => {});
+  fireEvent.pointerDown(screen.getByRole("radio", { name: "c" }));
+  expect(press({ key: "ArrowRight" })).toBe(true);
+  close();
 });
 
 it("the page does not hear the arrows it took, and hears the other keys and shortcuts", () => {
