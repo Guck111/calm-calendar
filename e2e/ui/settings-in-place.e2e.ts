@@ -131,7 +131,7 @@ test("the widget keeps the typed text and reads it in the new format", async ({ 
     await settings.getByRole("tab", { name: t.settings.groupCalendar }).click();
     await settings.getByLabel(t.settings.timeFormat).selectOption("12h");
   });
-  await expect(page.getByText(/3:00\spm–4:00\spm/)).toBeVisible();
+  await expect(page.getByText(/3:00–4:00\spm/)).toBeVisible();
   await expect(line).toHaveValue("Dentist tomorrow 15:00");
 });
 

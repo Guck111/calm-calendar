@@ -27,6 +27,13 @@ test("the schedule has room for the longest time before the title in every style
   expect(new Set(lefts).size).toBe(1);
 });
 
+test("an hour in the week shows its whole time, the part of the day once", async ({ page }) => {
+  await openApp(page);
+  const time = eventBlock(page, "Product review").getByText("오후 2:00–3:00", { exact: true });
+  await expect(time).toBeVisible();
+  expect(await time.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right)).toBe(true);
+});
+
 test("the widget: the part of the day before the clock, the weekday after the date", async ({ page }) => {
   await page.goto("/?window=widget");
   await expect(page.getByRole("button").filter({ hasText: /^오전\s*9:50$/ })).toBeVisible();

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "@/shared/api/tasks";
 import type { AuthStatus, CalendarEvent, Feature } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { formatTime } from "@/shared/lib/date";
+import { formatTimeRange } from "@/shared/lib/date";
 import { ME, event } from "@/ui/app-scope.test-utils";
 import { broadcast } from "@/shared/api/bus";
 import { connectionChanged, offlineText, savedDataText } from "@/model/connection";
@@ -215,11 +215,11 @@ describe("tray agenda", () => {
     });
     const rows = screen.getAllByRole("listitem");
     const text = rows.map((r) => r.textContent);
-    expect(text).toContain(`${formatTime(at(11, 9))}–${formatTime(at(11, 9, 30))}Standup`);
+    expect(text).toContain(`${formatTimeRange(at(11, 9), at(11, 9, 30))}Standup`);
     expect(text).toContain("All dayHoliday");
     // a trip from yesterday evening to tomorrow morning: all of today, tomorrow until it ends
     expect(text.filter((t) => t === "All dayTrip")).toHaveLength(1);
-    expect(text).toContain(`${formatTime(at(10, 18))}–${formatTime(at(12, 9))}Trip`);
+    expect(text).toContain(`${formatTimeRange(at(10, 18), at(12, 9))}Trip`);
     const row = (title: string) => rows.find((r) => r.textContent?.endsWith(title)) as HTMLElement;
     expect(row("Standup").className).toContain("past");
     expect(row("Lunch").className).toContain("now");
@@ -269,7 +269,7 @@ describe("tray agenda", () => {
   it("shows what the main window sends, and asks for nothing more on a show", async () => {
     const { loads } = await show({ pending: true });
     await act(async () => mocks.listeners.get("events-shared")?.(JSON.parse(JSON.stringify(schedule({ events: [event({ title: "Standup", start: at(11, 13), end: at(11, 14) })] })))));
-    expect(screen.getByRole("listitem").textContent).toBe(`${formatTime(at(11, 13))}–${formatTime(at(11, 14))}Standup`);
+    expect(screen.getByRole("listitem").textContent).toBe(`${formatTimeRange(at(11, 13), at(11, 14))}Standup`);
     const before = loads.mock.calls.length;
     await act(async () => mocks.listeners.get("agenda-shown")?.());
     await flush();
@@ -335,8 +335,8 @@ describe("what counts as all day", () => {
     });
     const text = screen.getAllByRole("listitem").map((r) => r.textContent);
     expect(text).toContain("All dayExact");
-    expect(text).toContain(`${formatTime(at(12, 0))}–${formatTime(at(12, 23, 59))}Short`);
-    expect(text).toContain(`${formatTime(at(12, 0, 1))}–${formatTime(at(13, 1))}Late`);
+    expect(text).toContain(`${formatTimeRange(at(12, 0), at(12, 23, 59))}Short`);
+    expect(text).toContain(`${formatTimeRange(at(12, 0, 1), at(13, 1))}Late`);
   });
 
   it("each show moves the clock even without new events", async () => {

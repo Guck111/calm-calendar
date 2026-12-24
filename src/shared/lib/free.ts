@@ -1,7 +1,7 @@
 // "Free time": gaps between events during working hours, as text for a messenger.
 import type { CalendarEvent } from "@/shared/api/types";
 import { locale, t } from "@/shared/i18n";
-import { formatTime, formatWeekdayDayMonth, localTimeZone, startOfDay } from "./date";
+import { formatTimeRange, formatWeekdayDayMonth, localTimeZone, startOfDay } from "./date";
 import { busyStart, takesTime } from "./conflicts";
 import { isAllDayLike } from "./layout";
 import { formatList } from "./own-words";
@@ -93,7 +93,7 @@ export const freeIntro = (now = new Date(), zone = localTimeZone()): string => t
 
 /** "09:00–11:00 and 15:00–18:00" */
 export const freeTimes = (slots: Slot[]): string =>
-  formatList(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`));
+  formatList(slots.map((s) => formatTimeRange(s.start, s.end)));
 
 /** the intro and a line per day: "Mon, November 9: 09:00–11:00 and 15:00–18:00" */
 export const formatFreeSlots = (days: FreeDay[], now = new Date(), zone = localTimeZone()): string => {

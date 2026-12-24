@@ -9,7 +9,7 @@ import { canWrite } from "@/shared/api/load";
 import { inEach } from "@/shared/api/written";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { eventColor } from "@/shared/lib/colors";
-import { daysBetween, formatTime, toDateKey } from "@/shared/lib/date";
+import { daysBetween, formatTimeRange, toDateKey } from "@/shared/lib/date";
 import { markedInQuiet, sharedCopies } from "@/shared/lib/shared-meetings";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
@@ -100,7 +100,7 @@ export const remindedOnce = (
 
 const reminder = (e: RemindedEvent, minutes: number, key: string): Reminder => {
   const at = e.start.getTime() - minutes * 60_000;
-  const when = e.allDay ? t.common.allDay : `${formatTime(e.start)}–${formatTime(e.end)}`;
+  const when = e.allDay ? t.common.allDay : formatTimeRange(e.start, e.end);
   const lead = e.allDay ? dayOfEvent(daysBetween(new Date(at), e.start)) : before(minutes);
   const detail = `${when}${e.location ? ` · ${e.location}` : ""}`;
   return {

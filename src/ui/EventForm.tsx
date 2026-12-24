@@ -24,7 +24,7 @@ import { splitRef } from "@/shared/api/ref";
 import type { Calendar, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "@/shared/lib/colors";
-import { formatShortDate, formatSpan as travelSpan, formatTime, isSameDay, localTimeZone } from "@/shared/lib/date";
+import { formatShortDate, formatSpan as travelSpan, formatTime, formatTimeRange, isSameDay, localTimeZone } from "@/shared/lib/date";
 import { MAX_REMINDERS } from "@/shared/lib/reminder-options";
 import { zoneMoment } from "@/shared/lib/tz";
 import { choice, ChoiceGroup } from "./ChoiceGroup";
@@ -49,7 +49,7 @@ const LocalTimeNote = ({ draft }: { draft: EventDraft }) => {
   const [start, end] = [draftInstant(draft, "start"), draftInstant(draft, "end")];
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
   const text = isSameDay(start, end)
-    ? `${formatShortDate(start)}, ${formatTime(start)}–${formatTime(end)}`
+    ? `${formatShortDate(start)}, ${formatTimeRange(start, end)}`
     : `${formatShortDate(start)}, ${formatTime(start)} — ${formatShortDate(end)}, ${formatTime(end)}`;
   return <p className={s.note}>{t.editor.yourTime(text)}</p>;
 };

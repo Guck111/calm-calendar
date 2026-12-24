@@ -9,7 +9,7 @@ import { freeSlotsRequested } from "@/model/free";
 import { $cursor, $now, dateSelected, viewChanged } from "@/model/view";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { formatTime } from "@/shared/lib/date";
+import { formatTimeRange } from "@/shared/lib/date";
 import { displayTime } from "@/shared/lib/time-input";
 import { CALENDARS, ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { FreeSlotsButton } from "./FreeSlots";
@@ -61,7 +61,7 @@ const shown = (...keys: string[]) => keys.map(displayTime);
 const days = () => within(screen.getByRole("list", { name: "Free time" })).getAllByRole("listitem");
 const lines = () => [screen.getByText(/^When I'm free \(/).textContent, ...days().map((day) => day.textContent)];
 const copy = () => screen.getByRole("button", { name: /^Cop/ }) as HTMLButtonElement;
-const range = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
+const range = (a: Date, b: Date) => formatTimeRange(a, b);
 
 describe("free time", () => {
   it("a screen reader is told how many days have free time, and that they are copied", async () => {

@@ -12,7 +12,7 @@ import { $welcomeOpen } from "@/model/welcome";
 import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "@/model/view";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { formatTime } from "@/shared/lib/date";
+import { formatTimeRange } from "@/shared/lib/date";
 import { ME, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { Button } from "./Button";
 import { RateCard } from "./RateCard";
@@ -73,7 +73,7 @@ describe("schedule", () => {
       event({ key: "d", id: "d", title: "Dentist", start: at(11, 16), end: at(11, 17), location: "Gdynia, Świętojańska 1" }),
     ]);
     const standup = screen.getByRole("button", { name: /Standup/ });
-    expect(standup.textContent).toBe(`${formatTime(at(11, 9))}–${formatTime(at(11, 9, 30))}Standupmeet.google.com`);
+    expect(standup.textContent).toBe(`${formatTimeRange(at(11, 9), at(11, 9, 30))}Standupmeet.google.com`);
     expect(standup.className).toContain("past");
     expect(standup.querySelector("svg")).not.toBeNull();
     expect(screen.getByTitle("https://meet.google.com/abc").textContent).toBe("meet.google.com");

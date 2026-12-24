@@ -7,7 +7,7 @@ import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/ap
 import { oneCopyPerMeeting } from "@/shared/api/load";
 import { setLang, t } from "@/shared/i18n";
 import { followingRecurrence } from "@/shared/api/series/plan";
-import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "@/shared/lib/date";
+import { formatFullDate, formatShortDate, formatTime, formatTimeRange, localTimeZone } from "@/shared/lib/date";
 import { fromZoned, wallClock } from "@/shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
@@ -72,7 +72,7 @@ describe("event card", () => {
     const card = dialog() as HTMLElement;
     expect(card.getAttribute("aria-label")).toBe("Event");
     expect(screen.getByRole("heading").textContent).toBe("Dentist");
-    expect(within(card).getByText(`${formatFullDate(event().start)}, ${formatTime(event().start)}–${formatTime(event().end)}`)).toBeTruthy();
+    expect(within(card).getByText(`${formatFullDate(event().start)}, ${formatTimeRange(event().start, event().end)}`)).toBeTruthy();
     expect(within(card).getByText("Personal")).toBeTruthy();
     // one account: no account name next to the calendar
     expect(within(card).queryByText(ME)).toBeNull();
@@ -1112,13 +1112,13 @@ describe("More in the form", () => {
     const zone = screen.getByText("Time zone").parentElement?.querySelector("select") as HTMLSelectElement;
     fireEvent.change(zone, { target: { value: OTHER_ZONE } });
     const start = fromZoned("2026-11-11", "09:00", OTHER_ZONE);
-    expect(screen.getByText(/^Your time:/).textContent).toContain(`${formatShortDate(start)}, ${formatTime(start)}`);
+    expect(screen.getByText(/^Your time:/).textContent).toContain(`${formatShortDate(start)}, ${formatTimeRange(start, fromZoned("2026-11-11", "10:00", OTHER_ZONE))}`);
   });
 
   it("the time in mine is that of the event, and is not shown while a date is missing", async () => {
     const { scope } = await opened({ timeZone: OTHER_ZONE });
     fireEvent.click(button("Edit"));
-    expect(screen.getByText(/^Your time:/).textContent).toContain(`${formatTime(event().start)}–${formatTime(event().end)}`);
+    expect(screen.getByText(/^Your time:/).textContent).toContain(formatTimeRange(event().start, event().end));
     for (const empty of [{ endDate: "" }, { startDate: "" }]) {
       await act(() => allSettled(draftChanged, { scope, params: empty }));
       expect(screen.queryByText(/^Your time:/)).toBeNull();
@@ -1135,14 +1135,11 @@ describe("More in the form", () => {
     for (const over of cases) {
       await opened(over);
       fireEvent.click(button("Edit"));
-      const ends = `${formatShortDate(over.start)}, ${formatTime(over.start)}`;
+      const [day, lastDay] = [over.start, over.end].map((x) => formatShortDate(x));
+      const text = day === lastDay ? `${day}, ${formatTimeRange(over.start, over.end)}` : `${day}, ${formatTime(over.start)} — ${lastDay}, ${formatTime(over.end)}`;
       const note = screen.queryByText(/^Your time:/)?.textContent;
       if (over.timeZone === localTimeZone()) expect(note).toBeUndefined();
-      else {
-        expect(note).toContain(ends);
-        expect(note?.endsWith(formatTime(over.end))).toBe(true);
-        expect(note?.includes(" — ")).toBe(formatShortDate(over.start) !== formatShortDate(over.end));
-      }
+      else expect(note).toBe(`Your time: ${text}`);
       cleanup();
     }
   });
@@ -1385,14 +1382,14 @@ describe("details of the card and the form", () => {
   it("two overlaps are listed together", async () => {
     const other = (key: string, title: string) => event({ key, id: key, calendarId: WORK_CAL, account: WORK, title });
     await opened({}, { accounts: [ME, WORK], events: [event(), other("a", "Call"), other("b", "Lunch")] });
-    const time = `${formatTime(event().start)}–${formatTime(event().end)}`;
+    const time = formatTimeRange(event().start, event().end);
     expect(screen.getByText(`Overlaps with: Call ${time} (${WORK}), Lunch ${time} (${WORK})`)).toBeTruthy();
   });
 
   it("an event in another zone shows its clock", async () => {
     await opened({ timeZone: OTHER_ZONE });
-    const [from, to] = [event().start, event().end].map((x) => formatTime(wallClock(x, OTHER_ZONE)));
-    expect(screen.getByText((text) => text.startsWith(`${from}–${to} (GMT`)).textContent).toContain(OTHER_ZONE.split("/")[1].replace("_", " "));
+    const range = formatTimeRange(wallClock(event().start, OTHER_ZONE), wallClock(event().end, OTHER_ZONE));
+    expect(screen.getByText((text) => text.startsWith(`${range} (GMT`)).textContent).toContain(OTHER_ZONE.split("/")[1].replace("_", " "));
   });
 
   /** "Tokyo: Fri, Nov 13, 1:00 AM" */

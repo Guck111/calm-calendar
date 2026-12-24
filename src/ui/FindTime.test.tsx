@@ -9,7 +9,7 @@ import { fetchBusyFx, waitFx } from "@/model/find-time";
 import { $now } from "@/model/view";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { formatTime, formatWeekdayDayMonth } from "@/shared/lib/date";
+import { formatTimeRange, formatWeekdayDayMonth } from "@/shared/lib/date";
 import type { Busy } from "@/shared/lib/find-time";
 import type { Slot } from "@/shared/lib/free";
 import { ME, MINE, appScope, renderIn } from "./app-scope.test-utils";
@@ -87,7 +87,7 @@ describe("the note next to a guest", () => {
   it("says free, busy with the busy time, or that there is no data", async () => {
     const { view } = await show({ answer: async () => ({ guests: { [ANNA]: [{ start: at(11, 14, 30), end: at(11, 16) }], [BOB]: "unknown" }, own: [] }) });
     expect(notes(view.container)).toEqual([
-      ["busy", `busy ${formatTime(at(11, 14, 30))}–${formatTime(at(11, 16))}`],
+      ["busy", `busy ${formatTimeRange(at(11, 14, 30), at(11, 16))}`],
       ["unknown", "no data"],
     ]);
     expect(view.container.querySelector("[data-guest-busy=busy]")?.className).toContain("busy");
@@ -151,7 +151,7 @@ describe("Find a time", () => {
     expect(find().getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByRole("listitem")).toHaveLength(6);
     expect(screen.getAllByRole("listitem")[0].textContent).toBe(
-      `${formatWeekdayDayMonth(at(11, 10))}, ${formatTime(at(11, 10))}–${formatTime(at(11, 11))}`,
+      `${formatWeekdayDayMonth(at(11, 10))}, ${formatTimeRange(at(11, 10), at(11, 11))}`,
     );
     await click(find());
     expect(screen.queryByRole("list")).toBeNull();

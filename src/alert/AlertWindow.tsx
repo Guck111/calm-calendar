@@ -7,7 +7,7 @@ import { inTauri, subscribe } from "@/shared/api/bus";
 import { openExternal } from "@/shared/api/open";
 import { t } from "@/shared/i18n";
 import { eventColor } from "@/shared/lib/colors";
-import { formatTime } from "@/shared/lib/date";
+import { formatTimeRange } from "@/shared/lib/date";
 import { Button, cx } from "@/ui/Button";
 import { Video } from "@/ui/icons";
 import { CardKey } from "@/ui/CardKey";
@@ -118,7 +118,7 @@ export const AlertWindow = () => {
           <div className={s.status}>{alertStatus(a, now)}</div>
           <h1 className={s.title}>{a.title}</h1>
           <div className={s.when}>
-            {formatTime(new Date(a.start))}–{formatTime(new Date(a.end))}
+            {formatTimeRange(new Date(a.start), new Date(a.end))}
             {a.provider && <span className={s.provider}> · {a.provider}</span>}
           </div>
           <div className={s.actions}>
