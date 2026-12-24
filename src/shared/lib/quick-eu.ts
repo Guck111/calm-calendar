@@ -79,6 +79,10 @@ const rangeFrom = (v: EuVocab) => opt(`${v.from}|${v.at}`);
 
 const CLOCK = "(\\d{1,2})(?:[:.h](\\d{2}))?";
 
+/** «17h» after a time with an «h», in Spanish, French and Portuguese, is the next time and not a length of 17 hours.
+ *  «vol de 14h» and «24h» are lengths */
+const NEXT_TIME = re("(?<!\\sde\\s+)(?:1[3-9]|2[0-3])\\s*h(?:r?s|\\d{2})?");
+
 /** Patterns for a word that writes a time as well as a length («h» in Spanish). It is a time from 13 to 23, after
  *  minutes, or in a range where one end is surely a time; otherwise «2h», «9h» and «24h» stay a length */
 const clockMarks = (v: EuVocab, part: string) => {
@@ -266,9 +270,8 @@ export const makeEuParser = (v: EuVocab) => {
     const date = parseDate(cut, now);
     const early = parseDuration(cut, true);
     const time = parseTime(cut, date?.evening ?? false);
-    const length = early ?? parseDuration(cut, false);
-    const nextTime = time?.marked && early === null && (length ?? 0) >= 13 * 60;
-    const duration = nextTime ? null : length;
+    if (time?.marked) cut.take(NEXT_TIME);
+    const duration = early ?? parseDuration(cut, false);
     const title = cleanTitle(cut.text, v.prepositions);
     return assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now);
   };

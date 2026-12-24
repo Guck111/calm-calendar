@@ -82,7 +82,7 @@ const parseDate = (cut: Cut, now: Date): Date | null => {
   }
 
   // «05.11», «5.11.2026» — a date if the month is 1 to 12; «в 10.30» is a time, left alone
-  const dotted = cut.take(re("(?<!(?<!\\p{L})в\\s)(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}|\\d{2})(?:\\s*(?:года|год|г)(?!\\p{L}))?)?"));
+  const dotted = cut.take(re("(?<!(?<!\\p{L})в\\s)(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}|\\d{2}(?!:))(?:\\s*(?:года|год|г)(?!\\p{L}))?)?"));
   if (dotted) {
     return upcomingDate(today, Number(dotted[2]) - 1, Number(dotted[1]), dotted[3] ? Number(dotted[3].padStart(4, "20")) : null);
   }

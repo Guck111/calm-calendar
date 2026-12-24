@@ -31,8 +31,8 @@ export const parseQuickPt = makeEuParser({
   numericDate: "slash",
   weekdays: [
     `seg(?:unda)?${FEIRA}`,
-    // a bare «ter» is the verb, so only «terça», «ter. 10h» and a «ter.» that begins the phrase
-    `ter[çc]a${FEIRA}|ter(?=\\.\\s*(?:(?:[àa]s?|das?|desde|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*)ter(?=\\.)`,
+    // a bare «ter» is the verb, so only «terça», «ter.» beside a time or at the start of the phrase
+    `ter[çc]a${FEIRA}|ter(?=\\.[,\\s]*(?:(?:[àa]s?|das?|desde|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
     `qua(?:rta)?${FEIRA}`,
     `qui(?:nta)?${FEIRA}`,
     `sex(?:ta)?${FEIRA}`,

@@ -21,7 +21,7 @@ import { HOUR, NOT_AMOUNT, monthsOf, takeFirst, yearNear } from "./quick-words";
 
 const MONTHS = monthsOf([
   "january",
-  "february",
+  "february|febuary",
   "march",
   "april",
   "may",
@@ -88,7 +88,7 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
 
 const PART = "([ap])\\.?m\\.?";
 const CLOCK = "(\\d{1,2})(?::(\\d{2}))?";
-const DOT_CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
+const DOT_CLOCK = "(\\d{1,2})(?:[:.]([0-5]\\d))?";
 const DASH = "\\s*[-–—]\\s*";
 const TO = "\\s*(?:-|–|—|to|until|till)\\s*";
 /** Minutes after a dot make a time after "from", with a dash and before am or pm: "pay 10.50 to Ola" is a sum */
@@ -98,6 +98,7 @@ const RANGES = [
   `${DOT_CLOCK}\\s*(?:${PART})?${DASH}${DOT_CLOCK}\\s*(?:${PART})?`,
   `${CLOCK}\\s*(?:${PART})?${TO}${CLOCK}\\s*(?:${PART})?`,
 ].map(re);
+const EXACT = ["(?:at\\s+)?(\\d{1,2}):(\\d{2})", "at\\s+(\\d{1,2})\\.([0-5]\\d)"].map(re);
 
 /** 12-hour clock to 24: 12am is midnight, 12pm is noon */
 const to24 = (h: number, part?: string): number => {
@@ -135,7 +136,7 @@ const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
 
   // "19:00", "at 7:30", "at 7.30"; "tonight at 8" means 20:00
   const evening24 = (h: number) => (evening && h < 12 ? h + 12 : h);
-  const exact = cut.take(re("(?:at\\s+)?(\\d{1,2}):(\\d{2})")) ?? cut.take(re("at\\s+(\\d{1,2})\\.(\\d{2})"));
+  const exact = takeFirst(cut, EXACT);
   if (exact) {
     const h = evening24(Number(exact[1]));
     const m = Number(exact[2]);

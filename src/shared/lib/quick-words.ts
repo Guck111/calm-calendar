@@ -19,15 +19,15 @@ export type Months = {
 };
 
 /** 12 months from January, each with the forms of its name: «марта|март». A name can be shortened to `letters` letters,
- *  or to as many as it says after a slash: «juin/4» */
-export const monthsOf = (names: string[], letters = 3): Months => {
+ *  or to as many as it says after a slash: «juin/4». ending: what may follow a name, a case ending in Bengali */
+export const monthsOf = (names: string[], letters = 3, ending = ""): Months => {
   const forms = names.map((month) => month.split("|").map((form) => form.split("/")));
-  const patterns = forms.map((month) => month.map(([name, own]) => shortened(name, own ? Number(own) : letters)).join("|"));
+  const patterns = forms.map((month) => month.map(([name, own]) => shortened(name, own ? Number(own) : letters)).join("|")).map((p) => `(?:${p})(?:${ending})?`);
   const whole = forms.flat().map(([name]) => name).join("|");
   return {
     name: `(?:${patterns.join("|")})${WORD_END}`,
     dot: `(?:(?<!${L}(?:${whole}))\\.)?`,
-    index: (word) => patterns.findIndex((p) => new RegExp(`^(?:${p})$`, "iu").test(word)),
+    index: (word) => patterns.findIndex((p) => new RegExp(`^${p}$`, "iu").test(word)),
   };
 };
 
@@ -39,7 +39,7 @@ export const yearNear = (now: Date): string =>
 
 /** The hour right after a day: «fri 18 cinema». Not a number the clock does not have, nor an amount: «fri 5% off» */
 export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/])";
-export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|mi|miles?|lbs?|км|кг|см|мм|шт|чел|руб|грн|كم|كغ)${WORD_END}))`;
+export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|miles?|lbs?|км|кг|см|мм|шт|чел|руб|грн|كم|كغ)${WORD_END}))`;
 
 /** The first pattern found in the string is cut out of it */
 export const takeFirst = (cut: Cut, patterns: RegExp[]) => {

@@ -29,6 +29,19 @@ describe("quick add: a word that only begins like a month or a unit", () => {
     expect(read(lang, phrase)).toMatchObject({ title, start: time(start), allDay: false });
   });
 
+  it.each<[Lang, string, string, string]>([
+    ["bn", "৫ নভেম্বরে মিটিং", "মিটিং", "2026-11-05"],
+    ["bn", "৫ ডিসেম্বরের মিটিং", "মিটিং", "2026-12-05"],
+    ["bn", "৫ ফেব্রুয়ারিতে মিটিং", "মিটিং", "2027-02-05"],
+    ["bn", "৫ মার্চে মিটিং", "মিটিং", "2027-03-05"],
+    ["bn", "৫ জুলাইয়ে মিটিং", "মিটিং", "2027-07-05"],
+    ["uk", "5 листопаду зустріч", "Зустріч", "2026-11-05"],
+    ["be", "5 лістападу сустрэча", "Сустрэча", "2026-11-05"],
+    ["en", "5 Febuary dinner", "Dinner", "2027-02-05"],
+  ])("%s: «%s» is a month with an ending or a common slip", (lang, phrase, title, date) => {
+    expect(read(lang, phrase)).toMatchObject({ title, start: time(`${date} 00:00`), allDay: true });
+  });
+
   it.each<[Lang, string, string]>([
     ["en", "5 marathons", "5 marathons"],
     ["ru", "купить 3 марки", "Купить 3 марки"],
@@ -41,6 +54,8 @@ describe("quick add: a word that only begins like a month or a unit", () => {
 it("the seconds of a time do not hide it, and a sum is not a range", () => {
   expect(read("en", "tomorrow 10:05:30 test").start).toEqual(time("2026-11-05 10:05"));
   expect(read("en", "pay 10.50 to 12.50 tomorrow")).toMatchObject({ title: "Pay 10.50 to 12.50", allDay: true });
+  expect(read("en", "price 5.99-7.99 tomorrow")).toMatchObject({ title: "Price 5.99-7.99", allDay: true });
+  expect(read("ru", "5.11.18:00 кино").start).toEqual(time("2026-11-05 18:00"));
   expect(read("en", "tomorrow 7-9pm run 2-3 km")).toMatchObject({ title: "Run 2-3 km", start: time("2026-11-05 19:00") });
 });
 
@@ -87,6 +102,8 @@ describe("quick add: a number after the day that is no hour", () => {
   });
 
   it("a word that begins like an amount does not take the hour away", () => {
+    expect(read("es", "vie 21 mi cumpleaños")).toMatchObject({ title: "Mi cumpleaños", start: time("2026-11-06 21:00") });
+    expect(read("fr", "demain 14 mi-temps")).toMatchObject({ title: "Mi-temps", start: time("2026-11-05 14:00") });
     expect(read("en", "fri 10 kmart")).toMatchObject({ title: "Kmart", start: time("2026-11-06 10:00") });
   });
 });
@@ -102,9 +119,20 @@ describe("quick add: two times in Spanish, Portuguese and French", () => {
     ["fr", "demain 9h garde 12h", "Garde", "09:00", "21:00"],
     ["fr", "demain 9:00 garde 13h", "Garde", "09:00", "22:00"],
     ["es", "mañana 21:00 cena 2hs", "Cena", "21:00", "23:00"],
+    ["fr", "demain 14h réunion 17h30 appel", "Réunion appel", "14:00", "15:00"],
+    ["es", "mañana 14h llega 17h 2h", "Llega", "14:00", "16:00"],
+    ["fr", "demain 7h vol de 14h", "Vol", "07:00", "21:00"],
   ])("%s: «%s» does not last till the next day", (lang, phrase, title, start, end) => {
     expect(read(lang, phrase)).toEqual({ title, start: time(`2026-11-05 ${start}`), end: time(`2026-11-05 ${end}`), allDay: false });
   });
+});
+
+it.each<[Lang, string, string]>([
+  ["es", "mañana a las 9h guardia 24h", "Guardia"],
+  ["pt", "amanhã 9h plantão 24h", "Plantão"],
+  ["fr", "demain 9h garde 24h", "Garde"],
+])("%s: «%s» lasts a day", (lang, phrase, title) => {
+  expect(read(lang, phrase)).toEqual({ title, start: time("2026-11-05 09:00"), end: time("2026-11-06 09:00"), allDay: false });
 });
 
 describe("quick add: «ter» in Portuguese", () => {
@@ -112,6 +140,9 @@ describe("quick add: «ter» in Portuguese", () => {
     ["lista do que preciso ter.", "Lista do que preciso ter.", "2026-11-04 00:00"],
     ["ter.18h jantar", "Jantar", "2026-11-10 18:00"],
     ["jantar ter. às 18h", "Jantar", "2026-11-10 18:00"],
+    ["jantar 20h ter.", "Jantar", "2026-11-10 20:00"],
+    ["jantar 20:00 ter.", "Jantar", "2026-11-10 20:00"],
+    ["dentista ter., 10h", "Dentista", "2026-11-10 10:00"],
     ["ter. dentista", "Dentista", "2026-11-10 00:00"],
   ])("«%s»", (phrase, title, start) => {
     expect(read("pt", phrase)).toMatchObject({ title, start: time(start) });
