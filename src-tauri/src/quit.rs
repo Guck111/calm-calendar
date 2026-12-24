@@ -69,12 +69,19 @@ pub trait Host {
     fn end(&self);
 }
 
-pub async fn leave(host: &impl Host) {
-    if !host.quit().begin(host.windows().into_iter()) {
-        return;
+/// false: the app is quitting already. On the main thread, where a second start is handled too: it cannot come between
+/// these steps, or the app would stay without its windows and its tray icon
+pub fn begin(host: &impl Host) -> bool {
+    let begins = host.quit().begin(host.windows().into_iter());
+    if begins {
+        host.take_off_screen();
+        host.ask_pages();
     }
-    host.take_off_screen();
-    host.ask_pages();
+    begins
+}
+
+/// After `begin`: once the pages have sent their changes, or the time is up
+pub async fn end(host: &impl Host) {
     if host.quit().may_go(SEND_LIMIT).await {
         host.end();
     }
@@ -140,11 +147,12 @@ mod tests {
     #[tokio::test]
     async fn a_quit_takes_the_app_off_the_screen_then_asks_the_pages_and_ends_after_their_answer() {
         let app = App { windows: vec!["main"], ..App::default() };
-        tokio::join!(leave(&app), async {
+        assert!(begin(&app));
+        assert_eq!(app.done(), ["off the screen", "asked"]);
+        assert!(!begin(&app));
+        tokio::join!(end(&app), async {
             tokio::time::sleep(SHORT).await;
-            assert_eq!(app.done(), ["off the screen", "asked"]);
-            leave(&app).await;
-            assert_eq!(app.done(), [""; 0], "a second quit");
+            assert_eq!(app.done(), [""; 0], "a second quit, and no answer yet");
             app.quit.answered("main");
         });
         assert_eq!(app.done(), ["ended"]);
@@ -155,10 +163,9 @@ mod tests {
         let app = App { windows: vec!["main"], ..App::default() };
         call_off(&app);
         assert_eq!(app.done(), [""; 0]);
-        tokio::join!(leave(&app), async {
-            tokio::time::sleep(SHORT).await;
-            call_off(&app);
-        });
+        assert!(begin(&app));
+        call_off(&app);
+        end(&app).await;
         assert_eq!(app.done(), ["off the screen", "asked", "back"]);
     }
 

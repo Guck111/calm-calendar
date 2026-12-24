@@ -1052,7 +1052,7 @@ mod tests {
     #[test]
     fn quit_in_the_tray_menu_lets_the_pages_send_what_waits_and_a_new_start_calls_it_off() {
         let desktop = include_str!("desktop.rs").replace("\r\n", "\n");
-        assert!(desktop.contains("(\"quit\", _) => {\n            let app = app.clone();\n            tauri::async_runtime::spawn(async move { crate::quit::leave(&app).await });"));
+        assert!(desktop.contains("(\"quit\", _) => {\n            if crate::quit::begin(app) {\n                let app = app.clone();\n                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });"));
         let host = &desktop[desktop.find("impl crate::quit::Host for AppHandle {").unwrap()..];
         let put_back = &host[host.find("fn put_back(").unwrap()..host.find("fn ask_pages(").unwrap()];
         for back in ["show_tray(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {

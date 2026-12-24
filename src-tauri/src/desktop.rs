@@ -510,8 +510,10 @@ fn on_menu(app: &AppHandle, id: &str) {
     match (id, items) {
         ("open", _) => show_main(app, None),
         ("quit", _) => {
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move { crate::quit::leave(&app).await });
+            if crate::quit::begin(app) {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });
+            }
         }
         ("widget" | "on_top", Some(items)) => {
             let settings = WidgetSettings {
