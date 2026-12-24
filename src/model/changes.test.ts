@@ -255,6 +255,102 @@ describe("this and following", () => {
     expect(app.widget()).toEqual(app.screen());
   });
 
+  describe("a later day changed on screen before the days of the new series are there", () => {
+    const drag = (app: App, day: number, hour: number) =>
+      void app.editor.eventMoved({ event: app.find("Daily", day), start: new Date(2026, 10, day, hour), end: new Date(2026, 10, day, hour + 1) });
+    const atGoogle = () => flatten(events[ME]).filter((e) => e.status !== "cancelled" && !e.recurrence)
+      .map((e) => `${e.summary} ${new Date((e.start as { dateTime: string }).dateTime).getDate()}/${new Date((e.start as { dateTime: string }).dateTime).getHours()}`).sort();
+    const moved = { startDate: "2026-11-11", startTime: "14:00", endDate: "2026-11-11", endTime: "15:00", timeZone: localTimeZone() };
+
+    /** the change is made while the first request of the save has no answer */
+    const during = async (over: Partial<EventDraft>, change: (app: App) => void) => {
+      const app = await started();
+      held = [];
+      const saving = app.save(app.find("Daily", 11), over, "following");
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      change(app);
+      const [first] = held;
+      held = undefined;
+      first.answer();
+      expect(await saving).toBeUndefined();
+      await app.refresh();
+      expect(app.screen()).toEqual(atGoogle());
+      return app;
+    };
+
+    it.each([
+      ["with a new place", { location: "Room 1" }, ["Daily 10/12", "Daily 11/12", "Daily 12/18", "Daily 13/12", "Daily 9/12"]],
+      ["at another time", moved, ["Daily 10/12", "Daily 11/14", "Daily 12/18", "Daily 13/14", "Daily 9/12"]],
+    ])("dragged while the series is saved %s: it is where it was dropped, once", async (_, over, expected) => {
+      const app = await during(over, (app) => drag(app, 12, 18));
+      expect(app.screen()).toEqual(expected);
+    });
+
+    it("given a title of its own while the series is saved", async () => {
+      const app = await during({ location: "Room 1" }, (app) => {
+        const day = app.find("Daily", 12);
+        void app.editor.patchFx({ draft: { ...app.draftOf(day, { title: "Special" }), id: day.id }, patch: { title: "Special" } });
+      });
+      expect(app.screen()).toEqual([...days(10, 11, 13, 9), "Special 12/12"]);
+    });
+
+    it("answered after the save: the answer is of the day in the new series", async () => {
+      events[ME] = [daily({ organizer: { email: "boss@x" }, attendees: [{ email: "boss@x", organizer: true }, { email: ME, self: true, responseStatus: "needsAction" }] })];
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Daily", 11), { remindInQuiet: true }, "following");
+      await app.editor.rsvpFx({ event: app.find("Daily", 12), status: "declined" });
+      const answers = flatten(events[ME]).filter((e) => (e.attendees as { self?: boolean; responseStatus?: string }[] | undefined)?.some((a) => a.responseStatus === "declined"));
+      expect(answers.map((e) => new Date((e.start as { dateTime: string }).dateTime).getDate())).toEqual([12]);
+      expect(app.screen().filter((e) => e.includes(" 12/"))).toHaveLength(1);
+    });
+
+    it("dragged after the save, while Google cannot be read: it is there once", async () => {
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+      drag(app, 12, 18);
+      await wait(1_000);
+      expect(app.screen().filter((e) => e.includes(" 12/"))).toEqual(["Daily 12/18"]);
+      expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/18", "Daily 13/12", "Daily 9/12"]);
+    });
+
+    it("of an all-day series, given a title of its own", async () => {
+      events[ME] = [daily({ start: { date: "2026-11-09" }, end: { date: "2026-11-10" } })];
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+      for (const [day, title] of [[10, "Early"], [11, "First"], [12, "Special"]] as const) {
+        expect(await app.save(app.find("Daily", day), { title })).toBeUndefined();
+      }
+      reads = () => undefined;
+      await app.refresh();
+      expect(app.screen()).toEqual(["Daily 13/0", "Daily 9/0", "Early 10/0", "First 11/0", "Special 12/0"]);
+    });
+
+    it("split once more from an earlier day: a day after both splits is in the series of the first one", async () => {
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Daily", 12), { location: "Room 1" }, "following");
+      await app.save(app.find("Daily", 11), { location: "Room 2" }, "following");
+      drag(app, 13, 18);
+      await wait(1_000);
+      expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]);
+    });
+
+    it("an earlier day stays in the old series", async () => {
+      const app = await during({ location: "Room 1" }, (app) => drag(app, 10, 18));
+      expect(app.screen()).toEqual(["Daily 10/18", ...days(11, 12, 13, 9)]);
+    });
+
+    it("changed with the days after it: each day is there once, in the series made last", async () => {
+      const app = await during({ location: "Room 1" }, (app) => {
+        void app.editor.saveFx({ draft: app.draftOf(app.find("Daily", 13), { title: "Late" }), scope: "following" });
+      });
+      expect(app.screen()).toEqual([...days(10, 11, 12, 9), "Late 13/12"]);
+    });
+  });
+
   it("without the repeat: the days after it go at once", async () => {
     await following(11, { recurrence: [] }, days(9, 10, 11));
   });
@@ -396,6 +492,7 @@ describe("this and following", () => {
     const app = await started();
     reads = () => (requests.length ? PAUSED : undefined);
     await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+    noDays = true;
     expect(await app.save(app.find("Daily", 13), { title: "Late" })).toMatchObject({ status: 404 });
     expect([app.screen(), app.widget()]).toEqual([days(10, 11, 12, 13, 9), days(10, 11, 12, 13, 9)]);
     expect(app.reminders()).toEqual(days(10, 9));

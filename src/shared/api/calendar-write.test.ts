@@ -1285,6 +1285,7 @@ describe("'this and following'", () => {
     const series = master();
     google(series);
     await saveEvent(occurrence(series, "2026-11-11", { recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] }), "following");
+    forgetMovesOfOthers([]);
     await saveEvent(occurrence(series), "following");
     expect(requests().some(([, path]) => String(path).endsWith("/instances"))).toBe(false);
   });
@@ -1297,6 +1298,7 @@ describe("'this and following'", () => {
     await saveEvent(occurrence(series, "2026-11-11", { recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] }), "following");
     const twoRules = master({ recurrence: [counted, "RRULE:FREQ=MONTHLY"] });
     google(twoRules);
+    forgetMovesOfOthers([]);
     await saveEvent(occurrence(twoRules), "following");
     expect(requests().some(([, path]) => String(path).endsWith("/instances"))).toBe(false);
     expect(requests().filter(([method]) => method === "POST").at(-1)?.[3]).toMatchObject({ recurrence: [counted, "RRULE:FREQ=MONTHLY"] });

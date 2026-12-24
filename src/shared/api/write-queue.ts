@@ -1,6 +1,7 @@
 // Writes of one event, or of one task, go to Google one after another.
 import { eventKey, splitRef } from "./ref";
-import type { EventDraft } from "./types";
+import type { From } from "./changes";
+import type { EventDraft, EventTime } from "./types";
 
 const lastWriteByEvent = new Map<string, Promise<unknown>>();
 /** by calendar and series: where this app's own deletion cut a series, known to the writes queued behind it */
@@ -31,7 +32,17 @@ export const noteMove = (from: string, id: string, to: string): void => {
   movedFrom.delete(eventKey(to, id));
   movedFrom.set(eventKey(from, id), to);
 };
+/** Where this run of the app split a series with "This and following". The old days stay on screen until Google is read,
+ *  and a change of one of them is to go to the day of the new series.
+ *  find: the day that stands there for the one planned at a time */
+export type Split<Day> = { from: From; find: (original: EventTime) => Promise<Day | undefined> };
+const splits = new Map<string, Split<unknown>[]>();
+export const noteSplit = <Day>(calendarId: string, series: string, split: Split<Day>): void =>
+  void splits.set(eventKey(calendarId, series), [...splitsOf(calendarId, series), split]);
+export const splitsOf = <Day>(calendarId: string, series: string): Split<Day>[] => (splits.get(eventKey(calendarId, series)) ?? []) as Split<Day>[];
+
+/** the moves and splits of accounts no longer in the app */
 export const forgetMovesOfOthers = (accounts: string[]): void => {
-  for (const [key, to] of movedFrom) if (!accounts.includes(splitRef(to).account)) movedFrom.delete(key);
+  for (const known of [movedFrom, splits]) for (const key of known.keys()) if (!accounts.includes(splitRef(key).account)) known.delete(key);
 };
 export const movedAwayTo = (from: string, id: string): string | undefined => movedFrom.get(eventKey(from, id));

@@ -156,7 +156,10 @@ export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
   | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
-  | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
+  | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[]; placeOf: PlaceInNew };
+
+/** where a day of the old series is in the new one, by its place in the old; null: the new one has no such day */
+export type PlaceInNew = (original: EventTime) => EventTime | null;
 
 /** original: its place in the new series; id: the day in the old one */
 export type CarriedDay = { original: EventTime; patch?: Record<string, unknown>; id?: string };
@@ -283,21 +286,11 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   return old && next ? { old, oldStart, next, keepsDays: keepsDays(old, oldStart, next, to) } : undefined;
 };
 
-const carriedDays = (
-  draft: EventDraft,
-  timed: EventDraft,
-  master: FullEvent,
-  changed: Record<string, unknown>,
-  days: FullEvent[],
-  split: Date,
-  zone: string,
-  recurrence: string[],
-  guests: NewGuests,
-): CarriedDay[] => {
+const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], zone: string): PlaceInNew => {
   const from = wallInstant(draft.originalStart, zone) as Date;
   const to = draftStart(timed);
   const rules = seriesRules(timed, master, recurrence, to, zone);
-  const onNewSeries = (original: EventTime): EventTime | null => {
+  return (original) => {
     const day = wallInstant(original, zone) as Date;
     const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
     const addedDate = place === null;
@@ -308,9 +301,21 @@ const carriedDays = (
     const date = toDateKey(at);
     return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };
   };
-  return days.flatMap((d): CarriedDay[] => {
+};
+
+const carriedDays = (
+  draft: EventDraft,
+  master: FullEvent,
+  changed: Record<string, unknown>,
+  days: FullEvent[],
+  split: Date,
+  zone: string,
+  placeOf: PlaceInNew,
+  guests: NewGuests,
+): CarriedDay[] =>
+  days.flatMap((d): CarriedDay[] => {
     const original = d.originalStartTime as EventTime;
-    const onNew = onNewSeries(original);
+    const onNew = placeOf(original);
     if (!onNew) return [];
     if (d.status === "cancelled") return [{ original: onNew }];
     const splitDay = Number(instant(original, zone)) === split.getTime();
@@ -329,7 +334,6 @@ const carriedDays = (
     };
     return Object.keys(patch).length ? [{ original: onNew, patch, id: d.id }] : [];
   });
-};
 
 const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
   const day = wallInstant(draft.originalStart, zone) as Date;
@@ -390,11 +394,13 @@ export const planFollowing = (
   );
   const edited = changed.attendees && { form: changed.attendees, newSeries: create.attendees as Attendee[] };
   const guests = { mine, edited };
+  const placeOf = placesInNew(draft, timed, master, recurrence, zone);
   return {
     kind: "split",
     create,
     truncate: { recurrence: trimBefore(master, split, zone, last) },
-    days: carriedDays(draft, timed, master, changed, changedDays, split, zone, recurrence, guests),
+    days: carriedDays(draft, master, changed, changedDays, split, zone, placeOf, guests),
+    placeOf,
   };
 };
 

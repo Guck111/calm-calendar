@@ -1,10 +1,12 @@
 // What Google has of a series: its rule, its days, the ones changed one by one.
 import { toAppError } from "@/shared/api/bridge";
 import { alreadyGone, api, eventsPath, getEvent, one } from "@/shared/api/event-requests";
+import { isFrom, type Write } from "@/shared/api/changes";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
 import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
+import { splitsOf } from "@/shared/api/write-queue";
 import { addDays } from "@/shared/lib/date";
 import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
 
@@ -80,4 +82,23 @@ export const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undef
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const series = await seriesIfSeen(calendarId, draft.recurringEventId);
   return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
+};
+
+type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurringEventId" | "originalStart">;
+/** A day still on screen from before this app split its series is a day of the new series now, with another id */
+const dayNow = async <D extends Day>(day: D): Promise<D> => {
+  const { recurringEventId: series, originalStart: planned } = day;
+  if (!series || !planned) return day;
+  // a series is split again only before the last split: the first one that took the day has it
+  const split = splitsOf<FullEvent>(day.originalCalendarId ?? day.calendarId, series).find(({ from }) => isFrom(from, { id: day.id as string, planned }));
+  const found = await split?.find(planned);
+  return found ? dayNow({ ...day, id: found.id, recurringEventId: found.recurringEventId, originalStart: found.originalStartTime }) : day;
+};
+
+/** Changes the day where it is now; the one of the old series goes from the screen */
+export const onDayNow = async <D extends Day, T>(write: Write, shown: D, change: (now: D) => Promise<T>): Promise<T> => {
+  const now = await dayNow(shown);
+  const result = await change(now);
+  if (now.id !== shown.id) write.goes({ calendarId: shown.originalCalendarId ?? shown.calendarId, id: shown.id as string });
+  return result;
 };

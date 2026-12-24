@@ -9,7 +9,7 @@ import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/
 import { eventKey } from "@/shared/api/ref";
 import { notInGoogle } from "@/shared/api/repeated-save";
 import type { Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
-import { splitInQueue } from "@/shared/api/write-queue";
+import { noteSplit, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
 import { type CarriedDay, hasCount, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
 import { changedDaysFrom, countFromGoogle, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences } from "./read";
@@ -121,8 +121,16 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   const carried: string[] = [];
   const splitDone = (): true => {
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
-    if (repeats) tellSplit({ ...old, into });
-    else goes(old);
+    if (repeats) {
+      tellSplit({ ...old, into });
+      noteSplit(calendarId, master.id, {
+        from: old.from,
+        find: async (original) => {
+          const place = plan.placeOf(original);
+          return place ? occurrenceAt(calendarId, into, instant(place) as Date) : undefined;
+        },
+      });
+    } else goes(old);
     carried.forEach((id) => goes({ calendarId, id }));
     return true;
   };
