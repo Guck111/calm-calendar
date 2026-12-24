@@ -461,11 +461,17 @@ describe("ticking a task", () => {
     });
 
     it("the answer comes after the sign-out of the account: nothing of its task is kept", async () => {
-      const { scope, answers, change } = await changing([me, work]);
-      change({ title: "Call the bank today" });
+      const answer = deferred<Task>();
+      const scope = await started([
+        [patchTaskFx, () => answer.promise],
+        [signOutFx, async () => undefined],
+        [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine, job], tasks: [bank, deal], failed: [], id })],
+      ], [me, otherWithTasks]);
+      void allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Call the bank today" } } });
       void allSettled(signOutFx, { scope, params: ME });
       await nextTurn();
-      answers[0].resolve({ ...bank, title: "Call the bank today" });
+      expect(scope.getState($taskLists)).toEqual([job]);
+      answer.resolve({ ...bank, title: "Call the bank today" });
       await nextTurn();
       // no screen shows it: only the memory could keep it
       expect(scope.getState($inGoogle)).toEqual({});

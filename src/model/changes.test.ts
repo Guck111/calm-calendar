@@ -353,6 +353,7 @@ describe("this and following", () => {
         ["split from a later day", 12, { location: "Room 2" }, ["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]],
         ["split from a later day at another time", 12, at(12, 14), ["Daily 10/12", "Daily 11/12", "Daily 12/14", "Daily 13/18", "Daily 9/12"]],
         ["moved whole to another time", 11, at(11, 14), ["Daily 10/12", "Daily 11/14", "Daily 12/14", "Daily 13/18", "Daily 9/12"]],
+        ["changed whole at the same time", 11, { location: "Room 2" }, ["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]],
       ])("%s: a day after that is where it was dropped, once", async (_, day, over, expected) => {
         const app = await twice(day, over);
         drag(app, 13, 18);
@@ -362,6 +363,22 @@ describe("this and following", () => {
         reads = () => undefined;
         await app.refresh();
         expect(app.screen()).toEqual(expected);
+      });
+
+      it("split from a later day: a day between the two stays in the middle series", async () => {
+        const app = await twice(13, at(13, 14));
+        drag(app, 12, 18);
+        await wait(1_000);
+        expect(app.model.$actionError.getState()).toBeNull();
+        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/18", "Daily 13/14", "Daily 9/12"]);
+      });
+
+      it("moved whole to a later day: a day it has no more is refused by Google, nothing else changes", async () => {
+        const app = await twice(11, at(13, 12));
+        const before = atGoogle();
+        const event = app.find("Daily", 12);
+        await expect(app.editor.moveFx({ event, start: new Date(2026, 10, 12, 18), end: new Date(2026, 10, 12, 19) })).rejects.toMatchObject({ status: 404 });
+        expect(atGoogle()).toEqual(before);
       });
 
       it("moved whole to another time, then split: the days go by both", async () => {
@@ -949,7 +966,7 @@ describe("an event", () => {
     beforeEach(() => void (events[ME] = [single("Lunch", 10), single("Other", 11)]));
 
     /** what a person does: another calendar in the form, Save, close, a click on the event, all before Google answers */
-    const reopened = async (answered: "in time" | "never" = "in time") => {
+    const reopened = async (answered: "in time" | "never" = "in time", meanwhile = (_: App) => {}) => {
       const app = await started();
       const { editor } = app;
       editor.eventOpened(app.find("Lunch", 10));
@@ -960,6 +977,7 @@ describe("an event", () => {
       await vi.waitFor(() => expect(held).toHaveLength(1));
       editor.editorClosed();
       editor.eventOpened(app.find("Lunch", 10));
+      meanwhile(app);
       const [move] = held;
       held = undefined;
       if (answered === "never") lost = ({ path }) => path.endsWith("/move");
@@ -989,8 +1007,22 @@ describe("an event", () => {
       expect([app.screen(), inTeam()]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch"]]);
     });
 
+    it("another calendar chosen in that card meanwhile: the save takes it there", async () => {
+      lists[ME].push("club");
+      events.club = [];
+      const app = await reopened("in time", ({ editor }) => {
+        editor.editClicked();
+        editor.draftChanged({ calendarId: `${ME}\u0000club` });
+      });
+      app.editor.saveClicked();
+      await wait();
+      expect([app.model.$actionError.getState(), inTeam(), inOwn(), events.club.map(({ summary }) => summary)]).toEqual([null, [], ["Other"], ["Lunch"]]);
+    });
+
     it("saved again from that card with another title: it stays in the new calendar", async () => {
       const app = await reopened();
+      // the card names the calendar
+      expect(app.editor.$opened.getState()?.calendarId).toBe(TEAM);
       app.editor.editClicked();
       app.editor.draftChanged({ title: "Dinner" });
       app.editor.saveClicked();

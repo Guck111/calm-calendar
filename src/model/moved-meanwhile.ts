@@ -12,7 +12,7 @@ export const maybeMoved = saveFx.fail.filterMap(({ params, error: { draft } }): 
   draft?.movingTo ? { was: deletionKey(params), calendarId: draft.movingTo } : undefined);
 
 const calendarOf = (draft: EventDraft): string => draft.originalCalendarId ?? draft.calendarId;
-const isOf = ({ was }: Moved, draft: EventDraft): boolean => draft.id !== undefined && deleteKey(calendarOf(draft), draft.id) === was;
+const isOf = ({ was }: Moved, draft: EventDraft): boolean => deleteKey(calendarOf(draft), draft.id as string) === was;
 
 $opened.on(savedElsewhere, (event, { was, calendarId }) => (event?.key === was ? movedTo(event, calendarId) : event));
 $draft
