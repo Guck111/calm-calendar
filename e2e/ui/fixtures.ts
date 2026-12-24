@@ -70,6 +70,10 @@ export const test = base.extend<Options & { t: typeof en }>({
 
 export { expect };
 
+/** The languages of Windows, as the page sees them; before the page is opened */
+export const windowsLanguages = (page: Page, languages: string[]) =>
+  page.addInitScript((list) => Object.defineProperty(navigator, "languages", { get: () => list }), languages);
+
 /** Open the calendar and wait until the mock events are on screen */
 export const openApp = async (page: Page, path = "/") => {
   await page.goto(path);

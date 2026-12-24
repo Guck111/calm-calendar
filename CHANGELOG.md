@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Added
 
-- **Korean**: the interface, dates and quick add in Korean. Type "내일 오후 7시 저녁 식사" or "12월 24일부터 26일까지 휴가", with or without spaces. The language follows Windows and can be changed in Settings → Calendar → Language.
+- **Korean**: the interface, dates and quick add in Korean. Type "내일 오후 7시 저녁 식사" or "12월 24일부터 26일까지 휴가", with or without spaces. The language follows Windows and can be changed in Settings → Calendar → Language. If Korean is among the languages of your Windows, a small card in the corner says so once after the update: it opens the language setting where the app has just turned Korean, and switches the app to Korean where it is in another language.
 
 ### Changed
 

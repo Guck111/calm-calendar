@@ -302,8 +302,8 @@ async fn fetch_feed(app: AppHandle, url: String) -> error::Result<String> {
 /// Open the settings window (gear in the main window) or raise the already open one.
 /// Async: a window created in a sync command hangs the app for good on Windows
 #[tauri::command]
-async fn open_settings(app: AppHandle) {
-    settings::show(&app);
+async fn open_settings(app: AppHandle, section: Option<String>) {
+    settings::show(&app, section.as_deref());
 }
 
 /// Close the settings window (cross or Esc in it)

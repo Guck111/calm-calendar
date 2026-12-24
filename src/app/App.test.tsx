@@ -71,12 +71,13 @@ vi.mock("@/ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
 vi.mock("@/ui/Welcome", () => ({ Welcome: () => "Welcome" }));
 vi.mock("@/ui/RateCard", () => ({ RateCard: () => "RateCard" }));
 vi.mock("@/ui/CalmHint", () => ({ CalmHint: () => "CalmHint" }));
+vi.mock("@/ui/KoreanHint", () => ({ KoreanHint: () => "KoreanHint" }));
 // an element of its own: on the sign-in screen it stands right after the AuthScreen text
 vi.mock("@/ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
 vi.mock("@/ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
 vi.mock("@/ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 
-const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "UpdateCard", "CommandMenu", "Shortcuts"];
+const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "KoreanHint", "UpdateCard", "CommandMenu", "Shortcuts"];
 
 beforeEach(() => {
   setLang("en");
@@ -169,7 +170,7 @@ describe("the preview", () => {
     close();
     expect(intro()).toBeNull();
     expect(container.querySelector("main")!.textContent).toBe("ToolbarThis is an example · Sign in with GoogleTimeGrid");
-    for (const part of ["Welcome", "RateCard", "CalmHint"]) expect(container.textContent).not.toContain(part);
+    for (const part of ["Welcome", "RateCard", "CalmHint", "KoreanHint"]) expect(container.textContent).not.toContain(part);
     unmount();
     show(scope);
     expect(intro()).toBeNull();

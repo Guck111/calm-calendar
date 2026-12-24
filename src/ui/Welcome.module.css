@@ -28,6 +28,11 @@
   }
 }
 
+/* the words of a card in another language than the app: the card itself stays in the corner of the app's side */
+.words {
+  display: contents;
+}
+
 .head {
   display: flex;
   align-items: center;

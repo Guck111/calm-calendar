@@ -4,6 +4,7 @@
 
 use crate::desktop;
 use crate::windowing;
+use std::ops::Add;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 pub const SETTINGS: &str = "settings";
@@ -11,7 +12,16 @@ pub const SETTINGS: &str = "settings";
 /// on a short screen the window is shorter, the section scrolls
 const SIZE: (f64, f64) = (720.0, 560.0);
 
-pub fn show(app: &AppHandle) {
+/// Sections the window can open on, the same list as in `src/shared/lib/settings-section.ts`
+const SECTIONS: [&str; 5] = ["look", "calendar", "reminders", "quick", "help"];
+
+/// what the address of a new window adds for its section; one outside the list adds nothing
+fn section_part(section: Option<&str>) -> String {
+    section.filter(|s| SECTIONS.contains(s)).map(|s| format!("&section={s}")).unwrap_or_default()
+}
+
+/// A window already open is told the section by the page that asks (`settings-section`)
+pub fn show(app: &AppHandle, section: Option<&str>) {
     if let Some(w) = app.get_webview_window(SETTINGS) {
         let _ = w.unminimize();
         let _ = w.show();
@@ -19,7 +29,7 @@ pub fn show(app: &AppHandle) {
         return;
     }
     let main = app.get_webview_window(desktop::MAIN);
-    let builder = tauri::WebviewWindowBuilder::new(app, SETTINGS, tauri::WebviewUrl::App("index.html?window=settings".into()))
+    let builder = tauri::WebviewWindowBuilder::new(app, SETTINGS, tauri::WebviewUrl::App("index.html?window=settings".to_owned().add(&section_part(section)).into()))
         .title(crate::desktop::app_title(app))
         .inner_size(SIZE.0, height(main.as_ref()))
         .resizable(false)
@@ -77,4 +87,24 @@ fn centered(main: &WebviewWindow, w: &WebviewWindow) -> Option<PhysicalPosition<
         w.outer_size().ok()?,
         monitor.as_ref().map(|m| m.work_area()),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_window_opens_on_the_section_asked_for_and_takes_no_other_text_into_its_address() {
+        assert_eq!(section_part(Some("calendar")), "&section=calendar");
+        for other in [None, Some(""), Some("calendar&window=main"), Some("nowhere")] {
+            assert_eq!(section_part(other), "");
+        }
+    }
+
+    #[test]
+    fn the_sections_are_those_of_the_interface() {
+        let list = include_str!("../../src/shared/lib/settings-section.ts");
+        let quoted = SECTIONS.map(|s| format!("\"{s}\"")).join(", ");
+        assert!(list.contains(&format!("SETTINGS_SECTIONS = [{quoted}]")));
+    }
 }

@@ -61,6 +61,7 @@ export const dictOf = (l: Lang): Dict => info(l).dict;
 const isLang = (v: unknown): v is Lang => typeof v === "string" && Object.hasOwn(LANGUAGES, v);
 
 const KEY = "calm.lang";
+export { KEY as LANG_KEY };
 const isSetting = (v: unknown): v is LangSetting => v === "system" || isLang(v);
 
 export const readLangSetting = (): LangSetting => {
@@ -74,6 +75,9 @@ const systemLanguages = (): readonly string[] => {
 };
 
 const base = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0];
+
+/** Windows has this language, first or not */
+export const systemHas = (l: Lang): boolean => systemLanguages().map(base).includes(l);
 
 /** The first system language that has a translation; otherwise English */
 export const systemLang = (): Lang => systemLanguages().map(base).find(isLang) ?? "en";
