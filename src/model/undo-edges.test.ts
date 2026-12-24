@@ -122,6 +122,48 @@ describe("an event deleted while its save to another calendar was on its way", (
     expect([CAL, SPORT, WORK].map((calendar) => isHidden(scope, "dentist", calendar))).toEqual([true, true, true]);
   });
 
+  it("sent again after a failure, it goes with its new calendar", async () => {
+    const sent: (string | undefined)[] = [];
+    const me = { email: "me@example.com", signedIn: true, features: [] };
+    const scope = fork({
+      values: [[$events, [dentist]]],
+      handlers: [
+        [deleteFx, ({ draft }: Change) => (sent.push(draft.movingTo), sent.length === 1 ? Promise.reject({ kind: "network", message: "offline" }) : undefined)],
+        [undoTimerFx, () => new Promise<number>(() => {})],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [me] })],
+        [fetchEventsFx, () => new Promise(() => {})],
+        [fetchCalendarsFx, () => new Promise(() => {})],
+        [copiesLagFx, () => undefined],
+      ],
+    });
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    scopeBind(undoDismissed, { scope })();
+    scopeBind(eventsChanged, { scope })(savedTo("dentist", CAL, SPORT));
+    await vi.waitFor(() => expect(scope.getState($leftoverDeletes)).toHaveLength(1));
+    void scopeBind(fetchStatusFx, { scope })();
+    await vi.waitFor(() => expect(sent).toEqual([undefined, SPORT]));
+  });
+
+  it.each([
+    ["no answer to the move came: it is looked for in the new calendar too", { originalCalendarId: CAL, movingTo: SPORT }, SPORT],
+    ["the move was refused: only in the old one", { originalCalendarId: CAL, movingTo: undefined }, undefined],
+    ["nothing was tried", undefined, undefined],
+  ])("the save failed, %s", async (_, draft, expected) => {
+    const failure: AppError = { kind: "timeout", message: "30 s", draft };
+    const scope = fork({ handlers: [
+      [saveFx, () => new Promise((_done, fail) => setTimeout(() => fail(failure)))],
+      [undoTimerFx, () => new Promise<number>(() => {})],
+      [persistDeleteFx, () => undefined],
+      [fetchEventsFx, () => new Promise(() => {})],
+      [fetchCalendarsFx, () => new Promise(() => {})],
+    ] });
+    const saving = scopeBind(saveFx, { scope })({ draft: { ...change(dentist).draft, calendarId: SPORT }, scope: "this" }).catch(() => undefined);
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    await saving;
+    expect(places(scope)).toEqual([["dentist", CAL, expected]]);
+  });
+
   it("another event, or the same one saved from elsewhere, changes nothing", async () => {
     const { scope, saved } = await deletedDentist();
     saved("lunch", CAL, SPORT);

@@ -317,6 +317,10 @@ sample({ clock: settled, target: hidingEnded });
 const followed = (list: Change[], { was, calendarId }: { was: string; calendarId: string }): Change[] =>
   list.map((c) => (deleteKey(c.draft.movingTo ?? calendarOf(c.draft), c.draft.id as string) === was ? { ...c, draft: { ...c.draft, movingTo: calendarId } } : c));
 
+/** no answer to the move came: Google is asked for the event in both calendars */
+const maybeMoved = saveFx.fail.filterMap(({ params, error: { draft } }) =>
+  draft?.movingTo ? { was: keyOf(params), calendarId: draft.movingTo } : undefined);
+
 const withoutKeys = (list: Change[], keys: string[]) =>
   list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
 
@@ -326,7 +330,7 @@ $deleteJournal
     return accountsOf(change).includes(DEMO) ? list : [...withoutKeys(list, [keyOf(change)]), change];
   })
   .on(undone, (list, p) => p.kind === "deleted" ? withoutKeys(list, [keyOf((p as Deleted).change)]) : list)
-  .on(savedElsewhere, followed)
+  .on([savedElsewhere, maybeMoved], followed)
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
@@ -372,7 +376,8 @@ const leftoverDue = sample({
   fn: ({ left, journal, accounts, active, failed }, answered) =>
     left
       .filter((c) => !answered || failed.includes(keyOf(c)))
-      .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)) && !heldBy(journal)(c))
+      // as the log has it: an event saved to another calendar since is looked for there
+      .flatMap((c) => journal.filter((j) => keyOf(j) === keyOf(c) && !heldBy(journal)(j)))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
       .filter((c) => accountsOf(c).every((a) => (answered ?? active).includes(a))),
 }).filter({ fn: (due) => due.length > 0 });
