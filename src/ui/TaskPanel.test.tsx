@@ -8,7 +8,7 @@ import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrafts, $typedLines, lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
 import { $accounts, fetchStatusFx, signInFx } from "@/model/auth";
-import { $actionError, actionErrorClosed } from "@/model/events";
+import { $actionError, actionErrorClosed, actionFailed } from "@/model/events";
 import { $today } from "@/model/view";
 import type { Task, TaskList } from "@/shared/api/tasks";
 import { setLang, t } from "@/shared/i18n";
@@ -457,12 +457,15 @@ describe("subtasks", () => {
     expect(subtaskLine()).toBeNull();
   });
 
-  it("leaving an empty line closes it and adds nothing", async () => {
-    const { sent } = await edit("Fix the tap");
+  it("leaving an empty line closes it and adds nothing, and an error on screen stays", async () => {
+    const { sent, scope } = await edit("Fix the tap");
     await click(button("Add a subtask"));
+    act(() => void allSettled(actionFailed, { scope, params: "Google said no" }));
+    type(subtaskLine()!, "  ");
     fireEvent.blur(subtaskLine()!, { relatedTarget: button("Buy a gift") });
     await settle();
     expect(sent.created).toEqual([]);
+    expect(scope.getState($actionError)).toBe("Google said no");
     expect(subtaskLine()).toBeNull();
   });
 
@@ -816,6 +819,15 @@ describe("typed text", () => {
       ]);
     });
 
+    it("a field that was not changed stays as Google has it", async () => {
+      const { accountsAre } = await expired();
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await click(button("Save"));
+      await accountsAre(...mail(true));
+      expect([field("Title").value, field("Notes").value]).toEqual(["Call the bank", "Ask Anna"]);
+    });
+
     it("a day taken away is back as no day", async () => {
       const { accountsAre } = await expired();
       await click(button("Call the bank"));
@@ -990,15 +1002,19 @@ describe("typed text", () => {
     it("a refusal that comes after the account signed out leaves nothing of it in memory", async () => {
       const no: ((error: unknown) => void)[] = [];
       const waits = () => new Promise((_, refuse) => no.push(refuse));
-      const { now, scope } = await signing([bank, tap], [mine, home], [[patchTaskFx, waits], [createTaskFx, waits]]);
+      // after the sign-out the accounts are not read again
+      const answers = [status({ email: WORK, signedIn: true })];
+      const read = async () => answers.shift() ?? new Promise(() => {});
+      const { scope } = await signing([bank, tap], [mine, home], [[patchTaskFx, waits], [createTaskFx, waits], [fetchStatusFx, read]]);
       type(newTask(), "Water the plants");
       await enter(newTask());
       await click(button("Fix the tap"));
       type(field("Title"), "Fix both taps");
       await click(button("Save"));
-      now.accounts = [{ email: WORK, signedIn: true }];
       // the scope settles only with the answers still to come
       await act(async () => void allSettled(fetchStatusFx, { scope }));
+      expect(scope.getState($accounts).map((a) => a.email)).toEqual([WORK]);
+      expect(no).toHaveLength(2);
       await act(async () => no.forEach((refuse) => refuse({ kind: "not_signed_in", message: "Sign in again" })));
       expect([scope.getState($taskDrafts), scope.getState($typedLines)]).toEqual([{}, {}]);
     });
@@ -1046,7 +1062,11 @@ describe("typed text", () => {
     expect(paste(title, "a".repeat(1011))).toBeNull();
     title.setSelectionRange(0, 13);
     expect(paste(title, `${"a".repeat(1022)}\r\nb`)).toBeNull();
-    expect(paste(title, "a".repeat(1025))).toBe(said(1024));
+    for (const [from, text] of [[0, `${"a".repeat(1023)}\r\nb`], [5, "a".repeat(1020)]] as const) {
+      title.setSelectionRange(from, 13);
+      expect(paste(title, text)).toBe(said(1024));
+      act(() => void allSettled(actionErrorClosed, { scope }));
+    }
     for (const [name, max] of [["Notes", 8192], ["New subtask", 1024], ["New task", 1024]] as const) {
       act(() => void allSettled(actionErrorClosed, { scope }));
       if (name === "New subtask") await click(button("Add a subtask"));

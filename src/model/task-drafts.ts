@@ -53,11 +53,10 @@ export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft
     return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
   })
   .on(patchTaskFx.done, (all, { params: { task, changes } }) => {
-    const draft = all[task.key];
-    if (!draft?.back) return all;
-    const back = without(draft.back as Record<string, string>, Object.keys(changes));
-    const waits = Object.keys({ ...back, ...draft.typed }).length > 0;
-    return waits ? { ...all, [task.key]: { ...draft, back } } : without(all, [task.key]);
+    const { typed = {}, back: before = {} } = all[task.key] ?? {};
+    const back = without(before as Record<string, string>, Object.keys(changes));
+    const waits = Object.keys({ ...back, ...typed }).length > 0;
+    return waits ? { ...all, [task.key]: { account: task.account, typed, back } } : without(all, [task.key]);
   })
   .on(taskDraftDone, (all, key) => without(all, [key]))
   .on(tasksRemoved, without)
