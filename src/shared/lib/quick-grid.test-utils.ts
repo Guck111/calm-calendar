@@ -142,7 +142,7 @@ const FORMS: Record<GridLang, Forms> = {
 
 type Kind = "day" | "hour" | "bare" | "range" | "length" | "title";
 type Part = { kind: Kind; text: string };
-export type GridPhrase = { lang: GridLang; phrase: string; title: string; start: Date; end: Date; allDay: boolean };
+export type GridPhrase = { lang: Lang; phrase: string; title: string; start: Date; end: Date; allDay: boolean };
 
 const at = (day: string, time = "0:00", plus = 0): Date => {
   const [date, month = 11, year = 2026] = day.split("/").map(Number);
