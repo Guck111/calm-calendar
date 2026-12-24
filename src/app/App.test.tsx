@@ -2,6 +2,7 @@
 // The main window: what it shows for each sign-in state, and its timers, bus messages and hotkeys
 import { written as change } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { $savedTitle } from "@/model/saved";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
@@ -131,8 +132,17 @@ it.each(["header", "toolbar"])("reports a real dismissal before opening Day thro
   expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   renderIn(scope, via === "header" ? <TimeGrid /> : <Toolbar />);
-  fireEvent.click(via === "header" ? screen.getByRole("button", { name: /Today/ }) : screen.getByRole("tab", { name: "Day" }));
+  fireEvent.click(via === "header" ? screen.getByRole("button", { current: "date" }) : screen.getByRole("tab", { name: "Day" }));
   expect(mocks.track.mock.calls.filter(([name]) => name.startsWith("demo_"))).toEqual([["demo_closed", {}], ["demo_used", {}]]);
+});
+
+it("a saved event is told, one without a title too, and nothing before the first save", async () => {
+  const told = () => document.querySelector("[aria-live]")?.textContent;
+  for (const [title, words] of [[null, ""], ["Lunch", "Saved: Lunch"], ["", "Saved: (no title)"]] as const) {
+    show(await appScope({ values: [[$savedTitle, title]] }));
+    expect(told()).toBe(words);
+    cleanup();
+  }
 });
 
 it("rechecks the main session on expiry reported by another window", async () => {

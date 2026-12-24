@@ -10,6 +10,7 @@ import { $conflicts, $events } from "@/model/events";
 import { $cursor, $now, $today, $view, dayOpened } from "@/model/view";
 import {
   formatDayNumber,
+  formatFullDate,
   formatHour,
   formatSpan as travelSpan,
   formatClock,
@@ -21,6 +22,7 @@ import {
   minutesOfDay,
   startOfDay,
   viewDays,
+  viewTitle,
   toDateKey,
   addMinutes,
 } from "@/shared/lib/date";
@@ -273,7 +275,10 @@ export const TimeGrid = () => {
             key={d.getTime()}
             className={cx(s.dayHead, isSameDay(d, today) && s.today, d < today && s.pastDay, isWeekend(d) && s.weekend)}
             onClick={() => openDay(d)}
+            aria-label={formatFullDate(d)}
+            aria-current={isSameDay(d, today) ? "date" : undefined}
             disabled={view === "day"}
+            data-stays-off=""
           >
             <span className={s.weekday}>
               <span>{formatWeekdayShort(d)}</span>
@@ -294,6 +299,8 @@ export const TimeGrid = () => {
               key={days[i].getTime()}
               className={cx(s.allDayCell, taskDrop?.kind === "day" && taskDrop.day === toDateKey(days[i]) && s.dropOver)}
               data-drop-day={toDateKey(days[i])}
+              role="group"
+              aria-label={formatFullDate(days[i])}
               data-drop-over={taskDrop?.kind === "day" && taskDrop.day === toDateKey(days[i])}
             >
               {list.map((e) => (
@@ -324,7 +331,8 @@ export const TimeGrid = () => {
         </div>
       )}
 
-      <div className={s.scroll} ref={scrollRef}>
+      {/* a week without events has nothing to press, and the browser stops at the hours themselves */}
+      <div className={s.scroll} ref={scrollRef} role="group" aria-label={viewTitle(view, cursor)}>
         <div className={cx(s.body, drag?.moved && s.dragging)} style={columns} ref={bodyRef}>
           {secondHours && (
             <div className={cx(s.hours, s.secondHours)} aria-label={zoneLabel(secondZone as string, refDay)}>
@@ -366,12 +374,15 @@ export const TimeGrid = () => {
             const past = pastShare(day);
             const slot = lifting ? layoutDay(landed, day).find(({ event }) => event.key === drag.event.key) : undefined;
             return (
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- a press on an empty hour is for the mouse, the keyboard has N and Create
               <div
                 key={day.getTime()}
                 className={cx(s.column, isToday && s.todayColumn)}
                 onClick={onColumnClick(day)}
                 // a dragged task dropped here becomes an event at that time
                 data-drop-time={toDateKey(day)}
+                role="group"
+                aria-label={formatFullDate(day)}
               >
                 {past && <div className={cx(s.pastVeil, isToday && s.veilToNow)} style={{ height: past }} />}
                 {taskDrop?.kind === "time" && taskDrop.day === toDateKey(day) && (
@@ -398,7 +409,7 @@ export const TimeGrid = () => {
                     aria-hidden
                   />
                 )}
-                {layoutDay(shown, day).map(({ event, startMin, endMin, column, columns: count }) => {
+                {layoutDay(shown, day).flatMap(({ event, startMin, endMin, column, columns: count }) => {
                   const lifted = lifting && drag.event.key === event.key;
                   const settle = settling.has(event.key) ? offset(event.key) : undefined;
                   const motion = settle && ({ "--drag-x": `${settle.x}px`, "--drag-y": `${settle.y}px` } as CSSProperties);

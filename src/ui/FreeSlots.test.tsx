@@ -64,6 +64,33 @@ const copy = () => screen.getByRole("button", { name: /^Cop/ }) as HTMLButtonEle
 const range = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
 
 describe("free time", () => {
+  it("a screen reader is told how many days have free time, and that they are copied", async () => {
+    await show();
+    open();
+    const told = () => screen.getByRole("dialog").querySelector("span[aria-live]")?.textContent;
+    expect(told()).toBe(`Results: ${days().length}`);
+    await act(async () => void fireEvent.click(copy()));
+    expect(told()).toBe("Copied");
+    cleanup();
+    await show([11, 12, 13].map((d) => busy(String(d), at(d, 7), at(d, 22))));
+    open();
+    expect(told()).toBe("");
+    cleanup();
+    await show();
+    open();
+    fireEvent.change(hourFields()[0], { target: { value: "wrong" } });
+    expect(told()).toBe("");
+    cleanup();
+    let slow = false;
+    const scope = await show([], [[fetchEventsFx, async ({ id }: { id: number }) => (slow ? new Promise(() => {}) : { events: [], failed: [], lost: false, id })]]);
+    slow = true;
+    void allSettled(dateSelected, { scope, params: new Date(2027, 2, 3) });
+    await act(async () => {});
+    open();
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(told()).toBe("");
+  });
+
   it("each of the hours has a name of its own", async () => {
     await show();
     open();

@@ -144,6 +144,15 @@ describe("toolbar", () => {
     expect(scope.getState($view)).toBe("month");
   });
 
+  it("one view is chosen, the one on screen", async () => {
+    await show();
+    const chosen = () => screen.getAllByRole("tab", { selected: true }).map((tab) => [tab.textContent, tab.className.includes("active")]);
+    expect(chosen()).toEqual([["Week", true]]);
+    fireEvent.click(screen.getByRole("tab", { name: "Month" }));
+    expect(chosen()).toEqual([["Month", true]]);
+    expect(screen.getByRole("tab", { name: "Week" }).className).not.toContain("active");
+  });
+
   it("Refresh reloads the events and the tasks, and spins while loading", async () => {
     const scope = await show();
     const refreshed = vi.fn();
@@ -294,6 +303,11 @@ describe("view menu of a narrow window", () => {
     fireEvent.keyDown(toggle, { key: "ArrowDown" });
     expect(outside).toHaveBeenCalledTimes(1);
     window.removeEventListener("keydown", outside);
+  });
+
+  it("Tab passes the items: it leaves the menu", () => {
+    fireEvent.click(menu().toggle);
+    expect(items().map((item) => item.tabIndex)).toEqual([-1, -1, -1]);
   });
 
   it("the list closes when the focus leaves the menu, not when it moves inside", () => {

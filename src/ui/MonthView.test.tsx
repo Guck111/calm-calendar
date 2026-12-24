@@ -45,7 +45,7 @@ const show = async (events: CalendarEvent[] = [], weekNumbers = false) => {
 };
 
 const cell = (n: number, month = "") =>
-  screen.getAllByRole("button", { name: month ? `${n} ${month}` : String(n) }).map((b) => b.parentElement as HTMLElement);
+  [...document.querySelectorAll<HTMLElement>("[data-drop-day] > button[class*=dayNumber]")].filter((b) => b.textContent === `${n} ${month}`.trim()).map((b) => b.parentElement as HTMLElement);
 const dayCell = (n: number) => cell(n).find((c) => !c.className.includes("outside")) as HTMLElement;
 const timed = (day: number, i: number, over: Partial<CalendarEvent> = {}) =>
   event({ key: `t${day}-${i}`, id: `t${day}-${i}`, title: `Meeting ${i}`, start: new Date(2026, 10, day, 9 + i), end: new Date(2026, 10, day, 10 + i), ...over });
@@ -67,15 +67,15 @@ describe("month view", () => {
     await show();
     expect(cell(1, "Nov")).toHaveLength(1);
     expect(cell(1, "Dec")).toHaveLength(1);
-    const today = within(dayCell(11)).getByRole("button", { name: "11" });
+    const today = within(dayCell(11)).getByRole("button", { name: /^\w+, November 11, 2026$/ });
     expect(today.className).toContain("today");
-    expect(within(dayCell(12)).getByRole("button", { name: "12" }).className).not.toContain("today");
+    expect(within(dayCell(12)).getByRole("button", { name: /^\w+, November 12, 2026$/ }).className).not.toContain("today");
     expect(today.title).toBe("Open day");
   });
 
   it("a day number opens the day", async () => {
     const { scope } = await show();
-    fireEvent.click(within(dayCell(18)).getByRole("button", { name: "18" }));
+    fireEvent.click(within(dayCell(18)).getByRole("button", { name: /^\w+, November 18, 2026$/ }));
     expect(scope.getState($view)).toBe("day");
     expect(scope.getState($cursor)).toEqual(new Date(2026, 10, 18));
   });
@@ -91,7 +91,7 @@ describe("month view", () => {
     fireEvent.click(within(dayCell(20)).getByRole("button", { name: /Meeting 0/ }));
     expect(scope.getState($opened)?.key).toBe("t20-0");
     expect(scope.getState($draft)?.id).toBe("t20-0");
-    fireEvent.click(within(dayCell(20)).getByRole("button", { name: "20" }));
+    fireEvent.click(within(dayCell(20)).getByRole("button", { name: /^\w+, November 20, 2026$/ }));
     expect(scope.getState($draft)?.id).toBe("t20-0");
   });
 

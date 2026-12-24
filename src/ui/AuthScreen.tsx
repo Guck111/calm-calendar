@@ -66,7 +66,7 @@ const ClientForm = () => {
           />
         </label>
       )}
-      {error && <p className={s.error}>{error}</p>}
+      {error && <p className={s.error} role="alert">{error}</p>}
       <div className={s.actions}>
         {status?.clientSource === "file" && (
           <Button variant="ghost" onClick={cancel}>
@@ -139,7 +139,7 @@ const SignIn = ({ compact = false }: { compact?: boolean }) => {
           {!compact && <p className={s.text}>{t.auth.tagline}</p>}
           <p className={s.hint}>{t.demo.privacy}</p>
           <p className={s.hint}>{t.demo.access}</p>
-          {error && <p className={s.error}>{error}</p>}
+          {error && <p className={s.error} role="alert">{error}</p>}
           <Button ref={start} variant="primary" className={s.wide} onClick={() => signIn()} disabled={signingIn}>
             {signingIn ? t.auth.finishInBrowser : t.auth.signIn}
           </Button>

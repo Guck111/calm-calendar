@@ -119,6 +119,8 @@ export const en: Dict = {
     delete: "Delete",
     undoMoved: (title: string) => `Moved: ${title}`,
     undoDeleted: (title: string) => `Deleted: ${title}`,
+    /** said by a screen reader once an event is saved */
+    saved: (title: string) => `Saved: ${title}`,
     undo: "Undo",
     openInGoogle: "Open in Google Calendar",
     inGoogle: "In Google",
@@ -415,6 +417,8 @@ export const en: Dict = {
     signInHint: "Sign in to Google in the calendar window",
     loadFailed: "Couldn't load events. Retry",
     noUpcoming: "No upcoming events",
+    /** a day of the month with a dot, for a screen reader */
+    hasEvents: "has events",
     collapse: "Collapse",
     expand: "Expand",
     tasksToday: (n: number) => `${n} ${n === 1 ? "task" : "tasks"} for today`,

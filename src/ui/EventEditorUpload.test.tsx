@@ -83,7 +83,10 @@ describe("upload from the computer", () => {
   it("while uploading neither another upload nor Save can be pressed", async () => {
     await show({ upload: () => new Promise(() => {}) });
     expect(button("Save").disabled).toBe(false);
+    const told = () => button(/Upload/).previousElementSibling?.textContent;
+    expect(told()).toBe("");
     await click(button("Upload from computer"));
+    expect(told()).toBe("Uploading…");
     expect(button("Uploading…").disabled).toBe(true);
     expect(button("Save").disabled).toBe(true);
   });

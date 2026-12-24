@@ -9,6 +9,7 @@ import { createClicked, draftOpened } from "@/model/editor";
 import { quickCreateFx, quickFocusRequested } from "@/model/quick";
 import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "@/model/sidebar";
 import { openTaskRequested } from "@/model/tasks";
+import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { ConfirmButton } from "./ConfirmButton";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskPanel } from "./TaskPanel";
@@ -25,6 +26,7 @@ import { $loadError } from "@/model/events";
 import { $tier, tierLabel } from "@/model/license";
 import {
   formatDayNumber,
+  formatFullDate,
   formatWeekNumber,
   addMonths,
   formatMonthYear,
@@ -60,7 +62,7 @@ const MiniMonth = () => {
   return (
     <section className={s.mini}>
       <div className={s.miniHead}>
-        <span>{formatMonthYear(month)}</span>
+        <span aria-live="polite">{formatMonthYear(month)}</span>
         <div>
           <Button variant="ghost" icon onClick={() => setMonth(addMonths(month, -1))} aria-label={t.common.prevMonth}>
             <ChevronLeft size={14} />
@@ -98,6 +100,8 @@ const MiniMonth = () => {
               isSameDay(d, today) && s.today,
             )}
             onClick={() => select(d)}
+            aria-label={formatFullDate(d)}
+            aria-current={isSameDay(d, today) ? "date" : picked(d) || undefined}
           >
             {formatDayNumber(d)}
           </button>,
@@ -143,8 +147,7 @@ const ModeSwitch = () => {
   const tab = (id: SidebarMode, label: string, icon: React.ReactNode) => (
     <button
       type="button"
-      role="tab"
-      aria-selected={mode === id}
+      {...choice("tab", mode === id)}
       aria-label={label}
       title={label}
       className={cx(s.modeTab, mode === id && cx(k.key, s.modeOn))}
@@ -156,10 +159,10 @@ const ModeSwitch = () => {
   return (
     <div className={s.modeRow}>
       <h3 className={s.heading}>{mode === "tasks" ? t.tasks.title : t.sidebar.calendars}</h3>
-      <div className={s.modes} role="tablist" aria-label={`${t.tasks.calendarsTab}, ${t.tasks.title}`}>
+      <ChoiceGroup className={s.modes} role="tablist" aria-label={`${t.tasks.calendarsTab}, ${t.tasks.title}`}>
         {tab("calendars", t.tasks.calendarsTab, <CalendarDays size={14} />)}
         {tab("tasks", t.tasks.title, <Tasks size={14} />)}
-      </div>
+      </ChoiceGroup>
     </div>
   );
 };
@@ -250,7 +253,7 @@ const AddAccount = () => {
           <UpdateButton />
         </div>
       )}
-      {!missing && error && <p className={s.error}>{error}</p>}
+      {!missing && error && <p className={s.error} role="alert">{error}</p>}
       {here ? (
         <MissingCalendarAccess startButton={add} />
       ) : (
@@ -315,8 +318,8 @@ export const Sidebar = ({ intro = false }: { intro?: boolean }) => {
 
   return (
     <>
-      {pulledOut && <div className={s.scrim} onMouseDown={() => close()} />}
-      <aside id="sidebar" className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
+      {pulledOut && <div className={s.scrim} data-scrim="" onMouseDown={() => close()} />}
+      <aside id="sidebar" data-holds-focus={pulledOut ? "" : undefined} className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
         <PanelHidden.Provider value={!shown}>
           <Brand />
           <button type="button" className={cx(k.key, k.accentGlass, s.create)} onClick={() => create()} title={t.common.newEvent}>

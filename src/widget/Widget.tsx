@@ -6,6 +6,7 @@ import { openMain, inTauri } from "@/shared/api/bus";
 import type { ShownEvent } from "@/shared/api/schedule";
 import {
   formatDayNumber,
+  formatFullDate,
   addDays,
   formatClock,
   periodLeadsClock,
@@ -153,7 +154,7 @@ const Clock = ({ now }: { now: Date }) => {
   const leads = periodLeadsClock();
   const period = clock.period && <span className={cx(s.period, leads && s.leading)}>{clock.period}</span>;
   return (
-    <button type="button" className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
+    <button type="button" className={s.clock} onClick={() => openMain()} title={t.common.openCalendar} aria-label={`${formatTime(now)}, ${t.common.openCalendar}`}>
       {leads && period}
       {clock.time}
       {!leads && period}
@@ -238,7 +239,6 @@ export const Widget = () => {
   return (
     <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
       {isDemo(status) && <button type="button" className={cx(s.note, s.demo)} onClick={() => { openMain(); broadcast("open-sign-in"); }}>{t.demo.label} · {t.widget.signInHint}</button>}
-      {cornerButton}
       {compact ? (
         <>
           <div className={s.clockRow}>
@@ -247,6 +247,7 @@ export const Widget = () => {
               {formatWeekdayAndDateShort(now)}
             </span>
           </div>
+          {cornerButton}
           <NextEvent events={allUpcoming} now={now} />
           {notice}
           {signedIn && dueTasks.length > 0 && (
@@ -259,6 +260,7 @@ export const Widget = () => {
       ) : (
         <>
           <Clock now={now} />
+          {cornerButton}
           <div className={s.date}>
             {formatWeekdayAndDate(now)}
           </div>
@@ -271,6 +273,8 @@ export const Widget = () => {
               onClick={() => reset()}
               title={isCurrent ? undefined : t.widget.backToCurrentMonth}
               disabled={isCurrent}
+              data-stays-off=""
+              aria-live="polite"
             >
               {formatMonthYear(month)}
             </button>
@@ -294,6 +298,8 @@ export const Widget = () => {
                 className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, today) && s.today)}
                 onClick={() => openMain(toDateKey(d))}
                 title={t.widget.openDay}
+                aria-label={eventDays.has(d.getTime()) ? `${formatFullDate(d)}, ${t.widget.hasEvents}` : formatFullDate(d)}
+                aria-current={isSameDay(d, today) ? "date" : undefined}
               >
                 <span className={s.num}>{formatDayNumber(d)}</span>
                 {eventDays.has(d.getTime()) && <i className={s.dot} />}

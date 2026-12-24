@@ -445,6 +445,22 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Ctrl+K command menu. Auto: `e2e/ui/commands.e2e.ts` "go to a date written in words", `e2e/app/keys.app.mjs` "Ctrl+K opens the command menu, Esc closes it".
 - ? shows the list. Auto: `e2e/ui/shortcuts.e2e.ts` "? opens the list of shortcuts, Esc closes it", `e2e/app/keys.app.mjs` "? opens the list of shortcuts".
 - Events without the mouse. Auto: `e2e/ui/keyboard.e2e.ts`, `src/app/useEventKeys.test.tsx`.
+- Every control of every screen is reached by keyboard, does by Enter or Space what a click does, shows the focus and has a role, a name and a state; Tab follows the screen and stays inside the window on top. Auto: `e2e/ui/keyboard-walk.e2e.ts` "every control by keyboard, seen and named", `e2e/ui/keyboard-walk.e2e.ts` "Tab follows the mirrored screen". A new screen is a line in `SCREENS`.
+- The focus is seen in the contrast themes of Windows. Auto: `e2e/ui/keyboard-walk.e2e.ts` "the focus is seen in a contrast theme".
+- A closed window gives the focus back, also through the command menu. Auto: `e2e/ui/focus.e2e.ts` "takes the focus, and Esc gives it back to the button", `e2e/ui/focus.e2e.ts` "the command menu gives the focus back to the event, also through the form it opened", `e2e/ui/focus.e2e.ts` "the side panel pulled out over the calendar takes the focus and gives it back to its button".
+- Esc closes the top window only, what was typed under it stays. Auto: `e2e/ui/focus.e2e.ts` "the command menu, the calendar of a date and the list of a time over the form".
+- After something is deleted or removed the focus goes to its neighbour. Auto: `e2e/ui/focus.e2e.ts` "a deleted event: the focus goes to the next one of the day", `e2e/ui/focus.e2e.ts` "a guest, a reminder and a subscription", `src/ui/focus.test.ts`.
+- With the mouse the focus stays as it was. Auto: `e2e/ui/focus.e2e.ts` "opened and closed with the mouse, a card leaves the arrows to the weeks".
+- What is dragged has a way by keyboard. Auto: `e2e/ui/focus.e2e.ts` "Ctrl+K moves an event to tomorrow and an hour later, the focus goes with it", `e2e/ui/focus.e2e.ts` "the form changes the length of an event", `e2e/ui/focus.e2e.ts` "the date of a task puts it on another day".
+- What changes by itself is told. Auto: `e2e/ui/focus.e2e.ts` "the period after a turn, the refresh, an event from quick add", `e2e/ui/focus.e2e.ts` "a mistake in the form and the answer of a guest".
+- Before a minor or major version, the way through the app with the Windows Narrator (Ctrl+Win+Enter), without the mouse and, for a part of it, with the screen off (Caps Lock+Ctrl+C). User: only a real screen reader says what it says.
+  1. Main window: Tab to the calendar. `↓` picks an event; the Narrator says its day, title and time. The arrows go between events, `→` with no event chosen turns the week and the new period is said.
+  2. Enter on an event: the card is said as a window, Tab goes round inside it. `E`: the form; a wrong guest address is said as an error. Save: "Saved: …" is said and the event has the focus.
+  3. `Delete`, Enter: "Deleted: …" is said and the next event has the focus. `Ctrl+Z` brings it back.
+  4. `N`, a line, Enter: "Saved: …". `Ctrl+F`, a word: the number of results and the chosen one. `Ctrl+K`, a command, Esc.
+  5. Side panel: the days are said with month and year, the tabs with "selected", a calendar with "checked". A task: tick it, open it, change its date.
+  6. Settings (its own window): the sections and the styles by arrows, a switch says on or off. Close: the focus is back in the calendar.
+  7. Widget, tray agenda, quick add window, reminder window: Tab reaches every button, each says what it does.
 - Global quick add shortcut. Auto: `e2e/app/quick.app.mjs` "a shortcut from the list is registered".
 - A busy shortcut falls back to another. Auto: `src-tauri/src/config.rs` "hotkey_candidates_start_with_the_chosen_one".
 - F10 and Alt alone do nothing. Auto: `src-tauri/src/system_menu.rs` "f10_or_alt_alone_does_not_open_the_system_menu".

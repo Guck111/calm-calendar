@@ -176,12 +176,12 @@ export const EventDetails = ({ event, editable }: { event: CalendarEvent; editab
   return (
     <>
       <div className={s.head}>
-        <h2 className={s.viewTitle}>{titleOf(event)}</h2>
+        <h2 id="event-title" className={s.viewTitle}>{titleOf(event)}</h2>
         <Button variant="ghost" icon onClick={() => close()} aria-label={t.common.close}>
           <Close />
         </Button>
       </div>
-      <p className={s.when}>{formatWhen(event)}</p>
+      <p id="event-when" className={s.when}>{formatWhen(event)}</p>
       <ZoneNote event={event} />
       {event.meeting && (
         <CardKey
@@ -273,7 +273,7 @@ export const EventDetails = ({ event, editable }: { event: CalendarEvent; editab
       <ConflictNote event={event} />
       {event.recurring && <SeriesNote event={event} />}
       {!editable && <p className={s.note}>{t.editor.readOnly}</p>}
-      {error && <p className={s.error}>{error}</p>}
+      {error && <p className={s.error} role="alert">{error}</p>}
       {ask === "delete" ? (
         <ScopePrompt kind="delete" />
       ) : calendar?.holiday ? null : (

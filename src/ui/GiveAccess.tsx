@@ -35,7 +35,7 @@ export const GiveAccess = ({ account, feature }: { account: string; feature: Fea
         </button>
       )}
       {signingIn && <SignInActions block={{ account, feature }} startButton={give} />}
-      {!missing && error && <p className={s.error}>{error}</p>}
+      {!missing && error && <p className={s.error} role="alert">{error}</p>}
     </div>
   );
 };

@@ -150,7 +150,10 @@ describe("lists", () => {
 
   it("says why the tasks could not be read", async () => {
     await show({ error: "Couldn't load tasks: offline" });
-    expect(screen.getByText("Couldn't load tasks: offline")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't load tasks: offline");
+    cleanup();
+    await show();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("the box of a list hides its tasks from the calendar and shows them again", async () => {

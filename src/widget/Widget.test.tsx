@@ -172,7 +172,7 @@ const send = async (tasks: Task[]) => {
   await flush();
 };
 
-const days = () => screen.getAllByRole("button", { name: /^\d+$/ }).filter((b) => b.title === "Open the day in the calendar");
+const days = () => screen.getAllByTitle("Open the day in the calendar");
 const dayOf = (n: number) => days().find((b) => b.textContent === String(n) && !b.className.includes("outside")) as HTMLElement;
 const timed = (key: string, title: string, start: Date, end: Date, over: Partial<CalendarEvent> = {}) =>
   event({ key, id: key, title, start, end, ...over });
@@ -184,6 +184,7 @@ describe("clock and date", () => {
     expect(clock.title).toBe("Open calendar");
     expect(clock.textContent).toBe("12:00PM");
     expect(clock.querySelector("span")?.className).not.toMatch(/leading/);
+    expect(clock.getAttribute("aria-label")).toMatch(/^12:00\sPM, Open calendar$/);
     expect(screen.getByText("Wednesday, November 11")).toBeTruthy();
     fireEvent.click(clock);
     expect(mocks.openMain).toHaveBeenCalledWith();
@@ -213,6 +214,8 @@ describe("the month", () => {
     expect([...document.querySelectorAll("[class*=weekday]")].map((x) => x.textContent).join("")).toMatch(/^[SMTWF]{7}$/);
     expect(dayOf(11).className).toContain("today");
     expect(dayOf(12).className).not.toContain("today");
+    expect([11, 12].map((n) => dayOf(n).getAttribute("aria-current"))).toEqual(["date", null]);
+    expect([20, 21].map((n) => dayOf(n).getAttribute("aria-label"))).toEqual(["Friday, November 20, 2026, has events", "Saturday, November 21, 2026"]);
     expect(dayOf(20).querySelector("[class*=dot]")).not.toBeNull();
     expect(dayOf(21).querySelector("[class*=dot]")).toBeNull();
     expect(days().filter((d) => d.className.includes("outside")).length).toBeGreaterThan(0);

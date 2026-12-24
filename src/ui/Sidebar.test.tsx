@@ -95,7 +95,7 @@ const watch = (scope: Scope, unit: Parameters<typeof createWatch>[0]["unit"]) =>
 const mini = () => screen.getByText("November 2026").closest("section") as HTMLElement;
 const day = (n: number) =>
   within(mini())
-    .getAllByRole("button", { name: String(n) })
+    .getAllByRole("button", { name: new RegExp(`^\\w+, \\w+ ${n}, 2026$`) })
     .find((b) => !b.className.includes("outside")) as HTMLElement;
 
 describe("the panel", () => {
@@ -172,7 +172,7 @@ describe("the mini month", () => {
     expect(day(14).className).toContain("inRange");
     expect(day(15).className).not.toContain("inRange");
     expect(day(7).className).not.toContain("inRange");
-    const outside = within(mini()).getAllByRole("button", { name: "1" });
+    const outside = within(mini()).getAllByRole("button", { name: /^\w+, \w+ 1, 2026$/ });
     expect(outside.map((b) => b.className.includes("outside"))).toEqual([false, true]);
   });
 
@@ -767,6 +767,7 @@ describe("calendars or tasks", () => {
 
   it("two tabs switch the list under the mini month, and the choice is remembered", async () => {
     await show();
+    expect(screen.getByRole("tablist", { name: "Calendars, Tasks" })).toBeTruthy();
     expect(selected()).toEqual(["true", "false"]);
     expect(screen.getByRole("region", { name: "Calendars" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Tasks" })).toBeNull();

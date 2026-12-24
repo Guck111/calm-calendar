@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { t } from "@/shared/i18n";
 import { draftRule, seriesRule } from "@/shared/api/series/plan";
 import { draftZone } from "@/shared/api/google-events";
@@ -35,6 +35,7 @@ type CustomProps = { rule: Rule; start: Date; locked: boolean; onChange: (r: Rul
 
 const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) => {
   const r = t.repeat;
+  const ends = useId();
   const patch = (p: Partial<Rule>) => onChange({ ...rule, ...p });
   const patchPattern = (p: Partial<Rule>) => onChange(withWeekStart({ ...rule, ...p }));
   const toggle = (d: Weekday) => {
@@ -107,6 +108,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
         <label className={s.end}>
           <input
             type="radio"
+            name={ends}
             checked={rule.end.kind === "never"}
             // Stryker disable next-line ObjectLiteral,StringLiteral: a rule is written the same for any end that is neither a date nor a number
             onChange={() => endWithoutDate({ kind: "never" })}
@@ -116,6 +118,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
         <label className={s.end} onInput={endOnDate}>
           <input
             type="radio"
+            name={ends}
             checked={rule.end.kind === "until"}
             onChange={endOnDate}
             aria-label={r.until}
@@ -133,6 +136,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
         <label className={s.end}>
           <input
             type="radio"
+            name={ends}
             checked={rule.end.kind === "count"}
             onChange={() => endWithoutDate({ kind: "count", count })}
             aria-label={r.count}

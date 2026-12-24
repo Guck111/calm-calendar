@@ -29,14 +29,14 @@ test("the schedule has room for the longest time before the title in every style
 
 test("the widget: the part of the day before the clock, the weekday after the date", async ({ page }) => {
   await page.goto("/?window=widget");
-  await expect(page.getByRole("button", { name: /^오전\s*9:50$/ })).toBeVisible();
+  await expect(page.getByRole("button").filter({ hasText: /^오전\s*9:50$/ })).toBeVisible();
   await expect(page.getByText("11월 11일 수요일", { exact: true })).toBeVisible();
 });
 
 test("the month names its first day as a date", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("m");
-  await expect(page.getByRole("button", { name: "12월 1일", exact: true })).toBeVisible();
+  await expect(page.getByText("12월 1일", { exact: true })).toBeVisible();
 });
 
 test("the texts of Settings break between words", async ({ page, t }) => {

@@ -61,6 +61,8 @@ export const EventEditor = () => {
         aria-modal="true"
         data-event-card
         aria-label={draft.id ? t.common.event : t.common.newEvent}
+        // said when the card opens: the focus goes to a button that does not name the event
+        aria-describedby={viewed ? "event-title event-when" : undefined}
         style={{ "--c": eventColor(viewed ?? draft, calendar), ...place } as CSSProperties}
       >
         {viewed ? <EventDetails event={viewed} editable={editable} /> : <EventForm />}

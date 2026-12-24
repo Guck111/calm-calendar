@@ -426,7 +426,7 @@ export const TaskPanel = () => {
   const [accounts, lists, tasks, error] = useUnit([$accounts, $taskLists, $tasks, $tasksError]);
   return (
     <section className={s.panel} aria-label={t.tasks.title}>
-      {error && <p className={s.error}>{error}</p>}
+      {error && <p className={s.error} role="alert">{error}</p>}
       {accounts
         .filter((a) => a.signedIn)
         .map((a) => ({ ...a, name: a.email === DEMO ? t.demo.label : a.email }))

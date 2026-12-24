@@ -46,7 +46,7 @@ export const ScheduleView = () => {
     <div className={s.schedule} ref={scrollRef}>
       {!days.length && <p className={s.empty}>{t.schedule.empty}</p>}
       {days.map(({ day, list, todo }) => (
-        <section key={day.getTime()} className={cx(s.day, isSameDay(day, today) && s.today)}>
+        <section key={day.getTime()} role="group" aria-label={formatWeekdayDayMonth(day)} className={cx(s.day, isSameDay(day, today) && s.today)}>
           <button type="button" className={s.date} onClick={() => openDay(day)} title={t.common.openDay}>
             {formatWeekdayDayMonth(day)}
           </button>

@@ -141,6 +141,8 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
         className={cx(f.field, s.date, className)}
         value={shown}
         aria-invalid={invalid || undefined}
+        // the button beside it is for the mouse
+        aria-keyshortcuts="Alt+ArrowDown"
         onChange={(e) => {
           if (typed === null) before.current = latest.current;
           setTyped(e.target.value);

@@ -429,7 +429,7 @@ test("Day: the all-day row shows for a task alone", async ({ page, t }) => {
 test("Month and Schedule show the tasks of each day", async ({ page, t }) => {
   await openApp(page);
   await openMonth(page);
-  const cell = page.locator('main [class*="cell"]').filter({ has: page.getByRole("button", { name: "12", exact: true }) });
+  const cell = page.locator('main [class*="cell"]').filter({ has: page.getByText("12", { exact: true }) });
   await expect(cell.locator("[data-task-key]")).toHaveText(/Book flights to Lisbon/);
   await page.keyboard.press("a");
   const thursday = page.locator("main section").filter({ hasText: "12 November" });

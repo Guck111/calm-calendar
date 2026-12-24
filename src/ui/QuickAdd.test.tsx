@@ -133,6 +133,22 @@ describe("quick add", () => {
     );
   });
 
+  it("a screen reader is told that the event is saved, anew for each, and not of a refused one", async () => {
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    const { input } = show({ onCreate });
+    const told = () => document.querySelector('span[aria-live="polite"]')?.textContent;
+    const add = async () => {
+      type(input, "tomorrow 7pm Lunch");
+      await act(async () => void fireEvent.keyDown(input, { key: "Enter" }));
+    };
+    expect(told()).toBe("");
+    await add();
+    expect(told()).toBe("Saved: Lunch");
+    onCreate.mockRejectedValueOnce({ message: "no" });
+    await add();
+    expect(told()).toBe("");
+  });
+
   it("a click on the preview creates the event too", async () => {
     const { input, onCreate } = show();
     type(input, "tomorrow 7pm gym");

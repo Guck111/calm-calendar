@@ -12,6 +12,7 @@ import s from "./EventEditor.module.css";
 import { GiveAccess } from "./GiveAccess";
 import { Close, Paperclip } from "./icons";
 import { fieldsAreValid } from "./ScopePrompt";
+import { Told } from "./Told";
 
 /** "Upload from computer": the file goes to the Google Drive of the event's account. An account that has not
  *  allowed it is asked for the permission when the button is pressed, not before */
@@ -22,6 +23,7 @@ const UploadButton = ({ account }: { account: string }) => {
   if (!allowed && asked) return <GiveAccess account={account} feature="drive" />;
   return (
     <>
+      <Told text={uploading ? t.editor.uploading : ""} />
       <button
         type="button"
         className={s.upload}
@@ -30,7 +32,7 @@ const UploadButton = ({ account }: { account: string }) => {
       >
         <Paperclip /> {uploading ? t.editor.uploading : t.editor.upload}
       </button>
-      {error && <small className={s.error}>{error}</small>}
+      {error && <small className={s.error} role="alert">{error}</small>}
     </>
   );
 };
@@ -124,7 +126,7 @@ export const AttachmentsField = ({
           onBlur={() => add()}
         />
       )}
-      {bad && <small className={s.error}>{t.editor.badAttachment}</small>}
+      {bad && <small className={s.error} role="alert">{t.editor.badAttachment}</small>}
       {files.length < MAX_ATTACHMENTS && <UploadButton account={account} />}
     </div>
   );

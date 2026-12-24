@@ -15,6 +15,7 @@ import {
 } from "@/shared/lib/feedback";
 import { APP_VERSION } from "@/shared/lib/version";
 import { Button, cx } from "./Button";
+import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { useStateFor } from "./useStateFor";
 import s from "./Settings.module.css";
 
@@ -55,20 +56,19 @@ export const FeedbackForm = () => {
     <form className={s.section} onSubmit={(e) => void send(e)}>
       <h4>{t.settings.feedback}</h4>
       <small className={s.sectionText}>{t.settings.feedbackText}</small>
-      <div className={s.segmented} role="radiogroup" aria-label={t.settings.feedback}>
+      <ChoiceGroup className={s.segmented} role="radiogroup" aria-label={t.settings.feedback}>
         {FEEDBACK_KINDS.map((id) => (
           <button
             key={id}
             type="button"
-            role="radio"
-            aria-checked={kind === id}
+            {...choice("radio", kind === id)}
             className={cx(s.segment, kind === id && s.active)}
             onClick={() => setKind(id)}
           >
             {t.settings.feedbackKinds[id]}
           </button>
         ))}
-      </div>
+      </ChoiceGroup>
       <textarea
         className={s.message}
         rows={6}

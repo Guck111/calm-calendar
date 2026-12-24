@@ -94,6 +94,18 @@ describe("opening and closing", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("Esc is kept from the form or the card under the menu, the other keys are not", async () => {
+    await show();
+    ctrlK();
+    const heard = vi.fn();
+    window.addEventListener("keydown", heard);
+    press("a");
+    expect(heard).toHaveBeenCalledTimes(1);
+    press("Escape");
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", heard);
+  });
+
   it("Esc and a click beside it close it; a click inside doesn't", async () => {
     await show();
     ctrlK();

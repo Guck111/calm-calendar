@@ -86,7 +86,7 @@ export const FeedsSection = () => {
           {t.settings.feedAdd}
         </Button>
       </form>
-      {error && <p className={s.error}>{error}</p>}
+      {error && <p className={s.error} role="alert">{error}</p>}
     </section>
   );
 };
