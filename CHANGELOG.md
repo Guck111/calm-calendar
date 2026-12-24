@@ -41,6 +41,9 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Quick add in Spanish reads "21h" as a time**: «mañana 21h cena» became an all-day event. Also «21:30h», «9.30h», «de 19h a 21h» and, in Portuguese, «21hs». "2h" is still a length.
 - **Quick add no longer takes a word for a month or a sum for a year**: "Fri 10:30 marketing meeting" went to 30 March, "5 Nov 18:00 dinner" to 18 November, «5 ноября 1500 руб» to the year 1500. The number in "Fri 5% off" and "Sat 10 km run" stays in the title, and "at 7.30" is half past seven.
 - In the contrast themes of Windows the focus is seen on today in Schedule and on the open day in the small month.
+- **A new version is offered sooner in the Microsoft Store version**: the app asks the Store every four hours instead of once a day, so a version that came out just after a check no longer waits until the next day.
+- **The Update button comes back after a restart**: an update found before you closed the app was not offered again until the next daily check. Now the app looks again soon after the start. Thanks to alabotski on GitHub for the log and the detailed report.
+- "Open log folder" opens the right folder in the Microsoft Store version. Before, Windows could say that the location is not available.
 
 ## 0.20.8 — 2026-12-23
 

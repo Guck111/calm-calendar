@@ -35,6 +35,7 @@ mod test_server;
 mod toast;
 mod traffic;
 mod tray_mark;
+mod update_schedule;
 mod updater;
 #[cfg(windows)]
 mod webview2;

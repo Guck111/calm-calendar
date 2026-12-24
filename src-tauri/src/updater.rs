@@ -1,6 +1,6 @@
-//! Updates of the installers from GitHub releases (NSIS, MSI): a minute after the start and then once a day the app
-//! asks GitHub for latest.json, and the main window offers the newer version it names.
-//! The app installed from Microsoft Store asks only the Store, at the same times, and installs the update through the
+//! Updates of the installers from GitHub releases (NSIS, MSI): the app asks GitHub for latest.json, and the main window
+//! offers the newer version it names. When it asks: `update_schedule.rs`.
+//! The app installed from Microsoft Store asks only the Store and installs the update through the
 //! Store: an app that replaced itself would break the package and the Store's rules. A package registered by
 //! hand, development and test builds never ask anybody.
 
@@ -16,17 +16,14 @@ use tauri_plugin_updater::{Update, Updater, UpdaterBuilder, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
 
 use crate::error::{Error, Result};
+use crate::update_schedule::{Schedule, Source};
 
 const RELEASE_IDENTIFIER: &str = "com.arseni.calmcalendar";
-const FIRST_CHECK_AFTER_START: i64 = 60;
-const RETRY_GITHUB_AFTER: i64 = 60 * 60;
-/// The Store looks for updates at most ten times in 24 hours and answers with the last known status after that
-const RETRY_STORE_AFTER: i64 = 3 * 60 * 60;
-const DAY: i64 = 24 * 60 * 60;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
-const STATE_FILE: &str = "updater.json";
+/// The installer that started this version has exited by then
+const INSTALLERS_KEPT_AFTER_START: Duration = Duration::from_secs(60);
 const RESTART_MARK: &str = "updated.json";
 /// The installer restarts the app within seconds; a mark older than this was left by an install that never ended
 /// (the computer turned off while Windows asked for administrator rights), and the next start at sign-in stays in
@@ -45,23 +42,7 @@ const NOT_STARTED_CODE: &str = "not-started";
 /// its watcher removes it once msiexec ends
 const MSI_KEPT_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-/// Whom this build asks for updates
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Source {
-    GitHub,
-    Store,
-}
-
-impl Source {
-    fn retry_after(self) -> i64 {
-        match self {
-            Source::GitHub => RETRY_GITHUB_AFTER,
-            Source::Store => RETRY_STORE_AFTER,
-        }
-    }
-}
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// What a check found: a release to download, or the version the Store names for its update
 #[derive(Clone)]
@@ -242,54 +223,8 @@ impl Drop for InstallingNow<'_> {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Checked {
-    at: i64,
-}
-
-#[derive(Serialize, Deserialize)]
 struct Marked {
     at: i64,
-}
-
-#[derive(Default)]
-struct Schedule {
-    last_check: Option<i64>,
-    last_failure: Option<i64>,
-    at_once: bool,
-}
-
-impl Schedule {
-    fn from_saved(last_check: Option<i64>) -> Self {
-        Self { last_check, ..Self::default() }
-    }
-
-    /// After an update that did not install, the person waits for the card: the first check goes at once, and one
-    /// that fails is tried again in an hour, not a day after the last check
-    fn at_start(last_check: Option<i64>, not_installed: bool) -> Self {
-        if not_installed {
-            Self { at_once: true, ..Self::default() }
-        } else {
-            Self::from_saved(last_check)
-        }
-    }
-
-    fn wait(&self, now: i64, started: i64, source: Source) -> u64 {
-        if self.at_once {
-            return 0;
-        }
-        seconds_until_check(now, started, self.last_check, self.last_failure, source.retry_after())
-    }
-
-    /// true: the check went through, and its time is to be saved
-    fn record(&mut self, went_through: bool, at: i64) -> bool {
-        self.at_once = false;
-        if went_through {
-            self.last_check = Some(at);
-        } else {
-            self.last_failure = Some(at);
-        }
-        went_through
-    }
 }
 
 /// The app as released, not a development, test or acceptance build
@@ -307,13 +242,6 @@ fn source(identifier: &str, debug_build: bool, packaged: bool, from_store: bool)
 
 fn enabled(identifier: &str, packaged: bool, from_store: bool) -> Option<Source> {
     source(identifier, cfg!(debug_assertions), packaged, from_store)
-}
-
-fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_failure: Option<i64>, retry_after: i64) -> u64 {
-    let after_start = started + FIRST_CHECK_AFTER_START;
-    let after_check = last_check.map_or(after_start, |last| after_start.max(last + DAY));
-    let due = last_failure.map_or(after_check, |failed| after_check.max(failed + retry_after));
-    (due - now).clamp(0, DAY) as u64
 }
 
 /// GitHub or the Store could not be reached: worth asking again soon. A missing or broken latest.json waits for the next day
@@ -338,14 +266,6 @@ fn answered_with_status(e: &tauri_plugin_updater::Error) -> bool {
 
 fn broken_file(request: &reqwest::Error) -> bool {
     std::error::Error::source(request).is_some_and(|cause| cause.is::<serde_json::Error>())
-}
-
-fn read_last_check(dir: &Path) -> Option<i64> {
-    crate::config::read_json::<Checked>(dir, STATE_FILE).map(|checked| checked.at)
-}
-
-fn write_last_check(dir: &Path, at: i64) -> Result<()> {
-    crate::config::write_json(dir, STATE_FILE, &Checked { at })
 }
 
 fn mark_restart(dir: &Path, at: i64) -> Result<()> {
@@ -431,30 +351,39 @@ pub fn start(app: &AppHandle) {
         if source == Source::GitHub {
             let name = app.package_info().name.clone();
             tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(Duration::from_secs(FIRST_CHECK_AFTER_START.unsigned_abs())).await;
+                tokio::time::sleep(INSTALLERS_KEPT_AFTER_START).await;
                 remove_downloaded_installers(&std::env::temp_dir(), &name, std::process::id());
             });
         }
-        let started = now();
-        let dir = crate::config::config_dir(&app);
-        let mut schedule = Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), code.is_some());
+        let dir = crate::config::config_dir(&app).ok();
+        let mut schedule = Schedule::at_start(dir.as_deref(), source, now(), code.is_some());
         let check_now = app.state::<CheckNow>();
         loop {
-            crate::telemetry::wait_or_woken(Duration::from_secs(schedule.wait(now(), started, source)), &check_now.0).await;
-            let checked = match source {
-                Source::GitHub => ask_github(updater(&app)).await,
-                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,
+            schedule.due(&check_now.0, now).await;
+            let asked = async {
+                match source {
+                    Source::GitHub => ask_github(updater(&app)).await,
+                    Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,
+                }
             };
-            let went_through = settle(&app, checked);
-            let at = now();
-            if schedule.record(went_through, at)
-                && let Ok(dir) = &dir
-                && let Err(e) = write_last_check(dir, at)
-            {
-                log::warn!("the time of the update check was not saved: {e}");
-            }
+            check(&app, &mut schedule, dir.as_deref(), asked, now).await;
         }
     });
+}
+
+/// One check: `asked` starts once its time is kept, and what it finds goes to the main window and to the next start
+async fn check<R: Runtime>(
+    app: &AppHandle<R>,
+    schedule: &mut Schedule,
+    dir: Option<&Path>,
+    asked: impl Future<Output = Result<Option<Offer>>>,
+    clock: impl Fn() -> i64,
+) {
+    schedule.asking(dir, clock());
+    let checked = asked.await;
+    let found = checked.as_ref().ok().map(Option::is_some);
+    let went_through = settle(app, checked);
+    schedule.answered(dir, went_through, found, clock());
 }
 
 /// Asked by a later start that brought an update that did not install: the check goes at once
@@ -567,10 +496,10 @@ async fn ask_store(answer: impl Future<Output = Result<Option<String>>>, limit: 
 /// Keeps what a check found and tells the main window. false: GitHub or the Store could not be reached, try again soon
 fn settle<R: Runtime>(app: &AppHandle<R>, checked: Result<Option<Offer>>) -> bool {
     match &checked {
-        Ok(Some(Offer::Release(update))) => log::info!("update {} found", update.version),
-        Ok(Some(Offer::InStore(version))) => log::info!("Microsoft Store has an update and names {version}"),
-        Ok(None) => log::info!("no update"),
-        Err(e) => log::warn!("update check failed: {e}"),
+        Ok(Some(Offer::Release(update))) => crate::logging::update_check(&format!("GitHub has {}", update.version)),
+        Ok(Some(Offer::InStore(version))) => crate::logging::update_check(&format!("Microsoft Store has an update and names {version}")),
+        Ok(None) => crate::logging::update_check("no newer version"),
+        Err(e) => crate::logging::command_failed("update check failed", e),
     }
     let answered = checked.is_ok();
     let found = app.state::<Found>();
@@ -717,11 +646,17 @@ const WATCHER_SCRIPT: &str = "$installer = Start-Process -FilePath $env:CALM_CAL
     { Remove-Item -LiteralPath $env:CALM_CALENDAR_DOWNLOAD -Recurse -Force -ErrorAction SilentlyContinue; \
     if (-not (Test-Path -LiteralPath $env:CALM_CALENDAR_DOWNLOAD)) { break }; Start-Sleep -Seconds 1 }";
 
+/// In the tests cmd.exe plays msiexec and the app, and its console would come up over what the person is typing
+#[cfg(test)]
+const WINDOWS_OF_THE_WATCHER: &str = "$PSDefaultParameterValues['Start-Process:WindowStyle'] = 'Hidden'; ";
+#[cfg(not(test))]
+const WINDOWS_OF_THE_WATCHER: &str = "";
+
 /// download: the folder of the downloaded installer
 fn spawn_watcher(installer: &Path, installer_args: &str, download: &Path, app: &Path, app_args: &str) -> Result<std::process::Child> {
     let mut powershell = std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
     powershell
-        .args(["-NoProfile", "-NonInteractive", "-Command", WATCHER_SCRIPT])
+        .args(["-NoProfile", "-NonInteractive", "-Command", &format!("{WINDOWS_OF_THE_WATCHER}{WATCHER_SCRIPT}")])
         .env("CALM_CALENDAR_INSTALLER", installer)
         .env("CALM_CALENDAR_INSTALLER_ARGS", installer_args)
         .env("CALM_CALENDAR_DOWNLOAD", download)
@@ -827,59 +762,45 @@ mod tests {
     fn each_source_is_asked_its_own_way_and_the_store_installs_its_own_update() {
         let code = include_str!("updater.rs").replace("\r\n", "\n");
         let code = code.split("#[cfg(test)]\nmod tests").next().unwrap();
-        assert!(code.contains("Source::GitHub => ask_github(updater(&app)).await,\n                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,"));
+        assert!(code.contains("Source::GitHub => ask_github(updater(&app)).await,\n                    Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,"));
         assert!(code.contains("Some(Offer::InStore(_)) => {\n            return in_store(app, install_store(crate::store::install_update(app), REQUEST_TIMEOUT).await, || crate::store::open_page(app));\n        }\n"));
     }
 
     const START: i64 = 1_000_000;
-    const HOUR: i64 = 60 * 60;
 
-    #[test]
-    fn the_first_check_waits_a_minute_after_the_start() {
-        assert_eq!(seconds_until_check(START, START, None, None, HOUR), 60);
-        assert_eq!(seconds_until_check(START + 20, START, None, None, HOUR), 40);
-        assert_eq!(seconds_until_check(START + 90, START, None, None, HOUR), 0);
+    #[tokio::test]
+    async fn an_update_found_is_looked_for_again_a_minute_after_the_next_start_and_no_answer_changes_that() {
+        crate::test_log::capture();
+        let app = app_asking_here();
+        let dir = temp_dir("next-start");
+        let next_start = |at: i64| Schedule::at_start(Some(&dir), Source::Store, at, false).wait(at);
+        let mut schedule = Schedule::at_start(Some(&dir), Source::Store, START, false);
+        let in_store = async { Ok(Some(Offer::InStore("0.20.77.0".into()))) };
+        check(app.handle(), &mut schedule, Some(&dir), in_store, || START).await;
+        assert_eq!(next_start(START + 3600), 60);
+        assert_eq!(app.state::<Found>().version().as_deref(), Some("0.20.77.0"));
+        check(app.handle(), &mut schedule, Some(&dir), async { Err(Error::network("no answer 0.20.77".into())) }, || START + 4 * 3600).await;
+        assert_eq!(schedule.wait(START + 4 * 3600), 3 * 3600);
+        assert_eq!(next_start(START + 5 * 3600), 60);
+        check(app.handle(), &mut schedule, Some(&dir), async { Ok(None) }, || START + 8 * 3600).await;
+        assert_eq!(next_start(START + 9 * 3600), 3 * 3600);
+        assert_eq!(app.state::<Found>().version(), None);
     }
 
     #[test]
-    fn a_check_made_today_waits_until_a_day_has_passed_since_it() {
-        let two_hours_ago = START - 2 * 60 * 60;
-        assert_eq!(seconds_until_check(START, START, Some(two_hours_ago), None, HOUR), 22 * 60 * 60);
-        assert_eq!(seconds_until_check(START + 22 * 60 * 60, START, Some(two_hours_ago), None, HOUR), 0);
-    }
-
-    #[test]
-    fn a_check_older_than_a_day_still_waits_the_minute_after_the_start() {
-        assert_eq!(seconds_until_check(START, START, Some(START - 3 * DAY), None, HOUR), 60);
-        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 30), None, HOUR), 60);
-        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 100), None, HOUR), 100);
-    }
-
-    #[test]
-    fn a_check_dated_in_the_future_by_a_clock_moved_back_waits_no_more_than_a_day() {
-        assert_eq!(seconds_until_check(START, START, Some(START + 10 * DAY), None, HOUR), DAY as u64);
-    }
-
-    #[test]
-    fn a_failed_check_is_tried_again_in_an_hour_not_a_day() {
-        let failed = START + 60;
-        assert_eq!(seconds_until_check(failed, START, None, Some(failed), HOUR), 60 * 60);
-        let checked = START - DAY + 60;
-        assert_eq!(seconds_until_check(failed, START, Some(checked), Some(failed), HOUR), 60 * 60);
-        assert_eq!(seconds_until_check(failed + 60 * 60, START, Some(checked), Some(failed), HOUR), 0);
-    }
-
-    #[test]
-    fn a_failed_check_of_the_store_is_tried_again_in_three_hours_within_its_ten_checks_a_day() {
-        let mut schedule = Schedule::default();
-        schedule.record(false, START);
-        assert_eq!(schedule.wait(START, START, Source::Store), 3 * 60 * 60);
-        assert_eq!(schedule.wait(START, START, Source::GitHub), 60 * 60);
-    }
-
-    #[test]
-    fn a_failure_long_ago_does_not_hold_back_the_check() {
-        assert_eq!(seconds_until_check(START, START, None, Some(START - 3 * DAY), HOUR), 60);
+    fn the_log_says_what_github_or_the_store_answered() {
+        use crate::test_log::release_lines;
+        crate::test_log::capture();
+        let app = app_asking_here();
+        settle(app.handle(), Ok(None));
+        assert_eq!(release_lines("update check"), ["INFO update check: no newer version"]);
+        settle(app.handle(), Ok(Some(Offer::InStore("0.20.78.0".into()))));
+        assert_eq!(release_lines("0.20.78.0"), ["INFO update check: Microsoft Store has an update and names 0.20.78.0"]);
+        settle(app.handle(), Err(Error::network("private words 0.20.79".into())));
+        let failed = release_lines("private words 0.20.79");
+        assert_eq!(failed.len(), 1);
+        assert!(failed[0].starts_with("WARN update check failed network"), "{failed:?}");
+        assert!(!failed[0].contains("private words"), "{failed:?}");
     }
 
     #[test]
@@ -1117,16 +1038,6 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_check_is_retried_in_an_hour_and_a_check_that_went_through_is_saved_and_waits_a_day() {
-        let mut schedule = Schedule::default();
-        assert!(!schedule.record(false, START + 60));
-        assert_eq!(schedule.wait(START + 60, START, Source::GitHub), 60 * 60);
-        assert!(schedule.record(true, START + 2 * 60 * 60));
-        assert_eq!(schedule.wait(START + 2 * 60 * 60, START, Source::GitHub), DAY as u64);
-        assert_eq!(Schedule::from_saved(Some(START - 60 * 60)).wait(START, START, Source::GitHub), 23 * 60 * 60);
-    }
-
-    #[test]
     fn the_window_shows_after_an_update_only_if_the_installer_restarted_the_app_soon_after_the_mark() {
         let dir = temp_dir("stale");
         mark_restart(&dir, START).unwrap();
@@ -1295,19 +1206,6 @@ mod tests {
     }
 
     #[test]
-    fn after_an_update_that_did_not_install_the_check_goes_at_once_then_as_usual() {
-        let checked_an_hour_ago = Some(START - 60 * 60);
-        let mut schedule = Schedule::at_start(checked_an_hour_ago, true);
-        assert_eq!(schedule.wait(START, START, Source::GitHub), 0);
-        schedule.record(true, START);
-        assert_eq!(schedule.wait(START, START, Source::GitHub), DAY as u64);
-        let mut failed = Schedule::at_start(checked_an_hour_ago, true);
-        failed.record(false, START);
-        assert_eq!(failed.wait(START, START, Source::GitHub), 60 * 60);
-        assert_eq!(Schedule::at_start(checked_an_hour_ago, false).wait(START, START, Source::GitHub), 23 * 60 * 60);
-    }
-
-    #[test]
     fn msiexec_gets_the_arguments_the_plugin_gives_it_in_passive_mode_and_the_folder_of_this_install() {
         let msi = Path::new(r"C:\Temp\Calm Calendar-0.20.0-updater-1\Calm Calendar-0.20.0-installer.msi");
         let folder = Path::new(r"D:\Apps\Calm Calendar");
@@ -1431,7 +1329,9 @@ mod tests {
         let mut watcher = spawn_watcher(&system32("cmd.exe"), &installer_args, msi.parent().unwrap(), &old_version, "/k rem ").unwrap();
         assert!(watcher.wait().unwrap().success());
         assert!(!download_left(&dir));
-        std::process::Command::new(system32("taskkill.exe")).args(["/F", "/IM", &name]).output().unwrap().status.success()
+        let mut taskkill = std::process::Command::new(system32("taskkill.exe"));
+        std::os::windows::process::CommandExt::creation_flags(&mut taskkill, CREATE_NO_WINDOW);
+        taskkill.args(["/F", "/IM", &name]).output().unwrap().status.success()
     }
 
     /// Windows Installer may hold the MSI for a while after msiexec has ended
@@ -1613,8 +1513,10 @@ mod tests {
             let _ = heard.send(event.payload().to_owned());
         });
         let endpoint: url::Url = format!("{server}/latest.json").parse().unwrap();
+        crate::test_log::capture();
         assert!(settle(app.handle(), ask_github(Ok(asking(app.handle(), endpoint.clone()))).await));
         assert_eq!(told.recv_timeout(Duration::from_secs(5)).unwrap(), "\"99.0.0\"");
+        assert_eq!(crate::test_log::release_lines("update check: "), ["INFO update check: GitHub has 99.0.0"]);
         assert!(settle(app.handle(), ask_github(Ok(asking(app.handle(), endpoint))).await));
         assert_eq!(told.recv_timeout(Duration::from_secs(5)).unwrap(), "null");
     }
@@ -1635,22 +1537,5 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
-    }
-
-    #[test]
-    fn the_time_of_the_last_check_survives_a_restart() {
-        let dir = temp_dir("roundtrip");
-        assert_eq!(read_last_check(&dir), None);
-        write_last_check(&dir, 1_234_567).unwrap();
-        assert_eq!(read_last_check(&dir), Some(1_234_567));
-        write_last_check(&dir, 2_000_000).unwrap();
-        assert_eq!(read_last_check(&dir), Some(2_000_000));
-    }
-
-    #[test]
-    fn a_broken_state_file_means_no_check_was_made() {
-        let dir = temp_dir("broken");
-        std::fs::write(dir.join(STATE_FILE), "not json").unwrap();
-        assert_eq!(read_last_check(&dir), None);
     }
 }

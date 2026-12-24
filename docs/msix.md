@@ -53,6 +53,12 @@ Start-Process "shell:AppsFolder\CalmCalendar.Dev_nfw2ntm5m5jmm!com.arseni.calmca
 
 Verified in the package: the tray item turns the task on (`State = Enabled`), nothing is written to `Run`, a normal launch still opens the main window. If the user disabled the app in Task Manager → Startup apps, `RequestEnableAsync` returns `DisabledByUser` and the tray check mark goes back off.
 
+## Log folder
+
+Windows redirects what a packaged app writes under `%LOCALAPPDATA%` to `%LOCALAPPDATA%\Packages\<package>\LocalCache\Local`, and only the app sees it under the usual path ([Microsoft Learn: how packaged desktop apps run](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)). "Open log folder" therefore asks Windows for the real path of the open log file (`real_folder` in `src-tauri/src/logging.rs`).
+
+To check in a package: Settings → Help → "Open log folder". Expected: Explorer opens the folder above with `calm-calendar.log` in it, not "Location is not available". On a computer where the `.exe` or `.msi` version ran before, the log may lie in the usual folder; then that one opens.
+
 ## Rating dialog
 
 `src-tauri/src/store.rs` asks for a rating only in a package signed by the Store (`Package::Current().SignatureKind() == Store`), so a package registered with `-Register` and the installers from GitHub never show the card. The dialog is `StoreContext.RequestRateAndReviewAppAsync`: it has to be called on the thread of the window, and a desktop app first names the owner window through `IInitializeWithWindow` (Microsoft Learn: "Request ratings and reviews for your app"). If the call or the dialog fails, the review page opens in the Store app (`ms-windows-store://review/?ProductId=9N5HZ8P1QRMW`).
@@ -64,6 +70,8 @@ To check after a release reaches the Store: install from the Store, set `calm.ra
 `install_update` in `src-tauri/src/store.rs` asks the Store for the app's updates and installs them (`RequestDownloadAndInstallStorePackageUpdatesAsync`, with the owner window as for the rating). Its unit tests cover what the app does with the result, not the Store call itself: an empty list of updates, `StoreContext` handed to the window's thread and `OverallState` read back need an install licensed by the Store, so a package registered with `-Register` cannot check them.
 
 To check by hand once 0.20.4 is live in the Store, on this computer, with the Store build of 0.20.3 still installed: the code that installs the update is the installed version's, so this is a check of 0.20.3 that runs after the 0.20.4 release, not at its acceptance, when 0.20.4 is not in the Store yet.
+
+The Store build looks for an update a minute after the start and then every 4 hours, and a minute after any start while the last check had found one (not sooner than 30 minutes after the last check, at most 8 times in 24 hours). The log says what it found: `update check: Microsoft Store has an update and names …` or `update check: no newer version`.
 
 1. Press "Update" next to the time of the last sync, confirm, allow in Windows' dialog. Expected: the app closes, installs the new version and opens again by itself. The log has "Microsoft Store update ended with state 3" (`Completed`), or the app closed before that line.
 2. The same from "Update and restart" on the update card.

@@ -1,4 +1,4 @@
-// A newer version found on GitHub, or in Microsoft Store by the Store build (Rust checks a minute after the start, then once a day).
+// A newer version found on GitHub, or in Microsoft Store by the Store build (when Rust checks: src-tauri/src/update_schedule.rs).
 // The corner card offers it; "Later" hides it until a newer version is found, in the Store build for a week at most. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { foundUpdate, installUpdate, type NotInstalled, updateNotInstalled } from "@/shared/api/update";
