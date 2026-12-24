@@ -262,7 +262,7 @@
     outline-offset: -1px;
   }
 
-  .picked {
+  .picked:not(:focus-visible) {
     outline: 1px solid;
     outline-offset: -1px;
   }

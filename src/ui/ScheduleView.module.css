@@ -170,7 +170,7 @@
     outline-offset: -2px;
   }
 
-  .today .date {
+  .today .date:not(:focus-visible) {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }

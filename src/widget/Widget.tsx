@@ -239,7 +239,6 @@ export const Widget = () => {
   return (
     <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
       {isDemo(status) && <button type="button" className={cx(s.note, s.demo)} onClick={() => { openMain(); broadcast("open-sign-in"); }}>{t.demo.label} · {t.widget.signInHint}</button>}
-      {cornerButton}
       {compact ? (
         <>
           <div className={s.clockRow}>
@@ -248,6 +247,7 @@ export const Widget = () => {
               {formatWeekdayAndDateShort(now)}
             </span>
           </div>
+          {cornerButton}
           <NextEvent events={allUpcoming} now={now} />
           {notice}
           {signedIn && dueTasks.length > 0 && (
@@ -260,6 +260,7 @@ export const Widget = () => {
       ) : (
         <>
           <Clock now={now} />
+          {cornerButton}
           <div className={s.date}>
             {formatWeekdayAndDate(now)}
           </div>
