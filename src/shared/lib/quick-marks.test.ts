@@ -98,6 +98,11 @@ describe("quick add: U+200B in a copied phrase", () => {
     expect(read("en", `today${MARK}dinner #work`)).toMatchObject({ title: "Dinner", allDay: true });
   });
 
+  it("a narrow space a page has is a space, and the title has one space between words", () => {
+    expect(read("en", "tomorrow\u20057pm team\u2005dinner")).toMatchObject({ title: "Team dinner", start: at(19) });
+    expect(read("en", `party on november 14th${MARK}from 8pm`).title).toBe("Party on from");
+  });
+
   it("other marks beside it change nothing", () => {
     expect(read("hi", `कल${MARK}\u200eशाम 7 बजे मीटिंग`)).toMatchObject({ title: "मीटिंग", start: at(19) });
   });
