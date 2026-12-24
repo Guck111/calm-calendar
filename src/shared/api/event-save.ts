@@ -117,7 +117,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     if (Object.keys(patch).length) await send(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
   };
   await sendChanged().catch((e: unknown) => {
-    throw stays || calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
+    throw stays ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
   return false;
 };
