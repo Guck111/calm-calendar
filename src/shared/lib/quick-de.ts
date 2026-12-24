@@ -40,6 +40,7 @@ export const parseQuickDe = makeEuParser({
   nextBefore: "n[äa]chste[nrms]?",
   at: "um",
   from: "von|ab",
+  until: `bis`,
   to: "bis",
   hourWord: "uhr",
   am: "morgens|vormittags|fr[üu]h",

@@ -6,7 +6,7 @@ import { t } from "@/shared/i18n";
 import { titleOf } from "@/shared/lib/title";
 import { $demo } from "@/model/auth";
 import { $writableCalendars } from "@/model/calendars";
-import { $opened, createClicked, draftOpened, eventMoved, eventPatched } from "@/model/editor";
+import { $editorOpen, $mode, $opened, createClicked, draftOpened, eventMoved, eventPatched } from "@/model/editor";
 import { $events } from "@/model/events";
 import { eventElement } from "./eventElement";
 import type { CalendarEvent } from "@/shared/api/types";
@@ -21,7 +21,7 @@ import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
 import { parseQuick, quickToDraft } from "@/shared/lib/quick";
 import { tasksPanelRequested } from "@/model/sidebar";
 import { cx } from "./Button";
-import { useLayer } from "./layers";
+import { isCovered, useLayer } from "./layers";
 import { TitlePhrase } from "./TitlePhrase";
 import { useChoice } from "./useChoice";
 import s from "./CommandMenu.module.css";
@@ -33,9 +33,18 @@ type DialogProps = {
   onClose: () => void;
   /** selected event that can be changed: its actions come first */
   subject: CalendarEvent | null;
+  /** a window was open when the menu came over it */
+  covering: boolean;
 };
 
-const CommandDialog = ({ onClose, subject }: DialogProps) => {
+/** They would take the place of the open form, and what is typed in it would be lost */
+const REPLACE_FORM: Command["kind"][] = ["new", "create"];
+const AFTER_SIGN_IN: Command["kind"][] = ["welcome", "meet"];
+
+/** without its place in the list: a save that closes the form under the menu puts commands above the chosen one */
+const keyOf = (c: Command) => JSON.stringify(c);
+
+const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [move, patch, showShortcuts, showWelcome, openFree, showTasks] = useUnit([
@@ -57,13 +66,20 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
     searchRequested,
     searchFocusRequested,
   ]);
-  const demo = useUnit($demo);
+  const [demo, editorOpen, mode] = useUnit([$demo, $editorOpen, $mode]);
+  const overForm = editorOpen && mode === "edit";
+  const isOffered = ({ kind }: Command): boolean => {
+    if (demo && AFTER_SIGN_IN.includes(kind)) return false;
+    if (overForm && REPLACE_FORM.includes(kind)) return false;
+    // the search is under the open window, as for "/" and Ctrl+F
+    return !covering || kind !== "search";
+  };
   const commands = buildCommands(
     text,
     new Date(),
     subject && { title: subject.title, allDay: subject.allDay, hasMeet: Boolean(subject.meeting) },
-  ).filter((command) => !demo || !["welcome", "meet"].includes(command.kind));
-  const choice = useChoice(LIST_ID, text, commands.length);
+  ).filter(isOffered);
+  const choice = useChoice(LIST_ID, text, commands.map(keyOf));
   const { current } = choice;
 
   useEffect(() => input.current?.focus(), []);
@@ -152,7 +168,7 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
         <ul className={s.list} id={LIST_ID} role="listbox" aria-label={t.commands.title}>
           {commands.map((c, i) => (
             <li
-              key={`${c.kind}-${i}`}
+              key={keyOf(c)}
               role="option"
               aria-label={commandLabel(c)}
               aria-selected={i === current}
@@ -176,27 +192,30 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
 
 /** Ctrl+K in any layout (by key code) opens the menu, even from an input field */
 export const CommandMenu = () => {
-  const [open, setOpen] = useState(false);
-  const [subject, setSubject] = useState<CalendarEvent | null>(null);
-  const [events, opened, writable] = useUnit([$events, $opened, $writableCalendars]);
+  const [over, setOver] = useState<Omit<DialogProps, "onClose"> | null>(null);
+  const [events, opened, mode, writable] = useUnit([$events, $opened, $mode, $writableCalendars]);
   // fresh values for the key handler without recreating it
-  const latest = useRef({ events, opened, writable });
-  latest.current = { events, opened, writable };
+  // Stryker disable next-line ObjectLiteral: filled anew by the next line on every render
+  const latest = useRef({ events, opened, mode, writable });
+  latest.current = { events, opened, mode, writable };
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyK") {
         e.preventDefault();
         // selected event: the focused block or the open card; only what can be changed
-        const { events: list, opened: card, writable: own } = latest.current;
+        const { events: list, opened: shown, mode: shownAs, writable: own } = latest.current;
+        // a form has fields of its own for a change of its event, and may be saving it right now
+        const card = shownAs === "view" ? shown : null;
         const key = eventElement(document.activeElement)?.dataset.eventKey;
         const event = (key && list.find((x) => x.key === key)) || card;
-        setSubject(event && own.some((c) => c.id === event.calendarId) ? event : null);
-        setOpen((o) => !o);
+        const subject = event && own.some((c) => c.id === event.calendarId) ? event : null;
+        const covering = isCovered();
+        setOver((open) => (open ? null : { subject, covering }));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  return open ? <CommandDialog onClose={() => setOpen(false)} subject={subject} /> : null;
+  return over && <CommandDialog onClose={() => setOver(null)} {...over} />;
 };

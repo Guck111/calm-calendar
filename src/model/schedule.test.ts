@@ -32,6 +32,7 @@ vi.mock("@/shared/api/bridge", async (original) => ({
 }));
 vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>()), broadcast }));
 
+const realTimeout = setTimeout;
 const NOW = new Date(2026, 10, 11, 10);
 const DAY = 86_400_000;
 const SHOWN = { widget: true, agenda: false, number: 1 };
@@ -54,7 +55,8 @@ const kindOf = (query: Record<string, string>) => {
 };
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  // a pause of the app, as after quick steps to other days, must not end in the next test and read there
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(NOW);
   clearCache();
   markOnline();
@@ -109,7 +111,7 @@ const started = async (shown = SHOWN, retry?: (ms: number) => unknown, screen = 
   return scope;
 };
 const settle = async () => {
-  for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 0));
+  for (let i = 0; i < 5; i++) await new Promise((done) => realTimeout(done, 0));
 };
 const run = async (fire: () => void) => {
   fire();

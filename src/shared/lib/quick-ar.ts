@@ -7,6 +7,9 @@ import { monthsOf } from "./quick-words";
 const TANWEEN = "(?:اً|ًا|ا|ً)?";
 const GHADAN = `غد${TANWEEN}|بكر[ةه]`;
 
+const AM = `صباح${TANWEEN}|الصبح|ص`;
+const PM = `مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`;
+
 const parse = makeEuParser({
   today: "اليوم",
   tomorrow: GHADAN,
@@ -33,18 +36,22 @@ const parse = makeEuParser({
   weekdays: ["ال[اإأ]?ثنين", "الثلاثاء", "ال[أا]ربعاء", "الخميس", "الجمعة", "السبت", "ال[أا]حد"],
   on: "يوم",
   nextAfter: "القادم|المقبل|الجاي",
-  at: "الساعة|الساعه|ساعة",
+  // «2 ساعة 9:00», «نصف ساعة 9:00»: a length and a time. From 3 to 10 hours the word is «ساعات», so «غرفة 5 ساعة 10:30» is a
+  // room. «غرفة 2 ساعة 10»: a bare number after it is the hour
+  at: `الساعة|الساعه|(?<!(?:(?<!\\d)(?:[12]|1[1-9]|[2-9]\\d)|نصف|نص)\\s*)ساعة|(?<=\\d\\s*)ساعة(?=\\s+\\d{1,2}(?![\\d:.-]|\\s*(?:${AM}|${PM})))`,
   from: "من",
+  until: `إلى|الى|حتى`,
   to: "إلى|الى|حتى|لل?",
   hourWord: "(?!)",
-  am: `صباح${TANWEEN}|الصبح|ص`,
-  pm: `مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`,
+  am: AM,
+  pm: PM,
   noon: "الظهر|منتصف\\s+النهار",
   midnight: "منتصف\\s+الليل",
   forWord: "لمدة|مدة",
   minute: "دقيقة|دقائق|دقيقه|د",
   hour: "ساعة|ساعات|ساعه|س",
   halfHour: "نصف\\s+ساعة|نص\\s+ساعة|نصف\\s+ساعه",
+  looseLength: "(?:\\d|نصف|نص)\\s*ساعة",
   atText: "الساعة",
   prepositions: "في|يوم|الساعة|من|إلى|الى|على|عند|لمدة",
 });

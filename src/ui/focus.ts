@@ -31,6 +31,8 @@ const isShown = (el: HTMLElement): boolean => el.isConnected && !el.closest("[in
 /** on screen, and nothing can be done with it */
 const isOff = (el: HTMLElement): boolean => el.matches(":disabled") && isShown(el);
 const isStop = (el: HTMLElement): boolean => !el.matches(":disabled") && el.tabIndex >= 0 && isShown(el);
+/** the focus may be given back to it: a stop of Tab, or where the focus rests */
+const takesBack = (el: HTMLElement): boolean => isStop(el) || (el.matches(REST) && isShown(el));
 const stopsIn = (root: ParentNode): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(STOPS)].filter(isStop);
 
 /** the browser stops at a text that scrolls and has nothing to press */
@@ -129,7 +131,7 @@ export const keepFocus = (): (() => void) => {
     if (!lost.opening || openings.includes(lost.opening)) return standIn(lost);
     const { from } = lost.opening;
     if (!from) return null;
-    return isStop(from.el) ? from.el : successor(from);
+    return takesBack(from.el) ? from.el : successor(from);
   };
 
   /** the same within reach: what is under the window on top is not */

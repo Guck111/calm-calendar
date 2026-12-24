@@ -39,7 +39,7 @@ export const Search = () => {
   ]);
   const input = useRef<HTMLInputElement>(null);
   const found = results ?? [];
-  const choice = useChoice(LIST_ID, query, found.length);
+  const choice = useChoice(LIST_ID, query, found.map((e) => e.key));
 
   // search runs after a pause in typing
   useEffect(() => {

@@ -33,6 +33,7 @@ export const parseQuickFr = makeEuParser({
   nextAfter: "prochain",
   at: "à|a",
   from: "de|entre",
+  until: `jusqu${APOS}à`,
   to: `à|a|et|jusqu${APOS}à`,
   // «19h» is a time; a duration is written «pendant 2h» or «2 heures»
   hourWord: "h",
@@ -45,6 +46,7 @@ export const parseQuickFr = makeEuParser({
   minute: "min(?:utes?)?|mn",
   hour: "h|heures?",
   halfHour: "(?:une\\s+)?demi[-\\s]heure",
+  bareNumber: "\\d{1,2}",
   atText: "à",
   prepositions: "à|a|au|le|la|de|du|des|pour|pendant|dans|en",
 });

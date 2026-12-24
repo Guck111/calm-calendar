@@ -46,7 +46,12 @@ const PUNCTUATION: Record<string, string> = {
 
 /** What a phrase copied from a page may hold unseen: soft hyphens, places to break a line or not to, marks of direction.
  *  Not the joiners: Hindi and Bengali letters and emoji need them */
-const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
+export const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
+
+/** Stands for U+200B while a phrase is read as if it were a space. For the patterns it is one, but a preposition after it is
+ *  not cut off the edge of the title: «cinem\u200ba» */
+export const MAYBE_SPACE = "\u2005";
+export const SPACES = `[^\\S${MAYBE_SPACE}]+`;
 
 /** Digits of any script → 0–9, full-width characters → regular ones: from here on the parser sees the same thing.
  *  NFC: «য়» and «ड़» are typed as one character or two — patterns see one form */
@@ -59,7 +64,10 @@ export const normalizeInput = (input: string): string =>
   });
 
 export type Cut = {
+  /** what is left of the phrase */
   text: string;
+  /** where a piece begins; undefined: it is not there */
+  indexOf: (r: RegExp) => number | undefined;
   take: (r: RegExp) => RegExpMatchArray | null;
   /** the first match that passed accept: «2 से 3 लोग» without «बजे» is not a time */
   takeWhere: (r: RegExp, accept: (m: RegExpMatchArray) => boolean) => RegExpMatchArray | null;
@@ -74,15 +82,28 @@ const pieceEnd = (text: string, end: number): number => {
   return end + (DOTS_AFTER.exec(text)?.[0].length ?? 0);
 };
 
-export const cutter = (input: string): Cut => {
+/** A phrase closes up where a piece was cut out: «с 9 утра завтра до 18:00» is a range. Only after a number that may be no
+ *  time of its own (`loose`) this mark stays there: in «sala 5 sex. às 19h» there is no «5 às 19h» once the day is gone */
+export const GAP = "\u0000";
+/** Before an hour the parser itself has found: nothing joins it, whatever is cut out around */
+export const BREAK = "\u0001";
+
+export const cutter = (input: string, loose?: RegExp): Cut => {
   const state = { text: ` ${input} ` };
   const remove = (m: RegExpMatchArray) => {
     const at = m.index ?? 0;
-    state.text = `${state.text.slice(0, at)} ${state.text.slice(pieceEnd(state.text, at + m[0].length))}`;
+    const before = state.text.slice(0, at);
+    const after = state.text.slice(pieceEnd(state.text, at + m[0].length));
+    // a mark right after the piece was left by its own number, «Nov 6 #work»
+    const left = loose?.test(before) ? `${before} ${GAP} ${after}` : `${before}  ${after.replace(new RegExp(`^\\s*${GAP}`), "")}`;
+    state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };
   return {
     get text() {
-      return state.text;
+      return state.text.replaceAll(GAP, "").replaceAll(BREAK, "");
+    },
+    indexOf(r: RegExp) {
+      return state.text.match(r)?.index;
     },
     take(r: RegExp) {
       const m = state.text.match(r);
@@ -153,10 +174,10 @@ export const takeTags = (cut: Cut, calendars: QuickCalendar[]) => {
 /** The rest of the string is the title; dangling prepositions and commas at the edges are removed */
 export const cleanTitle = (text: string, prepositions: string): string =>
   text
-    .replace(/\s+/g, " ")
+    .replace(new RegExp(SPACES, "g"), " ")
     .replace(/^[\s,]+|[\s,]+$/g, "")
-    .replace(new RegExp(`^(?:${prepositions})\\s+`, "iu"), "")
-    .replace(new RegExp(`\\s+(?:${prepositions})$`, "iu"), "");
+    .replace(new RegExp(`^(?:${prepositions})${SPACES}`, "iu"), "")
+    .replace(new RegExp(`${SPACES}(?:${prepositions})$`, "iu"), "");
 
 /** «ужин с Олей» → «Ужин с Олей»; a first word with its own capitals («iPhone») is left as typed */
 export const capitalizeTitle = (title: string, locale: string): string => {

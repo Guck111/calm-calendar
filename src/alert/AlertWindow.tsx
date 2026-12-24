@@ -103,7 +103,8 @@ export const AlertWindow = () => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const first = items[0];
-      if (!first) return;
+      // held down it would answer all the reminders, one after another
+      if (!first || e.repeat) return;
       if (e.key === "Escape") dismiss(first.key);
       if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) (first.url ? join(first) : dismiss(first.key));
     };

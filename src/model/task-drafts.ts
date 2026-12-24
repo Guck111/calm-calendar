@@ -1,13 +1,18 @@
 // What is typed in the tasks and not saved yet. An expired sign-in takes the lists off the panel, and the editor with
 // them: the text waits here, and the task opens with it again once its account is read after the next sign-in.
 import { createEvent, createStore, sample } from "effector";
-import { taskKey, type Task } from "@/shared/api/tasks";
+import { taskKey, type Task, type TaskChanges } from "@/shared/api/tasks";
 import { $accounts } from "./auth";
-import { createTaskFx, patchTaskFx } from "./tasks-changes";
+import { createTaskFx, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
 import { $newSubtaskOf, $openTask, $taskAccounts, $tasks, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
 export type TaskDraft = { title?: string; notes?: string; due?: string };
+/** the number of the latest change of each field of a task */
+const $newest = createStore<Record<string, Partial<Record<keyof TaskChanges, number>>>>({}).on(patchTaskFx, (all, { task, changes, version }) => ({
+  ...all,
+  [task.key]: { ...all[task.key], ...Object.fromEntries(Object.keys(changes).map((field) => [field, version])) },
+}));
 type Kept<T> = Record<string, T & { account: string }>;
 
 export const taskTyped = createEvent<{ task: Task; typed: TaskDraft }>();
@@ -20,20 +25,22 @@ const without = <T>(all: Record<string, T>, keys: string[]) => Object.fromEntrie
 const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
   Object.fromEntries(Object.entries(all).filter(([, x]) => accounts.some((a) => a.email === x.account)));
 
-/** A save that found the sign-in expired gives its text back, unless the account signed out meanwhile */
+/** A save that found the sign-in expired gives its text back, unless the account signed out meanwhile. A field that a
+ *  later change of the task has already changed is not given back: the later one is newer */
 const refusedText = sample({
   clock: patchTaskFx.fail,
-  source: $accounts,
-  filter: (accounts, { params, error }) =>
+  source: { accounts: $accounts, newest: $newest },
+  filter: ({ accounts }, { params, error }) =>
     Boolean(params.typed) && error.kind === "not_signed_in" && accounts.some((a) => a.email === params.task.account),
-  fn: (_, { params: { task, changes: { title, notes, due } } }): { task: Task; back: TaskDraft } => ({
-    task,
-    back: {
+  fn: ({ newest }, { params: { task, changes: { title, notes, due }, version } }): { task: Task; back: TaskDraft } => {
+    const back = {
       ...(title === undefined ? {} : { title }),
       ...(notes === undefined ? {} : { notes }),
       ...(due === undefined ? {} : { due: due ?? "" }),
-    },
-  }),
+    };
+    const later = Object.entries(newest[task.key]).filter(([, changed]) => changed > version);
+    return { task, back: without(back as Record<string, string>, later.map(([field]) => field)) };
+  },
 });
 const refusedLine = sample({
   clock: createTaskFx.fail,
@@ -42,22 +49,34 @@ const refusedLine = sample({
   fn: (_, { params: { list, title, parent } }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title }),
 });
 
-/** back: what a refused save gave back; what is typed is newer, and so is a change of the same field that Google took */
-export const $taskDrafts = createStore<Kept<{ typed: TaskDraft; back?: TaskDraft }>>({})
+type Draft = { typed: TaskDraft; back?: TaskDraft };
+type Asked = { key: string; changes: TaskChanges };
+/** the parts of a draft without the fields of a newer change; no draft, if nothing else of it waits */
+const overtaken = (parts: (keyof Draft)[]) => (all: Kept<Draft>, { key, changes }: Asked): Kept<Draft> => {
+  // without a draft it is empty
+  const left = { ...all[key] };
+  for (const part of parts) left[part] = without({ ...left[part] } as Record<string, string>, Object.keys(changes));
+  return Object.keys({ ...left.back, ...left.typed }).length > 0 ? { ...all, [key]: left } : without(all, [key]);
+};
+
+/** back: what a refused save gave back; what is typed is newer, and so is a change of the same field that Google took or
+ *  that was made past the editor, like a day the task is dragged to */
+export const $taskDrafts = createStore<Kept<Draft>>({})
   .on(taskTyped, (all, { task, typed }) => ({
     ...all,
     [task.key]: { ...all[task.key], account: task.account, typed: { ...all[task.key]?.typed, ...typed } },
   }))
   .on(refusedText, (all, { task, back }) => {
+    // an empty draft would open the task after the sign-in with nothing in it
+    if (Object.keys(back).length === 0) return all;
     const { typed = {}, back: before } = all[task.key] ?? {};
     return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
   })
-  .on(patchTaskFx.done, (all, { params: { task, changes } }) => {
-    const { typed = {}, back: before = {} } = all[task.key] ?? {};
-    const back = without(before as Record<string, string>, Object.keys(changes));
-    const waits = Object.keys({ ...back, ...typed }).length > 0;
-    return waits ? { ...all, [task.key]: { account: task.account, typed, back } } : without(all, [task.key]);
-  })
+  // as it is asked for: a task made into an event on its own day changes nothing in Google. The editor's own saves are
+  // told by taskDraftDone: with a wrong date it stays open, and so does its text
+  .on([taskChanged.filter({ fn: ({ typed }) => !typed }), taskScheduled], overtaken(["typed", "back"]))
+  // typed since the change was sent: it is newer
+  .on(patchTaskFx.done.map(({ params: { task, changes } }) => ({ key: task.key, changes })), overtaken(["back"]))
   .on(taskDraftDone, (all, key) => without(all, [key]))
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);

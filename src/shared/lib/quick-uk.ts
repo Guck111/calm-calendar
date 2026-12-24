@@ -18,7 +18,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, monthsOf, yearNear } from "./quick-words";
+import { HOUR, NOT_AMOUNT, hourAfterDay, joinsRange, looseNumber, monthsOf, nightHour, sharedPart, yearNear } from "./quick-words";
 
 /** the apostrophe is written with three characters, and often skipped: «п'ятниця», «п’ятниця», «пʼятниця», «пятниця» */
 const APOS = "['’ʼ]?";
@@ -52,7 +52,7 @@ const toHour = (h: number, part?: string): number => {
   if (!part) return h;
   const p = part.toLowerCase();
   if ((p.startsWith("веч") || p.startsWith("дня")) && h < 12) return h + 12;
-  if (p.startsWith("ноч") && h === 12) return 0;
+  if (p.startsWith("ноч")) return nightHour(h);
   return h;
 };
 
@@ -107,14 +107,13 @@ const parseDate = (cut: Cut, now: Date): Date | null => {
 const PART = "(ранку|дня|вечора|ночі)";
 const CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
 
-const parseTime = (cut: Cut): TimeRange | null => {
+const parseTime = (cut: Cut, end: string): TimeRange | null => {
   // «з 19 до 21», «19:00-20:30»
-  const range = cut.take(re(`(?:(?:з|із|від)\\s+)?${CLOCK}(?:\\s*${PART})?\\s*(?:-|–|—|до)\\s*${CLOCK}(?:\\s*${PART})?`));
+  const range = cut.take(re(`(?:(?:з|із|від)\\s+)?${CLOCK}(?:\\s*${PART})?${joinsRange("до", "\\d{1,2}[:.]\\d{2}")}${CLOCK}(?:\\s*${PART})?`));
   if (range) {
-    const h = toHour(Number(range[1]), range[3] ?? range[6]);
-    const m = Number(range[2] ?? 0);
     const endH = toHour(Number(range[4]), range[6]);
-    const endM = Number(range[5] ?? 0);
+    const [m, endM] = [Number(range[2] ?? 0), Number(range[5] ?? 0)];
+    const h = toHour(Number(range[1]), range[3] ?? sharedPart([Number(range[1]), m], [endH, endM], range[6], toHour));
     if (validTime(h, m) && validTime(endH, endM)) return { h, m, endH, endM };
   }
   // «19:00», «о 19.30»
@@ -125,7 +124,9 @@ const parseTime = (cut: Cut): TimeRange | null => {
     if (validTime(h, m)) return { h, m };
   }
   // «о 7 вечора», «об 11»
-  const short = cut.take(re(`(?:о|об)\\s+(\\d{1,2})(?:\\s*${PART})?(?!\\s*(?:хв(?:илин[аиу]?)?|год(?:ин[аиу]?)?|г)${R})`));
+  const short = cut.take(re(`(?:о|об)\\s+(\\d{1,2})(?:\\s*${PART}|${end})(?!\\s*(?:хв(?:илин[аиу]?)?|год(?:ин[аиу]?)?|г)${R})`))
+    // «7 вечора» without a preposition: from five on it is no number of evenings, that would be «5 вечорів»
+    ?? cut.take(re(`(?:(?:о|об|в|у|з|із|від|до|після)\\s+)?([5-9]|1[0-2])\\s*${PART}`));
   if (short) {
     const h = toHour(Number(short[1]), short[2]);
     if (validTime(h, 0)) return { h, m: 0 };
@@ -156,11 +157,17 @@ const BARE_HOUR = new RegExp(
   "iu",
 );
 
-export const parseQuickUk = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-  const cut = cutter(input.replace(BARE_HOUR, (_, day: string, hour: string) => `${day} о ${hour}`));
+const LOOSE = re(`${looseNumber(`з|із|від|о|об`)}\\s*$`);
+
+/** end: what must not follow an hour */
+const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
+  const cut = cutter(phrase, LOOSE);
   const tags = takeTags(cut, calendars);
   const date = parseDate(cut, now);
-  const time = parseTime(cut);
+  const time = parseTime(cut, end);
   const duration = parseDuration(cut);
   return assemble({ title: cleanTitle(cut.text, "у|в|о|об|з|із|від|на|до"), date, time, duration, ...tags }, now);
 };
+
+export const parseQuickUk = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
+  hourAfterDay((phrase, end) => read(phrase, end, now, calendars), input, BARE_HOUR, "о");

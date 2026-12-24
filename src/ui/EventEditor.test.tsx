@@ -443,7 +443,7 @@ describe("event card", () => {
 
   it("the rule of another series, or no series at all, is not described on the card", async () => {
     const { scope } = await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"] });
-    await act(() => allSettled(loadSeriesFx, { scope, params: { calendarId: WORK_CAL, id: "master" } }));
+    await act(() => allSettled(loadSeriesFx, { scope, params: { calendarId: WORK_CAL, id: "master", day: { id: "master_1", calendarId: WORK_CAL } } }));
     expect(screen.getByText("Recurring event.")).toBeTruthy();
     cleanup();
     await opened({ recurring: true });

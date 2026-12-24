@@ -1,6 +1,6 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { L, type Cut } from "./quick-core";
+import { GAP, L, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
 
@@ -38,11 +38,53 @@ export const yearNear = (now: Date): string =>
   `(${Array.from({ length: 2 * YEARS_AROUND + 1 }, (_, i) => now.getFullYear() - YEARS_AROUND + i).join("|")})(?!\\d)`;
 
 /** The hour right after a day: «fri 18 cinema». Not a number the clock does not have, nor an amount: «fri 5% off» */
-export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/])";
+export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/ºª]|\\p{L})";
 export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|miles?|lbs?|км|кг|см|мм|шт|чел|руб|грн|كم|كغ)${WORD_END}))`;
+
+/** «fri 18 dinner at 5 Elm Street»: beside a number after the day, «at 5» is an hour only with no word after it */
+export const NO_WORD_AFTER = "(?!\\s+\\p{L})";
+
+/** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
+ *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
+export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string): T => {
+  const found = read(phrase, NO_WORD_AFTER);
+  return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
+};
+
+/** Joins a range of two marked hours, «9hs às 11hs», where the first could be a length as well: from 6 to 11, and at 12 a
+ *  lunch, «12hs às 14hs». «curso 3hs às 9hs» and «plantão 12hs às 19hs» are a length and a time */
+export const betweenHs = (word: string): string => {
+  const end = "(?:[:.]\\d{2})?\\s*hr?s";
+  return `(?<=(?:0?[6-9]|1[01])\\s*hr?s\\s+)(?:${word})(?=\\s+\\d{1,2}${end})|(?<=12\\s*hr?s\\s+)(?:${word})(?=\\s+1[3-7]${end})`;
+};
+
+/** Digits no pattern sees, for a piece that must stay in the title as it is: characters of the private use area */
+const HIDDEN_ZERO = 0xe000;
+export const hideDigits = (piece: string): string => piece.replace(/\d/g, (digit) => String.fromCharCode(HIDDEN_ZERO + Number(digit)));
+export const showDigits = (title: string): string => title.replace(/[\ue000-\ue009]/g, (hidden) => String(hidden.charCodeAt(0) - HIDDEN_ZERO));
+
+/** «11 ночи» is 23, «12 ночи» 0, «2 ночи» 2 */
+export const nightHour = (h: number): number => (h === 12 ? 0 : h + ([8, 9, 10, 11].includes(h) ? 12 : 0));
+
+/** The part of the day of the end of a range, if the start has it too: «с 2 до 4 дня», «с 10 до 2 ночи», but «с 9 до 6 вечера»
+ *  begins in the morning */
+export const sharedPart = ([h, m]: [number, number], [endH, endM]: [number, number], part: string | undefined, toHour: (h: number, part?: string) => number): string | undefined =>
+  part && (toHour(h, part) * 60 + m < endH * 60 + endM || /ноч/iu.test(part)) ? part : undefined;
+
+/** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20».
+ *  `numbers`: where an hour always has its mark, any bare number. `prefix`: the words that make it an hour */
+export const looseNumber = (prefix: string, numbers = "0?[1-6]"): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])(?:${numbers}))`;
+
+/** Joins the ends of a range. Over the gap after a loose number only a word that means nothing else does, «call 2 tomorrow to
+ *  3», or a dash before a sure time: «room 5 fri - 7 people» is no range */
+export const joinsRange = (words: string, sureEnd: string, clearWords = words): string =>
+  `(?:\\s*(?:-|–|—|${words})\\s*|\\s*${GAP}\\s*(?:(?:${clearWords})\\s*|[-–—]\\s*(?=${sureEnd})))`;
 
 /** The first pattern found in the string is cut out of it */
 export const takeFirst = (cut: Cut, patterns: RegExp[]) => {
-  const found = patterns.find((r) => r.test(cut.text));
-  return found ? cut.take(found) : null;
+  for (const pattern of patterns) {
+    const found = cut.take(pattern);
+    if (found) return found;
+  }
+  return null;
 };

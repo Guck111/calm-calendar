@@ -9,8 +9,8 @@ export const isImeKey = (e: KeyboardEvent): boolean =>
   e.isComposing || e.keyCode === 229;
 
 /** Keeps the keys of an input method from every handler of the page, those written later too. The listener has to be the
- *  first of the window but for the one of ui/own-press.ts, which only looks at these keys: it stops the event before the
- *  others, React's included. What the browser itself does with the key
- *  goes on. A form is not sent by such an Enter: the browser sends it on the keypress, and a key the input method took has none */
+ *  first of the window but for those of ui/own-press.ts and ui/ChoiceGroup.tsx, which only look at these keys: it stops
+ *  the event before the others, React's included. What the browser itself does with the key goes on.
+ *  A form is not sent by such an Enter: the browser sends it on the keypress, and a key the input method took has none */
 export const keepImeKeys = (): void =>
   window.addEventListener("keydown", (e) => isImeKey(e) && e.stopImmediatePropagation(), true);

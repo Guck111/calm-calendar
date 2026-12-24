@@ -30,6 +30,8 @@ export const ConfirmButton = ({ label, question, onConfirm, className, askingCla
         onClick={() => (asking ? (setAsking(false), onConfirm()) : setAsking(true))}
         onBlur={() => setAsking(false)}
         onKeyDown={(e) => {
+          // Enter held down would answer its own question
+          if (e.key === "Enter" && e.repeat) e.preventDefault();
           if (e.key !== "Escape" || !asking) return;
           // only the question goes away, not the form or panel around the button
           e.stopPropagation();
