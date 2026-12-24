@@ -305,6 +305,7 @@ describe("Korean phrases one by one", () => {
     ["11.20 14:00~11.21 15:00 출장", { title: "출장", start: at(nov(20), 14), end: at(nov(21), 15) }],
     ["11.20 정오 12시 전시회", hour("전시회", at(nov(20), 12))],
     ["12.24~12.26 부산 여행", { title: "부산 여행", start: dec(24), end: dec(27) }],
+    ["12.28~1.10 부산 여행", { title: "부산 여행", start: dec(28), end: new Date(2027, 0, 11) }],
     ["12.24-26 부산 여행", { title: "부산 여행", start: dec(24), end: dec(27) }],
     ["12.24~12.26까지 휴가", { title: "휴가", start: dec(24), end: dec(27) }],
     ["12.24~14시 회의", hour("12.24~ 회의", at(nov(5), 14))],
