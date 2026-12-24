@@ -1047,6 +1047,10 @@ mod tests {
     fn quit_in_the_tray_menu_lets_the_pages_send_what_waits_and_a_new_start_calls_it_off() {
         assert!(include_str!("desktop.rs").contains("(\"quit\", _) => crate::quit::leave(app),"));
         assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
+        let call_off = function_source(include_str!("quit.rs"), "\npub fn call_off(");
+        for back in ["desktop::show_tray(app, true)", "desktop::apply_widget(app,", "open_alerts().await.is_empty() {\n                crate::desktop::show_alert(&app);"] {
+            assert!(call_off.contains(back), "{back}");
+        }
     }
 
     #[test]

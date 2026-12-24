@@ -26,9 +26,20 @@ let created = 0;
 /** a new event or task: nothing waits for it but the end of the app */
 export const asWrite = <T>(create: () => Promise<T>): Promise<T> => afterEarlierWrites(`new ${++created}`, create);
 
-/** once no write of this window is on its way or waits for another, the ones that failed too */
+/** the next task of the page: a timer of a window long hidden may wait for a minute */
+const nextTask = () => new Promise<void>((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => done();
+  port2.postMessage(null);
+});
+
+/** Once no write of this window is on its way or waits for another, the ones that failed too. The answer to a write may
+ *  start the next one, as when completed tasks are deleted one by one: it is there by the next task */
 export const changesSent = async (): Promise<void> => {
-  while (lastWriteByEvent.size) await Promise.allSettled(lastWriteByEvent.values());
+  while (lastWriteByEvent.size) {
+    await Promise.allSettled(lastWriteByEvent.values());
+    await nextTask();
+  }
 };
 
 /** A day waits with its series: "This and following" takes the days changed before it along */

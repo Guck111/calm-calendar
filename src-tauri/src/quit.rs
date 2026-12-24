@@ -81,6 +81,12 @@ pub fn call_off(app: &AppHandle) {
     if app.state::<Quit>().call_off() {
         crate::desktop::show_tray(app, true);
         crate::desktop::apply_widget(app, crate::config::load_widget(app));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if !app.state::<crate::reminders::Reminders>().open_alerts().await.is_empty() {
+                crate::desktop::show_alert(&app);
+            }
+        });
     }
 }
 

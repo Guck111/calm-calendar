@@ -1,9 +1,12 @@
 // Quit in the tray menu: a page answers once its changes have reached Google
+import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { $taskLists, $tasks } from "@/model/tasks";
+import { taskChanged, taskMoved } from "@/model/tasks-changes";
 import { moveEvent, saveEvent } from "./event-save";
 import { answerQuit } from "./quit";
 import { calendarRef } from "./ref";
-import { createTask, patchTask, type Task } from "./tasks";
+import { clearCompleted, createTask, patchTask, type Task } from "./tasks";
 import type { AppError, EventDraft } from "./types";
 
 const mocks = vi.hoisted(() => ({ google: vi.fn(), invoke: vi.fn(async () => undefined), asked: undefined as (() => void) | undefined }));
@@ -67,6 +70,32 @@ describe("a quit", () => {
     await quit();
     expect(answers()).toEqual([]);
     waiting[0].answer();
+    await settle();
+    expect(answers()).toEqual([["quit_ready"]]);
+  });
+
+  it("waits for all the completed tasks that are deleted one by one", async () => {
+    void clearCompleted(["a", "b", "c"].map((id) => ({ ...task, id, completed: true })));
+    await quit();
+    for (const [i, { length }] of [[0, waiting], [1, waiting], [2, waiting]] as const) {
+      expect([length, answers()]).toEqual([i + 1, []]);
+      waiting[i].answer();
+      await settle();
+    }
+    expect(answers()).toEqual([["quit_ready"]]);
+  });
+
+  it("waits for the move of a task that waits for its new title", async () => {
+    const above = { ...task, key: `${task.listId}\u0000above`, id: "above", position: "0" };
+    const scope = fork({ values: [[$tasks, [above, task]], [$taskLists, [{ id: task.listId, googleId: "list", account: "me@x", title: "My Tasks" }]]] });
+    void allSettled(taskChanged, { scope, params: { key: task.key, changes: { title: "Bank today" } } });
+    void allSettled(taskMoved, { scope, params: { key: task.key, to: "in" } });
+    await quit();
+    expect([waiting.length, answers()]).toEqual([1, []]);
+    waiting[0].answer();
+    await settle();
+    expect([mocks.google.mock.calls.map(([, method]) => method), answers()]).toEqual([["PATCH", "POST"], []]);
+    waiting[1].answer();
     await settle();
     expect(answers()).toEqual([["quit_ready"]]);
   });
