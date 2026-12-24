@@ -5,6 +5,7 @@ import type { Lang } from "@/shared/i18n";
 const LATIN = /\p{Script=Latin}/u;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const HANGUL = /\p{Script=Hangul}/u;
 const HAN = /\p{Script=Han}/u;
 
 /** script of each UI language */
@@ -21,6 +22,7 @@ const SCRIPT: Record<Lang, RegExp> = {
   hi: /\p{Script=Devanagari}/u,
   bn: /\p{Script=Bengali}/u,
   ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
+  ko: HANGUL,
   zh: HAN,
 };
 
@@ -31,6 +33,7 @@ const OTHERS: [RegExp, Lang][] = [
   [SCRIPT.hi, "hi"],
   [SCRIPT.bn, "bn"],
   [KANA, "ja"],
+  [HANGUL, "ko"],
   [HAN, "zh"],
   [LATIN, "en"],
 ];
@@ -51,7 +54,8 @@ const cyrillicLang = (input: string, ui: Lang): Lang => {
 };
 
 export const phraseLang = (input: string, ui: Lang): Lang => {
-  // kana exists only in Japanese: ideographs next to it are Japanese too
+  // kana exists only in Japanese: ideographs next to it are Japanese too. A Korean phrase may name a Japanese place
+  if (ui === "ko" && HANGUL.test(input)) return "ko";
   if (KANA.test(input)) return "ja";
   if (SCRIPT[ui].test(input)) return CYRILLIC_LANGS.includes(ui) ? cyrillicLang(input, ui) : ui;
   const other = OTHERS.find(([script]) => script.test(input))?.[1] ?? ui;

@@ -14,6 +14,7 @@ import { ar } from "./ar";
 import { hi } from "./hi";
 import { zh } from "./zh";
 import { ja } from "./ja";
+import { ko } from "./ko";
 import { de } from "./de";
 import { pt } from "./pt";
 import { fr } from "./fr";
@@ -40,6 +41,7 @@ const LANGUAGES = {
   pt: { name: "Português", dict: pt, region: "pt-BR" },
   de: { name: "Deutsch", dict: de, region: "de-DE" },
   ja: { name: "日本語", dict: ja, region: "ja-JP" },
+  ko: { name: "한국어", dict: ko, region: "ko-KR" },
   zh: { name: "中文（简体）", dict: zh, region: "zh-CN" },
   hi: { name: "हिन्दी", dict: hi, region: "hi-IN" },
   ar: { name: "العربية", dict: ar, region: "ar-EG", rtl: true },

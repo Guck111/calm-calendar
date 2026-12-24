@@ -2,7 +2,7 @@
 // or in English "tomorrow 7pm English class 50 min #personal". The language is the UI one.
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
-import { addDays, formatTime, formatWeekdayDayMonth, startOfDay, toDateKey, toTimeKey } from "./date";
+import { addDays, daysBetween, formatTime, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
 import { capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
@@ -13,6 +13,7 @@ import { parseQuickAr } from "./quick-ar";
 import { parseQuickHi } from "./quick-hi";
 import { parseQuickZh } from "./quick-zh";
 import { parseQuickJa } from "./quick-ja";
+import { parseQuickKo } from "./quick-ko";
 import { parseQuickDe } from "./quick-de";
 import { parseQuickPt } from "./quick-pt";
 import { parseQuickFr } from "./quick-fr";
@@ -34,6 +35,7 @@ const PARSERS: Record<Lang, Parser> = {
   pt: parseQuickPt,
   de: parseQuickDe,
   ja: parseQuickJa,
+  ko: parseQuickKo,
   zh: parseQuickZh,
   hi: parseQuickHi,
   ar: parseQuickAr,
@@ -82,7 +84,12 @@ export const quickToDraft = (r: QuickResult, fallbackCalendarId: string) => {
 export const quickWhen = (r: QuickResult): string => {
   if (!hasValidQuickDate(r)) return t.errors.checkDateTime;
   const day = formatWeekdayDayMonth(r.start);
-  if (r.allDay) return `${day} · ${t.common.allDayLower}`;
-  const nextDay = startOfDay(r.end).getTime() !== startOfDay(r.start).getTime();
-  return `${day} · ${formatTime(r.start)}–${formatTime(r.end)}${nextDay ? ` ${t.quick.nextDay}` : ""}`;
+  if (r.allDay) {
+    const last = addDays(r.end, -1);
+    const days = isSameDay(last, r.start) ? day : `${day}–${formatWeekdayDayMonth(last)}`;
+    return `${days} · ${t.common.allDayLower}`;
+  }
+  const days = daysBetween(r.start, r.end);
+  if (days > 1) return `${day}, ${formatTime(r.start)}–${formatWeekdayDayMonth(r.end)}, ${formatTime(r.end)}`;
+  return `${day} · ${formatTime(r.start)}–${formatTime(r.end)}${days ? ` ${t.quick.nextDay}` : ""}`;
 };

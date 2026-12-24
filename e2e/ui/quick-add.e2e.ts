@@ -13,6 +13,7 @@ const EXAMPLES: Record<Lang, { text: string; title: string }> = {
   pt: { text: "amanhã 19h aula de inglês 50 min", title: "Aula de inglês" },
   de: { text: "morgen 19 Uhr Englischkurs 50 min", title: "Englischkurs" },
   ja: { text: "明日19時 英会話 50分", title: "英会話" },
+  ko: { text: "내일 오후 7시 영어 수업 50분", title: "영어 수업" },
   zh: { text: "明天晚上7点 英语课 50分钟", title: "英语课" },
   hi: { text: "कल शाम 7 बजे इंग्लिश क्लास 50 मिनट", title: "इंग्लिश क्लास" },
   ar: { text: "غدًا الساعة 7 مساءً درس إنجليزي 50 دقيقة", title: "درس إنجليزي" },

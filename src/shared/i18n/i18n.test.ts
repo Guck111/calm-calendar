@@ -4,8 +4,10 @@ import { countdown } from "@/widget/countdown";
 import type { CalendarEvent } from "@/shared/api/types";
 import { parseQuick } from "@/shared/lib/quick";
 import { formatHour, formatTime, startOfWeek, toDateKey, viewTitle, weekdayLabels } from "@/shared/lib/date";
+import { describeRule, parseRecurrence } from "@/shared/lib/rrule";
 import { LANGS, dictOf, setLang, t } from "./index";
 import jaSource from "./ja.ts?raw";
+import koSource from "./ko.ts?raw";
 import { ru } from "./ru";
 
 const event = (over: Partial<CalendarEvent>): CalendarEvent => ({
@@ -60,6 +62,7 @@ describe("dictionaries", () => {
     ["hi", "सबटास्क"],
     ["bn", "সাবটাস্ক"],
     ["ja", "サブタスク"],
+    ["ko", "하위 할 일"],
     ["zh", "子任务"],
   ] as const)("%s tells in Settings that the statistics send whether a new task is a subtask and what the side panel shows", (l, subtask) => {
     const { settings: s, toolbar } = dictOf(l);
@@ -80,6 +83,7 @@ describe("dictionaries", () => {
     ["hi", "बदली हुई शृंखला"],
     ["bn", "বদলানো সিরিজ"],
     ["ja", "変更された繰り返し"],
+    ["ko", "변경된 반복 일정"],
     ["zh", "已更改的重复活动"],
   ] as const)("%s tells in Settings that the statistics send how a pending deletion met a changed series", (l, changedSeries) => {
     expect(dictOf(l).settings.usageStatsText.toLowerCase()).toContain(changedSeries);
@@ -97,6 +101,7 @@ describe("dictionaries", () => {
     ["hi", "इसी दिन या किसी पहले के दिन से"],
     ["bn", "এই দিন বা আগের কোনো দিন থেকে"],
     ["ja", "この日またはそれより前の日から"],
+    ["ko", "이날 또는 그 이전 날짜부터"],
     ["zh", "从这一天或更早的一天起"],
   ] as const)("%s does not claim an earlier day when the series was changed from the deleted day itself", (l, fromDay) => {
     const { deleteDroppedBySplit, occurrenceDeleteDroppedBySplit } = dictOf(l).errors;
@@ -138,7 +143,7 @@ describe("the count of tasks in the compact widget", () => {
 });
 
 describe("a Do not disturb mark that did not reach a copy", () => {
-  it.each(LANGS.filter((l) => l !== "ja" && l !== "zh"))("%s speaks of several copies differently from one, also in one account", (l) => {
+  it.each(LANGS.filter((l) => l !== "ja" && l !== "ko" && l !== "zh"))("%s speaks of several copies differently from one, also in one account", (l) => {
     const { markNotCopied } = dictOf(l).errors;
     expect(markNotCopied(["a@x"], "Offline", 2)).not.toBe(markNotCopied(["a@x"], "Offline", 1));
   });
@@ -192,6 +197,34 @@ describe("quick add with a Sunday-first region", () => {
     expect(parseQuick("fri gym", wednesday).start).toEqual(new Date(2026, 10, 6));
     expect(parseQuick("sun brunch", wednesday).start).toEqual(new Date(2026, 10, 8));
     expect(parseQuick("в пятницу ужин", wednesday, [], "ru").start).toEqual(new Date(2026, 10, 6));
+  });
+});
+
+describe("Korean", () => {
+  it("starts the week on Sunday and writes 12 hours with the part of the day first, as the region does", () => {
+    setLang("ko", "ko-KR");
+    expect(toDateKey(startOfWeek(new Date(2026, 10, 4)))).toBe("2026-11-01");
+    expect(weekdayLabels()).toEqual(["일", "월", "화", "수", "목", "금", "토"]);
+    expect(plain(formatTime(new Date(2026, 0, 1, 21, 5)))).toBe("오후 9:05");
+    expect(plain(formatHour(15))).toBe("오후 3시");
+    expect(plain(viewTitle("week", new Date(2026, 10, 4)))).toBe("2026년 11월 1일~7일");
+  });
+
+  it("describes a repeat with the weekdays as one word", () => {
+    setLang("ko", "ko-KR");
+    const rule = (body: string, start = new Date(2026, 10, 4)) => describeRule(parseRecurrence([`RRULE:${body}`], start).rule, start);
+    expect(rule("FREQ=WEEKLY;BYDAY=WE")).toBe("매주 수요일");
+    expect(rule("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10")).toBe("2주마다 월·수요일 10회");
+    expect(rule("FREQ=WEEKLY;BYDAY=MO,WE,FR")).toBe("매주 월·수·금요일");
+    expect(rule("FREQ=MONTHLY;BYDAY=1WE")).toBe("매월 첫 번째 수요일");
+    expect(rule("FREQ=MONTHLY;BYDAY=-1WE", new Date(2026, 10, 25))).toBe("매월 마지막 수요일");
+    expect(rule("FREQ=MONTHLY;INTERVAL=3")).toBe("3개월마다 4일");
+    expect(rule("FREQ=YEARLY;UNTIL=20281231")).toBe("매년 11월 4일 2028년 12월 31일까지");
+  });
+
+  it("puts no particle that depends on the last sound after a name or a number", () => {
+    const glued = /\}(?:이|가|을|를|은|는|과|와|로|으로|이나|나|라고|이라고)(?![가-힣])|\}’(?:이|가|을|를|은|는|과|와|로|으로)(?![가-힣])/;
+    expect(koSource.split("\n").filter((line) => glued.test(line))).toEqual([]);
   });
 });
 

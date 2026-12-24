@@ -59,7 +59,7 @@ for (const style of STYLES) {
   });
 }
 
-for (const lang of ["ar", "bn", "hi", "ja"] as const) {
+for (const lang of ["ar", "bn", "hi", "ja", "ko"] as const) {
   test.describe(lang, () => {
     test.use({ lang });
 

@@ -41,7 +41,7 @@ export const parseDate = (typed: string, reference: Date): string | null => {
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   if (iso) return keyOf(Number(iso[1]), Number(iso[2]), Number(iso[3]));
   // only digits and separators: a month name is not read
-  if (!/^[\d\s./\-,‎‏؜٫،年月日]*$/u.test(text)) return null;
+  if (!/^[\d\s./\-,‎‏؜٫،年月日년월일]*$/u.test(text)) return null;
 
   const { order } = numericFormat();
   let groups = text.split(/\D/).filter(Boolean);

@@ -20,6 +20,7 @@ describe("showing a date", () => {
     ["ru", "ru-RU", "10.12.2026"],
     ["de", "de-DE", "10.12.2026"],
     ["ja", "ja-JP", "2026/12/10"],
+    ["ko", "ko-KR", "2026. 12. 10."],
     ["zh", "zh-CN", "2026/12/10"],
     ["fr", "fr-CA", "2026-12-10"],
   ] as const)("%s in %s: %s", (lang, region, shown) => {
@@ -77,6 +78,13 @@ describe("reading a typed date", () => {
     expect(parseDate("2026年12月10日", ref)).toBe("2026-12-10");
     expect(parseDate("12/10", ref)).toBe("2026-12-10");
     expect(parseDate("20261210", ref)).toBe("2026-12-10");
+  });
+
+  it("in Korean: as the field shows it, with its marks for year, month and day, or without spaces", () => {
+    setLang("ko", "ko-KR");
+    for (const typed of ["2026. 12. 10.", "2026.12.10", "2026년 12월 10일", "12월 10일", "12. 10."]) {
+      expect([typed, parseDate(typed, ref)]).toEqual([typed, "2026-12-10"]);
+    }
   });
 
   it("the language's own digits and the marks around them", () => {
@@ -159,6 +167,7 @@ describe("reading a typed date", () => {
       ["fr", "fr-CA"],
       ["pt", "pt-BR"],
       ["ja", "ja-JP"],
+      ["ko", "ko-KR"],
       ["zh", "zh-CN"],
       ["hi", "hi-IN"],
       ["ar", "ar-EG"],

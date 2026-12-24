@@ -1,7 +1,7 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
 import { dateFormat, type DateFormat } from "./date-format";
-import { hourCycle, locale, t, uses12h, weekStart } from "@/shared/i18n";
+import { hourCycle, lang, locale, t, uses12h, weekStart } from "@/shared/i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
 
@@ -178,7 +178,7 @@ export const formatWeekNumber = (rowStart: Date): string => {
 
 export const formatMonthYear = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ month: "long", year: "numeric" })(d)));
-/** The month next to a day number: «мая», not «май». Japanese and Chinese name it by a number, there it keeps its sign: «11月» */
+/** The month next to a day number: «мая», not «май». Japanese, Korean and Chinese name it by a number, there it keeps its sign: «11月» */
 export const formatMonthShort = (d: Date): string => {
   const parts = formatter({ day: "numeric", month: "short" }, d).formatToParts(d);
   const named = parts.find((p) => p.type === "month" && Number.isNaN(Number(p.value)));
@@ -187,6 +187,20 @@ export const formatMonthShort = (d: Date): string => {
 export const formatWeekdayShort = fmt({ weekday: "short" });
 export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: "long" })(d));
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });
+/** Korean writes the month, then the day, then the weekday; the parts the app joins itself follow that order there */
+const inKorean = (): boolean => lang === "ko";
+/** The date under the widget's clock: «Среда, 4 ноября», «11월 4일 수요일» */
+export const formatWeekdayAndDate = (d: Date): string =>
+  inKorean() ? fmt({ weekday: "long", day: "numeric", month: "long" })(d) : `${formatWeekdayLong(d)}, ${formatDayMonth(d)}`;
+/** The same in the compact widget: «ср, 4 ноября», «11월 4일 (수)» */
+export const formatWeekdayAndDateShort = (d: Date): string =>
+  inKorean() ? formatWeekdayDayMonth(d) : `${formatWeekdayShort(d)}, ${formatDayMonth(d)}`;
+/** A day of the coming week: «ср, 4», «4일 (수)» */
+export const formatWeekdayAndDay = (d: Date): string =>
+  inKorean() ? fmt({ weekday: "short", day: "numeric" })(d) : `${formatWeekdayShort(d)}, ${formatDayNumber(d)}`;
+/** The first day of a month in the month grid: «1 нояб.», «11월 1일» */
+export const formatFirstOfMonth = (d: Date): string =>
+  inKorean() ? formatDayMonth(d) : `${formatDayNumber(d)} ${formatMonthShort(d)}`;
 export const formatFullDate = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })(d)));
 /** hours and minutes: "09:30" or "9:30 AM", by region or as chosen in the settings */
@@ -210,6 +224,8 @@ export const timeParts = (d: Date): { hour: string; minute: string; period: stri
   );
   return { hour: get("hour"), minute: get("minute"), period: get("dayPeriod"), order };
 };
+/** «오전 9:30»: the big clock has its AM or PM before the digits */
+export const periodLeadsClock = inKorean;
 /** Time for the big clock: digits apart from AM/PM so they can be set smaller */
 export const formatClock = (d: Date): { time: string; period: string } => {
   const parts = formatter(timeOptions(), d).formatToParts(d);
@@ -258,7 +274,7 @@ const monthAndYear = (cursor: Date) => {
   return { parts, month: at("month"), year: at("year") };
 };
 
-/** Chinese and Japanese put the year before the month: «2026年11月» */
+/** Chinese, Japanese and Korean put the year before the month: «2026年11月» */
 export const yearFirst = (): boolean => monthAndYear(new Date(2026, 0, 1)).year === 0;
 
 /** The month as it reads next to the year: «November», but «11月» in Chinese, not «十一月» */

@@ -12,6 +12,7 @@ describe("language of the phrase", () => {
     expect(phraseLang("завтра 19:00 спорт", "ru")).toBe("ru");
     expect(phraseLang("mañana 19:00 clase", "es")).toBe("es");
     expect(phraseLang("明日19時 英会話", "ja")).toBe("ja");
+    expect(phraseLang("내일 7시 회의", "ko")).toBe("ko");
     expect(phraseLang("12:00", "de")).toBe("de");
   });
 
@@ -20,9 +21,17 @@ describe("language of the phrase", () => {
     expect(phraseLang("tomorrow 7pm gym", "ru")).toBe("en");
     expect(phraseLang("明天晚上7点 英语课", "en")).toBe("zh");
     expect(phraseLang("明日19時 えいご", "zh")).toBe("ja");
+    expect(phraseLang("내일 오후 7시 영어 수업", "en")).toBe("ko");
+    expect(phraseLang("내일 오후 7시 韓 회의", "ru")).toBe("ko");
     expect(phraseLang("غدًا الساعة 7", "en")).toBe("ar");
     expect(phraseLang("कल शाम 7 बजे", "en")).toBe("hi");
     expect(phraseLang("কাল সন্ধ্যা 7টায়", "en")).toBe("bn");
+  });
+
+  it("a Korean phrase with a Japanese word stays Korean in the Korean interface, elsewhere kana means Japanese", () => {
+    expect(phraseLang("내일 7시 さくら 식당", "ko")).toBe("ko");
+    expect(phraseLang("明日19時 방탄 ライブ", "ja")).toBe("ja");
+    expect(phraseLang("明日19時 えいご", "ko")).toBe("ja");
   });
 
   it("Cyrillic: Ukrainian and Belarusian by their own letters", () => {

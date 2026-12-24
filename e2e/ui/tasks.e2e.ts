@@ -68,9 +68,10 @@ const LONG = {
   en: "Compare the three offers for the kitchen and call the craftsman back",
   de: "Geschwindigkeitsbegrenzungsüberschreitung bezahlen und die Versicherungsgesellschaft anrufen",
   ja: "週末までに台所の改装の見積もりを三つ比べて職人に電話をかけ直す",
+  ko: "주말까지 부엌 수리 견적 세 개를 비교하고 기술자에게 다시 전화하기",
   ar: "مقارنة عروض IKEA و Leroy Merlin لتجديد المطبخ والاتصال بالحرفي قبل نهاية الأسبوع",
 };
-for (const lang of ["en", "de", "ja", "ar"] as const) {
+for (const lang of ["en", "de", "ja", "ko", "ar"] as const) {
   for (const style of ["calm", "classic"]) {
     test.describe(`a long title, ${lang}, ${style}`, () => {
       test.use({ lang, storage: look(style) });

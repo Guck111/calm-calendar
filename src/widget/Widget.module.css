@@ -99,6 +99,10 @@
   font-weight: 400;
 }
 
+.leading {
+  margin-inline: 0 6px;
+}
+
 .date {
   margin-block: var(--widget-date-margin);
   margin-inline: 2px 0;

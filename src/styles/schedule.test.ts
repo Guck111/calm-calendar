@@ -52,6 +52,7 @@ const CLASSIC: Record<string, string> = {
   "--schedule-line-size": "13px",
   "--schedule-title-weight": "500",
   "--schedule-mark-col": "10px",
+  "--schedule-time-col": "120px",
   "--schedule-dot": "10px",
   "--schedule-tick": "12px",
   "--schedule-hover-mix": "18%",
