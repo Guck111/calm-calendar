@@ -122,10 +122,14 @@ export const makeCjkParser = (v: CjkVocab) => {
   };
 
   // hour: «午後7時半», «下午3点15分», «19:30», «7時»
-  const TIME = `(?:(?:${v.am}|${v.pm})\\s*)?\\d{1,2}(?:\\s*(?:${v.hour})(?!間|间)(?:\\s*\\d{1,2}\\s*分(?!钟|鐘|間|间)|\\s*半)?|:\\d{2})`;
+  // one space before the minutes: more of them stand where a day was, «9時 明日 50分» is an hour and a length
+  const TIME = `(?:(?:${v.am}|${v.pm})\\s*)?\\d{1,2}(?:\\s*(?:${v.hour})(?!間|间)(?:\\s?\\d{1,2}\\s*分(?!钟|鐘|間|间)|\\s*半)?|:\\d{2})`;
   const ONE = rx(
     `^(?:(${v.am})|(${v.pm}))?\\s*(\\d{1,2})(?:\\s*(?:${v.hour})(?:\\s*(\\d{1,2})\\s*分|\\s*(半))?|:(\\d{2}))$`,
   );
+
+  /** «14時から 明日 15時まで»: every hour has a word of its own, so nothing joins by mistake once a day between is cut */
+  const OPENER = rx("");
 
   type Clock = { h: number; m: number; part?: "am" | "pm" };
   const readClock = (s: string): Clock | null => {
@@ -185,11 +189,12 @@ export const makeCjkParser = (v: CjkVocab) => {
       .split(/\s+/)
       .filter((part) => !alone.test(part))
       .map((part) => (edges ? part.replace(edges, "") : part))
-      .filter(Boolean)
-      .join(" ");
+      .filter((part) => part !== "" && part !== ",")
+      .join(" ")
+      .replace(/,$/, "");
 
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-    const cut = cutter(kanjiToDigits(input));
+    const cut = cutter(kanjiToDigits(input), OPENER);
     const tags = takeTags(cut, calendars);
     const date = parseDate(cut, now);
     const time = parseTime(cut, date?.evening ?? false);

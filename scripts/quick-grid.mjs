@@ -1,0 +1,62 @@
+// npm run test:quick: every phrase of the quick add grid (src/shared/lib/quick-grid.test-utils.ts), read by the parsers
+// of the working tree and by those of the last release. Fails when a phrase the release read right is read wrong now.
+// npm run test:quick -- <commit>...: compare with other commits; the first one is the measure.
+// The phrases read wrong are written to reports/quick-grid.txt.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "vite";
+
+const LIB = "src/shared/lib";
+const OLD = "reports/quick-grid";
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+
+const asked = process.argv.slice(2);
+const refs = asked.length ? asked : [git("describe", "--tags", "--abbrev=0", "--match", "v*").trim()];
+
+/** the parsers of a commit, beside the rest of the code as it is now */
+function parsersOf(ref, i) {
+  const folder = `${OLD}/${i}`;
+  mkdirSync(folder, { recursive: true });
+  const files = git("ls-tree", "--name-only", ref, `${LIB}/`).split("\n").filter((file) => /\/quick[^/]*(?<!\.test|\.test-utils)\.ts$/.test(file));
+  for (const file of files) {
+    // the alias "@/" works only for the files of src
+    const text = git("show", `${ref}:${file}`)
+      .replace(/from "\.\/(?!quick)/g, `from "/${LIB}/`)
+      .replace(/from "(?:\.\.|@\/shared)\//g, 'from "/src/shared/');
+    writeFileSync(`${folder}/${file.slice(LIB.length + 1)}`, text);
+  }
+  return `/${folder}/quick.ts`;
+}
+
+rmSync(OLD, { recursive: true, force: true });
+const server = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
+const wrong = [];
+try {
+  const { GRID_LANGS, gridOf, mistakeIn } = await server.ssrLoadModule(`/${LIB}/quick-grid.test-utils.ts`);
+  const { parseQuick } = await server.ssrLoadModule(`/${LIB}/quick.ts`);
+  const others = [];
+  for (const [i, ref] of refs.entries()) others.push((await server.ssrLoadModule(parsersOf(ref, i))).parseQuick);
+  const only = process.env.QUICK_LANGS?.split(",");
+  const table = {};
+  let worse = 0;
+  for (const lang of GRID_LANGS.filter((l) => !only || only.includes(l))) {
+    const row = { phrases: 0, ...Object.fromEntries(refs.map((ref) => [ref, 0])), now: 0, worse: 0 };
+    for (const phrase of gridOf(lang)) {
+      row.phrases++;
+      const before = others.map((parse) => mistakeIn(parse, phrase) === null);
+      before.forEach((right, i) => (row[refs[i]] += Number(right)));
+      const mistake = mistakeIn(parseQuick, phrase);
+      if (mistake === null) row.now++;
+      else wrong.push(`${lang} ${before[0] ? "WORSE" : "wrong"} ${mistake}`);
+      if (mistake !== null && before[0]) row.worse++;
+    }
+    worse += row.worse;
+    table[lang] = row;
+  }
+  console.table(table);
+  if (worse) process.exitCode = 1;
+} finally {
+  await server.close();
+  rmSync(OLD, { recursive: true, force: true });
+}
+writeFileSync("reports/quick-grid.txt", wrong.join("\n"));

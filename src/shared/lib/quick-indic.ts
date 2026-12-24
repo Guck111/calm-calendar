@@ -3,6 +3,7 @@
 // The language provides the vocabulary (IndicVocab), the patterns are shared. All patterns and the string are normalized to NFC.
 import { addDays, startOfDay } from "./date";
 import {
+  GAP,
   assemble,
   cleanTitle,
   cutter,
@@ -63,6 +64,9 @@ export type IndicVocab = {
   prepositions: string;
 };
 
+/** what makes a number a sum, a distance or a weight */
+const AMOUNT = "रुपये|रुपए|रुपया|रु|किमी|किलोमीटर|किलो|किग्रा|मीटर|लीटर|लाख|करोड़|हज़ार|हजार|টাকা|কিমি|কিলোমিটার|কিলো|কেজি|মিটার|লিটার|লাখ|কোটি|হাজার".normalize("NFC");
+
 type Part = "am" | "pm" | "night";
 
 export const makeIndicParser = (raw: IndicVocab) => {
@@ -104,30 +108,34 @@ export const makeIndicParser = (raw: IndicVocab) => {
     return null;
   };
 
-  const NUM = `(?:\\d{1,2}(?::\\d{2})?|${v.oneAndHalf}|${v.twoAndHalf})`;
+  const NUM = `(?:\\d{1,2}(?::\\d{2}|\\.[0-5]\\d)?|${v.oneAndHalf}|${v.twoAndHalf})`;
   const NOT_DURATION = `(?!\\s*(?:${v.minute}|${v.hour})(?![\\p{L}\\p{M}]))`;
   const CLOCK = `(?:(?:${v.am}|${v.pm}|${v.night})\\s*)?(?:(?:${v.half}|${v.quarterPast}|${v.quarterTo})\\s*)?${NUM}${NOT_DURATION}(?:\\s*(?:${v.hourWord}))?`;
   const ONE = new RegExp(
     `^(?:(${v.am})|(${v.pm})|(${v.night}))?\\s*(?:(${v.half})|(${v.quarterPast})|(${v.quarterTo}))?\\s*` +
-      `(?:(\\d{1,2})(?::(\\d{2}))?|(${v.oneAndHalf})|(${v.twoAndHalf}))\\s*(${v.hourWord})?$`,
+      `(?:(\\d{1,2})(?:([:.])(\\d{2}))?|(${v.oneAndHalf})|(${v.twoAndHalf}))\\s*(${v.hourWord})?$`,
     "iu",
   );
 
+  /** the start of a range or a part of the day, with a day after it: «शाम 7 से कल 9 बजे तक», «10 बजे कल से 12 बजे» */
+  const OPENER = re(`(?:${CLOCK}(?:\\s*(?:${v.from}))?|${v.am}|${v.pm}|${v.night})\\s*$`);
+
   type Clock = { h: number; m: number; part?: Part; marked: boolean };
 
-  const readClock = (s: string): Clock | null => {
+  /** dotted: «7.30» is a time with no other mark */
+  const readClock = (s: string, dotted = false): Clock | null => {
     const g = s.trim().match(ONE);
     if (!g) return null;
     const part: Part | undefined = g[1] ? "am" : g[2] ? "pm" : g[3] ? "night" : undefined;
     let h = Number(g[7] ?? 0);
-    let m = Number(g[8] ?? 0);
-    if (g[9]) [h, m] = [1, 30];
-    if (g[10]) [h, m] = [2, 30];
+    let m = Number(g[9] ?? 0);
+    if (g[10]) [h, m] = [1, 30];
+    if (g[11]) [h, m] = [2, 30];
     if (g[4]) m = 30;
     if (g[5]) m = 15;
     if (g[6]) [h, m] = [h - 1, 45];
-    // a bare number is not a time; «डेढ़» without «बजे» is more likely a duration
-    const marked = Boolean(part || g[4] || g[5] || g[6] || g[8] !== undefined || g[11]);
+    // a bare number is not a time, «99.50» may be a sum; «डेढ़» without «बजे» is more likely a duration
+    const marked = Boolean(part || g[4] || g[5] || g[6] || g[8] === ":" || (g[8] && dotted) || g[12]);
     return { h, m, part, marked };
   };
 
@@ -144,7 +152,7 @@ export const makeIndicParser = (raw: IndicVocab) => {
   const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
     if (cut.take(re(v.midnight))) return { h: 0, m: 0 };
 
-    const pair = (m: RegExpMatchArray) => [readClock(m[1]), readClock(m[2])] as const;
+    const pair = (m: RegExpMatchArray) => [readClock(m[1], evening), readClock(m[2], evening)] as const;
     const range = cut.takeWhere(
       re(`(${CLOCK})\\s*(?:${v.from}|-|–|—)\\s*(${CLOCK})(?:\\s*(?:${v.until}))?`),
       (m) => {
@@ -169,7 +177,9 @@ export const makeIndicParser = (raw: IndicVocab) => {
         if (validTime(h, c.m)) return { h, m: c.m };
       }
     }
-    return null;
+    // «this evening 7.30» is a time too, once nothing else in the phrase is; «this evening rent 9.50» is not
+    const dotted = evening && cut.take(re(`(?<=^\\s*|${GAP}\\s*)(1[0-2]|[1-9])\\.([0-5]\\d)(?!\\s*(?:\\p{Sc}|(?:${AMOUNT}|${v.hour})(?![\\p{L}\\p{M}])))`));
+    return dotted ? { h: to24(Number(dotted[1]), undefined, evening), m: Number(dotted[2]) } : null;
   };
 
   const parseDuration = (cut: Cut): number | null => {
@@ -186,7 +196,7 @@ export const makeIndicParser = (raw: IndicVocab) => {
   };
 
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-    const cut = cutter(input);
+    const cut = cutter(input, OPENER);
     const tags = takeTags(cut, calendars);
     const date = parseDate(cut, now);
     const time = parseTime(cut, date?.evening ?? false);
