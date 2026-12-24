@@ -893,6 +893,23 @@ describe("subtasks", () => {
     expect(moved).toEqual(["Third!"]);
   });
 
+  it.each(["the move", "both"])("a move waited for a change, then %s failed: the task is as Google has it", async (failed) => {
+    const saved = deferred<Task>();
+    const offline = { kind: "network", message: "Can't reach Google" };
+    const third = "mine\u0000third";
+    const scope = await withList([[patchTaskFx, () => saved.promise], [moveTaskFx, () => Promise.reject(offline)]]);
+    const before = byId(scope, "third");
+    const answered = task("third", { title: "Third!", position: "3", updated: "2026-12-24T10:00:00.000Z" });
+    const all = [
+      allSettled(taskChanged, { scope, params: { key: third, changes: { title: "Third!" } } }),
+      allSettled(taskMoved, { scope, params: { key: third, to: "in" } }),
+    ];
+    if (failed === "both") saved.reject(offline);
+    else saved.resolve(answered);
+    await Promise.all(all);
+    expect(byId(scope, "third")).toEqual(failed === "both" ? before : answered);
+  });
+
   it("a move that waited for a change goes once: a later change does not repeat it", async () => {
     const moved: unknown[] = [];
     const errors = consoleErrors();
