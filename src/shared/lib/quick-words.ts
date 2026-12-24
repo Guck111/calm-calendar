@@ -6,7 +6,7 @@ const WORD_END = "(?![\\p{L}\\p{M}])";
 
 /** «ноября» and every beginning of it from `letters` letters on: «ноя», «нояб» */
 const shortened = (name: string, letters: number): string => {
-  const all = name.match(/\[[^\]]*\]|./gu) ?? [];
+  const all = Array.from(name.matchAll(/\[[^\]]*\]|./gu), ([letter]) => letter);
   return all.slice(0, letters).join("") + all.slice(letters).reduceRight((rest, letter) => `(?:${letter}${rest})?`, "");
 };
 
@@ -19,15 +19,15 @@ export type Months = {
 };
 
 /** 12 months from January, each with the forms of its name: «марта|март». A name can be shortened to `letters` letters,
- *  or to as many as it says after a slash: «juin/4». ending: what may follow a name, a case ending in Bengali */
-export const monthsOf = (names: string[], letters = 3, ending = ""): Months => {
+ *  or to as many as it says after a slash: «juin/4» */
+export const monthsOf = (names: string[], letters = 3): Months => {
   const forms = names.map((month) => month.split("|").map((form) => form.split("/")));
-  const patterns = forms.map((month) => month.map(([name, own]) => shortened(name, own ? Number(own) : letters)).join("|")).map((p) => `(?:${p})(?:${ending})?`);
+  const patterns = forms.map((month) => month.map(([name, own]) => shortened(name, own ? Number(own) : letters)).join("|"));
   const whole = forms.flat().map(([name]) => name).join("|");
   return {
     name: `(?:${patterns.join("|")})${WORD_END}`,
     dot: `(?:(?<!${L}(?:${whole}))\\.)?`,
-    index: (word) => patterns.findIndex((p) => new RegExp(`^${p}$`, "iu").test(word)),
+    index: (word) => patterns.findIndex((p) => new RegExp(`^(?:${p})$`, "iu").test(word)),
   };
 };
 

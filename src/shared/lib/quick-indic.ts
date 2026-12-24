@@ -30,8 +30,6 @@ export type IndicVocab = {
   inWeeks: string;
   /** 12 month names from January (English variants allowed) */
   months: string[];
-  /** case endings of a month: «নভেম্বরে» */
-  monthEnding?: string;
   /** number suffix in a date: Bengali «৫ই নভেম্বর» */
   ordinal?: string;
   /** 7 weekdays from Monday */
@@ -72,7 +70,7 @@ export const makeIndicParser = (raw: IndicVocab) => {
     Object.entries(raw).map(([k, val]) => [k, Array.isArray(val) ? val.map((s) => s.normalize("NFC")) : val.normalize("NFC")]),
   ) as IndicVocab;
 
-  const MONTHS = monthsOf(v.months, undefined, v.monthEnding);
+  const MONTHS = monthsOf(v.months);
 
   type DateHit = { date: Date; evening?: boolean };
 
