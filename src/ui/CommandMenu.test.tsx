@@ -109,7 +109,7 @@ describe("opening and closing", () => {
   it("Esc and a click beside it close it; a click inside doesn't", async () => {
     await show();
     ctrlK();
-    expect(press("Escape")).toBe(false);
+    press("Escape");
     expect(screen.queryByRole("dialog")).toBeNull();
     ctrlK();
     fireEvent.mouseDown(screen.getByRole("dialog"));

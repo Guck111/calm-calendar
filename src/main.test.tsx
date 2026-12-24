@@ -108,10 +108,14 @@ describe("the page", () => {
   it.each(["", "?window=widget", "?window=settings"])("at '%s' keeps Tab inside a window over the page", async (search) => {
     await open(search);
     document.body.insertAdjacentHTML("beforeend", '<div role="dialog" aria-modal="true"><button type="button">Close</button></div>');
+    // the page has loaded its modules anew
+    const { openLayer } = await import("./ui/layers");
+    const close = openLayer(document.body.lastElementChild as HTMLElement, () => {});
     const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     document.body.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
     expect(document.activeElement?.textContent).toBe("Close");
+    close();
   });
 
   it.each(["", "?window=widget", "?window=quick", "?window=settings", "?window=agenda", "?window=alert"])("at '%s' keeps the keys of an input method from every handler", async (search) => {

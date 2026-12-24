@@ -7,6 +7,7 @@ import { eventKeyPressed, type EventKeyAction } from "@/model/keyboard";
 import { nearest, type Direction } from "@/shared/lib/spatial";
 import { eventElement } from "@/ui/eventElement";
 import { isTyping } from "@/ui/isTyping";
+import { isCovered } from "@/ui/layers";
 
 const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
@@ -23,8 +24,8 @@ export const useEventKeys = (signedIn: boolean) => {
   useEffect(() => {
     if (!signedIn) return;
     const onKey = (e: KeyboardEvent) => {
-      // a card, form, command menu or settings are open — keys belong to them
-      if (document.querySelector('[role="dialog"]')) return;
+      // a card, a form or another window is open: the keys belong to it
+      if (isCovered()) return;
       const mods = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
       const el = eventElement(e.target);
       const key = el?.dataset.eventKey;

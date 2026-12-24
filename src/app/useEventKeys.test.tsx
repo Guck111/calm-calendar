@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { eventKeyPressed } from "@/model/keyboard";
 import { appScope, event, renderIn } from "@/ui/app-scope.test-utils";
 import { eventElement } from "@/ui/eventElement";
+import { openLayer } from "@/ui/layers";
 import { useEventKeys } from "./useEventKeys";
 
 const Keys = ({ signedIn }: { signedIn: boolean }) => {
@@ -151,11 +152,10 @@ describe("arrows with no event selected", () => {
 
   it("belong to an open dialog", async () => {
     await setup({ blocks });
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    document.body.append(dialog);
+    const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
     expect(press({ key: "ArrowDown" })).toBe(false);
     expect(focused()).toBeNull();
+    close();
   });
 });
 

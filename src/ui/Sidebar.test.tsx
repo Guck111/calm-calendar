@@ -33,6 +33,7 @@ import { onLocaleChange, saveLangSetting, setLang } from "@/shared/i18n";
 import { formatTime } from "@/shared/lib/date";
 import { CALENDARS, ME, MINE, WORK, appScope, calendar, renderIn } from "./app-scope.test-utils";
 import { GiveAccess } from "./GiveAccess";
+import { isCovered, openLayer, topWindow } from "./layers";
 import { Sidebar } from "./Sidebar";
 import { SignInActions } from "./SignInActions";
 import "@/model/tasks-reading";
@@ -95,7 +96,7 @@ const watch = (scope: Scope, unit: Parameters<typeof createWatch>[0]["unit"]) =>
 const mini = () => screen.getByText("November 2026").closest("section") as HTMLElement;
 const day = (n: number) =>
   within(mini())
-    .getAllByRole("button", { name: new RegExp(`^\\w+, \\w+ ${n}, 2026$`) })
+    .getAllByRole("button", { name: new RegExp(`^\\w+, \\w+ ${n}, 2026(, Today)?$`) })
     .find((b) => !b.className.includes("outside")) as HTMLElement;
 
 describe("the panel", () => {
@@ -155,8 +156,20 @@ describe("the panel", () => {
     expect(aside.className).not.toContain("hidden");
   });
 
+  it("pulled out it covers the calendar, and stays under a form that was open before", async () => {
+    const { scope, container } = await show({ narrow: true });
+    const form = document.body.appendChild(document.createElement("div"));
+    const close = openLayer(form, () => {});
+    await act(() => allSettled(sidebarToggled, { scope }));
+    expect(topWindow()).toBe(form);
+    close();
+    expect(topWindow()).toBe(container.querySelector("aside"));
+    form.remove();
+  });
+
   it("Esc does nothing to a panel standing beside the calendar", async () => {
     const { container } = await show();
+    expect(isCovered()).toBe(false);
     fireEvent.keyDown(window, { key: "Escape" });
     expect((container.querySelector("aside") as HTMLElement).className).not.toContain("hidden");
   });
@@ -656,7 +669,7 @@ describe("adding an account", () => {
   it("a sign-in error and the time of the last update are shown", async () => {
     // the events loaded with the panel's scope are the last update: now
     await show({ values: [[$authError, "Sign-in timed out"]] });
-    expect(screen.getByText("Sign-in timed out")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Sign-in timed out");
     expect(screen.getByText(`Updated ${formatTime(new Date(2026, 10, 11, 12))}`)).toBeTruthy();
   });
 

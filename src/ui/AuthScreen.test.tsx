@@ -275,7 +275,7 @@ describe("sign-in", () => {
 
   it("an error is shown above the button", async () => {
     await show({ error: "Sign-in timed out" });
-    expect(screen.getByText("Sign-in timed out")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Sign-in timed out");
   });
 
   it("calendar boxes not ticked: says what to tick instead of an error line, and Try again signs in again", async () => {
@@ -340,7 +340,7 @@ describe("OAuth client form", () => {
 
   it("while saving Save is locked; an error is shown", async () => {
     await show({ source: "none", error: "Not a client ID", save: vi.fn(() => new Promise<void>(() => {})) });
-    expect(screen.getByText("Not a client ID")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Not a client ID");
     fireEvent.change(clientId(), { target: { value: "123" } });
     fireEvent.click(button("Save"));
     await act(async () => {});

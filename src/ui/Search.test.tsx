@@ -9,6 +9,7 @@ import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { formatShortDate, formatTime } from "@/shared/lib/date";
 import { appScope, event, renderIn } from "./app-scope.test-utils";
+import { openLayer } from "./layers";
 import { Search } from "./Search";
 
 beforeEach(() => {
@@ -250,11 +251,10 @@ describe("getting to the search", () => {
 
   it("under an open window Ctrl+F and / leave the focus there, and the page still doesn't search itself", async () => {
     await show();
-    const card = document.body.appendChild(document.createElement("div"));
-    card.setAttribute("role", "dialog");
+    const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
     expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(false);
     expect(fireEvent.keyDown(document.body, { code: "KeyF", key: "f", ctrlKey: true })).toBe(false);
-    card.remove();
+    close();
     expect(document.activeElement).not.toBe(box());
   });
 

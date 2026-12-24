@@ -6,6 +6,7 @@ import { localTimeZone } from "@/shared/lib/date";
 import { shortcutsRequested } from "@/model/shortcuts";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FeedbackForm } from "./FeedbackForm";
+import { openLayer } from "./layers";
 import { Shortcuts } from "./Shortcuts";
 import { renderRedrawn } from "./redraw.test-utils";
 import { TimeZoneSelect } from "./TimeZoneSelect";
@@ -305,22 +306,20 @@ describe("keyboard shortcuts window", () => {
   });
 
   it("does not open over another dialog, but the command menu can open it", async () => {
-    render(
-      <>
-        <div role="dialog" aria-label="event card" />
-        <Shortcuts />
-      </>,
-    );
+    render(<Shortcuts />);
+    const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
     press({ key: "?" });
     expect(screen.queryByRole("dialog", { name: "Keyboard shortcuts" })).toBeNull();
     act(() => shortcutsRequested());
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeTruthy();
+    close();
   });
 
   it("a click on the backdrop closes it, a click inside does not", async () => {
     render(<Shortcuts />);
     act(() => shortcutsRequested());
     const dialog = await screen.findByRole("dialog");
+    expect(dialog.className).toMatch(/dialog/);
     fireEvent.mouseDown(dialog);
     expect(screen.queryByRole("dialog")).not.toBeNull();
     fireEvent.mouseDown(dialog.parentElement!);
