@@ -329,6 +329,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Ctrl+Enter opens the form, N focuses the field. Auto: `e2e/ui/quick-add.e2e.ts` "Ctrl+Enter opens the full form filled in", `e2e/ui/quick-add.e2e.ts` "N focuses the field".
 - Dates in words, weekdays, "in 3 days". Auto: `src/shared/lib/quick-en.test.ts`, `src/shared/lib/quick-core.test.ts`.
 - Time forms and ranges. Auto: `src/shared/lib/quick-draft.test.ts`, `src/shared/lib/quick-core-edges.test.ts`.
+- A phrase copied with U+200B, a space of no width, between its words is read as with spaces; inside a word, a time or a calendar the mark changes nothing. Auto: `src/shared/lib/quick-marks.test.ts`.
 - A dot after a short day, month or unit; the dots of the title stay. Auto: `src/shared/lib/quick-dots.test.ts`.
 - The common forms of a day, an hour, a range and a length in every language, in any order, with a title that has a number, a sum or a word like a month. Auto: `src/shared/lib/quick-grid.test.ts` (a sample); all the phrases, compared with the last release: `npm run test:quick`. Phrases of an independent list: `src/shared/lib/quick-phrases.test.ts`.
 - A word that only begins like a month, a sum, a distance and a second time stay what they are. Auto: `src/shared/lib/quick-numbers.test.ts`.

@@ -3,7 +3,7 @@
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
 import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
-import { capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
+import { MARKED_WORDS, capitalizeTitle, normalizeInput, spaceNumbers, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
 import { parseQuickUk } from "./quick-uk";
@@ -42,11 +42,36 @@ const PARSERS: Record<Lang, Parser> = {
   bn: parseQuickBn,
 };
 
+/** Languages that write no spaces between words */
+const NO_SPACES = new Set<Lang>(["ja", "zh"]);
+
 export const parseQuick = (
   input: string,
   now: Date,
   calendars: QuickCalendar[] = [],
   language: Lang = uiLang,
+): QuickResult => {
+  const phrase = spaceNumbers(input);
+  const marked = phrase.match(MARKED_WORDS);
+  const joined = parseText(phrase, now, calendars, language);
+  if (!marked) return joined;
+  const apart = parseText(phrase.replace(MARKED_WORDS, (words) => words.replace(/\u200b+/g, " ")), now, calendars, language);
+  const stays = ({ title }: QuickResult, between: string) =>
+    marked.some((words) => title.toLowerCase().includes(normalizeInput(words.replace(/\u200b+/g, between)).toLowerCase()));
+  const lettersOf = ({ title }: QuickResult) => title.replaceAll(" ", "").length;
+  // «tomor\u200brow»: the word is found once it is whole, and less is left in the title
+  if (!stays(joined, "") && lettersOf(joined) <= lettersOf(apart)) return joined;
+  // inside a word of the title it changes nothing but the title
+  const sameTime = joined.start.getTime() === apart.start.getTime() && joined.end.getTime() === apart.end.getTime();
+  const inTitle = sameTime && stays(apart, " ") && (/\s/u.test(input) || NO_SPACES.has(phraseLang(input, language)));
+  return inTitle ? joined : apart;
+};
+
+const parseText = (
+  input: string,
+  now: Date,
+  calendars: QuickCalendar[],
+  language: Lang,
 ): QuickResult => {
   // for the parsers two spaces in a row show where a piece was cut out, so the ones a person typed become one
   const text = normalizeInput(input).replace(/\s+/g, " ");

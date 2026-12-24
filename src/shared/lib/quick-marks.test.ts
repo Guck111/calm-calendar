@@ -1,0 +1,79 @@
+// A phrase copied from a page may have U+200B, a space of no width, where a word ends, and also inside a word or a time,
+// where the page only allows a line to break.
+import { describe, expect, it } from "vitest";
+import type { Lang } from "@/shared/i18n";
+import { parseQuick } from "./quick";
+
+// Wednesday, November 4, 2026, 18:00
+const now = new Date(2026, 10, 4, 18, 0);
+const MARK = "\u200b";
+const read = (lang: Lang, phrase: string) => parseQuick(phrase, now, [{ id: "work", name: "Work" }], lang);
+const at = (h: number, m = 0) => new Date(2026, 10, 5, h, m);
+
+const PHRASES: [Lang, string, Date][] = [
+  ["en", "tomorrow 7 pm team dinner", at(19)],
+  ["ru", "завтра в 7 вечера ужин с Олей", at(19)],
+  ["uk", "завтра о 7 вечора вечеря з Олею", at(19)],
+  ["be", "заўтра а 7 вечара вячэра з Оляй", at(19)],
+  ["es", "mañana a las 7 de la tarde cena con Ana", at(19)],
+  ["fr", "demain à 7h du soir dîner avec Ola", at(19)],
+  ["pt", "amanhã às 7 da noite jantar com Ana", at(19)],
+  ["de", "morgen um 7 abends Essen mit Ola", at(19)],
+  ["ar", "غدا الساعة 7 مساء عشاء مع أحمد", at(19)],
+  ["hi", "कल शाम 7 बजे टीम मीटिंग", at(19)],
+  ["bn", "কাল সন্ধ্যা 7টায় টিম মিটিং", at(19)],
+  ["ja", "明日 午後7時 会議", at(19)],
+  ["zh", "明天 晚上7点 开会", at(19)],
+  ["ko", "내일 오후 7시 팀 회의", at(19)],
+];
+
+describe("quick add: U+200B in a copied phrase", () => {
+  it.each(PHRASES)("%s: stands between the words in place of the spaces of «%s»", (lang, phrase, start) => {
+    const [marked, plain] = [read(lang, phrase.replaceAll(" ", MARK)), read(lang, phrase)];
+    expect(plain.start).toEqual(start);
+    expect({ ...marked, title: marked.title.replaceAll(" ", "") }).toEqual({ ...plain, title: plain.title.replaceAll(" ", "") });
+  });
+
+  it("the words of the title get their spaces", () => {
+    expect(read("hi", "कल शाम 7 बजे टीम मीटिंग".replaceAll(" ", MARK)).title).toBe("टीम मीटिंग");
+    expect(read("en", "tomorrow 7 pm team dinner".replaceAll(" ", MARK)).title).toBe("Team dinner");
+  });
+
+  it.each<[Lang, string, string]>([
+    ["en", `tomor${MARK}row 7pm dinner`, "Dinner"],
+    ["en", `tomorrow 7pm mar${MARK}keting`, "Marketing"],
+    ["ru", `завтра 19:00 марке${MARK}тинг`, "Маркетинг"],
+    ["hi", `कल शाम 7 बजे मीटिं${MARK}ग`, "मीटिंग"],
+    ["hi", `कल${MARK}शाम 7 बजे टीम${MARK}मीटिंग`, "टीम मीटिंग"],
+    ["ja", `明日 午後7時 会${MARK}議`, "会議"],
+    ["zh", `明天晚上7点开${MARK}会`, "开会"],
+    ["ko", `내일 오후 7시 회${MARK}의`, "회의"],
+  ])("%s: «%s» has it inside a word, which stays whole", (lang, phrase, title) => {
+    expect(read(lang, phrase)).toMatchObject({ title, start: at(19), allDay: false });
+  });
+
+  it.each([`19${MARK}:00`, `19:${MARK}00`, `19:0${MARK}0`, `${MARK}19:00${MARK}`, `7${MARK}pm`, `7${MARK}-${MARK}8pm`])("«%s» is a time as without it", (time) => {
+    expect(read("en", `tomorrow ${time} dinner`)).toMatchObject({ title: "Dinner", start: at(19), end: at(20) });
+  });
+
+  it.each<[Lang, string, string, Date]>([
+    ["hi", `कल शाम 7${MARK}बजे मीटिंग`, "मीटिंग", at(19)],
+    ["ru", `завтра${MARK}19:00 релиз${MARK}2.5`, "Релиз 2.5", at(19)],
+    ["de", `Freitag 14.${MARK}November 19:00 Party`, "Freitag Party", new Date(2026, 10, 14, 19)],
+    ["de", `Party 14.11.${MARK}19 Uhr`, "Party", new Date(2026, 10, 14, 19)],
+    ["ko", `내일반납${MARK}오후7시5분두시간반`, "반납", at(19, 5)],
+    ["en", `tomorrow,${MARK}dinner 7pm`, "Dinner", at(19)],
+  ])("%s: «%s» has it beside a number or a dot", (lang, phrase, title, start) => {
+    expect(read(lang, phrase)).toMatchObject({ title, start, allDay: false });
+  });
+
+  it("the name of a calendar and of a place stays whole", () => {
+    expect(read("en", `tomorrow 7pm dinner #Wo${MARK}rk @${MARK}Cof${MARK}fee`)).toMatchObject({ title: "Dinner", start: at(19), calendarId: "work", location: "Coffee" });
+  });
+
+  it("the marks that join letters stay", () => {
+    expect(read("hi", "कल शाम 7 बजे क्\u200dष").title).toBe("क्\u200dष");
+    expect(read("ar", "غدا الساعة 7 مساء نمی\u200cخواهم").title).toBe("نمی\u200cخواهم");
+    expect(read("bn", "কাল সন্ধ্যা 7টায় র\u200d্যালি").title).toBe("র\u200d্যালি");
+  });
+});

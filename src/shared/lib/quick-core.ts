@@ -48,6 +48,14 @@ const PUNCTUATION: Record<string, string> = {
  *  Not the joiners: Hindi and Bengali letters and emoji need them */
 const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
 
+/** U+200B beside a number, or after the dot or comma of a word, stands for a space: «7\u200bबजे», «14.\u200bNovember». Not in the
+ *  name of a calendar or a place, nor inside a time */
+const NUMBER_MARK = /(?<![#@＃＠]\S*|:\p{Nd})(?:(?<=[\p{L}\p{M}\p{Nd}])\u200b+(?=\p{Nd})|(?<=\p{Nd}|[.,;!?)])\u200b+(?=\p{L})|(?<=\.\p{Nd}+\.)\u200b+(?=\p{Nd}))/gu;
+export const spaceNumbers = (input: string): string => input.replace(NUMBER_MARK, " ");
+
+/** Between two words it may be a space, «कल\u200bशाम», or a place inside a word where a line may break */
+export const MARKED_WORDS = /(?<![#@＃＠]\S*)(?<![\p{L}\p{M}])[\p{L}\p{M}]+(?:\u200b+[\p{L}\p{M}]+)+/gu;
+
 /** Digits of any script → 0–9, full-width characters → regular ones: from here on the parser sees the same thing.
  *  NFC: «য়» and «ड़» are typed as one character or two — patterns see one form */
 export const normalizeInput = (input: string): string =>
