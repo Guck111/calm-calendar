@@ -74,6 +74,12 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["fr", "4h Vendredi 5 amis", "5 amis", at(4), at(5)],
     ["pt", "9h sexta 3 pessoas", "3 pessoas", at(9), at(10)],
     ["fr", "vol 14h vendredi 9", "Vol", at(9), at(23)],
+    ["fr", "vol 14h vendredi 9 #work", "Vol", at(9), at(23)],
+    ["fr", "visite 10h vendredi 3 personnes", "Visite 3 personnes", at(10), at(11)],
+    ["fr", "#work 10h vendredi 5 amis", "5 amis", at(10), at(11)],
+    ["fr", "visite 10h #work vendredi 5 amis", "Visite 5 amis", at(10), at(11)],
+    ["pt", "almoço 12h sexta 5 pessoas", "Almoço 5 pessoas", at(12), at(13)],
+    ["pt", "aula 9h sexta 2 turmas", "Aula 2 turmas", at(9), at(10)],
     ["fr", "vendredi 3h réveil", "Réveil", at(3), at(4)],
     ["fr", "vendredi 2h du matin vol 9h", "Vol", at(2), at(11)],
     ["fr", "vendredi 5 amis 9h du matin", "5 amis", at(9), at(10)],
@@ -203,6 +209,10 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["ja", "会議室5 金曜日 - 7人", "会議室5 - 7人"],
   ])("%s: «%s»: numbers on both sides of a day are no range", (lang, phrase, title) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
+  });
+
+  it("fr: a length with «de» before the day is no hour", () => {
+    expect(parseQuick("garde de 12h vendredi 9 amis", GRID_NOW, [], "fr")).toMatchObject({ start: at(9), end: at(21) });
   });
 
   it("es, pt: «10hs dentista» at the start is the hour; «8 hs de curso» and «curso 3hs» are lengths", () => {
