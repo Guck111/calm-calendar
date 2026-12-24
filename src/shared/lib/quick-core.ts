@@ -92,7 +92,7 @@ export const cutter = (input: string, opener?: RegExp): Cut => {
   };
   return {
     get text() {
-      return state.text.replaceAll(GAP, " ");
+      return state.text.replaceAll(GAP, "");
     },
     indexOf(r: RegExp) {
       return state.text.match(r)?.index;

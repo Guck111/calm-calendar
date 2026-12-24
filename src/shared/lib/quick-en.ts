@@ -44,17 +44,19 @@ const WEEKDAYS = [
   "sat(?:urday)?",
   "sun(?:day)?",
 ];
+const TO = "\\s*(?:-|–|—|to|until|till)\\s*";
+const UNITS = "m|mins?|minutes?|h|hrs?|hours?";
 const ORDINAL = "(?:st|nd|rd|th)?";
 const DAY_BEFORE = new RegExp(`(?<![\\d:.,\\p{Sc}-])(?:0?[1-9]|[12]\\d|3[01])${ORDINAL}\\s+(?:of\\s+)?$`, "iu");
 /** "5th of November": no number of a word before it */
 const SURE_DAY = "\\d{1,2}(?:(?:st|nd|rd|th)\\s+(?:of\\s+)?|\\s+of\\s+)";
 /** what a date like "5 Nov" stands after: nothing, a comma, a weekday, a time, a length. After a word, "Room 5 Nov 6", the number is the word's */
-const BEFORE_DATE = `(?:^|,|${L}(?:on|noon|midnight|${WEEKDAYS.join("|")})\\.?|\\d[:.]\\d{2}|\\d\\s*[ap]\\.?m\\.?|${L}(?:at|to|until|till)\\s+\\d{1,2}|\\d\\s*[-–—]\\s*\\d{1,2}|(?:\\d\\s*|${L})(?:m|mins?|minutes?|h|hrs?|hours?)\\.?)\\s*`;
+const BEFORE_DATE = `(?:^|,|${L}(?:on|noon|midnight|${WEEKDAYS.join("|")})\\.?|\\d[:.]\\d{2}|\\d\\s*[ap]\\.?m\\.?|${L}(?:at|to|until|till)\\s+\\d{1,2}|\\d\\s*[-–—]\\s*\\d{1,2}|(?:\\d\\s*|${L})(?:${UNITS})\\.?)\\s*`;
 const [SURE_DAY_BEFORE, DATE_AFTER] = [SURE_DAY, BEFORE_DATE].map((before) => new RegExp(`(?:${before})$`, "iu"));
 /** "at 7 Nov 6": the seven is an hour */
 const HOUR_BEFORE = new RegExp(`(?:${L}(?:at|from|to|until|till)\\s+|[-–—]\\s*)$`, "iu");
 /** "6 Nov 7 p.m.": the seven is not a day either */
-const NO_DAY_AFTER = new RegExp("^\\s*(?:[ap]\\.?m|[-–—]\\s*\\d|(?:to|until|till)\\s+\\d|(?:mins?|minutes?|hrs?|hours?)(?!\\p{L}))", "iu");
+const NO_DAY_AFTER = new RegExp(`^(?:\\s*[ap]\\.?m|${TO}\\d|\\s*(?:${UNITS})(?!\\p{L}))`, "iu");
 
 /** "5 Nov 18:00" and "5 Nov 18" are the fifth: the number after the month is not the day */
 const isDayFirst = (before: string, after: string): boolean => {
@@ -108,7 +110,6 @@ const PART = "([ap])\\.?m\\.?";
 const CLOCK = "(\\d{1,2})(?::(\\d{2}))?";
 const DOT_CLOCK = "(\\d{1,2})(?:[:.]([0-5]\\d))?";
 const DASH = "\\s*[-–—]\\s*";
-const TO = "\\s*(?:-|–|—|to|until|till)\\s*";
 /** Minutes after a dot make a time after "from", with a dash and before am or pm: "pay 10.50 to Ola" is a sum */
 const RANGES = [
   `(?:from\\s+)?${DOT_CLOCK}\\s*(?:${PART})?${TO}${DOT_CLOCK}\\s*(?:${PART})`,
