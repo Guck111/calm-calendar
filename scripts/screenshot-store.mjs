@@ -308,7 +308,7 @@ async function rest() {
   const dark = await capture(browser, { ...widget, scheme: "dark" });
   const compact = await capture(browser, { ...widget, scheme: "dark", compact: true });
   await compose("screenshot-widget-store", `<body style="margin:0;width:1440px;height:900px;background:radial-gradient(900px 620px at 50% 0%,rgba(255,196,64,.30) 0%,transparent 70%),#15110a;display:flex;align-items:center;justify-content:center;gap:56px">
-    ${img(light, 1.15, "background:#fff;border-radius:24px")}${img(dark, 1.15)}${img(compact, 1.15)}</body>`);
+    ${img(light, 1.15)}${img(dark, 1.15)}${img(compact, 1.15)}</body>`);
 
   const backdrop = await capture(browser, { ...WINDOW, scheme: "light" });
   // the alert and the agenda at their real size: where Windows puts them, over the calendar
