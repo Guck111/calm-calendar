@@ -78,6 +78,10 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["es", "6/11 10hs acto", "Acto", at(10), at(11)],
     ["es", "dentista 10hs vie", "Dentista", at(10), at(11)],
     ["es", "viernes 9 guardia 12 hs", "Guardia", at(9), at(21)],
+    ["es", "viernes 7 guardia 12 hs", "Guardia", at(7), at(19)],
+    ["es", "de 9h viernes a 11h taller", "Taller", at(9), at(11)],
+    ["es", "entre 9 viernes y 11h taller", "Taller", at(9), at(11)],
+    ["de", "Freitag 18 Kino um 5 Ecken", "Kino um 5 Ecken", at(18), at(19)],
     ["es", "viernes 5 amigos 9 hs", "5 amigos", at(9), at(10)],
     ["ru", "пт к 9 утра врач", "Врач", at(9), at(10)],
     ["bn", "আজ সন্ধ্যা ৭.৩০ থেকে ৯.৩০ মিটিং", "মিটিং", at(19, 30, 4), at(21, 30, 4)],
@@ -96,6 +100,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["be", "кабінет 5 пт - 7 чалавек", "Кабінет 5 - 7 чалавек"],
     ["de", "Raum 5 Freitag - 7 Personen", "Raum 5 - 7 Personen"],
     ["ja", "牛乳, パン, 金曜日", "牛乳, パン"],
+    ["ja", "会議室5 金曜日 - 7人", "会議室5 - 7人"],
   ])("%s: «%s»: numbers on both sides of a day are no range", (lang, phrase, title) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
   });

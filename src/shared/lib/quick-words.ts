@@ -54,8 +54,8 @@ export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: strin
 /** Joins a range of two marked hours, «9hs às 11hs», where the first could be a length as well: from 6 to 11, and at 12 a
  *  lunch, «12hs às 14hs». «curso 3hs às 9hs» and «plantão 12hs às 19hs» are a length and a time */
 export const betweenHs = (word: string): string => {
-  const [first, minutes] = ["(?<![\\d:.])", "(?:[:.]\\d{2})?\\s*hr?s"];
-  return `(?<=${first}(?:0?[6-9]|1[01])\\s*hr?s\\s+)(?:${word})(?=\\s+\\d{1,2}${minutes})|(?<=${first}12\\s*hr?s\\s+)(?:${word})(?=\\s+1[3-7]${minutes})`;
+  const end = "(?:[:.]\\d{2})?\\s*hr?s";
+  return `(?<=(?:0?[6-9]|1[01])\\s*hr?s\\s+)(?:${word})(?=\\s+\\d{1,2}${end})|(?<=12\\s*hr?s\\s+)(?:${word})(?=\\s+1[3-7]${end})`;
 };
 
 /** The first pattern found in the string is cut out of it */
