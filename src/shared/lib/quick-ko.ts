@@ -129,6 +129,11 @@ const PART_OF_MEASURE =
  *  A piece cut out of the phrase ends right after it; the phrase itself never does, it has a space around it */
 const WEEK_AND_LETTER = `${START}(?:(?:다음|담|이번) ?주|차주|내주|금주) ?[${DAYS}]`;
 
+const monthsAhead = (month: string): number => {
+  if (/이번|금월/u.test(month)) return 0;
+  return month.startsWith("다다음") ? 2 : 1;
+};
+
 /** Each other kind of a date: its pattern and how to read it, the longer ones before their own beginnings */
 const DATES: DateRule[] = [
   {
@@ -155,8 +160,7 @@ const DATES: DateRule[] = [
   {
     body: `${START}(이번 ?달|금월|다음 ?달|담 ?달|내달|익월|다다음 ?달) ?(\\d{1,2}) ?${DAY_SIGN}`,
     read: (m, _from, today) => {
-      const ahead = /이번|금월/u.test(m[1]) ? 0 : m[1].startsWith("다다음") ? 2 : 1;
-      const month = new Date(today.getFullYear(), today.getMonth() + ahead, 1);
+      const month = new Date(today.getFullYear(), today.getMonth() + monthsAhead(m[1]), 1);
       return upcomingDate(today, month.getMonth(), Number(m[2]), month.getFullYear());
     },
   },
