@@ -135,7 +135,7 @@ const DAY_ALONE: DateRule = { body: `${DAY_OF_MONTH}${DAY_ENDS}`, read: (m, from
 const DAY_IN_RANGE: DateRule = { body: `${DAY_OF_MONTH}${NOT_COUNTED}`, read: DAY_ALONE.read };
 
 /** «오전 7시 10.25 km 러닝», «오후 9시 1.25 배속 시청»: what a number with a dot measures */
-const MEASURE = `(?:버전|배속?|점|도|리터|퍼센트|달러|유로|만|억|[km]?m|cm|k?g|m?l|[GMT]B)(?:으?로|의|을|를|이|가)?${END}`;
+const MEASURE = `(?:버전|배속?|점|도|킬로|리터|퍼센트|달러|유로|만|억|[km]?m|cm|k?g|m?l|[GMT]B)(?:으?로|의|을|를|이|가)?${END}`;
 /** «11.20 오후 2시», «오후 6시 12.31 송년회»: away from a time a version or a price, so any other date in the phrase wins
  *  ($: see WEEK_AND_LETTER) */
 const DOTTED: DateRule = {
