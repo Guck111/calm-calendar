@@ -159,7 +159,7 @@ export type FollowingPlan =
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[]; placeOf: PlaceInNew };
 
 /** where a day of the old series is in the new one, by its place in the old; null: the new one has no such day */
-export type PlaceInNew = (original: EventTime) => EventTime | null;
+type PlaceInNew = (original: EventTime) => EventTime | null;
 
 /** original: its place in the new series; id: the day in the old one */
 export type CarriedDay = { original: EventTime; patch?: Record<string, unknown>; id?: string };
