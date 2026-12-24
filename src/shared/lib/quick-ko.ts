@@ -21,12 +21,17 @@ const whole = (body: string) => rx(`^(?:${body})$`);
 /** no letter before, but «부터», «까지» and «에서» may stick to what comes next: «월요일부터수요일까지»; no letter after */
 const START = "(?:(?<!\\p{L})|(?<=부터|까지|에서))";
 const END = "(?!\\p{L})";
-/** particles after a date or a time; the ones that also begin words need the word to end */
 /** «7시에어컨수리»: the word begins with the particle; «7시에서류제출»: «에» and «서류» */
 const TO_AT = "(?!에어컨|에어로빅|에너지|에세이|에센스|에스컬|에스프레소|에이전|에티켓|에피소드|에버랜드)에";
+/** particles after a date or a time; the ones that also begin words need the word to end */
 const TAIL = `(?:에는|에서${END}|${TO_AT}|부터|까지|(?:은|는|의|마다)${END})?`;
 const WORD_TAIL = `(?:(?:에는|에|부터|까지|은|는|의|마다)${END})?`;
 const TO = "(?:[~–—-]|부터|에서)";
+
+/** a word of one syllable after a number, apart from it, is a whole word: «3일 전에», but «26일 전략회의» */
+const WHOLE_WORD = `(?:에|에서|까지|부터|의|은|는|마다|씩|쯤|도|만|로)*${END}`;
+/** «3일 전», «30분후»: before or after a length; «26일전시회» is an exhibition */
+const BEFORE_AFTER = `(?:전(?!시|화|주|체|국|략|문가)|후(?!쿠|원|배|속)|뒤(?!풀)| [전후뒤]${WHOLE_WORD})`;
 
 // numbers in words: native ones count hours, days and months, Chinese ones count minutes
 /** «열한» before «열»: the shorter one would win over the longer */
@@ -56,7 +61,9 @@ const RELATIVE: Record<string, number> = { 오늘: 0, 금일: 0, 내일: 1, 명�
 /** «오늘의집», «내일배움카드»: names that begin with a day */
 const NOT_RELATIVE = "(?!의\\p{L}|날|배움|채움)";
 /** «3일 동안», «2일차», «1일권», «3일 후»: days counted, not a day of the month */
-const NOT_COUNTED = `(?! ?(?:간(?!담회)|동안|연속|이내|만에|내내|안에|정도(?!전)|걸[리려릴린]|전(?!시|화|주|체|국)|후(?!쿠|원|배)|뒤(?!풀)|차(?!박|량)|째|치(?!과|료|킨)|권(?!투)))`;
+const NOT_COUNTED =
+  `(?! ?(?:간격|동안|연속|이내|만에|내내|안에|정도(?!전)|걸[리려릴린])|${BEFORE_AFTER}` +
+  `|간(?!담회)|차(?!박|량)|째|치(?!과|료|킨|매)|권(?!투)| [간차째치권]${WHOLE_WORD})`;
 /** «1박 2일», «주 5일»: also counted, but «숙박 28일», «광주 28일» and «다음 주 5일» are not */
 const COUNTED_BEFORE = "[\\d한두세네] ?박 ?|(?<!\\p{L}|(?:다음|이번|담) )주 ?";
 /** «목요일», «목욜», «목요일날» */
@@ -184,7 +191,9 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   };
   const inOrder = (m: RegExpMatchArray) => {
     const { date, last } = read(m);
-    return last >= date;
+    // «내일부터 3일 휴가» is three days off, not a month until the third
+    const mayCount = /부터 ?\d{1,2} ?일$/u.test(m[0]);
+    return last >= date && !(mayCount && last.getMonth() !== date.getMonth());
   };
   const range = cut.takeWhere(DATE_RANGE, (m) => SURE.test(m[0]) && inOrder(m));
   if (range) return read(range);
@@ -210,7 +219,7 @@ const PART = `(?:${PARTS})에? ?`;
 /** «이분» is a person, not two minutes; «3분기» is a quarter, but «30분기획» begins with the minutes */
 const MINUTES =
   `(?:\\d{2} ?분|(?:\\d|${SINO_TENS}|[일삼사오육칠팔구](?=분)) ?분(?!기|의))` +
-  `(?!간(?!담회)| ?동안| ?짜리| ?전(?!시|화|체))`;
+  `(?!간(?!담회)| ?동안| ?짜리|전(?!시|화|체|략|문가)| 전${WHOLE_WORD})`;
 /** «10시반», «10시 반», but «10시 반장» is ten o'clock and a word */
 const HALF = `(?:반(?!장|차|상회|찬)| 반(?=${TAIL}${END}))`;
 const AFTER_HOUR = `(?: ?(?:${MINUTES})|(?<=시)\\d{2}(?![\\d\\p{L}])|${HALF})?`;
@@ -301,7 +310,7 @@ const HOURS_LONG = `(?:(?<![\\d.])\\d{1,3}(?:\\.\\d{1,2})?|${START}(?:${NATIVE_N
 const MINUTES_LONG = `(?:(?<![\\d.])\\d{1,3}|${START}${SINO_TENS}) ?분(?!기|의)`;
 const SPAN = `(?:${HOURS_LONG}(?: ?\\d{1,2} ?분(?!기|의)|${HALF})?|${MINUTES_LONG})`;
 const READ_SPAN = whole(`(?:(\\S+?) ?시간)?(?: ?(\\S+?) ?분| ?(반))?`);
-const LENGTH = rx(`(${SPAN})(?:간| ?동안| ?짜리)?(?! ?[전후뒤])`);
+const LENGTH = rx(`(${SPAN})(?:간| ?동안| ?짜리)?(?!${BEFORE_AFTER})`);
 const LATER = rx(`(${SPAN}) ?[후뒤]${WORD_TAIL}${END}`);
 
 const minutesOf = (piece: string): number => {
@@ -314,7 +323,7 @@ const minutesOf = (piece: string): number => {
 // ---- the phrase
 
 /** «12월 24~26일», «28~30일», «12/24~26»: the first or the last day takes what it lacks from the other */
-const BARE_FIRST_DAY = new RegExp(`((?:월 ?|(?<![\\d월/.:-]))\\d{1,2}) ?[~–—-] ?(?=\\d{1,2} ?일${NOT_COUNTED})`);
+const BARE_FIRST_DAY = new RegExp(`((?:월 ?|(?<![\\d월/.:-]))\\d{1,2}) ?[~–—-] ?(?=\\d{1,2} ?일${NOT_COUNTED})`, "u");
 const fullRanges = (text: string): string =>
   text
     .replace(BARE_FIRST_DAY, "$1일~")
