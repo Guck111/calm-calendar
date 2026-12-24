@@ -28,6 +28,8 @@ describe("European quick add: dates", () => {
 
   it("a title with the word 'undefined' is not a weekday", () => {
     expect(de("undefined Vortrag").start).toEqual(at(4));
+    expect(de("Mittwoch undefined Vortrag")).toMatchObject({ title: "undefined Vortrag", start: at(4) });
+    expect(fr("undefined mercredi revue")).toMatchObject({ title: "undefined revue", start: at(4) });
   });
 
   it("a weekday followed by a date is not a bare hour", () => {

@@ -30,9 +30,10 @@ export const parseQuickEs = makeEuParser({
   at: "a\\s+las?",
   from: "de|desde",
   to: "a|hasta",
-  // a bare «2h» is a duration; «a las 19h» is a time
+  // a bare «2h» is a duration; «a las 19h» and «21h» are times
   hourWord: "(?!)",
-  hourWordAfterAt: "h|hs|horas?",
+  hourWordAfterAt: "h|hs|hrs|horas?",
+  clockMark: { word: "h|hs|hrs", between: "entre", and: "y" },
   am: `(?:de|por)\\s+la\\s+(?:${MAÑANA}|madrugada)`,
   pm: "(?:de|por)\\s+la\\s+(?:tarde|noche)|del\\s+mediod[ií]a",
   noon: "(?:al\\s+|el\\s+)?mediod[ií]a",

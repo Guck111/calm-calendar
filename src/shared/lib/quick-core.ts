@@ -23,6 +23,11 @@ export const R = "(?![\\p{L}\\p{M}\\d])";
 // the group is needed so the boundaries apply to all alternatives of «завтра|tmrw», not just the outer ones
 export const re = (body: string) => new RegExp(`${L}(?:${body})${R}`, "iu");
 
+/** The dot of a short word, «ven.», «нояб.», before a number that belongs to it: «ven. 18 ciné». After a longer word the
+ *  dot ends a sentence: «dîner jeudi. 5 amis viennent»; so it does after `full`, short words written in full («мая») */
+export const shortDot = (letters = 4, full = "(?!)") =>
+  `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})(?<!${full})\\.)?`;
+
 /** Zeros of digits typed instead of 0–9: Arabic, Persian, Devanagari, Bengali, full-width */
 const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];
 
@@ -55,11 +60,20 @@ export type Cut = {
   takeWhere: (r: RegExp, accept: (m: RegExpMatchArray) => boolean) => RegExpMatchArray | null;
 };
 
+/** The dots right after a recognized piece go with it: «ven. 19h», «50 min.», «dinner tomorrow.». Not a dot with a letter
+ *  after it («today.com»), nor one between digits («at 7.30») */
+const DOTS_AFTER = /\.+(?![\p{L}.])(?:(?<=\p{L}\.)|(?!\d))/uy;
+
+const pieceEnd = (text: string, end: number): number => {
+  DOTS_AFTER.lastIndex = end;
+  return end + (DOTS_AFTER.exec(text)?.[0].length ?? 0);
+};
+
 export const cutter = (input: string): Cut => {
   const state = { text: ` ${input} ` };
   const remove = (m: RegExpMatchArray) => {
     const at = m.index ?? 0;
-    state.text = `${state.text.slice(0, at)} ${state.text.slice(at + m[0].length)}`;
+    state.text = `${state.text.slice(0, at)} ${state.text.slice(pieceEnd(state.text, at + m[0].length))}`;
   };
   return {
     get text() {
@@ -131,14 +145,13 @@ export const takeTags = (cut: Cut, calendars: QuickCalendar[]) => {
   };
 };
 
-/** The rest of the string is the title; dangling prepositions at the edges are removed */
+/** The rest of the string is the title; dangling prepositions and commas at the edges are removed */
 export const cleanTitle = (text: string, prepositions: string): string =>
   text
     .replace(/\s+/g, " ")
-    .trim()
+    .replace(/^[\s,]+|[\s,]+$/g, "")
     .replace(new RegExp(`^(?:${prepositions})\\s+`, "iu"), "")
-    .replace(new RegExp(`\\s+(?:${prepositions})$`, "iu"), "")
-    .trim();
+    .replace(new RegExp(`\\s+(?:${prepositions})$`, "iu"), "");
 
 /** «ужин с Олей» → «Ужин с Олей»; a first word with its own capitals («iPhone») is left as typed */
 export const capitalizeTitle = (title: string, locale: string): string => {

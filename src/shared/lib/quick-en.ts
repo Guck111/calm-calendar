@@ -8,6 +8,7 @@ import {
   cutter,
   nextWeekday,
   re,
+  shortDot,
   takeTags,
   upcomingDate,
   validTime,
@@ -138,7 +139,8 @@ const DAY_WORDS = [
   "tonight",
   "tomorrow",
   "tmrw",
-  ...WEEKDAYS.map((w) => `(?:(?:on|next)\\s+)?(?:${w})`),
+  // not the day of a date: "Fri 6 Nov"
+  ...WEEKDAYS.map((w) => `(?:(?:on|next)\\s+)?(?:${w})${shortDot(5)}(?!\\s+\\d{1,2}\\s+(?:${MONTHS.join("|")}))`),
   `${MONTH.replace("(", "(?:")}\\s+\\d{1,2}${ORDINAL}`,
 ].join("|");
 const BARE_HOUR = new RegExp(
