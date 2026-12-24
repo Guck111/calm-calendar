@@ -41,8 +41,22 @@ export const yearNear = (now: Date): string =>
 export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/])";
 export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|miles?|lbs?|км|кг|см|мм|шт|чел|руб|грн|كم|كغ)${WORD_END}))`;
 
+/** «fri 18 dinner at 5 Elm Street»: beside a number after the day, «at 5» is an hour only with no word after it */
+export const NO_WORD_AFTER = "(?!\\s+\\p{L})";
+
+/** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
+ *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
+export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string): T => {
+  if (!bare.test(phrase)) return read(phrase, "");
+  const found = read(phrase, NO_WORD_AFTER);
+  return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
+};
+
 /** The first pattern found in the string is cut out of it */
 export const takeFirst = (cut: Cut, patterns: RegExp[]) => {
-  const found = patterns.find((r) => r.test(cut.text));
-  return found ? cut.take(found) : null;
+  for (const pattern of patterns) {
+    const found = cut.take(pattern);
+    if (found) return found;
+  }
+  return null;
 };

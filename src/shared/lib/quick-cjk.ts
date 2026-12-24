@@ -185,8 +185,9 @@ export const makeCjkParser = (v: CjkVocab) => {
       .split(/\s+/)
       .filter((part) => !alone.test(part))
       .map((part) => (edges ? part.replace(edges, "") : part))
-      .filter(Boolean)
-      .join(" ");
+      .filter((part) => part !== "" && part !== ",")
+      .join(" ")
+      .replace(/,$/, "");
 
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const cut = cutter(kanjiToDigits(input));

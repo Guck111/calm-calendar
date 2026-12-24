@@ -104,30 +104,31 @@ export const makeIndicParser = (raw: IndicVocab) => {
     return null;
   };
 
-  const NUM = `(?:\\d{1,2}(?::\\d{2})?|${v.oneAndHalf}|${v.twoAndHalf})`;
+  const NUM = `(?:\\d{1,2}(?::\\d{2}|\\.[0-5]\\d)?|${v.oneAndHalf}|${v.twoAndHalf})`;
   const NOT_DURATION = `(?!\\s*(?:${v.minute}|${v.hour})(?![\\p{L}\\p{M}]))`;
   const CLOCK = `(?:(?:${v.am}|${v.pm}|${v.night})\\s*)?(?:(?:${v.half}|${v.quarterPast}|${v.quarterTo})\\s*)?${NUM}${NOT_DURATION}(?:\\s*(?:${v.hourWord}))?`;
   const ONE = new RegExp(
     `^(?:(${v.am})|(${v.pm})|(${v.night}))?\\s*(?:(${v.half})|(${v.quarterPast})|(${v.quarterTo}))?\\s*` +
-      `(?:(\\d{1,2})(?::(\\d{2}))?|(${v.oneAndHalf})|(${v.twoAndHalf}))\\s*(${v.hourWord})?$`,
+      `(?:(\\d{1,2})(?:([:.])(\\d{2}))?|(${v.oneAndHalf})|(${v.twoAndHalf}))\\s*(${v.hourWord})?$`,
     "iu",
   );
 
   type Clock = { h: number; m: number; part?: Part; marked: boolean };
 
-  const readClock = (s: string): Clock | null => {
+  /** dotted: «7.30» is a time with no other mark */
+  const readClock = (s: string, dotted = false): Clock | null => {
     const g = s.trim().match(ONE);
     if (!g) return null;
     const part: Part | undefined = g[1] ? "am" : g[2] ? "pm" : g[3] ? "night" : undefined;
     let h = Number(g[7] ?? 0);
-    let m = Number(g[8] ?? 0);
-    if (g[9]) [h, m] = [1, 30];
-    if (g[10]) [h, m] = [2, 30];
+    let m = Number(g[9] ?? 0);
+    if (g[10]) [h, m] = [1, 30];
+    if (g[11]) [h, m] = [2, 30];
     if (g[4]) m = 30;
     if (g[5]) m = 15;
     if (g[6]) [h, m] = [h - 1, 45];
-    // a bare number is not a time; «डेढ़» without «बजे» is more likely a duration
-    const marked = Boolean(part || g[4] || g[5] || g[6] || g[8] !== undefined || g[11]);
+    // a bare number is not a time, «99.50» may be a sum; «डेढ़» without «बजे» is more likely a duration
+    const marked = Boolean(part || g[4] || g[5] || g[6] || g[8] === ":" || (g[8] && dotted) || g[12]);
     return { h, m, part, marked };
   };
 
@@ -144,7 +145,7 @@ export const makeIndicParser = (raw: IndicVocab) => {
   const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
     if (cut.take(re(v.midnight))) return { h: 0, m: 0 };
 
-    const pair = (m: RegExpMatchArray) => [readClock(m[1]), readClock(m[2])] as const;
+    const pair = (m: RegExpMatchArray) => [readClock(m[1], evening), readClock(m[2], evening)] as const;
     const range = cut.takeWhere(
       re(`(${CLOCK})\\s*(?:${v.from}|-|–|—)\\s*(${CLOCK})(?:\\s*(?:${v.until}))?`),
       (m) => {
@@ -161,9 +162,11 @@ export const makeIndicParser = (raw: IndicVocab) => {
       }
     }
 
-    const one = cut.takeWhere(re(CLOCK), (m) => Boolean(readClock(m[0])?.marked));
+    // «this evening 7.30» is a time too, once nothing else in the phrase is
+    const one = cut.takeWhere(re(CLOCK), (m) => Boolean(readClock(m[0])?.marked))
+      ?? cut.takeWhere(re(CLOCK), (m) => evening && Boolean(readClock(m[0], true)?.marked));
     if (one) {
-      const c = readClock(one[0]);
+      const c = readClock(one[0], evening);
       if (c) {
         const h = to24(c.h, c.part, evening);
         if (validTime(h, c.m)) return { h, m: c.m };

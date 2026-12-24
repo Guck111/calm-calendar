@@ -18,7 +18,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, monthsOf, yearNear } from "./quick-words";
+import { HOUR, NOT_AMOUNT, hourAfterDay, monthsOf, yearNear } from "./quick-words";
 
 /** the apostrophe is written with three characters, and often skipped: «п'ятниця», «п’ятниця», «пʼятниця», «пятниця» */
 const APOS = "['’ʼ]?";
@@ -107,7 +107,7 @@ const parseDate = (cut: Cut, now: Date): Date | null => {
 const PART = "(ранку|дня|вечора|ночі)";
 const CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
 
-const parseTime = (cut: Cut): TimeRange | null => {
+const parseTime = (cut: Cut, end: string): TimeRange | null => {
   // «з 19 до 21», «19:00-20:30»
   const range = cut.take(re(`(?:(?:з|із|від)\\s+)?${CLOCK}(?:\\s*${PART})?\\s*(?:-|–|—|до)\\s*${CLOCK}(?:\\s*${PART})?`));
   if (range) {
@@ -125,7 +125,9 @@ const parseTime = (cut: Cut): TimeRange | null => {
     if (validTime(h, m)) return { h, m };
   }
   // «о 7 вечора», «об 11»
-  const short = cut.take(re(`(?:о|об)\\s+(\\d{1,2})(?:\\s*${PART})?(?!\\s*(?:хв(?:илин[аиу]?)?|год(?:ин[аиу]?)?|г)${R})`));
+  const short = cut.take(re(`(?:о|об)\\s+(\\d{1,2})(?:\\s*${PART}|${end})(?!\\s*(?:хв(?:илин[аиу]?)?|год(?:ин[аиу]?)?|г)${R})`))
+    // «7 вечора» without a preposition: from five on it is no number of evenings, that would be «5 вечорів»
+    ?? cut.take(re(`([5-9]|1[0-2])\\s*${PART}`));
   if (short) {
     const h = toHour(Number(short[1]), short[2]);
     if (validTime(h, 0)) return { h, m: 0 };
@@ -156,11 +158,18 @@ const BARE_HOUR = new RegExp(
   "iu",
 );
 
-export const parseQuickUk = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-  const cut = cutter(input.replace(BARE_HOUR, (_, day: string, hour: string) => `${day} о ${hour}`));
+/** the start of a range or an hour, with a day after it: «с 9 завтра до 11», «о 7 завтра …» */
+const OPENER = new RegExp(`${L}(?:з|із|від|о|об)\\s+${CLOCK}\\s*$`, "iu");
+
+/** end: what must not follow an hour */
+const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
+  const cut = cutter(phrase, OPENER);
   const tags = takeTags(cut, calendars);
   const date = parseDate(cut, now);
-  const time = parseTime(cut);
+  const time = parseTime(cut, end);
   const duration = parseDuration(cut);
   return assemble({ title: cleanTitle(cut.text, "у|в|о|об|з|із|від|на|до"), date, time, duration, ...tags }, now);
 };
+
+export const parseQuickUk = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
+  hourAfterDay((phrase, end) => read(phrase, end, now, calendars), input, BARE_HOUR, "о");

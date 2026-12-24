@@ -5,8 +5,8 @@ const HOUR = "ঘণ্টা|ঘন্টা";
 /** «-এ» is written joined: «শুক্রবারে», «রাতে», «সকালে» */
 const LOC = "(?:ে|য়)?";
 
-/** «নভেম্বর», «নভেম্বরে», «নভেম্বরের»: a month with each of its case endings */
-const inCases = (month: string): string => ["", "ের", "র", "ে", "তে"].map((ending) => `${month}${ending}/99`).join("|");
+/** «নভেম্বর», «নভেম্বরে», «নভেম্বরের», «নভেম্বরেই»: a month with each of its case endings, also with the «ই» of "just" */
+const inCases = (month: string): string => ["", "ের", "র", "ে", "তে", "ই", "েই", "তেই"].map((ending) => `${month}${ending}/99`).join("|");
 
 export const parseQuickBn = makeIndicParser({
   today: "আজ",

@@ -53,7 +53,7 @@ export const parseQuickPt = makeEuParser({
   // «19h» is a time; a duration is «durante 2h» or «2 horas»
   hourWord: "h",
   hourWordAfterAt: "horas?|hs|hrs",
-  clockMark: { word: "hs|hrs", between: "entre(?:\\s+[àa]s)?", and: "e(?:\\s+[àa]s)?" },
+  clockMark: { word: "hs|hrs", between: "entre(?:\\s+[àa]s)?", and: "e(?:\\s+[àa]s)?", afterDay: "hs|hrs" },
   am: "da\\s+(?:manh[ãa]|madrugada)",
   pm: "da\\s+(?:tarde|noite)",
   noon: "(?:o\\s+)?meio[-\\s]dia",
