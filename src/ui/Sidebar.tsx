@@ -315,8 +315,8 @@ export const Sidebar = ({ intro = false }: { intro?: boolean }) => {
 
   return (
     <>
-      {pulledOut && <div className={s.scrim} onMouseDown={() => close()} />}
-      <aside id="sidebar" className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
+      {pulledOut && <div className={s.scrim} data-scrim="" onMouseDown={() => close()} />}
+      <aside id="sidebar" data-holds-focus={pulledOut ? "" : undefined} className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
         <PanelHidden.Provider value={!shown}>
           <Brand />
           <button type="button" className={cx(k.key, k.accentGlass, s.create)} onClick={() => create()} title={t.common.newEvent}>

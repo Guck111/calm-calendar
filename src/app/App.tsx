@@ -340,7 +340,7 @@ const Screen = () => {
           )}
           {actionError && <ActionErrorBar text={actionError} />}
           {intro ? null : loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
-          <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
+          <div className={s.view} data-focus-view="">{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
         </main>
         <EventEditor />
         <UndoToast />

@@ -125,6 +125,8 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
       if (commands[current]) run(commands[current]);
     } else if (e.key === "Escape") {
       e.preventDefault();
+      // the form or the card under the menu stays
+      e.stopPropagation();
       onClose();
     }
   };

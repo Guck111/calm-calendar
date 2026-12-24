@@ -18,6 +18,7 @@ import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shar
 import { followUiSound } from "./model/ui-sound";
 import { keepImeKeys } from "./shared/lib/ime";
 import { catchUnhandled } from "./shared/lib/log";
+import { keepFocus } from "./ui/focus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 // one page for six windows: main, widget (?window=widget), prominent reminder
@@ -46,6 +47,7 @@ document.documentElement.dataset.window = isWidget
 catchUnhandled();
 // before anything listens to the keys
 keepImeKeys();
+keepFocus();
 
 // apply theme, style and fonts before the first render to avoid flicker
 applyTheme(readTheme());

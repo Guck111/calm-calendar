@@ -398,7 +398,7 @@ export const TimeGrid = () => {
                     aria-hidden
                   />
                 )}
-                {layoutDay(shown, day).map(({ event, startMin, endMin, column, columns: count }) => {
+                {layoutDay(shown, day).flatMap(({ event, startMin, endMin, column, columns: count }) => {
                   const lifted = lifting && drag.event.key === event.key;
                   const settle = settling.has(event.key) ? offset(event.key) : undefined;
                   const motion = settle && ({ "--drag-x": `${settle.x}px`, "--drag-y": `${settle.y}px` } as CSSProperties);

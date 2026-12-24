@@ -147,6 +147,7 @@
 
 .close {
   position: absolute;
+  z-index: 1; /* it comes before the card, first for the keyboard */
   inset-block-start: 8px;
   inset-inline-end: 8px;
   width: 36px;

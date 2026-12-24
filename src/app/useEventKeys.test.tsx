@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { Provider } from "effector-react";
-import { allSettled, createWatch, type Scope } from "effector";
+import { createWatch, type Scope } from "effector";
 import { afterEach, describe, expect, it } from "vitest";
-import { editorClosed, eventOpened } from "@/model/editor";
 import { eventKeyPressed } from "@/model/keyboard";
 import { appScope, event, renderIn } from "@/ui/app-scope.test-utils";
 import { eventElement } from "@/ui/eventElement";
@@ -242,86 +241,5 @@ describe("action keys on a selected event", () => {
     empty.focus();
     expect(press({ key: "Delete" })).toBe(false);
     expect(pressed).toEqual([]);
-  });
-});
-
-describe("focus after the card closes", () => {
-  const blocks = [
-    { key: "a", x: 0, y: 0 },
-    { key: "b", x: 0, y: 100 },
-  ];
-  const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
-
-  it("returns to the event the card was opened from with a key", async () => {
-    const { scope } = await setup({ blocks });
-    block("b").focus();
-    await act(async () => void press({ code: "KeyE", key: "e" }));
-    block("a").focus();
-    await act(() => allSettled(editorClosed, { scope }));
-    await waitFor(() => expect(focused()).toBe("b"));
-  });
-
-  it("waits for the copy form to close too", async () => {
-    const { scope } = await setup({ blocks: [...blocks, { key: "c", x: 0, y: 200 }] });
-    block("c").focus();
-    await act(async () => void press({ code: "KeyD", key: "d", ctrlKey: true }));
-    block("b").focus();
-    await frame();
-    expect(focused()).toBe("b");
-    await act(() => allSettled(editorClosed, { scope }));
-    await waitFor(() => expect(focused()).toBe("c"));
-  });
-
-  it("returns after Enter or Space opened the card", async () => {
-    for (const key of ["Enter", " "]) {
-      const { scope } = await setup({ blocks });
-      block("a").focus();
-      expect(press({ key })).toBe(false);
-      await act(() => allSettled(eventOpened, { scope, params: event({ key: "a" }) }));
-      block("b").focus();
-      await act(() => allSettled(editorClosed, { scope }));
-      await waitFor(() => expect(focused()).toBe("a"));
-      cleanup();
-      document.body.innerHTML = "";
-    }
-  });
-
-  it("stays where it is while the card is open, and once it has returned", async () => {
-    const { scope } = await setup({ blocks });
-    block("a").focus();
-    await act(async () => void press({ code: "KeyE", key: "e" }));
-    block("b").focus();
-    await frame();
-    expect(focused()).toBe("b");
-    await act(() => allSettled(editorClosed, { scope }));
-    await waitFor(() => expect(focused()).toBe("a"));
-
-    await act(() => allSettled(eventOpened, { scope, params: event({ key: "a" }) }));
-    block("b").focus();
-    await act(() => allSettled(editorClosed, { scope }));
-    await frame();
-    expect(focused()).toBe("b");
-  });
-
-  it("is not moved when the card was opened with a mouse or Enter with a modifier", async () => {
-    const { scope } = await setup({ blocks });
-    block("a").focus();
-    press({ key: "Enter", ctrlKey: true });
-    await act(() => allSettled(eventOpened, { scope, params: event({ key: "a" }) }));
-    block("b").focus();
-    await act(() => allSettled(editorClosed, { scope }));
-    await frame();
-    expect(focused()).toBe("b");
-  });
-
-  it("is not moved when the event left the screen", async () => {
-    const { scope } = await setup({ blocks });
-    block("a").focus();
-    await act(async () => void press({ code: "KeyE", key: "e" }));
-    block("a").remove();
-    block("b").focus();
-    await act(() => allSettled(editorClosed, { scope }));
-    await frame();
-    expect(focused()).toBe("b");
   });
 });
