@@ -2,7 +2,7 @@
 // Words are written with or without spaces («다음 주»/«다음주», «10시 반»/«10시반»), and particles stick to what they
 // follow («7시에», «24일부터»), so a boundary is asked for only where a piece could be a part of another word:
 // «한 시간», «10시 반장», «3분기», «오늘의집» stay in the title.
-import { addDays, addMinutes, addMonths, daysBetween, startOfDay } from "./date";
+import { addDays, addMinutes, addMonths, daysBetween, isSameDay, startOfDay } from "./date";
 import {
   assemble,
   cutter,
@@ -177,7 +177,8 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   if (sure) {
     const date = readDate(sure[0], today, today);
     // a weekday of another date stays in the title
-    cut.take(weekdaysFit(sure[0], date) ? ONE_DATE : DATE_ITSELF);
+    if (weekdaysFit(sure[0], date)) cut.take(ONE_DATE);
+    else cut.takeWhere(DATE_ITSELF, (m) => isSameDay(readDate(m[0], today, today), date));
     return { date };
   }
   const days = cut.takeWhere(DATE_RANGE, inOrder);
