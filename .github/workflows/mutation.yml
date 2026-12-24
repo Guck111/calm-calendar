@@ -13,7 +13,6 @@ on:
       - "scripts/stryker-shard.mjs"
       - "scripts/stryker-shards.json"
       - "scripts/shard-results.mjs"
-      - "scripts/seed-shards.mjs"
       - "scripts/mutation-plan.mjs"
       - "scripts/mutation-score.mjs"
       - "scripts/mutants-in-diff.mjs"
@@ -77,50 +76,6 @@ jobs:
           path: stryker-start.json
           key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
           restore-keys: stryker-results-
-
-      # Only for the change from the 4 old shards: their saved results as the one file the runs start from now.
-      # Once a run on main has saved its results, delete the steps from here to the next empty line, scripts/seed-shards.mjs
-      # with its test and its line in "paths" above
-      - id: old0
-        if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: reports/stryker-incremental-0.json
-          key: stryker-incremental-0-${{ github.sha }}
-          restore-keys: stryker-incremental-0-
-      - id: old1
-        if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: reports/stryker-incremental-1.json
-          key: stryker-incremental-1-${{ github.sha }}
-          restore-keys: stryker-incremental-1-
-      - id: old2
-        if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: reports/stryker-incremental-2.json
-          key: stryker-incremental-2-${{ github.sha }}
-          restore-keys: stryker-incremental-2-
-      - id: old3
-        if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: reports/stryker-incremental-3.json
-          key: stryker-incremental-3-${{ github.sha }}
-          restore-keys: stryker-incremental-3-
-      - name: Start from the results of the old shards
-        if: steps.diff.outputs.app == 'true' && steps.incremental.outputs.cache-matched-key == ''
-        env:
-          KEYS: ${{ github.event_name != 'pull_request' && join(steps.*.outputs.cache-matched-key, ' ') || '' }}
-        run: |
-          for key in $KEYS; do
-            shard=${key#stryker-incremental-}
-            shard=${shard%%-*}
-            git -c core.quotePath=false diff --unified=0 "${key##*-}...HEAD" -- src > changes.diff
-            node scripts/forget-stale-results.mjs "reports/stryker-incremental-$shard.json" changes.diff
-          done
-          node scripts/seed-shards.mjs reports stryker-start.json
 
       # Stryker reuses a mutant that survived or had no test when no new test covers it, and a test that kills a mutant
       # only while its module loads never counts as covering it. Such results of the changed files are tested again:
