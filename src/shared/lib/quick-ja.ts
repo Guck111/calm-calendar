@@ -16,7 +16,6 @@ export const parseQuickJa = makeCjkParser({
   pm: "午後|夕方|夜",
   noon: "正午",
   rangeSep: "-|–|—|~|〜|から",
-  rangeEnd: "まで",
   durMinute: "分間?",
   durHour: "時間",
   halfHour: "半時間|30分間",

@@ -1,5 +1,5 @@
-// Phrases written by a reviewer who had neither the parsers nor the grid of quick-grid.test-utils.ts open, with the answers put
-// down before the first run: a net that knows nothing of the forms the parsers were made for.
+// Phrases written by a reviewer from their own head, without the parsers and the grid of quick-grid.test-utils.ts open and with
+// the answers put down before the first run. The ones no parser reads yet are left out.
 import { describe, expect, it } from "vitest";
 import type { Lang } from "@/shared/i18n";
 import { parseQuick } from "./quick";

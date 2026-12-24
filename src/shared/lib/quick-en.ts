@@ -138,14 +138,12 @@ const parseTime = (cut: Cut, evening: boolean, end: string): TimeRange | null =>
   // "7-9pm", "from 2 to 3:30pm", "19:00-20:30", "11am-1pm"
   const range = takeFirst(cut, RANGES);
   if (range) {
-    const [startH, endH] = [Number(range[1]), Number(range[4])];
+    const [startH, m, endH, em] = [1, 2, 4, 5].map((i) => Number(range[i] ?? 0));
     const endPart = range[6];
-    // "7-9pm": the start takes the end's am/pm, unless that would put it after the end ("11-1pm")
-    const startPart = range[3] ?? (endPart && !(endPart.toLowerCase() === "p" && startH > endH && startH !== 12) ? endPart : undefined);
-    const h = to24(startH, startPart);
-    const m = Number(range[2] ?? 0);
+    // "7-9pm": the start takes the end's am/pm, unless that would not put it before the end ("11-1pm", "6-6pm")
+    const isLater = startH !== 12 && startH * 60 + m >= endH * 60 + em;
+    const h = to24(startH, range[3] ?? (endPart?.toLowerCase() === "p" && isLater ? undefined : endPart));
     const eh = to24(endH, endPart);
-    const em = Number(range[5] ?? 0);
     if (validTime(h, m) && validTime(eh, em)) return { h, m, endH: eh, endM: em };
   }
 

@@ -48,7 +48,8 @@ export const parseQuick = (
   calendars: QuickCalendar[] = [],
   language: Lang = uiLang,
 ): QuickResult => {
-  const text = normalizeInput(input);
+  // for the parsers two spaces in a row show where a piece was cut out, so the ones a person typed become one
+  const text = normalizeInput(input).replace(/\s+/g, " ");
   const phraseLanguage = phraseLang(text, language);
   const parsed = PARSERS[phraseLanguage](text, now, calendars);
   const result = { ...parsed, title: capitalizeTitle(parsed.title, phraseLanguage) };

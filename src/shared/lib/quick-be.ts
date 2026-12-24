@@ -109,12 +109,11 @@ const CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
 
 const parseTime = (cut: Cut, end: string): TimeRange | null => {
   // «з 19 да 21», «19:00-20:30»
-  const range = cut.take(re(`(?:(?:з|ад)\\s+)?${CLOCK}(?:\\s*${PART})?${joinsRange("да", "\\\\d{1,2}[:.]\\\\d{2}")}${CLOCK}(?:\\s*${PART})?`));
+  const range = cut.take(re(`(?:(?:з|ад)\\s+)?${CLOCK}(?:\\s*${PART})?${joinsRange("да", "\\d{1,2}[:.]\\d{2}")}${CLOCK}(?:\\s*${PART})?`));
   if (range) {
     const endH = toHour(Number(range[4]), range[6]);
-    const h = toHour(Number(range[1]), range[3] ?? sharedPart(Number(range[1]), endH, range[6], toHour));
-    const m = Number(range[2] ?? 0);
-    const endM = Number(range[5] ?? 0);
+    const [m, endM] = [Number(range[2] ?? 0), Number(range[5] ?? 0)];
+    const h = toHour(Number(range[1]), range[3] ?? sharedPart([Number(range[1]), m], [endH, endM], range[6], toHour));
     if (validTime(h, m) && validTime(endH, endM)) return { h, m, endH, endM };
   }
   // «19:00», «а 19.30»

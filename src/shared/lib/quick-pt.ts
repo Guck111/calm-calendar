@@ -1,5 +1,5 @@
 // Portuguese quick add: "amanhã 19h aula de inglês 50 min #pessoal @Escritório".
-import { GAP } from "./quick-core";
+import { BREAK, GAP } from "./quick-core";
 import { makeEuParser } from "./quick-eu";
 import { betweenHs, monthsOf } from "./quick-words";
 
@@ -37,7 +37,7 @@ export const parseQuickPt = makeEuParser({
   weekdays: [
     `seg(?:unda)?${FEIRA}`,
     // a bare «ter» is the verb, so only «terça», «ter.» beside a time or at the start of the phrase
-    `ter[çc]a${FEIRA}|ter(?=\\.[,\\s${GAP}]*(?:(?:[àa]s?|das?|de(?:sde)?|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
+    `ter[çc]a${FEIRA}|ter(?=\\.[,\\s${GAP}${BREAK}]*(?:(?:[àa]s?|das?|de(?:sde)?|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
     `qua(?:rta)?${FEIRA}`,
     `qui(?:nta)?${FEIRA}`,
     `sex(?:ta)?${FEIRA}`,

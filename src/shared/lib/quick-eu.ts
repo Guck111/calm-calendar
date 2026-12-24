@@ -242,13 +242,13 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
       // «7 de la tarde» without a preposition
       [re(`(\\d{1,2})\\s*(${v.am}|${v.pm})`), (m) => [withPart(Number(m[1]), m[2], evening), 0]],
     ];
-    const found = cut.indexOf(new RegExp(BREAK)) ?? Infinity;
-    const ordered = singles
+    const byPlace = singles
       .map(([r, read]) => ({ r, read, at: cut.indexOf(r) ?? Infinity }))
-      // the hour the parser has found itself comes first: «voo 14h sexta 9 hs»
-      .sort((a, b) => Number(b.at >= found) - Number(a.at >= found) || a.at - b.at);
+      .sort((a, b) => a.at - b.at);
+    // the hour the parser has found itself comes first: «voo 14h sexta 9 hs»
+    const own = singles.map(([r, read]) => ({ r: new RegExp(`(?<=${BREAK}\\s*)${r.source}`, r.flags), read }));
     const take = (accept: (text: string) => boolean) => {
-      for (const { r, read } of ordered) {
+      for (const { r, read } of [...own, ...byPlace]) {
         const m = cut.takeWhere(r, ([text]) => accept(text));
         if (!m) continue;
         const [h, min] = read(m);

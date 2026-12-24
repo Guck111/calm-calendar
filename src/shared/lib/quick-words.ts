@@ -68,8 +68,8 @@ export const nightHour = (h: number): number => (h === 12 ? 0 : h + ([8, 9, 10, 
 
 /** The part of the day of the end of a range, if the start has it too: «с 2 до 4 дня», «с 10 до 2 ночи», but «с 9 до 6 вечера»
  *  begins in the morning */
-export const sharedPart = (start: number, end: number, part: string | undefined, toHour: (h: number, part?: string) => number): string | undefined =>
-  toHour(start, part) <= end || /^ноч/iu.test(part ?? "") ? part : undefined;
+export const sharedPart = ([h, m]: [number, number], [endH, endM]: [number, number], part: string | undefined, toHour: (h: number, part?: string) => number): string | undefined =>
+  part && (toHour(h, part) * 60 + m < endH * 60 + endM || /ноч/iu.test(part)) ? part : undefined;
 
 /** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20». `prefix`: the words that make it an hour */
 export const looseNumber = (prefix: string): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])0?[1-6])`;

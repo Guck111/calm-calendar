@@ -41,8 +41,6 @@ export type CjkVocab = {
   noon: string;
   /** between the start and end of a range */
   rangeSep: string;
-  /** after the end of a range: «まで» */
-  rangeEnd?: string;
   durMinute: string;
   durHour: string;
   /** "half an hour" */
@@ -147,7 +145,7 @@ export const makeCjkParser = (v: CjkVocab) => {
   const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
     if (cut.take(rx(v.noon))) return { h: 12, m: 0 };
 
-    const range = cut.take(rx(`(${TIME})\\s*${GAP}?\\s*(?:${v.rangeSep})\\s*(${TIME})${v.rangeEnd ? `(?:\\s*(?:${v.rangeEnd}))?` : ""}`));
+    const range = cut.take(rx(`(${TIME})\\s*${GAP}?\\s*(?:${v.rangeSep})\\s*(${TIME})`));
     if (range) {
       const a = readClock(range[1]);
       const b = readClock(range[2]);

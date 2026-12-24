@@ -28,6 +28,7 @@ describe("quick add: of two readings", () => {
   it.each<[GridLang, string, string, Date]>([
     ["en", "Dinner 6 Nov 10", "Dinner 6", at(0, 0, 10)],
     ["en", "Room 5 Nov 6", "Room 5", at(0)],
+    ["en", "Room  5 Nov 6", "Room 5", at(0)],
     ["pt", "Lista do que vou ter. Sala 5", "Lista do que vou ter. Sala 5", at(0, 0, 4)],
     ["es", "viernes 3 hs taller", "Taller", at(0)],
     ["es", "viernes 9h taller", "Taller", at(0)],
@@ -129,6 +130,10 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["pt", "sex 10º aniversário 9hs", "10º aniversário", at(9), at(10)],
     ["ar", "غرفة 5 ساعة 10:30 الجمعة", "غرفة 5", at(10, 30), at(11, 30)],
     ["ar", "الجمعة ساعتين 9-11 اجتماع", "اجتماع", at(9), at(11)],
+    ["ru", "смена 6 пт - 18:00", "Смена", at(6), at(18)],
+    ["uk", "зміна 6 пт - 18:00", "Зміна", at(6), at(18)],
+    ["be", "змена 6 пт - 18:00", "Змена", at(6), at(18)],
+    ["en", "Room  5 Nov 6 at 7pm", "Room 5", at(19), at(20)],
     ["ru", "с 5 пт - 7 ужин", "Ужин", at(5), at(7)],
     ["uk", "з 5 пт - 7 вечеря", "Вечеря", at(5), at(7)],
     ["be", "з 5 пт - 7 вячэра", "Вячэра", at(5), at(7)],
@@ -205,6 +210,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["hi", "आज रात ₹9.50 चाय", "₹9.50 चाय"],
     ["hi", "आज शाम 5.10 किमी दौड़", "5.10 किमी दौड़"],
     ["hi", "आज शाम किराया 9.50", "किराया 9.50"],
+    ["hi", "आज शाम किराया  9.50", "किराया 9.50"],
     ["bn", "আজ রাতে ৯.৫০ টাকা", "9.50 টাকা"],
   ])("%s: «%s» has no hour: the evening has a sum or a distance", (lang, phrase, title) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title: title.normalize("NFC"), start: at(0, 0, 4), allDay: true });
