@@ -12,7 +12,7 @@ import { fromEvent } from "./event-draft";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
-import { movedTo } from "@/shared/api/google-events";
+import { draftFromJson, movedTo } from "@/shared/api/google-events";
 import { splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
@@ -208,7 +208,7 @@ export const persistDeleteFx = createEffect<Change[], void>((list) => {
   }
 });
 const saved = readJson<Change[]>(STORAGE_KEY, []);
-const journalOnDisk = Array.isArray(saved) ? saved : [];
+const journalOnDisk = Array.isArray(saved) ? saved.filter((c) => c?.draft).map((c) => ({ ...c, draft: draftFromJson(c.draft) })) : [];
 /** deletions not yet confirmed by Google */
 export const $deleteJournal = createStore<Change[]>(journalOnDisk);
 /** deletions from the previous run that still need to be sent: they wait for a sign-in to their account */
@@ -303,7 +303,7 @@ const barRetired = sample({
 });
 $pending.reset(barRetired);
 
-/** Google gave a final answer or the person chose to keep the event. */
+/** Google gave a final answer or the person chose to keep the event. An error of the app itself is no answer. */
 const settled = merge([
   retiredRetry.map(({ keys }) => keys),
   droppedBySplit.map((dropped) => dropped.map(keyOf)),

@@ -1,9 +1,11 @@
 // Small UI settings (view, hidden calendars). Storage may be unavailable — don't crash.
 
-export const readJson = <T>(key: string, fallback: T): T => {
+import type { FromJson } from "./json";
+
+export const readJson = <T>(key: string, fallback: FromJson<T>): FromJson<T> => {
   try {
     const raw = localStorage.getItem(key);
-    return raw === null ? fallback : (JSON.parse(raw) as T);
+    return raw === null ? fallback : (JSON.parse(raw) as FromJson<T>);
   } catch {
     return fallback;
   }

@@ -8,6 +8,7 @@ import { calendarsTouched, copiesLagFx, eventsChanged, rereadRequested } from "@
 import { scheduleAsked as widgetAsks, shareScheduleFx, windowsShown } from "@/model/schedule";
 import { retryFx } from "@/model/sync";
 import { clearCache, markOnline } from "@/shared/api/cache";
+import type { FromJson } from "@/shared/lib/json";
 import { received, type SharedSchedule } from "@/shared/api/schedule";
 import type { AuthStatus } from "@/shared/api/types";
 import { addMonths, startOfMonth, toDateKey } from "@/shared/lib/date";
@@ -31,7 +32,7 @@ const run = async <T>(unit: EventCallable<T>, { scope, params }: { scope: Scope;
   scopeBind(unit, { scope })(params as T);
   for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done));
 };
-const asMessage = <T>(payload: T): T => JSON.parse(JSON.stringify(payload));
+const asMessage = <T>(payload: T): FromJson<T> => JSON.parse(JSON.stringify(payload));
 
 /** hidden in the tray, as after a start with Windows: nothing but the messages reaches it */
 const startMain = async () => {

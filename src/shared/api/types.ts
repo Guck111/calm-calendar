@@ -249,8 +249,9 @@ type AppErrorKind =
  *  draft: what the failed save has already done or may have done, the next save of the draft starts from it;
  *  retry: another part of the same load failed only for a while, so trying again may load it;
  *  retryIn: Google refused the account for too many requests, its calendars are read again in this many ms;
- *  splitHere: a deletion found its days gone because this app split the series before it, and said so then */
+ *  splitHere: a deletion found its days gone because this app split the series before it, and said so then;
+ *  internal: the app itself broke, Google has not answered */
 export type AppError = {
   kind: AppErrorKind; message: string; status?: number; reason?: string; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
-  splitHere?: true; retryIn?: number;
+  splitHere?: true; retryIn?: number; internal?: true;
 };

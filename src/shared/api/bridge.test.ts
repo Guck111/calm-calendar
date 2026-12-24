@@ -42,8 +42,8 @@ describe("app errors", () => {
   it("anything thrown becomes an app error with a readable message", () => {
     const own: AppError = { kind: "timeout", message: "late" };
     expect(toAppError(own)).toBe(own);
-    expect(toAppError(new Error("boom"))).toEqual({ kind: "other", message: "boom" });
-    expect(toAppError("plain text")).toEqual({ kind: "other", message: "plain text" });
+    expect(toAppError(new Error("boom"))).toEqual({ kind: "other", internal: true, message: "boom" });
+    expect(toAppError("plain text")).toEqual({ kind: "other", internal: true, message: "plain text" });
   });
 });
 
@@ -155,7 +155,7 @@ describe("errors from Rust", () => {
     failWith({ kind: "other", message: "403: not from Google" });
     expect(await caught(getAuthStatus())).toEqual({ kind: "other", message: "403: not from Google" });
     failWith(new Error("disk full"));
-    expect(await caught(getAuthStatus())).toEqual({ kind: "other", message: "disk full" });
+    expect(await caught(getAuthStatus())).toEqual({ kind: "other", internal: true, message: "disk full" });
   });
 
   it("a failed command goes to the log with its original error", async () => {

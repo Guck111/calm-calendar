@@ -123,7 +123,7 @@ describe("loading events from several calendars", () => {
   it("when every calendar failed, the first error is the failure", async () => {
     listEvents.mockRejectedValueOnce(new Error("first")).mockRejectedValueOnce(new Error("second"));
     const result = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry] }), params: { calendars: [personal, work], range, id: 1 } });
-    expect(result).toEqual({ status: "fail", value: { kind: "other", message: "first" } });
+    expect(result).toEqual({ status: "fail", value: { kind: "other", internal: true, message: "first" } });
   });
 
   it("no calendars is an empty week, not a failure", async () => {

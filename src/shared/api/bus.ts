@@ -1,5 +1,6 @@
 // Events between windows (main window and widget). In a browser without Tauri — quietly do nothing.
 import { emit, listen } from "@tauri-apps/api/event";
+import type { FromJson } from "@/shared/lib/json";
 import { logUnhandled } from "@/shared/lib/log";
 import { inTauri, invoke } from "./invoke";
 
@@ -12,7 +13,7 @@ export const broadcast = (name: BusEvent, payload?: unknown): void => {
 };
 
 /** listening: called once the listener is registered, or Tauri refused it; what was sent before has to be asked for */
-export const subscribe = <T>(name: BusEvent, handler: (payload: T) => void, listening?: () => void): (() => void) => {
+export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => void, listening?: () => void): (() => void) => {
   if (!inTauri) {
     listening?.();
     return () => {};
@@ -20,7 +21,8 @@ export const subscribe = <T>(name: BusEvent, handler: (payload: T) => void, list
   // Registration in Tauri is asynchronous: if the component unmounts before it ends, the listener is removed
   // only later, and events in between must not reach the handler of an unmounted component
   let active = true;
-  const unlisten = listen<T>(name, (e) => active && handler(e.payload));
+  type Payload = FromJson<T>;
+  const unlisten = listen<Payload>(name, (e) => active && handler(e.payload));
   const ask = () => {
     if (active) listening?.();
   };
