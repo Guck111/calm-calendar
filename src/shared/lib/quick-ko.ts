@@ -24,7 +24,7 @@ const END = "(?!\\p{L})";
 /** «7시에어컨수리»: the word begins with the particle; «7시에서류제출»: «에» and «서류» */
 const TO_AT = "(?!에어컨|에어로빅|에너지|에세이|에센스|에스컬|에스프레소|에이전|에티켓|에피소드|에버랜드)에";
 /** particles after a date or a time; the ones that also begin words need the word to end */
-const TAIL = `(?:에는|엔${END}|에서${END}|${TO_AT}|(?:부터|까지)(?:는${END})?|쯤(?:(?:에는|에)${END})?|(?:은|는|의|마다|에도|도|만)${END})?`;
+const TAIL = `(?:에는|엔${END}|에서${END}|${TO_AT}|(?:부터|까지)(?:는${END})?|쯤(?:(?:에는|엔|에)${END})?|(?:은|는|의|마다|에도|도|만)${END})?`;
 const WORD_TAIL = `(?:(?:에는|엔|에도|에|부터|까지는|까지|쯤|은|는|의|마다|도|만)${END})?`;
 const TO = "(?:[~–—-]|부터|에서)";
 
@@ -122,7 +122,7 @@ const PART_OF_MEASURE =
   `(?:을|를|만|씩|은|는|의|로|이|가|과|와)?${END}`;
 /** «다음주 금 3시»: one letter names a day only between its week and a time, «다음 주 일 많음» is a lot of work.
  *  A piece cut out of the phrase ends right after it; the phrase itself never does, it has a space around it */
-const WEEK_AND_LETTER = `(?:(?:다음|담|이번) ?주|차주|내주|금주) ?[${DAYS}]`;
+const WEEK_AND_LETTER = `${START}(?:(?:다음|담|이번) ?주|차주|내주|금주) ?[${DAYS}]`;
 
 /** Each other kind of a date: its pattern and how to read it, the longer ones before their own beginnings */
 const DATES: DateRule[] = [
@@ -391,7 +391,7 @@ const inFull = (text: string): string =>
   text
     .replace(SHORT_TOMORROW, "내일")
     .replace(DATE_NOTE, "$1 $2")
-    .replace(/(?:(?<!\d)(\d{1,2}:\d{2}) ?([~–—-]) ?)?(?<![\d:/]|\d-\d{1,2}-)(\d{1,2})(:\d{2})? ?([ap])m(?![a-z])/giu, (_all, from: string | undefined, dash: string, hour: string, minutes: string | undefined, half: string) => {
+    .replace(/(?:(?<!\d)(\d{1,2}:\d{2}) ?([~–—-]) ?)?(?<![\d:/.]|\d-\d{1,2}-)(2[0-3]|[01]?\d)(:\d{2})? ?([ap])m(?![a-z])/giu, (_all, from: string | undefined, dash: string, hour: string, minutes: string | undefined, half: string) => {
       const to = `${half.toLowerCase() === "a" ? "오전" : "오후"} ${hour}${minutes ?? "시"}`;
       return from ? `${withHalfOf(from, to)}${dash}${to}` : to;
     },
