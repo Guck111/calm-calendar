@@ -434,7 +434,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ### Keyboard shortcuts
 - The keys of an input method do nothing in the app, in every field of every window; the next Enter acts, and a word left half typed stays as on screen. Auto: `e2e/ui/ime.e2e.ts` "the keys of an input method do nothing in the app", `e2e/ui/ime.e2e.ts` "Enter right after a word is confirmed adds the task whole, and once", `e2e/ui/ime.e2e.ts` "leaving a field in the middle of a word keeps all that is on screen".
-- The same with the real Japanese and Chinese input methods of Windows: in quick add (its own window too), a new task, the title of an event and the search, confirm a word with Enter, take one back with Esc, choose another with the arrows. User: the input methods have to be added in Windows, and the browser's tests only imitate them.
+- The same with the real Japanese, Chinese and Korean input methods of Windows: in quick add (its own window too), a new task, the title of an event and the search, confirm a word with Enter, take one back with Esc, choose another with the arrows. With the touch keyboard and with the text suggestions of Windows turned on, Enter after an English word acts at the first press. User: these have to be turned on in Windows, and the browser's tests only imitate an input method.
 - View keys D, W, M, A. Auto: `e2e/ui/views.e2e.ts` "view switch: buttons and keys D, W, M, A".
 - Ctrl+K command menu. Auto: `e2e/ui/commands.e2e.ts` "go to a date written in words", `e2e/app/keys.app.mjs` "Ctrl+K opens the command menu, Esc closes it".
 - ? shows the list. Auto: `e2e/ui/shortcuts.e2e.ts` "? opens the list of shortcuts, Esc closes it", `e2e/app/keys.app.mjs` "? opens the list of shortcuts".
