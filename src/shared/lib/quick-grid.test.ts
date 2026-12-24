@@ -38,6 +38,9 @@ describe("quick add: of two readings", () => {
     ["es", "entrega en 8 hs viernes", "Entrega", at(0)],
     ["pt", "gotas a cada 8hs sexta", "Gotas a cada 8hs", at(0)],
     ["es", "Gotas Cada 8 hs, pastilla Cada 12 hs viernes", "Gotas Cada 8 hs, pastilla Cada 12 hs", at(0)],
+    ["es", "antibiótico c/8 hs viernes", "Antibiótico c/8 hs", at(0)],
+    ["es", "gotas cada 4 a 6 hs viernes", "Gotas cada 4 a 6 hs", at(0)],
+    ["pt", "remédio de 8 em 8 hs sexta", "Remédio de 8 em 8 hs", at(0)],
     ["es", "pausa cada 30 min viernes", "Pausa cada 30 min", at(0)],
     ["pt", "gotas cada 12 horas sexta", "Gotas cada 12 horas", at(0)],
   ])("%s: «%s» is a whole day", (lang, phrase, title, start) => {

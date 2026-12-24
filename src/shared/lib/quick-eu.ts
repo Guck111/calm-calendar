@@ -57,7 +57,7 @@ export type EuVocab = {
   /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks). between, and:
    *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3». hourAlone: the ones that
    *  write a time in a phrase with no other one, «dentista 9 hs», from 7 to 12: «3 hs» is a length.
-   *  every: «cada 8 hs» is neither, it stays in the title */
+   *  every: what stands before the number of «cada 8 hs», which is neither and stays in the title */
   clockMark?: { word: string; between: string; and: string; hourAlone: string; every: string };
   /** parts of the day: morning — am, afternoon and evening — pm */
   am: string;
@@ -288,8 +288,8 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     `(?:(?:${v.from}|${v.at}|${v.clockMark?.between ?? v.at})\\s+${NOT_LENGTH}${CLOCK}${RANGE_END}|\\d{1,2}:\\d{2}${RANGE_END}|(?!0?[1-3]\\s*h)\\d{1,2}\\s*(?:${v.hourWord}|${v.clockMark?.word ?? v.hourWord}))\\s*$`,
   );
 
-  /** «cada 8 hs», «cada 30 min»: neither an hour nor a length, wherever it stands */
-  const EVERY = new RegExp(`(?<!\\p{L})(?:${v.clockMark?.every ?? "(?!)"})\\s+\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");
+  /** «cada 8 hs», «c/8 hs», «cada 30 min», «de 8 em 8 horas»: neither an hour nor a length, wherever it stands */
+  const EVERY = new RegExp(`(?<!\\p{L})(?:${v.clockMark?.every ?? "(?!)"})\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");
 
   const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]) => {
     const cut = cutter(phrase, OPENER);
