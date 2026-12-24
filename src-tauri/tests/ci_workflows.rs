@@ -115,6 +115,34 @@ fn a_new_commit_cancels_older_pull_request_runs_while_every_run_on_main_finishes
     assert!(!workflow("release.yml").lines().any(|line| line.trim().starts_with("concurrency:")));
 }
 
+/// The scripts named in a text, as "scripts/css-types.mjs"
+fn scripts_in(text: &str) -> Vec<&str> {
+    regex::Regex::new(r"scripts/[\w-]+\.mjs").unwrap().find_iter(text).map(|found| found.as_str()).collect()
+}
+
+/// A pull request that changes only one of these could break the build and still pass
+#[test]
+fn a_pull_request_that_changes_what_the_app_is_built_from_runs_the_tests_of_the_app() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+    let workflow = workflow("app-tests.yml");
+    let filter = workflow.lines().find_map(|line| line.trim().strip_prefix("app='")?.strip_suffix('\'')).unwrap();
+    let filter = regex::Regex::new(filter).unwrap();
+    let (package, vite) = (read("package.json"), read("vite.config.ts"));
+    let build = package.lines().find(|line| line.trim().starts_with("\"build:e2e\":")).unwrap();
+    let imports = vite.lines().filter(|line| line.starts_with("import "));
+    let scripts: Vec<&str> = scripts_in(build).into_iter().chain(imports.flat_map(scripts_in)).collect();
+    assert!(scripts.contains(&"scripts/css-types.mjs"), "{scripts:?}");
+    let sources = ["src/main.tsx", "src-tauri/src/lib.rs", "public/icon.png", "index.html", "package-lock.json"];
+    let settings = ["vite.config.ts", "tsconfig.json", "tsconfig.node.json", ".env.e2e"];
+    for file in [&sources[..], &settings, &scripts].concat() {
+        assert!(filter.is_match(file), "{file}");
+    }
+    for file in ["README.md", "docs/features.md", "site/index.html"] {
+        assert!(!filter.is_match(file), "{file}");
+    }
+}
+
 #[test]
 fn debug_and_test_builds_in_ci_leave_out_debug_info() {
     for name in ["ci.yml", "app-tests.yml"] {
