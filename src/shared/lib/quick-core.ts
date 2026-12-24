@@ -43,10 +43,14 @@ const PUNCTUATION: Record<string, string> = {
   "　": " ",
 };
 
+/** What a phrase copied from a page may hold unseen: soft hyphens, places to break a line or not to, marks of direction.
+ *  Not the joiners: Hindi and Bengali letters and emoji need them */
+const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
+
 /** Digits of any script → 0–9, full-width characters → regular ones: from here on the parser sees the same thing.
  *  NFC: «য়» and «ड़» are typed as one character or two — patterns see one form */
 export const normalizeInput = (input: string): string =>
-  input.normalize("NFC").replace(/[\p{Nd}：－～〜،٫＃＠　]/gu, (ch) => {
+  input.replace(INVISIBLE, "").normalize("NFC").replace(/[\p{Nd}：－～〜،٫＃＠　]/gu, (ch) => {
     if (PUNCTUATION[ch]) return PUNCTUATION[ch];
     const code = ch.charCodeAt(0);
     const zero = DIGIT_ZEROS.find((z) => code >= z && code <= z + 9);

@@ -475,7 +475,7 @@ export const ko: Dict = {
     title: "Calm Calendar가 마음에 드시나요?",
     text: "Microsoft Store에 평점을 남기면 다른 사람들이 앱을 찾는 데 도움이 됩니다. 몇 초면 됩니다.",
     rate: "Store에서 평가하기",
-    later: "나중에",
+    later: "지금은 안 함",
   },
   calmHint: {
     title: "새로운 스타일: Calm",
