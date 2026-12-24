@@ -75,6 +75,8 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["pt", "9h sexta 3 pessoas", "3 pessoas", at(9), at(10)],
     ["fr", "vol 14h vendredi 9", "Vol", at(9), at(23)],
     ["fr", "vol 14h vendredi 9 #work", "Vol", at(9), at(23)],
+    ["fr", "vol 14h vendredi 9 du matin", "Vol", at(9), at(23)],
+    ["pt", "voo 14h sexta 9 da manhã", "Voo", at(9), at(23)],
     ["fr", "visite 10h vendredi 3 personnes", "Visite 3 personnes", at(10), at(11)],
     ["fr", "#work 10h vendredi 5 amis", "5 amis", at(10), at(11)],
     ["fr", "visite 10h #work vendredi 5 amis", "Visite 5 amis", at(10), at(11)],

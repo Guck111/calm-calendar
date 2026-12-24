@@ -310,7 +310,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   /** «10h vendredi 5 amis», «visite 10h vendredi 3 personnes»: the hour before the day is the hour, when the phrase begins with
    *  it or the number after the day belongs to a word. Not «vol 14h vendredi 9», nor «garde de 12h vendredi 9 amis» */
   const HOUR_DAY = `(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord})\\s+(?:[#@]\\S+\\s+)?(?:${DAY_WORDS})`;
-  const HOUR_THEN_DAY = new RegExp(`^\\s*${HOUR_DAY}(?!\\p{L})|(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_DAY}\\s+\\d{1,2}(?!\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))\\s+\\p{L}`, "iu");
+  const HOUR_THEN_DAY = new RegExp(`^\\s*${HOUR_DAY}(?!\\p{L})|(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_DAY}\\s+\\d{1,2}(?!\\s*(?:${v.hour}|${v.minute}|${v.am}|${v.pm})(?!\\p{L}))\\s+\\p{L}`, "iu");
 
   /** the number that is the hour when the phrase has no sure time; weak: not even «9h». «mañana 9 guardia 12 hs» is at 9,
    *  «viernes 5 amigos 9 hs» is not at 5 */
