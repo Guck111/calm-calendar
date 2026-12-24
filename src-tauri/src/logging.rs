@@ -5,6 +5,8 @@ use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_opener::OpenerExt;
 
+use std::path::{Path, PathBuf};
+
 use crate::error::{Error, Result};
 
 /// log file name without extension
@@ -72,6 +74,12 @@ pub fn lifecycle(event: Lifecycle, details: &str) {
         Lifecycle::SignedOut => "signed out",
     };
     log::info!(target: "diagnostic", diagnostic = name; "{name}: {details}");
+}
+
+/// What a check for updates found, in words a reader of the log understands
+pub fn update_check(answer: &str) {
+    let answer = format!("update check: {answer}");
+    log::info!(target: "diagnostic", diagnostic = answer.as_str(); "{answer}");
 }
 
 type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send + 'static>;
@@ -146,12 +154,21 @@ pub fn from_ui(level: &str, window: &str, error_type: Option<&str>, message: &st
     log::log!(target: "ui", level, diagnostic = diagnostic.as_str(); "[{window}] {text}");
 }
 
+/// Where Explorer finds the logs. Windows keeps new files of a packaged app in a folder of the package and shows them
+/// under the usual path to the app alone, but a usual folder that was there before the package stays in use: only the
+/// log file itself tells where it lies
+fn real_folder(dir: &Path) -> PathBuf {
+    let log = std::fs::canonicalize(dir.join(format!("{FILE_NAME}.log")));
+    let on_a_drive = |file: PathBuf| file.to_str()?.strip_prefix(r"\\?\").filter(|path| path.as_bytes().get(1) == Some(&b':')).map(PathBuf::from);
+    log.ok().and_then(on_a_drive).and_then(|file| file.parent().map(Path::to_owned)).unwrap_or_else(|| dir.to_owned())
+}
+
 /// Open the log folder in Explorer
 pub fn open_folder(app: &AppHandle) -> Result<()> {
     let dir = app.path().app_log_dir().map_err(|e| Error::other(e.to_string()))?;
     std::fs::create_dir_all(&dir)?;
     app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
+        .open_path(real_folder(&dir).to_string_lossy(), None::<&str>)
         .map_err(|e| Error::other(format!("Could not open the logs folder: {e}")))
 }
 
@@ -354,6 +371,37 @@ mod tests {
         assert_eq!(release_lines("private unknown window message"), ["ERROR ui other"]);
         assert_eq!(release_lines("private type error message"), ["ERROR ui main TypeError"]);
         assert_eq!(release_lines("private unknown type message"), ["ERROR ui agenda other"]);
+    }
+
+    #[test]
+    fn the_release_log_says_in_words_what_a_check_for_updates_found() {
+        capture();
+        update_check("Microsoft Store has an update and names 9.8.7.0");
+        assert_eq!(release_lines("9.8.7.0"), ["INFO update check: Microsoft Store has an update and names 9.8.7.0"]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_folder_opened_is_the_one_the_log_really_lies_in_the_usual_one_or_the_one_of_the_package() {
+        let home = std::env::temp_dir().join(format!("calm-calendar-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let (real, shown) = (home.join("package"), home.join("usual"));
+        std::fs::create_dir_all(&real).unwrap();
+        let mut cmd = std::process::Command::new("cmd");
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, crate::updater::CREATE_NO_WINDOW);
+        let link = cmd.args(["/c", "mklink", "/J"]).args([&shown, &real]).output().unwrap();
+        assert!(link.status.success(), "{link:?}");
+        assert_eq!(real_folder(&shown), shown, "no log yet");
+        let usual = std::fs::canonicalize(&home).unwrap().join("before the package");
+        std::fs::create_dir_all(&usual).unwrap();
+        std::fs::write(usual.join("calm-calendar.log"), "started").unwrap();
+        let usual_opened = real_folder(&usual);
+        std::fs::write(real.join("calm-calendar.log"), "started").unwrap();
+        let opened = real_folder(&shown);
+        let same = std::fs::canonicalize(&real).unwrap();
+        std::fs::remove_dir_all(&home).unwrap();
+        assert_eq!(format!(r"\\?\{}", opened.display()), same.display().to_string());
+        assert_eq!(format!(r"\\?\{}", usual_opened.display()), usual.display().to_string());
     }
 
     #[test]
