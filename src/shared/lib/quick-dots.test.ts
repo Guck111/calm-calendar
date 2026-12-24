@@ -88,9 +88,24 @@ describe("quick add: a dot that ends a sentence or belongs to the title", () => 
     ["de", "Sept. planen", "Sept. planen", "2026-11-04"],
     ["ru", "ужин в среду. 5 гостей", "Ужин 5 гостей", "2026-11-04"],
     ["ru", "отпуск 5 ноября. 18 человек", "Отпуск 18 человек", "2026-11-05"],
+    ["ru", "отпуск 5 мая. 18 человек", "Отпуск 18 человек", "2027-05-05"],
+    ["ru", "отпуск 5 июня. 18 человек", "Отпуск 18 человек", "2027-06-05"],
+    ["ru", "отпуск 5 июля. 18 человек", "Отпуск 18 человек", "2027-07-05"],
+    ["be", "адпачынак 5 мая. 18 чалавек", "Адпачынак 18 чалавек", "2027-05-05"],
     ["ru", "купить хлеб и т. д. завтра", "Купить хлеб и т. д.", "2026-11-05"],
     ["uk", "вечеря в середу. 5 гостей", "Вечеря 5 гостей", "2026-11-04"],
   ])("%s: «%s» gets no hour and keeps its own dots", (lang, phrase, title, start) => {
+    expect(read(lang, phrase)).toEqual({ title, start: day(start), allDay: true });
+  });
+
+  it.each<Timed>([
+    ["en", "Fri. 6 Nov dinner", "Fri. dinner", "2026-11-06"],
+    ["en", "Fri 6 Nov dinner", "Fri dinner", "2026-11-06"],
+    ["ru", "пт. 6 ноября кино", "Пт. кино", "2026-11-06"],
+    ["ru", "пт 6 ноября кино", "Пт кино", "2026-11-06"],
+    ["uk", "пт. 6 лист. кіно", "Пт. кіно", "2026-11-06"],
+    ["be", "пт. 6 ліст. кіно", "Пт. кіно", "2026-11-06"],
+  ])("%s: «%s» has a date after the day, not an hour", (lang, phrase, title, start) => {
     expect(read(lang, phrase)).toEqual({ title, start: day(start), allDay: true });
   });
 

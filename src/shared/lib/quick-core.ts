@@ -24,8 +24,9 @@ export const R = "(?![\\p{L}\\p{M}\\d])";
 export const re = (body: string) => new RegExp(`${L}(?:${body})${R}`, "iu");
 
 /** The dot of a short word, «ven.», «нояб.», before a number that belongs to it: «ven. 18 ciné». After a longer word the
- *  dot ends a sentence: «dîner jeudi. 5 amis viennent» */
-export const shortDot = (letters = 4) => `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})\\.)?`;
+ *  dot ends a sentence: «dîner jeudi. 5 amis viennent»; so it does after `full`, short words written in full («мая») */
+export const shortDot = (letters = 4, full = "(?!)") =>
+  `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})(?<!${full})\\.)?`;
 
 /** Zeros of digits typed instead of 0–9: Arabic, Persian, Devanagari, Bengali, full-width */
 const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];

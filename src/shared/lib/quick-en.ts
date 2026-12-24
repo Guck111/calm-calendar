@@ -143,7 +143,7 @@ const DAY_WORDS = [
   `${MONTH.replace("(", "(?:")}\\s+\\d{1,2}${ORDINAL}`,
 ].join("|");
 const BARE_HOUR = new RegExp(
-  `${L}(${DAY_WORDS})\\s+(\\d{1,2})(?![\\d:.,])(?!\\s*(?:[ap]\\.?m|m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|st|nd|rd|th|of)(?![\\p{L}]))`,
+  `${L}(${DAY_WORDS})\\s+(\\d{1,2})(?![\\d:.,])(?!\\s*(?:[ap]\\.?m|m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|st|nd|rd|th|of)(?![\\p{L}]))(?!\\s+(?:${MONTHS.join("|")}))`,
   "iu",
 );
 

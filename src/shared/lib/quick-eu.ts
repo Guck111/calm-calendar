@@ -53,8 +53,9 @@ export type EuVocab = {
   hourWord: string;
   /** the same, but only after the "at" preposition: «à 7 heures» (without «à» it's a duration) */
   hourWordAfterAt?: string;
-  /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks) */
-  clockMark?: string;
+  /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks). between, and:
+   *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3» */
+  clockMark?: { word: string; between: string; and: string };
   /** parts of the day: morning — am, afternoon and evening — pm */
   am: string;
   pm: string;
@@ -83,27 +84,34 @@ const CLOCK = "(\\d{1,2})(?:[:.h](\\d{2}))?";
  *  minutes, or in a range where one end is surely a time; otherwise «2h», «9h» and «24h» stay a length */
 const clockMarks = (v: EuVocab, part: string) => {
   if (!v.clockMark) return { minutes: "", ranges: [], singles: [] };
-  const mark = `\\s*(?:${v.clockMark})`;
+  const { word, between, and } = v.clockMark;
+  const mark = `\\s*(?:${word})`;
   const late = "(?<=(?<![\\d:.])(?:1[3-9]|2[0-3]))";
   const sure = `${CLOCK}(?:${late}|(?<=:\\d{2}|(?<!\\d)(?:1[3-9]|2[0-3])[.h]\\d{2}))`;
+  // in a range the plain hour word of the language counts too: «das 9h às 11hs»
+  const end = `\\s*(?:${word}|${v.hourWord})`;
+  // «16h de estudio» is a length. One space: a date cut out of «21h del viernes con Ana» leaves more
+  const notOf = `(?!\\s+(?:${v.of})\\s\\p{L})`;
   const at = `(?:(?:${v.at})\\s+)?(?<!\\s(?:${v.of})\\s+)`;
   const to = `\\s*(?:-|–|—|\\s(?:${v.to})\\s)\\s*`;
   return {
     /** «21:30 h» */
-    minutes: `(?:\\s+(?:${v.clockMark}))?`,
+    minutes: `(?:\\s+(?:${word}))?`,
     ranges: [
-      // «de 9h a 11h»
-      re(`(?:${v.from})\\s+${CLOCK}${mark}${to}${CLOCK}(?:${mark})?${part}`),
+      // «de 9h a 11h», «de 9 a 11h», «entre 19h y 21h»
+      re(`(?:${v.from})\\s+${CLOCK}${end}${to}${CLOCK}(?:${end})?${part}`),
+      re(`(?:${v.from})\\s+${CLOCK}${to}${CLOCK}${end}${part}`),
+      re(`(?:${between})\\s+${CLOCK}(?:${end})?\\s+(?:${and})\\s+${CLOCK}${end}${part}`),
       // «22h-2h»
-      re(`${rangeFrom(v)}${sure}${mark}${to}${CLOCK}(?:${mark})?${part}`),
+      re(`${rangeFrom(v)}${sure}${end}${to}${CLOCK}(?:${end})?${part}`),
       // «9h-15h», «9 a 15h»
-      re(`${rangeFrom(v)}${CLOCK}(?:${mark})?${to}${sure}${mark}${part}`),
+      re(`${rangeFrom(v)}${CLOCK}(?:${end})?${to}${sure}${end}${part}`),
     ],
     singles: [
       // «21 h 30»; «21h 30 min» is an hour and a length
       re(`${at}(\\d{1,2})${late}\\s*h\\s*(\\d{2})${part}(?!\\s*(?:${v.minute})(?!\\p{L}))`),
       // «21h», «9.30h»; «curso de 20h» is a length
-      re(`${at}(\\d{1,2})(?:[:.h](\\d{2})|${late})${mark}${part}`),
+      re(`${at}(\\d{1,2})(?:[:.h](\\d{2})|${late})${mark}${part}${notOf}`),
       // «9h de la noche»
       re(`(\\d{1,2})()${mark}\\s*(${v.am}|${v.pm})`),
     ],
@@ -186,7 +194,8 @@ export const makeEuParser = (v: EuVocab) => {
     return found ? cut.take(found) : null;
   };
 
-  const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
+  /** marked — the hour is known only by its «h», so another «17h» is the next time, not a length of 17 hours */
+  const parseTime = (cut: Cut, evening: boolean): (TimeRange & { marked?: boolean }) | null => {
     if (cut.take(re(`${AT}(?:${v.noon})`))) return { h: 12, m: 0 };
     if (cut.take(re(`${AT}(?:${v.midnight})`))) return { h: 0, m: 0 };
 
@@ -231,7 +240,7 @@ export const makeEuParser = (v: EuVocab) => {
     const marked = takeFirst(cut, marks.singles);
     if (!marked) return null;
     const [h, m] = [withPart(Number(marked[1]), marked[3], evening), Number(marked[2] ?? 0)];
-    return validTime(h, m) ? { h, m } : null;
+    return validTime(h, m) ? { h, m, marked: true } : null;
   };
 
   /** prefixed — only with «на/pendant/für»: such durations are removed before the time, otherwise «pendant 2h» would become 02:00 */
@@ -266,7 +275,9 @@ export const makeEuParser = (v: EuVocab) => {
     const date = parseDate(cut, now);
     const early = parseDuration(cut, true);
     const time = parseTime(cut, date?.evening ?? false);
-    const duration = early ?? parseDuration(cut, false);
+    const length = early ?? parseDuration(cut, false);
+    const nextTime = time?.marked && early === null && (length ?? 0) >= 13 * 60;
+    const duration = nextTime ? null : length;
     const title = cleanTitle(cut.text, v.prepositions);
     return assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now);
   };
