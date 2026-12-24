@@ -53,7 +53,11 @@ describe("quick add: the dot after a short day, month or unit", () => {
     ["uk", "5 лист. 18 кіно", "Кіно", "2026-11-05 18:00"],
     ["be", "пт. 18 кіно", "Кіно", "2026-11-06 18:00"],
     ["be", "5 ліст. 18 кіно", "Кіно", "2026-11-05 18:00"],
-  ])("%s: «%s» has an hour after the short day", (lang, phrase, title, start) => {
+    ["en", "tomorrow 9 maybe call", "Maybe call", "2026-11-05 09:00"],
+    ["ru", "завтра 18 маркетинг", "Маркетинг", "2026-11-05 18:00"],
+    ["uk", "завтра 10 листи", "Листи", "2026-11-05 10:00"],
+    ["be", "заўтра 10 ліст маме", "Ліст маме", "2026-11-05 10:00"],
+  ])("%s: «%s» has an hour after the day", (lang, phrase, title, start) => {
     expect(read(lang, phrase)).toEqual({ title, start: time(start), allDay: false });
   });
 
