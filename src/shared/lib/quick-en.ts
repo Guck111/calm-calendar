@@ -54,13 +54,13 @@ const [SURE_DAY_BEFORE, DATE_AFTER] = [SURE_DAY, BEFORE_DATE].map((before) => ne
 /** "at 7 Nov 6": the seven is an hour */
 const HOUR_BEFORE = new RegExp(`(?:${L}(?:at|from|to|until|till)\\s+|[-–—]\\s*)$`, "iu");
 /** "6 Nov 7 p.m.": the seven is not a day either */
-const NO_DAY_AFTER = /^\s*(?:[ap]\.?m|[-–—]|(?:to|until|till)\s+\d|(?:mins?|minutes?|hrs?|hours?)(?!\p{L}))/iu;
+const NO_DAY_AFTER = new RegExp("^\\s*(?:[ap]\\.?m|[-–—]\\s*\\d|(?:to|until|till)\\s+\\d|(?:mins?|minutes?|hrs?|hours?)(?!\\p{L}))", "iu");
 
 /** "5 Nov 18:00" and "5 Nov 18" are the fifth: the number after the month is not the day */
 const isDayFirst = (before: string, after: string): boolean => {
-  const day = before.search(DAY_BEFORE);
-  if (day < 0 || HOUR_BEFORE.test(before.slice(0, day))) return false;
-  return SURE_DAY_BEFORE.test(before) || DATE_AFTER.test(before.slice(0, day)) || NO_DAY_AFTER.test(after);
+  const lead = before.replace(DAY_BEFORE, "");
+  if (lead === before || HOUR_BEFORE.test(lead)) return false;
+  return SURE_DAY_BEFORE.test(before) || DATE_AFTER.test(lead) || NO_DAY_AFTER.test(after);
 };
 
 type DateHit = { date: Date; evening?: boolean };
@@ -194,7 +194,7 @@ const BARE_HOUR = new RegExp(
 );
 
 /** the start of a range with a day after it: "from 9 tomorrow to 11" */
-const OPENER = new RegExp(`${L}(?:from|at)\\s+${DOT_CLOCK}\\s*(?:${PART})?\\s*$`, "iu");
+const OPENER = re(`(?:from|at)\\s+${DOT_CLOCK}\\s*(?:${PART})?\\s*$`);
 
 /** end: what must not follow an hour */
 const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {

@@ -81,7 +81,7 @@ const rangeFrom = (v: EuVocab) => opt(`${v.from}|${v.at}`);
 const CLOCK = "(\\d{1,2})(?:[:.h](\\d{2}))?";
 
 /** «2h» and «1h30» are lengths when the phrase has another time: «dîner 2h demain 19h» */
-const SHORT = /^[1-4]\s*h\s*(?:\d{2})?$/iu;
+const SHORT = /^[1-4]\s*h(?:\d{2})?$/iu;
 
 /** What may be a length as well: «9h», «14h», «1h30», but not «19h», «à 9h» */
 const isUnsure = (text: string): boolean => /^(?:0?\d|1[0-6])\s*h(?:r?s)?$/iu.test(text) || SHORT.test(text);
@@ -189,7 +189,7 @@ export const makeEuParser = (v: EuVocab) => {
   const HW = `(?:\\s*(?:${v.hourWord}))?`;
   const NOT_DURATION = `(?!\\s*(?:${v.minute}|${v.hour}|${v.dayUnit}|${v.weekUnit})(?![\\p{L}]))`;
 
-  const RANGE_END = `(?:\\s*(?:${[v.hourWord, v.clockMark?.word].filter(Boolean).join("|")}))?`;
+  const RANGE_END = `(?:\\s*(?:${[v.hourWord, v.clockMark?.word].join("|")}))?`;
   const marks = clockMarks(v, PART);
   const RANGES = [
     ...marks.ranges,
@@ -232,8 +232,7 @@ export const makeEuParser = (v: EuVocab) => {
       [re(`(\\d{1,2})\\s*(${v.am}|${v.pm})`), (m) => [withPart(Number(m[1]), m[2], evening), 0]],
     ];
     const found = singles
-      .map(([r, read]) => ({ r, read, at: cut.indexOf(r) }))
-      .filter((x): x is typeof x & { at: number } => x.at !== undefined)
+      .map(([r, read]) => ({ r, read, at: cut.indexOf(r) ?? Infinity }))
       .sort((a, b) => a.at - b.at);
     const take = (accept: (text: string) => boolean) => {
       for (const { r, read } of found) {
@@ -255,7 +254,7 @@ export const makeEuParser = (v: EuVocab) => {
 
   /** prefixed — only with «на/pendant/für»: such durations are removed before the time, otherwise «pendant 2h» would become 02:00 */
   const parseDuration = (cut: Cut, prefixed: boolean): number | null => {
-    const FOR = prefixed ? `(?:${v.forWord})\\s+` : opt([v.forWord, v.of].filter(Boolean).join("|"));
+    const FOR = prefixed ? `(?:${v.forWord})\\s+` : opt([v.forWord, v.of].join("|"));
     if (cut.take(re(`${FOR}(?:${v.halfHour})`))) return 30;
     // not «durante 2h 21 h»
     const hm = cut.take(re(`${FOR}(\\d+)\\s*h\\s*(\\d{2})(?!\\s*h)`));
@@ -282,7 +281,7 @@ export const makeEuParser = (v: EuVocab) => {
   );
 
   /** the start of a time with a day after it: «de 9h demain à 11h», «a las 7 mañana de la tarde», but «cours de 2h demain» */
-  const OPENER = new RegExp(`${L}(?:${[v.from, v.at, v.clockMark?.between].filter(Boolean).join("|")})\\s+${v.of ? `(?<!\\s(?:${v.of})\\s+(?=[1-4]\\s*h))` : ""}${CLOCK}${RANGE_END}\\s*$`, "iu");
+  const OPENER = re(`(?:${v.from}|${v.at}|${v.clockMark?.between ?? v.at})\\s+(?<!\\sde\\s+(?=[1-4]\\s*h))${CLOCK}${RANGE_END}\\s*$`);
 
   const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]) => {
     const cut = cutter(phrase, OPENER);

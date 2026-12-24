@@ -48,12 +48,38 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["pt", "sala 5 sex. às 19h", "Sala 5", at(19), at(20)],
     ["hi", "शुक्रवार सुबह 9.30 बजे मीटिंग", "मीटिंग", at(9, 30), at(10, 30)],
     ["ru", "пт 10:30 маркетинг", "Маркетинг", at(10, 30), at(11, 30)],
+    ["en", "Dinner At 7 Nov 6", "Dinner", at(7), at(8)],
+    ["en", "Fri 6 Nov 5 friends 7pm", "Fri 5 friends", at(19), at(20)],
+    ["en", "Dinner 6 Nov 7 p.m.", "Dinner", at(19), at(20)],
+    ["en", "Dinner 6 Nov 7 - 9 pm", "Dinner", at(19), at(21)],
+    ["en", "Dinner 6 Nov 7 to 9 pm", "Dinner", at(19), at(21)],
+    ["en", "fri 18 dinner at 5 Elm Street", "Dinner at 5 Elm Street", at(18), at(19)],
+    ["en", "fri 5 friends at 7", "5 friends", at(7), at(8)],
+    ["fr", "vendredi 3h réveil", "Réveil", at(3), at(4)],
+    ["fr", "vendredi 2h du matin vol 9h", "Vol", at(2), at(11)],
+    ["fr", "vendredi 5 amis 9h du matin", "5 amis", at(9), at(10)],
+    ["fr", "cours de 2h vendredi à 19h", "Cours", at(19), at(21)],
+    ["fr", "de 9h vendredi à 11h réunion", "Réunion", at(9), at(11)],
+    ["es", "viernes 9 vuelo 14hs", "Vuelo", at(9), at(23)],
+    ["hi", "आज शाम 7.30 मीटिंग", "मीटिंग", at(19, 30, 4), at(20, 30, 4)],
+    ["bn", "আজ সন্ধ্যা ৭.৩০ থেকে ৯.৩০ মিটিং", "মিটিং", at(19, 30, 4), at(21, 30, 4)],
   ])("%s: «%s»", (lang, phrase, title, start, end) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start, end, allDay: false });
   });
 
-  it.each<[string, string]>([["rent $1200 Nov 6", "Rent $1200"], ["pay 50 Nov 6", "Pay 50"], ["pay $20 Nov 6", "Pay $20"]])("en: «%s» keeps the sum", (phrase, title) => {
+  it.each<[string, string]>([["rent $1200 Nov 6", "Rent $1200"], ["pay 50 Nov 6", "Pay 50"], ["pay $20 Nov 6", "Pay $20"], ["pay $20 Nov 6 - 2 people", "Pay $20 - 2 people"]])("en: «%s» keeps the sum", (phrase, title) => {
     expect(parseQuick(phrase, GRID_NOW, [], "en")).toMatchObject({ title, start: at(0), allDay: true });
+  });
+
+  it.each<[GridLang, string, string]>([
+    ["en", "Room 5 Friday - 7 people", "Room 5 - 7 people"],
+    ["ru", "кабинет 5 пт - 7 человек", "Кабинет 5 - 7 человек"],
+    ["uk", "кабінет 5 пт - 7 людей", "Кабінет 5 - 7 людей"],
+    ["be", "кабінет 5 пт - 7 чалавек", "Кабінет 5 - 7 чалавек"],
+    ["de", "Raum 5 Freitag - 7 Personen", "Raum 5 - 7 Personen"],
+    ["ja", "牛乳, パン, 金曜日", "牛乳, パン"],
+  ])("%s: «%s»: numbers on both sides of a day are no range", (lang, phrase, title) => {
+    expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
   });
 
   it("es, pt: «10hs dentista» at the start is the hour; «8 hs de curso» and «curso 3hs» are lengths", () => {
@@ -66,6 +92,10 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     expect(parseQuick("пт 7 вечера ужин", GRID_NOW, [], "ru")).toMatchObject({ title: "Ужин", start: at(19) });
     expect(parseQuick("3 вечера подряд пт", GRID_NOW, [], "ru")).toMatchObject({ title: "3 вечера подряд", start: at(0), allDay: true });
     expect(parseQuick("командировка 3 дня", GRID_NOW, [], "ru")).toMatchObject({ title: "Командировка 3 дня", allDay: true });
+  });
+
+  it("ru: the last number after a comma is the day, also before a calendar", () => {
+    expect(parseQuick("кино, 14 #личное", GRID_NOW, [], "ru")).toMatchObject({ title: "Кино", start: at(0, 0, 14), allDay: true });
   });
 
   it("hi: a sum stays in the title of this evening", () => {

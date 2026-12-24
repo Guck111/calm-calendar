@@ -159,7 +159,7 @@ const BARE_HOUR = new RegExp(
 );
 
 /** the start of a range or an hour, with a day after it: «с 9 завтра до 11», «а 7 завтра …» */
-const OPENER = new RegExp(`${L}(?:з|ад|а|${IN})\\s+${CLOCK}\\s*$`, "iu");
+const OPENER = re(`(?:з|ад|а|${IN})\\s+${CLOCK}\\s*$`);
 
 /** end: what must not follow an hour */
 const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {

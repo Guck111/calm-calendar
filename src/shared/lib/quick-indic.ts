@@ -162,17 +162,17 @@ export const makeIndicParser = (raw: IndicVocab) => {
       }
     }
 
-    // «this evening 7.30» is a time too, once nothing else in the phrase is
-    const one = cut.takeWhere(re(CLOCK), (m) => Boolean(readClock(m[0])?.marked))
-      ?? cut.takeWhere(re(CLOCK), (m) => evening && Boolean(readClock(m[0], true)?.marked));
+    const one = cut.takeWhere(re(CLOCK), (m) => Boolean(readClock(m[0])?.marked));
     if (one) {
-      const c = readClock(one[0], evening);
+      const c = readClock(one[0]);
       if (c) {
         const h = to24(c.h, c.part, evening);
         if (validTime(h, c.m)) return { h, m: c.m };
       }
     }
-    return null;
+    // «this evening 7.30» is a time too, once nothing else in the phrase is
+    const dotted = evening && cut.take(re("(1[0-2]|[1-9])\\.([0-5]\\d)"));
+    return dotted ? { h: to24(Number(dotted[1]), undefined, evening), m: Number(dotted[2]) } : null;
   };
 
   const parseDuration = (cut: Cut): number | null => {
