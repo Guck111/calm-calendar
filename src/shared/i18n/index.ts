@@ -250,10 +250,16 @@ export const regionWeekStart = (): number => {
 /** First day of week: the chosen one, otherwise the region's */
 export const weekStart = (): number => (weekStartSetting === "system" ? regionWeekStart() : FIRST_DAYS[weekStartSetting]);
 
-/** 12-hour time format in this region (en-US) */
+const twelveHours = new Map<string, boolean>();
+/** 12-hour time format in this region (en-US); asked for every time on screen, so the answer is kept for each region */
 export const regionUses12h = (): boolean => {
-  const cycle = new Intl.DateTimeFormat(ownWords?.dates.pattern ?? locale, { hour: "numeric" }).resolvedOptions().hourCycle;
-  return cycle === "h11" || cycle === "h12";
+  const region = ownWords?.dates.pattern ?? locale;
+  const known = twelveHours.get(region);
+  if (known !== undefined) return known;
+  const cycle = new Intl.DateTimeFormat(region, { hour: "numeric" }).resolvedOptions().hourCycle;
+  const twelve = cycle === "h11" || cycle === "h12";
+  twelveHours.set(region, twelve);
+  return twelve;
 };
 
 /** 12-hour time: the chosen format, otherwise the region's */
