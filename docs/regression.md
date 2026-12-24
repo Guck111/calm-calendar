@@ -280,6 +280,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The keys of the calendar, `/` and Ctrl+F rest under an open window. Auto: `src/app/App.test.tsx` "do nothing under an open window, Free time for one", `src/ui/Search.test.tsx` "under an open window Ctrl+F and / leave the focus there".
 - A failure rolls the task back and says why. Auto: `e2e/ui/tasks.e2e.ts` "without a network a tick goes back and the reason is shown".
 - Two changes of one task reach Google in the order they were made: ticked and unticked at once, it stays open. Auto: `src/shared/api/write-order.test.ts` "a task: while the first change has no answer, the second is not sent", `src/model/tasks-sync.test.ts` "a task ticked and unticked at once is open in Google and on screen, though the first answer is late".
+- Two changes of a task, or a change and a deletion, that do not reach Google leave the task as Google has it. Auto: `src/model/tasks.test.ts` "two changes on their way, the network lost".
 - Offline shows the saved lists. Auto: `src/model/tasks-offline.test.ts`.
 - An account without permission shows "Give access". Auto: `e2e/ui/tasks.e2e.ts` "an account that has not allowed tasks".
 - A list's checkbox hides its tasks, remembered. Auto: `e2e/ui/tasks.e2e.ts` "the switch of a list hides its tasks in the calendar and is remembered".

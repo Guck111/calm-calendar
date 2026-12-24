@@ -19,6 +19,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - A subtask you were typing is there at once after you sign in again.
 - When Google does not give the tasks of one of your accounts, they stay on screen, with the task you are editing, and are read again later.
 - Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it.
+- When two quick changes of a task do not reach Google, the task goes back to what Google has. Before, the first of them stayed on screen.
 - After you save or close a task, the keyboard stays on it.
 - With an event card or another window open, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
 - **"Your time" in the event form shows the right end** when an event starts in one time zone and ends in another, as a flight does. Such an event also shows each end by the clock of its city, on the card and in the form.

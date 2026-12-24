@@ -1,7 +1,7 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { broadcast } from "@/shared/api/bus";
-import type { Task, TaskList } from "@/shared/api/tasks";
+import type { Task, TaskChanges, TaskList } from "@/shared/api/tasks";
 import type { Account } from "@/shared/api/types";
 import { orderTasks } from "@/shared/lib/tasks";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
@@ -422,6 +422,108 @@ describe("ticking a task", () => {
     expect(byId(scope, "bank")?.completed).toBe(false);
   });
 
+  describe("two changes on their way, the network lost", () => {
+    const OFFLINE = { kind: "network", message: "Can't reach Google" };
+    const changing = async (accounts = [me]) => {
+      const answers = [deferred<Task>(), deferred<Task>()];
+      const removed = deferred<void>();
+      let n = 0;
+      const scope = await started([[patchTaskFx, () => answers[n++].promise], [deleteTaskFx, () => removed.promise], [signOutFx, async () => undefined]], accounts);
+      const change = (changes: TaskChanges) => void allSettled(taskChanged, { scope, params: { key: bank.key, changes } });
+      return { scope, answers, removed, change };
+    };
+
+    it("both fail: the task is as Google has it", async () => {
+      const { scope, answers, change } = await changing();
+      change({ title: "Call the bank today" });
+      change({ due: "2026-12-25" });
+      answers[0].reject(OFFLINE);
+      await nextTurn();
+      answers[1].reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual(bank);
+    });
+
+    it("both fail after another account signed out: the task is as Google has it", async () => {
+      const errors = consoleErrors();
+      const { scope, answers, change } = await changing([me, work]);
+      change({ title: "Call the bank today" });
+      void allSettled(signOutFx, { scope, params: WORK });
+      await nextTurn();
+      change({ due: "2026-12-25" });
+      answers[0].reject(OFFLINE);
+      await nextTurn();
+      answers[1].reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual(bank);
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it("a change of a task and its deletion with a subtask both fail: each comes back as it was", async () => {
+      const [saved, removed] = [deferred<Task>(), deferred<void>()];
+      const card = task("card", { parent: "bank" });
+      const scope = await started([
+        [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: [bank, card], failed: [], id })],
+        [patchTaskFx, () => saved.promise],
+        [deleteTaskFx, () => removed.promise],
+      ]);
+      void allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Call the bank today" } } });
+      void allSettled(taskDeleted, { scope, params: bank.key });
+      saved.reject(OFFLINE);
+      await nextTurn();
+      removed.reject(OFFLINE);
+      await nextTurn();
+      expect(scope.getState($tasks)).toEqual([bank, card]);
+    });
+
+    it("only the second fails: the first stays, as Google answered", async () => {
+      const { scope, answers, change } = await changing();
+      const saved = { ...bank, title: "Call the bank today", updated: "2026-12-24T10:00:00.000Z" };
+      change({ title: "Call the bank today" });
+      change({ due: "2026-12-25" });
+      answers[0].resolve(saved);
+      await nextTurn();
+      answers[1].reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual(saved);
+    });
+
+    it("a change made after an earlier one was saved goes back to what was saved", async () => {
+      const { scope, answers, change } = await changing();
+      const saved = { ...bank, title: "Call the bank today" };
+      change({ title: "Call the bank today" });
+      answers[0].resolve(saved);
+      await nextTurn();
+      change({ due: "2026-12-25" });
+      answers[1].reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual(saved);
+    });
+
+    it("a change and the deletion after it both fail: the task comes back as Google has it", async () => {
+      const { scope, answers, removed, change } = await changing();
+      change({ title: "Call the bank today" });
+      void allSettled(taskDeleted, { scope, params: bank.key });
+      answers[0].reject(OFFLINE);
+      await nextTurn();
+      removed.reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual(bank);
+    });
+
+    it("the change is saved, the deletion after it fails: the task comes back with the change, as Google answered", async () => {
+      const { scope, answers, removed, change } = await changing();
+      const saved = { ...bank, title: "Call the bank today", updated: "2026-12-24T10:00:00.000Z" };
+      change({ title: "Call the bank today" });
+      void allSettled(taskDeleted, { scope, params: bank.key });
+      answers[0].resolve(saved);
+      await nextTurn();
+      removed.reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual(saved);
+    });
+  });
+
   it("twice with another account signing out in between: the answer to the first tick does not undo the second", async () => {
     const answers = [deferred<Task>(), deferred<Task>()];
     let n = 0;
@@ -808,6 +910,23 @@ describe("subtasks", () => {
     answers[1].resolve(task("third", { title: "Third!", position: "3" }));
     await Promise.all(all);
     expect(moved).toEqual(["Third!"]);
+  });
+
+  it.each(["the move", "both"])("a move waited for a change, then %s failed: the task is as Google has it", async (failed) => {
+    const saved = deferred<Task>();
+    const offline = { kind: "network", message: "Can't reach Google" };
+    const third = "mine\u0000third";
+    const scope = await withList([[patchTaskFx, () => saved.promise], [moveTaskFx, () => Promise.reject(offline)]]);
+    const before = byId(scope, "third");
+    const answered = task("third", { title: "Third!", position: "3", updated: "2026-12-24T10:00:00.000Z" });
+    const all = [
+      allSettled(taskChanged, { scope, params: { key: third, changes: { title: "Third!" } } }),
+      allSettled(taskMoved, { scope, params: { key: third, to: "in" } }),
+    ];
+    if (failed === "both") saved.reject(offline);
+    else saved.resolve(answered);
+    await Promise.all(all);
+    expect(byId(scope, "third")).toEqual(failed === "both" ? before : answered);
   });
 
   it("a move that waited for a change goes once: a later change does not repeat it", async () => {
