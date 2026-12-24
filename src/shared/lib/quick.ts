@@ -3,7 +3,7 @@
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
 import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
-import { MARKED_WORDS, capitalizeTitle, normalizeInput, spaceNumbers, type QuickCalendar, type QuickResult } from "./quick-core";
+import { WORD_MARK, capitalizeTitle, normalizeInput, spaceNumbers, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
 import { parseQuickUk } from "./quick-uk";
@@ -42,9 +42,6 @@ const PARSERS: Record<Lang, Parser> = {
   bn: parseQuickBn,
 };
 
-/** Languages that write no spaces between words */
-const NO_SPACES = new Set<Lang>(["ja", "zh"]);
-
 export const parseQuick = (
   input: string,
   now: Date,
@@ -52,19 +49,18 @@ export const parseQuick = (
   language: Lang = uiLang,
 ): QuickResult => {
   const phrase = spaceNumbers(input);
-  const marked = phrase.match(MARKED_WORDS);
   const joined = parseText(phrase, now, calendars, language);
-  if (!marked) return joined;
-  const apart = parseText(phrase.replace(MARKED_WORDS, (words) => words.replace(/\u200b+/g, " ")), now, calendars, language);
-  const stays = ({ title }: QuickResult, between: string) =>
-    marked.some((words) => title.toLowerCase().includes(normalizeInput(words.replace(/\u200b+/g, between)).toLowerCase()));
-  const lettersOf = ({ title }: QuickResult) => title.replaceAll(" ", "").length;
-  // «tomor\u200brow»: the word is found once it is whole, and less is left in the title
-  if (!stays(joined, "") && lettersOf(joined) <= lettersOf(apart)) return joined;
-  // inside a word of the title it changes nothing but the title
-  const sameTime = joined.start.getTime() === apart.start.getTime() && joined.end.getTime() === apart.end.getTime();
-  const inTitle = sameTime && stays(apart, " ") && (/\s/u.test(input) || NO_SPACES.has(phraseLang(input, language)));
-  return inTitle ? joined : apart;
+  const spaced = phrase.split(WORD_MARK).join(" ");
+  if (spaced === phrase) return joined;
+  const apart = parseText(spaced, now, calendars, language);
+  const [left, leftApart] = [joined, apart].map(({ title }) => title.replaceAll(" ", "").length);
+  // «tomor\u200brow»: whole, the word is known and gone from the title
+  const shortestWhole = Math.min(...phrase.split(/[^\p{L}\p{M}\u200b]/u).filter((word) => WORD_MARK.test(word)).map((word) => word.replaceAll("\u200b", "").length));
+  if (leftApart - left >= shortestWhole) return joined;
+  const sameTime = joined.start.getTime() === apart.start.getTime();
+  // the mark is in the title: inside a word, if the phrase has spaces of its own or its language has none
+  const inWord = / /.test(input) || ["ja", "zh"].includes(phraseLang(input, language));
+  return left === leftApart && sameTime && inWord ? joined : apart;
 };
 
 const parseText = (

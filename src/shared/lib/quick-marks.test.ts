@@ -34,6 +34,19 @@ describe("quick add: U+200B in a copied phrase", () => {
     expect({ ...marked, title: marked.title.replaceAll(" ", "") }).toEqual({ ...plain, title: plain.title.replaceAll(" ", "") });
   });
 
+  it("two of them are one, in every place", () => {
+    const twice = (phrase: string) => read("hi", phrase.replaceAll(" ", MARK + MARK));
+    expect(twice("कल शाम 7 बजे टीम मीटिंग")).toMatchObject({ title: "टीम मीटिंग", start: at(19) });
+  });
+
+  it("es: the reading with the longer time wins when both leave as much in the title", () => {
+    expect(read("es", `trabajo de 9 de la${MARK}mañana a 6 de la tarde mañana`).start).toEqual(read("es", "trabajo de 9 de la mañana a 6 de la tarde mañana").start);
+  });
+
+  it("ar: a reading that only leaves a little less in the title does not win", () => {
+    expect(read("ar", `عمل من${MARK}الساعة 9 غدا إلى الساعة 18`).start).toEqual(at(9));
+  });
+
   it("the words of the title get their spaces", () => {
     expect(read("hi", "कल शाम 7 बजे टीम मीटिंग".replaceAll(" ", MARK)).title).toBe("टीम मीटिंग");
     expect(read("en", "tomorrow 7 pm team dinner".replaceAll(" ", MARK)).title).toBe("Team dinner");
