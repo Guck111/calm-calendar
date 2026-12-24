@@ -157,8 +157,8 @@ const DATES: DateRule[] = [
     read: ([, named, month, day], from, today) => upcomingDate(from, Number(month) - 1, Number(day), yearSaid(named, today)),
   },
   {
-    // «내년 12. 25.»: with its year surely a date, whatever comes next
-    body: `${START}(${YEAR_WORDS}) ?(1[0-2]|0?[1-9])\\. ?(3[01]|[12]\\d|0?[1-9])(?:\\.|(?!\\d))`,
+    // «내년 12. 25.»: with its year surely a date, whatever comes next; «올해 1.2억 예산» has no dot at the end
+    body: `${START}(${YEAR_WORDS}) ?(1[0-2]|0?[1-9])\\. ?(3[01]|[12]\\d|0?[1-9])\\.`,
     read: ([, named, month, day], from, today) => upcomingDate(from, Number(month) - 1, Number(day), yearSaid(named, today)),
   },
   {
@@ -269,7 +269,7 @@ const MINUTES =
 /** words that begin like «half», for a phrase without spaces: «3시반납» is at three, «3시반회의» at half past */
 const HALF_WORDS =
   "상회|찬(?!송|양|성|반|조)|납(?!품|부|기|골|세|입)|도체|려|신욕|값|장(?:모임|회의|선거|선출|님|들|단)|차(?:신청|사용|쓰기|휴가|결재)|품(?:접수|신청|처리)" +
-  `|장(?:이|은|의)${END}` +
+  `|장(?:이|은|의|과|에게|한테|께)${END}` +
   // one more syllable makes another word of these: 지도, 주가, 포도, 장소, 차트
   `|(?:장|차|품|지|포|환|성|응|입|출|죽|주)(?:${END}|(?:을|를|에)${END})`;
 /** «10시반», «10시 반», but «10시 반장» is ten o'clock and a word */
