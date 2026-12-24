@@ -3,6 +3,7 @@
 // the rest is the title. The language provides only the vocabulary (EuVocab), the patterns are shared.
 import { addDays, startOfDay } from "./date";
 import {
+  GAP,
   L,
   assemble,
   cleanTitle,
@@ -18,7 +19,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, takeFirst, yearNear, type Months } from "./quick-words";
+import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, hideDigits, showDigits, takeFirst, yearNear, type Months } from "./quick-words";
 
 /** All fields are pieces of regular expressions without capturing groups */
 export type EuVocab = {
@@ -54,8 +55,10 @@ export type EuVocab = {
   /** the same, but only after the "at" preposition: «à 7 heures» (without «à» it's a duration) */
   hourWordAfterAt?: string;
   /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks). between, and:
-   *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3» */
-  clockMark?: { word: string; between: string; and: string };
+   *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3». hourAlone: the ones that
+   *  write a time in a phrase with no other one, «dentista 9 hs», from 7 to 12: «3 hs» is a length.
+   *  every: what stands before the number of «cada 8 hs», which is neither and stays in the title */
+  clockMark?: { word: string; between: string; and: string; hourAlone: string; every: string };
   /** parts of the day: morning — am, afternoon and evening — pm */
   am: string;
   pm: string;
@@ -78,6 +81,12 @@ const opt = (word: string | undefined) => (word ? `(?:(?:${word})\\s+)?` : "");
 const rangeFrom = (v: EuVocab) => opt(`${v.from}|${v.at}`);
 
 const CLOCK = "(\\d{1,2})(?:[:.h](\\d{2}))?";
+
+/** «2h» and «1h30» are lengths when the phrase has another time: «dîner 2h demain 19h» */
+const SHORT = /^[1-3]\s*h(?:\d{2})?$/iu;
+
+/** What may be a length as well: «9h», «14h», «1h30», but not «19h», «à 9h» */
+const isUnsure = (text: string): boolean => /^(?:0?\d|1[0-6])\s*h(?:r?s)?$/iu.test(text) || SHORT.test(text);
 
 /** «17h» after a time with an «h», in Spanish, French and Portuguese, is the next time and not a length of 17 hours.
  *  «vol de 14h» and «24h» are lengths */
@@ -103,6 +112,8 @@ const clockMarks = (v: EuVocab, part: string) => {
     ranges: [
       // «de 9h a 11h», «de 9 a 11h», «a las 9 a 11h», «entre 19h y 21h»
       re(`(?:${v.from}|${v.at})\\s+${CLOCK}${end}${to}${CLOCK}(?:${end})?${part}`),
+      // «9hs às 11hs»: with both marks it needs no word before it
+      re(`${CLOCK}${end}${to}${CLOCK}${end}${part}`),
       re(`(?:${v.from}|${v.at})\\s+${CLOCK}${to}${CLOCK}${end}${part}`),
       re(`(?:${between})\\s+${CLOCK}(?:${end})?\\s+(?:${and})\\s+${CLOCK}${end}${part}`),
       // «22h-2h»
@@ -121,7 +132,7 @@ const clockMarks = (v: EuVocab, part: string) => {
   };
 };
 
-export const makeEuParser = (v: EuVocab) => {
+export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars: QuickCalendar[]) => QuickResult) => {
   const MONTH = `(${v.months.name})\\.?`;
   const OF = v.of ? `(?:\\s+(?:${v.of}))?` : "";
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
@@ -180,15 +191,18 @@ export const makeEuParser = (v: EuVocab) => {
   const HW = `(?:\\s*(?:${v.hourWord}))?`;
   const NOT_DURATION = `(?!\\s*(?:${v.minute}|${v.hour}|${v.dayUnit}|${v.weekUnit})(?![\\p{L}]))`;
 
+  const RANGE_END = `(?:\\s*(?:${[v.hourWord, v.clockMark?.word].join("|")}))?`;
   const marks = clockMarks(v, PART);
   const RANGES = [
     ...marks.ranges,
     // «de 7 a 9 de la tarde», «19:00-20:30», «von 9 bis 11 Uhr»
-    re(`${rangeFrom(v)}${CLOCK}${HW}\\s*(?:-|–|—|\\s(?:${v.to})\\s)\\s*${CLOCK}${HW}${PART}`),
+    re(`${rangeFrom(v)}${CLOCK}${HW}\\s*(?:-|–|—|\\s(?:${v.to})\\s)\\s*${CLOCK}${RANGE_END}${PART}`),
   ];
 
-  /** marked — the time has an «h», so another «17h» is the next time, not a length of 17 hours */
-  const parseTime = (cut: Cut, evening: boolean): (TimeRange & { marked?: boolean }) | null => {
+  /** marked — the time has an «h», so another «17h» is the next time, not a length of 17 hours.
+   *  unsure — «14h» with nothing else that makes it a time: in «demain 9 vol 14h» it is a length. end — what must not
+   *  follow an hour with no mark */
+  const parseTime = (cut: Cut, evening: boolean, end: string): (TimeRange & { marked?: boolean; unsure?: boolean }) | null => {
     if (cut.take(re(`${AT}(?:${v.noon})`))) return { h: 12, m: 0 };
     if (cut.take(re(`${AT}(?:${v.midnight})`))) return { h: 0, m: 0 };
 
@@ -213,34 +227,39 @@ export const makeEuParser = (v: EuVocab) => {
       [re(`${AT}(\\d{1,2})\\s*(?:${v.hourWord})${PART}`), (m) => [withPart(Number(m[1]), m[2], evening), 0]],
       // «a las 7», «à 7 heures», «a las 7 de la tarde»
       [
-        re(`(?:${v.at})\\s+(\\d{1,2})${v.hourWordAfterAt ? `(?:\\s*(?:${v.hourWordAfterAt}))?` : ""}${PART}${NOT_DURATION}`),
-        (m) => [withPart(Number(m[1]), m[2], evening), 0],
+        re(`(?:${v.at})\\s+(\\d{1,2})(?:\\s*(?:${v.hourWordAfterAt ?? "(?!)"})${PART}|(?:\\s*(${v.am}|${v.pm})|${end}))${NOT_DURATION}`),
+        (m) => [withPart(Number(m[1]), m[2] ?? m[3], evening), 0],
       ],
       // «7 de la tarde» without a preposition
       [re(`(\\d{1,2})\\s*(${v.am}|${v.pm})`), (m) => [withPart(Number(m[1]), m[2], evening), 0]],
     ];
     const found = singles
-      .map(([r, read]) => ({ r, read, at: cut.text.match(r)?.index }))
-      .filter((x): x is typeof x & { at: number } => x.at !== undefined)
+      .map(([r, read]) => ({ r, read, at: cut.indexOf(r) ?? Infinity }))
       .sort((a, b) => a.at - b.at);
-    for (const { r, read } of found) {
-      const m = cut.take(r);
-      if (!m) continue;
-      const [h, min] = read(m);
-      if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]) };
-    }
-    // last: with another time in the phrase «14h» is a length («vuelo 14h mañana a las 10:00»)
+    const take = (accept: (text: string) => boolean) => {
+      for (const { r, read } of found) {
+        const m = cut.takeWhere(r, ([text]) => accept(text));
+        if (!m) continue;
+        const [h, min] = read(m);
+        if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]), unsure: isUnsure(m[0]) };
+      }
+      return null;
+    };
+    const sure = take((text) => !SHORT.test(text));
+    if (sure) return sure;
+    // with another time in the phrase «14h» is a length («vuelo 14h mañana a las 10:00»)
     const marked = takeFirst(cut, marks.singles);
-    if (!marked) return null;
+    if (!marked) return take(() => true);
     const [h, m] = [withPart(Number(marked[1]), marked[3], evening), Number(marked[2] ?? 0)];
-    return validTime(h, m) ? { h, m, marked: true } : null;
+    return validTime(h, m) ? { h, m, marked: true, unsure: isUnsure(marked[0]) } : null;
   };
 
   /** prefixed — only with «на/pendant/für»: such durations are removed before the time, otherwise «pendant 2h» would become 02:00 */
   const parseDuration = (cut: Cut, prefixed: boolean): number | null => {
-    const FOR = prefixed ? `(?:${v.forWord})\\s+` : opt(v.forWord);
+    const FOR = prefixed ? `(?:${v.forWord})\\s+` : opt(`${v.forWord}|${v.of ?? v.forWord}`);
     if (cut.take(re(`${FOR}(?:${v.halfHour})`))) return 30;
-    const hm = cut.take(re(`${FOR}(\\d+)\\s*h\\s*(\\d{2})`));
+    // not «durante 2h 21 h»
+    const hm = cut.take(re(`${FOR}(\\d+)\\s*h\\s*(\\d{2})(?!\\s*h)`));
     if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
     const d = cut.take(re(`${FOR}(\\d+(?:[.,]\\d+)?)\\s*(?:(${v.minute})|(${v.hour}))`));
     if (!d) return null;
@@ -257,20 +276,43 @@ export const makeEuParser = (v: EuVocab) => {
     ...v.weekdays.map((w) => `${opt(v.on)}(?:${w})${shortDot()}`),
     `\\d{1,2}${ORD}\\.?${OF}\\s+${v.months.name}${v.months.dot}`,
   ].join("|");
+  const MARKED_HOUR = v.clockMark && new RegExp(`()(?:(?<!\\p{L})(?:${v.prepositions})\\s+)*(?<![\\p{L}\\p{M}\\d:.,/]|(?<!\\p{L})(?:${v.of}|${v.inN}|${v.forWord})\\s+)(0?[7-9]|1[0-2])(?=\\s*(?:${v.clockMark.hourAlone})(?!\\p{L}|\\s+(?:${v.of})\\s\\p{L}))`, "iu");
   const BARE_HOUR = new RegExp(
-    `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_DURATION}${NOT_AMOUNT}(?!\\s*(?:${v.hourWord})(?!\\p{L}))${v.of ? `(?!\\s+(?:${v.of})\\s)` : ""}(?!\\.?\\s*${v.months.name})`,
+    `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_DURATION}${NOT_AMOUNT}(?!\\s*(?:${v.hourWord})(?!\\p{L}))${v.of ? `(?!\\s+(?:${v.of})\\s\\p{L})` : ""}(?!\\.?\\s*${v.months.name})`,
     "iu",
   );
 
-  return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-    const cut = cutter(input.replace(BARE_HOUR, (_, day: string, hour: string) => `${day} ${v.atText} ${hour}`));
+  const NOT_LENGTH = "(?<!\\sde\\s+(?=[1-3]\\s*h))";
+  /** the start of a time with a day after it: «de 9h demain à 11h», «19h demain - 21h», «a las 7 mañana de la tarde», but «cours de 2h demain» */
+  const OPENER = re(
+    `(?:(?:${v.from}|${v.at}|${v.clockMark?.between ?? v.at})\\s+${NOT_LENGTH}${CLOCK}${RANGE_END}|\\d{1,2}:\\d{2}${RANGE_END}|(?!0?[1-3]\\s*h)\\d{1,2}\\s*(?:${v.hourWord}|${v.clockMark?.word ?? v.hourWord}))\\s*$`,
+  );
+
+  /** «cada 8 hs», «c/8 hs», «cada 30 min», «de 8 em 8 horas»: neither an hour nor a length, wherever it stands */
+  const EVERY = new RegExp(`(?<!\\p{L})(?:${v.clockMark?.every ?? "(?!)"})\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");
+
+  const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]) => {
+    const cut = cutter(phrase, OPENER);
     const tags = takeTags(cut, calendars);
     const date = parseDate(cut, now);
     const early = parseDuration(cut, true);
-    const time = parseTime(cut, date?.evening ?? false);
+    const time = parseTime(cut, date?.evening ?? false, end);
     if (time?.marked) cut.take(NEXT_TIME);
     const duration = early ?? parseDuration(cut, false);
     const title = cleanTitle(cut.text, v.prepositions);
-    return assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now);
+    return { sure: time !== null && !time.unsure, result: assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now) };
+  };
+
+  const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
+    // «mañana 9 guardia 12 hs» is at 9, «viernes 5 amigos 9 hs» is not at 5
+    const bare = BARE_HOUR.exec(input);
+    const hour = MARKED_HOUR?.test(input) && Number(bare?.[2] ?? 0) < 7 ? MARKED_HOUR : bare && BARE_HOUR;
+    const first = read(input, hour ? NO_WORD_AFTER : "", now, calendars);
+    return first.sure || !hour ? first.result : read(input.replace(hour, `$1 ${GAP} ${v.atText} $2`), "", now, calendars).result;
+  };
+
+  return (input, now, calendars) => {
+    const result = parse(input.replace(EVERY, hideDigits), now, calendars);
+    return { ...result, title: showDigits(result.title) };
   };
 };

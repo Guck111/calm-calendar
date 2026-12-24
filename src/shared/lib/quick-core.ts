@@ -59,7 +59,10 @@ export const normalizeInput = (input: string): string =>
   });
 
 export type Cut = {
+  /** what is left of the phrase */
   text: string;
+  /** where a piece begins; undefined: it is not there */
+  indexOf: (r: RegExp) => number | undefined;
   take: (r: RegExp) => RegExpMatchArray | null;
   /** the first match that passed accept: «2 से 3 लोग» without «बजे» is not a time */
   takeWhere: (r: RegExp, accept: (m: RegExpMatchArray) => boolean) => RegExpMatchArray | null;
@@ -74,15 +77,27 @@ const pieceEnd = (text: string, end: number): number => {
   return end + (DOTS_AFTER.exec(text)?.[0].length ?? 0);
 };
 
-export const cutter = (input: string): Cut => {
+/** Stands where a piece was cut out: what was on both sides of it does not become one piece. In «sala 5 sex. às 19h» there
+ *  is no «5 às 19h» once the day is gone. Not at the edges: what is left still begins and ends the phrase. Nor after what
+ *  begins a time (`opener`): «de 9h demain à 11h» is a range */
+export const GAP = "\u0000";
+
+export const cutter = (input: string, opener?: RegExp): Cut => {
   const state = { text: ` ${input} ` };
   const remove = (m: RegExpMatchArray) => {
     const at = m.index ?? 0;
-    state.text = `${state.text.slice(0, at)} ${state.text.slice(pieceEnd(state.text, at + m[0].length))}`;
+    const before = state.text.slice(0, at);
+    const after = state.text.slice(pieceEnd(state.text, at + m[0].length));
+    // the gap of a calendar cut out before goes too: «from 9 fri #work to 11»
+    const left = opener?.test(before) ? `${before} ${after.replace(new RegExp(`^[\\s${GAP}]+`), "")}` : `${before} ${GAP} ${after}`;
+    state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };
   return {
     get text() {
-      return state.text;
+      return state.text.replaceAll(GAP, "");
+    },
+    indexOf(r: RegExp) {
+      return state.text.match(r)?.index;
     },
     take(r: RegExp) {
       const m = state.text.match(r);
