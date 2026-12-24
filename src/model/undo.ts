@@ -208,7 +208,7 @@ export const persistDeleteFx = createEffect<Change[], void>((list) => {
   }
 });
 const saved = readJson<Change[]>(STORAGE_KEY, []);
-const journalOnDisk = (Array.isArray(saved) ? saved : []).flatMap((c) => (c?.draft ? [{ ...c, draft: draftFromJson(c.draft) }] : []));
+const journalOnDisk = Array.isArray(saved) ? saved.filter((c) => c?.draft).map((c) => ({ ...c, draft: draftFromJson(c.draft) })) : [];
 /** deletions not yet confirmed by Google */
 export const $deleteJournal = createStore<Change[]>(journalOnDisk);
 /** deletions from the previous run that still need to be sent: they wait for a sign-in to their account */

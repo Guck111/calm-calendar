@@ -1,6 +1,6 @@
 // Writing to Google: request bodies, only changed fields, series edits and deletions, invitation responses
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bodyBaseline, draftToBody, type RawEvent } from "./google-events";
+import { bodyBaseline, draftFromJson, draftToBody, type RawEvent } from "./google-events";
 import { calendarRef } from "./ref";
 import { deleteOccurrence, onlyCopiesFailed } from "./event-delete";
 import { followingRecurrence, laterOccurrence, occurrenceStart, planFollowing, type FollowingPlan } from "./series/plan";
@@ -57,6 +57,13 @@ describe("request body", () => {
       start: { dateTime: "2026-11-04T09:00:00.000Z", timeZone: "UTC", date: null },
       end: { dateTime: "2026-11-04T10:00:00.000Z", timeZone: "UTC", date: null },
     });
+  });
+
+  it("a draft that was on the disk keeps the second of the two hours when the clocks go back", () => {
+    const originalTimes = { zone: "America/New_York", start: new Date("2026-11-01T06:30:00Z"), end: new Date("2026-11-01T07:30:00Z") };
+    const day = { startDate: "2026-11-01", startTime: "01:30", endDate: "2026-11-01", endTime: "02:30", timeZone: "America/New_York" };
+    const read = draftFromJson(JSON.parse(JSON.stringify(draft({ ...day, originalTimes }))));
+    expect(draftToBody(read).start).toEqual({ dateTime: "2026-11-01T06:30:00.000Z", timeZone: "America/New_York", date: null });
   });
 
   it("no travel time is written as zero, not left alone", () => {
