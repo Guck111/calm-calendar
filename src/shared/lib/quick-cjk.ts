@@ -4,6 +4,7 @@
 import { addDays, startOfDay } from "./date";
 import {
   GAP,
+  SPACES,
   assemble,
   cutter,
   mondayIndex,
@@ -184,7 +185,7 @@ export const makeCjkParser = (v: CjkVocab) => {
   const edges = v.edgeParticles ? new RegExp(`^(?:${v.edgeParticles})+|(?:${v.edgeParticles})+$`, "gu") : null;
   const cleanTitle = (text: string) =>
     text
-      .split(/\s+/)
+      .split(new RegExp(SPACES))
       .filter((part) => !alone.test(part))
       .map((part) => (edges ? part.replace(edges, "") : part))
       .join(" ")

@@ -3,7 +3,7 @@
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
 import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
-import { WORD_MARK, capitalizeTitle, normalizeInput, spaceNumbers, type QuickCalendar, type QuickResult } from "./quick-core";
+import { MAYBE_SPACE, SPACES, WORD_MARK, capitalizeTitle, normalizeInput, placeMarks, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
 import { parseQuickUk } from "./quick-uk";
@@ -48,17 +48,18 @@ export const parseQuick = (
   calendars: QuickCalendar[] = [],
   language: Lang = uiLang,
 ): QuickResult => {
-  const phrase = spaceNumbers(input);
+  const phrase = placeMarks(input);
+  // inside a word is possible if the phrase has spaces of its own or its language has none
+  const inWord = / /.test(input) || ["ja", "zh"].includes(phraseLang(input, language));
   // with no mark between letters there is one reading
-  const readings = [...new Set([phrase, phrase.split(WORD_MARK).join(" ")])].map((text) => parseText(text, now, calendars, language));
+  const readings = [...new Set([phrase, phrase.split(WORD_MARK).join(inWord ? MAYBE_SPACE : " ")])].map((text) => parseText(text, now, calendars, language));
   const [joined, apart = joined] = readings;
   const [left, leftApart] = [joined, apart].map(({ title }) => title.replaceAll(" ", "").length);
   // «tomor\u200brow»: whole, the word is known and gone from the title
   const shortestWhole = Math.min(...phrase.split(/[^\p{L}\p{M}\u200b]/u).filter((word) => WORD_MARK.test(word)).map((word) => word.replaceAll("\u200b", "").length));
   if (leftApart - left >= shortestWhole) return joined;
   const sameTime = joined.start.getTime() === apart.start.getTime();
-  // the mark is in the title: inside a word, if the phrase has spaces of its own or its language has none
-  const inWord = / /.test(input) || ["ja", "zh"].includes(phraseLang(input, language));
+  // the mark is in the title
   return left === leftApart && sameTime && inWord ? joined : apart;
 };
 
@@ -69,10 +70,10 @@ const parseText = (
   language: Lang,
 ): QuickResult => {
   // for the parsers two spaces in a row show where a piece was cut out, so the ones a person typed become one
-  const text = normalizeInput(input).replace(/\s+/g, " ");
+  const text = normalizeInput(input).replace(new RegExp(SPACES, "g"), " ");
   const phraseLanguage = phraseLang(text, language);
   const parsed = PARSERS[phraseLanguage](text, now, calendars);
-  const result = { ...parsed, title: capitalizeTitle(parsed.title, phraseLanguage) };
+  const result = { ...parsed, title: capitalizeTitle(parsed.title.replaceAll(MAYBE_SPACE, " "), phraseLanguage) };
   // «в 25:30» is not dropped quietly turning the event into an all-day one: the hint asks to check the time
   return impossibleClock(text) ? { ...result, start: new Date(NaN), end: new Date(NaN) } : result;
 };

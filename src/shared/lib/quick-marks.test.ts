@@ -58,6 +58,10 @@ describe("quick add: U+200B in a copied phrase", () => {
     ["en", `tomorrow 7pm mar${MARK}keting`, "Marketing"],
     ["en", `tomor${MARK}row 7pm mar${MARK}keting`, "Marketing"],
     ["ja", `明日午後7時会${MARK}議`, "会議"],
+    ["pt", `cinem${MARK}a amanhã às 7 da noite`, "Cinema"],
+    ["ru", `с${MARK}мена завтра 19:00`, "Смена"],
+    ["es", `en${MARK}trenamiento mañana 19:00`, "Entrenamiento"],
+    ["ja", `明日 19時 母の${MARK}誕生日`, "母の誕生日"],
     ["ru", `завтра 19:00 марке${MARK}тинг`, "Маркетинг"],
     ["hi", `कल शाम 7 बजे मीटिं${MARK}ग`, "मीटिंग"],
     ["hi", `कल${MARK}शाम 7 बजे टीम${MARK}मीटिंग`, "टीम मीटिंग"],
@@ -78,9 +82,24 @@ describe("quick add: U+200B in a copied phrase", () => {
     ["de", `Freitag 14.${MARK}November 19:00 Party`, "Freitag Party", new Date(2026, 10, 14, 19)],
     ["de", `Party 14.11.${MARK}19 Uhr`, "Party", new Date(2026, 10, 14, 19)],
     ["ko", `내일반납${MARK}오후7시5분두시간반`, "반납", at(19, 5)],
+    ["ru", `работа${MARK}с 7 вечера завтра до 21:00`, "Работа", at(19)],
+    ["ru", `кино${MARK}в четверг 19:00`, "Кино", at(19)],
     ["en", `tomorrow,${MARK}dinner 7pm`, "Dinner", at(19)],
   ])("%s: «%s» has it beside a number or a dot", (lang, phrase, title, start) => {
     expect(read(lang, phrase)).toMatchObject({ title, start, allDay: false });
+  });
+
+  it.each([`tomorrow 7pm dinner${MARK}#work`, `tomorrow${MARK}7pm${MARK}dinner${MARK}#work`, `dinner${MARK}#work${MARK}tomorrow${MARK}7pm`])("«%s» has a calendar", (phrase) => {
+    expect(read("en", phrase)).toMatchObject({ title: "Dinner", start: at(19), calendarId: "work" });
+  });
+
+  it("en: a day after the name of a place is the day", () => {
+    expect(read("en", `lunch${MARK}@Luigi${MARK}tomorrow${MARK}7pm`)).toMatchObject({ title: "Lunch", start: at(19), location: "Luigi" });
+    expect(read("en", `today${MARK}dinner #work`)).toMatchObject({ title: "Dinner", allDay: true });
+  });
+
+  it("other marks beside it change nothing", () => {
+    expect(read("hi", `कल${MARK}\u200eशाम 7 बजे मीटिंग`)).toMatchObject({ title: "मीटिंग", start: at(19) });
   });
 
   it("en: a length with it between the words is a length", () => {

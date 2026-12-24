@@ -48,6 +48,11 @@ const PUNCTUATION: Record<string, string> = {
  *  Not the joiners: Hindi and Bengali letters and emoji need them */
 const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
 
+/** Stands for U+200B while a phrase is read as if it were a space. For the patterns it is one, but a preposition after it is
+ *  not cut off the edge of the title: «cinem\u200ba» */
+export const MAYBE_SPACE = "\u2005";
+export const SPACES = `[^\\S${MAYBE_SPACE}]+`;
+
 /** Not in the name of a calendar or a place */
 const NOT_IN_TAG = "(?<![#@＃＠]\\S*)";
 const [LETTER, DIGIT] = ["[\\p{L}\\p{M}]", "\\p{Nd}"];
@@ -57,7 +62,12 @@ const NUMBER_MARK = new RegExp(
   `${NOT_IN_TAG}(?<!:${DIGIT})(?:(?<=${LETTER}|${DIGIT})\u200b(?=${DIGIT})|(?<=${DIGIT}|[.,;!?)])\u200b(?=${LETTER})|(?<=\\.${DIGIT}+\\.)\u200b(?=${DIGIT}))`,
   "gu",
 );
-export const spaceNumbers = (input: string): string => input.replace(/\u200b+/g, "\u200b").replace(NUMBER_MARK, " ");
+/** Before «#work» and «@Office» it is a space too, and after them if the phrase has no spaces of its own */
+export const placeMarks = (input: string): string => {
+  const single = input.replaceAll(MAYBE_SPACE, " ").replace(new RegExp(`${INVISIBLE.source}*\u200b${INVISIBLE.source}*`, "gu"), "\u200b");
+  const beforeTags = single.replace(/\u200b(?=[#@＃＠])/gu, " ");
+  return (/\s/u.test(input) ? beforeTags : beforeTags.replace(/(?<=[#@＃＠][^\s\u200b]+)\u200b/gu, " ")).replace(NUMBER_MARK, " ");
+};
 
 /** Between two letters it may be a space, «कल\u200bशाम», or a place inside a word where a line may break */
 export const WORD_MARK = new RegExp(`${NOT_IN_TAG}(?<=${LETTER})\u200b(?=${LETTER})`, "u");
@@ -183,10 +193,10 @@ export const takeTags = (cut: Cut, calendars: QuickCalendar[]) => {
 /** The rest of the string is the title; dangling prepositions and commas at the edges are removed */
 export const cleanTitle = (text: string, prepositions: string): string =>
   text
-    .replace(/\s+/g, " ")
+    .replace(new RegExp(SPACES, "g"), " ")
     .replace(/^[\s,]+|[\s,]+$/g, "")
-    .replace(new RegExp(`^(?:${prepositions})\\s+`, "iu"), "")
-    .replace(new RegExp(`\\s+(?:${prepositions})$`, "iu"), "");
+    .replace(new RegExp(`^(?:${prepositions})${SPACES}`, "iu"), "")
+    .replace(new RegExp(`${SPACES}(?:${prepositions})$`, "iu"), "");
 
 /** «ужин с Олей» → «Ужин с Олей»; a first word with its own capitals («iPhone») is left as typed */
 export const capitalizeTitle = (title: string, locale: string): string => {
