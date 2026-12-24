@@ -1,6 +1,6 @@
 // Our own answer to an invitation, in this account and in the copies of the meeting in the others.
 import { inOneMessage } from "./changes";
-import { api, one } from "./event-requests";
+import { api, currentCalendar, one } from "./event-requests";
 import { sameCalendar, splitRef } from "./ref";
 import { afterEarlierWritesOf } from "./write-queue";
 import type { Attendance, Attendee, CalendarEvent, CopyAnswer, MeetingCopy } from "./types";
@@ -47,7 +47,7 @@ export const declinedInAccount = (e: CalendarEvent): boolean =>
 export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): Promise<void> => {
   const me = e.attendees?.find((a) => a.self);
   if (!me) throw { kind: "other", message: "not invited" };
-  await afterEarlierWritesOf(e, () => inOneMessage(api, ({ send }) => send(e.calendarId, "PATCH", one(e.id), { sendUpdates: "all" }, {
+  await afterEarlierWritesOf(e, () => inOneMessage(api, async ({ send }) => send(await currentCalendar(e), "PATCH", one(e.id), { sendUpdates: "all" }, {
     attendeesOmitted: true,
     attendees: [{ email: me.email, responseStatus: status }],
   })));

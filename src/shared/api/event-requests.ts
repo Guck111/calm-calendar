@@ -64,18 +64,22 @@ export const saveQuery = (draft: EventDraft, emails = notify(draft)): Record<str
 export const getEvent = (calendarId: string, eventId: string): Promise<FullEvent> =>
   api<FullEvent>(calendarId, "GET", one(eventId));
 
-/** Calendar the event is in now; after a move of this app, answered or not, Google is asked */
-export const currentCalendar = async (draft: EventDraft): Promise<string> => {
-  const before = draft.originalCalendarId ?? draft.calendarId;
-  const movingTo = draft.movingTo ?? movedAwayTo(before, draft.id as string);
-  if (!movingTo) return before;
+type Located = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "movingTo">;
+const isIn = async (calendarId: string, id: string): Promise<boolean> => {
   try {
-    const { status } = await getEvent(movingTo, draft.id as string);
-    return status === "cancelled" ? before : movingTo;
+    return (await getEvent(calendarId, id)).status !== "cancelled";
   } catch (e) {
-    if (alreadyGone(toAppError(e))) return before;
+    if (alreadyGone(toAppError(e))) return false;
     throw e;
   }
+};
+
+/** Calendar the event is in now; after a move of this app, answered or not, Google is asked */
+export const currentCalendar = async (event: Located): Promise<string> => {
+  const id = event.id as string;
+  let now = event.originalCalendarId ?? event.calendarId;
+  for (let to = event.movingTo ?? movedAwayTo(now, id); to; to = movedAwayTo(to, id)) if (await isIn(to, id)) now = to;
+  return now;
 };
 
 export const deletedBefore = (e: AppError): boolean => e.status === 410;

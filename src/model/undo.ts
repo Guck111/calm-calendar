@@ -12,12 +12,13 @@ import { fromEvent } from "./event-draft";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
+import { movedTo } from "@/shared/api/google-events";
 import { splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
-import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, eventsMoved, rereadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -158,6 +159,10 @@ const restoredMove = sample({
 sample({ clock: restoredMove, target: restoreMoveFx });
 sample({ clock: restoredMove, fn: ({ event, start, end }) => ({ key: event.key, start, end }), target: eventShifted });
 $pending.reset(undone);
+// "Undo" shows the event where a save has taken it since
+$pending.on(eventsMoved, (p, moves) => p?.kind === "deleted"
+  ? { ...p, removed: p.removed.map((e) => movedTo(e, moves.find(({ from, id }) => e.id === id && e.calendarId === from)?.to ?? e.calendarId)) }
+  : p);
 
 // while it is being used, the bar doesn't disappear (a new token invalidates the previous timer);
 // then a little more time
@@ -309,6 +314,12 @@ const settled = merge([
 
 sample({ clock: settled, target: hidingEnded });
 
+/** the deletion of an event an earlier save took to another calendar meanwhile: it is looked for there, after a restart too */
+const followed = (c: Change, moves: { from: string; to: string; id: string }[]): Change => {
+  const move = moves.find(({ from, id }) => c.draft.id === id && (c.draft.movingTo ?? calendarOf(c.draft)) === from);
+  return move ? { ...c, draft: { ...c.draft, movingTo: move.to } } : c;
+};
+
 const withoutKeys = (list: Change[], keys: string[]) =>
   list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
 
@@ -318,6 +329,7 @@ $deleteJournal
     return accountsOf(change).includes(DEMO) ? list : [...withoutKeys(list, [keyOf(change)]), change];
   })
   .on(undone, (list, p) => p.kind === "deleted" ? withoutKeys(list, [keyOf((p as Deleted).change)]) : list)
+  .on(eventsMoved, (list, moves) => (list.some((c) => followed(c, moves) !== c) ? list.map((c) => followed(c, moves)) : list))
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now

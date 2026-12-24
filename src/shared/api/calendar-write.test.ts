@@ -1958,7 +1958,7 @@ describe("consecutive drags", () => {
     const gates: (() => void)[] = [];
     const hold = () => new Promise<void>((done) => gates.push(done));
     googleRequest.mockImplementationOnce(hold).mockImplementationOnce(hold);
-    const drag = (calendarId = PRIMARY) => moveEvent({ ...draft({ calendarId }), id: "drag" });
+    const drag = () => moveEvent({ ...draft(), id: "drag" });
     const first = drag();
     const second = moveEvent({ ...draft({ originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "other") }), id: "drag" });
     await vi.waitFor(() => expect(gates).toHaveLength(1));
@@ -1966,10 +1966,8 @@ describe("consecutive drags", () => {
     await first;
     expect(gates).toHaveLength(2);
     const third = drag();
-    await drag(calendarRef(ME, "other"));
-    expect(requests().map(([, path]) => path)).toEqual([
-      EVENTS + "/drag", EVENTS + "/drag", "/calendar/v3/calendars/other/events/drag",
-    ]);
+    await moveEvent({ ...draft(), id: "other" });
+    expect(requests().map(([, path]) => path)).toEqual([EVENTS + "/drag", EVENTS + "/drag", EVENTS + "/other"]);
     gates[1]();
     await Promise.all([second, third]);
     const next = drag();

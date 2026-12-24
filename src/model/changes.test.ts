@@ -626,6 +626,53 @@ describe("an event", () => {
       await wait();
       expect(at(app)).toEqual([["Lunch", 12, TEAM, "default", true]]);
     });
+
+    describe("deleted before the answer to the move came", () => {
+      const deletedMeanwhile = async () => {
+        const app = await started();
+        reads = () => (requests.length ? PAUSED : undefined);
+        const event = app.find("Lunch", 10);
+        held = [];
+        const saving = app.save(event, { calendarId: TEAM });
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
+        await wait();
+        const [move] = held;
+        held = undefined;
+        move.answer();
+        await wait();
+        expect([app.screen(), app.widget()]).toEqual([["Other 11/12"], ["Other 11/12"]]);
+        return { app, saving };
+      };
+      const inTeam = () => events.team.filter(({ status }) => status !== "cancelled").map(({ summary }) => summary);
+
+      it("it stays off the screen and goes from its new calendar", async () => {
+        const { app, saving } = await deletedMeanwhile();
+        app.undo.undoDismissed();
+        await wait();
+        await saving;
+        expect([app.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
+      });
+
+      it("undone, it is there in its new calendar", async () => {
+        const { app } = await deletedMeanwhile();
+        app.undo.undoClicked();
+        await wait();
+        expect([at(app).map(([title, , calendar]) => [title, calendar]), inTeam()]).toEqual([[["Lunch", TEAM]], ["Lunch"]]);
+      });
+
+      it("the app closed before it was sent: after the next start it goes from its new calendar, and is not shown meanwhile", async () => {
+        await deletedMeanwhile();
+        expect(inTeam()).toEqual(["Lunch"]);
+        reads = () => undefined;
+        refused = () => LIMIT;
+        const next = await started();
+        expect([next.screen(), inTeam()]).toEqual([["Other 11/12"], ["Lunch"]]);
+        refused = () => undefined;
+        const last = await started();
+        expect([last.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
+      });
+    });
   });
 
   it("moved to another calendar and time, with a refresh before the last answer, is once in a month read before", async () => {

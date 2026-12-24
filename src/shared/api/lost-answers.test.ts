@@ -721,6 +721,38 @@ describe("a move to another calendar when an answer is lost", () => {
       expect([titles("home"), titles("sport")]).toEqual([[], ["Late supper"]]);
     });
 
+    it("a drag there waits for the earlier one, chosen by the first calendar", async () => {
+      const drag = (calendarId: string, startTime: string, endTime: string) => moveEvent({ ...seen(), calendarId, originalCalendarId: calendarId, startTime, endTime });
+      const saving = saveEvent(renamed());
+      const real = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      let release!: () => void;
+      const late = new Promise<void>((done) => (release = done));
+      googleRequest.mockImplementation(async (...args: unknown[]) => {
+        if (JSON.stringify(args[4])?.includes("16:00")) await late;
+        return real(...args);
+      });
+      const first = drag(HOME, "16:00", "17:00");
+      await saving;
+      const second = drag(SPORT, "17:00", "18:00");
+      await new Promise((done) => setTimeout(done));
+      release();
+      await Promise.all([first, second]);
+      expect(live("sport")).toMatchObject([{ start: { dateTime: "2026-11-11T17:00:00.000Z" } }]);
+    });
+
+    it.each<[Fault | undefined, string]>([
+      [undefined, "team"],
+      ["lost", "team"],
+      ["never sent", "sport"],
+    ])("a deletion after two moves, the second %s, takes the event out of %s", async (fault, from) => {
+      await saveEvent(renamed());
+      if (fault) faults = [["POST sport move", fault]];
+      await saveEvent({ ...seen(), originalCalendarId: SPORT, calendarId: TEAM }).catch(() => undefined);
+      await deleteOccurrence(seen(), "this");
+      expect(log.at(-1)).toBe(`DELETE ${from}`);
+      expect([titles("home"), titles("sport"), titles("team")]).toEqual([[], [], []]);
+    });
+
     it("moved back, the event is no longer looked for in the other calendar", async () => {
       await saveEvent(renamed());
       await saveEvent({ ...seen(), originalCalendarId: SPORT });

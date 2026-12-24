@@ -1,6 +1,6 @@
 // The copies of a meeting in the calendars of the other accounts, changed and deleted together with it.
 import type { Send } from "./create-once";
-import { one } from "./event-requests";
+import { currentCalendar, one } from "./event-requests";
 import { REMIND_IN_QUIET_KEY, savedInQuiet } from "./google-events";
 import { splitRef } from "./ref";
 import { openedDayNow } from "./series/read";
@@ -20,7 +20,7 @@ export const markCopies = async (send: Send, draft: EventDraft, scope: Scope): P
   const settled = await Promise.allSettled(
     copies.map((c) => afterEarlierWritesOf(c, async () => {
       const id = scope === "following" ? (c.recurringEventId ?? c.id) : ((await openedDayNow(copyDraft(draft, c)))?.id ?? c.id);
-      return send(c.calendarId, "PATCH", one(id), { sendUpdates: "none" }, body);
+      return send(await currentCalendar(c), "PATCH", one(id), { sendUpdates: "none" }, body);
     })),
   );
   const failed = copies.flatMap((c, i) => {

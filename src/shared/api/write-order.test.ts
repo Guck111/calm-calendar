@@ -105,6 +105,16 @@ describe("an event: while the first change has no answer, the second is not sent
     expect(writes()).toEqual(["PATCH s_20261104T090000Z", "PATCH e", "PATCH s_20261105T090000Z"]);
   });
 
+  it("an event of a calendar two accounts have waits for its change made from the other account", async () => {
+    const held = holdFirst();
+    const drags = [ME, "work@x"].map((account) => moveEvent({ ...draftOf({ id: "e" }), calendarId: calendarRef(account, "team@group.calendar.google.com") }));
+    await settle();
+    expect(writes()).toHaveLength(1);
+    held.answer();
+    await Promise.all(drags);
+    expect(requests().map(([account]) => account)).toEqual([ME, "work@x"]);
+  });
+
   it("a change made alone takes one request and waits for nothing", async () => {
     for (const change of Object.values(single)) {
       googleRequest.mockClear();

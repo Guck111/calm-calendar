@@ -17,7 +17,7 @@ Every line comes from a bug that reached a review or a release.
 - "Could not read" is never "empty": a network error, a rate limit or a locked Windows credential store is not a sign-out and not an empty list.
 
 ## Writing
-- Two writes of one event, or of one task, must not run at the same time: every write of an existing one goes through `write-queue.ts`, a day of a series in one queue with its series. What a write reads first is read inside the queue; a write inside it must not queue for the same event again.
+- Two writes of one event, or of one task, must not run at the same time: every write of an existing one goes through `write-queue.ts` (each window has its own queue), a day of a series in one queue with its series. What a write reads first is read inside the queue; a write inside it must not queue for the same event again.
 - A quick change sends only the changed fields. A new `EventDraft` field needs its line in `BODY_FIELDS` (`event-save.ts`), otherwise it is silently not sent.
 - An answer can be lost after Google applied the change. A repeated save must be safe: no second event, no second email to guests, no lost answers.
 - A write of several requests: decide what the user sees if it stops after each one, app quit included.

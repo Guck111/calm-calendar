@@ -196,21 +196,19 @@ const changesToBody = (c: TaskChanges): Record<string, unknown> => ({
   ...(c.completed === false ? { status: "needsAction", completed: null } : {}),
 });
 
-const inTurn = <T>(task: Task, write: () => Promise<T>): Promise<T> => afterEarlierWrites(task.listId, task.id, write);
-
 export const patchTask = async (task: Task, changes: TaskChanges): Promise<Task> =>
-  toTask({ id: task.listId, account: task.account }, await inTurn(task, () =>
+  toTask({ id: task.listId, account: task.account }, await afterEarlierWrites(task.id, () =>
     googleRequest<RawTask>(task.account, "PATCH", taskPath(task), undefined, changesToBody(changes))));
 
 /** parent: under that task, first or right after its subtask previous; previous without a parent: in the list right after that task */
 export type TaskPlace = { parent?: string; previous?: string };
 
 export const moveTask = async (task: Task, place: TaskPlace): Promise<Task> =>
-  toTask({ id: task.listId, account: task.account }, await inTurn(task, () =>
+  toTask({ id: task.listId, account: task.account }, await afterEarlierWrites(task.id, () =>
     googleRequest<RawTask>(task.account, "POST", `${taskPath(task)}/move`, { ...place })));
 
 export const deleteTask = async (task: Task): Promise<void> => {
-  await inTurn(task, () => googleRequest<unknown>(task.account, "DELETE", taskPath(task)));
+  await afterEarlierWrites(task.id, () => googleRequest<unknown>(task.account, "DELETE", taskPath(task)));
 };
 
 /** a clearing Google refused for some of the tasks carries how many it deleted */
