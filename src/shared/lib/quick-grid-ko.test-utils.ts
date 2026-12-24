@@ -37,7 +37,7 @@ const DAYS = [
   day("25일", date(2026, 11, 25)), day("25일 수요일", date(2026, 11, 25)), day("12월 24일", date(2026, 12, 24)), day("12월 24일(목)", date(2026, 12, 24)),
   day("12/24", date(2026, 12, 24)), day("2026-12-24", date(2026, 12, 24)),
   day("이번 달 25일", date(2026, 11, 25)), day("다음 달 5일", date(2026, 12, 5)), day("다다음 달 5일", date(2027, 1, 5)),
-  day("올해 12월 5일", date(2026, 12, 5)), day("내년 1월 5일", date(2027, 1, 5)), day("내년 12월 5일", date(2027, 12, 5)), day("2027년 3월 5일", date(2027, 3, 5)),
+  day("올해 12월 5일", date(2026, 12, 5)), day("내년 12/24", date(2027, 12, 24)), day("금요일로", date(2026, 11, 6)), day("내년 1월 5일", date(2027, 1, 5)), day("내년 12월 5일", date(2027, 12, 5)), day("2027년 3월 5일", date(2027, 3, 5)),
   day("3일 뒤", date(2026, 11, 7)), day("일주일 후", date(2026, 11, 11)), day("두 달 뒤", date(2027, 1, 4)),
   day("금요일부터 일요일까지", date(2026, 11, 6), date(2026, 11, 8)), day("12월 24일~26일", date(2026, 12, 24), date(2026, 12, 26)),
 ];
@@ -45,7 +45,7 @@ const DAYS = [
 const TIMES = [
   time(""),
   time("오후 3시", 1500), time("오후 3시에", 1500), time("오후 3시쯤", 1500), time("오후 3시 정각", 1500), time("오후 3시 반", 1530),
-  time("오후 3시 5분", 1505), time("오후 3시 30분", 1530), time("오후 3:30", 1530), time("15:30", 1530), time("15시", 1500), time("3pm", 1500),
+  time("오후 3시 5분", 1505), time("오후 3시 30분", 1530), time("오후 3:30", 1530), time("15:30", 1530), time("15시", 1500), time("3pm", 1500), time("3pm 반", 1530), time("오후 3시로", 1500), time("오후 3시 반으로", 1530), time("오후 3시 30분으로", 1530), time("자정으로", 2400),
   time("오후 세 시", 1500), time("오후 세 시 반", 1530), time("오후 세 시 삼십 분", 1530), time("오후 열두 시 십오 분", 1215),
   bare("3시", 300), bare("7시", 700), bare("7시 반", 730), bare("일곱 시", 700), time("10시", 1000), time("10시 반", 1030), time("열한 시", 1100),
   time("새벽 2시", 200), time("아침 8시", 800), time("오전 9시", 900), time("낮 2시", 1400), time("저녁 7시", 1900), time("밤 9시", 2100),
@@ -58,7 +58,7 @@ const TIMES = [
 const LENGTHS = [
   length(""),
   length("30분", 30), length("90분", 90), length("1시간", 60), length("2시간", 120), length("1.5시간", 90), length("1시간 반", 90), length("1시간 30분", 90),
-  length("한 시간", 60), length("두 시간 반", 150), length("한 시간 삼십 분", 90), length("1시간 동안", 60), length("50분간", 50),
+  length("한 시간", 60), length("두 시간 반", 150), length("한 시간 삼십 분", 90), length("1시간 동안", 60), length("50분간", 50), length("칠십오 분", 75),
 ];
 
 /** the first syllables are those of units and particles: 반, 분, 시, 일, 월, 주, 전, 후, 뒤, 간, 에, 도, 은, 의, 로 */
@@ -67,7 +67,9 @@ const TITLES = [
   title("반납"), title("반도체 설명회"), title("반지 찾기"), title("반품 접수"), title("반상회"), title("반장 회의"), title("반려견 산책"),
   title("분기 보고"), title("시장 조사"), title("시험"), title("일본어 수업"), title("월간 보고"), title("주간 회의"), title("전시회"), title("전화 상담"),
   title("후원 행사"), title("뒤풀이"), title("간담회"), title("간식 준비"), title("에어컨 수리"), title("도시락 준비"), title("은행 방문"), title("의사 상담"), title("로비 청소"),
-  title("김 부장과 미팅"), title("3분기 실적 발표"), title("A팀 회의"),
+  title("김 부장과 미팅"), title("3분기 실적 발표"),
+  // half past an hour and one of these is not 반포, 반지, 반주, 반장, 반차 or 반품
+  title("포도 따기"), title("지도 제작"), title("주가 확인"), title("주의 사항"), title("장소 확인"), title("장례식"), title("차트 정리"), title("품앗이"), title("A팀 회의"),
 ];
 
 const ORDERS: Part["kind"][][] = [
@@ -87,8 +89,10 @@ const written = ({ day, time, length, title, order }: Parts): Part[] => {
 /** without spaces a phrase goes in the usual order: the day, the hour, the length, the title */
 const sticks = (left: Part, right: Part): boolean => {
   if (left.kind === "title" || (left.kind === "time" && right.kind === "day")) return false;
-  // «25일» next to a word or a length may count days, «후반» is the second half, and two numbers or two Latin words are one
-  return !/\d\||[a-z]\|[a-z]|후\|반/i.test(`${left.text}|${right.text}`) && !(/^\d+일$/.test(left.text) && right.kind !== "time");
+  // «로» may begin the word, as in 로비; «후반» is the second half; two numbers or two Latin words are one
+  const unclear = /(?:^|[^으])로\||\d\||[a-z]\|[a-z]|후\|반/i.test(`${left.text}|${right.text}`);
+  // «25일» written together with a word or a length may count days
+  return !unclear && !(/^\d+일$/.test(left.text) && right.kind !== "time");
 };
 
 const textOf = (parts: Parts): string =>
