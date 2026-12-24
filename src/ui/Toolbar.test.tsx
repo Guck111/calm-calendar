@@ -160,6 +160,7 @@ describe("toolbar", () => {
     createWatch({ unit: refreshRequested, scope, fn: refreshed });
     createWatch({ unit: tasksRefreshClicked, scope, fn: tasks });
     expect(button("Refresh").className).not.toContain("spinning");
+    expect(button("Refresh").dataset.loading).toBe("false");
     fireEvent.click(button("Refresh"));
     expect(refreshed).toHaveBeenCalledTimes(1);
     expect(tasks).toHaveBeenCalledTimes(1);
@@ -179,6 +180,7 @@ describe("toolbar", () => {
     await act(async () => {});
     renderIn(scope, <Toolbar />);
     expect(button("Refresh").className).toContain("spinning");
+    expect(button("Refresh").dataset.loading).toBe("true");
   });
 
   it("the side panel button says whether the panel is shown; without the panel New event moves here", async () => {
