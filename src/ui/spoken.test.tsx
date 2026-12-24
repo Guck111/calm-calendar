@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { allSettled } from "effector";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { $status, signOutClicked, signOutFx } from "@/model/auth";
+import { $status, fetchStatusFx, signOutClicked, signOutFx } from "@/model/auth";
 import { fetchCalendarsFx } from "@/model/calendars";
 import { draftOpened, eventOpened, saveFx } from "@/model/editor";
 import { rereadRequested } from "@/model/events";
@@ -168,6 +168,20 @@ it("an event saved while its account signs out is forgotten once that is done", 
   void allSettled(saveFx, { scope, params: { draft, scope: "this" } });
   await vi.waitFor(() => expect(scope.getState($savedTitle)).toBe("Lunch"));
   signedOut();
+  await leaving;
+  expect(scope.getState($savedTitle)).toBeNull();
+});
+
+it("an event saved right after the sign-out, before the accounts are read again, is forgotten with them", async () => {
+  let read = () => {};
+  const scope = await appScope({
+    handlers: [[saveFx, async () => ({})], [signOutFx, async () => {}], [fetchStatusFx, () => new Promise((done) => (read = () => done({ clientSource: "build", accounts: [] })))]],
+  });
+  const leaving = allSettled(signOutClicked, { scope, params: ME });
+  await vi.waitFor(() => expect(scope.getState(signOutFx.pending)).toBe(false));
+  void allSettled(saveFx, { scope, params: { draft, scope: "this" } });
+  await vi.waitFor(() => expect(scope.getState($savedTitle)).toBe("Lunch"));
+  read();
   await leaving;
   expect(scope.getState($savedTitle)).toBeNull();
 });

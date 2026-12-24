@@ -71,7 +71,7 @@ const SCREENS: Record<string, Screen> = {
     open: async (page, t) => {
       await openApp(page);
       for (const name of ["Personal", "Fitness", "Family", "Work"]) await page.locator("aside").getByText(name, { exact: true }).click();
-      for (let i = 0; i < 3; i++) await page.getByRole("button", { name: t.toolbar.forward }).click();
+      for (let i = 0; i < 3; i++) await page.getByRole("button", { name: t.toolbar.forward, exact: true }).click();
       await expect(page.locator("main [data-event-key]")).toHaveCount(0);
     },
     within: "main",
