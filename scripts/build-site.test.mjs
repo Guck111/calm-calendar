@@ -335,7 +335,7 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-24", sha256: "89b1df05bb2cf850e63a4a9d1138d9257b3f207fd81bb0199948c39fdcbf1988" };
+    const POLICY = { date: "2026-12-24", sha256: "11d8514bac69c1421e82d314bf2b7ac4c75be4ce3cbd833cf092f48e8f637d1a" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
@@ -350,8 +350,8 @@ describe("website: privacy policy", () => {
     expect([every("GitHub"), every("Store")]).toEqual(["DAY", "4 * HOUR"]);
     expect(policy).toMatch(/it asks GitHub .* once a day for the number of the latest version/);
     expect(policy).toContain("asks only Microsoft Store, every four hours, whether an update is out");
-    // `found_before` and `retry_after` of the schedule
-    expect(policy).toContain("sooner in two cases: at every start of the app while an update it found is not installed, and after a check that failed");
+    // `found_before` and `retry_after` of the schedule, `after_install` of updater.rs
+    expect(policy).toContain("sooner at every start of the app while an update it found is not installed, and after a check that could not reach GitHub or the Store; the version from GitHub also right after an update that did not install");
   });
 
   it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
