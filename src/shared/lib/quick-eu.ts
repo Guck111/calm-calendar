@@ -18,6 +18,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
+import { HOUR, NOT_AMOUNT, takeFirst, yearNear, type Months } from "./quick-words";
 
 /** All fields are pieces of regular expressions without capturing groups */
 export type EuVocab = {
@@ -30,8 +31,7 @@ export type EuVocab = {
   inN: string;
   dayUnit: string;
   weekUnit: string;
-  /** 12 month name prefixes, from January */
-  months: string[];
+  months: Months;
   /** link between day and month: «13 de marzo» */
   of?: string;
   /** ordinal suffix: «1er mars» */
@@ -72,13 +72,16 @@ export type EuVocab = {
   prepositions: string;
 };
 
-const alt = (xs: string[]) => xs.map((x) => `(?:${x})`).join("|");
 const opt = (word: string | undefined) => (word ? `(?:(?:${word})\\s+)?` : "");
 
 /** Before a range: «de 7 a 9», «a las 9-11» (also the «a las» put in after a day, «mañana 9-11») */
 const rangeFrom = (v: EuVocab) => opt(`${v.from}|${v.at}`);
 
 const CLOCK = "(\\d{1,2})(?:[:.h](\\d{2}))?";
+
+/** «17h» after a time with an «h», in Spanish, French and Portuguese, is the next time and not a length of 17 hours.
+ *  «vol de 14h» and «24h» are lengths */
+const NEXT_TIME = re("(?<!\\sde\\s+)(?:1[3-9]|2[0-3])\\s*h(?:r?s|\\d{2})?");
 
 /** Patterns for a word that writes a time as well as a length («h» in Spanish). It is a time from 13 to 23, after
  *  minutes, or in a range where one end is surely a time; otherwise «2h», «9h» and «24h» stay a length */
@@ -87,7 +90,7 @@ const clockMarks = (v: EuVocab, part: string) => {
   const { word, between, and } = v.clockMark;
   const mark = `\\s*(?:${word})`;
   const late = "(?<=(?<![\\d:.])(?:1[3-9]|2[0-3]))";
-  const sure = `${CLOCK}(?:${late}|(?<=:\\d{2}|(?<!\\d)(?:1[3-9]|2[0-3])[.h]\\d{2}))`;
+  const sure = `${CLOCK}(?:${late}|(?<=[:.]\\d{2}|(?<!\\d)(?:1[3-9]|2[0-3])h\\d{2}))`;
   // in a range the plain hour word of the language counts too: «das 9h às 11hs»
   const end = `\\s*(?:${word}|${v.hourWord})`;
   // «16h de estudio» is a length. One space: a date cut out of «21h del viernes con Ana» leaves more
@@ -98,9 +101,9 @@ const clockMarks = (v: EuVocab, part: string) => {
     /** «21:30 h» */
     minutes: `(?:\\s+(?:${word}))?`,
     ranges: [
-      // «de 9h a 11h», «de 9 a 11h», «entre 19h y 21h»
-      re(`(?:${v.from})\\s+${CLOCK}${end}${to}${CLOCK}(?:${end})?${part}`),
-      re(`(?:${v.from})\\s+${CLOCK}${to}${CLOCK}${end}${part}`),
+      // «de 9h a 11h», «de 9 a 11h», «a las 9 a 11h», «entre 19h y 21h»
+      re(`(?:${v.from}|${v.at})\\s+${CLOCK}${end}${to}${CLOCK}(?:${end})?${part}`),
+      re(`(?:${v.from}|${v.at})\\s+${CLOCK}${to}${CLOCK}${end}${part}`),
       re(`(?:${between})\\s+${CLOCK}(?:${end})?\\s+(?:${and})\\s+${CLOCK}${end}${part}`),
       // «22h-2h»
       re(`${rangeFrom(v)}${sure}${end}${to}${CLOCK}(?:${end})?${part}`),
@@ -119,10 +122,8 @@ const clockMarks = (v: EuVocab, part: string) => {
 };
 
 export const makeEuParser = (v: EuVocab) => {
-  const MONTH = `(${alt(v.months)})[\\p{L}]*\\.?`;
-  const monthIndex = (s: string) => v.months.findIndex((m) => new RegExp(`^(?:${m})`, "iu").test(s));
+  const MONTH = `(${v.months.name})\\.?`;
   const OF = v.of ? `(?:\\s+(?:${v.of}))?` : "";
-  const YEAR = `(?:,?${OF}\\s+(\\d{4}))?`;
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
   const DAY = "(0?[1-9]|[12]\\d|3[01])";
   const MON = "(0?[1-9]|1[0-2])";
@@ -146,10 +147,8 @@ export const makeEuParser = (v: EuVocab) => {
     if (after) return { date: addDays(today, Number(after[1]) * (after[3] ? 7 : 1)) };
 
     // «13 de marzo», «13 mars 2027», «13. März»
-    const named = cut.take(re(`(\\d{1,2})${ORD}\\.?${OF}\\s+${MONTH}${YEAR}`));
-    if (named && monthIndex(named[2]) >= 0) {
-      return { date: upcomingDate(today, monthIndex(named[2]), Number(named[1]), year(named[3])) };
-    }
+    const named = cut.take(re(`(\\d{1,2})${ORD}\\.?${OF}\\s+${MONTH}(?:,?${OF}\\s+${yearNear(now)})?`));
+    if (named) return { date: upcomingDate(today, v.months.index(named[2]), Number(named[1]), year(named[3])) };
 
     const numeric = cut.take(
       v.numericDate === "slash"
@@ -188,13 +187,7 @@ export const makeEuParser = (v: EuVocab) => {
     re(`${rangeFrom(v)}${CLOCK}${HW}\\s*(?:-|–|—|\\s(?:${v.to})\\s)\\s*${CLOCK}${HW}${PART}`),
   ];
 
-  /** The first pattern found in the string is cut out of it */
-  const takeFirst = (cut: Cut, patterns: RegExp[]) => {
-    const found = patterns.find((r) => r.test(cut.text));
-    return found ? cut.take(found) : null;
-  };
-
-  /** marked — the hour is known only by its «h», so another «17h» is the next time, not a length of 17 hours */
+  /** marked — the time has an «h», so another «17h» is the next time, not a length of 17 hours */
   const parseTime = (cut: Cut, evening: boolean): (TimeRange & { marked?: boolean }) | null => {
     if (cut.take(re(`${AT}(?:${v.noon})`))) return { h: 12, m: 0 };
     if (cut.take(re(`${AT}(?:${v.midnight})`))) return { h: 0, m: 0 };
@@ -234,7 +227,7 @@ export const makeEuParser = (v: EuVocab) => {
       const m = cut.take(r);
       if (!m) continue;
       const [h, min] = read(m);
-      if (validTime(h, min)) return { h, m: min };
+      if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]) };
     }
     // last: with another time in the phrase «14h» is a length («vuelo 14h mañana a las 10:00»)
     const marked = takeFirst(cut, marks.singles);
@@ -262,10 +255,10 @@ export const makeEuParser = (v: EuVocab) => {
     v.dayAfterTomorrow,
     v.tonight,
     ...v.weekdays.map((w) => `${opt(v.on)}(?:${w})${shortDot()}`),
-    `\\d{1,2}${ORD}\\.?${OF}\\s+(?:${alt(v.months)})[\\p{L}]*\\.?`,
+    `\\d{1,2}${ORD}\\.?${OF}\\s+${v.months.name}${v.months.dot}`,
   ].join("|");
   const BARE_HOUR = new RegExp(
-    `${L}(${DAY_WORDS})\\s+(\\d{1,2})(?![\\d:.,/h])${NOT_DURATION}(?!\\s*(?:${v.hourWord}))${v.of ? `(?!\\s+(?:${v.of})\\s)` : ""}(?!\\.?\\s*(?:${alt(v.months)}))`,
+    `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_DURATION}${NOT_AMOUNT}(?!\\s*(?:${v.hourWord})(?!\\p{L}))${v.of ? `(?!\\s+(?:${v.of})\\s)` : ""}(?!\\.?\\s*${v.months.name})`,
     "iu",
   );
 
@@ -275,9 +268,8 @@ export const makeEuParser = (v: EuVocab) => {
     const date = parseDate(cut, now);
     const early = parseDuration(cut, true);
     const time = parseTime(cut, date?.evening ?? false);
-    const length = early ?? parseDuration(cut, false);
-    const nextTime = time?.marked && early === null && (length ?? 0) >= 13 * 60;
-    const duration = nextTime ? null : length;
+    if (time?.marked) cut.take(NEXT_TIME);
+    const duration = early ?? parseDuration(cut, false);
     const title = cleanTitle(cut.text, v.prepositions);
     return assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now);
   };
