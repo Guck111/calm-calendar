@@ -327,7 +327,7 @@ export const ko: Dict = {
     glassTextCalm: "Calm 스타일에서는 캘린더가 불투명하게 유지됩니다.",
     uiSounds: "잔잔한 효과음",
     uiSoundsText: "일정을 옮기거나 할 일을 완료하거나 사이드 패널을 전환할 때 부드러운 클릭 소리가 납니다.",
-    glassPower: "절전 모드에서는 Windows가 흐림 효과를 끌 수 있습니다.",
+    glassPower: "에너지 절약 모드에서는 Windows가 흐림 효과를 끌 수 있습니다.",
     glassWindowsOnly: "Windows에서만 사용할 수 있습니다.",
     notifications: "일정 알림",
     notificationsText:
@@ -514,7 +514,7 @@ export const ko: Dict = {
     noneReason: "화면에 표시된 날짜의 이 시간 범위에는 빈 시간이 없습니다.",
     showLater: "다음 날짜 보기",
     none: "빈 시간이 없습니다",
-    intro: (zone: string) => `제가 가능한 시간(${zone}):`,
+    intro: (zone: string) => `가능한 시간(${zone}):`,
     hint: "화면에 표시된 날짜 중 오늘부터 계산합니다. ‘한가함’으로 표시한 일정, 거절한 회의, 종일 일정은 바쁜 시간으로 치지 않습니다.",
   },
   time: {

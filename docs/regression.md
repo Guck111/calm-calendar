@@ -316,7 +316,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Time forms and ranges. Auto: `src/shared/lib/quick-draft.test.ts`, `src/shared/lib/quick-core-edges.test.ts`.
 - Length, one hour by default, all-day without a time. Auto: `src/shared/lib/quick-units.test.ts`.
 - `#calendar` and `@place`. Auto: `src/shared/lib/quick-draft.test.ts` "a timed event with its own calendar and place".
-- Each language. Auto: `src/shared/lib/quick-slavic.test.ts`, `src/shared/lib/quick-uk.test.ts`, `src/shared/lib/quick-be.test.ts`, `src/shared/lib/quick-es.test.ts`, `src/shared/lib/quick-fr.test.ts`, `src/shared/lib/quick-pt.test.ts`, `src/shared/lib/quick-de.test.ts`, `src/shared/lib/quick-ja.test.ts`, `src/shared/lib/quick-zh.test.ts`, `src/shared/lib/quick-hi.test.ts`, `src/shared/lib/quick-ar.test.ts`, `src/shared/lib/quick-bn.test.ts`.
+- Each language. Auto: `src/shared/lib/quick-slavic.test.ts`, `src/shared/lib/quick-uk.test.ts`, `src/shared/lib/quick-be.test.ts`, `src/shared/lib/quick-es.test.ts`, `src/shared/lib/quick-fr.test.ts`, `src/shared/lib/quick-pt.test.ts`, `src/shared/lib/quick-de.test.ts`, `src/shared/lib/quick-ja.test.ts`, `src/shared/lib/quick-ko.test.ts`, `src/shared/lib/quick-zh.test.ts`, `src/shared/lib/quick-hi.test.ts`, `src/shared/lib/quick-ar.test.ts`, `src/shared/lib/quick-bn.test.ts`.
 - A Russian phrase in the English interface. Auto: `src/shared/lib/quick-detect.test.ts`, `e2e/ui/quick-add.e2e.ts` "a Russian phrase in the English interface".
 - The shortcut window labels the examples and keeps its hint inside the window. Auto: `src/quick/QuickWindow.test.tsx` "the quick add window labels the examples of the preview only", `e2e/ui/demo.e2e.ts` "quick add keeps its hint inside the window under the label".
 - Quick add in the widget and the shortcut window. Auto: `e2e/ui/hotkey.e2e.ts` "the quick add window: type, Enter, the field is empty again", `e2e/app/main.app.mjs` "quick add creates an event for tomorrow".
@@ -406,6 +406,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The language switches at once. Auto: `e2e/ui/app.e2e.ts` "language: German changes the interface at once".
 - Long titles cut at their own end. Auto: `e2e/ui/titles-rtl.e2e.ts`.
 - Region sets the first day, 12 or 24 hours. Auto: `e2e/ui/format.e2e.ts` "Sunday first and 12 hours", `e2e/ui/format.e2e.ts` "Saturday first and 12 hours".
+- Korean: long times fit the schedule, dates and the widget clock in Korean order, lines break between words. Auto: `e2e/ui/korean.e2e.ts`, `src/shared/lib/date-edges.test.ts` "the parts the app joins itself stand in the order of the language", `src/shared/i18n/i18n.test.ts` "puts no particle that depends on the last sound after a name or a number".
 - Belarusian dates from the app's own words. Auto: `e2e/ui/belarusian-dates.e2e.ts`, `src/shared/lib/own-words.test.ts`.
 
 ### Offline
