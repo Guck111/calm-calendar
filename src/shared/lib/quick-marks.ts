@@ -3,27 +3,28 @@
 import { INVISIBLE, MAYBE_SPACE, type QuickResult } from "./quick-core";
 
 const MARK = "\u200b";
-/** Not in the name of a calendar or a place */
+/** Not in the name of a calendar or a place. It looks back over the whole word, so it comes last in a pattern: only a mark that
+ *  is there pays for it, not every letter of a long phrase */
 const NOT_IN_TAG = "(?<![#@＃＠]\\S*)";
 const [LETTER, DIGIT] = ["[\\p{L}\\p{M}]", "\\p{Nd}"];
 /** Beside a number, a dash or a sign of money, or after the dot or comma of a word, it is a space: «7\u200bबजे», «14.\u200bNovember».
  *  Not inside a time */
 const NUMBER_MARK = new RegExp(
-  `${NOT_IN_TAG}(?:${[
+  `(?:${[
     `(?<=${LETTER}|(?<!:)${DIGIT})${MARK}(?=${DIGIT})`,
     `(?<=${DIGIT}|[.,;!?)])${MARK}(?=${LETTER})`,
     `(?<=\\.${DIGIT}+\\.)${MARK}(?=${DIGIT})`,
     `(?<=[\\p{Sc}-])${MARK}|${MARK}(?=[\\p{Sc}-])`,
-  ].join("|")})`,
+  ].join("|")})${NOT_IN_TAG}`,
   "gu",
 );
-const MARKED_WORDS = new RegExp(`${NOT_IN_TAG}(?<!${LETTER})${LETTER}+(?:${MARK}${LETTER}+)+`, "gu");
+const MARKED_WORDS = new RegExp(`(?<!${LETTER})${LETTER}+(?:${MARK}${LETTER}+)+${NOT_IN_TAG}`, "gu");
 
 /** Before «#work» and «@Office» it is a space too, and after them if the phrase has no spaces of its own */
 const placeMarks = (input: string): string => {
   const single = input.replaceAll(MAYBE_SPACE, " ").replace(new RegExp(`${INVISIBLE.source}*${MARK}${INVISIBLE.source}*`, "gu"), MARK);
   const beforeTags = single.replace(/\u200b(?=[#@＃＠])/gu, " ");
-  return (/\s/u.test(input) ? beforeTags : beforeTags.replace(/(?<=[#@＃＠][^\s\u200b]+)\u200b/gu, " ")).replace(NUMBER_MARK, " ");
+  return (/\s/u.test(input) ? beforeTags : beforeTags.replace(/\u200b(?<=[#@＃＠][^\s\u200b]+\u200b)/gu, " ")).replace(NUMBER_MARK, " ");
 };
 
 const lettersOf = ({ title }: QuickResult): string => title.replace(/\s/gu, "").toLowerCase();
