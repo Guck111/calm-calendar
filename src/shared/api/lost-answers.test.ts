@@ -5,9 +5,11 @@ import { setCurrent } from "./active-account";
 import { applyChange, remindInQuietChange } from "@/model/event-draft";
 import { bodyBaseline } from "./google-events";
 import { calendarRef, splitRef } from "./ref";
+import { respondToEvent } from "./attendance";
 import { deleteOccurrence } from "./event-delete";
-import { saveEditedEvent, saveEvent } from "./event-save";
-import type { AppError, EventDraft, Scope } from "./types";
+import { moveEvent, saveEditedEvent, saveEvent } from "./event-save";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "./types";
+import { forgetMovesOfOthers } from "./write-queue";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
 type Fault = "lost" | "timed out" | "unreadable" | "never sent" | "refused" | "forbidden";
@@ -76,6 +78,7 @@ const perform = (calendar: string, method: string, id: string | undefined, actio
 beforeEach(() => {
   calendars = { home: new Map(), sport: new Map(), office: new Map() };
   [log, invitations, faults, instances] = [[], [], [], []];
+  forgetMovesOfOthers([]);
   googleRequest.mockReset();
   googleRequest.mockImplementation(async (_account, method: string, path: string, query = {}, body = {}) => {
     const [, calendar, id, action] = /calendars\/([^/]+)\/events(?:\/([^/]+))?(?:\/(\w+))?$/.exec(path) as RegExpExecArray;
@@ -676,5 +679,118 @@ describe("a move to another calendar when an answer is lost", () => {
     await deleteOccurrence({ ...next, alsoIn: [{ calendarId: ELSEWHERE, id: "copy", own: true }] as EventDraft["alsoIn"] }, "this");
     expect([...log].sort()).toEqual([`DELETE ${from}`, "DELETE office", "GET sport"].sort());
     expect([titles("home"), titles("sport"), titles("office")]).toEqual([[], [], []]);
+  });
+
+  describe("a change chosen while the event was still on screen in the first calendar", () => {
+    const seen = (): EventDraft & { id: string } => {
+      const before = draft({ id: "e", originalCalendarId: HOME });
+      return { ...before, id: "e", baseline: bodyBaseline(before) };
+    };
+
+    it.each<[Fault | undefined, string]>([
+      [undefined, "sport"],
+      ["lost", "sport"],
+      ["never sent", "home"],
+    ])("a deletion during a save whose move is %s takes the event out of %s", async (fault, from) => {
+      if (fault) faults = [[MOVE, fault]];
+      const saving = saveEvent(renamed()).catch(() => undefined);
+      await deleteOccurrence(seen(), "this");
+      await saving;
+      expect(log.at(-1)).toBe(`DELETE ${from}`);
+      expect([titles("home"), titles("sport")]).toEqual([[], []]);
+    });
+
+    it("a deletion sent after the save ended, when \"Undo\" was over", async () => {
+      await saveEvent(renamed());
+      await deleteOccurrence(seen(), "this");
+      expect([titles("home"), titles("sport")]).toEqual([[], []]);
+    });
+
+    it("a deletion while the new calendar cannot be read fails, to be sent again, and deletes nothing", async () => {
+      await saveEvent(renamed());
+      faults = [["GET sport", "never sent"]];
+      await expect(deleteOccurrence(seen(), "this")).rejects.toEqual(failures["never sent"]);
+      expect(titles("sport")).toEqual(["Supper"]);
+      expect(log).not.toContain("DELETE home");
+    });
+
+    it("a drag", async () => {
+      const saving = saveEvent(renamed());
+      await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" });
+      await saving;
+      expect(live("sport")).toMatchObject([{ summary: "Supper", start: { dateTime: "2026-11-11T16:00:00.000Z" } }]);
+    });
+
+    it("a save of the card opened then changes the event where it is now and does not take it back", async () => {
+      await saveEvent(renamed());
+      faults = [["PATCH sport", "forbidden"]];
+      const error = await failed({ ...seen(), title: "Late supper" });
+      expect(error).toEqual(failures.forbidden);
+      await saveEvent({ ...seen(), title: "Late supper" });
+      expect([titles("home"), titles("sport")]).toEqual([[], ["Late supper"]]);
+    });
+
+    it("a drag there waits for the earlier one, chosen by the first calendar", async () => {
+      const drag = (calendarId: string, startTime: string, endTime: string) => moveEvent({ ...seen(), calendarId, originalCalendarId: calendarId, startTime, endTime });
+      const saving = saveEvent(renamed());
+      const real = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      let release!: () => void;
+      const late = new Promise<void>((done) => (release = done));
+      googleRequest.mockImplementation(async (...args: unknown[]) => {
+        if (JSON.stringify(args[4])?.includes("16:00")) await late;
+        return real(...args);
+      });
+      const first = drag(HOME, "16:00", "17:00");
+      await saving;
+      const second = drag(SPORT, "17:00", "18:00");
+      await new Promise((done) => setTimeout(done));
+      release();
+      await Promise.all([first, second]);
+      expect(live("sport")).toMatchObject([{ start: { dateTime: "2026-11-11T17:00:00.000Z" } }]);
+    });
+
+    it.each<[Fault | undefined, string]>([
+      [undefined, "team"],
+      ["lost", "team"],
+      ["never sent", "sport"],
+    ])("a deletion after two moves, the second %s, takes the event out of %s", async (fault, from) => {
+      await saveEvent(renamed());
+      if (fault) faults = [["POST sport move", fault]];
+      await saveEvent({ ...seen(), originalCalendarId: SPORT, calendarId: TEAM }).catch(() => undefined);
+      await deleteOccurrence(seen(), "this");
+      expect(log.at(-1)).toBe(`DELETE ${from}`);
+      expect([titles("home"), titles("sport"), titles("team")]).toEqual([[], [], []]);
+    });
+
+    it("an answer to the invitation, and the Do not disturb mark for this copy of a meeting", async () => {
+      await saveEvent(renamed());
+      log = [];
+      await respondToEvent({ ...seen(), attendees: [{ email: ME, self: true }] } as unknown as CalendarEvent, "accepted");
+      expect(log).toEqual(["GET sport", "PATCH sport"]);
+      calendars.office.set("meeting", { id: "meeting", summary: "Dinner" });
+      const meeting = draft({ id: "meeting", calendarId: ELSEWHERE, originalCalendarId: ELSEWHERE, alsoIn: [{ calendarId: HOME, id: "e" }] as EventDraft["alsoIn"] });
+      await expect(saveEditedEvent({ ...meeting, baseline: bodyBaseline(meeting), remindInQuiet: true })).resolves.toBeUndefined();
+      expect(live("sport")[0].extendedProperties).toEqual({ private: { calmRemindInQuiet: "1" } });
+    });
+
+    it("moved back, the event is no longer looked for in the other calendar", async () => {
+      await saveEvent(renamed());
+      await saveEvent({ ...seen(), originalCalendarId: SPORT });
+      log = [];
+      await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" });
+      expect(log).toEqual(["PATCH home"]);
+    });
+
+    it("of an account signed out nothing is remembered", async () => {
+      await saveEvent(renamed());
+      forgetMovesOfOthers([ME]);
+      log = [];
+      await deleteOccurrence(seen(), "this");
+      expect(log).toEqual(["GET sport", "DELETE sport"]);
+      forgetMovesOfOthers([]);
+      log = [];
+      await deleteOccurrence(seen(), "this").catch(() => undefined);
+      expect(log).toEqual(["DELETE home"]);
+    });
   });
 });

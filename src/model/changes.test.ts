@@ -626,6 +626,53 @@ describe("an event", () => {
       await wait();
       expect(at(app)).toEqual([["Lunch", 12, TEAM, "default", true]]);
     });
+
+    describe("deleted before the answer to the move came", () => {
+      const deletedMeanwhile = async () => {
+        const app = await started();
+        reads = () => (requests.length ? PAUSED : undefined);
+        const event = app.find("Lunch", 10);
+        held = [];
+        const saving = app.save(event, { calendarId: TEAM });
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
+        await wait();
+        const [move] = held;
+        held = undefined;
+        move.answer();
+        await wait();
+        expect([app.screen(), app.widget()]).toEqual([["Other 11/12"], ["Other 11/12"]]);
+        return { app, saving };
+      };
+      const inTeam = () => events.team.filter(({ status }) => status !== "cancelled").map(({ summary }) => summary);
+
+      it("it stays off the screen and goes from its new calendar", async () => {
+        const { app, saving } = await deletedMeanwhile();
+        app.undo.undoDismissed();
+        await wait();
+        await saving;
+        expect([app.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
+      });
+
+      it("undone, it is there in its new calendar", async () => {
+        const { app } = await deletedMeanwhile();
+        app.undo.undoClicked();
+        await wait();
+        expect([at(app).map(([title, , calendar]) => [title, calendar]), inTeam()]).toEqual([[["Lunch", TEAM]], ["Lunch"]]);
+      });
+
+      it("the app closed before it was sent: after the next start it goes from its new calendar, and is not shown meanwhile", async () => {
+        await deletedMeanwhile();
+        expect(inTeam()).toEqual(["Lunch"]);
+        reads = () => undefined;
+        refused = () => LIMIT;
+        const next = await started();
+        expect([next.screen(), inTeam()]).toEqual([["Other 11/12"], ["Lunch"]]);
+        refused = () => undefined;
+        const last = await started();
+        expect([last.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
+      });
+    });
   });
 
   it("moved to another calendar and time, with a refresh before the last answer, is once in a month read before", async () => {
@@ -789,26 +836,21 @@ it.each([
 });
 
 describe("answers to changes made at once", () => {
-  /** every order in which the answers of the changes can come */
-  const orders = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest])));
+  /** the second change goes once the first is answered */
   const inOrder = async (change: (app: App) => Promise<void> | void, check: (app: App) => void) => {
-    for (const order of orders([0, 1])) {
-      localStorage.clear();
-      events = { [ME]: [single("Lunch", 10)], [WORK]: [], team: [] };
-      [held, requests, reads] = [[], [], () => (requests.length ? PAUSED : undefined)];
-      const app = await started();
-      await change(app);
-      await vi.waitFor(() => expect(held).toHaveLength(2));
-      const answers = held;
-      for (const i of order) {
-        answers[i].answer();
-        await wait();
-      }
-      check(app);
-      reads = () => OFFLINE;
-      held = undefined;
-      check(await started());
+    events = { [ME]: [single("Lunch", 10)], [WORK]: [], team: [] };
+    [held, requests, reads] = [[], [], () => (requests.length ? PAUSED : undefined)];
+    const app = await started();
+    await change(app);
+    for (const i of [0, 1]) {
+      await vi.waitFor(() => expect(held).toHaveLength(i + 1));
+      held?.[i].answer();
+      await wait();
     }
+    check(app);
+    reads = () => OFFLINE;
+    held = undefined;
+    check(await started());
   };
   const colorOf = (app: App) => app.model.$events.getState().map((e) => [e.start.getDate(), e.start.getHours(), e.colorId]);
   const move = (app: App, day: number, hour: number) =>

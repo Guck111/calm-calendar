@@ -432,7 +432,10 @@ export const hiddenFor = ({ draft, scope }: Change): Hidden => {
   return {
     key: deletionKey({ draft, scope }),
     ...inCalendar(draft.originalCalendarId ?? draft.calendarId, draft.id as string, draft.recurringEventId),
-    copies: deletedCopies(draft).map((copy) => inCalendar(copy.calendarId, copy.id, copy.recurringEventId)),
+    copies: [
+      ...deletedCopies(draft).map((copy) => inCalendar(copy.calendarId, copy.id, copy.recurringEventId)),
+      ...(draft.movingTo ? [inCalendar(draft.movingTo, draft.id as string)] : []),
+    ],
   };
 };
 

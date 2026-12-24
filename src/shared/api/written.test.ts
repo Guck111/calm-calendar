@@ -4,6 +4,7 @@ import { deleteOccurrence } from "./event-delete";
 import { loadSeries } from "./series/read";
 import { moveEvent, saveEvent } from "./event-save";
 import { respondToEvent } from "./attendance";
+import { forgetMovesOfOthers } from "./write-queue";
 import { toCalendarEvent, type RawEvent } from "./google-events";
 import type { TouchedCalendars, WrittenEvent } from "./event-requests";
 import { eventsChanged } from "@/model/events";
@@ -13,7 +14,10 @@ import { affectedBy, inEach, withWritten } from "./written";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
-beforeEach(() => void googleRequest.mockReset());
+beforeEach(() => {
+  googleRequest.mockReset();
+  forgetMovesOfOthers([]);
+});
 
 const MINE = calendarRef("me@x", "me@x");
 const WORK = calendarRef("work@x", "work@x");

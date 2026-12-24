@@ -48,6 +48,19 @@ it("starts one preview session however often the status is read, and none for so
   expect(ipc.invoke).not.toHaveBeenCalled();
 });
 
+it("forgets where the events of a signed-out account were moved", async () => {
+  vi.resetModules();
+  const { sessionStatus } = await import("./session");
+  const { movedAwayTo, noteMove } = await import("./write-queue");
+  const { calendarRef } = await import("./ref");
+  const [home, sport] = ["home", "sport"].map((id) => calendarRef("saved@example.com", id));
+  noteMove(home, "e", sport);
+  await sessionStatus({ clientSource: "file", accounts: [{ email: "saved@example.com", signedIn: false, features: [] }] });
+  expect(movedAwayTo(home, "e")).toBe(sport);
+  await sessionStatus({ clientSource: "file", accounts: [{ email: "work@example.com", signedIn: true, features: [] }] });
+  expect(movedAwayTo(home, "e")).toBeUndefined();
+});
+
 it("without a window takes the new status as it is", async () => {
   vi.resetModules();
   const { sessionStatus } = await import("./session");

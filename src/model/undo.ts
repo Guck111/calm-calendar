@@ -12,12 +12,13 @@ import { fromEvent } from "./event-draft";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
+import { movedTo } from "@/shared/api/google-events";
 import { splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
-import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -158,6 +159,9 @@ const restoredMove = sample({
 sample({ clock: restoredMove, target: restoreMoveFx });
 sample({ clock: restoredMove, fn: ({ event, start, end }) => ({ key: event.key, start, end }), target: eventShifted });
 $pending.reset(undone);
+// "Undo" shows the event where a save has taken it since
+$pending.on(savedElsewhere, (p, { was, calendarId }) =>
+  p?.kind === "deleted" ? { ...p, removed: p.removed.map((e) => (e.key === was ? movedTo(e, calendarId) : e)) } : p);
 
 // while it is being used, the bar doesn't disappear (a new token invalidates the previous timer);
 // then a little more time
@@ -309,6 +313,14 @@ const settled = merge([
 
 sample({ clock: settled, target: hidingEnded });
 
+/** the deletion of an event an earlier save took to another calendar meanwhile: it is looked for there, after a restart too */
+const followed = (list: Change[], { was, calendarId }: { was: string; calendarId: string }): Change[] =>
+  list.map((c) => (deleteKey(c.draft.movingTo ?? calendarOf(c.draft), c.draft.id as string) === was ? { ...c, draft: { ...c.draft, movingTo: calendarId } } : c));
+
+/** no answer to the move came: Google is asked for the event in both calendars */
+const maybeMoved = saveFx.fail.filterMap(({ params, error: { draft } }) =>
+  draft?.movingTo ? { was: keyOf(params), calendarId: draft.movingTo } : undefined);
+
 const withoutKeys = (list: Change[], keys: string[]) =>
   list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
 
@@ -318,6 +330,7 @@ $deleteJournal
     return accountsOf(change).includes(DEMO) ? list : [...withoutKeys(list, [keyOf(change)]), change];
   })
   .on(undone, (list, p) => p.kind === "deleted" ? withoutKeys(list, [keyOf((p as Deleted).change)]) : list)
+  .on([savedElsewhere, maybeMoved], followed)
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
@@ -363,7 +376,8 @@ const leftoverDue = sample({
   fn: ({ left, journal, accounts, active, failed }, answered) =>
     left
       .filter((c) => !answered || failed.includes(keyOf(c)))
-      .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)) && !heldBy(journal)(c))
+      // as the log has it: an event saved to another calendar since is looked for there
+      .flatMap((c) => journal.filter((j) => keyOf(j) === keyOf(c) && !heldBy(journal)(j)))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
       .filter((c) => accountsOf(c).every((a) => (answered ?? active).includes(a))),
 }).filter({ fn: (due) => due.length > 0 });

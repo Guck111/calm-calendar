@@ -3,6 +3,7 @@ import { broadcast } from "./bus";
 import { forgetOthers } from "./cache";
 import type { AuthStatus } from "./types";
 import { INTRO_KEY, clearDemo, demoMoved, enterDemo, demoStatus } from "./demo";
+import { forgetMovesOfOthers } from "./write-queue";
 import { readJson, removeJson, writeJson } from "@/shared/lib/storage";
 
 let reloading = false;
@@ -35,7 +36,9 @@ const signedIn = (status: AuthStatus): boolean => status.accounts.some((a) => a.
 
 export const sessionStatus = async (raw: AuthStatus): Promise<AuthStatus> => {
   if (raw.accounts.length) removeJson(KEPT_KEY);
-  forgetOthers(raw.accounts.map((a) => a.email));
+  const accounts = raw.accounts.map((a) => a.email);
+  forgetOthers(accounts);
+  forgetMovesOfOthers(accounts);
   const status = !raw.accounts.length && formKept() ? raw : demoStatus(raw);
   const changed = inDemo() !== isDemo(status) || (isDemo(status) && await demoMoved());
   if (current && changed && typeof window !== "undefined") {

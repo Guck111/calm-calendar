@@ -2,6 +2,7 @@
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
 import { calendarRef } from "./ref";
+import { afterEarlierWrites } from "./write-queue";
 import { fetchAllPages, readFresh, type PageReader } from "./pages";
 import { addCalendarDays, startOfDay } from "@/shared/lib/date";
 
@@ -196,22 +197,18 @@ const changesToBody = (c: TaskChanges): Record<string, unknown> => ({
 });
 
 export const patchTask = async (task: Task, changes: TaskChanges): Promise<Task> =>
-  toTask(
-    { id: task.listId, account: task.account },
-    await googleRequest<RawTask>(task.account, "PATCH", taskPath(task), undefined, changesToBody(changes)),
-  );
+  toTask({ id: task.listId, account: task.account }, await afterEarlierWrites(task.id, () =>
+    googleRequest<RawTask>(task.account, "PATCH", taskPath(task), undefined, changesToBody(changes))));
 
 /** parent: under that task, first or right after its subtask previous; previous without a parent: in the list right after that task */
 export type TaskPlace = { parent?: string; previous?: string };
 
 export const moveTask = async (task: Task, place: TaskPlace): Promise<Task> =>
-  toTask(
-    { id: task.listId, account: task.account },
-    await googleRequest<RawTask>(task.account, "POST", `${taskPath(task)}/move`, { ...place }),
-  );
+  toTask({ id: task.listId, account: task.account }, await afterEarlierWrites(task.id, () =>
+    googleRequest<RawTask>(task.account, "POST", `${taskPath(task)}/move`, { ...place })));
 
 export const deleteTask = async (task: Task): Promise<void> => {
-  await googleRequest<unknown>(task.account, "DELETE", taskPath(task));
+  await afterEarlierWrites(task.id, () => googleRequest<unknown>(task.account, "DELETE", taskPath(task)));
 };
 
 /** a clearing Google refused for some of the tasks carries how many it deleted */

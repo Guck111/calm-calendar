@@ -114,6 +114,10 @@ const changeSettled = sample({
 $versions.on(changeSettled, (_, { versions }) => versions);
 const changeToPutIn = changeSettled.filterMap(({ change }) => change);
 changeToPutIn.watch(keepInSaved);
+/** a save took an event to another calendar; was: its key in the one before */
+export const savedElsewhere = changeToPutIn
+  .filterMap(({ comes }) => comes.find(({ from }) => from !== undefined))
+  .map(({ from, calendarId, raw }) => ({ was: deleteKey(from as string, raw.id), calendarId, id: raw.id }));
 /** something at Google is not as it was */
 export const changePutIn = changeToPutIn.filter({ fn: ({ goes, comes }) => [...goes, ...comes].length > 0 });
 
@@ -163,6 +167,9 @@ $answers.on(daysKept, changeEvents);
 export const $hidden = createStore<Hidden[]>([])
   // a deletion sent again hides the same events
   .on(eventsHidden, (list, hidden) => [...list.filter(({ key }) => !hidden.some((h) => h.key === key)), ...hidden])
+  // deleted here before the answer to its move came: the key stays, as the deletion goes by it
+  .on(savedElsewhere, (list, { was, ...place }) =>
+    list.map((h) => ([h, ...h.copies].some((copy) => "id" in copy && deleteKey(copy.calendarId, copy.id) === was) ? { ...h, copies: [...h.copies, place] } : h)))
   .on(eventsRestored, (list, { hidden }) => list.filter(({ key }) => key !== hidden.key))
   .on(hidingEnded, (list, keys) => list.filter(({ key }) => !keys.includes(key)));
 

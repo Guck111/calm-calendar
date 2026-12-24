@@ -14,7 +14,7 @@ import { recurrenceEdited } from "./series/plan";
 import { openedDayNow } from "./series/read";
 import { giveAnswersBack, saveFollowing } from "./series/save";
 import type { EventDraft, Scope } from "./types";
-import { afterEarlierWrites } from "./write-queue";
+import { afterEarlierWritesOf, noteMove } from "./write-queue";
 
 /** Fields of the request body that a form field writes */
 const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
@@ -44,12 +44,13 @@ export const patchEvent = (draft: EventDraft & { id: string }, changed: (keyof E
   // Stryker disable next-line ArrayDeclaration: no field of the request has the name Stryker puts in
   const keys = new Set(changed.flatMap((k) => BODY_FIELDS[k] ?? []));
   const body = Object.fromEntries(Object.entries(full).filter(([k]) => keys.has(k)));
-  return inOneMessage(api, ({ send }) => send(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body));
+  return afterEarlierWritesOf(draft, () =>
+    inOneMessage(api, async ({ send }) => send(await currentCalendar(draft), "PATCH", one(draft.id), saveQuery(draft), body)));
 };
 
 /** a move without the form: only start and end */
 export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> =>
-  afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate"]));
+  patchEvent(draft, ["startDate"]);
 
 export type SaveOutcome = { newSeries?: true; notMarked?: CopyNotMarked[] };
 
@@ -60,7 +61,7 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 
 /** a save that failed after Google was only asked found something else there than on screen */
 const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> =>
-  saveShown(write, draft, scope).catch((e: unknown) => {
+  (draft.id ? afterEarlierWritesOf(draft, () => saveShown(write, draft, scope)) : saveShown(write, draft, scope)).catch((e: unknown) => {
     write.touch(draft.originalCalendarId ?? draft.calendarId);
     throw e;
   });
@@ -78,10 +79,7 @@ export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promi
 
 const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> => {
   const { send } = write;
-  const seriesId = draft.recurringEventId;
-  if (seriesId && scope === "following") {
-    return !sendsNothing(draft, scope) && afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, seriesId, () => saveFollowing(write, draft));
-  }
+  if (draft.recurringEventId && scope === "following") return !sendsNothing(draft, scope) && saveFollowing(write, draft);
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
@@ -91,15 +89,20 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
   if (draft.creation && !draft.splitSeries) await removeCreated(send, draft.creation, notify(draft));
   let calendarId = await currentCalendar(draft);
-  if (calendarId !== draft.calendarId) {
+  // no other calendar was chosen in this form: an event an earlier save moved stays where that put it
+  const stays = !draft.movingTo && draft.calendarId === (draft.originalCalendarId ?? draft.calendarId);
+  if (calendarId !== draft.calendarId && !stays) {
     const from = splitRef(calendarId);
     const to = splitRef(draft.calendarId);
     // Google moves an event only between calendars of one account; the form doesn't offer others
     if (from.account !== to.account) throw { kind: "other", message: t.errors.otherAccount };
     const originalCalendarId = calendarId;
     await send(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
-      throw withProgress(e, { originalCalendarId, movingTo: answerLost(toAppError(e)) ? draft.calendarId : undefined });
+      const mayBeMoved = answerLost(toAppError(e));
+      if (mayBeMoved) noteMove(originalCalendarId, draft.id as string, draft.calendarId);
+      throw withProgress(e, { originalCalendarId, movingTo: mayBeMoved ? draft.calendarId : undefined });
     });
+    noteMove(originalCalendarId, draft.id, draft.calendarId);
     calendarId = draft.calendarId;
   }
   const changed = changedFields(body, draft.baseline);
@@ -114,7 +117,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     if (Object.keys(patch).length) await send(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
   };
   await sendChanged().catch((e: unknown) => {
-    throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
+    throw stays ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
   return false;
 };
