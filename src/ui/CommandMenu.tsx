@@ -119,8 +119,6 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // the keys choose a word while Japanese or Chinese is typed
-    if (e.nativeEvent.isComposing) return;
     choice.onArrow(e);
     if (e.key === "Enter") {
       e.preventDefault();

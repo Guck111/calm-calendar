@@ -219,12 +219,11 @@ describe("editing a task", () => {
     expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
   });
 
-  it("Enter in the title saves, but not the Enter that picks a word while Japanese is typed", async () => {
+  it("Enter in the title saves, other keys do not", async () => {
     const { sent, title } = await open();
     expect([title.selectionStart, title.selectionEnd]).toEqual([title.value.length, title.value.length]);
     type(title, "銀行に電話");
     expect(fireEvent.keyDown(title, { key: "a" })).toBe(true);
-    expect(fireEvent.keyDown(title, { key: "Enter", isComposing: true })).toBe(true);
     await settle();
     expect([sent.patches, editor()]).toEqual([[], title]);
     expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);

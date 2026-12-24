@@ -164,14 +164,6 @@ describe("search", () => {
     expect(status.textContent).toBe("");
   });
 
-  it("the keys that choose a word while Japanese is typed do nothing here", async () => {
-    const { scope } = await show();
-    await type("den");
-    for (const key of ["ArrowDown", "Enter", "Escape"]) expect(fireEvent.keyDown(box(), { key, isComposing: true })).toBe(true);
-    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
-    expect([scope.getState($opened), scope.getState($query)]).toEqual([null, "den"]);
-  });
-
   it("arrows with no results do nothing, and with fewer results than before the last one is chosen", async () => {
     const { scope } = await show([{ results: [] }, { results: [dentist, trip] }, { results: [dentist] }]);
     await type("zzz");

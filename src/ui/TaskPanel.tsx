@@ -72,10 +72,9 @@ const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
   document.execCommand("insertText", false, text.replace(/\r\n?|\n/g, " "));
 };
 
-/** the field of a title grows like a text, and Enter saves in it as in a field of one line. The Enter that picks a word
- *  while Japanese or Chinese is typed is not that one */
+/** the field of a title grows like a text, and Enter saves in it as in a field of one line */
 const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  if (e.key !== "Enter") return;
   e.preventDefault();
   // the key that opened the task is still down
   if (e.repeat) return;
