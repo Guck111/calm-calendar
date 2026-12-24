@@ -492,7 +492,7 @@ const inFull = (text: string): string =>
     .replace(/(?<![a-z])([ap])m ?(?=\d{1,2}(?::\d| ?시))/giu, (_all, half: string) => (half.toLowerCase() === "a" ? "오전 " : "오후 "));
 
 /** «7시저녁식사», «7시반에저녁식사», «1시간저녁식사» */
-const AFTER_TIME = `(?<=(?:\\d|${NATIVE_NUMBER}|${SINO_TENS}|반) ?(?:시|시간|분)(?: ?(?:반|동안|간|정각))?(?:에|쯤|까지|부터)?)`;
+const AFTER_TIME = `(?<=(?:\\d|${NATIVE_NUMBER}|${SINO_TENS}|반) ?(?:시|시간|분)(?: ?(?:반|동안|간|정각))?(?:쯤|정도)?(?:에|까지|부터)?)`;
 /** A part of the day that does not stand before its hour: «오늘 저녁 회식 8시», «1시 점심», «7시 저녁모임» */
 const APART = new RegExp(`(?:${START}|${AFTER_TIME})(?:점심|(?:오전|오후|새벽|아침|저녁|(?:낮|밤)(?=에?${END}))(?!에? ?(?:\\d|(?:${NATIVE_NUMBER}) ?시)))`, "gu");
 const MORNING = ["오전", "새벽", "아침"];
