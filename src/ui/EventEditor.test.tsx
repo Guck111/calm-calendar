@@ -1416,6 +1416,12 @@ describe("details of the card and the form", () => {
     expect(document.querySelector("[class*=note]")).toBeNull();
   });
 
+  it("a zone of the end alone is kept, the zone of this computer too", () => {
+    const end = { dateTime: "2026-11-12T11:00:00Z", timeZone: localTimeZone() };
+    const raw = { id: "e1", status: "confirmed", summary: "Call", start: { dateTime: "2026-11-12T10:00:00Z" }, end };
+    expect(toCalendarEvent(MINE, raw as never)).toMatchObject({ endTimeZone: localTimeZone() });
+  });
+
   it("two names of one zone are one zone, so the card has a single line", async () => {
     const at = (zone: string) => ({ dateTime: "2026-11-12T10:00:00+05:30", timeZone: zone });
     const raw = { id: "e1", status: "confirmed", summary: "Call", start: at("Asia/Calcutta"), end: { ...at("Asia/Kolkata"), dateTime: "2026-11-12T11:00:00+05:30" } };

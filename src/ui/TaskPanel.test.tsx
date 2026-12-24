@@ -1051,7 +1051,7 @@ describe("typed text", () => {
   it("a paste longer than Google keeps says that its end was cut off, in every field", async () => {
     const { scope } = await show();
     const paste = (element: HTMLElement, text: string) => {
-      fireEvent.paste(element, { clipboardData: { getData: () => text } });
+      fireEvent.paste(element, { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
       return scope.getState($actionError);
     };
     const said = (max: number) => `Google keeps ${max} characters here: the end of the pasted text was cut off`;

@@ -113,7 +113,7 @@ export const hasGuests = (list: Attendee[] | undefined): boolean => Boolean(list
 export const movedTo = (e: CalendarEvent, calendarId: string): CalendarEvent =>
   e.calendarId === calendarId ? e : { ...e, calendarId, key: eventKey(calendarId, e.id) };
 
-const otherZone = (end: string | undefined, start: string | undefined) => (end && start && sameZone(end, start) ? undefined : end);
+const otherZone = (end: string | undefined, start: string | undefined) => (start && sameZone(end ?? start, start) ? undefined : end);
 
 export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?: string): CalendarEvent | null => {
   if (raw.status === "cancelled") return null;

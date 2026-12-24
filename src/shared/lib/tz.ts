@@ -48,7 +48,7 @@ export const zoneOffset = (zone: string, instant: Date): number => {
 
 /** Two names of one zone, as Asia/Calcutta and Asia/Kolkata: Google may give either */
 export const sameZone = (a: string, b: string): boolean =>
-  a === b || partsFormat(a).resolvedOptions().timeZone === partsFormat(b).resolvedOptions().timeZone;
+  partsFormat(a).resolvedOptions().timeZone === partsFormat(b).resolvedOptions().timeZone;
 
 /** The clocks of the two zones show the same on every day of a year back and a year ahead */
 export const sameClock = (a: string, b: string, now = Date.now()): boolean =>
