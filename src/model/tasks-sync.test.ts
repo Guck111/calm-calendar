@@ -838,6 +838,20 @@ describe("own changes", () => {
     expect(scope.getState($tasks)[0]).toEqual(expected);
   });
 
+  it("two changes of a task both fail, and one edited before is ticked in the widget meanwhile: the first goes back to what Google has", async () => {
+    const answers = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    const scope = await started([[patchTaskFx, ({ task }: { task: Task }) => (task.key === tap.key ? { ...tap, title: "Fix the tap" } : answers[n++].promise)]]);
+    const change = (key: string, changes: TaskChanges) => allSettled(taskChanged, { scope, params: { key, changes } });
+    await change(tap.key, { title: "Fix the tap" });
+    const both = [change(bank.key, { title: "Call the bank" }), change(bank.key, { due: "2026-12-25" })];
+    await nextTurn();
+    scopeBind(taskSavedElsewhere, { scope })({ ...tap, title: "Fix the tap", completed: true });
+    answers.forEach(({ reject }) => reject({ kind: "network", message: "offline" }));
+    await Promise.all(both);
+    expect(scope.getState($tasks).find((x) => x.key === bank.key)).toEqual(bank);
+  });
+
   it("a new task, an edit and a move go to Google as they were asked", async () => {
     google([mine], [bank, tap]);
     const scope = await started();
