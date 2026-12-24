@@ -5,9 +5,10 @@ import { setCurrent } from "./active-account";
 import { applyChange, remindInQuietChange } from "@/model/event-draft";
 import { bodyBaseline } from "./google-events";
 import { calendarRef, splitRef } from "./ref";
+import { respondToEvent } from "./attendance";
 import { deleteOccurrence } from "./event-delete";
 import { moveEvent, saveEditedEvent, saveEvent } from "./event-save";
-import type { AppError, EventDraft, Scope } from "./types";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "./types";
 import { forgetMovesOfOthers } from "./write-queue";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
@@ -759,6 +760,17 @@ describe("a move to another calendar when an answer is lost", () => {
       await deleteOccurrence(seen(), "this");
       expect(log.at(-1)).toBe(`DELETE ${from}`);
       expect([titles("home"), titles("sport"), titles("team")]).toEqual([[], [], []]);
+    });
+
+    it("an answer to the invitation, and the Do not disturb mark for this copy of a meeting", async () => {
+      await saveEvent(renamed());
+      log = [];
+      await respondToEvent({ ...seen(), attendees: [{ email: ME, self: true }] } as unknown as CalendarEvent, "accepted");
+      expect(log).toEqual(["GET sport", "PATCH sport"]);
+      calendars.office.set("meeting", { id: "meeting", summary: "Dinner" });
+      const meeting = draft({ id: "meeting", calendarId: ELSEWHERE, originalCalendarId: ELSEWHERE, alsoIn: [{ calendarId: HOME, id: "e" }] as EventDraft["alsoIn"] });
+      await expect(saveEditedEvent({ ...meeting, baseline: bodyBaseline(meeting), remindInQuiet: true })).resolves.toBeUndefined();
+      expect(live("sport")[0].extendedProperties).toEqual({ private: { calmRemindInQuiet: "1" } });
     });
 
     it("moved back, the event is no longer looked for in the other calendar", async () => {
