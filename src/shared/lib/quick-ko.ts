@@ -493,7 +493,7 @@ const TIME_TO_DAY = rx(`${FROM_TIME} ?(${ANY_DATE})까지(?:는${END})?`);
 
 /** «오후 3시부터 금요일까지»: a time at the first day only, at each of the days as in «내일부터 금요일까지 오후 3시» */
 const parseTimeToDay = (cut: Cut, now: Date): When | null => {
-  // Stryker disable next-line ConditionalExpression: a phrase without a last day is only read sooner
+  // Stryker disable next-line ConditionalExpression,StringLiteral: a phrase without a last day is only read sooner
   if (!cut.text.includes("까지")) return null;
   const read = (m: RegExpMatchArray): When | null => {
     const start = startOf(m, now);
