@@ -274,7 +274,8 @@ const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number | un
 
 /** The rules of the old series and of the new one. A rule that keeps its days keeps a changed day on its date; one
  *  whose days move with the start takes it to the occurrence at its place in the new series. Without them, an edited
- *  rule or one this app cannot follow, it moves as many days as the start did */
+ *  rule or one this app cannot follow, it moves as many days as the start did. The dates of a series whose new time zone
+ *  has another date at the same moment are not the old ones: its days go by their place too */
 type Rules = { old: Rule; oldStart: Date; next: Rule; keepsDays: boolean };
 
 const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[], to: Date, zone: string): Rules | undefined => {
@@ -283,7 +284,9 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
   const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
-  return old && next ? { old, oldStart, next, keepsDays: keepsDays(old, oldStart, next, to) } : undefined;
+  const dateIn = (at: string) => toDateKey(wallInstant(draft.originalStart, at) as Date);
+  const sameDates = dateIn(zone) === dateIn(draftZone(draft));
+  return old && next ? { old, oldStart, next, keepsDays: sameDates && keepsDays(old, oldStart, next, to) } : undefined;
 };
 
 const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], zone: string): PlaceInNew => {

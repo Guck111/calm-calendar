@@ -683,6 +683,19 @@ describe("'this and following'", () => {
       expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual(deleted.map((n) => `${EVENTS}/${created()}${n}`));
     });
 
+    it.each([
+      ["to a zone where it is the next day already", "20:00", ["Asia/Tokyo", "2026-11-11", "06:00"], ["2026-11-10T21:00:00Z", "2026-11-11T21:00:00Z", "2026-11-12T21:00:00Z"]],
+      ["to a zone where it is still the day before", "02:00", ["America/New_York", "2026-11-09", "20:00"], ["2026-11-10T01:00:00Z", "2026-11-11T01:00:00Z", "2026-11-12T01:00:00Z"]],
+      ["to another zone with the date and the clock kept", "20:00", ["Asia/Tokyo", "2026-11-10", "20:00"], ["2026-11-10T11:00:00Z", "2026-11-11T11:00:00Z", "2026-11-12T11:00:00Z"]],
+    ])("every day moved %s: the cancelled second day stays the second one", async (_, time, [timeZone, startDate, startTime], newDays) => {
+      const at = (date: string) => ({ dateTime: `${date}T${time}:00Z`, timeZone: "UTC" });
+      const series = master({ iCalUID: UID, summary: "Meeting", start: at("2026-11-02"), end: undefined, recurrence: ["RRULE:FREQ=DAILY"] });
+      const created = googleWith(series, [{ ...cancelled("2026-11-11"), originalStartTime: at("2026-11-11") }], newDays.map((dateTime) => ({ dateTime })));
+      const d = occurrence(series, "2026-11-10", { startTime: time, endTime: time, originalStart: at("2026-11-10") });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), timeZone, startDate, endDate: startDate, startTime, endTime: startTime }, "following");
+      expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual([`${EVENTS}/${created()}_1`]);
+    });
+
     it("a moved day of a rule that keeps its days moves the occurrence on its own date", async () => {
       const series = master({ iCalUID: UID, summary: "Meeting", ...slot("2026-11-02"), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"] });
       const created = googleWith(series, [changedDay("2026-11-13", { start: slot("2026-11-14").start, end: slot("2026-11-14").end })], ["2026-11-11", "2026-11-13", "2026-11-16"].map((day) => slot(day).start));

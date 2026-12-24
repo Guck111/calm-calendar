@@ -28,6 +28,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Quick changes in a row end as you left them**: a task ticked and unticked at once, or an event dragged and then saved with another time, could keep the first change in Google on a slow connection.
 - An event you saved to another calendar and deleted right away is deleted there too.
 - **A later day of a recurring event keeps a change made right after "This and following"**: dragged or renamed before the calendar had read the new days, it could go back to its old time or name.
+- **"This and following" with another time zone keeps the changed days**: when the new zone had another date at that moment, a day you had cancelled could come back, and a moved or renamed one could land on the wrong day.
 - **The whole app works without a mouse**: Tab stays inside an open card, form or window instead of wandering under it, and when it closes you are back where you were. After you delete an event, a task or a guest, you are on the next one, not at the start of the window. In the views, the colors and the lists of Settings the arrow keys choose.
 - **Screen readers say more**: the full date of a day in the small month, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
 - Esc in the command menu no longer closes the event form under it together with what you typed.
