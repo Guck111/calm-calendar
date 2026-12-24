@@ -15,10 +15,12 @@ const calendarOf = (draft: EventDraft): string => draft.originalCalendarId ?? dr
 const isOf = ({ was }: Moved, draft: EventDraft): boolean => deleteKey(calendarOf(draft), draft.id as string) === was;
 
 $opened.on(savedElsewhere, (event, { was, calendarId }) => (event?.key === was ? movedTo(event, calendarId) : event));
+
+/** the form goes over to the new calendar, unless another one was chosen in it meanwhile */
+const inNewCalendar = (known: (calendarId: string) => Partial<EventDraft>) => (draft: EventDraft | null, moved: Moved) =>
+  draft && isOf(moved, draft)
+    ? { ...draft, ...(draft.calendarId === calendarOf(draft) ? { calendarId: moved.calendarId } : {}), ...known(moved.calendarId) }
+    : draft;
 $draft
-  // another calendar chosen in the form meanwhile stays chosen
-  .on(savedElsewhere, (draft, moved) =>
-    draft && isOf(moved, draft)
-      ? { ...draft, originalCalendarId: moved.calendarId, calendarId: draft.calendarId === calendarOf(draft) ? moved.calendarId : draft.calendarId }
-      : draft)
-  .on(maybeMoved, (draft, moved) => (draft && isOf(moved, draft) ? { ...draft, movingTo: moved.calendarId } : draft));
+  .on(savedElsewhere, inNewCalendar((originalCalendarId) => ({ originalCalendarId })))
+  .on(maybeMoved, inNewCalendar((movingTo) => ({ movingTo })));

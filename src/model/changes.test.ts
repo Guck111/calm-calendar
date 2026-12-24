@@ -366,11 +366,34 @@ describe("this and following", () => {
       });
 
       it("split from a later day: a day between the two stays in the middle series", async () => {
+        events[ME] = [daily({ recurrence: ["RRULE:FREQ=DAILY;COUNT=7"] })];
         const app = await twice(13, at(13, 14));
         drag(app, 12, 18);
         await wait(1_000);
         expect(app.model.$actionError.getState()).toBeNull();
-        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/18", "Daily 13/14", "Daily 9/12"]);
+        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/18", "Daily 13/14", "Daily 14/14", "Daily 15/14", "Daily 9/12"]);
+      });
+
+      it("moved whole while an old day dragged meanwhile waits for it: the day is where it was dropped", async () => {
+        // a day with a place of its own is shown in the new series at once, the later ones are not
+        own(ME, 11, { location: "Room 1" });
+        const app = await started();
+        reads = () => (requests.length ? PAUSED : undefined);
+        await app.save(app.find("Daily", 11), { title: "Daily", description: "New" }, "following");
+        const first = app.find("Daily", 11);
+        expect(first.recurringEventId).not.toBe("daily");
+        held = [];
+        const saving = app.save(first, at(11, 14), "following");
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        drag(app, 13, 18);
+        await wait(1_000);
+        const [move] = held;
+        held = undefined;
+        move.answer();
+        expect(await saving).toBeUndefined();
+        await wait(1_000);
+        expect(app.model.$actionError.getState()).toBeNull();
+        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/14", "Daily 12/14", "Daily 13/18", "Daily 9/12"]);
       });
 
       it("moved whole to a later day: a day it has no more is refused by Google, nothing else changes", async () => {
@@ -1019,12 +1042,16 @@ describe("an event", () => {
       expect([app.model.$actionError.getState(), inTeam(), inOwn(), events.club.map(({ summary }) => summary)]).toEqual([null, [], ["Other"], ["Lunch"]]);
     });
 
-    it("saved again from that card with another title: it stays in the new calendar", async () => {
-      const app = await reopened();
-      // the card names the calendar
-      expect(app.editor.$opened.getState()?.calendarId).toBe(TEAM);
+    it("the answer came: the card names the new calendar", async () => {
+      expect((await reopened()).editor.$opened.getState()?.calendarId).toBe(TEAM);
+    });
+
+    it.each(["in time", "never"] as const)("saved again from that card with another title, the answer came %s: it stays in the new calendar", async (answered) => {
+      const app = await reopened(answered);
+      lost = () => false;
       app.editor.editClicked();
       app.editor.draftChanged({ title: "Dinner" });
+      app.model.actionErrorClosed();
       app.editor.saveClicked();
       await wait();
       expect([app.model.$actionError.getState(), inTeam(), inOwn()]).toEqual([null, ["Dinner"], ["Other"]]);

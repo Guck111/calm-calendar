@@ -36,8 +36,9 @@ export const noteMove = (from: string, id: string, to: string): void => {
 };
 /** Where this run of the app split a series with "This and following". The old days stay on screen until Google is read,
  *  and a change of one of them is to go to the day of the new series.
- *  find: the day that stands there for the one planned at a time */
-export type Split<Day> = { from: From; find: (original: EventTime) => Promise<Day | undefined> };
+ *  into: the new series; placeOf: where the day planned at a time is planned there, null: nowhere; find: the day that stands
+ *  there for it */
+export type Split<Day> = { from: From; into: string; placeOf: (original: EventTime) => EventTime | null; find: (original: EventTime) => Promise<Day | undefined> };
 /** Where this run of the app moved a whole series to another time or rule. The ids of its days are other ones since.
  *  placeOf: where the day planned at a time is planned now; null: the series has it no more */
 export type Shift = { placeOf: (original: EventTime) => EventTime | null };

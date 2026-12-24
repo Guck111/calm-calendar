@@ -137,6 +137,8 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
       tellSplit({ ...old, into });
       noteSeriesChange(calendarId, master.id, {
         from: old.from,
+        into,
+        placeOf: plan.placeOf,
         find: async (original) => {
           // the old series may have been made to go on again, here or in Google: its day is its own then
           if (!(await isCut(calendarId, master.id, split as Date, zone, last))) return undefined;
