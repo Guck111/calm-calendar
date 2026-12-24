@@ -150,6 +150,8 @@ describe("an event deleted while its save to another calendar was on its way", (
     ["the move was refused: only in the old one", { originalCalendarId: CAL, movingTo: undefined }, undefined],
     ["nothing was tried", undefined, undefined],
   ])("the save failed, %s", async (_, draft, expected) => {
+    // effector tells of an error in a step only there
+    const errors = vi.spyOn(console, "error");
     const failure: AppError = { kind: "timeout", message: "30 s", draft };
     const scope = fork({ handlers: [
       [saveFx, () => new Promise((_done, fail) => setTimeout(() => fail(failure)))],
@@ -162,6 +164,8 @@ describe("an event deleted while its save to another calendar was on its way", (
     scopeBind(deleteRequested, { scope })(request(dentist));
     await saving;
     expect(places(scope)).toEqual([["dentist", CAL, expected]]);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("another event, or the same one saved from elsewhere, changes nothing", async () => {
