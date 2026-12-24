@@ -24,7 +24,9 @@ export const afterEarlierWrites = <T>(id: string, write: () => Promise<T>): Prom
 
 let created = 0;
 /** a new event or task: nothing waits for it but the end of the app */
-export const asWrite = <T>(create: () => Promise<T>): Promise<T> => afterEarlierWrites(`new ${++created}`, create);
+export const asWrite = <T>(create: () => Promise<T>): Promise<T> =>
+  // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
+  afterEarlierWrites(`new ${++created}`, create);
 
 /** the next task of the page: a timer of a window long hidden may wait for a minute */
 const nextTask = () => new Promise<void>((done) => {
