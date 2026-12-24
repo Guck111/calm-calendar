@@ -53,9 +53,12 @@ const cyrillicLang = (input: string, ui: Lang): Lang => {
   return CYRILLIC_LANGS.find(fits) ?? (CYRILLIC_LANGS.includes(ui) ? ui : "ru");
 };
 
+/** «12/5 7pm»: no word says the language */
+const ONLY_AM_PM = /^(?:\P{L}|[ap]m)*$/iu;
+
 export const phraseLang = (input: string, ui: Lang): Lang => {
   // kana exists only in Japanese: ideographs next to it are Japanese too. A Korean phrase may name a Japanese place
-  if (ui === "ko" && HANGUL.test(input)) return "ko";
+  if (ui === "ko" && (HANGUL.test(input) || ONLY_AM_PM.test(input))) return "ko";
   if (KANA.test(input)) return "ja";
   if (SCRIPT[ui].test(input)) return CYRILLIC_LANGS.includes(ui) ? cyrillicLang(input, ui) : ui;
   const other = OTHERS.find(([script]) => script.test(input))?.[1] ?? ui;

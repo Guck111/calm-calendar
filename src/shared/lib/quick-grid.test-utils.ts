@@ -5,7 +5,7 @@
 import type { Lang } from "@/shared/i18n";
 import type { QuickResult } from "./quick-core";
 
-/** Korean is written in its own way: quick-ko-forms.test.ts */
+/** Korean has a grid of its own: quick-grid-ko.test-utils.ts */
 export type GridLang = Exclude<Lang, "ko">;
 export const GRID_LANGS: GridLang[] = ["en", "ru", "uk", "be", "es", "fr", "pt", "de", "ar", "hi", "bn", "ja", "zh"];
 

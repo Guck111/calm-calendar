@@ -1,6 +1,7 @@
 // Korean phrases for quick add put together from parts whose meaning is known beforehand: every day × hour or range × length ×
 // title × order, with spaces and without. The answer comes from the parts, never from the parser.
 import { addDays, addMinutes, daysBetween, startOfDay } from "./date";
+import { GRID_NOW, type GridPhrase } from "./quick-grid.test-utils";
 
 /** minutes from the midnight that begins the day; an end after the next midnight is over 24 hours */
 type Hours = { from: number; to?: number };
@@ -12,11 +13,6 @@ type LengthPart = { kind: "length"; text: string; minutes?: number };
 type TitlePart = { kind: "title"; text: string; hint?: "evening" | "noon" };
 type Part = DayPart | TimePart | LengthPart | TitlePart;
 type Parts = { day: DayPart; time: TimePart; length: LengthPart; title: TitlePart; order: Part["kind"][]; glued: boolean };
-export type KoreanPhrase = { lang: "ko"; phrase: string; title: string; start: Date; end: Date; allDay: boolean };
-
-/** Wednesday, 4 November 2026, 18:00 */
-export const GRID_NOW = new Date(2026, 10, 4, 18, 0);
-
 const date = (year: number, month: number, day: number) => new Date(year, month - 1, day);
 const day = (text: string, on?: Date, last?: Date): DayPart => ({ kind: "day", text, date: on, last });
 /** 1530 is half past three; an end smaller than the start is on the next day */
@@ -40,6 +36,8 @@ const DAYS = [
   day("올해 12월 5일", date(2026, 12, 5)), day("내년 12/24", date(2027, 12, 24)), day("내년 12. 24.", date(2027, 12, 24)), day("금요일로", date(2026, 11, 6)), day("내년 1월 5일", date(2027, 1, 5)), day("내년 12월 5일", date(2027, 12, 5)), day("2027년 3월 5일", date(2027, 3, 5)),
   day("3일 뒤", date(2026, 11, 7)), day("일주일 후", date(2026, 11, 11)), day("두 달 뒤", date(2027, 1, 4)),
   day("금요일부터 일요일까지", date(2026, 11, 6), date(2026, 11, 8)), day("12월 24일~26일", date(2026, 12, 24), date(2026, 12, 26)),
+  day("11.20", date(2026, 11, 20)), day("금요일 쯤", date(2026, 11, 6)),
+  day("다음 달 둘째 주 토요일", date(2026, 12, 12)), day("12월 첫째 주 금요일", date(2026, 12, 4)), day("내년 3월 셋째 주 수요일", date(2027, 3, 17)), day("12.24~12.26", date(2026, 12, 24), date(2026, 12, 26)), day("이번 달 마지막 주 월요일", date(2026, 11, 30)),
 ];
 
 const TIMES = [
@@ -53,12 +51,15 @@ const TIMES = [
   time("오후 2시~4시", 1400, 1600), time("오후 2~4시", 1400, 1600), time("오후 2시부터 4시까지", 1400, 1600), time("오전 10시부터 오후 2시까지", 1000, 1400),
   time("오후 2시 반~4시", 1400 + 30, 1600), time("14:00~15:30", 1400, 1530), time("10시~12시", 1000, 1200), time("오후 두 시부터 네 시까지", 1400, 1600),
   time("밤 11시~새벽 1시", 2300, 2500), time("정오부터 2시까지", 1200, 1400), bare("7시~9시", 700, 900),
+  time("오후 3 시", 1500), time("오후 3 시에", 1500), time("15 시 30 분", 1530), time("오후 3시 쯤", 1500), time("오후 3시 정도에", 1500), time("15:30분", 1530),
+  time("자정 12시", 2400), time("정오 12시", 1200), time("24시까지", 2400), time("22시부터 24시까지", 2200, 2400), time("22시~24시", 2200, 2400),
 ];
 
 const LENGTHS = [
   length(""),
   length("30분", 30), length("90분", 90), length("1시간", 60), length("2시간", 120), length("1.5시간", 90), length("1시간 반", 90), length("1시간 30분", 90),
   length("한 시간", 60), length("두 시간 반", 150), length("한 시간 삼십 분", 90), length("1시간 동안", 60), length("50분간", 50), length("칠십오 분", 75), length("1시간 반으로", 90),
+  length("2 시간", 120), length("40 분", 40), length("1~2시간", 120), length("30분 정도", 30),
 ];
 
 /** the first syllables are those of units and particles: 반, 분, 시, 일, 월, 주, 전, 후, 뒤, 간, 에, 도, 은, 의, 로 */
@@ -71,6 +72,9 @@ const TITLES = [
   // half past an hour and one of these is not 반포, 반지, 반주, 반장, 반차 or 반품
   title("포도 따기"), title("지도 제작"), title("주가 확인"), title("주의 사항"), title("장소 확인"), title("장례식"), title("차트 정리"), title("품앗이"),
   title("반장선출"), title("반차휴가"), title("1/4분기 실적 발표"), title("A팀 회의"),
+  // a number before a word that begins like an hour or a minute, or right after a letter
+  title("JLPT N2 시험"), title("물리1 시험"), title("챕터 3 시작"), title("오징어게임2 시청"), title("EV6 시승"), title("Q3 분석"), title("데이터 2 분석"), title("2 분기 보고"),
+  title("시험 2 시뮬레이션"), title("챕터3시작"), title("N2시험"), title("Q3분석"), title("A4 분량 정리"), title("정도윤 상담"), title("경주 여행"),
 ];
 
 const ORDERS: Part["kind"][][] = [
@@ -87,11 +91,12 @@ const written = ({ day, time, length, title, order }: Parts): Part[] => {
   return order.map((kind) => parts[kind]).filter((part) => part.text);
 };
 
-/** without spaces a phrase goes in the usual order: the day, the hour, the length, the title */
+/** without spaces a phrase goes in the usual order: the day, the hour, the length, the title; or a title before «오후 3시» */
 const sticks = (left: Part, right: Part): boolean => {
-  if (left.kind === "title" || (left.kind === "time" && right.kind === "day")) return false;
-  // «로» may begin the word, as in 로비; «후반» is the second half; two numbers or two Latin words are one
-  const unclear = /(?:^|[^으])로\||\d\||\d\.\|\d|[a-z]\|[a-z]|후\|반/i.test(`${left.text}|${right.text}`);
+  if (left.kind === "title") return right.kind === "time" && /^(?:오전|오후|새벽|아침|저녁|낮|밤)/.test(right.text);
+  if (left.kind === "time" && right.kind === "day") return false;
+  // «로» may begin the word, as in 로비, and «정도» a name, as in 정도윤; «후반» is the second half; two numbers or two Latin words are one
+  const unclear = /(?:^|[^으])로\||\d\||\d\.\|\d|[a-z]\|[a-z]|후\|반|\|정도/i.test(`${left.text}|${right.text}`);
   // «25일» written together with a word or a length may count days
   return !unclear && !(/^\d+일$/.test(left.text) && right.kind !== "time");
 };
@@ -112,7 +117,7 @@ const hoursOf = ({ time: { hours, bare: unsaid }, title: { hint } }: Parts): Hou
 };
 
 /** Without a day the hour is the nearest one, without an hour the event takes the whole day, without a length an hour */
-const answerOf = (parts: Parts): Omit<KoreanPhrase, "lang" | "phrase"> => {
+const answerOf = (parts: Parts): Omit<GridPhrase, "lang" | "phrase"> => {
   const { day: { date: on, last }, title: { text }, length: long } = parts;
   const hours = hoursOf(parts);
   const today = startOfDay(GRID_NOW);
@@ -128,8 +133,11 @@ const isPhrase = (parts: Parts): boolean => {
   if (!dayText && !timeText) return false;
   // a length says something only about an hour without an end
   if (lengthText && (!hours || hours.to !== undefined)) return false;
+  const joined = written(parts).map(({ text }) => text).join("|");
+  // «11.20» is a date only right before a time: elsewhere it is a version or a price
+  if (/^\d+\.\d+$/.test(dayText) && written(parts).findIndex(({ kind }) => kind === "time") !== written(parts).findIndex(({ kind }) => kind === "day") + 1) return false;
   // «3시 30분» is half past three
-  return !/시\|[1-5]\d분(?:\||$)/.test(written(parts).map(({ text }) => text).join("|"));
+  return !/시\|[1-5]\d ?분/.test(joined);
 };
 
 const SIZE = [DAYS, TIMES, LENGTHS, TITLES, ORDERS, [false, true]].reduce((n, list) => n * list.length, 1);
@@ -146,14 +154,15 @@ const partsAt = (index: number): Parts | null => {
   return isPhrase(parts) ? parts : null;
 };
 
-const phraseOf = (parts: Parts): KoreanPhrase => ({ lang: "ko", phrase: textOf(parts), ...answerOf(parts) });
+const phraseOf = (parts: Parts): GridPhrase => ({ lang: "ko", phrase: textOf(parts), ...answerOf(parts) });
 
-/** Every phrase, over five million; with `shards` only the part number `shard` of them, from 0 */
-export function* koreanPhrases({ shard = 0, shards = 1 } = {}): Generator<KoreanPhrase> {
+/** Every `step`-th of about 25 million phrases
+ *  @public scripts/quick-grid.mjs reads them */
+export function* koreanPhrases(step = 1): Generator<GridPhrase> {
   let found = 0;
   for (let i = 0; i < SIZE; i++) {
     const parts = partsAt(i);
-    if (parts && found++ % shards === shard) yield phraseOf(parts);
+    if (parts && found++ % step === 0) yield phraseOf(parts);
   }
 }
 
@@ -169,7 +178,7 @@ const randomOf = (seed: number) => {
 };
 
 /** `count` of them, the same ones for the same seed */
-export function* koreanSample(count: number, seed: number): Generator<KoreanPhrase> {
+export function* koreanSample(count: number, seed: number): Generator<GridPhrase> {
   const random = randomOf(seed);
   for (let found = 0; found < count; ) {
     const parts = partsAt(Math.floor(random() * SIZE));

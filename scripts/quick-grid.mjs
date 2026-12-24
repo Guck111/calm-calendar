@@ -1,14 +1,17 @@
 // npm run test:quick: every phrase of the quick add grid (src/shared/lib/quick-grid.test-utils.ts), read by the parsers
 // of the working tree and by those of the last release. Fails when a phrase the release read right is read wrong now.
 // npm run test:quick -- <commit>...: compare with other commits; the first one is the measure.
+// Korean has millions of phrases, all of them must be read right, and every 19th is read: KOREAN_STEP=1 reads them all.
 // The phrases read wrong are written to reports/quick-grid.txt.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 
 const LIB = "src/shared/lib";
 const OLD = "reports/quick-grid";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+
+const KOREAN_STEP = Number(process.env.KOREAN_STEP ?? 19);
 
 const asked = process.argv.slice(2);
 const refs = asked.length ? asked : [git("describe", "--tags", "--abbrev=0", "--match", "v*").trim()];
@@ -33,22 +36,26 @@ const server = await createServer({ server: { middlewareMode: true, ws: false, w
 const wrong = [];
 try {
   const { GRID_LANGS, gridOf, mistakeIn } = await server.ssrLoadModule(`/${LIB}/quick-grid.test-utils.ts`);
+  const { koreanPhrases } = await server.ssrLoadModule(`/${LIB}/quick-grid-ko.test-utils.ts`);
   const { parseQuick } = await server.ssrLoadModule(`/${LIB}/quick.ts`);
   const others = [];
-  for (const [i, ref] of refs.entries()) others.push((await server.ssrLoadModule(parsersOf(ref, i))).parseQuick);
+  for (const [i, ref] of refs.entries()) {
+    const { parseQuick: parse } = await server.ssrLoadModule(parsersOf(ref, i));
+    others.push({ parse, knowsKorean: existsSync(`${OLD}/${i}/quick-ko.ts`) });
+  }
   const only = process.env.QUICK_LANGS?.split(",");
   const table = {};
   let worse = 0;
-  for (const lang of GRID_LANGS.filter((l) => !only || only.includes(l))) {
+  for (const lang of [...GRID_LANGS, "ko"].filter((l) => !only || only.includes(l))) {
     const row = { phrases: 0, ...Object.fromEntries(refs.map((ref) => [ref, 0])), now: 0, worse: 0 };
-    for (const phrase of gridOf(lang)) {
+    for (const phrase of lang === "ko" ? koreanPhrases(KOREAN_STEP) : gridOf(lang)) {
       row.phrases++;
-      const before = others.map((parse) => mistakeIn(parse, phrase) === null);
+      const before = others.map(({ parse, knowsKorean }) => (lang !== "ko" || knowsKorean) && mistakeIn(parse, phrase) === null);
       before.forEach((right, i) => (row[refs[i]] += Number(right)));
       const mistake = mistakeIn(parseQuick, phrase);
       if (mistake === null) row.now++;
       else wrong.push(`${lang} ${before[0] ? "WORSE" : "wrong"} ${mistake}`);
-      if (mistake !== null && before[0]) row.worse++;
+      if (mistake !== null && (before[0] || lang === "ko")) row.worse++;
     }
     worse += row.worse;
     table[lang] = row;
