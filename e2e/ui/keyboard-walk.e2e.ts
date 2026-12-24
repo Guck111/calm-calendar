@@ -46,8 +46,10 @@ const view = (key: string) => async (page: Page) => {
 };
 const small = (kind: string) => async (page: Page) => {
   await page.goto(`/?window=${kind}`);
-  // the events are there, and the tasks with them
-  await expect(kind === "alert" ? page.getByRole("button").first() : page.getByRole("checkbox").first()).toBeVisible();
+  if (kind === "alert") return expect(page.getByRole("button").first()).toBeVisible();
+  // events and tasks come apart
+  await expect(page.getByRole("button", { name: /Team standup/ }).first()).toBeVisible();
+  await expect(page.getByRole("checkbox").first()).toBeVisible();
 };
 
 const mock = (page: Page, change: Record<string, unknown>) =>

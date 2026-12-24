@@ -6,7 +6,7 @@
 // - The focus is seen: a picture of the control with the focus differs from the one without it.
 // - The accessibility tree of Chromium has a role, a name and the state for what has the focus.
 // - Tab follows the order on screen and stays inside the window on top.
-import type { CDPSession, Page } from "@playwright/test";
+import { expect, type CDPSession, type Page } from "@playwright/test";
 
 /** What the mouse can press and the walk does not reach, each with its other way */
 const OTHER_WAY: Record<string, string> = {
@@ -222,6 +222,9 @@ const goesBack = (from: Box, to: Box, rtl: boolean): boolean => {
   return (above && (before || sameColumn)) || (sameRow && before);
 };
 
+/** The arrow of "Refresh" turns while the calendar window reads: what comes meanwhile would stand behind Tab */
+const loaded = (page: Page) => expect(page.locator('main header [class*="spinning"]')).toHaveCount(0, { timeout: 20_000 });
+
 type Options = {
   /** a part of the screen, as a selector: the rest of it has a walk of its own */
   within?: string;
@@ -309,17 +312,20 @@ export const walk = async (page: Page, { within, onlySeen = false }: Options = {
       last = stop;
       await hear(stop);
       await look(stop);
-      if (stop.group) await aroundGroup(stop.group);
+      if (stop.group) {
+        await aroundGroup(stop.group);
+        // the arrows on the tabs go through all the views
+        await loaded(page);
+      }
       if (stop.options) await throughOptions();
     }
   };
   const missed = () => page.evaluate(([ids, other]) => walker.missed(ids as number[], other as string[]), [[...reached], Object.keys(OTHER_WAY)]);
 
   if (within && (await page.locator(within).count()) === 0) return [`no such part of the screen: ${within}`];
+  await loaded(page);
   await goRound();
   if (!onlySeen) {
-    // events that came from the calendar after Tab had passed their day: once more, for them alone
-    if ((await missed()).length > 0) await goRound();
     problems.push(...(await missed()).map((text) => `not reached by keyboard: ${text}`));
   }
   await page.evaluate(() => walker.leave());
