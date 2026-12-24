@@ -142,7 +142,7 @@ test("another language and time format reach the main window and the widget with
   await switchToWindow(browser, "settings");
   await mark();
   // both, as the region of the computer may have either
-  for (const [format, range] of [["24h", "15:00–16:00"], ["12h", "3:00\\s?pm–4:00\\s?pm"]]) {
+  for (const [format, range] of [["24h", "15:00–16:00"], ["12h", "3:00–4:00\\s?pm"]]) {
     await choose(format);
     await switchToWindow(browser, "widget");
     await browser.waitUntil(() => browser.execute((r) => new RegExp(r, "i").test(document.body.textContent), range), {

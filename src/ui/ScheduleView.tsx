@@ -6,7 +6,7 @@ import { $calendarById } from "@/model/calendars";
 import { $opened, eventOpened } from "@/model/editor";
 import { $conflicts, $events } from "@/model/events";
 import { $cursor, $now, $today, $view, dayOpened } from "@/model/view";
-import { formatTime, formatWeekdayDayMonth, isSameDay, viewDays } from "@/shared/lib/date";
+import { formatTimeRange, formatWeekdayDayMonth, isSameDay, viewDays } from "@/shared/lib/date";
 import { eventsForDay, isAllDayLike } from "@/shared/lib/layout";
 import { tasksForDay } from "@/shared/lib/tasks";
 import { $gridTasks } from "@/model/tasks";
@@ -71,7 +71,7 @@ export const ScheduleView = () => {
                   >
                     <span className={s.dot} />
                     <span className={s.time}>
-                      {isAllDayLike(e) ? t.common.allDayLower : `${formatTime(e.start)}–${formatTime(e.end)}`}
+                      {isAllDayLike(e) ? t.common.allDayLower : formatTimeRange(e.start, e.end)}
                     </span>
                     <span className={s.title}>
                       {clash && (

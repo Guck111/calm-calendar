@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "@/shared/api/calendar";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
-import { formatTime, localTimeZone } from "@/shared/lib/date";
+import { formatTimeRange, localTimeZone } from "@/shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
 import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
@@ -124,7 +124,7 @@ describe("schedule sent to the app", () => {
     const event = ev(30, { location: "Room 4" });
     await allSettled(sendRemindersFx, { scope: fork(), params: { events: [event], calendars: [cal] } });
     const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
-    const when = `${formatTime(event.start)}–${formatTime(event.end)}`;
+    const when = formatTimeRange(event.start, event.end);
     expect(items.map((i) => [i.alert ?? false, i.detail, i.private_detail])).toEqual([
       [false, `${when} · Room 4`, when],
       [true, `${when} · Room 4`, when],

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setLang } from "@/shared/i18n";
+import { setFormat, setLang } from "@/shared/i18n";
 import {
   WallClockDate,
   formatClock,
@@ -12,6 +12,7 @@ import {
   formatShortDate,
   formatSpan,
   formatTime,
+  formatTimeRange,
   formatWeekNumber,
   formatWeekdayAndDate,
   formatWeekdayAndDateShort,
@@ -165,5 +166,39 @@ describe("date and time labels", () => {
   it("a span in hours and minutes", () => {
     expect(formatSpan(90)).toBe("1 ч 30 мин");
     expect(formatSpan(45)).toBe("45 мин");
+  });
+});
+
+describe("a range of times", () => {
+  const range = (from: [number, number], to: [number, number], day = 4) => plain(formatTimeRange(new Date(2026, 10, 4, ...from), new Date(2026, 10, day, ...to)));
+
+  // the half of the day once and its side: CLDR, dateTimeFormats/intervalFormats/hm of these languages
+  it.each([
+    ["ko", "ko-KR", "오후 2:30–3:30", "오전 11:00–오후 12:30"],
+    ["en", "en-US", "2:30–3:30 PM", "11:00 AM–12:30 PM"],
+    ["es", "es-MX", "2:30–3:30 p.m.", "11:00 a.m.–12:30 p.m."],
+    ["hi", "hi-IN", "2:30–3:30 pm", "11:00 am–12:30 pm"],
+    ["bn", "bn-BD", "২:৩০–৩:৩০ PM", "১১:০০ AM–১২:৩০ PM"],
+    ["ar", "ar-EG", "٢:٣٠–٣:٣٠ م", "١١:٠٠ ص–١٢:٣٠ م"],
+    ["ko", "ko-KR-u-hc-h23", "14:30–15:30", "11:00–12:30"],
+    ["en", "en-GB", "14:30–15:30", "11:00–12:30"],
+  ] as const)("in %s (%s) names AM or PM once when both ends share it", (lang, region, one, two) => {
+    setLang(lang, region);
+    expect(range([14, 30], [15, 30])).toBe(one);
+    expect(range([11, 0], [12, 30])).toBe(two);
+  });
+
+  it("with 12 hours chosen for a language that writes the half of the day first", () => {
+    for (const [lang, region, one] of [["ja", "ja-JP", "午後2:30–3:30"], ["zh", "zh-CN", "下午2:30–3:30"]] as const) {
+      setLang(lang, region);
+      setFormat({ timeFormat: "12h" });
+      expect(range([14, 30], [15, 30])).toBe(one);
+    }
+    setFormat({ timeFormat: "system" });
+  });
+
+  it("names both when the ends are on different days", () => {
+    setLang("en", "en-US");
+    expect(range([14, 30], [15, 30], 5)).toBe("2:30 PM–3:30 PM");
   });
 });

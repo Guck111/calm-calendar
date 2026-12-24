@@ -124,10 +124,12 @@ export const timeText = (page: Page, ...stamps: Stamp[]): Promise<string[]> =>
   }, stamps);
 
 /** "16:00–16:45" as in the title of an event block */
-export const rangeText = async (page: Page, day: number, from: [number, number], to: [number, number]) => {
-  const [a, b] = await timeText(page, [day, ...from], [day, ...to]);
-  return `${a}–${b}`;
-};
+export const rangeText = (page: Page, day: number, from: [number, number], to: [number, number]): Promise<string> =>
+  page.evaluate(async (ends) => {
+    const path = "/src/shared/lib/date.ts";
+    const { formatTimeRange } = await import(/* @vite-ignore */ path);
+    return formatTimeRange(...ends.map(([d, h, m]) => new Date(2026, 10, d, h, m))) as string;
+  }, [[day, ...from], [day, ...to]] as const);
 
 /** The day of the column an event block stands in: the head button above it holds the day number */
 export const dayOfBlock = async (page: Page, block: ReturnType<Page["locator"]>): Promise<string> => {

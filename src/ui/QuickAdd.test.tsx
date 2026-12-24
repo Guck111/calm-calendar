@@ -317,7 +317,7 @@ describe("a setting changed while the line is typed or saved", () => {
     saveFormatSetting({ timeFormat: "24h" });
     expect(preview()?.textContent).toContain("15:00–16:00");
     saveFormatSetting({ timeFormat: "12h" });
-    expect(preview()?.textContent).toMatch(/3:00\sPM/);
+    expect(preview()?.textContent).toMatch(/3:00–4:00\sPM/);
     saveLangSetting("de");
     expect(input.value).toBe("Call tomorrow 15:00");
     expect(preview()?.textContent).toContain(t.quick.keys);

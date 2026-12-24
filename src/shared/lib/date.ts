@@ -237,6 +237,14 @@ export const formatClock = (d: Date): { time: string; period: string } => {
     .trim();
   return { time, period };
 };
+/** «14:30–15:30», «2:30–3:30 PM», «오후 2:30–3:30»: AM or PM that both ends share is named once, on the side where the
+ *  language writes it, as CLDR has it in every language of the app; ends on two days name both */
+export const formatTimeRange = (start: Date, end: Date): string => {
+  const [from, to] = [formatClock(start), formatClock(end)];
+  if (!from.period || from.period !== to.period || !isSameDay(start, end)) return `${formatTime(start)}–${formatTime(end)}`;
+  const leads = timeParts(start).order[0] === "period";
+  return leads ? `${formatTime(start)}–${to.time}` : `${from.time}–${formatTime(end)}`;
+};
 /** hour label in the grid: "09:00" or "9 AM" */
 export const formatHour = (h: number): string => {
   const d = new Date(2000, 0, 1, h);

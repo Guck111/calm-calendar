@@ -15,14 +15,14 @@ import {
 import type { GuestState } from "@/shared/lib/find-time";
 import { splitRef } from "@/shared/api/ref";
 import { t } from "@/shared/i18n";
-import { formatTime, formatWeekdayDayMonth } from "@/shared/lib/date";
+import { formatTimeRange, formatWeekdayDayMonth } from "@/shared/lib/date";
 import { GiveAccess } from "./GiveAccess";
 import s from "./FindTime.module.css";
 import { Told } from "./Told";
 
 /** "busy 14:00–15:00", "free" or "no data" */
 const busyText = (state: GuestState): string => {
-  if (state.kind === "busy") return t.findTime.busy(`${formatTime(state.slot.start)}–${formatTime(state.slot.end)}`);
+  if (state.kind === "busy") return t.findTime.busy(formatTimeRange(state.slot.start, state.slot.end));
   return state.kind === "free" ? t.findTime.free : t.findTime.noData;
 };
 
@@ -78,7 +78,7 @@ export const FindTime = () => {
             {slots.map((slot) => (
               <li key={slot.start.getTime()}>
                 <button type="button" className={s.slot} onClick={() => pick(slot)}>
-                  {formatWeekdayDayMonth(slot.start)}, {formatTime(slot.start)}–{formatTime(slot.end)}
+                  {formatWeekdayDayMonth(slot.start)}, {formatTimeRange(slot.start, slot.end)}
                 </button>
               </li>
             ))}

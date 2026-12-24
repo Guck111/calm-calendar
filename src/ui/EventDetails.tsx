@@ -23,7 +23,7 @@ import { readableWallInstant } from "@/shared/api/series/plan";
 import type { Attendee, CalendarEvent, MeetingCopy } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { longestTravel } from "@/shared/lib/conflicts";
-import { addDays, formatFullDate, formatSpan as travelSpan, formatTime, isSameDay, localTimeZone } from "@/shared/lib/date";
+import { addDays, formatFullDate, formatSpan as travelSpan, formatTime, formatTimeRange, isSameDay, localTimeZone } from "@/shared/lib/date";
 import { placeLink } from "@/shared/lib/maps";
 import { eventPageInAccount, fileInAccount } from "@/shared/lib/meeting";
 import { plainText } from "@/shared/lib/plain-text";
@@ -45,7 +45,7 @@ const formatWhen = (e: CalendarEvent): string => {
       : `${formatFullDate(e.start)} — ${formatFullDate(last)}`;
   }
   return isSameDay(e.start, e.end)
-    ? `${formatFullDate(e.start)}, ${formatTime(e.start)}–${formatTime(e.end)}`
+    ? `${formatFullDate(e.start)}, ${formatTimeRange(e.start, e.end)}`
     : `${formatFullDate(e.start)}, ${formatTime(e.start)} — ${formatFullDate(e.end)}, ${formatTime(e.end)}`;
 };
 
@@ -84,7 +84,7 @@ const ConflictNote = ({ event }: { event: CalendarEvent }) => {
   const conflicts = useUnit($conflicts).get(event.key);
   if (!conflicts?.length) return null;
   const list = conflicts
-    .map((c) => `${titleOf(c)} ${formatTime(c.start)}–${formatTime(c.end)} (${c.account})`)
+    .map((c) => `${titleOf(c)} ${formatTimeRange(c.start, c.end)} (${c.account})`)
     .join(", ");
   return (
     <p className={s.conflict}>
@@ -106,7 +106,7 @@ const ZoneNote = ({ event }: { event: CalendarEvent }) => {
       </div>
     );
   if (zone === localTimeZone()) return null;
-  const range = `${formatTime(wallClock(event.start, zone))}–${formatTime(wallClock(event.end, zone))}`;
+  const range = formatTimeRange(wallClock(event.start, zone), wallClock(event.end, zone));
   return (
     <p className={s.note}>
       {range} {zoneLabel(zone, event.start)}

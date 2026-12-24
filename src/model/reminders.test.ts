@@ -48,7 +48,7 @@ describe("reminders", () => {
     const [r] = buildReminders([ev({})], calendars, now);
     const [a] = buildAlerts([ev({})], [], now);
     setFormat({ timeFormat: "system" });
-    const twelve = /7:00.PM–7:50.PM/;
+    const twelve = /7:00–7:50.PM/;
     for (const text of [r.body, r.privateBody, a.detail, a.privateDetail]) expect(text).toMatch(twelve);
     expect(buildReminders([ev({})], calendars, now)[0].body).toContain("19:00–19:50");
   });

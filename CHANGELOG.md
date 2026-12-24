@@ -10,6 +10,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
+- **AM and PM are named once in a range**: "2:30–3:30 PM" instead of "2:30 PM–3:30 PM", in every language with 12-hour time, so the time fits narrow events of the week. A range from morning to afternoon still names both.
 - **Long task titles can be read in the side panel**: a long title wraps to a second line instead of being cut to a fragment, and when you open a task, its title and notes grow with their text. Some corners, heights and gaps of the panel follow one scale.
 - **The example in the quick add field of the side panel is seen whole** in every language: it is shorter, "e.g. Fri 7pm dinner" instead of a longer one cut off in the middle.
 - **If you have both the `.exe` and the `.msi` version from GitHub** and remove the `.exe` one of 0.20.8 or earlier, leave "Delete the application data" unticked, or update it first: once the `.msi` is updated to this version, the older uninstaller no longer sees it and would delete the settings they share.
