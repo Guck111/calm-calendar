@@ -132,9 +132,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - When Google asks the app to slow down, the events on screen now stay. Your changes still go to Google, and the calendar updates by itself after a wait.
-> - Without the internet the calendar shows what you moved, added or deleted before the connection was lost. An event no longer returns to its old time, and a deleted one does not come back.
-> - The app sends far fewer requests to Google, also when you page quickly through days and weeks.
+> - Calm Calendar now speaks Korean: the menus, the dates and quick add.
+> - The whole app works without a mouse. Tab stays inside the window you opened, and when you close it you are back where you were. Screen readers say more: full dates, what is loading, “Saved” and every error.
+> - What you type in a task is no longer lost when your Google sign-in expires.
+> - When you quit from the tray, your last changes still go to Google.
+> - Quick add reads short days with a dot, such as “Mon. 7pm dinner”, and “Sat 10 km run” is no longer an event at 10 o’clock.
+> - You hear about updates sooner: the app looks for them every four hours, not once a day, and offers a found one again after a restart.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -240,9 +243,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Когда Google просит приложение подождать, события теперь остаются на экране. Ваши изменения по-прежнему уходят в Google, а календарь после паузы обновляется сам.
-> - Без интернета календарь показывает всё, что вы перенесли, добавили или удалили до потери связи. Событие больше не возвращается на старое время, а удалённое не появляется снова.
-> - Приложение отправляет в Google намного меньше запросов, в том числе когда вы быстро листаете дни и недели.
+> - Calm Calendar теперь говорит и по-корейски: меню, даты и быстрое создание.
+> - Всё приложение работает без мыши. Tab остаётся внутри открытого окна, а когда вы его закроете, вы вернётесь туда, где были. Программы чтения с экрана озвучивают больше: полные даты, загрузку, «Сохранено» и все ошибки.
+> - Текст, который вы вводите в задаче, больше не пропадает, если истёк вход в Google.
+> - При выходе через трей ваши последние изменения успевают уйти в Google.
+> - Быстрое создание понимает дни с точкой: «пн. 19 кино» станет событием в 19:00. А «сб 10 км пробежка» больше не превращается в событие на 10 часов.
+> - Об обновлениях вы узнаете раньше: приложение ищет их каждые четыре часа, а не раз в сутки, и снова предлагает найденное после перезапуска.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -348,9 +354,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Коли Google просить застосунок зачекати, події тепер залишаються на екрані. Ваші зміни, як і раніше, надходять до Google, а календар після паузи оновлюється сам.
-> - Без інтернету календар показує все, що ви перенесли, додали або видалили до втрати зв’язку. Подія більше не повертається на старий час, а видалена не з’являється знову.
-> - Застосунок надсилає до Google набагато менше запитів, зокрема коли ви швидко гортаєте дні й тижні.
+> - Calm Calendar тепер говорить і корейською: меню, дати та швидке створення.
+> - Увесь застосунок працює без миші. Tab залишається всередині відкритого вікна, а коли ви його закриєте, ви повернетеся туди, де були. Програми читання з екрана озвучують більше: повні дати, завантаження, «Збережено» та всі помилки.
+> - Текст, який ви вводите в завданні, більше не зникає, якщо сеанс Google завершився.
+> - Під час виходу через трей ваші останні зміни встигають потрапити до Google.
+> - Швидке створення розуміє дні з крапкою: «пн. 19 кіно» стане подією о 19:00. А «сб 10 км пробіжка» більше не перетворюється на подію о 10-й годині.
+> - Про оновлення ви дізнаєтеся раніше: застосунок шукає їх кожні чотири години, а не раз на добу, і знову пропонує знайдене після перезапуску.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -456,9 +465,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Калі Google просіць праграму пачакаць, падзеі цяпер застаюцца на экране. Вашы змены, як і раней, трапляюць у Google, а каляндар пасля паўзы абнаўляецца сам.
-> - Без інтэрнэту каляндар паказвае ўсё, што вы перанеслі, дадалі або выдалілі да страты сувязі. Падзея больш не вяртаецца на стары час, а выдаленая не з’яўляецца зноў.
-> - Праграма адпраўляе ў Google значна менш запытаў, у тым ліку калі вы хутка гартаеце дні і тыдні.
+> - Calm Calendar цяпер гаворыць і па-карэйску: меню, даты і хуткае стварэнне.
+> - Уся праграма працуе без мышы. Tab застаецца ўнутры адкрытага акна, а калі вы яго закрыеце, вы вернецеся туды, дзе былі. Праграмы чытання з экрана агучваюць больш: поўныя даты, загрузку, «Захавана» і ўсе памылкі.
+> - Тэкст, які вы ўводзіце ў задачы, больш не знікае, калі сеанс Google скончыўся.
+> - Пры выхадзе праз трэй вашы апошнія змены паспяваюць трапіць у Google.
+> - Хуткае стварэнне разумее дні з кропкай: «пн. 19 кіно» стане падзеяй а 19:00. А «сб 10 км прабежка» больш не ператвараецца ў падзею на 10 гадзін.
+> - Пра абнаўленні вы даведаецеся раней: праграма шукае іх кожныя чатыры гадзіны, а не раз на суткі, і зноў прапануе знойдзенае пасля перазапуску.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -564,9 +576,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Cuando Google pide a la aplicación que espere, los eventos ahora siguen en pantalla. Tus cambios se siguen enviando a Google y, tras la espera, el calendario se actualiza solo.
-> - Sin internet, el calendario muestra lo que moviste, añadiste o eliminaste antes de perder la conexión. Los eventos ya no vuelven a su hora anterior y los eliminados no reaparecen.
-> - La aplicación envía muchas menos solicitudes a Google, también cuando pasas rápido de un día o una semana a otra.
+> - Calm Calendar ya habla coreano: los menús, las fechas y la creación rápida.
+> - Toda la aplicación funciona sin ratón. Tab se queda dentro de la ventana abierta y, al cerrarla, vuelves a donde estabas. Los lectores de pantalla dicen más: las fechas completas, lo que se está cargando, «Guardado» y todos los errores.
+> - Lo que escribes en una tarea ya no se pierde si caduca la sesión de Google.
+> - Al salir desde la bandeja, tus últimos cambios llegan a Google.
+> - La creación rápida entiende «mañana 21h cena» y crea el evento a las 21:00. Antes salía como evento de todo el día.
+> - Te enteras antes de las actualizaciones: la aplicación las busca cada cuatro horas, no una vez al día, y vuelve a ofrecer la que encontró después de reiniciar.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -672,9 +687,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Quand Google demande à l’application de patienter, les événements restent désormais à l’écran. Vos modifications sont toujours envoyées à Google et, après l’attente, le calendrier se met à jour tout seul.
-> - Sans internet, le calendrier affiche ce que vous avez déplacé, ajouté ou supprimé avant la perte de connexion. Un événement ne revient plus à son ancienne heure et un événement supprimé ne réapparaît plus.
-> - L’application envoie beaucoup moins de requêtes à Google, même quand vous faites défiler rapidement les jours et les semaines.
+> - Calm Calendar parle désormais coréen : les menus, les dates et l’ajout rapide.
+> - Toute l’application s’utilise sans souris. Tab reste dans la fenêtre ouverte et, quand vous la fermez, vous revenez là où vous étiez. Les lecteurs d’écran en disent plus : les dates complètes, le chargement, « Enregistré » et toutes les erreurs.
+> - Ce que vous écrivez dans une tâche n’est plus perdu si la session Google expire.
+> - Quand vous quittez depuis la zone de notification, vos dernières modifications sont bien envoyées à Google.
+> - L’ajout rapide comprend les jours abrégés avec un point : « lun. 19h dîner » ne laisse plus de point dans le titre.
+> - Vous êtes prévenu plus tôt des mises à jour : l’application les cherche toutes les quatre heures, et non une fois par jour, et propose de nouveau celle qu’elle a trouvée après un redémarrage.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -780,9 +798,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Quando o Google pede ao aplicativo que espere, os eventos agora continuam na tela. Suas alterações continuam sendo enviadas ao Google e, depois da espera, o calendário se atualiza sozinho.
-> - Sem internet, o calendário mostra o que você moveu, adicionou ou excluiu antes de perder a conexão. Um evento não volta mais ao horário antigo, e um evento excluído não reaparece.
-> - O aplicativo envia muito menos solicitações ao Google, inclusive quando você passa rapidamente pelos dias e semanas.
+> - O Calm Calendar agora fala coreano: os menus, as datas e a criação rápida.
+> - O aplicativo inteiro funciona sem mouse. O Tab fica dentro da janela aberta e, ao fechá-la, você volta para onde estava. Os leitores de tela dizem mais: datas completas, o que está carregando, “Salvo” e todos os erros.
+> - O que você digita em uma tarefa não se perde mais quando a sessão do Google expira.
+> - Ao sair pela bandeja, suas últimas alterações chegam ao Google.
+> - A criação rápida entende “amanhã 21hs jantar” e cria o evento às 21:00. Antes, ele virava um evento de dia inteiro.
+> - Você fica sabendo antes das atualizações: o aplicativo procura a cada quatro horas, não uma vez por dia, e oferece de novo a que encontrou depois de reiniciar.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -888,9 +909,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Wenn Google die App um eine Pause bittet, bleiben die Termine jetzt auf dem Bildschirm. Deine Änderungen gehen weiterhin an Google, und nach der Pause aktualisiert sich der Kalender von selbst.
-> - Ohne Internet zeigt der Kalender, was du vor dem Verbindungsabbruch verschoben, hinzugefügt oder gelöscht hast. Ein Termin springt nicht mehr auf seine alte Zeit zurück, und ein gelöschter taucht nicht wieder auf.
-> - Die App sendet deutlich weniger Anfragen an Google, auch wenn du schnell durch Tage und Wochen blätterst.
+> - Calm Calendar spricht jetzt Koreanisch: Menüs, Datumsangaben und die Schnelleingabe.
+> - Die ganze App lässt sich ohne Maus bedienen. Tab bleibt im geöffneten Fenster, und wenn du es schließt, bist du wieder dort, wo du warst. Screenreader sagen mehr an: das volle Datum, was gerade lädt, „Gespeichert“ und jeden Fehler.
+> - Was du in eine Aufgabe schreibst, geht nicht mehr verloren, wenn die Google-Anmeldung abläuft.
+> - Wenn du die App über den Infobereich beendest, gehen deine letzten Änderungen noch an Google.
+> - In der Schnelleingabe wird aus „Sa 10 km Lauf“ kein Termin um 10 Uhr mehr: Die 10 km bleiben im Titel.
+> - Du erfährst früher von Updates: Die App sucht alle vier Stunden statt einmal am Tag und bietet ein gefundenes Update nach einem Neustart wieder an.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -996,9 +1020,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google から待つよう求められても、画面の予定が消えなくなりました。変更はこれまでどおり Google に送られ、しばらくするとカレンダーが自動で更新されます。
-> - インターネットに接続していないときも、接続が切れる前に移動、追加、削除した内容が表示されます。予定が元の時刻に戻ったり、削除した予定が再び表示されたりしなくなりました。
-> - 日や週をすばやく切り替えたときも含め、Google へのリクエストが大幅に減りました。
+> - Calm Calendar が韓国語に対応しました。メニュー、日付、クイック追加を韓国語で使えます。
+> - アプリ全体をマウスなしで操作できます。Tab キーは開いたウィンドウの中だけを移動し、閉じると元の場所に戻ります。スクリーン リーダーは、日付、読み込み中の内容、「保存しました」、すべてのエラーを読み上げます。
+> - Google のログインの有効期限が切れても、タスクに入力した文字が消えなくなりました。
+> - トレイから終了しても、直前の変更が Google に送られます。
+> - コピーした文に目に見えない文字が含まれていても、クイック追加で正しく読み取れるようになりました。
+> - 更新を早くお知らせします。確認は 1 日 1 回から 4 時間ごとになり、見つかった更新は再起動後も改めて案内されます。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1102,9 +1129,13 @@ Expected rating: 3+ / Everyone.
 9. 시계, 다음 일정까지 남은 시간, 월간 캘린더, 이어지는 일정이 있는 바탕 화면 위젯. 버튼 하나로 작게 접힙니다.
 10. 일정마다 카드 한 장. 회의에 참여하고, 첨부파일을 보고, 일정을 수정, 복제, 삭제할 수 있습니다.
 
-**What's new in this version** (of the release that brings Korean; join it with that release's own notes):
+**What's new in this version:**
 
 > - 이제 Calm Calendar를 한국어로 사용할 수 있습니다. 메뉴와 날짜는 물론, “내일 오후 7시 저녁 식사”처럼 한국어로 입력하는 빠른 추가도 지원합니다.
+> - 앱 전체를 마우스 없이 사용할 수 있습니다. Tab 키는 열린 창 안에서만 이동하고, 창을 닫으면 원래 있던 곳으로 돌아갑니다. 스크린 리더는 전체 날짜, 불러오는 중인 내용, 저장 여부와 모든 오류를 읽어 줍니다.
+> - Google 로그인이 만료되어도 할 일에 입력하던 내용이 사라지지 않습니다.
+> - 트레이에서 앱을 종료해도 마지막 변경 사항이 Google로 전송됩니다.
+> - 업데이트를 더 빨리 알려 드립니다. 하루 한 번이 아니라 4시간마다 확인하고, 찾은 업데이트는 앱을 다시 시작한 뒤에도 다시 안내합니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1210,9 +1241,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 当 Google 要求应用稍候时，屏幕上的活动现在会保留。你的更改仍会发送到 Google，等待结束后日历会自动更新。
-> - 没有网络时，日历会显示你在断网前移动、添加或删除的内容。活动不再跳回原来的时间，已删除的活动也不会再次出现。
-> - 应用向 Google 发送的请求大幅减少，快速翻看日期和星期时也是如此。
+> - Calm Calendar 现已支持韩语：菜单、日期和快速添加。
+> - 整个应用无需鼠标即可使用。Tab 键只在打开的窗口内移动，关闭窗口后会回到原来的位置。屏幕阅读器会读出更多内容：完整日期、正在加载的内容、“已保存”以及所有错误。
+> - Google 登录过期时，你在任务中输入的文字不再丢失。
+> - 从托盘退出时，你最后的更改仍会发送到 Google。
+> - 从网页或消息中复制的句子即使带有看不见的字符，快速添加也能正确识别。
+> - 更早得知更新：应用每四小时检查一次，而不是每天一次；找到的更新在重启后会再次提示。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1318,9 +1352,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - जब Google ऐप को रुकने के लिए कहता है, तब भी इवेंट अब स्क्रीन पर बने रहते हैं। आपके बदलाव पहले की तरह Google को भेजे जाते हैं और थोड़ी देर बाद कैलेंडर अपने आप अपडेट हो जाता है।
-> - इंटरनेट न होने पर कैलेंडर वह सब दिखाता है जो आपने कनेक्शन टूटने से पहले खिसकाया, जोड़ा या हटाया था। इवेंट अब अपने पुराने समय पर नहीं लौटता और हटाया गया इवेंट दोबारा नहीं दिखता।
-> - ऐप Google को बहुत कम अनुरोध भेजता है, तब भी जब आप दिन और सप्ताह तेज़ी से बदलते हैं।
+> - Calm Calendar अब कोरियाई भाषा में भी है: मेन्यू, तारीखें और झटपट जोड़ें।
+> - पूरा ऐप बिना माउस के चलता है। Tab खुली हुई विंडो के अंदर ही रहता है और उसे बंद करने पर आप वहीं लौटते हैं जहाँ थे। स्क्रीन रीडर अब ज़्यादा बताते हैं: पूरी तारीख, क्या लोड हो रहा है, “सहेजा गया” और हर गड़बड़ी।
+> - Google साइन-इन की अवधि खत्म होने पर भी टास्क में लिखा हुआ टेक्स्ट अब नहीं मिटता।
+> - ट्रे से बाहर निकलने पर भी आपके आखिरी बदलाव Google तक पहुँचते हैं।
+> - अपडेट की जानकारी अब जल्दी मिलती है: ऐप दिन में एक बार के बजाय हर चार घंटे में जाँच करता है और मिला हुआ अपडेट रीस्टार्ट के बाद फिर दिखाता है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1426,9 +1462,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - عندما يطلب Google من التطبيق الانتظار، تبقى الأحداث الآن على الشاشة. تستمر تغييراتك في الوصول إلى Google، ويتحدّث التقويم تلقائيًا بعد الانتظار.
-> - من دون إنترنت، يعرض التقويم ما نقلته أو أضفته أو حذفته قبل انقطاع الاتصال. لم يعد الحدث يرجع إلى وقته القديم، ولا يظهر الحدث المحذوف من جديد.
-> - يرسل التطبيق إلى Google طلبات أقل بكثير، حتى عند التنقل السريع بين الأيام والأسابيع.
+> - يدعم Calm Calendar الآن اللغة الكورية: القوائم والتواريخ والإضافة السريعة.
+> - يعمل التطبيق كله من دون فأرة. يبقى مفتاح Tab داخل النافذة المفتوحة، وعند إغلاقها تعود إلى حيث كنت. وتقرأ برامج قراءة الشاشة المزيد: التاريخ الكامل وما يجري تحميله و«تم الحفظ» وكل خطأ.
+> - لم يعد النص الذي تكتبه في مهمة يضيع عند انتهاء صلاحية تسجيل الدخول إلى Google.
+> - عند الخروج من علبة النظام تصل تغييراتك الأخيرة إلى Google.
+> - في الإضافة السريعة لم تعد عبارة «السبت 10 كم جري» حدثًا في الساعة 10، بل تبقى المسافة في العنوان.
+> - تعرف بالتحديثات في وقت أبكر: يبحث التطبيق عنها كل أربع ساعات بدلًا من مرة في اليوم، ويعرض التحديث الذي وجده من جديد بعد إعادة التشغيل.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1534,9 +1573,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google অ্যাপটিকে অপেক্ষা করতে বললেও ইভেন্টগুলো এখন স্ক্রিনে থেকে যায়। আপনার পরিবর্তন আগের মতোই Google-এ পাঠানো হয় এবং কিছুক্ষণ পরে ক্যালেন্ডার নিজে থেকেই আপডেট হয়।
-> - ইন্টারনেট না থাকলে, সংযোগ বিচ্ছিন্ন হওয়ার আগে আপনি যা সরিয়েছেন, যোগ করেছেন বা মুছেছেন, ক্যালেন্ডার তা দেখায়। ইভেন্ট আর পুরোনো সময়ে ফিরে যায় না এবং মুছে ফেলা ইভেন্ট আবার দেখা যায় না।
-> - অ্যাপটি Google-এ অনেক কম অনুরোধ পাঠায়, দ্রুত দিন ও সপ্তাহ বদলালেও।
+> - Calm Calendar এখন কোরীয় ভাষাতেও: মেনু, তারিখ আর দ্রুত যোগ।
+> - পুরো অ্যাপ মাউস ছাড়াই চলে। Tab খোলা উইন্ডোর ভেতরেই থাকে, আর সেটি বন্ধ করলে আপনি আগের জায়গায় ফিরে যান। স্ক্রিন রিডার এখন আরও বেশি জানায়: পুরো তারিখ, কী লোড হচ্ছে, “সংরক্ষিত হয়েছে” এবং প্রতিটি ত্রুটি।
+> - Google সাইন ইনের মেয়াদ শেষ হলেও টাস্কে লেখা টেক্সট আর হারায় না।
+> - ট্রে থেকে প্রস্থান করলেও আপনার শেষ পরিবর্তনগুলো Google-এ পৌঁছে যায়।
+> - আপডেটের খবর এখন আগে পাবেন: অ্যাপটি দিনে একবারের বদলে প্রতি চার ঘণ্টায় খোঁজ নেয় এবং পাওয়া আপডেট রিস্টার্টের পরে আবার দেখায়।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
