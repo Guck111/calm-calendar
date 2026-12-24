@@ -134,10 +134,12 @@ const DAY_ALONE: DateRule = { body: `${DAY_OF_MONTH}${DAY_ENDS}`, read: (m, from
 /** the same where the phrase leaves no doubt, the last day of a range or a day before its hour: «24일~26일휴가» */
 const DAY_IN_RANGE: DateRule = { body: `${DAY_OF_MONTH}${NOT_COUNTED}`, read: DAY_ALONE.read };
 
+/** «오전 7시 10.25 km 러닝», «오후 9시 1.25 배속 시청»: what a number with a dot measures */
+const MEASURE = `(?:버전|배속?|점|도|리터|퍼센트|달러|유로|만|억|[km]?m|cm|k?g|m?l|[GMT]B)(?:으?로|의|을|를|이|가)?${END}`;
 /** «11.20 오후 2시», «오후 6시 12.31 송년회»: away from a time a version or a price, so any other date in the phrase wins
  *  ($: see WEEK_AND_LETTER) */
 const DOTTED: DateRule = {
-  body: `(?<![\\d/.]|\\p{Script=Latin}|버전 ?)(1[0-2]|0?[1-9])\\.(3[01]|[12]\\d|0?[1-9])(?!\\d)(?=$| ?(?:${TIME_AHEAD})|(?<=(?:시|분|:\\d\\d) \\d{1,2}\\.\\d\\d) (?!버전))`,
+  body: `(?<![\\d/.]|\\p{Script=Latin}|버전 ?)(1[0-2]|0?[1-9])\\.(3[01]|[12]\\d|0?[1-9])(?!\\d)(?=$| ?(?:${TIME_AHEAD})|(?<=(?:시|분|:\\d\\d) \\d{1,2}\\.\\d\\d) (?!${MEASURE}))`,
   read: (m, from) => upcomingDate(from, Number(m[1]) - 1, Number(m[2]), null),
 };
 
@@ -452,14 +454,17 @@ const minutesOf = (piece: string): number => {
 const BARE_FIRST_DAY = new RegExp(`((?:월 ?|(?<![\\d월/.:-]))\\d{1,2}) ?[~–—-] ?(?=\\d{1,2} ?일${NOT_COUNTED})`, "u");
 /** «12.24~12.26», «12.24~26»: two days, as with slashes; «3.5~7.2» are measures */
 const DOTTED_DAYS = new RegExp(
-  `(?<![\\d./]|\\p{Script=Latin}|버전 ?)(1[0-2]|0?[1-9])\\.(3[01]|[12]\\d) ?[~–—-] ?(?:(1[0-2]|0?[1-9])\\.)?(3[01]|[12]\\d)(?![\\d:/.])(?=${TAIL}${END})`,
+  `(?<![\\d./]|\\p{Script=Latin}|버전 ?)(1[0-2]|0?[1-9])\\.(3[01]|[12]\\d) ?[~–—-] ?(?:(1[0-2]|0?[1-9])\\.)?(3[01]|[12]\\d)(?![\\d:/.])일?(?=${TAIL}${END})`,
   "gu",
 );
 const DAYS_AFTER_SLASH = new RegExp(`(?<![\\d/])(\\d{1,2})/(\\d{1,2}) ?[~–—-] ?(\\d{1,2})일?(?![\\d:/.]|${HOUR_UNIT})`, "gu");
 const fullRanges = (text: string): string =>
   text
     .replace(BARE_FIRST_DAY, "$1일~")
-    .replace(DOTTED_DAYS, (_all, month: string, first: string, lastMonth: string | undefined, last: string) => `${month}/${first}~${lastMonth ? `${lastMonth}/` : ""}${last}`)
+    .replace(DOTTED_DAYS, (all, month: string, first: string, lastMonth: string | undefined, last: string) =>
+      // «내일 가격 1.10~1.20 협의»: any other date in the phrase wins
+      SURE.test(text) ? all : `${month}/${first}~${lastMonth ? `${lastMonth}/` : ""}${last}`,
+    )
     .replace(DAYS_AFTER_SLASH, (all, month: string, first: string, last: string) =>
       Number(last) >= Number(first) ? `${month}/${first}~${month}/${last}` : all,
     );
