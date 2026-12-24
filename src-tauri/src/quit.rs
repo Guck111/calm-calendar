@@ -5,7 +5,6 @@
 use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tokio::sync::Notify;
 
 /// A network that does not answer, or a page that does not, keeps the app no longer than this
@@ -29,7 +28,7 @@ impl Quit {
         begins
     }
 
-    fn answered(&self, window: &str) {
+    pub fn answered(&self, window: &str) {
         if let Some(unanswered) = self.unanswered.lock().unwrap().as_mut() {
             unanswered.remove(window);
             self.changed.notify_one();
@@ -58,42 +57,34 @@ impl Quit {
     }
 }
 
-pub fn leave(app: &AppHandle) {
-    let windows = app.webview_windows();
-    if !app.state::<Quit>().begin(windows.keys().cloned()) {
+/// The windows and the tray icon of the running app (desktop.rs)
+pub trait Host {
+    fn quit(&self) -> &Quit;
+    fn windows(&self) -> Vec<String>;
+    fn take_off_screen(&self);
+    /// what was on the screen before, an open reminder too
+    fn put_back(&self);
+    /// each page answers with `Quit::answered` once its changes are sent
+    fn ask_pages(&self);
+    fn end(&self);
+}
+
+pub async fn leave(host: &impl Host) {
+    if !host.quit().begin(host.windows().into_iter()) {
         return;
     }
-    for window in windows.values() {
-        let _ = window.hide();
+    host.take_off_screen();
+    host.ask_pages();
+    if host.quit().may_go(SEND_LIMIT).await {
+        host.end();
     }
-    crate::desktop::show_tray(app, false);
-    let _ = app.emit("quit-asked", ());
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if app.state::<Quit>().may_go(SEND_LIMIT).await {
-            app.exit(0);
-        }
-    });
 }
 
 /// The app was started again while it was still sending: this run goes on instead
-pub fn call_off(app: &AppHandle) {
-    if app.state::<Quit>().call_off() {
-        crate::desktop::show_tray(app, true);
-        crate::desktop::apply_widget(app, crate::config::load_widget(app));
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            if !app.state::<crate::reminders::Reminders>().open_alerts().await.is_empty() {
-                crate::desktop::show_alert(&app);
-            }
-        });
+pub fn call_off(host: &impl Host) {
+    if host.quit().call_off() {
+        host.put_back();
     }
-}
-
-/// Every change of this window has reached Google or failed
-#[tauri::command]
-pub fn quit_ready(window: WebviewWindow, quit: tauri::State<'_, Quit>) {
-    quit.answered(window.label());
 }
 
 #[cfg(test)]
@@ -102,6 +93,74 @@ mod tests {
 
     const LONG: Duration = Duration::from_secs(60);
     const SHORT: Duration = Duration::from_millis(50);
+
+    #[derive(Default)]
+    struct App {
+        quit: Quit,
+        windows: Vec<&'static str>,
+        done: Mutex<Vec<&'static str>>,
+    }
+
+    impl App {
+        fn did(&self, what: &'static str) {
+            self.done.lock().unwrap().push(what);
+        }
+
+        fn done(&self) -> Vec<&'static str> {
+            std::mem::take(&mut *self.done.lock().unwrap())
+        }
+    }
+
+    impl Host for App {
+        fn quit(&self) -> &Quit {
+            &self.quit
+        }
+
+        fn windows(&self) -> Vec<String> {
+            self.windows.iter().map(ToString::to_string).collect()
+        }
+
+        fn take_off_screen(&self) {
+            self.did("off the screen");
+        }
+
+        fn put_back(&self) {
+            self.did("back");
+        }
+
+        fn ask_pages(&self) {
+            self.did("asked");
+        }
+
+        fn end(&self) {
+            self.did("ended");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_quit_takes_the_app_off_the_screen_then_asks_the_pages_and_ends_after_their_answer() {
+        let app = App { windows: vec!["main"], ..App::default() };
+        tokio::join!(leave(&app), async {
+            tokio::time::sleep(SHORT).await;
+            assert_eq!(app.done(), ["off the screen", "asked"]);
+            leave(&app).await;
+            assert_eq!(app.done(), [""; 0], "a second quit");
+            app.quit.answered("main");
+        });
+        assert_eq!(app.done(), ["ended"]);
+    }
+
+    #[tokio::test]
+    async fn a_start_during_a_quit_brings_the_app_back_and_a_start_without_one_changes_nothing() {
+        let app = App { windows: vec!["main"], ..App::default() };
+        call_off(&app);
+        assert_eq!(app.done(), [""; 0]);
+        tokio::join!(leave(&app), async {
+            tokio::time::sleep(SHORT).await;
+            call_off(&app);
+        });
+        assert_eq!(app.done(), ["off the screen", "asked", "back"]);
+    }
 
     fn quitting(windows: &[&str]) -> Quit {
         let quit = Quit::default();

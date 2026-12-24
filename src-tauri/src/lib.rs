@@ -387,6 +387,12 @@ fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
     desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
 }
 
+/// Every change of this window has reached Google or failed: the app may quit
+#[tauri::command]
+fn quit_ready(window: tauri::WebviewWindow, quit: State<'_, quit::Quit>) {
+    quit.answered(window.label());
+}
+
 /// The main window listens for "windows-shown" now: what it missed is told again
 #[tauri::command]
 fn ask_shown_windows(app: AppHandle) {
@@ -766,7 +772,7 @@ pub fn run() {
             set_usage_stats,
             stats_notice,
             stats_notice_answered,
-            quit::quit_ready
+            quit_ready
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -1045,12 +1051,16 @@ mod tests {
 
     #[test]
     fn quit_in_the_tray_menu_lets_the_pages_send_what_waits_and_a_new_start_calls_it_off() {
-        assert!(include_str!("desktop.rs").contains("(\"quit\", _) => crate::quit::leave(app),"));
-        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
-        let call_off = function_source(include_str!("quit.rs"), "\npub fn call_off(");
-        for back in ["desktop::show_tray(app, true)", "desktop::apply_widget(app,", "open_alerts().await.is_empty() {\n                crate::desktop::show_alert(&app);"] {
-            assert!(call_off.contains(back), "{back}");
+        let desktop = include_str!("desktop.rs").replace("\r\n", "\n");
+        assert!(desktop.contains("(\"quit\", _) => {\n            let app = app.clone();\n            tauri::async_runtime::spawn(async move { crate::quit::leave(&app).await });"));
+        let host = &desktop[desktop.find("impl crate::quit::Host for AppHandle {").unwrap()..];
+        let put_back = &host[host.find("fn put_back(").unwrap()..host.find("fn ask_pages(").unwrap()];
+        for back in ["show_tray(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {
+            assert!(put_back.contains(back), "{back}");
         }
+        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
+        assert!(run_source().contains("\n            quit_ready\n"));
+        assert!(function_source(include_str!("lib.rs"), "\nfn quit_ready(").contains("quit.answered(window.label());"));
     }
 
     #[test]
