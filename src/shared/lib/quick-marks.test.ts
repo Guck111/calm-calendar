@@ -116,6 +116,26 @@ describe("quick add: U+200B in a copied phrase", () => {
     expect(read("en", `tomorrow 7pm dinner #Wo${MARK}rk @${MARK}Cof${MARK}fee`)).toMatchObject({ title: "Dinner", start: at(19), calendarId: "work", location: "Coffee" });
   });
 
+  it.each<[Lang, string, string]>([
+    ["en", "pay $49.99 for hosting tomorrow", "Pay $49.99 for hosting"],
+    ["fr", "payer 49,99 € d'hébergement demain", "Payer 49,99 € d'hébergement"],
+    ["en", "1:1 with Sam tomorrow 7pm", "1:1 with Sam"],
+  ])("%s: «%s» with it in place of the spaces keeps them in the title", (lang, phrase, title) => {
+    const marked = read(lang, phrase.replaceAll(" ", MARK));
+    expect(marked).toEqual(read(lang, phrase));
+    expect(marked.title).toBe(title);
+  });
+
+  it.each<[Lang, string, string]>([
+    ["en", `sun${MARK}day roast 7pm`, "Roast"],
+    ["de", `Zahnarzt mo${MARK}rgen um 19:00`, "Zahnarzt"],
+    ["ru", `в${MARK}стреча завтра в 19:00`, "Встреча"],
+    ["en", `tomor${MARK}row 7pm team${MARK}dinner`, "Teamdinner"],
+  ])("%s: «%s»: a piece of a word is no word", (lang, phrase, title) => {
+    expect(read(lang, phrase).title).toBe(title);
+    expect(read(lang, phrase).start.getHours()).toBe(19);
+  });
+
   it("the marks that join letters stay", () => {
     expect(read("hi", "कल शाम 7 बजे क्\u200dष").title).toBe("क्\u200dष");
     expect(read("ar", "غدا الساعة 7 مساء نمی\u200cخواهم").title).toBe("نمی\u200cخواهم");

@@ -3,7 +3,7 @@
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
 import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
-import { MAYBE_SPACE, SPACES, WORD_MARK, capitalizeTitle, normalizeInput, placeMarks, type QuickCalendar, type QuickResult } from "./quick-core";
+import { SPACES, capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
 import { parseQuickUk } from "./quick-uk";
@@ -19,6 +19,7 @@ import { parseQuickPt } from "./quick-pt";
 import { parseQuickFr } from "./quick-fr";
 import { parseQuickEs } from "./quick-es";
 import { phraseLang } from "./quick-detect";
+import { withoutMarks } from "./quick-marks";
 
 export type { QuickCalendar, QuickResult } from "./quick-core";
 
@@ -48,19 +49,9 @@ export const parseQuick = (
   calendars: QuickCalendar[] = [],
   language: Lang = uiLang,
 ): QuickResult => {
-  const phrase = placeMarks(input);
-  // inside a word is possible if the phrase has spaces of its own or its language has none
-  const inWord = / /.test(input) || ["ja", "zh"].includes(phraseLang(input, language));
-  // with no mark between letters there is one reading
-  const readings = [...new Set([phrase, phrase.split(WORD_MARK).join(inWord ? MAYBE_SPACE : " ")])].map((text) => parseText(text, now, calendars, language));
-  const [joined, apart = joined] = readings;
-  const [left, leftApart] = [joined, apart].map(({ title }) => title.replaceAll(" ", "").length);
-  // «tomor\u200brow»: whole, the word is known and gone from the title
-  const shortestWhole = Math.min(...phrase.split(/[^\p{L}\p{M}\u200b]/u).filter((word) => WORD_MARK.test(word)).map((word) => word.replaceAll("\u200b", "").length));
-  if (leftApart - left >= shortestWhole) return joined;
-  const sameTime = joined.start.getTime() === apart.start.getTime();
-  // the mark is in the title
-  return left === leftApart && sameTime && inWord ? joined : apart;
+  const inWords = / /.test(input) || ["ja", "zh"].includes(phraseLang(input, language));
+  const read = (phrase: string) => parseText(phrase, now, calendars, language);
+  return read(withoutMarks(input, inWords, read));
 };
 
 const parseText = (

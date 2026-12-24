@@ -46,31 +46,12 @@ const PUNCTUATION: Record<string, string> = {
 
 /** What a phrase copied from a page may hold unseen: soft hyphens, places to break a line or not to, marks of direction.
  *  Not the joiners: Hindi and Bengali letters and emoji need them */
-const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
+export const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
 
 /** Stands for U+200B while a phrase is read as if it were a space. For the patterns it is one, but a preposition after it is
  *  not cut off the edge of the title: «cinem\u200ba» */
 export const MAYBE_SPACE = "\u2005";
 export const SPACES = `[^\\S${MAYBE_SPACE}]+`;
-
-/** Not in the name of a calendar or a place */
-const NOT_IN_TAG = "(?<![#@＃＠]\\S*)";
-const [LETTER, DIGIT] = ["[\\p{L}\\p{M}]", "\\p{Nd}"];
-/** U+200B beside a number, or after the dot or comma of a word, stands for a space: «7\u200bबजे», «14.\u200bNovember». Not
- *  inside a time */
-const NUMBER_MARK = new RegExp(
-  `${NOT_IN_TAG}(?<!:${DIGIT})(?:(?<=${LETTER}|${DIGIT})\u200b(?=${DIGIT})|(?<=${DIGIT}|[.,;!?)])\u200b(?=${LETTER})|(?<=\\.${DIGIT}+\\.)\u200b(?=${DIGIT}))`,
-  "gu",
-);
-/** Before «#work» and «@Office» it is a space too, and after them if the phrase has no spaces of its own */
-export const placeMarks = (input: string): string => {
-  const single = input.replaceAll(MAYBE_SPACE, " ").replace(new RegExp(`${INVISIBLE.source}*\u200b${INVISIBLE.source}*`, "gu"), "\u200b");
-  const beforeTags = single.replace(/\u200b(?=[#@＃＠])/gu, " ");
-  return (/\s/u.test(input) ? beforeTags : beforeTags.replace(/(?<=[#@＃＠][^\s\u200b]+)\u200b/gu, " ")).replace(NUMBER_MARK, " ");
-};
-
-/** Between two letters it may be a space, «कल\u200bशाम», or a place inside a word where a line may break */
-export const WORD_MARK = new RegExp(`${NOT_IN_TAG}(?<=${LETTER})\u200b(?=${LETTER})`, "u");
 
 /** Digits of any script → 0–9, full-width characters → regular ones: from here on the parser sees the same thing.
  *  NFC: «য়» and «ड़» are typed as one character or two — patterns see one form */
