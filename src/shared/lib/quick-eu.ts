@@ -128,10 +128,10 @@ export const makeEuParser = (v: EuVocab) => {
   const MON = "(0?[1-9]|1[0-2])";
   const year = (s?: string) => (s ? (s.length === 2 ? 2000 + Number(s) : Number(s)) : null);
 
-  const weekdayRe = (i: number) =>
-    re(
-      `${opt(v.on)}(?:(${v.nextBefore ?? "(?!)"})\\s+)?(?:${v.weekdays[i]})(?:\\.?\\s+(${v.nextAfter ?? "(?!)"}))?`,
-    );
+  // the only groups of a weekday: when either is found, today is skipped
+  const NEXT_BEFORE = v.nextBefore ? `(?:(${v.nextBefore})\\s+)?` : "";
+  const NEXT_AFTER = v.nextAfter ? `(?:\\.?\\s+(${v.nextAfter}))?` : "";
+  const weekdayRe = (i: number) => re(`${opt(v.on)}${NEXT_BEFORE}(?:${v.weekdays[i]})${NEXT_AFTER}`);
 
   type DateHit = { date: Date; evening?: boolean };
 
@@ -161,7 +161,7 @@ export const makeEuParser = (v: EuVocab) => {
     // the nearest such day, including today; "next" — not today
     for (let i = 0; i < v.weekdays.length; i++) {
       const m = cut.take(weekdayRe(i));
-      if (m) return { date: nextWeekday(today, i, Boolean(m[1] || m[2])) };
+      if (m) return { date: nextWeekday(today, i, m.slice(1).some(Boolean)) };
     }
     return null;
   };
