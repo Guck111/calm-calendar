@@ -61,7 +61,7 @@ describe("search request", () => {
   it("nothing answering is a failure with the first error", async () => {
     searchEvents.mockRejectedValueOnce(new Error("first")).mockRejectedValueOnce(new Error("second"));
     const result = await allSettled(searchFx, { scope: fork(), params: { query: "e", calendars: [cal("a"), cal("b")], id: 1 } });
-    expect(result).toEqual({ status: "fail", value: { kind: "other", message: "first" } });
+    expect(result).toEqual({ status: "fail", value: { kind: "other", internal: true, message: "first" } });
   });
 });
 

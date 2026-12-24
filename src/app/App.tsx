@@ -7,6 +7,7 @@ import { fromDateKey } from "@/shared/lib/date";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO, INTRO_KEY } from "@/shared/api/demo";
 import { splitRef } from "@/shared/api/ref";
+import { draftFromJson } from "@/shared/api/google-events";
 import type { EventsChanged } from "@/shared/api/changes";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { track } from "@/shared/telemetry";
@@ -97,7 +98,8 @@ const Background = () => {
     const offSignIn = demo ? subscribe("open-sign-in", () => revealSignIn()) : undefined;
     const offDate = subscribe<{ date: string }>("open-date", ({ date }) => openDay(fromDateKey(date)));
     // Ctrl+Enter in the widget input: open the form with filled fields
-    const offDraft = subscribe<EventDraft>("open-draft", (draft) => {
+    const offDraft = subscribe<EventDraft>("open-draft", (sent) => {
+      const draft = draftFromJson(sent);
       if ((splitRef(draft.calendarId).account === DEMO) !== demo) return;
       openDay(fromDateKey(draft.startDate));
       openDraft(draft);

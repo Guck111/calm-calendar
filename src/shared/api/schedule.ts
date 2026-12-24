@@ -1,6 +1,7 @@
 // The events of the small windows (the widget, the tray agenda, quick add). Only the main window reads them from Google
 // and sends them to the others
 import { addDays, monthGrid, startOfMonth, type DateRange } from "@/shared/lib/date";
+import type { FromJson } from "@/shared/lib/json";
 import type { Calendar, CalendarEvent } from "./types";
 
 const LOOK_AHEAD_DAYS = 45;
@@ -57,7 +58,7 @@ export const sentBefore = ({ order: a }: SharedSchedule, { order: b }: SharedSch
 export type ScheduleAsked = { month?: string };
 
 /** a message between windows is JSON: its dates come as texts */
-export const received = (sent: SharedSchedule): SharedSchedule => {
-  const withDates = (e: ShownEvent): ShownEvent => ({ ...e, start: new Date(e.start), end: new Date(e.end) });
+export const received = (sent: FromJson<SharedSchedule>): SharedSchedule => {
+  const withDates = (e: FromJson<ShownEvent>): ShownEvent => ({ ...e, start: new Date(e.start), end: new Date(e.end) });
   return { ...sent, events: sent.events?.map(withDates) ?? null, monthEvents: sent.monthEvents.map(withDates) };
 };

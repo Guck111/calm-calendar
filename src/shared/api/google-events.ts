@@ -2,6 +2,7 @@
 import { isColorId } from "@/shared/lib/colors";
 import { addDays, fromDateKey, localTimeZone, toDateKey } from "@/shared/lib/date";
 import { findMeeting, inAccount, type MeetingSource } from "@/shared/lib/meeting";
+import type { FromJson } from "@/shared/lib/json";
 import { fromZoned } from "@/shared/lib/tz";
 import { eventTimes, knownZone, parseTime } from "./event-time";
 import { eventKey, splitRef } from "./ref";
@@ -9,6 +10,12 @@ import type { Attachment, Attendee, CalendarEvent, EventDraft, EventTime } from 
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
+
+/** a draft from the disk or from another window */
+export const draftFromJson = ({ originalTimes: times, ...draft }: FromJson<EventDraft>): EventDraft => ({
+  ...draft,
+  ...(times ? { originalTimes: { zone: times.zone, start: new Date(times.start), end: new Date(times.end) } } : {}),
+});
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);

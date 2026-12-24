@@ -40,12 +40,13 @@ export const firstFailure = (errors: AppError[]): AppError => {
 /** a failed load that a retry soon may fix */
 export const worthRetrying = (e: AppError): boolean => isTransient(e) || e.retry === true;
 
-/** a failure worth trying again later: it passes by itself, or a new sign-in or the client settings fix it */
+/** a failure worth trying again later: it passes by itself, or a new sign-in, the client settings or, for an error of the app
+ *  itself, a new version fix it */
 export const triedAgainLater = (e: AppError): boolean =>
-  isTransient(e) || e.kind === "not_signed_in" || e.kind === "not_configured";
+  isTransient(e) || e.kind === "not_signed_in" || e.kind === "not_configured" || e.internal === true;
 
 export const toAppError = (e: unknown): AppError =>
-  isAppError(e) ? e : { kind: "other", message: e instanceof Error ? e.message : String(e) };
+  isAppError(e) ? e : { kind: "other", internal: true, message: e instanceof Error ? e.message : String(e) };
 
 /** Error text in the UI language. Rust sends the error kind and technical details in English */
 const localize = (e: AppError): AppError => {
