@@ -156,7 +156,7 @@ const partsAt = (index: number): Parts | null => {
 
 const phraseOf = (parts: Parts): GridPhrase => ({ lang: "ko", phrase: textOf(parts), ...answerOf(parts) });
 
-/** Every `step`-th of over ten million phrases
+/** Every `step`-th of about 25 million phrases
  *  @public scripts/quick-grid.mjs reads them */
 export function* koreanPhrases(step = 1): Generator<GridPhrase> {
   let found = 0;
