@@ -120,10 +120,10 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no event
   const carried: string[] = [];
   /** the days of the new series this app has seen there, by their place: one moved far from it is not found by the time */
-  const seen = new Map<number, FullEvent>();
+  const seen = new Map<number, FullEvent | undefined>();
   const dayAt = async (place: Date): Promise<FullEvent | undefined> => {
     const day = seen.get(place.getTime()) ?? (await occurrenceAt(calendarId, into, place));
-    if (day) seen.set(place.getTime(), day);
+    seen.set(place.getTime(), day);
     return day;
   };
   const splitDone = (): true => {
@@ -185,5 +185,5 @@ const isCut = async (calendarId: string, id: string, split: Date, zone: string, 
   return !series || series.status === "cancelled" || sameLines(trimBefore(series, split, zone, last), series.recurrence ?? []);
 };
 
-/** Whether the old series ends before the split; null when Google does not tell */
-const endsBeforeSplit = (...of: Parameters<typeof isCut>): Promise<boolean | null> => isCut(...of).catch(() => null);
+/** Whether the old series ends before the split; undefined when Google does not tell */
+const endsBeforeSplit = (...of: Parameters<typeof isCut>): Promise<boolean | undefined> => isCut(...of).catch(() => undefined);

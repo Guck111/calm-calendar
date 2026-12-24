@@ -1985,7 +1985,7 @@ describe("consecutive drags", () => {
     await vi.waitFor(() => expect(gates).toHaveLength(1));
     gates[0]();
     await first;
-    expect(gates).toHaveLength(2);
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
     const third = drag();
     await moveEvent({ ...draft(), id: "other" });
     expect(requests().map(([, path]) => path)).toEqual([EVENTS + "/drag", EVENTS + "/drag", EVENTS + "/other"]);

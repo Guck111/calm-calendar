@@ -89,10 +89,9 @@ type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurr
 /** A day still on screen from before this app split its series is a day of the new series now, with another id */
 const dayInNewSeries = async <D extends Day>(day: D): Promise<D | undefined> => {
   const { recurringEventId: series, originalStart: planned } = day;
-  if (!series || !planned) return undefined;
   // a series is split again only before the last split: the first one that took the day has it
-  const split = splitsOf<FullEvent>(day.originalCalendarId ?? day.calendarId, series).find(({ from }) => isFrom(from, { id: day.id as string, planned }));
-  const found = await split?.find(planned);
+  const split = splitsOf<FullEvent>(day.originalCalendarId ?? day.calendarId, series as string).find(({ from }) => isFrom(from, { id: day.id as string, planned }));
+  const found = await split?.find(planned as EventTime);
   return found && { ...day, id: found.id, recurringEventId: found.recurringEventId, originalStart: found.originalStartTime };
 };
 
