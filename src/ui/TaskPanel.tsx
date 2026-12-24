@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, type ClipboardEvent, type FocusEvent, type
 import { $accounts } from "@/model/auth";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
+  $cameBack,
   $newSubtaskOf,
   $openTask,
   $taskListVisibility,
@@ -55,9 +56,9 @@ const onOneLine = (field: HTMLTextAreaElement): string => {
   return field.value;
 };
 
-/** The cursor where it stands in a field of one line. A task opened again after a sign-in does not take the focus from
- *  where it is now */
-const focusAtEnd = (field: HTMLTextAreaElement, resumed: boolean) => {
+/** The cursor where it stands in a field of one line. A task or a line opened again after a sign-in does not take the
+ *  focus from where it is now */
+const focusAtEnd = (field: HTMLTextAreaElement | HTMLInputElement, resumed: boolean) => {
   if (!resumed || document.activeElement === document.body) field.focus();
   field.setSelectionRange(-1, -1);
 };
@@ -76,6 +77,8 @@ const pasteOnOneLine = (e: ClipboardEvent<HTMLTextAreaElement>) => {
 const saveOnEnter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
   if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
   e.preventDefault();
+  // the key that opened the task is still down
+  if (e.repeat) return;
   (e.currentTarget.form as HTMLFormElement).requestSubmit();
 };
 
@@ -98,7 +101,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const type = (change: TaskDraft) => keepTyped({ task, typed: change });
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const resumed = useRef(typed !== undefined);
+  const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLTextAreaElement, resumed.current), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
@@ -260,6 +263,10 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             data-day={task.due && dueText(task.due, today)}
+            onKeyDown={(e) => {
+              // Enter that saved the task is still down: it must not open it again
+              if (e.key === "Enter" && e.repeat) e.preventDefault();
+            }}
             disabled={moving}
             onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
@@ -285,6 +292,10 @@ const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
   const title = lines[task.key]?.text ?? "";
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
+  const input = useRef<HTMLInputElement>(null);
+  const resumed = useRef(useUnit($cameBack));
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+  useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
   const add = () => {
     if (title.trim()) create({ listId: task.listId, title, parent: task.id });
     setTitle("");
@@ -294,7 +305,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
       <label className={s.add}>
         <Plus size={12} />
         <input
-          autoFocus
+          ref={input}
           className={s.addInput}
           value={title}
           maxLength={TITLE_MAX}

@@ -230,7 +230,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - A series over a change of clocks and an all-day series, renamed or deleted "this and following" from a day before the change: every occurrence stays where it was. Live: `e2e/live/series.live.ts` "a new title from an occurrence keeps every occurrence where it was", `e2e/live/series.live.ts` "deleting from an occurrence leaves exactly the occurrences before it" (cases "weekly across the change of clocks", "all-day, weekly with COUNT").
 
 ### Time zones
-- Form time zone field, "Your time". Auto: `e2e/ui/features.e2e.ts` "an event in New York time: the form shows your time".
+- Form time zone field, "Your time". Auto: `e2e/ui/features.e2e.ts` "an event in New York time: the form shows your time", `src/ui/EventEditor.test.tsx` "the time in mine ends when the event ends, also with an end zone of its own and over a clock change".
+- An event that ends in another zone names both on the card and the end's in the form. Auto: `src/ui/EventEditor.test.tsx` "an event that ends in another zone has a line for each end on the card, also when it starts in mine", `src/ui/EventEditor.test.tsx` "the form says when the event ends in its own zone, follows the fields and stops when one zone is left".
 - Zone kept on edit and drag. Auto: `src/model/timezones.test.ts` "dragging keeps the event", `src/model/timezones.test.ts` "saving without edits changes neither the instant nor the time zone".
 - A different end zone is kept until the zone changes. Auto: `src/model/timezones.test.ts` "the end time zone is kept as long as".
 - Second time zone column in Week and Day. Auto: `e2e/ui/features.e2e.ts` "second time zone: an extra hour column in Week and Day".
@@ -268,6 +269,9 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The fields of an open task grow with their text; Enter in the title saves, also with an input method. Auto: `e2e/ui/tasks.e2e.ts` "grow and shrink with their text", `e2e/ui/tasks.e2e.ts` "leave Save in reach however long the texts are, in the smallest window", `src/ui/TaskPanel.test.tsx` "Enter in the title saves, but not the Enter that picks a word while Japanese is typed".
 - Edit in place, Delete asks twice. Auto: `e2e/ui/tasks.e2e.ts` "a click on a task opens it for editing", `e2e/ui/tasks.e2e.ts` "Delete asks a second time".
 - What is typed in a task outlives an expired sign-in and another task opened from the widget. Auto: `src/ui/TaskPanel.test.tsx` "of an open task outlives an expired sign-in; what changed in Google meanwhile stays", `src/ui/TaskPanel.test.tsx` "of an open task is saved before another one opens from the widget", `e2e/ui/tasks.e2e.ts` "the typed text of an open task is back after the sign-in expired".
+- The typed subtask is seen at once after the next sign-in. Auto: `src/ui/TaskPanel.test.tsx` "of a new subtask is seen at once after the next sign-in, and does not take the focus from where it is".
+- When the tasks of one account could not be read, they and the open one stay. Auto: `src/ui/TaskPanel.test.tsx` "of an open task stays on screen when the tasks of its account alone could not be read, and so do the tasks".
+- Enter held down saves a task once. Auto: `e2e/ui/tasks.e2e.ts` "Enter held down saves a task and leaves it closed, and held on its line leaves it open".
 - A task just added is opened, ticked and dragged once Google has answered. Auto: `src/ui/TaskPanel.test.tsx` "cannot be typed into a task just added until Google has answered, in the panel and on its day".
 - The focus goes back to the task after its editor. Auto: `src/ui/TaskPanel.test.tsx` "goes back to the task: after Save, Esc, and a move once Google has answered".
 - The keys of the calendar, `/` and Ctrl+F rest under an open window. Auto: `src/app/App.test.tsx` "do nothing under an open window, Free time for one", `src/ui/Search.test.tsx` "under an open window Ctrl+F and / leave the focus there".
@@ -318,6 +322,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Quick add in the widget and the shortcut window. Auto: `e2e/ui/hotkey.e2e.ts` "the quick add window: type, Enter, the field is empty again", `e2e/app/main.app.mjs` "quick add creates an event for tomorrow".
 
 ### Search
+- Arrows and the mouse choose a result, Enter opens it; a screen reader hears the number of results and the chosen one, in the command menu too. Auto: `src/ui/Search.test.tsx` "the first result is chosen, arrows go round the results and Enter opens the chosen one", `e2e/ui/views.e2e.ts` "the accessibility tree has the field, its list, the chosen row and what is said".
 - Ctrl+F or /, a click opens the event on its day. Auto: `e2e/ui/views.e2e.ts` "search: Ctrl+F, results, a click opens the event on its day".
 - Upcoming first, then the past newest first. Auto: `src/shared/api/calendar-read.test.ts` "upcoming results first, nearest first; then past ones, newest first".
 - One meeting in several accounts found once. Auto: `src/model/search.test.ts` "keeps the copies of one meeting together within the 40 results".

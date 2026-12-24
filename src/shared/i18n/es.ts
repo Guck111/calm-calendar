@@ -306,6 +306,8 @@ export const es: Dict = {
     placeholder: "Buscar (Ctrl+F)",
     label: "Buscar eventos",
     searching: "Buscando…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Resultados: ${n}`,
     nothing: "No se encontró nada",
     failed: (message: string) => `No se pudo buscar: ${message}`,
     partial: (names: string) => `Algunos calendarios no respondieron: ${names}`,

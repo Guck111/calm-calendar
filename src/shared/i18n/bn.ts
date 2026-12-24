@@ -302,6 +302,8 @@ export const bn: Dict = {
     placeholder: "খুঁজুন (Ctrl+F)",
     label: "ইভেন্ট খুঁজুন",
     searching: "খোঁজা হচ্ছে…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `ফলাফল: ${n}`,
     nothing: "কিছু পাওয়া যায়নি",
     failed: (message: string) => `খোঁজা যায়নি: ${message}`,
     partial: (names: string) => `কিছু ক্যালেন্ডার সাড়া দেয়নি: ${names}`,

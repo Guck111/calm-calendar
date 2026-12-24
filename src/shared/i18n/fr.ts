@@ -306,6 +306,8 @@ export const fr: Dict = {
     placeholder: "Rechercher (Ctrl+F)",
     label: "Rechercher des événements",
     searching: "Recherche…",
+    /** said by a screen reader when the results come */
+    found: (n: number) => `Résultats : ${n}`,
     nothing: "Aucun résultat",
     failed: (message: string) => `Recherche impossible : ${message}`,
     partial: (names: string) => `Certains agendas n’ont pas répondu : ${names}`,

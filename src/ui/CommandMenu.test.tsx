@@ -137,12 +137,26 @@ describe("the list", () => {
     expect(selected()).toBe("Today");
   });
 
+  it("the keys that choose a word while Japanese is typed do not move the choice, run or close", async () => {
+    await show();
+    ctrlK();
+    for (const key of ["ArrowDown", "Enter", "Escape"]) expect(fireEvent.keyDown(box(), { key, isComposing: true })).toBe(true);
+    expect(selected()).toBe("New event");
+  });
+
   it("the mouse chooses by hovering and doesn't take the focus", async () => {
     await show();
     ctrlK();
     fireEvent.mouseMove(screen.getByRole("option", { name: "Month" }));
     expect(selected()).toBe("Month");
     expect(fireEvent.mouseDown(screen.getByRole("option", { name: "Month" }))).toBe(false);
+  });
+
+  it("a screen reader hears how many commands match", async () => {
+    await show();
+    ctrlK();
+    type("week");
+    expect(document.querySelector("[role=dialog] [aria-live=polite]")?.textContent).toBe("Results: 3");
   });
 
   it("typing starts the choice from the top again", async () => {

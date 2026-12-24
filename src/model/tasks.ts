@@ -9,7 +9,7 @@ import { readJson, writeJson } from "@/shared/lib/storage";
 import { mergeTasks } from "@/shared/lib/tasks";
 import { $accounts, sessionLost, signOutFx } from "./auth";
 import { languageChanged } from "./locale";
-import { fetchTasksFx, syncTasksFx, type AccountSync } from "./tasks-requests";
+import { fetchTasksFx, syncTasksFx, type AccountSync, type Loaded } from "./tasks-requests";
 
 /** show or hide the tasks of a list in the calendar */
 export const taskListToggled = createEvent<string>();
@@ -20,6 +20,13 @@ export const taskOpened = createEvent<string | null>();
 export const openTaskRequested = createEvent();
 /** a task with unsaved text is back after a new sign-in: its editor opens again, the panel stays as it is */
 export const taskResumed = createEvent<string>();
+/** the same for the line of a new subtask: its task's key */
+export const subtaskResumed = createEvent<string>();
+/** the task or the line on screen came back by itself: nobody asked for it, so it does not take the focus */
+// Stryker disable next-line BooleanLiteral: every way to open a task or a line sets it
+export const $cameBack = createStore(false)
+  .on([taskResumed, subtaskResumed], () => true)
+  .on([taskOpened, subtaskStarted], () => false);
 
 /** accounts with a valid sign-in that allowed tasks, as one text: the tasks are read again only when it changes */
 export const $taskAccountsKey = $accounts.map((list) =>
@@ -35,12 +42,8 @@ export const $requestId = createStore(0)
   .on([fetchTasksFx, syncTasksFx], (_, r) => r.id)
   .on(signOutFx, (id) => id + 1);
 
-export const tasksLoaded = sample({
-  clock: fetchTasksFx.doneData,
-  source: $requestId,
-  filter: (id, r) => r.id === id,
-  fn: (_, r) => r,
-});
+/** every list and task after a whole reading, the accounts that failed as they were */
+export const tasksLoaded = createEvent<Loaded>();
 
 /** the last account that allowed tasks is gone: nothing to read, nothing to show */
 export const tasksEmptied = createEvent();
@@ -97,6 +100,18 @@ export const $tasks = createStore<Task[]>([])
     return next;
   })
   .reset(tasksEmptied);
+
+sample({
+  clock: fetchTasksFx.done,
+  source: { id: $requestId, lists: $taskLists, tasks: $tasks },
+  filter: ({ id }, { result }) => result.id === id,
+  fn: ({ lists, tasks }, { params, result: r }) => {
+    const byAccount = <T extends { account: string }>(before: T[], read: T[]) =>
+      params.accounts.flatMap((a) => (r.failed.includes(a) ? before : read).filter((x) => x.account === a));
+    return { ...r, lists: byAccount(lists, r.lists), tasks: byAccount(tasks, r.tasks) };
+  },
+  target: tasksLoaded,
+});
 
 const withSynced = (lists: TaskList[], tasks: Task[], { accounts, synced }: { accounts: string[]; synced: AccountSync[] }) => {
   const of = (account: string) => synced.find((x) => x.account === account);
@@ -176,7 +191,7 @@ const closedIfNotRead = (key: string | null, { tasks }: { tasks: Task[] }) =>
   tasks.some((x) => x.key === key && !x.completed) ? key : null;
 
 export const $newSubtaskOf = createStore<string | null>(null)
-  .on(subtaskStarted, (_, key) => key)
+  .on([subtaskStarted, subtaskResumed], (_, key) => key)
   .on(taskOpened, () => null)
   .on(tasksRemoved, closedIfRemoved)
   .on([tasksLoaded, tasksMerged], closedIfNotRead)

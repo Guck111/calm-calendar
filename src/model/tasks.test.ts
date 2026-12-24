@@ -354,6 +354,20 @@ describe("loading", () => {
     expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
   });
 
+  it("the lists and tasks of an account that could not be read stay where they were among the others", async () => {
+    let failed: string[] = [];
+    const read = async ({ id }: { id: number }) => ({
+      lists: [mine, job].filter((l) => !failed.includes(l.account)), tasks: [bank, deal].filter((x) => !failed.includes(x.account)), failed, id,
+    });
+    const scope = await started([[fetchTasksFx, read]], [me, otherWithTasks]);
+    const shown = () => [scope.getState($taskLists).map((l) => l.id), scope.getState($tasks).map((x) => x.id)];
+    const before = shown();
+    expect(before).toEqual([["mine", "job"], ["bank", "deal"]]);
+    failed = [ME];
+    await allSettled(tasksRequested, { scope });
+    expect(shown()).toEqual(before);
+  });
+
   it("a failure says why and keeps what was on screen", async () => {
     let calls = 0;
     const scope = await started([

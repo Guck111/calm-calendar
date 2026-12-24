@@ -69,9 +69,10 @@
   font-size: 13px;
 }
 
-.item:hover,
-.item:focus-visible {
-  background: var(--row-hover);
+/* the chosen result looks like the chosen command of the command menu */
+.active {
+  background: var(--option-active-bg);
+  box-shadow: var(--option-active-ring);
   color: var(--hover-fg);
 }
 

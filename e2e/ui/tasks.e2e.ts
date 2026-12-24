@@ -265,6 +265,25 @@ test("the typed text of an open task is back after the sign-in expired, in field
   await expect(page.locator("aside [data-task-title]:focus")).toHaveText(`${LONG.en}, ${LONG.en}`);
 });
 
+test("Enter held down saves a task and leaves it closed, and held on its line leaves it open", async ({ page, t }) => {
+  await openTasks(page, t);
+  const cdp = await page.context().newCDPSession(page);
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" };
+  const hold = async () => {
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter });
+    for (let i = 0; i < 5; i++) await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...enter });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
+  };
+  const title = page.locator("aside").getByRole("textbox", { name: t.tasks.name });
+  const line = page.locator("aside").getByRole("button", { name: "Renew passport", exact: true });
+  await line.focus();
+  await hold();
+  await expect(title).toBeFocused();
+  await hold();
+  await expect(title).toHaveCount(0);
+  await expect(line).toBeFocused();
+});
+
 test("a long title just added takes its two lines at once, and can be opened when Google has answered", async ({ page, t }) => {
   await openTasks(page, t);
   const slow = (ms: number) => page.evaluate((v) => ((globalThis as unknown as { calmMock: { slow: number } }).calmMock.slow = v), ms);
@@ -358,7 +377,7 @@ test("without a network a tick goes back and the reason is shown", async ({ page
 test("Ctrl+K: \"Tasks\" opens the tasks in the panel", async ({ page, t }) => {
   await openApp(page);
   await page.keyboard.press("Control+k");
-  await page.getByRole("combobox").fill(t.tasks.title);
+  await page.getByRole("dialog").getByRole("combobox").fill(t.tasks.title);
   await page.getByRole("option", { name: t.tasks.title, exact: true }).click();
   await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "true");
   await expect(list(page, "My Tasks")).toBeVisible();

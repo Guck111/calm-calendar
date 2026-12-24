@@ -11,9 +11,14 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **What you type in a task is no longer lost** when your Google sign-in expires, when you click another task in the widget, or when Google is only just answering about a new task.
+- A subtask you were typing is there at once after you sign in again.
+- When Google does not give the tasks of one of your accounts, they stay on screen, with the task you are editing, and are read again later.
 - Notes and titles of tasks take no more than Google keeps, so a long one is not refused after you save it.
 - After you save or close a task, the keyboard stays on it.
 - With an event card or another window open, `/`, Ctrl+F and the keys of the calendar no longer act on what is under it.
+- **"Your time" in the event form shows the right end** when an event starts in one time zone and ends in another, as a flight does. Such an event also shows each end by the clock of its city, on the card and in the form.
+- **Search results can be chosen with the arrow keys**: the chosen one is marked and Enter opens it. A screen reader now says how many results there are and which one is chosen.
+- While you type Japanese or Chinese, Enter that picks a word no longer opens a search result or runs a command.
 
 ## 0.20.8 — 2026-12-23
 

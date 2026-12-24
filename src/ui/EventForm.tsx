@@ -19,14 +19,14 @@ import {
 import { remindInQuietChange } from "@/model/event-draft";
 import { $askShare, saveRequested, $uploading } from "@/model/upload";
 import { DEMO } from "@/shared/api/demo";
-import { draftZone } from "@/shared/api/google-events";
+import { draftInstant, draftZone } from "@/shared/api/google-events";
 import { splitRef } from "@/shared/api/ref";
 import type { Calendar, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "@/shared/lib/colors";
 import { formatShortDate, formatSpan as travelSpan, formatTime, isSameDay, localTimeZone } from "@/shared/lib/date";
 import { MAX_REMINDERS } from "@/shared/lib/reminder-options";
-import { fromZoned } from "@/shared/lib/tz";
+import { zoneMoment } from "@/shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 import { RepeatField } from "./RepeatField";
 import { ReminderField } from "./ReminderField";
@@ -41,17 +41,26 @@ import { ChevronRight, Close } from "./icons";
 import { DeleteButton, ScopePrompt } from "./ScopePrompt";
 import { TimeField } from "./TimeField";
 
-/** "In your time: Thu, Nov 5, 0:30–1:30" in the form, if the event time zone isn't the system one */
+/** "Your time: Thu, Nov 5, 0:30–1:30" in the form, if the event time zone isn't the system one: the instants a save sends */
 const LocalTimeNote = ({ draft }: { draft: EventDraft }) => {
   const zone = draftZone(draft);
   if (zone === localTimeZone()) return null;
-  const start = fromZoned(draft.startDate, draft.startTime, zone);
-  const end = fromZoned(draft.endDate, draft.endTime, draft.endTimeZone ?? zone);
+  const [start, end] = [draftInstant(draft, "start"), draftInstant(draft, "end")];
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
   const text = isSameDay(start, end)
     ? `${formatShortDate(start)}, ${formatTime(start)}–${formatTime(end)}`
     : `${formatShortDate(start)}, ${formatTime(start)} — ${formatShortDate(end)}, ${formatTime(end)}`;
   return <p className={s.note}>{t.editor.yourTime(text)}</p>;
+};
+
+const END_ZONE_ID = "event-end-zone";
+
+/** "London: Thu, Nov 12, 18:05": the end by the clock of its own zone, as long as a save keeps that zone. The fields show
+ *  both ends by the clock of the event's zone */
+const endInItsZone = (draft: EventDraft): string | null => {
+  if (draft.allDay || !draft.endTimeZone) return null;
+  const end = draftInstant(draft, "end");
+  return Number.isNaN(end.getTime()) ? null : zoneMoment(end, draft.endTimeZone);
 };
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -146,6 +155,56 @@ const TravelField = ({ value, onChange }: { value: number; onChange: (minutes: n
   );
 };
 
+/** the days and times of both ends */
+const Times = ({ draft }: { draft: EventDraft }) => {
+  const change = useUnit(draftChanged);
+  const endZone = endInItsZone(draft);
+  const endNote = endZone ? END_ZONE_ID : undefined;
+  return (
+    <div className={cx(s.times, draft.allDay && s.datesOnly)}>
+      <span className={s.timeLabel}>{t.editor.start}</span>
+      <DateField
+        className={s.dateInput}
+        value={draft.startDate}
+        onChange={(startDate) => change({ startDate })}
+        aria-label={t.editor.startDate}
+      />
+      {!draft.allDay && (
+        <TimeField
+          className={s.timeInput}
+          value={draft.startTime}
+          step={5}
+          onChange={(startTime) => change({ startTime })}
+          aria-label={t.editor.startTime}
+        />
+      )}
+      <span className={s.timeLabel}>{t.editor.end}</span>
+      <DateField
+        className={s.dateInput}
+        value={draft.endDate}
+        onChange={(endDate) => change({ endDate })}
+        aria-label={t.editor.endDate}
+        aria-describedby={endNote}
+      />
+      {!draft.allDay && (
+        <TimeField
+          className={s.timeInput}
+          value={draft.endTime}
+          step={5}
+          onChange={(endTime) => change({ endTime })}
+          aria-label={t.editor.endTime}
+          aria-describedby={endNote}
+        />
+      )}
+      {endZone && (
+        <p id={END_ZONE_ID} className={cx(s.note, s.endZone)}>
+          {endZone}
+        </p>
+      )}
+    </div>
+  );
+};
+
 /** The event has one of the rare fields filled — "More" is open right away so the value isn't hidden */
 const usesMore = (d: EventDraft): boolean =>
   (!d.allDay && (draftZone(d) !== localTimeZone() || Boolean(d.endTimeZone) || Boolean(d.travelMinutes))) ||
@@ -226,40 +285,7 @@ export const EventForm = () => {
         {t.common.allDay}
       </label>
 
-      <div className={cx(s.times, draft.allDay && s.datesOnly)}>
-        <span className={s.timeLabel}>{t.editor.start}</span>
-        <DateField
-          className={s.dateInput}
-          value={draft.startDate}
-          onChange={(startDate) => change({ startDate })}
-          aria-label={t.editor.startDate}
-        />
-        {!draft.allDay && (
-          <TimeField
-            className={s.timeInput}
-            value={draft.startTime}
-            step={5}
-            onChange={(startTime) => change({ startTime })}
-            aria-label={t.editor.startTime}
-          />
-        )}
-        <span className={s.timeLabel}>{t.editor.end}</span>
-        <DateField
-          className={s.dateInput}
-          value={draft.endDate}
-          onChange={(endDate) => change({ endDate })}
-          aria-label={t.editor.endDate}
-        />
-        {!draft.allDay && (
-          <TimeField
-            className={s.timeInput}
-            value={draft.endTime}
-            step={5}
-            onChange={(endTime) => change({ endTime })}
-            aria-label={t.editor.endTime}
-          />
-        )}
-      </div>
+      <Times draft={draft} />
 
       {!seriesFailed && (
         <RepeatField

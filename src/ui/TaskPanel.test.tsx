@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, taskOpened, taskSet } from "@/model/tasks";
+import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskStarted, taskOpened, taskSet } from "@/model/tasks";
 import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "@/model/tasks-changes";
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
+import { lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
 import { fetchStatusFx, signInFx } from "@/model/auth";
 import { $today } from "@/model/view";
@@ -542,18 +543,21 @@ describe("typed text", () => {
     accounts: accounts.map((a) => ({ ...a, features: ["tasks"] })),
   });
   /** the panel with accounts that sign in and out, and what Google holds */
-  const signing = async (tasks: Task[] = [bank, tap]) => {
+  const signing = async (tasks: Task[] = [bank, tap], lists: TaskList[] = [mine, home]) => {
     const now = { accounts: [{ email: ME, signedIn: true }, { email: WORK, signedIn: true }], tasks, failed: [] as string[] };
     const shown = await show({
       tasks,
       accounts: [ME, WORK],
       handlers: [
         [fetchStatusFx, async () => status(...now.accounts)],
-        [fetchTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => ({
-          lists: accounts.includes(ME) && !now.failed.length ? [mine, home] : [], tasks: accounts.includes(ME) && !now.failed.length ? now.tasks : [], failed: now.failed, id,
-        })],
+        [fetchTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => {
+          const read = <T extends { account: string }>(all: T[]) => all.filter((x) => accounts.includes(x.account) && !now.failed.includes(x.account));
+          return { lists: read(lists), tasks: read(now.tasks), failed: now.failed, id };
+        }],
         [syncTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => ({
-          synced: accounts.filter((account) => !now.failed.includes(account)).map((account) => ({ account, lists: account === ME ? [mine, home] : [], tasks: account === ME ? now.tasks : [] })), failed: now.failed, id,
+          synced: accounts.filter((account) => !now.failed.includes(account)).map((account) => ({
+            account, lists: lists.filter((l) => l.account === account), tasks: now.tasks.filter((x) => x.account === account),
+          })), failed: now.failed, id,
         })],
       ],
     });
@@ -666,6 +670,101 @@ describe("typed text", () => {
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
   });
 
+  it("of an open task stays on screen when the tasks of its account alone could not be read, and so do the tasks", async () => {
+    const { now, scope, sent } = await signing();
+    await click(button("Call the bank"));
+    type(field("Title"), "Call the bank now");
+    now.failed = [ME];
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(field("Title").value).toBe("Call the bank now");
+    expect(document.activeElement).toBe(field("Title"));
+    expect(button("Fix the tap")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox", { name: /in the calendar$/ }).map((x) => x.getAttribute("aria-label"))).toEqual([
+      "Show the tasks of “My Tasks” in the calendar", "Show the tasks of “Home” in the calendar",
+    ]);
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank now" }]);
+    // read again, Google's word holds
+    now.failed = [];
+    now.tasks = [bank];
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(screen.queryByRole("button", { name: "Fix the tap" })).toBeNull();
+  });
+
+  it("of a new subtask is seen at once after the next sign-in, and does not take the focus from where it is", async () => {
+    const { accountsAre, sent, scope } = await signing();
+    const typing = async () => {
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+    };
+    await typing();
+    await accountsAre(...mail(false));
+    expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+    await accountsAre(...mail(true));
+    expect(field("New subtask").value).toBe("Buy a washer");
+    expect(document.activeElement).toBe(field("New subtask"));
+    await accountsAre(...mail(false));
+    const other = document.body.appendChild(document.createElement("input"));
+    other.focus();
+    await accountsAre(...mail(true));
+    expect(field("New subtask").value).toBe("Buy a washer");
+    expect(document.activeElement).toBe(other);
+    other.remove();
+    field("New subtask").focus();
+    fireEvent.keyDown(field("New subtask"), { key: "Enter" });
+    await settle();
+    expect(sent.created).toEqual([["mine", "Buy a washer", "tap"]]);
+    fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+    await settle();
+    // a later read opens nothing by itself
+    await act(async () => { await allSettled(tasksRequested, { scope }); });
+    expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+    // what a person opens after that takes the focus as ever
+    const chip = document.body.appendChild(document.createElement("button"));
+    for (const [open, name] of [[subtaskStarted, "New subtask"], [taskOpened, "Title"]] as const) {
+      chip.focus();
+      await act(async () => { await allSettled(open, { scope, params: tap.key }); });
+      expect(document.activeElement).toBe(field(name));
+    }
+    chip.remove();
+  });
+
+  it("that waits takes the focus when a person opens its place, from a button that stays too", async () => {
+    const { scope } = await show();
+    const chip = document.body.appendChild(document.createElement("button"));
+    await click(button("Fix the tap"));
+    await click(button("Add a subtask"));
+    type(field("New subtask"), "Buy a washer");
+    chip.focus();
+    await act(async () => { await allSettled(taskOpened, { scope, params: gift.key }); });
+    act(() => void allSettled(lineTyped, { scope, params: { id: tap.key, account: ME, text: "Buy a washer" } }));
+    chip.focus();
+    await act(async () => { await allSettled(subtaskStarted, { scope, params: tap.key }); });
+    expect([field("New subtask").value, document.activeElement]).toEqual(["Buy a washer", field("New subtask")]);
+    act(() => void allSettled(taskTyped, { scope, params: { task: bank, typed: { title: "Call the bank now" } } }));
+    chip.focus();
+    await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+    expect([field("Title").value, document.activeElement]).toEqual(["Call the bank now", field("Title")]);
+    chip.remove();
+  });
+
+  it("of a new subtask waits when a line for another subtask is open after the sign-in", async () => {
+    const office: TaskList = { id: "office", googleId: "office", account: WORK, title: "Office" };
+    const report = task("report", { title: "Send the report", listId: "office", account: WORK });
+    const { accountsAre } = await signing([tap, report], [mine, home, office]);
+    const line = async (name: string, text: string) => {
+      await click(button(name));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), text);
+    };
+    await line("Fix the tap", "Buy a washer");
+    await accountsAre(...mail(false));
+    await line("Send the report", "Ask Anna");
+    await accountsAre(...mail(true));
+    expect(screen.getAllByRole("textbox", { name: "New subtask" }).map((x) => (x as HTMLInputElement).value)).toEqual(["Ask Anna"]);
+  });
+
   it("of a new task and a new subtask outlives an expired sign-in", async () => {
     const { accountsAre } = await signing();
     const line = () => within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
@@ -734,6 +833,23 @@ describe("typed text", () => {
 });
 
 describe("the focus after the editor", () => {
+  it("Enter held down saves once and does not open the task again; held on the task it opens it and saves nothing", async () => {
+    const { sent } = await show();
+    await click(button("Fix the tap"));
+    const title = screen.getByRole("textbox", { name: "Title" });
+    type(title, "Fix both taps");
+    expect(fireEvent.keyDown(title, { key: "Enter", repeat: true })).toBe(false);
+    await settle();
+    expect(sent.patches).toEqual([]);
+    fireEvent.keyDown(title, { key: "Enter" });
+    await settle();
+    expect(sent.patches).toEqual([{ title: "Fix both taps" }]);
+    // the browser makes a click of a key a button did not refuse
+    expect(fireEvent.keyDown(button("Fix both taps"), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(button("Fix both taps"), { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button("Fix both taps"), { key: "ArrowDown", repeat: true })).toBe(true);
+  });
+
   it("goes back to the task: after Save, Esc, and a move once Google has answered", async () => {
     let answer!: (t: Task) => void;
     await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
