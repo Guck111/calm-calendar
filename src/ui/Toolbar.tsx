@@ -8,6 +8,7 @@ import { formatWeekNumber, startOfWeek, viewTitle, viewYear, yearFirst, type Vie
 import { $weekNumbers } from "@/model/display";
 import { createClicked } from "@/model/editor";
 import { $sidebar, sidebarToggled } from "@/model/sidebar";
+import { $lastSynced, syncedText } from "@/model/sync";
 import { $uiSound, uiSoundToggled } from "@/model/ui-sound";
 import { Button, cx } from "./Button";
 import { choice, ChoiceGroup } from "./ChoiceGroup";
@@ -15,10 +16,44 @@ import { Search } from "./Search";
 import { FreeSlotsButton } from "./FreeSlots";
 import { SettingsButton } from "./SettingsButton";
 import { ViewMenu } from "./ViewMenu";
+import { Told } from "./Told";
 import { useFitText } from "./useFitText";
 import { ChevronLeft, ChevronRight, Panel, Plus, Refresh, Speaker, SpeakerOff } from "./icons";
 import k from "./Key.module.css";
 import s from "./Toolbar.module.css";
+
+/** The arrow turns while anything loads; a screen reader hears of it only after a press, not of each reading by itself */
+const RefreshButton = () => {
+  const [loading, synced, refresh, refreshTasks] = useUnit([$loading, $lastSynced, refreshRequested, tasksRefreshClicked]);
+  /** the time of the last update when the button was pressed */
+  const [pressed, setPressed] = useState<{ synced: number | null } | null>(null);
+  const answer = (): string => {
+    if (!pressed) return "";
+    if (synced !== pressed.synced) return syncedText(synced as number);
+    // without a network the bar above the calendar says why
+    return loading ? t.common.loading : "";
+  };
+  return (
+    <>
+      <Told text={answer()} />
+      <Button
+        variant="ghost"
+        icon
+        onClick={() => {
+          setPressed({ synced });
+          refresh();
+          refreshTasks();
+        }}
+        onBlur={() => setPressed(null)}
+        title={t.toolbar.refresh}
+        aria-label={t.toolbar.refresh}
+        className={cx(loading && s.spinning)}
+      >
+        <Refresh />
+      </Button>
+    </>
+  );
+};
 
 const VIEWS: { id: ViewMode; key: string }[] = [
   { id: "day", key: "D" },
@@ -75,7 +110,8 @@ export const Toolbar = () => {
           <ChevronRight />
         </Button>
       </div>
-      <h2 ref={titleRef} className={s.title}>
+      {/* the period is told after each turn; the focus rests here when what had it is gone */}
+      <h2 ref={titleRef} className={s.title} aria-live="polite" tabIndex={-1} data-focus-rest="">
         {yearBefore && <span className={cx(s.sub, s.lead)}>{yearBefore}</span>}
         {title}
         {(yearAfter || week) && (
@@ -102,19 +138,7 @@ export const Toolbar = () => {
         {sound ? <Speaker /> : <SpeakerOff />}
       </Button>
       <FreeSlotsButton />
-      <Button
-        variant="ghost"
-        icon
-        onClick={() => {
-          onRefresh();
-          onRefreshTasks();
-        }}
-        title={t.toolbar.refresh}
-        aria-label={t.toolbar.refresh}
-        className={cx(loading && s.spinning)}
-      >
-        <Refresh />
-      </Button>
+      <RefreshButton />
       <SettingsButton />
       <ChoiceGroup className={s.segmented} role="tablist" aria-label={t.toolbar.view}>
         {VIEWS.map((v) => (

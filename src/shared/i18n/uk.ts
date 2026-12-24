@@ -144,6 +144,7 @@ export const uk: Dict = {
     delete: "Видалити",
     undoMoved: (title: string) => `Перенесено: ${title}`,
     undoDeleted: (title: string) => `Видалено: ${title}`,
+    saved: (title: string) => `Збережено: ${title}`,
     undo: "Скасувати",
     openInGoogle: "Відкрити в Google Календарі",
     inGoogle: "У Google",

@@ -7,7 +7,7 @@ import type { Attendee } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { cx } from "./Button";
 import s from "./EventEditor.module.css";
-import { FindTime, GuestBusy } from "./FindTime";
+import { FindTime, GuestBusy, GuestsTold } from "./FindTime";
 import { Close } from "./icons";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,6 +57,8 @@ export const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange
           ))}
         </ul>
       )}
+      {/* not last: the look of the last one in a field is the look of its input */}
+      <GuestsTold />
       <input
         type="email"
         multiple
@@ -77,7 +79,7 @@ export const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange
         }}
         onBlur={() => add()}
       />
-      {bad && <small className={s.error}>{t.editor.badEmail}</small>}
+      {bad && <small className={s.error} role="alert">{t.editor.badEmail}</small>}
       {hasGuests(guests) && !demo && <small className={s.hintText}>{t.editor.invitesNote}</small>}
       <FindTime />
     </div>

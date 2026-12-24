@@ -272,6 +272,8 @@ export const Widget = () => {
               onClick={() => reset()}
               title={isCurrent ? undefined : t.widget.backToCurrentMonth}
               disabled={isCurrent}
+              data-stays-off=""
+              aria-live="polite"
             >
               {formatMonthYear(month)}
             </button>

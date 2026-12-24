@@ -192,6 +192,7 @@ export const be: Dict = {
     delete: "Выдаліць",
     undoMoved: (title: string) => `Перанесена: ${title}`,
     undoDeleted: (title: string) => `Выдалена: ${title}`,
+    saved: (title: string) => `Захавана: ${title}`,
     undo: "Адмяніць",
     openInGoogle: "Адкрыць у Google Календары",
     inGoogle: "У Google",

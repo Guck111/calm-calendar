@@ -14,7 +14,7 @@ import type { Busy } from "@/shared/lib/find-time";
 import type { Slot } from "@/shared/lib/free";
 import { ME, MINE, appScope, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
-import { FindTime, GuestBusy } from "./FindTime";
+import { FindTime, GuestBusy, GuestsTold } from "./FindTime";
 
 // Wednesday, November 11, 2026, 9:50
 const NOW = new Date(2026, 10, 11, 9, 50);
@@ -109,6 +109,39 @@ describe("the note next to a guest", () => {
   });
 });
 
+describe("told to a screen reader", () => {
+  const told = () => document.querySelector("[data-find-time] [aria-live]")?.textContent;
+
+  it("how many times are found, that it is loading, that there are none, and nothing while the list is closed", async () => {
+    await show();
+    expect(told()).toBe("");
+    await click(find());
+    expect(told()).toBe("Results: 6");
+    cleanup();
+    await show({ answer: () => new Promise(() => {}) });
+    await click(find());
+    expect(told()).toBe("Loading…");
+    cleanup();
+    await show({ answer: async () => ({ guests: { [ANNA]: [{ start: at(11, 0), end: at(30, 0) }] }, own: [] }) });
+    await click(find());
+    expect(told()).toBe("No time in the next 7 days when everyone is free");
+  });
+
+  it("an error only as an alert", async () => {
+    await show({ answer: () => Promise.reject({ kind: "network", message: "offline" }) });
+    await click(find());
+    expect(told()).toBe("");
+    expect(screen.getByRole("alert").textContent).toContain("offline");
+  });
+
+  it("the notes of all the guests", async () => {
+    const { scope } = await show({ answer: async () => ({ guests: { [ANNA]: [], [BOB]: "unknown" }, own: [] }), opened: draft({ guests: [{ email: ANNA }, { email: BOB }] }) });
+    cleanup();
+    renderIn(scope, <GuestsTold />);
+    expect(document.querySelector("[aria-live]")?.textContent).toBe(`${ANNA}: free, ${BOB}: no data`);
+  });
+});
+
 describe("Find a time", () => {
   it("lists times only after the button is pressed, and hides them on a second press", async () => {
     await show();
@@ -141,14 +174,14 @@ describe("Find a time", () => {
   it("says when no common time is left", async () => {
     await show({ answer: async () => ({ guests: { [ANNA]: [{ start: at(11, 0), end: at(30, 0) }] }, own: [] }) });
     await click(find());
-    expect(screen.getByText("No time in the next 7 days when everyone is free")).toBeTruthy();
+    expect(screen.getByText("No time in the next 7 days when everyone is free", { selector: "small" })).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("shows that Google has not answered yet", async () => {
     await show({ answer: () => new Promise(() => {}) });
     await click(find());
-    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.getByText("Loading…", { selector: "small" })).toBeTruthy();
   });
 
   it("shows why the check failed", async () => {

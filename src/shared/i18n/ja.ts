@@ -111,6 +111,7 @@ export const ja: Dict = {
     delete: "削除",
     undoMoved: (title: string) => `移動しました: ${title}`,
     undoDeleted: (title: string) => `削除しました: ${title}`,
+    saved: (title: string) => `保存しました: ${title}`,
     undo: "元に戻す",
     openInGoogle: "Google カレンダーで開く",
     inGoogle: "Google で開く",

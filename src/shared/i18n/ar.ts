@@ -136,6 +136,7 @@ export const ar: Dict = {
     delete: "حذف",
     undoMoved: (title: string) => `تم النقل: ${title}`,
     undoDeleted: (title: string) => `تم الحذف: ${title}`,
+    saved: (title: string) => `تم الحفظ: ${title}`,
     undo: "تراجع",
     openInGoogle: "فتح في تقويم Google",
     inGoogle: "في Google",

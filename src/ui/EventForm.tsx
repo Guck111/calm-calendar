@@ -397,7 +397,7 @@ export const EventForm = () => {
 
       {/* pinned to the bottom of the form window: "Save" is visible no matter how many fields are open */}
       <div className={s.footer}>
-        {error && <p className={s.error}>{error}</p>}
+        {error && <p className={s.error} role="alert">{error}</p>}
         {askShare ? (
           <SharePrompt />
         ) : ask ? (

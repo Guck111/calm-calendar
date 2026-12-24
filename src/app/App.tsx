@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { inTauri, subscribe } from "@/shared/api/bus";
 import { isRtl, t } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";
+import { titleOf } from "@/shared/lib/title";
 import { DEMO, INTRO_KEY } from "@/shared/api/demo";
 import { splitRef } from "@/shared/api/ref";
 import type { EventsChanged } from "@/shared/api/changes";
@@ -18,6 +19,7 @@ import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/task
 import { tasksShareAsked } from "@/model/tasks-shared";
 import type { Task } from "@/shared/api/tasks";
 import "@/model/reminders";
+import { $savedTitle } from "@/model/saved";
 import { scheduleAsked, windowsShown, type WindowsShown } from "@/model/schedule";
 import type { ScheduleAsked } from "@/shared/api/schedule";
 import { invoke } from "@/shared/api/invoke";
@@ -55,6 +57,7 @@ import { MonthView } from "@/ui/MonthView";
 import { ScheduleView } from "@/ui/ScheduleView";
 import { Sidebar } from "@/ui/Sidebar";
 import { TimeGrid } from "@/ui/TimeGrid";
+import { Told } from "@/ui/Told";
 import { Toolbar } from "@/ui/Toolbar";
 import { isTyping } from "@/ui/isTyping";
 import { openTaskIsValid } from "@/ui/openTaskIsValid";
@@ -287,6 +290,11 @@ const SignInCard = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
+const SavedTold = () => {
+  const title = useUnit($savedTitle);
+  return <Told text={title === null ? "" : t.editor.saved(titleOf({ title }))} />;
+};
+
 const Screen = () => {
   const [status, statusError, ready, view, editorOpen, actionError, loadError, offline] = useUnit([
     $status,
@@ -343,6 +351,7 @@ const Screen = () => {
           <div className={s.view} data-focus-view="">{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
         </main>
         <EventEditor />
+        <SavedTold />
         <UndoToast />
         <TaskDragLayer />
         {!demo && <><Welcome /><RateCard /><CalmHint /></>}

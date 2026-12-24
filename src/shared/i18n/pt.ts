@@ -121,6 +121,7 @@ export const pt: Dict = {
     delete: "Excluir",
     undoMoved: (title: string) => `Movido: ${title}`,
     undoDeleted: (title: string) => `Excluído: ${title}`,
+    saved: (title: string) => `Salvo: ${title}`,
     undo: "Desfazer",
     openInGoogle: "Abrir no Google Agenda",
     inGoogle: "No Google",

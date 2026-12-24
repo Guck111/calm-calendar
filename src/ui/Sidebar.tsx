@@ -62,7 +62,7 @@ const MiniMonth = () => {
   return (
     <section className={s.mini}>
       <div className={s.miniHead}>
-        <span>{formatMonthYear(month)}</span>
+        <span aria-live="polite">{formatMonthYear(month)}</span>
         <div>
           <Button variant="ghost" icon onClick={() => setMonth(addMonths(month, -1))} aria-label={t.common.prevMonth}>
             <ChevronLeft size={14} />
@@ -253,7 +253,7 @@ const AddAccount = () => {
           <UpdateButton />
         </div>
       )}
-      {!missing && error && <p className={s.error}>{error}</p>}
+      {!missing && error && <p className={s.error} role="alert">{error}</p>}
       {here ? (
         <MissingCalendarAccess startButton={add} />
       ) : (

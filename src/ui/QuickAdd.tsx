@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { forwardRef, useImperativeHandle, useRef, type KeyboardEvent } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
 import { $quickError, $quickLine, $quickSaving, quickFailed, quickRefused, quickSaving, quickTyped } from "@/model/quick-line";
 import { t } from "@/shared/i18n";
 import { toAppError } from "@/shared/api/bridge";
@@ -8,6 +8,7 @@ import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalen
 import { cx } from "./Button";
 import { Sparkle } from "./icons";
 import s from "./QuickAdd.module.css";
+import { Told } from "./Told";
 
 type Props = {
   /** writable calendars; the first is the default */
@@ -33,6 +34,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
   const [{ text, sent }, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
   const [setText, refused, setBusy, setError] = useUnit([quickTyped, quickRefused, quickSaving, quickFailed]);
   const input = useRef<HTMLInputElement>(null);
+  const [added, setAdded] = useState("");
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
   const trimmed = text.trim();
@@ -62,9 +64,11 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
     }
     setBusy(true);
     setError(null);
+    setAdded("");
     try {
       await onCreate(draft);
       setText("");
+      setAdded(t.editor.saved(draft.title));
     } catch (e) {
       refused(toAppError(e).draft);
       setError(e && typeof e === "object" && "message" in e ? String(e.message) : t.errors.createFailed);
@@ -102,6 +106,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
         />
         {variant === "main" && <kbd className={s.cap}>{FOCUS_KEY}</kbd>}
       </label>
+      <Told text={added} />
       {result && (
         <div aria-live="polite">
           {error ? (

@@ -747,7 +747,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               ))}
             </select>
             <small className={s.sectionText}>{t.settings.quickHotkeyText}</small>
-            {hotkeyError && <p className={s.error}>{hotkeyError}</p>}
+            {hotkeyError && <p className={s.error} role="alert">{hotkeyError}</p>}
           </section>
 
           <section className={s.section}>
@@ -839,7 +839,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             </section>
           </Pane>
 
-          {error && <p className={s.error}>{error}</p>}
+          {error && <p className={s.error} role="alert">{error}</p>}
           </div>
         </div>
       </div>

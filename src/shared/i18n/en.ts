@@ -119,6 +119,8 @@ export const en: Dict = {
     delete: "Delete",
     undoMoved: (title: string) => `Moved: ${title}`,
     undoDeleted: (title: string) => `Deleted: ${title}`,
+    /** said by a screen reader once an event is saved */
+    saved: (title: string) => `Saved: ${title}`,
     undo: "Undo",
     openInGoogle: "Open in Google Calendar",
     inGoogle: "In Google",

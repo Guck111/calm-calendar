@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Told } from "./Told";
 
 type Props = {
   label: string;
@@ -21,20 +22,23 @@ export const ConfirmButton = ({ label, question, onConfirm, className, askingCla
     return () => window.clearTimeout(timer);
   }, [asking]);
   return (
-    <button
-      type="button"
-      className={[className, asking && askingClassName].filter(Boolean).join(" ")}
-      onClick={() => (asking ? (setAsking(false), onConfirm()) : setAsking(true))}
-      onBlur={() => setAsking(false)}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !asking) return;
-        // only the question goes away, not the form or panel around the button
-        e.stopPropagation();
-        setAsking(false);
-      }}
-      title={title}
-    >
-      {asking ? question : label}
-    </button>
+    <>
+      <Told text={asking ? question : ""} />
+      <button
+        type="button"
+        className={[className, asking && askingClassName].filter(Boolean).join(" ")}
+        onClick={() => (asking ? (setAsking(false), onConfirm()) : setAsking(true))}
+        onBlur={() => setAsking(false)}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !asking) return;
+          // only the question goes away, not the form or panel around the button
+          e.stopPropagation();
+          setAsking(false);
+        }}
+        title={title}
+      >
+        {asking ? question : label}
+      </button>
+    </>
   );
 };

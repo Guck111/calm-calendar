@@ -117,6 +117,7 @@ export const bn: Dict = {
     delete: "মুছুন",
     undoMoved: (title: string) => `সরানো হয়েছে: ${title}`,
     undoDeleted: (title: string) => `মোছা হয়েছে: ${title}`,
+    saved: (title: string) => `সংরক্ষিত হয়েছে: ${title}`,
     undo: "ফিরিয়ে আনুন",
     openInGoogle: "Google Calendar-এ খুলুন",
     inGoogle: "Google-এ",

@@ -20,6 +20,7 @@ import { copyText } from "@/shared/lib/clipboard";
 import { Button, cx } from "./Button";
 import { Clock, Close } from "./icons";
 import { TimeField } from "./TimeField";
+import { Told } from "./Told";
 import { inFieldPopup } from "./useFieldPopup";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
@@ -34,6 +35,12 @@ const minutesOf = (key: string): number => {
   return h * 60 + m;
 };
 const timeKeyOf = (minutes: number): string => toTimeKey(new Date(2000, 0, 1, 0, minutes));
+
+/** the lines about nothing found are a status of their own */
+const toldOf = (copied: boolean, days: number): string => {
+  if (copied) return t.free.copied;
+  return days > 0 ? t.search.found(days) : "";
+};
 
 const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: RefObject<HTMLButtonElement | null> }) => {
   const { popup, place } = useUnder(button);
@@ -156,6 +163,7 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
             </ul>
           </div>
         )}
+        <Told text={toldOf(copied, waiting || wrongHours ? 0 : found.length)} />
         <div className={f.actions}>
           {nothing && !waiting && !wrongHours && <Button onClick={() => next()}>{t.free.showLater}</Button>}
           <Button variant="primary" disabled={nothing || waiting || wrongHours} onClick={() => void copyText(text).then(setCopied)}>

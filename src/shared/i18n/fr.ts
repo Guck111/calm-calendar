@@ -121,6 +121,7 @@ export const fr: Dict = {
     delete: "Supprimer",
     undoMoved: (title: string) => `Déplacé : ${title}`,
     undoDeleted: (title: string) => `Supprimé : ${title}`,
+    saved: (title: string) => `Enregistré : ${title}`,
     undo: "Annuler",
     openInGoogle: "Ouvrir dans Google Agenda",
     inGoogle: "Dans Google",
