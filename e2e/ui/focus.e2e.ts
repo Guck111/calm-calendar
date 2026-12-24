@@ -110,11 +110,8 @@ test("an event opened from the search gives the focus back to it", async ({ page
   await expect(page.getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(dialog(page).locator(":focus")).toHaveCount(1);
-  // the same Enter may press "Edit" of the card too: then there is the form to leave first
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await expect(dialog(page)).toHaveCount(0, { timeout: 500 });
-  }).toPass();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
   await expect(search).toBeFocused();
 });
 
