@@ -33,6 +33,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **The whole app works without a mouse**: Tab stays inside an open card, form or window instead of wandering under it, and when it closes you are back where you were. After you delete an event, a task or a guest, you are on the next one, not at the start of the window. In the views, the colors and the lists of Settings the arrow keys choose.
 - **Screen readers say more**: the full date of a day in the small month, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
 - Esc in the command menu no longer closes the event form under it together with what you typed.
+- **Quick add understands short days and months with a dot**: "Fri. 7pm dinner" or «ven. 19h dîner» left a dot in the title, and the hour in "Fri. 18 cinema" was not read.
+- **Quick add in Spanish reads "21h" as a time**: «mañana 21h cena» became an all-day event. Also «21:30h», «9.30h», «de 19h a 21h» and, in Portuguese, «21hs». "2h" is still a length.
 - In the contrast themes of Windows the focus is seen on today in Schedule and on the open day in the small month.
 
 ## 0.20.8 — 2026-12-23

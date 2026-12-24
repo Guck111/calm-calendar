@@ -9,6 +9,7 @@ import {
   cutter,
   nextWeekday,
   re,
+  shortDot,
   takeTags,
   upcomingDate,
   validTime,
@@ -64,7 +65,7 @@ const parseDate = (cut: Cut, now: Date): Date | null => {
   }
 
   // «5 листопада», «5 лист»
-  const named = cut.take(re(`(\\d{1,2})\\s+(${MONTHS.join("|")})[\\p{L}]*(?:\\s+(\\d{4}))?`));
+  const named = cut.take(re(`(\\d{1,2})\\s+(${MONTHS.join("|")})[\\p{L}]*(?:\\.?\\s+(\\d{4}))?`));
   if (named) {
     const month = MONTHS.findIndex((m) => new RegExp(`^${m}`, "iu").test(named[2]));
     return upcomingDate(today, month, Number(named[1]), named[3] ? Number(named[3]) : null);
@@ -132,8 +133,8 @@ const DAY_WORDS = [
   "сьогодні",
   "завтра",
   "післязавтра",
-  ...WEEKDAYS.map((w) => `(?:[ув]\\s+)?(?:${w})`),
-  `\\d{1,2}\\s+(?:${MONTHS.join("|")})[\\p{L}]*`,
+  ...WEEKDAYS.map((w) => `(?:[ув]\\s+)?(?:${w})${shortDot()}`),
+  `\\d{1,2}\\s+(?:${MONTHS.join("|")})[\\p{L}]*${shortDot()}`,
   "\\d{1,2}\\.\\d{1,2}(?:\\.\\d{4})?",
 ].join("|");
 const BARE_HOUR = new RegExp(

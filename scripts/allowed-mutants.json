@@ -159,5 +159,13 @@
     "replacement": "false",
     "times": 1,
     "why": "the form is drawn only with a draft; the types need the check"
+  },
+  {
+    "line": "`${opt(v.on)}(?:(${v.nextBefore ?? \"(?!)\"})\\\\s+)?(?:${v.weekdays[i]})(?:\\\\.?\\\\s+(${v.nextAfter ?? \"(?!)\"}))?`,",
+    "mutator": "StringLiteral",
+    "original": "\"(?!)\"",
+    "replacement": "\"\"",
+    "times": 2,
+    "why": "an empty word is not \"next\" either: the match only takes a space more"
   }
 ]
