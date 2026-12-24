@@ -15,6 +15,7 @@ mod logging;
 mod oauth;
 mod proxy;
 mod quick;
+mod quit;
 mod reminders;
 #[cfg(windows)]
 mod restart;
@@ -608,6 +609,7 @@ pub fn run() {
         .plugin(logging::plugin())
         // a second launch (e.g. from a shortcut) doesn't create a second instance, but shows the window
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            quit::call_off(app);
             desktop::show_main(app, None);
             updater::started_again(app, args);
         }))
@@ -630,6 +632,7 @@ pub fn run() {
         .manage(sound::Player::default())
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
+        .manage(quit::Quit::default())
         .setup(|app| {
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
             logging::lifecycle(logging::Lifecycle::Started, &details);
@@ -762,7 +765,8 @@ pub fn run() {
             track,
             set_usage_stats,
             stats_notice,
-            stats_notice_answered
+            stats_notice_answered,
+            quit::quit_ready
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -1037,6 +1041,12 @@ mod tests {
     #[test]
     fn every_window_ignores_f10_and_alt_pressed_alone() {
         assert!(run_source().contains(".plugin(system_menu::plugin())"));
+    }
+
+    #[test]
+    fn quit_in_the_tray_menu_lets_the_pages_send_what_waits_and_a_new_start_calls_it_off() {
+        assert!(include_str!("desktop.rs").contains("(\"quit\", _) => crate::quit::leave(app),"));
+        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
     }
 
     #[test]

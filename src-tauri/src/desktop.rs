@@ -509,7 +509,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     let items = app.state::<TrayItems>().0.lock().ok().and_then(|i| i.clone());
     match (id, items) {
         ("open", _) => show_main(app, None),
-        ("quit", _) => app.exit(0),
+        ("quit", _) => crate::quit::leave(app),
         ("widget" | "on_top", Some(items)) => {
             let settings = WidgetSettings {
                 visible: items.widget.is_checked().unwrap_or(true),
@@ -549,6 +549,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon(tray_mark::image(config::load_settings(app).tray_palette, tray_px()));
     tray.build(app)?;
     Ok(())
+}
+
+pub fn show_tray(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.set_visible(visible);
+    }
 }
 
 pub fn set_tray_palette(app: &AppHandle, palette: tray_mark::Palette) {

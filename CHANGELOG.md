@@ -30,6 +30,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **An example copied from a page works in quick add**: characters you do not see, which pages and messages put between words, no longer hide a calendar or a time.
 - **Typing in Japanese, Chinese and other languages with an input method**: Enter that confirms a word no longer adds an unfinished task or event, and Esc that takes a word back no longer closes the form or clears the line.
 - **Quick changes in a row end as you left them**: a task ticked and unticked at once, or an event dragged and then saved with another time, could keep the first change in Google on a slow connection.
+- **Quitting from the tray sends what you changed last**: a second quick change that still waited for the first one was lost. The windows go at once, and the app ends within 5 seconds, also when the network hangs.
+- A reminder no longer comes a second time when you turn event notifications off and on right after it.
 - An event you saved to another calendar and deleted right away leaves the screen at once and is deleted there too, also when you quit the app right after.
 - **"This and following" deleted without a network is deleted after a restart too**: if you quit before the network was back, the next start said it could not delete the event, and the days came back. A deletion still waiting from the previous version goes as well.
 - **A later day of a recurring event keeps a change made right after "This and following"**: dragged or renamed before the calendar had read the new days, it could go back to its old time or name. The same holds after a second such change, and Undo gives the day the time it has now.

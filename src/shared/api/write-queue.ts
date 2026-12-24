@@ -22,6 +22,15 @@ export const afterEarlierWrites = <T>(id: string, write: () => Promise<T>): Prom
   });
 };
 
+let created = 0;
+/** a new event or task: nothing waits for it but the end of the app */
+export const asWrite = <T>(create: () => Promise<T>): Promise<T> => afterEarlierWrites(`new ${++created}`, create);
+
+/** once no write of this window is on its way or waits for another, the ones that failed too */
+export const changesSent = async (): Promise<void> => {
+  while (lastWriteByEvent.size) await Promise.allSettled(lastWriteByEvent.values());
+};
+
 /** A day waits with its series: "This and following" takes the days changed before it along */
 export const afterEarlierWritesOf = <T>(event: Pick<EventDraft, "id" | "recurringEventId">, write: () => Promise<T>): Promise<T> =>
   afterEarlierWrites(event.recurringEventId ?? (event.id as string), write);
