@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { respondToEvent } from "@/shared/api/attendance";
 import { deleteOccurrence } from "@/shared/api/event-delete";
 import { saveEditedEvent } from "@/shared/api/event-save";
-import { loadSeries, type SeriesInfo } from "@/shared/api/series/read";
+import { loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
 import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
@@ -59,7 +59,7 @@ vi.mock("@/shared/api/attendance", async (original) => ({
 }));
 vi.mock("@/shared/api/series/read", async (original) => ({
   ...(await original<typeof import("@/shared/api/series/read")>()),
-  loadSeries: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
+  loadSeriesOf: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
 }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
@@ -89,11 +89,11 @@ describe("real request handlers", () => {
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "following" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "accepted" } });
-    await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
+    await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s", day: occurrence } });
     expect(vi.mocked(saveEditedEvent)).toHaveBeenCalledWith(base, "this");
     expect(vi.mocked(deleteOccurrence)).toHaveBeenCalledWith(base, "following");
     expect(vi.mocked(respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
-    expect(vi.mocked(loadSeries)).toHaveBeenCalledWith(CAL, "s");
+    expect(vi.mocked(loadSeriesOf)).toHaveBeenCalledWith(occurrence);
   });
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {
@@ -146,12 +146,12 @@ describe("series rule of the open occurrence", () => {
     let fail!: () => void;
     const scope = fork({ handlers: [[loadSeriesFx, ({ id }: { id: string }) =>
       new Promise<SeriesInfo>((ok, no) => (id === "s" ? (answer = ok) : (fail = () => no({ kind: "network", message: "x" }))))]] });
-    const own = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
+    const own = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s", day: occurrence } });
     expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "s", lines: null, start: null, failed: false });
     answer({ recurrence: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
     await own;
     expect(scope.getState($series)).toMatchObject({ lines: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
-    const other = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "other" } });
+    const other = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "other", day: occurrence } });
     fail();
     await other;
     expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "other", lines: null, start: null, failed: true });
@@ -161,7 +161,7 @@ describe("series rule of the open occurrence", () => {
     const waiting = new Map<string, { ok: (l: SeriesInfo) => void; no: (e: unknown) => void }>();
     const scope = fork({ handlers: [[loadSeriesFx, ({ calendarId, id }: { calendarId: string; id: string }) =>
       new Promise<SeriesInfo>((ok, no) => waiting.set(`${calendarId}|${id}`, { ok, no }))]] });
-    const load = (calendarId: string, id: string) => allSettled(loadSeriesFx, { scope, params: { calendarId, id } });
+    const load = (calendarId: string, id: string) => allSettled(loadSeriesFx, { scope, params: { calendarId, id, day: occurrence } });
     const first = load(CAL, "s");
     const failing = load(CAL, "u");
     const current = load("other", "s");
@@ -366,12 +366,12 @@ describe("the card and the form", () => {
     await allSettled(eventOpened, { scope, params: occurrence });
     expect(scope.getState($draft)?.recurrence).toEqual(["RRULE:FREQ=DAILY"]);
     rule = ["RRULE:FREQ=WEEKLY"];
-    await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
+    await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s", day: occurrence } });
     expect(scope.getState($draft)?.recurrence).toEqual(["RRULE:FREQ=DAILY"]);
     const fresh = fork({ handlers: handlers([[loadSeriesFx, ({ calendarId }: { calendarId: string }) =>
       calendarId === CAL ? new Promise(() => {}) : Promise.resolve({ recurrence: ["RRULE:FREQ=WEEKLY"], start: null })]]) });
     scopeBind(eventOpened, { scope: fresh })(occurrence);
-    await scopeBind(loadSeriesFx, { scope: fresh })({ calendarId: "other", id: "s" });
+    await scopeBind(loadSeriesFx, { scope: fresh })({ calendarId: "other", id: "s", day: occurrence });
     expect(fresh.getState($draft)?.originalRecurrence).toBeUndefined();
   });
 
@@ -514,7 +514,7 @@ describe("the card and the form", () => {
       await allSettled(eventOpened, { scope: failed, params: shared("04") });
       const other = fork({ handlers: handlers([[loadSeriesFx, series]]) });
       await allSettled(eventOpened, { scope: other, params: shared("04") });
-      await allSettled(loadSeriesFx, { scope: other, params: { calendarId: CAL, id: "another" } });
+      await allSettled(loadSeriesFx, { scope: other, params: { calendarId: CAL, id: "another", day: occurrence } });
       for (const scope of [loading, failed, other]) {
         expect(scope.getState($sharedOccurrence)).toBe("unknown");
         expect(scope.getState($onlyThisOccurrence)).toBe(true);
@@ -759,7 +759,7 @@ describe("what follows each action", () => {
     await allSettled(saveFx, { scope: lost, params: { draft: base, scope: "this" } });
     await allSettled(deleteFx, { scope: lost, params: { draft: base, scope: "this" } });
     await allSettled(moveFx, { scope: lost, params: { event: ev(), start: new Date(), end: new Date() } });
-    await allSettled(loadSeriesFx, { scope: lost, params: { calendarId: CAL, id: "s" } });
+    await allSettled(loadSeriesFx, { scope: lost, params: { calendarId: CAL, id: "s", day: occurrence } });
     await allSettled(rsvpFx, { scope: lost, params: { event: ev(), status: "accepted" } });
     expect(session).toHaveBeenCalledTimes(5);
     expect(vi.mocked(logError)).toHaveBeenCalledTimes(3);
