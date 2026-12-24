@@ -9,10 +9,10 @@ import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/
 import { eventKey } from "@/shared/api/ref";
 import { notInGoogle } from "@/shared/api/repeated-save";
 import type { Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
-import { noteSplit, splitInQueue } from "@/shared/api/write-queue";
+import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { type CarriedDay, hasCount, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
-import { changedDaysFrom, countFromGoogle, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
+import { type CarriedDay, type FollowingPlan, hasCount, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
+import { changedDaysFrom, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
 
@@ -77,6 +77,19 @@ const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial
   };
 };
 
+const changeWhole = async (send: Send, calendarId: string, draft: EventDraft, master: FullEvent, plan: Extract<FollowingPlan, { kind: "series" }>): Promise<void> => {
+  const patch = draft.answersBack ? notInGoogle(master, plan.patch) : plan.patch;
+  if (Object.keys(patch).length) {
+    await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
+      (e: unknown) => {
+        throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days] }) : e;
+      },
+    );
+  }
+  if (plan.placeOf) noteSeriesChange(calendarId, master.id, { placeOf: plan.placeOf });
+  await giveAnswersBack(send, calendarId, draft, plan.days, seriesSaved(draft, plan.patch));
+};
+
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 export const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
   const { send, goes, split: tellSplit, leaveOut } = write;
@@ -100,15 +113,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    const patch = draft.answersBack ? notInGoogle(master, plan.patch) : plan.patch;
-    if (Object.keys(patch).length) {
-      await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
-        (e: unknown) => {
-          throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days] }) : e;
-        },
-      );
-    }
-    await giveAnswersBack(send, calendarId, draft, plan.days, seriesSaved(draft, plan.patch));
+    await changeWhole(send, calendarId, draft, master, plan);
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
@@ -130,13 +135,14 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
     if (repeats) {
       tellSplit({ ...old, into });
-      noteSplit(calendarId, master.id, {
+      noteSeriesChange(calendarId, master.id, {
         from: old.from,
+        into,
         find: async (original) => {
           // the old series may have been made to go on again, here or in Google: its day is its own then
           if (!(await isCut(calendarId, master.id, split as Date, zone, last))) return undefined;
-          const place = instant(plan.placeOf(original) ?? undefined);
-          return place ? dayAt(place).catch(unlessGone) : undefined;
+          const place = plan.placeOf(original);
+          return place ? dayAfterChanges(calendarId, into, place, (now) => dayAt(instant(now) as Date).catch(unlessGone)) : undefined;
         },
       });
     } else goes(old);

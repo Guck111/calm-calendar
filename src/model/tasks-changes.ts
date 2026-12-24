@@ -68,7 +68,13 @@ const $saving = createStore<Record<string, number>>({})
  *  is still to come then */
 export const $inGoogle = createStore<Record<string, Task>>({})
   .on(patchTaskFx, (all, { task, alone }) => (alone ? { ...all, [task.key]: task } : all))
-  .on(patchTaskFx.done, (all, { result }) => ({ ...all, [result.key]: result }))
+  // an answer that comes after the sign-out of its account is of no task here
+  .on(sample({
+    clock: patchTaskFx.doneData,
+    source: $taskLists,
+    filter: (lists, { account }) => lists.some((x) => x.account === account),
+    fn: (_, task) => task,
+  }), (all, task) => ({ ...all, [task.key]: task }))
   // Stryker disable next-line ArrowFunction: it only frees memory: the tasks of a new sign-in are read once no change is on its way, and the next change writes them anew
   .on(accountGone, (all, gone) =>
     // Stryker disable next-line MethodExpression: the same
