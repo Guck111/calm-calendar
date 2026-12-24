@@ -460,6 +460,16 @@ describe("ticking a task", () => {
       expect(errors).not.toHaveBeenCalled();
     });
 
+    it("the answer comes with the lists of two accounts there: the task is as Google answered", async () => {
+      const answered = { ...bank, title: "Call the bank today", position: "9" };
+      const scope = await started([
+        [patchTaskFx, async () => answered],
+        [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine, job], tasks: [bank, deal], failed: [], id })],
+      ], [me, otherWithTasks]);
+      await allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Call the bank today" } } });
+      expect(byId(scope, "bank")).toEqual(answered);
+    });
+
     it("the answer comes after the sign-out of the account: nothing of its task is kept", async () => {
       const answer = deferred<Task>();
       const scope = await started([

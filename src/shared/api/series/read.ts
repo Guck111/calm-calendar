@@ -114,30 +114,23 @@ const splitOf = (day: Day): Split<FullEvent> | undefined =>
   changesOf<FullEvent>(calendarOf(day), day.recurringEventId as string)
     .find((change): change is Split<FullEvent> => "find" in change && isFrom(change.from, { id: day.id as string, planned: day.originalStart }));
 
-/** the series made out of this one that a day planned in it is in, one out of the other */
-const seriesMadeFor = (calendarId: string, series: string, planned: EventTime | null): string[] => {
-  let place = planned;
-  for (const change of changesOf(calendarId, series)) {
-    if (!place) return [];
-    if (!("find" in change)) place = change.placeOf(place);
-    else if (isFrom(change.from, { id: series, planned: place })) return [change.into, ...seriesMadeFor(calendarId, change.into, change.placeOf(place))];
-  }
-  return [];
-};
+/** the series made out of this one by its splits, and out of those */
+const seriesMadeOf = (calendarId: string, series: string): string[] =>
+  changesOf(calendarId, series).flatMap((change) => ("find" in change ? [change.into, ...seriesMadeOf(calendarId, change.into)] : []));
 
 /** Changes the day where it is now; the one of the old series goes from the screen. A day still on screen from before this app
- *  split its series is a day of the new series, with another id. It is looked for after the earlier writes of the new series:
- *  they may move it, and Google may have done so before its answer comes. A series waits only for the ones made out of it,
+ *  split its series is a day of the new series, or of one made of that, with another id. It is looked for after the earlier
+ *  writes of them all: they may move it, and Google may have done so before its answer comes. A series waits only for the ones made out of it,
  *  so no two wait for each other */
 export const onDayNow = async <D extends Day, T>(write: Write, shown: D, change: (now: D) => Promise<T>): Promise<T> => {
   const split = splitOf(shown);
   if (!split) return change(shown);
   const calendarId = calendarOf(shown);
   const planned = shown.originalStart as EventTime;
-  const afterWritesOf = (waited: number): Promise<T> => {
+  const afterWritesBut = (waited: string[]): Promise<T> => {
     // a series waited for may have been split meanwhile
-    const next = [split.into, ...seriesMadeFor(calendarId, split.into, split.placeOf(planned))].at(waited);
-    return next ? afterEarlierWrites(next, () => afterWritesOf(waited + 1)) : changeFound();
+    const next = [split.into, ...seriesMadeOf(calendarId, split.into)].find((series) => !waited.includes(series));
+    return next ? afterEarlierWrites(next, () => afterWritesBut([...waited, next])) : changeFound();
   };
   const changeFound = async (): Promise<T> => {
     const found = await split.find(planned);
@@ -146,5 +139,5 @@ export const onDayNow = async <D extends Day, T>(write: Write, shown: D, change:
     write.goes({ calendarId, id: shown.id as string });
     return result;
   };
-  return afterWritesOf(0);
+  return afterWritesBut([]);
 };

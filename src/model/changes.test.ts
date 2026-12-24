@@ -374,6 +374,28 @@ describe("this and following", () => {
         expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/18", "Daily 13/14", "Daily 14/14", "Daily 15/14", "Daily 9/12"]);
       });
 
+      it.each([
+        ["split twice", [[11, { location: "Room 1" }], [12, { location: "Room 2" }]]],
+        ["split, moved whole and split", [[11, { location: "Room 1" }], [11, at(11, 14)], [12, { location: "Room 2" }]]],
+      ] as [string, [number, Partial<EventDraft>][]][])("%s, and the last series is being moved: an old day waits for that too", async (_, saves) => {
+        const app = await started();
+        const old = app.find("Daily", 13);
+        for (const [day, over] of saves) expect(await app.save(app.find("Daily", day), over, "following")).toBeUndefined();
+        held = [];
+        const saving = app.save(app.find("Daily", 12), at(12, 16), "following");
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        app.editor.eventMoved({ event: old, start: new Date(2026, 10, 13, 18), end: new Date(2026, 10, 13, 19) });
+        await wait(1_000);
+        expect(held).toHaveLength(1);
+        const [move] = held;
+        held = undefined;
+        move.answer();
+        expect(await saving).toBeUndefined();
+        await wait(1_000);
+        expect(app.model.$actionError.getState()).toBeNull();
+        expect(atGoogle().filter((e) => / 1[23]/.test(e))).toEqual(["Daily 12/16", "Daily 13/18"]);
+      });
+
       it("moved whole while an old day dragged meanwhile waits for it: the day is where it was dropped", async () => {
         // a day with a place of its own is shown in the new series at once, the later ones are not
         own(ME, 11, { location: "Room 1" });
