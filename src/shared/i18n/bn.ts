@@ -293,6 +293,8 @@ export const bn: Dict = {
     loadFailed: "ক্যালেন্ডার লোড হয়নি। আবার চেষ্টা করুন",
     example: "কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট",
     placeholder: (example: string) => `যেমন: ${example}`,
+    sideExample: "কাল 19:00 জিম",
+    sidePlaceholder: (example: string) => `যেমন: ${example}`,
     widgetPlaceholder: "+ নতুন ইভেন্ট",
     label: "দ্রুত ইভেন্ট যোগ করুন",
     keys: "যোগ করতে Enter বা ক্লিক · বিস্তারিত দেখতে Ctrl+Enter",

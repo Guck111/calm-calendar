@@ -314,6 +314,8 @@ export const ar: Dict = {
     loadFailed: "تعذّر تحميل التقويمات. إعادة المحاولة",
     example: "غدًا الساعة 7 مساءً درس إنجليزي 50 دقيقة",
     placeholder: (example: string) => `مثال: ${example}`,
+    sideExample: "غدًا 7 مساءً عشاء",
+    sidePlaceholder: (example: string) => `مثال: ${example}`,
     widgetPlaceholder: "+ حدث جديد",
     label: "إضافة حدث سريعة",
     keys: "Enter أو النقر للإضافة · Ctrl+Enter للتفاصيل",

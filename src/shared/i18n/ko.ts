@@ -288,6 +288,8 @@ export const ko: Dict = {
     loadFailed: "캘린더를 불러오지 못했습니다. 다시 시도",
     example: "내일 오후 7시 영어 수업 50분",
     placeholder: (example: string) => `예: ${example}`,
+    sideExample: "내일 19시 회식",
+    sidePlaceholder: (example: string) => `예: ${example}`,
     widgetPlaceholder: "+ 새 일정",
     label: "일정 빠른 추가",
     keys: "Enter 키 또는 클릭으로 추가 · Ctrl+Enter로 세부정보 입력",

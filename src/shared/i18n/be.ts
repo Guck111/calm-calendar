@@ -365,6 +365,8 @@ export const be: Dict = {
     loadFailed: "Не ўдалося загрузіць календары. Паўтарыць",
     example: "заўтра 19:00 англійская 50 хв",
     placeholder: (example: string) => `Напрыклад: ${example}`,
+    sideExample: "пт 19:00 кіно",
+    sidePlaceholder: (example: string) => `Напр.: ${example}`,
     widgetPlaceholder: "+ Новая падзея",
     label: "Хуткае стварэнне падзеі",
     keys: "Enter або клік — стварыць · Ctrl+Enter — падрабязней",

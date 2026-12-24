@@ -297,6 +297,8 @@ export const de: Dict = {
     loadFailed: "Kalender konnten nicht geladen werden. Erneut versuchen",
     example: "morgen 19 Uhr Englischkurs 50 min",
     placeholder: (example: string) => `z. B. ${example}`,
+    sideExample: "Fr 19 Uhr Kino",
+    sidePlaceholder: (example: string) => `z. B. ${example}`,
     widgetPlaceholder: "+ Neuer Termin",
     label: "Termin schnell hinzufügen",
     keys: "Enter oder Klick zum Anlegen · Strg+Enter für Details",

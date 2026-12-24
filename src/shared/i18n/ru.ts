@@ -324,6 +324,8 @@ export const ru = {
     loadFailed: "Не удалось загрузить календари. Повторить",
     example: "завтра 19:00 английский 50 мин",
     placeholder: (example: string) => `Например: ${example}`,
+    sideExample: "пт 19:00 кино",
+    sidePlaceholder: (example: string) => `Напр.: ${example}`,
     widgetPlaceholder: "+ Новое событие",
     label: "Быстрое создание события",
     keys: "Enter или клик — создать · Ctrl+Enter — подробнее",

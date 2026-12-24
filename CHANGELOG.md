@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Changed
 
 - **Long task titles can be read in the side panel**: a long title wraps to a second line instead of being cut to a fragment, and when you open a task, its title and notes grow with their text. Some corners, heights and gaps of the panel follow one scale.
+- **The example in the quick add field of the side panel is seen whole** in every language: it is shorter, "e.g. Fri 7pm dinner" instead of a longer one cut off in the middle.
 
 ### Fixed
 

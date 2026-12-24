@@ -284,6 +284,8 @@ export const zh: Dict = {
     loadFailed: "无法加载日历。重试",
     example: "明天下午3点 英语课 50分钟",
     placeholder: (example: string) => `例如：${example}`,
+    sideExample: "明天19点 晚饭",
+    sidePlaceholder: (example: string) => `例如：${example}`,
     widgetPlaceholder: "+ 新建活动",
     label: "快速添加活动",
     keys: "Enter 或点击添加 · Ctrl+Enter 查看详情",
