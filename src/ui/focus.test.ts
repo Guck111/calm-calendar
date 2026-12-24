@@ -570,6 +570,21 @@ describe("what had the focus is gone", () => {
     expect(focused()).toBe("period");
   });
 
+  it("a window opened from the period gives the focus back to it, unless it is not on screen any more", async () => {
+    await show('<main><h2 id="period" tabindex="-1" data-focus-rest></h2><button id="tab"></button></main>');
+    for (const [hidden, back] of [[false, "period"], [true, "tab"]] as const) {
+      goTo("period");
+      add(dialog('<button id="close"></button>'));
+      await settle();
+      expect(focused()).toBe("close");
+      $("period").hidden = hidden;
+      key({ key: "Escape" });
+      remove("dialog");
+      await settle();
+      expect(focused()).toBe(back);
+    }
+  });
+
   it("the last event of the page: goes to the one before it", async () => {
     await show('<main><h2 id="period" tabindex="-1" data-focus-rest></h2><div data-focus-view><p><button id="a"></button><button id="b"></button></p><p id="day"><button id="c"></button></p></div></main>');
     goTo("c");

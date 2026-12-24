@@ -55,6 +55,15 @@ test("Enter held down on a new event in the command menu does not save the form"
   await expect(dialog(page).getByPlaceholder(t.editor.titlePlaceholder)).toBeFocused();
 });
 
+test("Enter held down on a button that asks first only asks", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("tab", { name: t.tasks.title }).click();
+  await page.locator("aside").getByRole("button", { name: "Buy groceries" }).click();
+  await page.locator("aside").getByRole("button", { name: t.tasks.delete }).focus();
+  await hold(page, "Enter");
+  await expect(page.locator("aside").getByRole("button", { name: t.tasks.confirmDelete })).toBeFocused();
+});
+
 for (const key of ["Enter", "Space"])
   test(`${key} held down on Settings, Free time and Create leaves the window open`, async ({ page, t }) => {
     await openApp(page);

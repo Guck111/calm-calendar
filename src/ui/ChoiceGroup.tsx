@@ -4,6 +4,14 @@ import { type ComponentPropsWithRef, type KeyboardEvent, useRef } from "react";
 import { isRtl } from "@/shared/i18n";
 import { isCovered } from "./layers";
 
+// How the focus comes to a group: by Tab, or by itself, when a window over the page closes or the person comes back from
+// another program. The press before says it.
+let before: Event | undefined;
+const byTab = () => before instanceof KeyboardEvent && before.key === "Tab" && !before.altKey;
+// also a key its handler keeps to itself, as Esc of a window
+window.addEventListener("keydown", (e) => (before = e), true);
+window.addEventListener("pointerdown", (e) => (before = e));
+
 /** for each button of the group */
 export const choice = (role: "radio" | "tab", chosen: boolean) => ({
   role,
@@ -36,7 +44,7 @@ const onArrows = (e: KeyboardEvent<HTMLElement>) => {
 type Props = ComponentPropsWithRef<"div"> & { role: "radiogroup" | "tablist"; "aria-label": string };
 
 export const ChoiceGroup = (props: Props) => {
-  // a view or a list chosen with the mouse leaves the arrows to the weeks; in a window there is nothing else for them
+  // a view or a list chosen with the mouse leaves the arrows to the weeks until Tab; in a window there is nothing else for them
   const byMouse = useRef(false);
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the role is in the props; the focus is on the buttons, the group only hears their keys
@@ -47,8 +55,8 @@ export const ChoiceGroup = (props: Props) => {
         const button = (e.target as Element).closest('[role="radio"], [role="tab"]');
         byMouse.current = button !== null && !isCovered() && !e.currentTarget.closest('[role="dialog"]');
       }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) byMouse.current = false;
+      onFocus={() => {
+        if (byTab()) byMouse.current = false;
       }}
       onKeyDown={(e) => !byMouse.current && onArrows(e)}
     />

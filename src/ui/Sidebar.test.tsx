@@ -328,6 +328,14 @@ describe("signing out", () => {
     expect(out).toHaveBeenCalledWith(ME);
   });
 
+  it("Enter held down asks and does not answer; Space, which presses when it goes up, is left alone", async () => {
+    await show();
+    const button = screen.getByRole("button", { name: "Sign out" });
+    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(button, { key: " ", repeat: true })).toBe(true);
+  });
+
   it("the question goes away when the focus leaves, on Esc, or after five seconds", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 11, 12, 0));
