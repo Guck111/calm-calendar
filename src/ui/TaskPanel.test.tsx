@@ -952,6 +952,18 @@ describe("typed text", () => {
       expect([field("Title").value, field("Notes").value]).toEqual(["Call a plumber", "In the kitchen"]);
     });
 
+    it("a text whose save is refused does not come back over the next save, which Google took", async () => {
+      const answers: { yes: (task: Task) => void; no: (error: unknown) => void }[] = [];
+      const { scope } = await signing([bank, tap], [mine, home], [[patchTaskFx, () => new Promise<Task>((yes, no) => answers.push({ yes, no }))]]);
+      for (const title of ["Call the bank now", "Call the bank tomorrow"]) {
+        await act(async () => { void allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title }, typed: true } }); });
+      }
+      await act(async () => answers[0].no({ kind: "not_signed_in", message: "Sign in again" }));
+      expect(scope.getState($taskDrafts)).toMatchObject({ [bank.key]: { back: { title: "Call the bank now" } } });
+      await act(async () => answers[1].yes({ ...bank, title: "Call the bank tomorrow" }));
+      expect(scope.getState($taskDrafts)).toEqual({});
+    });
+
     it("nothing opens by itself once Google took all that waited", async () => {
       const { accountsAre, now, scope, refuse } = await expired();
       now.accounts = [...mail(true)];

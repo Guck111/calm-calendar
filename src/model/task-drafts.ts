@@ -43,10 +43,14 @@ const refusedLine = sample({
 });
 
 type Draft = { typed: TaskDraft; back?: TaskDraft };
-/** a draft without the fields of a newer change; no draft, if nothing else of it waits */
-const overtaken = (all: Kept<Draft>, { key, account }: Task, changes: TaskChanges, { typed, back = {} }: Draft): Kept<Draft> => {
-  const left = without(back as Record<string, string>, Object.keys(changes));
-  return Object.keys({ ...left, ...typed }).length > 0 ? { ...all, [key]: { account, typed, back: left } } : without(all, [key]);
+type Asked = { task: Task; changes: TaskChanges };
+/** the parts of a draft without the fields of a newer change; no draft, if nothing else of it waits */
+const overtaken = (parts: (keyof Draft)[]) => (all: Kept<Draft>, { task: { key }, changes }: Asked): Kept<Draft> => {
+  const draft = all[key];
+  if (!draft) return all;
+  const left = { ...draft };
+  for (const part of parts) left[part] = without((draft[part] ?? {}) as Record<string, string>, Object.keys(changes));
+  return Object.keys({ ...left.back, ...left.typed }).length > 0 ? { ...all, [key]: left } : without(all, [key]);
 };
 
 /** back: what a refused save gave back; what is typed is newer, and so is a change of the same field that Google took or
@@ -60,12 +64,9 @@ export const $taskDrafts = createStore<Kept<Draft>>({})
     const { typed = {}, back: before } = all[task.key] ?? {};
     return { ...all, [task.key]: { account: task.account, typed, back: { ...before, ...back } } };
   })
-  .on(patchTaskFx, (all, { task, changes, typed: fromEditor }) => {
-    const draft = all[task.key];
-    if (fromEditor || !draft) return all;
-    return overtaken(all, task, changes, { ...draft, typed: without(draft.typed as Record<string, string>, Object.keys(changes)) });
-  })
-  .on(patchTaskFx.done, (all, { params: { task, changes } }) => overtaken(all, task, changes, all[task.key] ?? { typed: {} }))
+  .on(patchTaskFx, overtaken(["typed", "back"]))
+  // typed since the change was sent: it is newer
+  .on(patchTaskFx.done.map(({ params }) => params), overtaken(["back"]))
   .on(taskDraftDone, (all, key) => without(all, [key]))
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
