@@ -116,6 +116,7 @@ const splitOf = (day: Day): Split<FullEvent> | undefined =>
 
 /** the series made out of this one by its splits, and out of those */
 const seriesMadeOf = (calendarId: string, series: string): string[] =>
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no series, so nothing is waited for by it
   changesOf(calendarId, series).flatMap((change) => ("find" in change ? [change.into, ...seriesMadeOf(calendarId, change.into)] : []));
 
 /** Changes the day where it is now; the one of the old series goes from the screen. A day still on screen from before this app
@@ -139,5 +140,6 @@ export const onDayNow = async <D extends Day, T>(write: Write, shown: D, change:
     write.goes({ calendarId, id: shown.id as string });
     return result;
   };
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no series
   return afterWritesBut([]);
 };

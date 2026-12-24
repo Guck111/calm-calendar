@@ -396,6 +396,18 @@ describe("this and following", () => {
         expect(atGoogle().filter((e) => / 1[23]/.test(e))).toEqual(["Daily 12/16", "Daily 13/18"]);
       });
 
+      it("split twice, then the series of the first split goes on again: a later day is in that one", async () => {
+        const app = await twice(12, { location: "Room 2" });
+        const madeSeries = (place: string) => events[ME].find(({ location, recurrence }) => recurrence && location === place) as Json;
+        const last = madeSeries("Room 2");
+        events[ME] = events[ME].filter((e) => e !== last);
+        madeSeries("Room 1").recurrence = ["RRULE:FREQ=DAILY;COUNT=3"];
+        drag(app, 13, 18);
+        await wait(1_000);
+        expect(app.model.$actionError.getState()).toBeNull();
+        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]);
+      });
+
       it("moved whole while an old day dragged meanwhile waits for it: the day is where it was dropped", async () => {
         // a day with a place of its own is shown in the new series at once, the later ones are not
         own(ME, 11, { location: "Room 1" });
