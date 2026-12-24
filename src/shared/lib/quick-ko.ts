@@ -158,7 +158,7 @@ const DATES: DateRule[] = [
   },
   {
     // «내년 12. 25.»: with its year surely a date, whatever comes next; «올해 1.2억 예산» has no dot at the end
-    body: `${START}(${YEAR_WORDS}) ?(1[0-2]|0?[1-9])\\. ?(3[01]|[12]\\d|0?[1-9])\\.`,
+    body: `${START}(${YEAR_WORDS}) ?(1[0-2]|0?[1-9])\\. ?(3[01]|[12]\\d|0?[1-9])\\.(?!\\d)`,
     read: ([, named, month, day], from, today) => upcomingDate(from, Number(month) - 1, Number(day), yearSaid(named, today)),
   },
   {
