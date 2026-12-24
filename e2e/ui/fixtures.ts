@@ -225,9 +225,9 @@ export const look = (style: string, theme: "light" | "dark" = "light") => ({
   theme,
 });
 
-/** The WCAG contrast of an element's text against the plain backgrounds under it */
-export const contrast = (text: Locator): Promise<number> =>
-  text.evaluate((el) => {
+/** The WCAG contrast of an element's text, or of the frame around it, against the plain backgrounds under it */
+export const contrast = (of: Locator, part: "color" | "outlineColor" = "color"): Promise<number> =>
+  of.evaluate((el, part) => {
     const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
     const luminance = (colors: string[]) => {
       for (const color of colors) {
@@ -241,7 +241,7 @@ export const contrast = (text: Locator): Promise<number> =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const behind: string[] = [];
-    for (let at: Element | null = el; at; at = at.parentElement) behind.unshift(getComputedStyle(at).backgroundColor);
-    const [low, high] = [luminance(behind), luminance([...behind, getComputedStyle(el).color])].sort((a, b) => a - b);
+    for (let at = part === "color" ? el : el.parentElement; at; at = at.parentElement) behind.unshift(getComputedStyle(at).backgroundColor);
+    const [low, high] = [luminance(behind), luminance([...behind, getComputedStyle(el)[part]])].sort((a, b) => a - b);
     return (high + 0.05) / (low + 0.05);
-  });
+  }, part);

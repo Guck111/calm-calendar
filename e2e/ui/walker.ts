@@ -19,10 +19,6 @@ const OTHER_WAY: Record<string, string> = {
   "[data-scrim]": "Esc closes the side panel pulled out over the calendar",
 };
 
-/** Lines without a frame that show only the text cursor when they have the focus. A ring would be there with the mouse
- *  too, a new look: the user decides on it. A contrast theme draws one */
-const ONLY_CURSOR = '[data-task-list] input[maxlength], [data-window="widget"] input';
-
 type Stop = {
   id: number;
   text: string;
@@ -30,7 +26,6 @@ type Stop = {
   kind: string;
   press: "button" | "tick" | null;
   group: "ArrowRight" | "ArrowDown" | null;
-  onlyCursor: boolean;
   acts: boolean;
   outside: boolean;
   options: boolean;
@@ -111,7 +106,7 @@ const install = () => {
     leave: () => entrance.remove(),
     isInPart: () => part === null || part.contains(document.activeElement),
     /** the element that has the focus, null for the page itself */
-    stop(onlyCursor: string): Stop | null {
+    stop(): Stop | null {
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return null;
       const comesAfter = focused?.isConnected && focused.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
@@ -128,7 +123,6 @@ const install = () => {
         kind: kindOf(el),
         press: pressOf(el),
         group: role && ["radio", "tab", "option", "menuitemradio"].includes(role) ? arrow : null,
-        onlyCursor: el.matches(onlyCursor),
         acts: el.matches(NATIVE) || has(el, "onClick", "onKeyDown") || el.scrollHeight > el.clientHeight,
         outside: top !== null && !top.contains(el) && !el.closest("[data-field-popup]"),
         options: el.getAttribute("aria-expanded") === "true" && el.matches("[aria-controls][role=combobox]"),
@@ -243,7 +237,7 @@ const MAX_PRESSES = 400;
 export const walk = async (page: Page, { within, onlySeen = false }: Options = {}): Promise<string[]> => {
   await page.evaluate(`window.walker = (${install.toString()})()`);
   const cdp = await page.context().newCDPSession(page);
-  const { rtl, forced } = await page.evaluate(() => ({ rtl: document.documentElement.dir === "rtl", forced: matchMedia("(forced-colors: active)").matches }));
+  const rtl = await page.evaluate(() => document.documentElement.dir === "rtl");
   const problems: string[] = [];
   const reached = new Set<number>();
   const kinds = new Set<string>();
@@ -257,7 +251,7 @@ export const walk = async (page: Page, { within, onlySeen = false }: Options = {
     const without = await picture(page, cdp, stop.box);
     await page.evaluate(() => walker.show());
     if (withFocus === "") problems.push(`outside the window: ${stop.text}`);
-    else if (withFocus === without && !(stop.onlyCursor && !forced)) problems.push(`the focus is not seen: ${stop.text}`);
+    else if (withFocus === without) problems.push(`the focus is not seen: ${stop.text}`);
     if (onlySeen || !stop.press) return;
     for (const key of stop.press === "tick" ? ["Space"] : ["Enter", "Space"]) {
       await page.evaluate(() => walker.listen());
@@ -272,7 +266,7 @@ export const walk = async (page: Page, { within, onlySeen = false }: Options = {
     problems.push(...spokenProblems(stop, await spoken(cdp)));
   };
 
-  const current = () => page.evaluate((selector) => walker.stop(selector), ONLY_CURSOR);
+  const current = () => page.evaluate(() => walker.stop());
 
   /** the arrows go round a group and come back to where they started */
   const aroundGroup = async (key: string) => {
