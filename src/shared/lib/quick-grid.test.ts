@@ -37,6 +37,7 @@ describe("quick add: of two readings", () => {
     ["es", "ayuno durante 8 hs viernes", "Ayuno", at(0)],
     ["es", "entrega en 8 hs viernes", "Entrega", at(0)],
     ["pt", "gotas a cada 8hs sexta", "Gotas a cada 8hs", at(0)],
+    ["es", "Gotas Cada 8 hs, pastilla Cada 12 hs viernes", "Gotas Cada 8 hs, pastilla Cada 12 hs", at(0)],
     ["es", "pausa cada 30 min viernes", "Pausa cada 30 min", at(0)],
     ["pt", "gotas cada 12 horas sexta", "Gotas cada 12 horas", at(0)],
   ])("%s: «%s» is a whole day", (lang, phrase, title, start) => {
@@ -85,6 +86,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["pt", "sexta 6hs às 8hs corrida", "Corrida", at(6), at(8)],
     ["pt", "sexta plantão 12hs às 19hs", "Plantão", at(19), at(7, 0, 7)],
     ["es", "6/11 10hs acto", "Acto", at(10), at(11)],
+    ["es", "viernes hasta las 12 hs trabajo", "Trabajo", at(12), at(13)],
     ["es", "dentista 10hs vie", "Dentista", at(10), at(11)],
     ["es", "viernes 9 guardia 12 hs", "Guardia", at(9), at(21)],
     ["es", "viernes 7 guardia 12 hs", "Guardia", at(7), at(19)],

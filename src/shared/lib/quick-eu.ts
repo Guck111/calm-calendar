@@ -256,7 +256,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   /** prefixed — only with «на/pendant/für»: such durations are removed before the time, otherwise «pendant 2h» would become 02:00 */
   const parseDuration = (cut: Cut, prefixed: boolean): number | null => {
-    const FOR = prefixed ? `(?:${v.forWord})\\s+` : opt([v.forWord, v.of].join("|"));
+    const FOR = prefixed ? `(?:${v.forWord})\\s+` : opt(`${v.forWord}|${v.of ?? v.forWord}`);
     if (cut.take(re(`${FOR}(?:${v.halfHour})`))) return 30;
     // not «durante 2h 21 h»
     const hm = cut.take(re(`${FOR}(\\d+)\\s*h\\s*(\\d{2})(?!\\s*h)`));
@@ -276,7 +276,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     ...v.weekdays.map((w) => `${opt(v.on)}(?:${w})${shortDot()}`),
     `\\d{1,2}${ORD}\\.?${OF}\\s+${v.months.name}${v.months.dot}`,
   ].join("|");
-  const MARKED_HOUR = v.clockMark && new RegExp(`()(?<![\\p{L}\\p{M}\\d:.,/]|(?<!\\p{L})(?:${v.of}|${v.inN}|${v.forWord})\\s+)(0?[7-9]|1[0-2])(?=\\s*(?:${v.clockMark.hourAlone})(?!\\p{L}|\\s+(?:${v.of})\\s\\p{L}))`, "iu");
+  const MARKED_HOUR = v.clockMark && new RegExp(`()(?:(?<!\\p{L})(?:${v.prepositions})\\s+)*(?<![\\p{L}\\p{M}\\d:.,/]|(?<!\\p{L})(?:${v.of}|${v.inN}|${v.forWord})\\s+)(0?[7-9]|1[0-2])(?=\\s*(?:${v.clockMark.hourAlone})(?!\\p{L}|\\s+(?:${v.of})\\s\\p{L}))`, "iu");
   const BARE_HOUR = new RegExp(
     `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_DURATION}${NOT_AMOUNT}(?!\\s*(?:${v.hourWord})(?!\\p{L}))${v.of ? `(?!\\s+(?:${v.of})\\s\\p{L})` : ""}(?!\\.?\\s*${v.months.name})`,
     "iu",
@@ -289,7 +289,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   );
 
   /** «cada 8 hs», «cada 30 min»: neither an hour nor a length, wherever it stands */
-  const EVERY = v.clockMark && new RegExp(`(?<!\\p{L})(?:${v.clockMark.every})\\s+\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");
+  const EVERY = new RegExp(`(?<!\\p{L})(?:${v.clockMark?.every ?? "(?!)"})\\s+\\d+(?=\\s*(?:${v.hour}|${v.minute})(?!\\p{L}))`, "giu");
 
   const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]) => {
     const cut = cutter(phrase, OPENER);
@@ -312,7 +312,6 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   };
 
   return (input, now, calendars) => {
-    if (!EVERY) return parse(input, now, calendars);
     const result = parse(input.replace(EVERY, hideDigits), now, calendars);
     return { ...result, title: showDigits(result.title) };
   };
