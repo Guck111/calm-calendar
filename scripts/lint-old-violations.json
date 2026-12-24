@@ -53,7 +53,7 @@
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/shared/api/series/save.ts": {
-      "eslint(complexity): async function has a complexity of 30. Maximum allowed is 20.": 1
+      "eslint(complexity): async function has a complexity of 28. Maximum allowed is 20.": 1
     },
     "src/shared/lib/free.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
