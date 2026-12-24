@@ -36,6 +36,8 @@ const DAYS = [
   day("올해 12월 5일", date(2026, 12, 5)), day("내년 12/24", date(2027, 12, 24)), day("내년 12. 24.", date(2027, 12, 24)), day("금요일로", date(2026, 11, 6)), day("내년 1월 5일", date(2027, 1, 5)), day("내년 12월 5일", date(2027, 12, 5)), day("2027년 3월 5일", date(2027, 3, 5)),
   day("3일 뒤", date(2026, 11, 7)), day("일주일 후", date(2026, 11, 11)), day("두 달 뒤", date(2027, 1, 4)),
   day("금요일부터 일요일까지", date(2026, 11, 6), date(2026, 11, 8)), day("12월 24일~26일", date(2026, 12, 24), date(2026, 12, 26)),
+  day("11.20", date(2026, 11, 20)), day("금요일 쯤", date(2026, 11, 6)),
+  day("다음 달 둘째 주 토요일", date(2026, 12, 12)), day("12월 첫째 주 금요일", date(2026, 12, 4)), day("이번 달 마지막 주 월요일", date(2026, 11, 30)),
 ];
 
 const TIMES = [
@@ -49,12 +51,15 @@ const TIMES = [
   time("오후 2시~4시", 1400, 1600), time("오후 2~4시", 1400, 1600), time("오후 2시부터 4시까지", 1400, 1600), time("오전 10시부터 오후 2시까지", 1000, 1400),
   time("오후 2시 반~4시", 1400 + 30, 1600), time("14:00~15:30", 1400, 1530), time("10시~12시", 1000, 1200), time("오후 두 시부터 네 시까지", 1400, 1600),
   time("밤 11시~새벽 1시", 2300, 2500), time("정오부터 2시까지", 1200, 1400), bare("7시~9시", 700, 900),
+  time("오후 3 시", 1500), time("오후 3 시에", 1500), time("15 시 30 분", 1530), time("오후 3시 쯤", 1500), time("오후 3시 정도에", 1500), time("15:30분", 1530),
+  time("자정 12시", 2400), time("정오 12시", 1200), time("24시까지", 2400), time("22시부터 24시까지", 2200, 2400), time("22시~24시", 2200, 2400),
 ];
 
 const LENGTHS = [
   length(""),
   length("30분", 30), length("90분", 90), length("1시간", 60), length("2시간", 120), length("1.5시간", 90), length("1시간 반", 90), length("1시간 30분", 90),
   length("한 시간", 60), length("두 시간 반", 150), length("한 시간 삼십 분", 90), length("1시간 동안", 60), length("50분간", 50), length("칠십오 분", 75), length("1시간 반으로", 90),
+  length("2 시간", 120), length("40 분", 40), length("1~2시간", 120), length("30분 정도", 30),
 ];
 
 /** the first syllables are those of units and particles: 반, 분, 시, 일, 월, 주, 전, 후, 뒤, 간, 에, 도, 은, 의, 로 */
@@ -67,6 +72,9 @@ const TITLES = [
   // half past an hour and one of these is not 반포, 반지, 반주, 반장, 반차 or 반품
   title("포도 따기"), title("지도 제작"), title("주가 확인"), title("주의 사항"), title("장소 확인"), title("장례식"), title("차트 정리"), title("품앗이"),
   title("반장선출"), title("반차휴가"), title("1/4분기 실적 발표"), title("A팀 회의"),
+  // a number before a word that begins like an hour or a minute, or right after a letter
+  title("JLPT N2 시험"), title("물리1 시험"), title("챕터 3 시작"), title("오징어게임2 시청"), title("EV6 시승"), title("Q3 분석"), title("데이터 2 분석"), title("2 분기 보고"),
+  title("시험 2 시뮬레이션"), title("챕터3시작"), title("N2시험"), title("Q3분석"), title("A4 분량 정리"),
 ];
 
 const ORDERS: Part["kind"][][] = [
@@ -83,9 +91,10 @@ const written = ({ day, time, length, title, order }: Parts): Part[] => {
   return order.map((kind) => parts[kind]).filter((part) => part.text);
 };
 
-/** without spaces a phrase goes in the usual order: the day, the hour, the length, the title */
+/** without spaces a phrase goes in the usual order: the day, the hour, the length, the title; or a title before «오후 3시» */
 const sticks = (left: Part, right: Part): boolean => {
-  if (left.kind === "title" || (left.kind === "time" && right.kind === "day")) return false;
+  if (left.kind === "title") return right.kind === "time" && /^(?:오전|오후|새벽|아침|저녁|낮|밤)/.test(right.text);
+  if (left.kind === "time" && right.kind === "day") return false;
   // «로» may begin the word, as in 로비; «후반» is the second half; two numbers or two Latin words are one
   const unclear = /(?:^|[^으])로\||\d\||\d\.\|\d|[a-z]\|[a-z]|후\|반/i.test(`${left.text}|${right.text}`);
   // «25일» written together with a word or a length may count days
@@ -124,8 +133,11 @@ const isPhrase = (parts: Parts): boolean => {
   if (!dayText && !timeText) return false;
   // a length says something only about an hour without an end
   if (lengthText && (!hours || hours.to !== undefined)) return false;
+  const joined = written(parts).map(({ text }) => text).join("|");
+  // «11.20» is a date only right before a time: elsewhere it is a version or a price
+  if (/^\d+\.\d+$/.test(dayText) && written(parts).findIndex(({ kind }) => kind === "time") !== written(parts).findIndex(({ kind }) => kind === "day") + 1) return false;
   // «3시 30분» is half past three
-  return !/시\|[1-5]\d분(?:\||$)/.test(written(parts).map(({ text }) => text).join("|"));
+  return !/시\|[1-5]\d ?분/.test(joined);
 };
 
 const SIZE = [DAYS, TIMES, LENGTHS, TITLES, ORDERS, [false, true]].reduce((n, list) => n * list.length, 1);
