@@ -1,6 +1,6 @@
 # Microsoft Store listing
 
-Texts for Partner Center → Calm Calendar → Store listings. English (en-us) is the default listing; the other twelve are optional and can be added under "Manage additional languages". Partner Center offers only the languages declared in the package (`src-tauri/msix/AppxManifest.xml`): en-us, ru-ru, uk-ua, be-by, es-es, fr-fr, pt-br, de-de, ja-jp, zh-cn, hi-in, ar-sa, bn-bd.
+Texts for Partner Center → Calm Calendar → Store listings. English (en-us) is the default listing; the other thirteen are optional and can be added under "Manage additional languages". Partner Center offers only the languages declared in the package (`src-tauri/msix/AppxManifest.xml`): en-us, ru-ru, uk-ua, be-by, es-es, fr-fr, pt-br, de-de, ja-jp, ko-kr, zh-cn, hi-in, ar-sa, bn-bd.
 
 Limits: short description and description up to 10,000 characters, product features up to 20 lines of 200 characters, search terms up to 7 of 30 characters each and 21 words in total. Every quick add example below is checked against the app's parser for that language. The translations were not reviewed by native speakers.
 
@@ -88,7 +88,7 @@ Expected rating: 3+ / Everyone.
 > • Offline, the app shows the schedule it loaded last.
 > • Source code on GitHub, under the PolyForm Shield license.
 >
-> Requires a Google account. The interface and quick add work in 13 languages: English, Spanish, French, Portuguese, German, Russian, Ukrainian, Belarusian, Japanese, Chinese, Hindi, Arabic and Bengali.
+> Requires a Google account. The interface and quick add work in 14 languages: English, Spanish, French, Portuguese, German, Russian, Ukrainian, Belarusian, Japanese, Korean, Chinese, Hindi, Arabic and Bengali.
 
 **Product features** (one per line, up to 20):
 
@@ -111,7 +111,7 @@ Expected rating: 3+ / Everyone.
 - Public holidays of 75 countries and week numbers
 - Subscriptions to .ics calendars
 - No ads, source code on GitHub (PolyForm Shield), works offline with the last loaded schedule
-- Interface and quick add in 13 languages, including Arabic written right to left
+- Interface and quick add in 14 languages, including Arabic written right to left
 
 **Search terms** (up to 7):
 
@@ -120,7 +120,7 @@ Expected rating: 3+ / Everyone.
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Calendar and Tasks on your Windows desktop. Drag a task into your day and keep the next event in a desktop widget.
-2. Type it the way you say it: press the shortcut over any window, type one line and press Enter. Works in 13 languages.
+2. Type it the way you say it: press the shortcut over any window, type one line and press Enter. Works in 14 languages.
 3. Never miss a call: a minute before it, a small window with Join comes up over everything. Reminders arrive even with the calendar in the tray.
 4. Work and personal in one window: every Google account you have, and clashes between them are marked.
 5. Make it yours: six styles, each in light and dark, and three palettes for Calm: yellow, scarlet and violet.
@@ -198,7 +198,7 @@ Expected rating: 3+ / Everyone.
 > • Без сети приложение показывает последнее загруженное расписание.
 > • Исходный код на GitHub, лицензия PolyForm Shield.
 >
-> Нужен аккаунт Google. Интерфейс и быстрое создание работают на 13 языках: русском, украинском, белорусском, английском, испанском, французском, португальском, немецком, японском, китайском, хинди, арабском и бенгальском.
+> Нужен аккаунт Google. Интерфейс и быстрое создание работают на 14 языках: русском, украинском, белорусском, английском, испанском, французском, португальском, немецком, японском, корейском, китайском, хинди, арабском и бенгальском.
 
 **Product features:**
 
@@ -221,14 +221,14 @@ Expected rating: 3+ / Everyone.
 - Праздники 75 стран и номера недель
 - Подписки на календари .ics
 - Без рекламы, исходный код на GitHub (PolyForm Shield), без сети видно последнее загруженное расписание
-- Интерфейс и быстрое создание на 13 языках, включая арабский, где пишут справа налево
+- Интерфейс и быстрое создание на 14 языках, включая арабский, где пишут справа налево
 
 **Search terms:** `календарь`, `виджет`, `планировщик`, `расписание`, `напоминания`, `ежедневник`, `тайм-блокинг`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Календарь и Задачи на рабочем столе Windows. Перетащите задачу в свой день, а ближайшее событие держите в виджете на рабочем столе.
-2. Пишите, как говорите: нажмите сочетание клавиш поверх любого окна, введите одну строку и нажмите Enter. Работает на 13 языках.
+2. Пишите, как говорите: нажмите сочетание клавиш поверх любого окна, введите одну строку и нажмите Enter. Работает на 14 языках.
 3. Не пропустите ни одного звонка: за минуту до начала поверх всех окон появится небольшое окно с кнопкой «Подключиться». Напоминания приходят, даже когда календарь свёрнут в трей.
 4. Работа и личное в одном окне: все ваши аккаунты Google, а пересечения между ними помечены.
 5. Настройте под себя: шесть стилей, у каждого светлый и тёмный вариант, и три палитры у Calm: жёлтая, алая и фиолетовая.
@@ -306,7 +306,7 @@ Expected rating: 3+ / Everyone.
 > • Без мережі застосунок показує останній завантажений розклад.
 > • Вихідний код на GitHub, ліцензія PolyForm Shield.
 >
-> Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 13 мовами: українською, російською, білоруською, англійською, іспанською, французькою, португальською, німецькою, японською, китайською, гінді, арабською та бенгальською.
+> Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 14 мовами: українською, російською, білоруською, англійською, іспанською, французькою, португальською, німецькою, японською, корейською, китайською, гінді, арабською та бенгальською.
 
 **Product features:**
 
@@ -329,14 +329,14 @@ Expected rating: 3+ / Everyone.
 - Свята 75 країн і номери тижнів
 - Підписки на календарі .ics
 - Без реклами, вихідний код на GitHub (PolyForm Shield), без мережі видно останній завантажений розклад
-- Інтерфейс і швидке створення 13 мовами, зокрема арабською, де пишуть справа наліво
+- Інтерфейс і швидке створення 14 мовами, зокрема арабською, де пишуть справа наліво
 
 **Search terms:** `календар`, `віджет`, `планувальник`, `розклад`, `нагадування`, `щоденник`, `тайм-блокінг`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Календар і Завдання на робочому столі Windows. Перетягніть завдання у свій день, а найближчу подію тримайте у віджеті на робочому столі.
-2. Пишіть, як кажете: натисніть сполучення клавіш поверх будь-якого вікна, введіть один рядок і натисніть Enter. Працює 13 мовами.
+2. Пишіть, як кажете: натисніть сполучення клавіш поверх будь-якого вікна, введіть один рядок і натисніть Enter. Працює 14 мовами.
 3. Не пропустіть жодного дзвінка: за хвилину до початку поверх усіх вікон з’явиться невелике вікно з кнопкою «Приєднатися». Нагадування приходять, навіть коли календар згорнуто в трей.
 4. Робота й особисте в одному вікні: усі ваші облікові записи Google, а перетини між ними позначено.
 5. На свій смак: шість стилів, у кожного світлий і темний варіант, і три палітри у Calm: жовта, яскраво-червона та фіолетова.
@@ -414,7 +414,7 @@ Expected rating: 3+ / Everyone.
 > • Без сеткі праграма паказвае апошні загружаны расклад.
 > • Зыходны код на GitHub, ліцэнзія PolyForm Shield.
 >
-> Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 13 мовах: беларускай, рускай, украінскай, англійскай, іспанскай, французскай, партугальскай, нямецкай, японскай, кітайскай, хіндзі, арабскай і бенгальскай.
+> Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 14 мовах: беларускай, рускай, украінскай, англійскай, іспанскай, французскай, партугальскай, нямецкай, японскай, карэйскай, кітайскай, хіндзі, арабскай і бенгальскай.
 
 **Product features:**
 
@@ -437,14 +437,14 @@ Expected rating: 3+ / Everyone.
 - Святы 75 краін і нумары тыдняў
 - Падпіскі на календары .ics
 - Без рэкламы, зыходны код на GitHub (PolyForm Shield), без сеткі відаць апошні загружаны расклад
-- Інтэрфейс і хуткае стварэнне на 13 мовах, у тым ліку арабскай, дзе пішуць справа налева
+- Інтэрфейс і хуткае стварэнне на 14 мовах, у тым ліку арабскай, дзе пішуць справа налева
 
 **Search terms:** `каляндар`, `віджэт`, `планавальнік`, `расклад`, `напаміны`, `задачы`, `планаванне часу`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Каляндар і Задачы на працоўным стале Windows. Перацягніце задачу ў свой дзень, а бліжэйшую падзею трымайце ў віджэце на працоўным стале.
-2. Пішыце, як кажаце: націсніце спалучэнне клавіш паверх любога акна, увядзіце адзін радок і націсніце Enter. Працуе на 13 мовах.
+2. Пішыце, як кажаце: націсніце спалучэнне клавіш паверх любога акна, увядзіце адзін радок і націсніце Enter. Працуе на 14 мовах.
 3. Не прапусціце ніводнага званка: за хвіліну да пачатку паверх усіх вокнаў з’явіцца невялікае акно з кнопкай «Падключыцца». Напаміны прыходзяць, нават калі каляндар згорнуты ў трэй.
 4. Праца і асабістае ў адным акне: усе вашы ўліковыя запісы Google, а перасячэнні паміж імі пазначаны.
 5. На свой густ: шэсць стыляў, у кожнага светлы і цёмны варыянт, і тры палітры ў Calm: жоўтая, пунсовая і фіялетавая.
@@ -522,7 +522,7 @@ Expected rating: 3+ / Everyone.
 > • Sin conexión, la app muestra la última agenda que cargó.
 > • Código fuente en GitHub, con licencia PolyForm Shield.
 >
-> Necesitas una cuenta de Google. La interfaz y la creación rápida funcionan en 13 idiomas: español, inglés, francés, portugués, alemán, ruso, ucraniano, bielorruso, japonés, chino, hindi, árabe y bengalí.
+> Necesitas una cuenta de Google. La interfaz y la creación rápida funcionan en 14 idiomas: español, inglés, francés, portugués, alemán, ruso, ucraniano, bielorruso, japonés, coreano, chino, hindi, árabe y bengalí.
 
 **Product features:**
 
@@ -545,14 +545,14 @@ Expected rating: 3+ / Everyone.
 - Festivos de 75 países y números de semana
 - Suscripciones a calendarios .ics
 - Sin anuncios, código fuente en GitHub (PolyForm Shield); sin conexión muestra la última agenda cargada
-- Interfaz y creación rápida en 13 idiomas, incluido el árabe de derecha a izquierda
+- Interfaz y creación rápida en 14 idiomas, incluido el árabe de derecha a izquierda
 
 **Search terms:** `calendario`, `widget de escritorio`, `agenda`, `planificador`, `recordatorios`, `horario`, `bloques de tiempo`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Calendar y Google Tasks en el escritorio de Windows. Arrastra una tarea a tu día y ten el próximo evento a la vista en un widget de escritorio.
-2. Escríbelo como lo dirías: pulsa el atajo encima de cualquier ventana, escribe una línea y pulsa Intro. Funciona en 13 idiomas.
+2. Escríbelo como lo dirías: pulsa el atajo encima de cualquier ventana, escribe una línea y pulsa Intro. Funciona en 14 idiomas.
 3. No te pierdas ninguna llamada: un minuto antes aparece encima de todo una pequeña ventana con Unirse. Los recordatorios llegan aunque el calendario esté en la bandeja.
 4. Trabajo y vida personal en una ventana: todas tus cuentas de Google, con los solapamientos entre ellas marcados.
 5. A tu gusto: seis estilos, cada uno en claro y oscuro, y tres paletas para Calm: amarilla, escarlata y violeta.
@@ -630,7 +630,7 @@ Expected rating: 3+ / Everyone.
 > • Hors ligne, l’application affiche le dernier emploi du temps chargé.
 > • Code source sur GitHub, sous licence PolyForm Shield.
 >
-> Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 13 langues : français, anglais, espagnol, portugais, allemand, russe, ukrainien, biélorusse, japonais, chinois, hindi, arabe et bengali.
+> Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 14 langues : français, anglais, espagnol, portugais, allemand, russe, ukrainien, biélorusse, japonais, coréen, chinois, hindi, arabe et bengali.
 
 **Product features:**
 
@@ -653,14 +653,14 @@ Expected rating: 3+ / Everyone.
 - Jours fériés de 75 pays et numéros de semaine
 - Abonnements à des agendas .ics
 - Sans publicité, code source sur GitHub (PolyForm Shield), fonctionne hors ligne avec le dernier emploi du temps chargé
-- Interface et ajout rapide en 13 langues, dont l’arabe, écrit de droite à gauche
+- Interface et ajout rapide en 14 langues, dont l’arabe, écrit de droite à gauche
 
 **Search terms:** `agenda`, `calendrier`, `widget de bureau`, `planning`, `rappels`, `emploi du temps`, `time blocking`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Agenda et Google Tasks sur votre bureau Windows. Glissez une tâche dans votre journée et gardez le prochain événement sous les yeux dans un widget de bureau.
-2. Écrivez comme vous parlez : appuyez sur le raccourci par-dessus n’importe quelle fenêtre, tapez une ligne et appuyez sur Entrée. Fonctionne en 13 langues.
+2. Écrivez comme vous parlez : appuyez sur le raccourci par-dessus n’importe quelle fenêtre, tapez une ligne et appuyez sur Entrée. Fonctionne en 14 langues.
 3. Ne ratez plus aucun appel : une minute avant, une petite fenêtre avec Rejoindre s’affiche au-dessus de tout. Les rappels arrivent même quand l’agenda est dans la zone de notification.
 4. Pro et perso dans une seule fenêtre : tous vos comptes Google, et les chevauchements entre eux sont signalés.
 5. À votre image : six styles, chacun en clair et en sombre, et trois palettes pour Calm : jaune, écarlate et violette.
@@ -738,7 +738,7 @@ Expected rating: 3+ / Everyone.
 > • Sem internet, o app mostra a última programação carregada.
 > • Código-fonte no GitHub, com licença PolyForm Shield.
 >
-> É necessária uma conta do Google. A interface e a criação rápida funcionam em 13 idiomas: português, inglês, espanhol, francês, alemão, russo, ucraniano, bielorrusso, japonês, chinês, hindi, árabe e bengali.
+> É necessária uma conta do Google. A interface e a criação rápida funcionam em 14 idiomas: português, inglês, espanhol, francês, alemão, russo, ucraniano, bielorrusso, japonês, coreano, chinês, hindi, árabe e bengali.
 
 **Product features:**
 
@@ -761,14 +761,14 @@ Expected rating: 3+ / Everyone.
 - Feriados de 75 países e números da semana
 - Assinaturas de agendas .ics
 - Sem anúncios, código-fonte no GitHub (PolyForm Shield); sem internet mostra a última programação carregada
-- Interface e criação rápida em 13 idiomas, incluindo árabe da direita para a esquerda
+- Interface e criação rápida em 14 idiomas, incluindo árabe da direita para a esquerda
 
 **Search terms:** `agenda`, `calendário`, `widget`, `planejador`, `lembretes`, `compromissos`, `time blocking`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Agenda e Google Tarefas na área de trabalho do Windows. Arraste uma tarefa para o seu dia e veja o próximo evento em um widget na área de trabalho.
-2. Escreva do jeito que você fala: pressione o atalho sobre qualquer janela, digite uma linha e pressione Enter. Funciona em 13 idiomas.
+2. Escreva do jeito que você fala: pressione o atalho sobre qualquer janela, digite uma linha e pressione Enter. Funciona em 14 idiomas.
 3. Nunca perca uma chamada: um minuto antes, uma pequena janela com Participar aparece por cima de tudo. Os lembretes chegam mesmo com a agenda na bandeja.
 4. Trabalho e vida pessoal na mesma janela: todas as suas contas do Google, com as sobreposições entre elas marcadas.
 5. Do seu jeito: seis estilos, cada um em claro e escuro, e três paletas para o Calm: amarela, escarlate e violeta.
@@ -846,7 +846,7 @@ Expected rating: 3+ / Everyone.
 > • Offline zeigt die App die zuletzt geladenen Termine.
 > • Quellcode auf GitHub, unter der PolyForm-Shield-Lizenz.
 >
-> Ein Google-Konto ist erforderlich. Oberfläche und Schnelleingabe gibt es in 13 Sprachen: Englisch, Spanisch, Französisch, Portugiesisch, Deutsch, Russisch, Ukrainisch, Belarussisch, Japanisch, Chinesisch, Hindi, Arabisch und Bengalisch.
+> Ein Google-Konto ist erforderlich. Oberfläche und Schnelleingabe gibt es in 14 Sprachen: Englisch, Spanisch, Französisch, Portugiesisch, Deutsch, Russisch, Ukrainisch, Belarussisch, Japanisch, Koreanisch, Chinesisch, Hindi, Arabisch und Bengalisch.
 
 **Product features:**
 
@@ -869,14 +869,14 @@ Expected rating: 3+ / Everyone.
 - Feiertage aus 75 Ländern und Kalenderwochen
 - Abos von .ics-Kalendern
 - Keine Werbung, Quellcode auf GitHub (PolyForm Shield), offline mit den zuletzt geladenen Terminen
-- Oberfläche und Schnelleingabe in 13 Sprachen, auch Arabisch von rechts nach links
+- Oberfläche und Schnelleingabe in 14 Sprachen, auch Arabisch von rechts nach links
 
 **Search terms:** `kalender`, `desktop widget`, `terminplaner`, `planer`, `erinnerungen`, `termine`, `time blocking`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Kalender und Google Tasks auf deinem Windows-Desktop. Zieh eine Aufgabe in deinen Tag und behalte den nächsten Termin im Desktop-Widget im Blick.
-2. Schreib es, wie du es sagst: Drück in einem beliebigen Fenster das Tastenkürzel, tippe eine Zeile und drück die Eingabetaste. Funktioniert in 13 Sprachen.
+2. Schreib es, wie du es sagst: Drück in einem beliebigen Fenster das Tastenkürzel, tippe eine Zeile und drück die Eingabetaste. Funktioniert in 14 Sprachen.
 3. Kein Anruf mehr verpasst: Eine Minute vorher erscheint über allem ein kleines Fenster mit „Beitreten“. Erinnerungen kommen auch, wenn der Kalender im Infobereich liegt.
 4. Arbeit und Privates in einem Fenster: alle deine Google-Konten, und Überschneidungen zwischen ihnen werden markiert.
 5. Ganz nach deinem Geschmack: sechs Stile, jeweils hell und dunkel, und drei Paletten für Calm: Gelb, Scharlachrot und Violett.
@@ -954,7 +954,7 @@ Expected rating: 3+ / Everyone.
 > • オフラインのときは、最後に読み込んだ予定を表示します。
 > • ソースコードは GitHub で公開しています（PolyForm Shield ライセンス）。
 >
-> Google アカウントが必要です。画面とクイック追加は、英語、スペイン語、フランス語、ポルトガル語、ドイツ語、ロシア語、ウクライナ語、ベラルーシ語、日本語、中国語、ヒンディー語、アラビア語、ベンガル語の 13 言語に対応しています。
+> Google アカウントが必要です。画面とクイック追加は、英語、スペイン語、フランス語、ポルトガル語、ドイツ語、ロシア語、ウクライナ語、ベラルーシ語、日本語、韓国語、中国語、ヒンディー語、アラビア語、ベンガル語の 14 言語に対応しています。
 
 **Product features:**
 
@@ -977,14 +977,14 @@ Expected rating: 3+ / Everyone.
 - 75 か国の祝日と週番号
 - .ics カレンダーの購読
 - 広告なし。ソースコードは GitHub で公開（PolyForm Shield）。オフラインでは最後に読み込んだ予定を表示
-- 画面とクイック追加は 13 言語に対応（右から左に書くアラビア語も）
+- 画面とクイック追加は 14 言語に対応（右から左に書くアラビア語も）
 
 **Search terms:** `カレンダー`, `ウィジェット`, `スケジュール`, `予定表`, `リマインダー`, `手帳`, `タイムブロッキング`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google カレンダーと Google ToDo リストを Windows のデスクトップに。タスクをその日の予定へドラッグし、次の予定はデスクトップ ウィジェットで確認できます。
-2. 話すように入力：どのウィンドウの上でもショートカットキーを押し、1 行入力して Enter を押すだけ。13 言語に対応しています。
+2. 話すように入力：どのウィンドウの上でもショートカットキーを押し、1 行入力して Enter を押すだけ。14 言語に対応しています。
 3. 通話を見逃さない：開始 1 分前に、「参加」ボタンのある小さなウィンドウがすべてのウィンドウの上に表示されます。カレンダーがタスクトレイにあっても通知は届きます。
 4. 仕事もプライベートも 1 つのウィンドウで：お持ちの Google アカウントをすべて表示でき、アカウント間で重なる予定には印が付きます。
 5. 自分好みに：ライトとダークに対応した 6 つのスタイル。Calm ではイエロー、スカーレット、バイオレットの 3 つのパレットを選べます。
@@ -1003,6 +1003,112 @@ Expected rating: 3+ / Everyone.
 **Copyright and trademark info:** © 2026 Hushwhale™
 
 **Additional license terms:** https://calmcalendar.co.uk/ja/terms.html
+
+## Korean (ko-kr)
+
+**Product name:** Calm Calendar
+
+**Short description:**
+
+> 광고 없는 Windows 앱에서 Google Calendar와 Google Tasks를 사용하세요. 어느 앱에서나 말하듯이 일정을 추가하고, 회의를 놓치지 않도록 알림을 받습니다.
+
+**Description:**
+
+> Calm Calendar에는 Microsoft Edge WebView2 Runtime이 필요합니다. 설치되어 있지 않으면 앱을 시작할 때 자동으로 다운로드해 설치합니다. 이때 인터넷 연결이 필요합니다.
+>
+> Calm Calendar는 Google Calendar와 Google Tasks를 Windows 데스크톱에서 사용할 수 있게 해 주는 앱입니다. 광고가 없고, 브라우저 탭을 열어 둘 필요도 없습니다. 일정을 일, 주, 월 또는 앞으로 4주간의 목록으로 볼 수 있습니다.
+>
+> [한 주 일정에 할 일까지]
+> • Google Tasks의 할 일이 사이드 패널과 해당 날짜에 표시됩니다.
+> • 할 일을 다른 날로 끌어서 옮기거나, 시간 위에 놓아 1시간을 비워 두세요.
+> • 일정을 끌어서 옮기거나 길이를 바꾸고, Ctrl+Z로 되돌릴 수 있습니다.
+>
+> [말하듯이 입력]
+> • “내일 오후 7시 영어 수업 50분 #개인”이라고 입력하면 내일 오후 7시부터 50분 동안의 일정이 ‘개인’ 캘린더에 추가됩니다.
+> • Ctrl+Alt+Space 키를 누르면 어느 앱 위에나 같은 입력란이 열리므로 캘린더로 전환할 필요가 없습니다.
+>
+> [회의를 놓치지 않게]
+> • Google Meet, Zoom, Teams 등의 회의에는 일정, 위젯, 트레이, 알림에 ‘참여’ 버튼이 표시됩니다.
+> • Google Calendar 일정 알림을 Windows 알림으로 받습니다. 알림은 일정 양식에서 일정마다 최대 5개까지 설정할 수 있습니다.
+> • 알림 소리는 Windows 소리, 내장된 소리 3개, 내 WAV 또는 MP3 파일 중에서 고를 수 있습니다.
+> • 알림을 자주 놓친다면 시작 1분 전에 모든 창 위에 작은 창이 뜨도록 설정하세요.
+> • 바탕 화면 위젯에는 시계, 다음 일정까지 남은 시간, 월간 캘린더, 이어지는 일정이 표시됩니다. 트레이 아이콘을 클릭하면 오늘과 내일의 일정을 볼 수 있습니다.
+> • 위젯에는 간단히 보기도 있습니다. 시계, 다음 일정, 오늘 할 일 개수만 표시됩니다.
+>
+> [업무와 개인 일정을 한 창에서]
+> • 여러 Google 계정을 한 창에서 사용할 수 있습니다.
+> • 서로 다른 계정의 일정이 겹치면 둘 다 빨간색으로 표시됩니다.
+>
+> [모두에게 맞는 시간]
+> • 참석자를 초대하면 바쁜지 확인할 수 있습니다.
+> • ‘시간 찾기’는 모두가 한가한 가장 가까운 시간을 보여 줍니다.
+> • 언제 시간이 되는지 묻는 사람에게는 빈 시간을 텍스트로 복사해 채팅에 붙여넣으세요.
+>
+> [내 취향에 맞게]
+> • 밝게와 어둡게를 지원하는 6가지 스타일이 있고 글꼴도 고를 수 있습니다. 새로운 Calm 스타일에는 옐로, 스칼릿, 바이올렛의 세 가지 팔레트가 있습니다.
+> • 거의 모든 작업을 키보드로 할 수 있습니다. Ctrl+K를 누르면 명령 메뉴가 열리고, ?를 누르면 모든 단축키가 표시됩니다.
+>
+> [그 밖의 기능]
+> • 일정 전 이동 시간: 주간 및 일간 보기에 띠로 표시되며, ‘빈 시간’ 패널에서는 바쁜 시간으로 계산됩니다.
+> • 두 번째 시간대: 주간 및 일간 보기에 시간 열이 하나 더 표시되어 다른 도시와 회의할 때 편리합니다.
+> • 75개국의 공휴일과 .ics 링크로 추가하는 캘린더(수업 시간표, 경기 일정 등)를 지원합니다.
+> • 컴퓨터의 파일을 일정에 첨부하세요. 파일은 그 일정이 있는 계정의 Google Drive에 업로드됩니다.
+> • 일정 카드에서 바로 초대에 응답할 수 있습니다.
+>
+> [내 캘린더는 나만의 것]
+> • 캘린더 데이터는 내 PC와 Google 사이에서만 오가며 저희에게 전송되지 않습니다.
+> • 할 일, Drive 파일, 참석자의 한가함/바쁨 정보에 대한 액세스는 선택 사항이며 로그인할 때 각각 체크박스가 있습니다.
+> • 익명 사용 통계에는 캘린더나 계정의 내용이 포함되지 않습니다. 설정에서 끌 수 있습니다.
+> • 오프라인일 때는 마지막으로 불러온 일정이 표시됩니다.
+> • 소스 코드는 GitHub에 PolyForm Shield 라이선스로 공개되어 있습니다.
+>
+> Google 계정이 필요합니다. 인터페이스와 빠른 추가는 한국어, 영어, 스페인어, 프랑스어, 포르투갈어, 독일어, 러시아어, 우크라이나어, 벨라루스어, 일본어, 중국어, 힌디어, 아랍어, 벵골어의 14개 언어를 지원합니다.
+
+**Product features:**
+
+- Google Tasks를 사이드 패널과 해당 날짜에 표시, 할 일을 날짜나 시간으로 끌어서 옮기기
+- 일정을 끌어서 옮기거나 길이 변경, Ctrl+Z로 실행 취소
+- Google Calendar를 일, 주, 월, 일정 보기로 표시
+- 빠른 추가: “내일 오후 7시 헬스장 50분”처럼 입력, 어느 앱에서나 Ctrl+Alt+Space
+- Google Meet, Zoom, Teams 등의 회의에 참여하는 버튼
+- Google Calendar 알림을 원하는 소리의 Windows 알림으로, 회의 전에 모든 창 위에 뜨는 알림도 선택 가능
+- 시계, 남은 시간, 월간 캘린더, 예정된 일정이 있는 바탕 화면 위젯, 전체 또는 간단히 보기
+- 트레이 아이콘을 클릭해 오늘과 내일의 일정 확인
+- 여러 Google 계정을 한 창에서, 겹치는 일정 표시
+- 시간 찾기: 참석자가 바쁜지 확인하고 모두가 한가한 시간 선택
+- 빈 시간을 텍스트로 복사해 채팅에 붙여넣기
+- 밝게와 어둡게를 지원하는 6가지 스타일, Calm 스타일의 세 가지 팔레트, 글꼴 선택, 유리 효과
+- 단축키와 명령 메뉴(Ctrl+K)
+- 반복 일정, 참석자, 초대 응답
+- Google Drive를 통해 컴퓨터의 파일 첨부
+- 두 번째 시간대와 일정별 시간대
+- 75개국의 공휴일과 주 번호
+- .ics 캘린더 구독
+- 광고 없음, GitHub에 소스 코드 공개(PolyForm Shield), 오프라인에서도 마지막으로 불러온 일정 표시
+- 14개 언어로 된 인터페이스와 빠른 추가, 오른쪽에서 왼쪽으로 쓰는 아랍어 포함
+
+**Search terms:** `캘린더`, `달력`, `위젯`, `일정 관리`, `스케줄러`, `알림`, `플래너`
+
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Windows 데스크톱에서 만나는 Google Calendar와 Google Tasks. 할 일을 하루 일정으로 끌어다 놓고, 다음 일정은 바탕 화면 위젯에서 확인하세요.
+2. 말하듯이 입력하세요. 어느 창에서나 단축키를 누르고 한 줄을 입력한 다음 Enter 키를 누르면 됩니다. 14개 언어를 지원합니다.
+3. 회의를 놓치지 마세요. 시작 1분 전에 ‘참여’ 버튼이 있는 작은 창이 모든 창 위에 표시됩니다. 캘린더가 트레이에 있어도 알림이 옵니다.
+4. 업무와 개인 일정을 한 창에서. 모든 Google 계정을 함께 보고, 계정 간에 겹치는 일정도 확인할 수 있습니다.
+5. 내 취향에 맞게. 밝게와 어둡게를 지원하는 6가지 스타일이 있으며, Calm에는 옐로, 스칼릿, 바이올렛의 세 가지 팔레트가 있습니다.
+6. 모든 작업을 키보드로. Ctrl+K를 누르면 명령 메뉴가 열리고, ?를 누르면 모든 단축키가 표시됩니다.
+7. 모두에게 맞는 시간 찾기. 누가 바쁜지 확인하고 모두가 한가한 가장 가까운 시간을 고르세요. 내 빈 시간은 텍스트로 공유할 수 있습니다.
+8. 내 캘린더는 나만의 것. 일정은 내 PC와 Google 사이에서만 오갑니다. 광고가 없고, 소스 코드는 GitHub에 공개되어 있으며, 사용 통계는 끌 수 있습니다.
+9. 시계, 다음 일정까지 남은 시간, 월간 캘린더, 이어지는 일정이 있는 바탕 화면 위젯. 버튼 하나로 작게 접힙니다.
+10. 일정마다 카드 한 장. 회의에 참여하고, 첨부파일을 보고, 일정을 수정, 복제, 삭제할 수 있습니다.
+
+**What's new in this version** (of the release that brings Korean; join it with that release's own notes):
+
+> - 이제 Calm Calendar를 한국어로 사용할 수 있습니다. 메뉴와 날짜는 물론, “내일 오후 7시 저녁 식사”처럼 한국어로 입력하는 빠른 추가도 지원합니다.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/ko/terms.html
 
 ## Chinese, Simplified (zh-cn)
 
@@ -1062,7 +1168,7 @@ Expected rating: 3+ / Everyone.
 > • 离线时，应用会显示最近一次加载的日程。
 > • 源代码在 GitHub 上公开，采用 PolyForm Shield 许可证。
 >
-> 需要 Google 账号。界面和快速添加支持 13 种语言：英语、西班牙语、法语、葡萄牙语、德语、俄语、乌克兰语、白俄罗斯语、日语、中文、印地语、阿拉伯语和孟加拉语。
+> 需要 Google 账号。界面和快速添加支持 14 种语言：英语、西班牙语、法语、葡萄牙语、德语、俄语、乌克兰语、白俄罗斯语、日语、韩语、中文、印地语、阿拉伯语和孟加拉语。
 
 **Product features:**
 
@@ -1085,14 +1191,14 @@ Expected rating: 3+ / Everyone.
 - 75 个国家的法定节假日和周数
 - 订阅 .ics 日历
 - 无广告；源代码在 GitHub 上公开（PolyForm Shield）；离线时显示最近加载的日程
-- 界面和快速添加支持 13 种语言，包括从右到左书写的阿拉伯语
+- 界面和快速添加支持 14 种语言，包括从右到左书写的阿拉伯语
 
 **Search terms:** `日历`, `桌面小组件`, `日程`, `日程安排`, `提醒`, `计划`, `时间块`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Windows 桌面上的 Google 日历和 Google Tasks。把任务拖进当天的安排，用桌面小组件随时查看下一个活动。
-2. 像说话一样输入：在任何窗口上按下快捷键，输入一行文字，再按 Enter。支持 13 种语言。
+2. 像说话一样输入：在任何窗口上按下快捷键，输入一行文字，再按 Enter。支持 14 种语言。
 3. 不再错过通话：开始前一分钟，带“加入”按钮的小窗口会显示在所有窗口之上。即使日历在托盘中，也能收到提醒。
 4. 工作与生活同在一个窗口：你的所有 Google 账号都在这里，账号之间冲突的活动会被标出。
 5. 按你的喜好来：六种风格，每种都有浅色和深色版本；Calm 还有三种配色：黄色、猩红和紫色。
@@ -1170,7 +1276,7 @@ Expected rating: 3+ / Everyone.
 > • इंटरनेट न होने पर ऐप आखिरी बार लोड किया गया शेड्यूल दिखाता है।
 > • सोर्स कोड GitHub पर, PolyForm Shield लाइसेंस के तहत।
 >
-> Google खाता ज़रूरी है। इंटरफ़ेस और झटपट जोड़ना 13 भाषाओं में काम करते हैं: हिन्दी, अंग्रेज़ी, स्पेनिश, फ़्रेंच, पुर्तगाली, जर्मन, रूसी, यूक्रेनी, बेलारूसी, जापानी, चीनी, अरबी और बांग्ला।
+> Google खाता ज़रूरी है। इंटरफ़ेस और झटपट जोड़ना 14 भाषाओं में काम करते हैं: हिन्दी, अंग्रेज़ी, स्पेनिश, फ़्रेंच, पुर्तगाली, जर्मन, रूसी, यूक्रेनी, बेलारूसी, जापानी, कोरियाई, चीनी, अरबी और बांग्ला।
 
 **Product features:**
 
@@ -1193,14 +1299,14 @@ Expected rating: 3+ / Everyone.
 - 75 देशों की छुट्टियाँ और हफ़्ते के नंबर
 - .ics कैलेंडर की सदस्यता
 - कोई विज्ञापन नहीं, सोर्स कोड GitHub पर (PolyForm Shield), ऑफ़लाइन होने पर आखिरी बार लोड किया गया शेड्यूल
-- 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएँ से बाएँ लिखी जाने वाली अरबी भी
+- 14 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएँ से बाएँ लिखी जाने वाली अरबी भी
 
 **Search terms:** `कैलेंडर`, `विजेट`, `शेड्यूल`, `रिमाइंडर`, `प्लानर`, `डायरी`, `टाइम ब्लॉकिंग`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. आपके Windows डेस्कटॉप पर Google Calendar और Tasks। टास्क को खींचकर अपने दिन में रखें और अगला इवेंट डेस्कटॉप विजेट में देखें।
-2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएँ, एक लाइन लिखें और Enter दबाएँ। 13 भाषाओं में काम करता है।
+2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएँ, एक लाइन लिखें और Enter दबाएँ। 14 भाषाओं में काम करता है।
 3. कोई कॉल न छूटे: कॉल से एक मिनट पहले “जुड़ें” बटन वाली छोटी विंडो सबसे ऊपर आ जाती है। कैलेंडर ट्रे में हो, तब भी रिमाइंडर आते हैं।
 4. काम और निजी, एक ही विंडो में: आपके सभी Google खाते, और उनके बीच टकराने वाले इवेंट पर निशान।
 5. अपने ढंग से सजाएँ: छह शैलियाँ, हर एक का हल्का और गहरा रूप, और Calm के तीन पैलेट: पीला, चटक लाल और बैंगनी।
@@ -1278,7 +1384,7 @@ Expected rating: 3+ / Everyone.
 > • عند انقطاع الاتصال يعرض التطبيق آخر جدول حمّله.
 > • الشيفرة المصدرية على GitHub بترخيص PolyForm Shield.
 >
-> يلزم حساب Google. الواجهة والإضافة السريعة متاحتان بـ 13 لغة: العربية والإنجليزية والإسبانية والفرنسية والبرتغالية والألمانية والروسية والأوكرانية والبيلاروسية واليابانية والصينية والهندية والبنغالية. العربية من اليمين إلى اليسار بالكامل، والإضافة السريعة تفهم الأرقام ٠١٢٣ أيضًا.
+> يلزم حساب Google. الواجهة والإضافة السريعة متاحتان بـ 14 لغة: العربية والإنجليزية والإسبانية والفرنسية والبرتغالية والألمانية والروسية والأوكرانية والبيلاروسية واليابانية والكورية والصينية والهندية والبنغالية. العربية من اليمين إلى اليسار بالكامل، والإضافة السريعة تفهم الأرقام ٠١٢٣ أيضًا.
 
 **Product features:**
 
@@ -1301,14 +1407,14 @@ Expected rating: 3+ / Everyone.
 - العطلات الرسمية في 75 دولة وأرقام الأسابيع
 - الاشتراك في تقويمات ‎.ics
 - بلا إعلانات، والشيفرة المصدرية على GitHub (PolyForm Shield)، ويعرض دون اتصال آخر جدول محمّل
-- الواجهة والإضافة السريعة بـ 13 لغة، منها العربية من اليمين إلى اليسار
+- الواجهة والإضافة السريعة بـ 14 لغة، منها العربية من اليمين إلى اليسار
 
 **Search terms:** `تقويم`, `أداة سطح المكتب`, `جدول المواعيد`, `مواعيد`, `تذكيرات`, `منظم`, `تنظيم الوقت`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. تقويم Google ومهام Google على سطح مكتب Windows. اسحب مهمة إلى يومك، وأبقِ حدثك التالي أمامك في أداة سطح المكتب.
-2. اكتبها كما تقولها: اضغط الاختصار فوق أي نافذة، واكتب سطرًا واحدًا، ثم اضغط Enter. تعمل بـ 13 لغة.
+2. اكتبها كما تقولها: اضغط الاختصار فوق أي نافذة، واكتب سطرًا واحدًا، ثم اضغط Enter. تعمل بـ 14 لغة.
 3. لن تفوتك أي مكالمة: قبلها بدقيقة تظهر فوق كل النوافذ نافذة صغيرة فيها زر «انضمام». وتصلك التذكيرات حتى والتقويم في علبة النظام.
 4. العمل والحياة الشخصية في نافذة واحدة: كل حسابات Google لديك، مع علامة على التعارضات بينها.
 5. اجعله على ذوقك: ستة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وثلاث لوحات ألوان لنمط Calm: الأصفر والقرمزي والبنفسجي.
@@ -1386,7 +1492,7 @@ Expected rating: 3+ / Everyone.
 > • ইন্টারনেট না থাকলে অ্যাপটি শেষবার লোড করা সময়সূচি দেখায়।
 > • সোর্স কোড GitHub-এ, PolyForm Shield লাইসেন্সের অধীনে।
 >
-> একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত যোগ ১৩টি ভাষায় কাজ করে: বাংলা, ইংরেজি, স্প্যানিশ, ফরাসি, পর্তুগিজ, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, জাপানি, চীনা, হিন্দি ও আরবি। দ্রুত যোগ বাংলা অঙ্কও বোঝে।
+> একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত যোগ ১৪টি ভাষায় কাজ করে: বাংলা, ইংরেজি, স্প্যানিশ, ফরাসি, পর্তুগিজ, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, জাপানি, কোরীয়, চীনা, হিন্দি ও আরবি। দ্রুত যোগ বাংলা অঙ্কও বোঝে।
 
 **Product features:**
 
@@ -1409,14 +1515,14 @@ Expected rating: 3+ / Everyone.
 - ৭৫টি দেশের সরকারি ছুটি ও সপ্তাহের নম্বর
 - .ics ক্যালেন্ডারের সাবস্ক্রিপশন
 - বিজ্ঞাপন নেই, সোর্স কোড GitHub-এ (PolyForm Shield), অফলাইনে শেষবার লোড করা সময়সূচি
-- ১৩টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
+- ১৪টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
 
 **Search terms:** `ক্যালেন্ডার`, `উইজেট`, `সময়সূচি`, `রিমাইন্ডার`, `প্ল্যানার`, `ডায়েরি`, `টাইম ব্লকিং`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. আপনার Windows ডেস্কটপে Google Calendar আর Tasks। টাস্ক টেনে দিনের মধ্যে রাখুন, আর পরের ইভেন্ট দেখুন ডেস্কটপ উইজেটে।
-2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। ১৩টি ভাষায় কাজ করে।
+2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। ১৪টি ভাষায় কাজ করে।
 3. কোনো কল আর মিস হবে না: কলের এক মিনিট আগে “যোগ দিন” বোতামসহ একটি ছোট উইন্ডো সবকিছুর ওপরে আসে। ক্যালেন্ডার ট্রেতে থাকলেও রিমাইন্ডার আসে।
 4. কাজ আর ব্যক্তিগত, এক উইন্ডোতে: আপনার সব Google অ্যাকাউন্ট, আর তাদের মধ্যে সময়ের সংঘাত চিহ্নিত।
 5. নিজের মতো করে সাজান: ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর Calm-এর তিনটি প্যালেট: হলুদ, উজ্জ্বল লাল ও বেগুনি।

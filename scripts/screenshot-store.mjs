@@ -140,7 +140,7 @@ const quickAdd = async () => {
   });
   await feature("screenshot-quick-add-store", {
     title: "Type it the way you say it",
-    text: "One line over any window: press the shortcut, type, press Enter. Works in 13 languages.",
+    text: "One line over any window: press the shortcut, type, press Enter. Works in 14 languages.",
     extra: `${key("Ctrl")} ${plus} ${key("Alt")} ${plus} ${key("Space")}<div style="margin-top:44px">${PHRASES.map((phrase) => chip(phrase)).join("")}</div>`,
     art: at("left:560px;top:72px", otherProgram(LIGHT)) + at("left:613px;top:250px", img(quick, 1.35, SHADOW)),
   });

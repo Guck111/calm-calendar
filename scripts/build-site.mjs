@@ -42,6 +42,7 @@ const LANGS = {
   be: { name: "Беларуская", hreflang: "be", locale: "be_BY" },
   zh: { name: "中文（简体）", hreflang: "zh-Hans", locale: "zh_CN" },
   ja: { name: "日本語", hreflang: "ja", locale: "ja_JP" },
+  ko: { name: "한국어", hreflang: "ko", locale: "ko_KR" },
   hi: { name: "हिन्दी", hreflang: "hi", locale: "hi_IN" },
   bn: { name: "বাংলা", hreflang: "bn", locale: "bn_BD" },
   ar: { name: "العربية", hreflang: "ar", locale: "ar_AR", rtl: true },

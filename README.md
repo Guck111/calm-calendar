@@ -1,6 +1,6 @@
 # Calm Calendar — Google Calendar app for Windows
 
-**A free, ad-free desktop calendar for Windows 10 and 11 that works with your Google Calendar.** Day, week, month and schedule views, a desktop widget, quick add from one line in 13 languages, Google Tasks next to your events, a Join button for Google Meet, Zoom and Teams, reminders as Windows notifications and a tray agenda.
+**A free, ad-free desktop calendar for Windows 10 and 11 that works with your Google Calendar.** Day, week, month and schedule views, a desktop widget, quick add from one line in 14 languages, Google Tasks next to your events, a Join button for Google Meet, Zoom and Teams, reminders as Windows notifications and a tray agenda.
 
 [![Latest release](https://img.shields.io/github/v/release/Guck111/calm-calendar?label=download&color=4f7cff)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![Website](https://img.shields.io/badge/website-calmcalendar.co.uk-2ea44f)](https://calmcalendar.co.uk)
@@ -37,7 +37,7 @@ Google has no Calendar app for Windows, and the Windows Calendar and Mail apps a
 - **Google Tasks:** your task lists in the side panel and tasks on their day; drag a task to another day, or onto a time to block an hour for it.
 - **Find a time:** see whether guests are busy and pick the nearest time when everyone is free.
 - **Attachments:** a Google Drive file by its link, or a file from your computer uploaded to your Drive.
-- **Quick add:** type "lunch with Anna tomorrow 13:00" in one line — works in 13 languages, also from any app with `Ctrl+Alt+Space`.
+- **Quick add:** type "lunch with Anna tomorrow 13:00" in one line — works in 14 languages, also from any app with `Ctrl+Alt+Space`.
 - **Never miss a meeting:** a Join button for Google Meet, Zoom and Teams; Windows notifications; an optional hard-to-miss full-screen alert.
 - **Desktop widget, full or compact, and tray agenda:** today and tomorrow at a glance.
 - **Several Google accounts** in one window, with overlaps between them highlighted; .ics calendar subscriptions (Outlook, school, sports).
@@ -51,9 +51,9 @@ Google has no Calendar app for Windows, and the Windows Calendar and Mail apps a
 
 The full list, by area, is in [docs/features.md](docs/features.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
-### 13 languages
+### 14 languages
 
-English, Russian, Ukrainian, Belarusian, Spanish, French, Portuguese, German, Japanese, Chinese (Simplified), Hindi, Arabic (right to left) and Bengali — the interface and quick add. The language follows Windows and can be changed in Settings → Language. Dates follow the region: in en-US the week starts on Sunday and times use AM/PM.
+English, Russian, Ukrainian, Belarusian, Spanish, French, Portuguese, German, Japanese, Korean, Chinese (Simplified), Hindi, Arabic (right to left) and Bengali — the interface and quick add. The language follows Windows and can be changed in Settings → Language. Dates follow the region: in en-US the week starts on Sunday and times use AM/PM.
 
 ### Keyboard shortcuts
 
@@ -159,7 +159,7 @@ Component tests (`src/ui/*.test.tsx`) render single React components in jsdom wi
 
 #### Interface tests (Playwright)
 
-`npm run test:ui` runs the UI flows in the installed Google Chrome against `npm run dev` with mock data (it starts the dev server itself, or uses one already on port 1420). The clock is fixed at Wednesday 11 November 2026, 9:50, Warsaw time, so every run sees the same week. Tests are in `e2e/ui/*.e2e.ts`: quick add in all 13 languages, the event card and form, drag and resize, recurring events, time zones, guests, travel time, free time, the views, week numbers, holidays, search, settings, sign-out, the window error screen, right-to-left Arabic and the widget page. `keyboard-walk.e2e.ts` goes through every screen of the six windows by keyboard (`walker.ts` says what it checks); a new screen is one more line of its `SCREENS`. In CI they run split across four runners on every push to `main` and on every pull request that changes more than texts. On a failure, `npx playwright show-trace test-results\…\trace.zip` replays it.
+`npm run test:ui` runs the UI flows in the installed Google Chrome against `npm run dev` with mock data (it starts the dev server itself, or uses one already on port 1420). The clock is fixed at Wednesday 11 November 2026, 9:50, Warsaw time, so every run sees the same week. Tests are in `e2e/ui/*.e2e.ts`: quick add in all 14 languages, the event card and form, drag and resize, recurring events, time zones, guests, travel time, free time, the views, week numbers, holidays, search, settings, sign-out, the window error screen, right-to-left Arabic and the widget page. `keyboard-walk.e2e.ts` goes through every screen of the six windows by keyboard (`walker.ts` says what it checks); a new screen is one more line of its `SCREENS`. In CI they run split across four runners on every push to `main` and on every pull request that changes more than texts. On a failure, `npx playwright show-trace test-results\…\trace.zip` replays it.
 
 #### App tests (Edge WebDriver)
 

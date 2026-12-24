@@ -3,7 +3,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 
 const SITE = "https://calmcalendar.test/";
 const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
-const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
+const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "ko", "hi", "bn", "ar"];
 const GUIDES = ["google-calendar-desktop.html", "google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "offline-calendar.html", "outlook-calendar.html", "quick-add.html"];
 const PAGES = ["index.html", "styles.html", "widget.html", ...GUIDES, "privacy.html", "terms.html"];
 
@@ -56,12 +56,23 @@ const paleTexts = async (page: Page) => {
     return found;
   });
   await page.addStyleTag({ content: "* { color: transparent !important; text-shadow: none !important; transition: none !important }" });
-  const picture = (await page.screenshot({ fullPage: true, animations: "disabled" })).toString("base64");
+  // the browser draws at most 16384 px at once and repeats the top of the page below that
+  const PART = 8000;
+  const { width, height } = await page.evaluate(() => ({ width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight }));
+  const pictures: string[] = [];
+  for (let y = 0; y < height; y += PART) {
+    const clip = { x: 0, y, width, height: Math.min(PART, height - y) };
+    pictures.push((await page.screenshot({ fullPage: true, clip, animations: "disabled" })).toString("base64"));
+  }
   return page.evaluate(
-    async ({ picture, texts }) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${picture}`;
-      await image.decode();
+    async ({ pictures, texts, width, height, part }) => {
+      const images = await Promise.all(
+        pictures.map(async (picture) => {
+          const image = Object.assign(new Image(), { src: `data:image/png;base64,${picture}` });
+          await image.decode();
+          return image;
+        }),
+      );
       const canvas = document.createElement("canvas");
       const g = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
       const light = (rgb: number[]) => {
@@ -77,9 +88,9 @@ const paleTexts = async (page: Page) => {
         return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
       };
       const colors = texts.map((t) => light(rgbOf(t.color)));
-      canvas.width = image.width;
-      canvas.height = image.height;
-      g.drawImage(image, 0, 0);
+      canvas.width = width;
+      canvas.height = height;
+      images.forEach((image, i) => g.drawImage(image, 0, i * part));
       const bad: string[] = [];
       texts.forEach((t, i) => {
         for (const [x, y, w, h] of t.boxes) {
@@ -91,7 +102,7 @@ const paleTexts = async (page: Page) => {
       });
       return { bad, count: texts.length };
     },
-    { picture, texts },
+    { pictures, texts, width, height, part: PART },
   );
 };
 
@@ -195,7 +206,7 @@ test.describe("website", () => {
         const spaces = ((await page.locator(`#${id} .style-name`).textContent()) ?? "").split(" ").length - 1;
         const used = fonts.filter((font) => !(font.isCustomFont && font.glyphCount === spaces));
         expect(used, id).toHaveLength(1);
-        if (!["zh", "ja", "hi", "bn", "ar"].includes(lang)) expect(used[0].familyName, id).toContain(family);
+        if (!["zh", "ja", "ko", "hi", "bn", "ar"].includes(lang)) expect(used[0].familyName, id).toContain(family);
       }
     });
   }

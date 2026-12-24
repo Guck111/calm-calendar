@@ -17,7 +17,7 @@ import { packageLetters } from "./lib/font-letters.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
 const STORE_URL = "https://apps.microsoft.com/detail/9N5HZ8P1QRMW";
-const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
+const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "ko", "hi", "bn", "ar"];
 
 const pageOf = (lang, name) => readFileSync(join(SITE, lang === "en" ? "" : lang, name), "utf8");
 const home = (lang) => pageOf(lang, "index.html");
@@ -85,6 +85,7 @@ const FOR_GOOGLE_CALENDAR = {
   be: "для Google Календара",
   zh: "适用于 Google 日历的",
   ja: "Google カレンダー用の",
+  ko: "Google Calendar용",
   hi: "Google Calendar के लिए",
   bn: "Google Calendar-এর জন্য",
   ar: "لتقويم Google",
@@ -151,7 +152,7 @@ describe("website: how search engines name it", () => {
   it.each(LANGS)("%s: the text under a shared link calls it an app for Google Calendar and does not count the languages", (lang) => {
     const { og_description } = stringsOf(lang);
     expect(og_description).toContain(FOR_GOOGLE_CALENDAR[lang]);
-    expect(og_description).not.toMatch(/13|১৩/);
+    expect(og_description).not.toMatch(/1[34]|১[৩৪]/);
   });
 
   it.each(LANGS)("%s: neither the titles nor the descriptions have an em dash", (lang) => {
@@ -307,7 +308,7 @@ describe("website: visit counter", () => {
 });
 
 describe("website: privacy policy", () => {
-  it.each(LANGS.filter((lang) => !["ja", "zh"].includes(lang)))("%s: separates the masked address example from the previous word", (lang) => {
+  it.each(LANGS.filter((lang) => !["ja", "ko", "zh"].includes(lang)))("%s: separates the masked address example from the previous word", (lang) => {
     const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
     expect(policy).toContain(" (<code>a***@gmail.com</code>)");
   });
@@ -325,7 +326,7 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-20", sha256: "19e68fd84066094dcbeee5511c7970d9f59ed0547dc86a08905ded349b25a3fb" };
+    const POLICY = { date: "2026-12-20", sha256: "a6191accc1f6f5f1ceba6a69ca665251b817b1f8cb72cedf97d1e418a4d71ac3" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
@@ -350,6 +351,7 @@ describe("website: privacy policy", () => {
     ["hi", "सबटास्क"],
     ["bn", "সাবটাস্ক"],
     ["ja", "サブタスク"],
+    ["ko", "하위 할 일"],
     ["zh", "子任务"],
   ])("%s: the privacy policy tells, in the app's words, whether a new task is a subtask, roughly how many are open and what the side panel shows", (lang, subtask) => {
     const policy = textOf(pageOf(lang, "privacy.html")).toLowerCase();
@@ -469,6 +471,7 @@ describe("website: widget page", () => {
     be: { 3: "тры", 5: "пяць" },
     zh: { 3: "三", 5: "五" },
     ja: { 3: "3 件", 5: "5 件" },
+    ko: { 3: "3개", 5: "5개" },
     hi: { 3: "तीन", 5: "पाँच" },
     bn: { 3: "তিনটি", 5: "পাঁচটি" },
     ar: { 3: "ثلاث", 5: "الخمسة" },
@@ -700,7 +703,7 @@ describe("website: guides", () => {
 });
 
 describe("website: guide to Google Tasks", () => {
-  const THREE = { en: "three", es: "tres", pt: "três", fr: "trois", de: "drei", ru: "трёх", uk: "трьох", be: "трох", zh: "三", ja: "3 件", hi: "तीन", bn: "তিনটি", ar: "ثلاث" };
+  const THREE = { en: "three", es: "tres", pt: "três", fr: "trois", de: "drei", ru: "трёх", uk: "трьох", be: "трох", zh: "三", ja: "3 件", ko: "3개", hi: "तीन", bn: "তিনটি", ar: "ثلاث" };
 
   it.each(LANGS)("%s: says how many tasks the widget shows, as many as it does", (lang) => {
     expect(MAX_TASKS).toBe(3);
@@ -729,7 +732,7 @@ describe("website: guide to the calendar offline", () => {
 });
 
 describe("website: guide to an Outlook calendar", () => {
-  const PLANS = { en: "plan", es: "previst", pt: "plano", fr: "prévu", de: "geplant", ru: "план", uk: "план", be: "заплан", zh: "计划", ja: "予定", hi: "योजना", bn: "পরিকল্পনা", ar: "الخطط" };
+  const PLANS = { en: "plan", es: "previst", pt: "plano", fr: "prévu", de: "geplant", ru: "план", uk: "план", be: "заплан", zh: "计划", ja: "予定", ko: "계획", hi: "योजना", bn: "পরিকল্পনা", ar: "الخطط" };
 
   it.each(LANGS)("%s: promises no Outlook accounts, which are not planned for now", (lang) => {
     expect(stringsOf(lang).ol_a_2).not.toContain(PLANS[lang]);

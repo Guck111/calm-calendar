@@ -34,7 +34,7 @@
     <Program_Release_Status>Minor Update</Program_Release_Status>
     <Program_Install_Support>Install and Uninstall</Program_Install_Support>
     <Program_OS_Support>WinOther</Program_OS_Support>
-    <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Hindi,Bengali,Arabic</Program_Language>
+    <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Korean,Hindi,Bengali,Arabic</Program_Language>
     <Program_Change_Info>When Google asks the app to slow down, the events on screen stay and the calendar updates by itself after a wait. Your changes also stay when the connection is lost. The app sends far fewer requests to Google.</Program_Change_Info>
     <Program_Specific_Category>Business</Program_Specific_Category>
     <Program_Category_Class>Business::PIMS &amp; Calendars</Program_Category_Class>
@@ -59,7 +59,7 @@
 
 Keep the desktop widget open to see the time left until your next meeting, upcoming events and today's tasks. You can tick off a task or join a Google Meet, Zoom or Teams call directly from the widget. For a smaller view, fold it down to a clock and countdown.
 
-Press Ctrl+Alt+Space from any app and type an event such as "Lunch with Anna tomorrow 1pm". Check the preview before saving it to Google Calendar. Quick add understands 13 languages.
+Press Ctrl+Alt+Space from any app and type an event such as "Lunch with Anna tomorrow 1pm". Check the preview before saving it to Google Calendar. Quick add understands 14 languages.
 
 Drag a Google task onto an open time slot to reserve time for it. When planning a meeting, check guests' availability and find a time that works for everyone. You can also add read-only calendars through .ics subscriptions.
 
