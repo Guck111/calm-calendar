@@ -54,13 +54,13 @@ const RELATIVE: Record<string, number> = { 오늘: 0, 금일: 0, 내일: 1, 명�
 /** «오늘의집», «내일배움카드»: names that begin with a day */
 const NOT_RELATIVE = "(?!의\\p{L}|날|배움|채움)";
 /** «3일 동안», «2일차», «1일권», «3일 후»: days counted, not a day of the month */
-const NOT_COUNTED = `(?! ?(?:간|동안|연속|이내|만에|내내|안에|정도${END}|걸[리려릴린]|전|후|뒤|차|째|치|권))`;
+const NOT_COUNTED = `(?! ?(?:간|동안|연속|이내|만에|내내|안에|정도(?!전)|걸[리려릴린]|전|후|뒤|차|째|치|권))`;
 /** «1박 2일», «주 5일»: also counted, but «숙박 28일», «광주 28일» and «다음 주 5일» are not */
 const COUNTED_BEFORE = "[\\d한두세네] ?박 ?|(?<!\\p{L}|(?:다음|이번|담) )주 ?";
 /** «목요일», «목욜», «목요일날» */
 const WEEKDAY = `[${DAYS}](?:요일|욜)(?:날(?!씨))?`;
 /** «12월 24일 (목)», «12월 24일 목요일»: the weekday of a date; two weekdays in a row are two days */
-const WEEKDAY_NOTE = `(?: ?\\([${DAYS}](?:요일)?\\)|(?<!요일|욜|날) ?${WEEKDAY})?`;
+const WEEKDAY_NOTE = `(?: ?\\([${DAYS}](?:요일|욜)?\\)|(?<!요일|욜|날) ?${WEEKDAY})?`;
 /** «목요일 12월 24일» */
 const WEEKDAY_LEAD = `(?:${START}${WEEKDAY} ?(?=\\d))?`;
 
@@ -89,7 +89,7 @@ const DAY_ALONE: DateRule = { body: `${DAY_OF_MONTH}${DAY_ENDS}`, read: (m, from
 
 /** «월요일 4일»: like «4일 월요일», surely a date */
 const DAY_AFTER_WEEKDAY: DateRule = {
-  body: `${START}([${DAYS}])(?:요일|욜) ?${DAY_NUMBER}${DAY_ENDS}`,
+  body: `${START}([${DAYS}])(?:요일|욜)날? ?${DAY_NUMBER}${DAY_ENDS}`,
   read: (m, from) => nearestDay(from, Number(m[2]), m[1]),
 };
 
