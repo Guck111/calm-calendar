@@ -13,6 +13,7 @@ import { deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
 import { draftFromJson, movedTo } from "@/shared/api/google-events";
+import { onQuit } from "@/shared/api/quit";
 import { splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
@@ -126,6 +127,8 @@ const finished = sample({
     sample({ clock: undoDismissed, source: $pending }),
   ],
 });
+// Quit in the tray: the deletion is sent while the app still runs
+onQuit(() => undoDismissed());
 sample({ clock: finished, target: committed });
 $pending.reset(finished);
 
@@ -195,8 +198,8 @@ sample({ clock: deleteFx.fail.filter({ fn: ({ error }) => !overLimit(error) }), 
 // --- deletion is not lost ---
 
 // Deletion log on disk: a deletion goes into it as soon as it is chosen and leaves it only when
-// Google has responded. If the app is closed earlier (Quit in the tray closes immediately, and the "this and following" request
-// takes two steps), the deletion goes to Google after the next sign-in to its account
+// Google has responded. If the app is closed earlier (Quit in the tray waits 5 seconds at most, the end of a Windows
+// session does not wait, and the "this and following" request takes two steps), the deletion goes to Google after the next sign-in to its account
 const STORAGE_KEY = "calm.pendingDeletes";
 export const persistDeleteFx = createEffect<Change[], void>((list) => {
   try {

@@ -6,7 +6,7 @@ import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-even
 import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
 import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
-import { afterEarlierWrites, changesOf, type Split } from "@/shared/api/write-queue";
+import { afterEarlierWrites, changesOf, earlierWritesDone, type Split } from "@/shared/api/write-queue";
 import { addDays } from "@/shared/lib/date";
 import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
 
@@ -16,6 +16,17 @@ export type SeriesInfo = { recurrence: string[]; start: EventTime | null };
 export const loadSeries = async (calendarId: string, recurringEventId: string): Promise<SeriesInfo> => {
   const master = await getEvent(calendarId, recurringEventId);
   return { recurrence: master.recurrence ?? [], start: master.start ?? null };
+};
+
+/** The series of a day opened on screen. After "This and following" the old days stay there until Google is read: such a
+ *  day is of the new series by now, and the old one ends before it */
+export const loadSeriesOf = async (day: Day): Promise<SeriesInfo> => {
+  const calendarId = calendarOf(day);
+  const series = day.recurringEventId as string;
+  await earlierWritesDone(series);
+  for (const made of seriesMadeOf(calendarId, series)) await earlierWritesDone(made);
+  const now = await splitOf(day)?.find(day.originalStart as EventTime);
+  return loadSeries(calendarId, now?.recurringEventId ?? series);
 };
 
 /** Where the occurrences of the series' rule were planned, deleted ones too: they count in COUNT. Dates added to the
@@ -104,7 +115,7 @@ export const dayAfterChanges = async (
   return dayAt(place);
 };
 
-type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurringEventId" | "originalStart">;
+export type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurringEventId" | "originalStart">;
 const calendarOf = (day: Day): string => day.originalCalendarId ?? day.calendarId;
 
 /** Where this app split the series of a day on screen at the day or before it. A series is split again only before the last

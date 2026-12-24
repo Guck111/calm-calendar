@@ -595,6 +595,84 @@ describe("this and following", () => {
     });
   });
 
+  describe("the next one saved in the form too, with the old days on screen", () => {
+    type Series = { title: string; days: number[] };
+    /** the series at Google, by the days they have */
+    const seriesAtGoogle = (): Series[] => {
+      const all = flatten(events[ME]).filter((e) => e.recurringEventId && e.status !== "cancelled");
+      return [...new Set(all.map((e) => e.recurringEventId))].map((series) => all.filter((e) => e.recurringEventId === series)).map((own) => ({
+        title: own[0].summary as string,
+        days: own.map((e) => new Date((e.start as { dateTime?: string; date?: string }).dateTime ?? `${(e.start as { date: string }).date}T00:00`).getDate()).sort((a, b) => a - b),
+      }));
+    };
+    /** what a person does: a click on the day, a new title, Save, "This and following" */
+    const saveInForm = async ({ editor, find }: App, title: string, day: number, next: string, pause = 0) => {
+      editor.eventOpened(find(title, day));
+      await wait(pause);
+      editor.editClicked();
+      editor.draftChanged({ title: next });
+      editor.saveClicked();
+      editor.scopeChosen("following");
+    };
+    const shown = ({ editor }: App) => ({ error: editor.$editorError.getState(), open: editor.$editorOpen.getState() });
+    const DONE = { error: null, open: false };
+    const kinds: [string, Json][] = [
+      ["ended by a count", {}],
+      ["ended by a date", { recurrence: [`RRULE:FREQ=DAILY;UNTIL=${new Date(2026, 10, 13, 12).toISOString().replace(/[-:]|\.\d+/g, "")}`] }],
+      ["of all-day events", { start: { date: "2026-11-09" }, end: { date: "2026-11-10" } }],
+    ];
+
+    it.each(kinds)("a series %s: it is split twice", async (_, over) => {
+      events[ME] = [daily(over)];
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await saveInForm(app, "Daily", 11, "Second");
+      await wait(20_000);
+      expect(shown(app)).toEqual(DONE);
+      await saveInForm(app, "Daily", 12, "Third");
+      await wait(20_000);
+      expect(shown(app)).toEqual(DONE);
+      expect(seriesAtGoogle()).toEqual([{ title: "Daily", days: [9, 10] }, { title: "Second", days: [11] }, { title: "Third", days: [12, 13] }]);
+    });
+
+    it("the form shows the rule of the new series", async () => {
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await saveInForm(app, "Daily", 11, "Second");
+      await wait(20_000);
+      app.editor.eventOpened(app.find("Daily", 12));
+      await wait();
+      expect(app.editor.$draft.getState()?.recurrence).toEqual(["RRULE:FREQ=DAILY;COUNT=3"]);
+      app.editor.eventOpened(app.find("Daily", 10));
+      await wait();
+      expect(app.editor.$draft.getState()?.recurrence).toEqual([expect.stringContaining("FREQ=DAILY;UNTIL=")]);
+    });
+
+    it("opened when the old series is cut and the answer to that is still on its way: the rule comes after it", async () => {
+      const app = await started();
+      held = [];
+      await saveInForm(app, "Daily", 11, "Second");
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      held.splice(0).forEach(({ answer }) => answer());
+      reads = () => PAUSED;
+      app.editor.editorClosed();
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      const [cut] = held as NonNullable<typeof held>;
+      held = undefined;
+      app.editor.eventOpened(app.find("Daily", 12));
+      await wait();
+      cut.answer();
+      await wait(20_000);
+      app.editor.editClicked();
+      app.editor.draftChanged({ title: "Third" });
+      app.editor.saveClicked();
+      app.editor.scopeChosen("following");
+      await wait(20_000);
+      expect(shown(app)).toEqual(DONE);
+      expect(seriesAtGoogle()).toEqual([{ title: "Daily", days: [9, 10] }, { title: "Second", days: [11] }, { title: "Third", days: [12, 13] }]);
+    });
+  });
+
   it("without the repeat: the days after it go at once", async () => {
     await following(11, { recurrence: [] }, days(9, 10, 11));
   });
