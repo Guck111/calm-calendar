@@ -63,7 +63,25 @@ it("chosen with the mouse on the page, once or twice, the arrows are the page's;
   press2("c");
   expect(press({ key: "ArrowRight" })).toBe(false);
   expect(focused()).toBe("c");
+  // back from another program or from a window over the page
   screen.getByRole("textbox").focus();
+  press({ key: "Tab", altKey: true });
+  screen.getByRole("radio", { name: "c" }).focus();
+  expect(press({ key: "ArrowRight" })).toBe(false);
+  screen.getByRole("textbox").focus();
+  const close = openLayer(document.body.appendChild(document.createElement("div")), () => {});
+  press({ key: "Tab" });
+  press({ key: "Escape" });
+  close();
+  screen.getByRole("radio", { name: "c" }).focus();
+  expect(press({ key: "ArrowRight" })).toBe(false);
+  // a click after Tab
+  screen.getByRole("textbox").focus();
+  press({ key: "Tab" });
+  press2("c");
+  expect(press({ key: "ArrowRight" })).toBe(false);
+  screen.getByRole("textbox").focus();
+  press({ key: "Tab" });
   screen.getByRole("radio", { name: "c" }).focus();
   expect(press({ key: "ArrowRight" })).toBe(true);
   expect(focused()).toBe("a");

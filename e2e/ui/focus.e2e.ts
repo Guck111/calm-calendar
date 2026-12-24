@@ -80,6 +80,15 @@ test.describe("a window that closes", () => {
       await page.keyboard.press("ArrowRight");
       await expect(heading).not.toHaveText(before);
       await expect(tab).toHaveAttribute("aria-selected", "true");
+      // nor once the command menu has been open over it
+      await page.keyboard.press("Control+k");
+      await expect(dialog(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tab).toBeFocused();
+      const again = await heading.innerText();
+      await page.keyboard.press("ArrowRight");
+      await expect(heading).not.toHaveText(again);
+      await expect(tab).toHaveAttribute("aria-selected", "true");
     }
   });
 });
@@ -207,6 +216,48 @@ test.describe("Esc closes the top window only", () => {
     });
   }
 
+  for (const name of ["a new event", "an event being edited"]) {
+    test(`no command over the form of ${name} takes away what is typed`, async ({ page, t }) => {
+      if (name === "a new event") {
+        await openApp(page);
+        await page.getByRole("button", { name: t.sidebar.create }).press("Enter");
+      } else await editForm(page);
+      const title = page.getByPlaceholder(t.editor.titlePlaceholder);
+      await title.fill("Typed");
+      const menu = page.getByRole("dialog", { name: t.commands.title });
+      const options = menu.getByRole("option");
+      await page.keyboard.press("Control+k");
+      await expect(options.first()).toBeVisible();
+      const labels = await options.allInnerTexts();
+      await page.keyboard.type("dentist");
+      await expect(options).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      for (const label of [...labels, t.free.title, t.tasks.title]) {
+        await command(page, t, label);
+        await expect(title).toHaveValue("Typed");
+        // what the command has opened closes first
+        const over = page.getByRole("dialog").filter({ hasNot: title });
+        if (await over.count()) await page.keyboard.press("Escape");
+        await expect(over).toHaveCount(0);
+        await expect(title).toHaveValue("Typed");
+      }
+    });
+  }
+
+  test("Ctrl+K right after a save: the chosen command stays once the form closes under it", async ({ page, t }) => {
+    const form = await editForm(page);
+    await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Typed");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+k");
+    const menu = page.getByRole("dialog", { name: t.commands.title });
+    const chosen = menu.getByRole("option", { selected: true });
+    while ((await chosen.innerText()) !== t.toolbar.views.month) await page.keyboard.press("ArrowDown");
+    await expect(page.getByPlaceholder(t.editor.titlePlaceholder)).toHaveCount(0);
+    await expect(menu.getByRole("option", { name: t.common.newEvent })).toBeVisible();
+    await expect(chosen).toHaveText(t.toolbar.views.month);
+    await expect(menu.getByRole("option", { name: t.commands.moveTomorrow })).toHaveCount(0);
+  });
+
   test("a new event over Free time is on top: seen, and closed first", async ({ page, t }) => {
     await openApp(page);
     await page.getByRole("button", { name: t.toolbar.freeSlots }).press("Enter");
@@ -293,6 +344,11 @@ test.describe("something is gone", () => {
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: t.editor.undo }).press("Enter");
     await expect(eventBlock(page, "Dentist")).toBeVisible();
+    await expect(page.locator("main header h2")).toBeFocused();
+    // a window opened from there gives it back
+    await page.keyboard.press("Control+k");
+    await expect(dialog(page).getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(page.locator("main header h2")).toBeFocused();
   });
 

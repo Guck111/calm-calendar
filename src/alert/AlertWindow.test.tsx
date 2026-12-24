@@ -174,6 +174,14 @@ describe("in the app", () => {
     expect(mocks.invoke).toHaveBeenCalledTimes(3);
   });
 
+  it.each(["Enter", "Escape"])("%s held down answers one reminder, not all of them", async (key) => {
+    await inApp([lunch, call]);
+    vi.clearAllMocks();
+    fireEvent.keyDown(window, { key });
+    fireEvent.keyDown(window, { key, repeat: true });
+    expect(mocks.invoke.mock.calls).toEqual([["dismiss_alert", { key: "l" }]]);
+  });
+
   it("Enter on a button is that button's, not the first reminder's", async () => {
     await inApp([call]);
     fireEvent.keyDown(button("Snooze 5 min"), { key: "Enter" });

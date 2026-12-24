@@ -33,5 +33,9 @@ export const keepPresses = (): (() => void) => {
   window.addEventListener("keyup", (e) => {
     if (isPress(e)) began = null;
   }, early);
+  // let go in another window, the key is not heard here; still held, it comes back as a repeat, which presses nothing.
+  // Not `early`: the controls lose the focus too, and that is not the window's
+  // Stryker disable next-line ObjectLiteral: once the others are gone nobody asks where the press began
+  window.addEventListener("blur", () => (began = null), { signal: listening.signal });
   return () => listening.abort();
 };

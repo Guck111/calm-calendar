@@ -26,6 +26,7 @@ type Found = { results: CalendarEvent[]; failed?: string[] } | Error | "pending"
 
 const dentist = event({ title: "Dentist", start: new Date(2026, 11, 3, 16), end: new Date(2026, 11, 3, 17) });
 const trip = event({ key: "t", id: "t", title: "Trip to Gdynia", allDay: true, start: new Date(2026, 11, 20), end: new Date(2026, 11, 22) });
+const lunch = event({ key: "l", id: "l", title: "Lunch", start: new Date(2026, 11, 1, 13), end: new Date(2026, 11, 1, 14) });
 
 const show = async (answers: Found[] = [{ results: [dentist, trip] }]) => {
   const search = vi.fn(async ({ id }: { query: string; id: number }) => {
@@ -165,8 +166,8 @@ describe("search", () => {
     expect(status.textContent).toBe("");
   });
 
-  it("arrows with no results do nothing, and with fewer results than before the last one is chosen", async () => {
-    const { scope } = await show([{ results: [] }, { results: [dentist, trip] }, { results: [dentist] }]);
+  it("arrows with no results do nothing, and when the chosen one is no longer found the first is", async () => {
+    const { scope } = await show([{ results: [] }, { results: [dentist, trip] }, { results: [dentist, lunch] }]);
     await type("zzz");
     expect(fireEvent.keyDown(box(), { key: "ArrowDown" })).toBe(false);
     expect(box().hasAttribute("aria-activedescendant")).toBe(false);
@@ -177,6 +178,17 @@ describe("search", () => {
     fireEvent.keyDown(box(), { key: "ArrowDown" });
     await again();
     expect(screen.getByRole("option", { selected: true }).textContent).toContain("Dentist");
+  });
+
+  it("the chosen one stays chosen when a calendar that answers later puts its events above it", async () => {
+    const { scope } = await show([{ results: [dentist, trip] }, { results: [lunch, dentist, trip] }]);
+    await type("den");
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    await act(async () => void allSettled(searchRequested, { scope }));
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Trip");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(scope.getState($opened)?.key).toBe("t");
   });
 
   it("Esc clears and leaves the search; other keys don't", async () => {

@@ -44,6 +44,16 @@ it("a key that went down in another window of the app presses nothing here", () 
   expect(gets("keyDown", first, { key: "Enter", repeat: true })).toBe(false);
 });
 
+it("a key let go in another window is forgotten once this one loses the focus; a control that loses it changes nothing", () => {
+  gets("keyDown", first, { key: "Enter" });
+  first.dispatchEvent(new FocusEvent("blur"));
+  expect(gets("keyPress", second, { key: "Enter" })).toBe(false);
+  fireEvent.blur(window);
+  expect(gets("keyPress", second, { key: " " })).toBe(true);
+  // held down all the while
+  expect(gets("keyDown", first, { key: "Enter", repeat: true })).toBe(false);
+});
+
 it("a character without its key goes through: the key was an input method's, or a program typed it", () => {
   for (const key of ["Enter", " "]) expect(gets("keyPress", first, { key })).toBe(true);
 });
