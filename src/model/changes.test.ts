@@ -338,6 +338,97 @@ describe("this and following", () => {
       expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]);
     });
 
+    describe("after the save, while the old days are on screen", () => {
+      const splitApp = async (over: Partial<EventDraft> = { location: "Room 1" }) => {
+        const app = await started();
+        reads = () => (requests.length ? PAUSED : undefined);
+        await app.save(app.find("Daily", 11), over, "following");
+        return app;
+      };
+      const old = (app: App, day: number) => {
+        const event = app.find("Daily", day);
+        expect(event.recurringEventId).toBe("daily");
+        return event;
+      };
+      const dragOld = (app: App, event: CalendarEvent, day: number, hour: number) =>
+        app.editor.moveFx({ event, start: new Date(2026, 10, day, hour), end: new Date(2026, 10, day, hour + 1) });
+
+      it("dragged three days away and undone: it is back", async () => {
+        const app = await splitApp();
+        app.editor.eventMoved({ event: old(app, 12), start: new Date(2026, 10, 15, 12), end: new Date(2026, 10, 15, 13) });
+        await wait(1_000);
+        expect(atGoogle()).toContain("Daily 15/12");
+        app.undo.undoClicked();
+        await wait(1_000);
+        expect(app.model.$actionError.getState()).toBeNull();
+        expect(atGoogle()).toEqual([...days(10, 11, 12, 13, 9)]);
+      });
+
+      it("moved far before the split and carried along, then dragged: it is where it was dropped", async () => {
+        own(ME, 12, { start: time(15, 12), end: time(15, 13) });
+        const app = await started();
+        const event = app.find("Daily", 15);
+        reads = () => (requests.length ? PAUSED : undefined);
+        await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+        await dragOld(app, event, 14, 18);
+        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 13/12", "Daily 14/18", "Daily 9/12"]);
+      });
+
+      it.each([
+        ["the new series stays", false, ["Room 1 12", "undefined 18"]],
+        ["the new series is deleted", true, ["undefined 18"]],
+      ])("the old series goes on again, %s: a day of it is its own", async (_, isDeleted, expected) => {
+        const app = await splitApp();
+        const event = old(app, 12);
+        const series = events[ME].find(({ id }) => id === "daily") as Json;
+        series.recurrence = ["RRULE:FREQ=DAILY;COUNT=5"];
+        if (isDeleted) events[ME] = [series];
+        await dragOld(app, event, 12, 18);
+        const on12 = flatten(events[ME]).map((e) => ({ place: e.location, start: new Date((e.start as { dateTime: string }).dateTime) })).filter(({ start }) => start.getDate() === 12);
+        expect(on12.map(({ place, start }) => `${place} ${start.getHours()}`).sort()).toEqual(expected);
+      });
+
+      it("the new series is deleted: the change is refused, nothing else changes", async () => {
+        const app = await splitApp();
+        const event = old(app, 12);
+        events[ME] = events[ME].filter(({ id, recurringEventId }) => id === "daily" || recurringEventId === "daily");
+        await expect(dragOld(app, event, 12, 18)).rejects.toMatchObject({ status: 404 });
+        expect(atGoogle()).toEqual(days(10, 9));
+      });
+
+      it("the old series cannot be read: the change fails and nothing is sent", async () => {
+        const app = await splitApp();
+        const event = old(app, 12);
+        const real = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+        mocks.google.mockImplementation(async (...args: unknown[]) => {
+          if (args[1] === "GET" && String(args[2]).endsWith("/events/daily")) throw OFFLINE;
+          return real(...args);
+        });
+        requests = ["the save"];
+        await expect(dragOld(app, event, 12, 18)).rejects.toEqual(OFFLINE);
+        expect(requests).toEqual(["the save"]);
+      });
+
+      it("dragged by the old day, then by the new one: the second waits for the first", async () => {
+        const app = await splitApp();
+        held = [];
+        const first = dragOld(app, old(app, 12), 12, 18);
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        const [one] = held;
+        reads = () => undefined;
+        await app.refresh();
+        const fresh = app.find("Daily", 12);
+        expect(fresh.recurringEventId).not.toBe("daily");
+        const second = dragOld(app, fresh, 12, 20);
+        await wait(1_000);
+        expect(held).toHaveLength(1);
+        held = undefined;
+        one.answer();
+        await Promise.all([first, second]);
+        expect(atGoogle()).toContain("Daily 12/20");
+      });
+    });
+
     it("an earlier day stays in the old series", async () => {
       const app = await during({ location: "Room 1" }, (app) => drag(app, 10, 18));
       expect(app.screen()).toEqual(["Daily 10/18", ...days(11, 12, 13, 9)]);

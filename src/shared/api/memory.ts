@@ -189,7 +189,7 @@ export const memoryEvents = (
   }
   const index = list.findIndex((e) => e.id === id);
   if (m[3] === "/instances") {
-    if (index === -1) throw { kind: "google", message: "mock: series not found" };
+    if (index === -1) throw notFound();
     const series = [list[index], ...list.filter((e) => e.recurringEventId === id)];
     const before = q.timeMax ? new Date(q.timeMax) : undefined;
     if (q.showDeleted === "true") {

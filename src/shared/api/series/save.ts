@@ -4,7 +4,7 @@ import { fromOf, type Write } from "@/shared/api/changes";
 import { answerLost, removeCreated, type Send, withProgress } from "@/shared/api/create-once";
 import { createFromDraft } from "@/shared/api/event-create";
 import { alreadyGone, getEvent, invite, notifyOfChange, one } from "@/shared/api/event-requests";
-import { bodyBaseline, changedFields, cleanAttendee, draftToBody, instant } from "@/shared/api/google-events";
+import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
 import { notInGoogle } from "@/shared/api/repeated-save";
@@ -12,7 +12,7 @@ import type { Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
 import { noteSplit, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
 import { type CarriedDay, hasCount, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
-import { changedDaysFrom, countFromGoogle, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences } from "./read";
+import { changedDaysFrom, countFromGoogle, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
 
@@ -31,13 +31,13 @@ const withRetries = async <T>(attempt: () => Promise<T>, pauses = PAUSES_BEFORE_
 /** guests with a Google account see a change in their calendar; others only by email */
 const emailOutsideGoogle = { sendUpdates: "externalOnly" };
 
-/** @returns whether the new series has the changed day now */
-const carryDay = async (send: Send, calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<boolean> => {
+/** @returns the changed day in the new series; undefined when it has none */
+const carryDay = async (send: Send, calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<FullEvent | undefined> => {
   const day = await occurrenceAt(calendarId, seriesId, instant(original) as Date);
-  if (!day) return false;
+  if (!day) return undefined;
   if (patch) await send(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
   else await send(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
-  return Boolean(patch);
+  return patch && day;
 };
 
 /** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
@@ -119,6 +119,13 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   const repeats = (plan.create.recurrence as string[]).length > 0;
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no event
   const carried: string[] = [];
+  /** the days of the new series this app has seen there, by their place: one moved far from it is not found by the time */
+  const seen = new Map<number, FullEvent>();
+  const dayAt = async (place: Date): Promise<FullEvent | undefined> => {
+    const day = seen.get(place.getTime()) ?? (await occurrenceAt(calendarId, into, place));
+    if (day) seen.set(place.getTime(), day);
+    return day;
+  };
   const splitDone = (): true => {
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
     if (repeats) {
@@ -126,8 +133,10 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
       noteSplit(calendarId, master.id, {
         from: old.from,
         find: async (original) => {
-          const place = plan.placeOf(original);
-          return place ? occurrenceAt(calendarId, into, instant(place) as Date) : undefined;
+          // the old series may have been made to go on again, here or in Google: its day is its own then
+          if (!(await isCut(calendarId, master.id, split as Date, zone, last))) return undefined;
+          const place = instant(plan.placeOf(original) ?? undefined);
+          return place ? dayAt(place).catch(unlessGone) : undefined;
         },
       });
     } else goes(old);
@@ -137,7 +146,10 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   try {
     // an event that does not repeat has no days
     for (const day of repeats ? plan.days : []) {
-      if (await withRetries(() => carryDay(send, calendarId, into, day))) carried.push(day.id as string);
+      const inNew = await withRetries(() => carryDay(send, calendarId, into, day));
+      if (!inNew) continue;
+      carried.push(day.id as string);
+      seen.set(Number(instant(day.original)), inNew);
     }
   } catch (e) {
     throw await removeCreated(send, created.now).then(
@@ -167,13 +179,11 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   return splitDone();
 };
 
-/** Whether the old series ends before the split; null when Google does not tell */
-const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string, last?: Date): Promise<boolean | null> => {
-  try {
-    const series = await getEvent(calendarId, id);
-    // Stryker disable next-line ArrayDeclaration: a line that is no rule is never cut, so it reads as ended, like no lines
-    return series.status === "cancelled" || sameLines(trimBefore(series, split, zone, last), series.recurrence ?? []);
-  } catch (e) {
-    return alreadyGone(toAppError(e)) || null;
-  }
+const isCut = async (calendarId: string, id: string, split: Date, zone: string, last?: Date): Promise<boolean> => {
+  const series = await seriesIfSeen(calendarId, id);
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule is never cut, so it reads as ended, like no lines
+  return !series || series.status === "cancelled" || sameLines(trimBefore(series, split, zone, last), series.recurrence ?? []);
 };
+
+/** Whether the old series ends before the split; null when Google does not tell */
+const endsBeforeSplit = (...of: Parameters<typeof isCut>): Promise<boolean | null> => isCut(...of).catch(() => null);
