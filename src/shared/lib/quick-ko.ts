@@ -54,13 +54,15 @@ const RELATIVE: Record<string, number> = { 오늘: 0, 금일: 0, 내일: 1, 명�
 /** «오늘의집», «내일배움카드»: names that begin with a day */
 const NOT_RELATIVE = "(?!의\\p{L}|날|배움|채움)";
 /** «3일 동안», «2일차», «1일권», «3일 후»: days counted, not a day of the month */
-const NOT_COUNTED = "(?! ?(?:간|동안|연속|이내|만에|내내|안에|정도|걸|전|후|뒤|차|째|치|권))";
+const NOT_COUNTED = `(?! ?(?:간|동안|연속|이내|만에|내내|안에|정도${END}|걸[리려릴린]|전|후|뒤|차|째|치|권))`;
 /** «1박 2일», «주 5일»: also counted, but «숙박 28일», «광주 28일» and «다음 주 5일» are not */
 const COUNTED_BEFORE = "[\\d한두세네] ?박 ?|(?<!\\p{L}|(?:다음|이번|담) )주 ?";
+/** «목요일», «목욜», «목요일날» */
+const WEEKDAY = `[${DAYS}](?:요일|욜)(?:날(?!씨))?`;
 /** «12월 24일 (목)», «12월 24일 목요일»: the weekday of a date; two weekdays in a row are two days */
-const WEEKDAY_NOTE = `(?: ?\\([${DAYS}](?:요일)?\\)|(?<!요일|욜) ?[${DAYS}]요일)?`;
+const WEEKDAY_NOTE = `(?: ?\\([${DAYS}](?:요일)?\\)|(?<!요일|욜|날) ?${WEEKDAY})?`;
 /** «목요일 12월 24일» */
-const WEEKDAY_LEAD = `(?:${START}[${DAYS}]요일 ?(?=\\d))?`;
+const WEEKDAY_LEAD = `(?:${START}${WEEKDAY} ?(?=\\d))?`;
 
 /** from — the day to look for the nearest one: today, or the first day of a range; «내일» and «다음 주» count from today */
 type DateRule = { body: string; read: (m: RegExpMatchArray, from: Date, today: Date) => Date };
@@ -85,6 +87,12 @@ const DAY_ENDS = `${NOT_COUNTED}(?=${TAIL}${END}|(?:오전|오후))`;
 /** «27일»: a day of the month alone. It may also count days, so any other date in the phrase wins over it */
 const DAY_ALONE: DateRule = { body: `${DAY_OF_MONTH}${DAY_ENDS}`, read: (m, from) => nearestDay(from, Number(m[1])) };
 
+/** «월요일 4일»: like «4일 월요일», surely a date */
+const DAY_AFTER_WEEKDAY: DateRule = {
+  body: `${START}([${DAYS}])(?:요일|욜) ?${DAY_NUMBER}${DAY_ENDS}`,
+  read: (m, from) => nearestDay(from, Number(m[2]), m[1]),
+};
+
 /** Each other kind of a date: its pattern and how to read it, the longer ones before their own beginnings */
 const DATES: DateRule[] = [
   {
@@ -97,7 +105,7 @@ const DATES: DateRule[] = [
   },
   {
     // «12.24» alone may be a version or a price: a date only with its weekday, «12.24(목)»
-    body: `(?<![\\d/.])(1[0-2]|0?[1-9])(?:/|\\.(?=\\d+\\.? ?(?:\\([${DAYS}]|[${DAYS}]요일)))(3[01]|[12]\\d|0?[1-9])(?![\\d/:])\\.?`,
+    body: `(?<![\\d/.])(1[0-2]|0?[1-9])(?:/|\\.(?=\\d+\\.? ?(?:\\([${DAYS}]|${WEEKDAY})))(3[01]|[12]\\d|0?[1-9])(?![\\d/:])\\.?`,
     read: (m, from) => upcomingDate(from, Number(m[1]) - 1, Number(m[2]), null),
   },
   {
@@ -115,9 +123,9 @@ const DATES: DateRule[] = [
     body: `(?<![\\d\\p{L}~–—-])(\\d{1,3}|${NATIVE_NUMBER}) ?(일|주일?|달|개월) ?[후뒤]${WORD_TAIL}${END}`,
     read: (m, _from, today) => afterUnits(today, numberOf(m[1]), m[2]),
   },
-  // «4일 월요일», «4일(월)», «월요일 4일»: with its weekday it is surely a date
-  { body: `${DAY_OF_MONTH}(?= ?\\(?([${DAYS}])(?:요일|\\)))`, read: (m, from) => nearestDay(from, Number(m[1]), m[2]) },
-  { body: `${START}([${DAYS}])요일 ?${DAY_NUMBER}${DAY_ENDS}`, read: (m, from) => nearestDay(from, Number(m[2]), m[1]) },
+  // «4일 월요일», «4일(월)»: with its weekday it is surely a date
+  { body: `${DAY_OF_MONTH}(?= ?\\(?([${DAYS}])(?:요일|욜|\\)))`, read: (m, from) => nearestDay(from, Number(m[1]), m[2]) },
+  DAY_AFTER_WEEKDAY,
   {
     body: `${START}(${longestFirst(Object.keys(RELATIVE))})${NOT_RELATIVE}`,
     read: (m, _from, today) => addDays(today, RELATIVE[m[1]]),
@@ -140,11 +148,12 @@ const ANY_DATE = pieceOf([...DATES, DAY_ALONE]);
 const DATE_RANGE = rx(`(${ANY_DATE}) ?${TO} ?(${ANY_DATE})${TAIL}`);
 const SURE = rx(SURE_DATE);
 const ONE_DATE = rx(`${SURE_DATE}${TAIL}`);
-const DATE_ITSELF = rx(`${bodiesOf(DATES)}${TAIL}`);
+/** a date without a weekday next to it */
+const DATE_ITSELF = rx(`${bodiesOf([...DATES.filter((d) => d !== DAY_AFTER_WEEKDAY), DAY_ALONE])}${TAIL}`);
 const ONE_DAY = rx(`${pieceOf([DAY_ALONE])}${TAIL}`);
 const DATE_READERS = [...DATES, DAY_ALONE].map((d) => ({ pattern: rx(d.body), read: d.read }));
 
-const WEEKDAYS_IN_PIECE = new RegExp(`([${DAYS}])(?:요일|\\))`, "gu");
+const WEEKDAYS_IN_PIECE = new RegExp(`([${DAYS}])(?:요일|욜|\\))`, "gu");
 
 /** The date of a piece that one of the patterns has found */
 const readDate = (piece: string, from: Date, today: Date): Date => {
@@ -307,12 +316,15 @@ const cleanTitle = (text: string): string =>
     .replace(/^[,~·–—-]+ /u, "")
     .replace(/(?:,| [~·–—-]+)$/u, "");
 
+/** «토요일(26일)», «토요일(12/26)» */
+const DATE_NOTE = new RegExp(`(${WEEKDAY}) ?\\((\\d{1,2}(?:/\\d{1,2}| ?일| ?월 ?\\d{1,2} ?일))\\)`, "gu");
 const SHORT_TOMORROW = new RegExp(`${START}낼(?=모레| ?(?:${PARTS}|점심|\\d))`, "gu");
 /** Short and English forms in full: «7pm», «PM 7시», «AM 9:30» → «오후 7시», «오후 7시», «오전 9:30»; «낼 3시» → «내일 3시»,
  *  but «낼 돈» is money to pay */
 const inFull = (text: string): string =>
   text
     .replace(SHORT_TOMORROW, "내일")
+    .replace(DATE_NOTE, "$1 $2")
     .replace(/(?<![\d:])(\d{1,2})(:\d{2})? ?([ap])m(?!\p{L})/giu, (_all, hour: string, minutes: string | undefined, half: string) =>
       `${half.toLowerCase() === "a" ? "오전" : "오후"} ${hour}${minutes ?? "시"}`,
     )
