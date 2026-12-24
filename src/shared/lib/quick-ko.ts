@@ -43,6 +43,8 @@ const MINUTE_UNIT = unitOf("분", "간|동안|짜리|정도|[전후뒤]");
 const NOT_NAMED = "(?<!\\p{Script=Latin})";
 /** «PT50분», «SAP2시간 교육»: right after a Latin word a length has to end as one, «Q3분석» does not */
 const LENGTH_NOT_NAMED = `(?:${NOT_NAMED}|(?=[\\d.]+(?:시간|분|mins?)(?:반|간|동안|짜리|정도|으로)?${END}))`;
+/** «3시 정도에», «30분 정도», «3일 정도», but «정도전» and «정도윤» are names; without a space only the first of them is told apart */
+const ABOUT = `(?: 정도(?=(?:에는?|엔|의|로|만|는|부터|까지)?${END})|정도(?!전(?:${END}|[이은의과])))`;
 /** «3일 후», «30분후전화»: from now on; «후원» and «뒤풀이» are words */
 const AFTERWARDS = `(?: ?[후뒤]${WORD_TAIL}${END}|(?:후(?!원|속|배|쿠|기|보|식|반|임|추)|뒤(?!풀|축|편|집))(?:에는|${TO_AT})?)`;
 /** counting words that begin other words: «전시회», «전기세», «간담회», «간식» */
@@ -93,8 +95,8 @@ const yearSaid = (named: string | undefined, today: Date): number | null => (nam
 const NOT_RELATIVE = `(?!${OF}\\p{L}|날|배움|채움)`;
 /** «3일 동안», «2일차», «1일권», «3일 후»: days counted, not a day of the month */
 const NOT_COUNTED =
-  `(?! ?(?:간격|동안|연속(?!극)|이내|만에|내내|안에|정도(?!전)|걸[리려릴린])|${BEFORE_AFTER}` +
-  `|${DURING}|차(?!박|량|트)|째|치(?!과|료|킨|매)|권(?!투|한|리|총|고)| [간차째치권]${WHOLE_WORD})`;
+  `(?! ?(?:간격|동안|연속(?!극)|이내|만에|내내|안에|걸[리려릴린])|${BEFORE_AFTER}` +
+  `|${ABOUT}|${DURING}|차(?!박|량|트)|째|치(?!과|료|킨|매)|권(?!투|한|리|총|고)| [간차째치권]${WHOLE_WORD})`;
 /** «1박 2일», «주 5일»: also counted, but «숙박 28일», «광주 28일» and «다음 주 5일» are not */
 const COUNTED_BEFORE = "[\\d한두세네] ?박 ?|(?<!\\p{L}|(?:다음|이번|담) )주 ?";
 /** «목요일», «목욜», «목요일날» */
@@ -343,8 +345,6 @@ const LAST_CLOCK = `(?:${clockOf(START, NOT_HOUR)}|${START}${NOON_OR_MIDNIGHT})`
 const CLOCK_OF_DAY = `(?:${clockOf("", HOUR_ENDS)}|${NOON_OR_MIDNIGHT})`;
 /** «2~4시»: the first hour takes its word from the second */
 const BARE_START = `(?:${partAfter(START)}|${NOT_NAMED})(?<![\\d:./])\\d{1,2}(?= ?[~–—-] ?(?:\\d{1,2} ?시|(?:${PART})\\d{1,2}(?: ?시|:\\d)))`;
-/** «3시 정도에», «30분 정도», but «정도전» and «정도윤» are names; without a space only the first of them is told apart */
-const ABOUT = `(?: 정도(?=(?:에는?|엔|의|로|만|는|부터|까지)?${END})|정도(?!전(?:${END}|[이은의과])))`;
 const TIME_TAIL = `(?: ?정각)?(?:쯤|경(?=에|부터|까지|\\P{L})| 경(?=에?${END})|${ABOUT})?${TAIL}`;
 
 const ONE_TIME = rx(`(${CLOCK})${TIME_TAIL}`);
