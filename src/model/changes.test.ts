@@ -338,6 +338,60 @@ describe("this and following", () => {
       expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]);
     });
 
+    describe("the new series changed once more before Google is read", () => {
+      const twice = async (day: number, over: Partial<EventDraft>) => {
+        const app = await started();
+        reads = () => (requests.length ? PAUSED : undefined);
+        await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+        expect(await app.save(app.find("Daily", day), over, "following")).toBeUndefined();
+        return app;
+      };
+      const at = (day: number, hour: number) =>
+        ({ startDate: `2026-11-${day}`, startTime: `${hour}:00`, endDate: `2026-11-${day}`, endTime: `${hour + 1}:00`, timeZone: localTimeZone() });
+
+      it.each([
+        ["split from a later day", 12, { location: "Room 2" }, ["Daily 10/12", "Daily 11/12", "Daily 12/12", "Daily 13/18", "Daily 9/12"]],
+        ["split from a later day at another time", 12, at(12, 14), ["Daily 10/12", "Daily 11/12", "Daily 12/14", "Daily 13/18", "Daily 9/12"]],
+        ["moved whole to another time", 11, at(11, 14), ["Daily 10/12", "Daily 11/14", "Daily 12/14", "Daily 13/18", "Daily 9/12"]],
+      ])("%s: a day after that is where it was dropped, once", async (_, day, over, expected) => {
+        const app = await twice(day, over);
+        drag(app, 13, 18);
+        await wait(1_000);
+        expect(app.model.$actionError.getState()).toBeNull();
+        expect(atGoogle()).toEqual(expected);
+        reads = () => undefined;
+        await app.refresh();
+        expect(app.screen()).toEqual(expected);
+      });
+
+      it("moved whole to another time, then split: the days go by both", async () => {
+        const app = await twice(11, at(11, 14));
+        expect(await app.save(app.find("Daily", 12), { location: "Room 3" }, "following")).toBeUndefined();
+        drag(app, 13, 18);
+        await wait(1_000);
+        expect(atGoogle()).toEqual(["Daily 10/12", "Daily 11/14", "Daily 12/14", "Daily 13/18", "Daily 9/12"]);
+        expect(flatten(events[ME]).find((e) => new Date((e.start as { dateTime: string }).dateTime).getHours() === 18)?.location).toBe("Room 3");
+      });
+    });
+
+    it.each([
+      ["at another time: Undo gives the time of the new series", false, "Daily 12/14"],
+      ["at another time, the day has a time of its own: Undo gives that one", true, "Daily 12/16"],
+    ])("dragged after the series was saved %s", async (_, isOwn, back) => {
+      if (isOwn) own(ME, 12, { start: time(12, 16), end: time(12, 17) });
+      const app = await started();
+      reads = () => (requests.length ? PAUSED : undefined);
+      await app.save(app.find("Daily", 11), moved, "following");
+      drag(app, 12, 18);
+      await wait(1_000);
+      expect(atGoogle()).toContain("Daily 12/18");
+      app.undo.undoClicked();
+      await wait(1_000);
+      expect(app.model.$actionError.getState()).toBeNull();
+      expect(atGoogle()).toContain(back);
+      expect(app.screen().filter((e) => e.includes(" 12/"))).toEqual([back]);
+    });
+
     describe("after the save, while the old days are on screen", () => {
       const splitApp = async (over: Partial<EventDraft> = { location: "Room 1" }) => {
         const app = await started();
@@ -407,6 +461,31 @@ describe("this and following", () => {
         requests = ["the save"];
         await expect(dragOld(app, event, 12, 18)).rejects.toEqual(OFFLINE);
         expect(requests).toEqual(["the save"]);
+      });
+
+      describe("the account signed out and in again: where its series were split is forgotten", () => {
+        const none = { clientSource: "file" as const, accounts: [] };
+
+        it("after the save", async () => {
+          const app = await splitApp();
+          const event = old(app, 12);
+          const { forgetMovesOfOthers } = await import("@/shared/api/write-queue");
+          forgetMovesOfOthers([ME]);
+          await dragOld(app, event, 12, 18);
+          expect(atGoogle()).toContain("Daily 12/18");
+          forgetMovesOfOthers([]);
+          await expect(dragOld(app, event, 12, 20)).rejects.toMatchObject({ status: 404 });
+        });
+
+        it("before the answer to the save", async () => {
+          const app = await started();
+          const { current, setCurrent } = await import("@/shared/api/active-account");
+          const event = app.find("Daily", 12);
+          setCurrent(none);
+          await app.save(app.find("Daily", 11), { location: "Room 1" }, "following");
+          setCurrent(current);
+          await expect(dragOld(app, event, 12, 18)).rejects.toMatchObject({ status: 404 });
+        });
       });
 
       it("dragged by the old day, then by the new one: the second waits for the first", async () => {
@@ -860,6 +939,80 @@ describe("an event", () => {
         const last = await started();
         expect([last.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
       });
+    });
+  });
+
+  describe("saved to another calendar, and its card opened again before the answer", () => {
+    const TEAM = `${ME}\u0000team`;
+    const inTeam = () => events.team.filter(({ status }) => status !== "cancelled").map(({ summary }) => summary);
+    const inOwn = () => events[ME].filter(({ status }) => status !== "cancelled").map(({ summary }) => summary);
+    beforeEach(() => void (events[ME] = [single("Lunch", 10), single("Other", 11)]));
+
+    /** what a person does: another calendar in the form, Save, close, a click on the event, all before Google answers */
+    const reopened = async (answered: "in time" | "never" = "in time") => {
+      const app = await started();
+      const { editor } = app;
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      editor.draftChanged({ calendarId: TEAM });
+      held = [];
+      editor.saveClicked();
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      editor.editorClosed();
+      editor.eventOpened(app.find("Lunch", 10));
+      const [move] = held;
+      held = undefined;
+      if (answered === "never") lost = ({ path }) => path.endsWith("/move");
+      reads = () => PAUSED;
+      move.answer();
+      await wait();
+      return app;
+    };
+
+    it.each(["in time", "never"] as const)("deleted from that card, the answer came %s: it goes off the screen at once, and from the new calendar after a restart", async (answered) => {
+      const app = await reopened(answered);
+      app.editor.deleteClicked();
+      await wait();
+      expect([app.screen(), app.widget()]).toEqual([["Other 11/12"], ["Other 11/12"]]);
+      expect(inTeam()).toEqual(["Lunch"]);
+      reads = () => undefined;
+      lost = () => false;
+      const next = await started();
+      expect([next.screen(), inTeam(), inOwn()]).toEqual([["Other 11/12"], [], ["Other"]]);
+    });
+
+    it("deleted from that card and undone: it is there in its new calendar", async () => {
+      const app = await reopened();
+      app.editor.deleteClicked();
+      app.undo.undoClicked();
+      await wait();
+      expect([app.screen(), inTeam()]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch"]]);
+    });
+
+    it("saved again from that card with another title: it stays in the new calendar", async () => {
+      const app = await reopened();
+      app.editor.editClicked();
+      app.editor.draftChanged({ title: "Dinner" });
+      app.editor.saveClicked();
+      await wait();
+      expect([app.model.$actionError.getState(), inTeam(), inOwn()]).toEqual([null, ["Dinner"], ["Other"]]);
+    });
+
+    it("the card of another event is left alone", async () => {
+      const app = await started();
+      const lunch = app.find("Lunch", 10);
+      held = [];
+      const saving = app.save(lunch, { calendarId: TEAM });
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      app.editor.eventOpened(app.find("Other", 11));
+      const [move] = held;
+      held = undefined;
+      move.answer();
+      await saving;
+      app.editor.deleteClicked();
+      app.undo.undoDismissed();
+      await wait();
+      expect([inTeam(), inOwn()]).toEqual([["Lunch"], []]);
     });
   });
 

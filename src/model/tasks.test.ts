@@ -8,6 +8,7 @@ import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $actionError } from "./events";
 import { $gridTasks, $newSubtaskOf, $openTask, $taskLists, $tasks, $tasksError, subtaskStarted, taskListToggled, taskOpened } from "./tasks";
 import {
+  $inGoogle,
   $movingTasks,
   clearCompletedFx,
   completedCleared,
@@ -457,6 +458,17 @@ describe("ticking a task", () => {
       await nextTurn();
       expect(byId(scope, "bank")).toEqual(bank);
       expect(errors).not.toHaveBeenCalled();
+    });
+
+    it("the answer comes after the sign-out of the account: nothing of its task is kept", async () => {
+      const { scope, answers, change } = await changing([me, work]);
+      change({ title: "Call the bank today" });
+      void allSettled(signOutFx, { scope, params: ME });
+      await nextTurn();
+      answers[0].resolve({ ...bank, title: "Call the bank today" });
+      await nextTurn();
+      // no screen shows it: only the memory could keep it
+      expect(scope.getState($inGoogle)).toEqual({});
     });
 
     it("a change of a task and its deletion with a subtask both fail: each comes back as it was", async () => {

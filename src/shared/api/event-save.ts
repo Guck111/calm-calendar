@@ -5,7 +5,7 @@ import { inOneMessage, type Write } from "./changes";
 import { answerLost, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
-import { changedFields, draftToBody, eventBody } from "./google-events";
+import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { splitRef } from "./ref";
@@ -13,7 +13,7 @@ import { notInGoogle } from "./repeated-save";
 import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, saveFollowing } from "./series/save";
-import type { EventDraft, Scope } from "./types";
+import type { CalendarEvent, EventDraft, Scope } from "./types";
 import { afterEarlierWritesOf, noteMove } from "./write-queue";
 
 /** Fields of the request body that a form field writes */
@@ -39,19 +39,33 @@ const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
 /** Quick change of an existing event without the form (drag, Ctrl+K): only the changed fields go to Google.
  *  Two quick changes in a row each carry a copy of the event from before the other one; a full body would put
  *  the other change back (a new color, then a drag that sends the old color) */
-export const patchEvent = (draft: EventDraft & { id: string }, changed: (keyof EventDraft)[]): Promise<void> => {
+export const patchEvent = async (draft: EventDraft & { id: string }, changed: (keyof EventDraft)[]): Promise<void> => {
+  await patchDay(draft, changed);
+};
+
+/** before: what is to be known of the event before the change, in the calendar and under the id it has now */
+const patchDay = <T>(
+  draft: EventDraft & { id: string }, changed: (keyof EventDraft)[], before?: (calendarId: string, id: string) => Promise<T>,
+): Promise<T | undefined> => {
   const full: Record<string, unknown> = draftToBody(draft);
   // Stryker disable next-line ArrayDeclaration: no field of the request has the name Stryker puts in
   const keys = new Set(changed.flatMap((k) => BODY_FIELDS[k] ?? []));
   const body = Object.fromEntries(Object.entries(full).filter(([k]) => keys.has(k)));
   return afterEarlierWritesOf(draft, () =>
     inOneMessage(api, (write) =>
-      onDayNow(write, draft, async (day) => write.send(await currentCalendar(day), "PATCH", one(day.id), saveQuery(draft), body))));
+      onDayNow(write, draft, async (day) => {
+        const calendarId = await currentCalendar(day);
+        const known = await before?.(calendarId, day.id);
+        await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft), body);
+        return known;
+      })));
 };
 
-/** a move without the form: only start and end */
-export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> =>
-  patchEvent(draft, ["startDate"]);
+/** A move without the form: only start and end.
+ *  @returns the event as it was before, when it is not the one on screen but its day in a new series: "Undo" goes by it */
+export const moveEvent = (draft: EventDraft & { id: string }): Promise<CalendarEvent | undefined> =>
+  patchDay(draft, ["startDate"], async (calendarId, id) =>
+    id === draft.id ? undefined : (toCalendarEvent(calendarId, await getEvent(calendarId, id)) ?? undefined));
 
 export type SaveOutcome = { newSeries?: true; notMarked?: CopyNotMarked[] };
 

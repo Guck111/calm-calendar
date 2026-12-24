@@ -781,6 +781,15 @@ describe("a move to another calendar when an answer is lost", () => {
       expect(log).toEqual(["PATCH home"]);
     });
 
+    it("the answer to the move came after the sign-out: nothing is remembered", async () => {
+      setCurrent({ clientSource: "file", accounts: [] });
+      await saveEvent(renamed());
+      setCurrent(null);
+      log = [];
+      await deleteOccurrence(seen(), "this").catch(() => undefined);
+      expect(log).toEqual(["DELETE home"]);
+    });
+
     it("of an account signed out nothing is remembered", async () => {
       await saveEvent(renamed());
       forgetMovesOfOthers([ME]);

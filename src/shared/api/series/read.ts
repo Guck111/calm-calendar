@@ -6,7 +6,7 @@ import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-even
 import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
 import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
-import { afterEarlierWritesOf, splitsOf } from "@/shared/api/write-queue";
+import { afterEarlierWritesOf, changesOf, type Split } from "@/shared/api/write-queue";
 import { addDays } from "@/shared/lib/date";
 import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
 
@@ -85,12 +85,35 @@ export const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undef
   return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
 };
 
+const isPlannedIn = (split: Split<FullEvent>, planned: EventTime | undefined): boolean => isFrom(split.from, { id: "", planned });
+
+/** The day of a series this app has just made, planned there at a time, after what was done to that series since: moved
+ *  whole, it is planned at another time; split again, it is in the series made last */
+export const dayAfterChanges = async (
+  calendarId: string, series: string, planned: EventTime, dayAt: (planned: EventTime) => Promise<FullEvent | undefined>,
+): Promise<FullEvent | undefined> => {
+  let place = planned;
+  for (const change of changesOf<FullEvent>(calendarId, series)) {
+    if ("placeOf" in change) {
+      const moved = change.placeOf(place);
+      if (!moved) return undefined;
+      place = moved;
+    } else if (isPlannedIn(change, place)) {
+      const day = await change.find(place);
+      if (day) return day;
+    }
+  }
+  return dayAt(place);
+};
+
 type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurringEventId" | "originalStart">;
 /** A day still on screen from before this app split its series is a day of the new series now, with another id */
 const dayInNewSeries = async <D extends Day>(day: D): Promise<D | undefined> => {
   const { recurringEventId: series, originalStart: planned } = day;
-  // a series is split again only before the last split: the first one that took the day has it
-  const split = splitsOf<FullEvent>(day.originalCalendarId ?? day.calendarId, series as string).find(({ from }) => isFrom(from, { id: day.id as string, planned }));
+  // A series is split again only before the last split: the first one that took the day has it. Whether a day on screen is
+  // from before the series was moved whole cannot be told by its time
+  const split = changesOf<FullEvent>(day.originalCalendarId ?? day.calendarId, series as string)
+    .find((change): change is Split<FullEvent> => "find" in change && isPlannedIn(change, planned));
   const found = await split?.find(planned as EventTime);
   return found && { ...day, id: found.id, recurringEventId: found.recurringEventId, originalStart: found.originalStartTime };
 };
