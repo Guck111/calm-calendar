@@ -317,7 +317,7 @@ test("a format chosen in this window or in another one is shown at once, what is
   expect(loads).toEqual([]);
 });
 
-for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {
+for (const lang of ["es", "ja", "ko", "zh", "bn", "en"] as const) {
   test.describe(`a second time zone in ${lang} and 12 hours`, () => {
     test.use({ lang, storage: { timeFormat: "12h", secondZone: { enabled: true, zone: "Asia/Kolkata" } } });
 
@@ -357,7 +357,7 @@ const cutInStyles = (fields: Locator) =>
     return cut;
   }, STYLES);
 
-for (const lang of ["es", "hi", "bn", "ja", "ru"] as const) {
+for (const lang of ["es", "hi", "bn", "ja", "ko", "ru"] as const) {
   test.describe(`fields in ${lang} and 12 hours`, () => {
     test.use({ lang, storage: { timeFormat: "12h" } });
 
@@ -411,7 +411,7 @@ test("a long text pasted into a date field keeps the form and the side panel fro
   expect(await overflow(panel)).toBe(0);
 });
 
-for (const lang of ["es", "hi", "bn", "ja", "ru"] as const) {
+for (const lang of ["es", "hi", "bn", "ja", "ko", "ru"] as const) {
   test.describe(`the now line in ${lang} and 12 hours`, () => {
     test.use({ lang, storage: { timeFormat: "12h" }, now: { year: 2026, month: 10, day: 11, hour: 12, minute: 48 } });
 

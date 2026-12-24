@@ -8,11 +8,12 @@ import {
   formatDayNumber,
   addDays,
   formatClock,
-  formatDayMonth,
+  periodLeadsClock,
   formatMonthYear,
   formatTime,
-  formatWeekdayLong,
-  formatWeekdayShort,
+  formatWeekdayAndDate,
+  formatWeekdayAndDateShort,
+  formatWeekdayAndDay,
   isSameDay,
   isSameMonth,
   monthGrid,
@@ -73,7 +74,7 @@ const whenLabel = (e: ShownEvent, today: Date): string => {
     ? t.common.today
     : isSameDay(day, addDays(today, 1))
       ? t.common.tomorrow
-      : `${formatWeekdayShort(day)}, ${formatDayNumber(day)}`;
+      : formatWeekdayAndDay(day);
   return e.allDay || e.start < today ? dayLabel : `${dayLabel} ${formatTime(e.start)}`;
 };
 
@@ -149,10 +150,13 @@ const startDrag = async (e: MouseEvent) => {
 
 const Clock = ({ now }: { now: Date }) => {
   const clock = formatClock(now);
+  const leads = periodLeadsClock();
+  const period = clock.period && <span className={cx(s.period, leads && s.leading)}>{clock.period}</span>;
   return (
     <button type="button" className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
+      {leads && period}
       {clock.time}
-      {clock.period && <span className={s.period}>{clock.period}</span>}
+      {!leads && period}
     </button>
   );
 };
@@ -240,7 +244,7 @@ export const Widget = () => {
           <div className={s.clockRow}>
             <Clock now={now} />
             <span className={s.shortDate}>
-              {formatWeekdayShort(now)}, {formatDayMonth(now)}
+              {formatWeekdayAndDateShort(now)}
             </span>
           </div>
           <NextEvent events={allUpcoming} now={now} />
@@ -256,7 +260,7 @@ export const Widget = () => {
         <>
           <Clock now={now} />
           <div className={s.date}>
-            {formatWeekdayLong(now)}, {formatDayMonth(now)}
+            {formatWeekdayAndDate(now)}
           </div>
           <NextEvent events={allUpcoming} now={now} />
 

@@ -5,6 +5,7 @@ import {
   formatClock,
   formatDayMonth,
   formatDayNumber,
+  formatFirstOfMonth,
   formatFullDate,
   formatMonthShort,
   formatMonthYear,
@@ -12,7 +13,11 @@ import {
   formatSpan,
   formatTime,
   formatWeekNumber,
+  formatWeekdayAndDate,
+  formatWeekdayAndDateShort,
+  formatWeekdayAndDay,
   formatWeekdayLong,
+  periodLeadsClock,
   formatWeekdayShort,
   isSameDay,
   isSameMonth,
@@ -126,6 +131,15 @@ describe("date and time labels", () => {
   it("a short date has the weekday this year and the year otherwise", () => {
     expect(plain(formatShortDate(wed, new Date(2026, 0, 1)))).toBe("ср, 4 нояб.");
     expect(plain(formatShortDate(wed, new Date(2027, 0, 1)))).toBe("4 нояб. 2026");
+  });
+
+  it("the parts the app joins itself stand in the order of the language", () => {
+    const joined = () => [formatWeekdayAndDate(wed), formatWeekdayAndDateShort(wed), formatWeekdayAndDay(wed), formatFirstOfMonth(new Date(2026, 10, 1)), periodLeadsClock()];
+    expect(joined()).toEqual(["Среда, 4 ноября", "ср, 4 ноября", "ср, 4", "1 нояб.", false]);
+    setLang("ko", "ko-KR");
+    expect(joined()).toEqual(["11월 4일 수요일", "11월 4일 (수)", "4일 (수)", "11월 1일", true]);
+    setLang("ja", "ja-JP");
+    expect(joined()).toEqual(["水曜日, 11月4日", "水, 11月4日", "水, 4", "1 11月", false]);
   });
 
   it("the clock keeps AM and PM apart in 12-hour regions", () => {

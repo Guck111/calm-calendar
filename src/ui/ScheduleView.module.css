@@ -83,6 +83,11 @@
     box-shadow 0.2s;
 }
 
+/* «오전 10:00–오후 12:30» is longer than any other time */
+:where(:lang(ko)) .event {
+  grid-template-columns: var(--schedule-mark-col) 160px minmax(0, 1fr) minmax(0, auto);
+}
+
 .event:hover {
   background: color-mix(in srgb, var(--c) var(--schedule-hover-mix), var(--schedule-hover-base));
 }

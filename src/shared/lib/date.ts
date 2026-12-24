@@ -187,6 +187,20 @@ export const formatMonthShort = (d: Date): string => {
 export const formatWeekdayShort = fmt({ weekday: "short" });
 export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: "long" })(d));
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });
+/** Korean writes the month, then the day, then the weekday; the parts the app joins itself follow that order there */
+const inKorean = (): boolean => /^ko\b/.test(locale);
+/** The date under the widget's clock: «Среда, 4 ноября», «11월 4일 수요일» */
+export const formatWeekdayAndDate = (d: Date): string =>
+  inKorean() ? fmt({ weekday: "long", day: "numeric", month: "long" })(d) : `${formatWeekdayLong(d)}, ${formatDayMonth(d)}`;
+/** The same in the compact widget: «ср, 4 ноября», «11월 4일 (수)» */
+export const formatWeekdayAndDateShort = (d: Date): string =>
+  inKorean() ? formatWeekdayDayMonth(d) : `${formatWeekdayShort(d)}, ${formatDayMonth(d)}`;
+/** A day of the coming week: «ср, 4», «4일 (수)» */
+export const formatWeekdayAndDay = (d: Date): string =>
+  inKorean() ? fmt({ weekday: "short", day: "numeric" })(d) : `${formatWeekdayShort(d)}, ${formatDayNumber(d)}`;
+/** The first day of a month in the month grid: «1 нояб.», «11월 1일» */
+export const formatFirstOfMonth = (d: Date): string =>
+  inKorean() ? formatDayMonth(d) : `${formatDayNumber(d)} ${formatMonthShort(d)}`;
 export const formatFullDate = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })(d)));
 /** hours and minutes: "09:30" or "9:30 AM", by region or as chosen in the settings */
@@ -210,6 +224,8 @@ export const timeParts = (d: Date): { hour: string; minute: string; period: stri
   );
   return { hour: get("hour"), minute: get("minute"), period: get("dayPeriod"), order };
 };
+/** «오전 9:30»: the big clock has its AM or PM before the digits */
+export const periodLeadsClock = inKorean;
 /** Time for the big clock: digits apart from AM/PM so they can be set smaller */
 export const formatClock = (d: Date): { time: string; period: string } => {
   const parts = formatter(timeOptions(), d).formatToParts(d);

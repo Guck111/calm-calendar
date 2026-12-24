@@ -11,7 +11,7 @@ import type { CalendarEvent } from "@/shared/api/types";
 import {
   formatDayNumber,
   formatWeekNumber,
-  formatMonthShort,
+  formatFirstOfMonth,
   formatTime,
   isSameDay,
   isSameMonth,
@@ -132,7 +132,7 @@ export const MonthView = () => {
                 onClick={() => openDay(day)}
                 title={t.common.openDay}
               >
-                {day.getDate() === 1 ? `${formatDayNumber(day)} ${formatMonthShort(day)}` : formatDayNumber(day)}
+                {day.getDate() === 1 ? formatFirstOfMonth(day) : formatDayNumber(day)}
               </button>
               {visible.map((line, n) => line ?? <span key={`gap${n}`} className={s.gap} aria-hidden />)}
               {hidden > 0 && (
