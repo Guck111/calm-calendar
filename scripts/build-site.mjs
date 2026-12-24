@@ -360,7 +360,7 @@ const joinParticles = (html) => {
   const body = html.indexOf("<body");
   const joined = html
     .slice(body)
-    .replace(/<script[\s\S]*?<\/script>|>[^<]+/g, (part) => (part.startsWith("<") ? part : part.replace(/([”’)#@])(?=[가-힣])/g, "$1\u2060")));
+    .replace(/<script\b[\s\S]*?<\/script\b[^>]*>|>[^<]+/gi, (part) => (part.startsWith("<") ? part : part.replace(/([”’)#@])(?=[가-힣])/g, "$1\u2060")));
   return html.slice(0, body) + joined;
 };
 
