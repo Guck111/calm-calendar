@@ -2,13 +2,14 @@
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/api/event-save";
+import type { EventsChanged, Moment } from "@/shared/api/changes";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, moveFx, saveFx } from "./editor";
 import { fromEvent } from "./event-draft";
-import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, rereadRequested } from "./events";
+import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, copiesLagFx, eventsChanged, fetchEventsFx, hides, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo";
@@ -83,6 +84,68 @@ describe("the bar's timer", () => {
     await allSettled(scope);
     expect(deleted.map((c) => c.draft.id)).toEqual(["dentist"]);
     expect(scope.getState($undo)).toBeNull();
+  });
+});
+
+describe("an event deleted while its save to another calendar was on its way", () => {
+  const SPORT = "me@example.com\u0000sport";
+  const WORK = "me@example.com\u0000work";
+  const now: Moment = { run: "test", n: 1, wall: Date.now() };
+  const savedTo = (id: string, from: string, calendarId: string): EventsChanged =>
+    ({ goes: [], touched: [], comes: [{ calendarId, from, raw: { id, status: "confirmed" }, sent: [], began: now, at: now }] });
+  const deletedDentist = async () => {
+    const scope = fork({
+      values: [[$events, [dentist, lunch]]],
+      handlers: [
+        [undoTimerFx, () => new Promise<number>(() => {})],
+        [persistDeleteFx, () => undefined],
+        [fetchEventsFx, () => new Promise(() => {})],
+        [fetchCalendarsFx, () => new Promise(() => {})],
+        [copiesLagFx, () => undefined],
+      ],
+    });
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    return { scope, saved: (...move: Parameters<typeof savedTo>) => scopeBind(eventsChanged, { scope })(savedTo(...move)) };
+  };
+  const places = (scope: EffectorScope) => scope.getState($deleteJournal).map(({ draft }) => [draft.id, draft.originalCalendarId, draft.movingTo]);
+  const isHidden = (scope: EffectorScope, id: string, calendarId: string) => scope.getState($hidden).some((h) => hides(h, { ...event(id, 16), calendarId }));
+
+  it("the deletion kept for the next start names the new calendar, after a second save too", async () => {
+    const { scope, saved } = await deletedDentist();
+    saved("dentist", CAL, SPORT);
+    expect(places(scope)).toEqual([["dentist", CAL, SPORT]]);
+    saved("dentist", SPORT, WORK);
+    expect(places(scope)).toEqual([["dentist", CAL, WORK]]);
+    expect([CAL, SPORT, WORK].map((calendar) => isHidden(scope, "dentist", calendar))).toEqual([true, true, true]);
+  });
+
+  it("another event, or the same one saved from elsewhere, changes nothing", async () => {
+    const { scope, saved } = await deletedDentist();
+    saved("lunch", CAL, SPORT);
+    saved("dentist", WORK, SPORT);
+    expect(places(scope)).toEqual([["dentist", CAL, undefined]]);
+    expect([isHidden(scope, "lunch", SPORT), isHidden(scope, "dentist", SPORT)]).toEqual([false, false]);
+    scopeBind(undoClicked, { scope })();
+    expect(scope.getState($events).find(({ id }) => id === "dentist")?.calendarId).toBe(CAL);
+  });
+
+  it("undone, the event is at once in its new calendar, though nothing can be read", async () => {
+    const { scope, saved } = await deletedDentist();
+    saved("dentist", CAL, SPORT);
+    scopeBind(undoClicked, { scope })();
+    expect(scope.getState($events).map(({ id, calendarId, key }) => [id, calendarId, key])).toEqual([
+      ["lunch", CAL, lunch.key], ["dentist", SPORT, `${SPORT}\u0000dentist`],
+    ]);
+  });
+
+  it("a save with no deletion waiting, or under the bar of a move, brings no bar and no deletion", async () => {
+    const scope = fork({ handlers: [[moveFx, async () => undefined], [undoTimerFx, () => new Promise<number>(() => {})]] });
+    scopeBind(eventsChanged, { scope })(savedTo("dentist", CAL, SPORT));
+    expect([scope.getState($undo), scope.getState($deleteJournal)]).toEqual([null, []]);
+    void scopeBind(moveFx, { scope })({ event: dentist, start: dentist.start, end: dentist.end });
+    await vi.waitFor(() => expect(scope.getState($undo)?.kind).toBe("moved"));
+    scopeBind(eventsChanged, { scope })(savedTo("dentist", CAL, SPORT));
+    expect(scope.getState($undo)?.kind).toBe("moved");
   });
 });
 

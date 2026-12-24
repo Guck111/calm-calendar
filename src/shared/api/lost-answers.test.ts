@@ -705,6 +705,14 @@ describe("a move to another calendar when an answer is lost", () => {
       expect([titles("home"), titles("sport")]).toEqual([[], []]);
     });
 
+    it("a deletion while the new calendar cannot be read fails, to be sent again, and deletes nothing", async () => {
+      await saveEvent(renamed());
+      faults = [["GET sport", "never sent"]];
+      await expect(deleteOccurrence(seen(), "this")).rejects.toEqual(failures["never sent"]);
+      expect(titles("sport")).toEqual(["Supper"]);
+      expect(log).not.toContain("DELETE home");
+    });
+
     it("a drag", async () => {
       const saving = saveEvent(renamed());
       await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" });

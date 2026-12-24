@@ -1601,6 +1601,24 @@ describe("deleting", () => {
       ]);
     });
 
+    it("is not forgotten when a write of another event ends meanwhile", async () => {
+      trimmedOnPatch();
+      const first = deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+      const later = deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
+      await first;
+      const series = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      let read!: () => void;
+      const late = new Promise<void>((done) => (read = done));
+      googleRequest.mockImplementation(async (...args: unknown[]) => {
+        const answer = await series(...args);
+        if (args[1] === "GET") await late;
+        return answer;
+      });
+      await moveEvent({ ...draft(), id: "other" });
+      read();
+      await expect(later).resolves.toBeUndefined();
+    });
+
     it("is forgotten once no write of the series waits behind it", async () => {
       trimmedOnPatch();
       await deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
