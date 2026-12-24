@@ -117,10 +117,12 @@ const PHRASES = DAYS.flatMap(([day, date], d) =>
 );
 
 describe("the usual forms of Korean, each with each", () => {
-  it("a day, a time and a title in any order", () => {
-    const found = PHRASES.flatMap(({ day, date, time, title }) =>
-      [`${day} ${time[0]} ${title}`, `${title} ${day} ${time[0]}`, `${day} ${title} ${time[0]}`].flatMap((text) => wrong(text, timed(title, date, time))),
-    );
+  it.each<[string, (day: string, time: string, title: string) => string]>([
+    ["a day, a time and a title", (day, time, title) => `${day} ${time} ${title}`],
+    ["a title, a day and a time", (day, time, title) => `${title} ${day} ${time}`],
+    ["a day, a title and a time", (day, time, title) => `${day} ${title} ${time}`],
+  ])("%s", (_, inOrder) => {
+    const found = PHRASES.flatMap(({ day, date, time, title }) => wrong(inOrder(day, time[0], title), timed(title, date, time)));
     expect(found).toEqual([]);
   });
 

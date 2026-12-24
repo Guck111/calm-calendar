@@ -27,6 +27,7 @@ const TO_AT = "(?!에어컨|에어로빅|에너지|에세이|에센스|에스컬
 const TAIL = `(?:에는|엔${END}|에서${END}|${TO_AT}|(?:부터|까지)(?:는${END})?|쯤(?:(?:에는|엔|에)${END})?|으로|(?:은|는|의|마다|에도|도|만|로)${END})?`;
 const WORD_TAIL = `(?:(?:에는|엔|에도|에|부터|까지는|까지|쯤|은|는|의|마다|도|만|으?로)${END})?`;
 const TO = "(?:[~–—-]|부터|에서)";
+const RANGE_WORD = rx(TO);
 /** «오늘의집», «30분의 시간», but «내일의사 상담» is a doctor */
 const OF = "의(?!사(?!\\p{L}))";
 
@@ -471,6 +472,8 @@ const FROM_TO = rx(`${FROM_TIME} ?${DAY_AND_TIME}${TIME_TAIL}`);
 
 /** «28일 오후 3시부터 30일 오후 5시까지», «9시부터 금요일 오후 6시까지»: a time at both ends */
 const parseFromTo = (cut: Cut, now: Date): When | null => {
+  // Stryker disable next-line ConditionalExpression: a phrase without a range is only read sooner
+  if (!RANGE_WORD.test(cut.text)) return null;
   const today = startOfDay(now);
   const read = (m: RegExpMatchArray): When | null => {
     const start = startOf(m, now);
@@ -490,6 +493,8 @@ const TIME_TO_DAY = rx(`${FROM_TIME} ?(${ANY_DATE})까지(?:는${END})?`);
 
 /** «오후 3시부터 금요일까지»: a time at the first day only, at each of the days as in «내일부터 금요일까지 오후 3시» */
 const parseTimeToDay = (cut: Cut, now: Date): When | null => {
+  // Stryker disable next-line ConditionalExpression: a phrase without a last day is only read sooner
+  if (!cut.text.includes("까지")) return null;
   const read = (m: RegExpMatchArray): When | null => {
     const start = startOf(m, now);
     const last = start && readDate(m[4], start.date, startOfDay(now));
