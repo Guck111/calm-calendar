@@ -1422,13 +1422,14 @@ describe("details of the card and the form", () => {
     expect(toCalendarEvent(MINE, raw as never)).toMatchObject({ endTimeZone: localTimeZone() });
   });
 
-  it("two names of one zone are one zone, so the card has a single line", async () => {
+  it("two names of one zone are one zone, so the card has a single line, and none on a computer in that zone", async () => {
     const at = (zone: string) => ({ dateTime: "2026-11-12T10:00:00+05:30", timeZone: zone });
     const raw = { id: "e1", status: "confirmed", summary: "Call", start: at("Asia/Calcutta"), end: { ...at("Asia/Kolkata"), dateTime: "2026-11-12T11:00:00+05:30" } };
     const { timeZone, endTimeZone, start, end } = toCalendarEvent(MINE, raw as never) as CalendarEvent;
     await opened({ timeZone, endTimeZone, start, end });
     expect(screen.queryByText(/^(Calcutta|Kolkata): /)).toBeNull();
-    expect(document.querySelectorAll("[class*=note]")).toHaveLength(1);
+    const here = ["Asia/Calcutta", "Asia/Kolkata"].includes(localTimeZone());
+    expect(document.querySelectorAll("[class*=note]")).toHaveLength(here ? 0 : 1);
   });
 
   it("the form says when the event ends in its own zone, follows the fields and stops when one zone is left", async () => {
