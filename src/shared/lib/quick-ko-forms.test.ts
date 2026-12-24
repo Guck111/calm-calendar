@@ -124,8 +124,9 @@ describe("the usual forms of Korean, each with each", () => {
     expect(found).toEqual([]);
   });
 
+  // «7시엔씨소프트»: «엔» with no space after it may begin the title
   it("the same without spaces", () => {
-    const found = PHRASES.flatMap(({ day, date, time, title }) => wrong(together(`${day} ${time[0]} ${title}`), timed(together(title), date, time)));
+    const found = PHRASES.filter(({ time }) => !time[0].endsWith("엔")).flatMap(({ day, date, time, title }) => wrong(together(`${day} ${time[0]} ${title}`), timed(together(title), date, time)));
     expect(found).toEqual([]);
   });
 
