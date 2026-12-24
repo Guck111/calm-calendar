@@ -185,7 +185,7 @@ describe("English, US region", () => {
     expect(countdown([event({})], now)).toMatchObject({ title: "Gym", text: "in 25 min" });
     const later = event({ start: new Date(2026, 10, 4, 20, 5), end: new Date(2026, 10, 4, 21, 0), reminders: [90] });
     const [r] = buildReminders([later], [], now);
-    expect(plain(r.body)).toBe("In 1 h 30 min · 8:05 PM–9:00 PM");
+    expect(plain(r.body)).toBe("In 1 h 30 min · 8:05–9:00 PM");
     expect(r.privateTitle).toBe("Event");
   });
 });

@@ -10,7 +10,7 @@ import { $now, $today, dateSelected, viewChanged } from "@/model/view";
 import type { Task } from "@/shared/api/tasks";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { formatTime, type ViewMode } from "@/shared/lib/date";
+import { formatTimeRange, type ViewMode } from "@/shared/lib/date";
 import type { Drop } from "@/shared/lib/task-drop";
 import { ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { stubMonthCells } from "./month-cells.test-utils";
@@ -112,7 +112,7 @@ describe("week grid", () => {
     const ghosts = container.querySelectorAll<HTMLElement>("[data-task-ghost]");
     expect(ghosts).toHaveLength(1);
     expect(ghosts[0].parentElement?.getAttribute("data-drop-time")).toBe("2026-11-13");
-    expect(ghosts[0].textContent).toBe(`${formatTime(new Date(2026, 10, 13, 10))}–${formatTime(new Date(2026, 10, 13, 11))}`);
+    expect(ghosts[0].textContent).toBe(formatTimeRange(new Date(2026, 10, 13, 10), new Date(2026, 10, 13, 11)));
     expect(parseFloat(ghosts[0].style.top)).toBeCloseTo((600 / 1440) * 100, 3);
     expect(parseFloat(ghosts[0].style.height)).toBeCloseTo((60 / 1440) * 100, 3);
     expect(dayCells(container).some((c) => c.getAttribute("data-drop-over") === "true")).toBe(false);

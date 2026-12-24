@@ -15,6 +15,7 @@ import {
   formatSpan as travelSpan,
   formatClock,
   formatTime,
+  formatTimeRange,
   formatWeekdayShort,
   isSameDay,
   localTimeZone,
@@ -394,8 +395,7 @@ export const TimeGrid = () => {
                       height: `${(TASK_EVENT_MINUTES / MINUTES_IN_DAY) * 100}%`,
                     }}
                   >
-                    {formatTime(addMinutes(startOfDay(day), taskDrop.minutes))}–
-                    {formatTime(addMinutes(startOfDay(day), taskDrop.minutes + TASK_EVENT_MINUTES))}
+                    {formatTimeRange(addMinutes(startOfDay(day), taskDrop.minutes), addMinutes(startOfDay(day), taskDrop.minutes + TASK_EVENT_MINUTES))}
                   </div>
                 )}
                 {slot && (
@@ -476,7 +476,7 @@ export const TimeGrid = () => {
                       data-event-key={event.key}
                       data-motion={motionState}
                       data-motion-key={event.key}
-                      title={`${formatTime(event.start)}–${formatTime(event.end)} ${titleOf(event)}${clash ? `\n${clashText}` : ""}`}
+                      title={`${formatTimeRange(event.start, event.end)} ${titleOf(event)}${clash ? `\n${clashText}` : ""}`}
                     >
                       <span className={s.eventTitle}>
                         {clash && (
@@ -495,7 +495,7 @@ export const TimeGrid = () => {
                         </span>
                       </span>
                       <span className={s.eventTime}>
-                        {startOnly ? formatTime(told.start) : `${formatTime(told.start)}–${formatTime(told.end)}`}
+                        {startOnly ? formatTime(told.start) : formatTimeRange(told.start, told.end)}
                       </span>
                       {canDrag && (
                         <span

@@ -18,11 +18,13 @@ import {
 const rx = (body: string) => new RegExp(body, "u");
 const whole = (body: string) => rx(`^(?:${body})$`);
 
-/** no letter before, no letter after */
-const START = "(?<!\\p{L})";
+/** no letter before, but «부터», «까지» and «에서» may stick to what comes next: «월요일부터수요일까지»; no letter after */
+const START = "(?:(?<!\\p{L})|(?<=부터|까지|에서))";
 const END = "(?!\\p{L})";
 /** particles after a date or a time; the ones that also begin words need the word to end */
-const TAIL = `(?:에는|에서(?!울)|에|부터|까지|(?:은|는|의|마다)${END})?`;
+/** «7시에어컨수리»: the word begins with the particle; «7시에서류제출»: «에» and «서류» */
+const TO_AT = "(?!에어컨|에어로빅|에너지|에세이|에센스|에스컬|에스프레소|에이전|에티켓|에피소드|에버랜드)에";
+const TAIL = `(?:에는|에서${END}|${TO_AT}|부터|까지|(?:은|는|의|마다)${END})?`;
 const WORD_TAIL = `(?:(?:에는|에|부터|까지|은|는|의|마다)${END})?`;
 const TO = "(?:[~–—-]|부터|에서)";
 
@@ -54,7 +56,7 @@ const RELATIVE: Record<string, number> = { 오늘: 0, 금일: 0, 내일: 1, 명�
 /** «오늘의집», «내일배움카드»: names that begin with a day */
 const NOT_RELATIVE = "(?!의\\p{L}|날|배움|채움)";
 /** «3일 동안», «2일차», «1일권», «3일 후»: days counted, not a day of the month */
-const NOT_COUNTED = `(?! ?(?:간|동안|연속|이내|만에|내내|안에|정도(?!전)|걸[리려릴린]|전|후|뒤|차|째|치|권))`;
+const NOT_COUNTED = `(?! ?(?:간(?!담회)|동안|연속|이내|만에|내내|안에|정도(?!전)|걸[리려릴린]|전(?!시|화|주|체|국)|후(?!쿠|원|배)|뒤(?!풀)|차(?!박|량)|째|치(?!과|료|킨)|권(?!투)))`;
 /** «1박 2일», «주 5일»: also counted, but «숙박 28일», «광주 28일» and «다음 주 5일» are not */
 const COUNTED_BEFORE = "[\\d한두세네] ?박 ?|(?<!\\p{L}|(?:다음|이번|담) )주 ?";
 /** «목요일», «목욜», «목요일날» */
@@ -82,10 +84,13 @@ const afterUnits = (from: Date, n: number, unit: string): Date => {
 
 const DAY_NUMBER = "(3[01]|[12]\\d|0?[1-9]) ?일";
 const DAY_OF_MONTH = `(?<![\\d월/.]|${COUNTED_BEFORE})${DAY_NUMBER}`;
-const DAY_ENDS = `${NOT_COUNTED}(?=${TAIL}${END}|(?:오전|오후))`;
+const DAY_ENDS = `${NOT_COUNTED}(?=부터|까지|${TAIL}${END}|(?:오전|오후))`;
 
 /** «27일»: a day of the month alone. It may also count days, so any other date in the phrase wins over it */
 const DAY_ALONE: DateRule = { body: `${DAY_OF_MONTH}${DAY_ENDS}`, read: (m, from) => nearestDay(from, Number(m[1])) };
+
+/** the same where the phrase leaves no doubt, the last day of a range or a day before its hour: «24일~26일휴가» */
+const DAY_IN_RANGE: DateRule = { body: `${DAY_OF_MONTH}${NOT_COUNTED}`, read: DAY_ALONE.read };
 
 /** «월요일 4일»: like «4일 월요일», surely a date */
 const DAY_AFTER_WEEKDAY: DateRule = {
@@ -131,7 +136,7 @@ const DATES: DateRule[] = [
     read: (m, _from, today) => addDays(today, RELATIVE[m[1]]),
   },
   {
-    body: `(?:(?<!\\p{L})|(?<=매주))(?:(다다음|다음|담|이번) ?주 ?|(다음) )?([${DAYS}])(?:요일|욜)(?:날(?!씨))?`,
+    body: `(?:${START}|(?<=매주))(?:(다다음|다음|담|이번) ?주 ?|(다음) )?([${DAYS}])(?:요일|욜)(?:날(?!씨))?`,
     read: (m, from, today) => {
       const index = DAYS.indexOf(m[3]);
       if (!m[1] || m[1] === "이번") return nextWeekday(from, index, Boolean(m[2]));
@@ -145,13 +150,14 @@ const bodiesOf = (rules: DateRule[]): string => `(?:${rules.map((d) => d.body.re
 const pieceOf = (rules: DateRule[]): string => `${WEEKDAY_LEAD}${bodiesOf(rules)}${WEEKDAY_NOTE}`;
 const SURE_DATE = pieceOf(DATES);
 const ANY_DATE = pieceOf([...DATES, DAY_ALONE]);
-const DATE_RANGE = rx(`(${ANY_DATE}) ?${TO} ?(${ANY_DATE})${TAIL}`);
+const DATE_IN_RANGE = pieceOf([...DATES, DAY_IN_RANGE]);
+const DATE_RANGE = rx(`(${ANY_DATE}) ?${TO} ?(${DATE_IN_RANGE})${TAIL}`);
 const SURE = rx(SURE_DATE);
 const ONE_DATE = rx(`${SURE_DATE}${TAIL}`);
 /** a date without a weekday next to it */
 const DATE_ITSELF = rx(`${bodiesOf([...DATES.filter((d) => d !== DAY_AFTER_WEEKDAY), DAY_ALONE])}${TAIL}`);
 const ONE_DAY = rx(`${pieceOf([DAY_ALONE])}${TAIL}`);
-const DATE_READERS = [...DATES, DAY_ALONE].map((d) => ({ pattern: rx(d.body), read: d.read }));
+const DATE_READERS = [...DATES, DAY_IN_RANGE].map((d) => ({ pattern: rx(d.body), read: d.read }));
 
 const WEEKDAYS_IN_PIECE = new RegExp(`([${DAYS}])(?:요일|욜|\\))`, "gu");
 
@@ -200,26 +206,35 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
 
 const PARTS = "오전|오후|새벽|아침|낮|저녁|밤";
 /** «저녁 7시», «저녁에 7시» */
-const PART = `${START}(?:${PARTS})에? ?`;
-/** «이분» is a person, not two minutes */
-const MINUTES = `(?:\\d{1,2}|${SINO_TENS}|[일삼사오육칠팔구](?=분)) ?분(?!기|의|간| ?동안| ?짜리| ?전)`;
+const PART = `(?:${PARTS})에? ?`;
+/** «이분» is a person, not two minutes; «3분기» is a quarter, but «30분기획» begins with the minutes */
+const MINUTES =
+  `(?:\\d{2} ?분|(?:\\d|${SINO_TENS}|[일삼사오육칠팔구](?=분)) ?분(?!기|의))` +
+  `(?!간(?!담회)| ?동안| ?짜리| ?전(?!시|화|체))`;
 /** «10시반», «10시 반», but «10시 반장» is ten o'clock and a word */
 const HALF = `(?:반(?!장|차|상회|찬)| 반(?=${TAIL}${END}))`;
 const AFTER_HOUR = `(?: ?(?:${MINUTES})|(?<=시)\\d{2}(?![\\d\\p{L}])|${HALF})?`;
 /** «두 시장 조사», «한 시민»: an hour in words must end as an hour */
 const HOUR_ENDS = `(?=${END}|반|정각|쯤|경|에|부터|까지|${MINUTES})`;
-const HOUR =
-  `(?:(?:${PART})?(?<![\\d:.])\\d{1,2} ?시(?!간|즌|리즈|세끼)` +
-  `|${PART}(?:${NATIVE_NUMBER}) ?시(?!간)` +
-  `|${START}(?:${NATIVE_NUMBER}) ?시(?!간)${HOUR_ENDS})${AFTER_HOUR}`;
-const COLON = `(?:${PART})?(?<![\\d:])\\d{1,2}:\\d{2}(?![\\d:])`;
-const CLOCK = `(?:${COLON}|${HOUR})`;
+/** «4시간» is a length, «4시간담회» a meeting at four */
+const OCLOCK = "시(?!간(?!담회))";
+/** An hour; start: what stands before a part of the day or an hour in words, ends: what follows an hour in words */
+const clockOf = (start: string, ends: string): string =>
+  `(?:(?:${start}${PART})?(?<![\\d:])\\d{1,2}:\\d{2}(?![\\d:])` +
+  `|(?:(?:${start}${PART})?(?<![\\d:.])\\d{1,2} ?${OCLOCK}(?!즌|리즈|세끼)` +
+  `|${start}${PART}(?:${NATIVE_NUMBER}) ?${OCLOCK}` +
+  `|${start}(?:${NATIVE_NUMBER}) ?${OCLOCK}${ends})${AFTER_HOUR})`;
+const CLOCK = clockOf(START, HOUR_ENDS);
+/** the end of a range, sure to be an hour: «두시~네시회의» */
+const LAST_CLOCK = clockOf(START, "(?!민|장)");
+/** right after its day: «26일오후5시» */
+const CLOCK_OF_DAY = clockOf("", HOUR_ENDS);
 /** «2~4시»: the first hour takes its word from the second */
-const BARE_START = `(?:${PART})?(?<![\\d:./])\\d{1,2}(?= ?[~–—-] ?\\d{1,2} ?시)`;
+const BARE_START = `(?:${START}${PART})?(?<![\\d:./])\\d{1,2}(?= ?[~–—-] ?\\d{1,2} ?시)`;
 const TIME_TAIL = `(?: ?정각)?(?:쯤|경(?=에|부터|까지|\\P{L}))?${TAIL}`;
 
 const ONE_TIME = rx(`(${CLOCK})${TIME_TAIL}`);
-const TIME_RANGE = rx(`(${CLOCK}|${BARE_START}) ?${TO} ?(${CLOCK})${TIME_TAIL}`);
+const TIME_RANGE = rx(`(${CLOCK}|${BARE_START}) ?${TO} ?(${LAST_CLOCK})${TIME_TAIL}`);
 const NOON = rx(`${START}(정오|자정)(?!표)${TAIL}`);
 const READ_CLOCK = whole(
   `(?:(${PARTS})에? ?)?(?:(\\d{1,2}):(\\d{2})|(\\d{1,2}|${NATIVE_NUMBER})(?: ?시(?: ?(\\d{1,2}|${SINO_TENS}|[${SINO}]) ?분?| ?(반))?)?)`,
@@ -282,7 +297,7 @@ const parseTime = (cut: Cut, near: string | undefined): Hit | null => {
 
 // ---- lengths
 
-const HOURS_LONG = `(?:(?<![\\d.])\\d{1,3}(?:\\.\\d{1,2})?|${START}(?:${NATIVE_NUMBER}|반)) ?시간(?!표|대|제|외)`;
+const HOURS_LONG = `(?:(?<![\\d.])\\d{1,3}(?:\\.\\d{1,2})?|${START}(?:${NATIVE_NUMBER}|반)) ?시간(?!표|대|제|외|담회)`;
 const MINUTES_LONG = `(?:(?<![\\d.])\\d{1,3}|${START}${SINO_TENS}) ?분(?!기|의)`;
 const SPAN = `(?:${HOURS_LONG}(?: ?\\d{1,2} ?분(?!기|의)|${HALF})?|${MINUTES_LONG})`;
 const READ_SPAN = whole(`(?:(\\S+?) ?시간)?(?: ?(\\S+?) ?분| ?(반))?`);
@@ -352,7 +367,7 @@ const parseLater = (cut: Cut, now: Date): When | null => {
   return { date: startOfDay(at), time: { h: at.getHours(), m: at.getMinutes() } };
 };
 
-const DAY_AND_TIME = `(${ANY_DATE}) ?(${CLOCK})`;
+const DAY_AND_TIME = `(${DATE_IN_RANGE}) ?(${CLOCK_OF_DAY})`;
 const FROM_TO = rx(`${DAY_AND_TIME} ?${TO} ?${DAY_AND_TIME}${TIME_TAIL}`);
 
 /** «28일 오후 3시부터 30일 오후 5시까지»: a day and a time at both ends */

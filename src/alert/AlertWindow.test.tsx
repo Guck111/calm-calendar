@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "@/shared/i18n";
 import { eventColor } from "@/shared/lib/colors";
-import { formatTime } from "@/shared/lib/date";
+import { formatTimeRange } from "@/shared/lib/date";
 import { AlertWindow, alertStatus, type AlertItem } from "./AlertWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -127,7 +127,7 @@ describe("in the app", () => {
     await inApp([call, lunch]);
     expect(mocks.invoke).toHaveBeenCalledWith("get_alerts");
     expect(titles()).toEqual(["Standup", "Lunch"]);
-    expect(screen.getByText(`${formatTime(new Date(call.start))}–${formatTime(new Date(call.end))}`, { exact: false })).toBeTruthy();
+    expect(screen.getByText(formatTimeRange(new Date(call.start), new Date(call.end)), { exact: false })).toBeTruthy();
     expect(screen.getByText("· Google Meet")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /Join/ })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Snooze 5 min" })).toHaveLength(2);
@@ -278,7 +278,7 @@ describe("the browser sample", () => {
     expect((screen.getByRole("heading").closest("[data-event-card]") as HTMLElement).style.getPropertyValue("--c")).toBe("#e8a33d");
     const start = new Date(NOW + 60_000);
     const end = new Date(NOW + 31 * 60_000);
-    expect(screen.getByText(`${formatTime(start)}–${formatTime(end)}`, { exact: false })).toBeTruthy();
+    expect(screen.getByText(formatTimeRange(start, end), { exact: false })).toBeTruthy();
     expect(screen.getByText("· Google Meet")).toBeTruthy();
   });
 });

@@ -145,7 +145,7 @@
       "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 32. Maximum allowed is 20.": 1,
       "react(refs): Cannot access refs during render": 1,
-      "react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'stop', and 'release'": 1
+      "react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'release', and 'stop'": 1
     },
     "src/ui/TimeZoneSelect.tsx": {
       "react-hooks(exhaustive-deps): React Hook useMemo has an unnecessary dependency: localeVersion.": 1,

@@ -221,7 +221,7 @@ test.describe("Saturday first and 12 hours", () => {
     await expect(standup).toContainText(/9:30\sam/);
     await expect(page.locator('main [class*="weekdays"] > *').first()).toHaveText(/^Sat/i);
     await page.getByRole("tab", { name: t.toolbar.views.agenda }).click();
-    await expect(standup).toContainText(/9:30\sam/);
+    await expect(standup).toContainText(/9:30–9:45\sam/);
   });
 
   for (const compact of [false, true]) {
@@ -239,9 +239,9 @@ test.describe("Saturday first and 12 hours", () => {
 
   test("the tray agenda and the reminder window show am and pm", async ({ page }) => {
     await page.goto("/?window=agenda");
-    await expect(page.locator("body")).toContainText(/9:30\sam–9:45\sam/);
+    await expect(page.locator("body")).toContainText(/9:30–9:45\sam/);
     await page.goto("/?window=alert");
-    await expect(page.locator("body")).toContainText(/\d{1,2}:\d\d\sam–\d{1,2}:\d\d\sam/);
+    await expect(page.locator("body")).toContainText(/\d{1,2}:\d\d–\d{1,2}:\d\d\sam/);
   });
 });
 

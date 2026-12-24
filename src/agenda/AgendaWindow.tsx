@@ -8,7 +8,7 @@ import { inTauri, openMain, subscribe } from "@/shared/api/bus";
 import { openExternal } from "@/shared/api/open";
 import type { ShownEvent } from "@/shared/api/schedule";
 import { t } from "@/shared/i18n";
-import { formatTime, formatWeekdayDayMonth, toDateKey } from "@/shared/lib/date";
+import { formatTimeRange, formatWeekdayDayMonth, toDateKey } from "@/shared/lib/date";
 import { isJoinable } from "@/shared/lib/meeting";
 import { titleOf } from "@/shared/lib/title";
 import { cx } from "@/ui/Button";
@@ -33,7 +33,7 @@ const open = (date?: string) => {
 
 const when = (e: ShownEvent, day: Date): string => {
   if (e.allDay || (e.start <= day && e.end.getTime() - day.getTime() >= 86_400_000)) return t.common.allDay;
-  return `${formatTime(e.start)}–${formatTime(e.end)}`;
+  return formatTimeRange(e.start, e.end);
 };
 
 export const AgendaWindow = () => {

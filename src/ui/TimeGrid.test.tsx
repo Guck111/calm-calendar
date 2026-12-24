@@ -8,7 +8,7 @@ import { soundPlayed } from "@/model/ui-sound";
 import { $secondZoneSetting } from "@/model/zones";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setFormat, setLang } from "@/shared/i18n";
-import { formatHour, formatTime } from "@/shared/lib/date";
+import { formatHour, formatTime, formatTimeRange } from "@/shared/lib/date";
 import { zoneHours } from "@/shared/lib/tz";
 import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { TimeGrid } from "./TimeGrid";
@@ -131,7 +131,7 @@ describe("week grid", () => {
       events: [event({ title: "Dentist" }), event({ key: "k0", id: "k0", title: "Breakfast", start: new Date(2026, 10, 11, 8), end: new Date(2026, 10, 11, 9) })],
     });
     const dentist = block("Dentist");
-    expect(dentist.title).toBe(`${formatTime(event().start)}–${formatTime(event().end)} Dentist`);
+    expect(dentist.title).toBe(`${formatTimeRange(event().start, event().end)} Dentist`);
     expect(dentist.style.top).toBe(pct(16 * 60));
     expect(dentist.style.bottom).toBe(pct(24 * 60 - 16 * 60 - 45));
     expect(dentist.className).not.toContain("past");
@@ -836,7 +836,7 @@ describe("lift and spring", () => {
 
   const told = (title: string) => block(title).querySelector("[class*=eventTime]")?.textContent;
   const range = (from: [number, number], to: [number, number], day = 11) =>
-    [from, to].map(([h, m]) => formatTime(new Date(2026, 10, day, h, m))).join("–");
+    formatTimeRange(new Date(2026, 10, day, ...from), new Date(2026, 10, day, ...to));
 
   it.each(["week", "day"] as const)("%s: a lifted event tells the time it will land at, and its own again after Esc", async (view) => {
     await show({ view, events: [event()] });
@@ -1071,7 +1071,7 @@ describe("tiles, the dimmed past and the lamp", () => {
       expect(block(title).className).toContain("medium");
       expect(block(title).className).not.toContain("short");
     }
-    expect(time("Mid")).toBe(`${formatTime(new Date(2026, 10, 12, 10))}–${formatTime(new Date(2026, 10, 12, 10, 45))}`);
+    expect(time("Mid")).toBe(formatTimeRange(new Date(2026, 10, 12, 10), new Date(2026, 10, 12, 10, 45)));
     expect(block("Hour").className).not.toMatch(/short|medium/);
   });
 
@@ -1080,7 +1080,7 @@ describe("tiles, the dimmed past and the lamp", () => {
     const { container } = await show({ events: [night] });
     const times = columns(container).map((c) => c.querySelector("[class*=eventTime]")?.textContent ?? null);
     expect(times[4]).toBe(formatTime(night.start));
-    expect(times[5]).toBe(`${formatTime(night.start)}–${formatTime(night.end)}`);
+    expect(times[5]).toBe(formatTimeRange(night.start, night.end));
   });
 
   it("a short event that starts right at midnight shows only its start, like any other short one", async () => {
