@@ -4,6 +4,9 @@ import type { en } from "@/shared/i18n/en";
 import { test, expect, openApp, eventBlock, dialog, showMore } from "./fixtures";
 import { walk } from "./walker";
 
+// a full Month is a hundred stops: 16 seconds on a machine of CI
+test.setTimeout(60_000);
+
 type Dict = typeof en;
 type Screen = {
   open: (page: Page, t: Dict) => Promise<unknown>;

@@ -107,7 +107,6 @@ const install = () => {
       part = document.querySelector(selector);
       part?.before(entrance);
       entrance.focus();
-      return part !== null;
     },
     leave: () => entrance.remove(),
     isInPart: () => part === null || part.contains(document.activeElement),
@@ -230,7 +229,7 @@ type Options = {
   onlySeen?: boolean;
 };
 
-const MAX_STOPS = 400;
+const MAX_PRESSES = 400;
 
 export const walk = async (page: Page, { within, onlySeen = false }: Options = {}): Promise<string[]> => {
   await page.evaluate(`window.walker = (${install.toString()})()`);
@@ -285,34 +284,43 @@ export const walk = async (page: Page, { within, onlySeen = false }: Options = {
     }
   };
 
-  if (within && !(await page.evaluate((selector) => walker.enter(selector), within))) return [`no such part of the screen: ${within}`];
-  let first: number | null = null;
-  for (let nowhere = 0; reached.size < MAX_STOPS; ) {
-    await page.keyboard.press("Tab");
-    if (!(await page.evaluate(() => walker.isInPart()))) break;
-    const stop = await current();
-    if (!stop) {
-      if (++nowhere > 1) break;
-      last = null;
-      continue;
+  /** from the start of the screen, or of its part, until Tab comes round */
+  const goRound = async () => {
+    if (within) await page.evaluate((selector) => walker.enter(selector), within);
+    let first: number | null = null;
+    last = null;
+    for (let nowhere = 0, presses = 0; presses < MAX_PRESSES; presses++) {
+      await page.keyboard.press("Tab");
+      if (!(await page.evaluate(() => walker.isInPart()))) return;
+      const stop = await current();
+      if (!stop) {
+        if (++nowhere > 1) return;
+        last = null;
+        continue;
+      }
+      if (stop.id === first) return;
+      first ??= stop.id;
+      if (reached.has(stop.id)) continue;
+      if (stop.outside) {
+        problems.push(`Tab leaves the window on top: ${stop.text}`);
+        return;
+      }
+      if (last && stop.previous && !onlySeen && goesBack(stop.previous, stop.box, rtl)) problems.push(`Tab goes back on screen: ${last.text} → ${stop.text}`);
+      last = stop;
+      await hear(stop);
+      await look(stop);
+      if (stop.group) await aroundGroup(stop.group);
+      if (stop.options) await throughOptions();
     }
-    if (stop.id === first) break;
-    first ??= stop.id;
-    if (reached.has(stop.id)) continue;
-    if (stop.outside) {
-      problems.push(`Tab leaves the window on top: ${stop.text}`);
-      break;
-    }
-    if (last && stop.previous && !onlySeen && goesBack(stop.previous, stop.box, rtl)) problems.push(`Tab goes back on screen: ${last.text} → ${stop.text}`);
-    last = stop;
-    await hear(stop);
-    await look(stop);
-    if (stop.group) await aroundGroup(stop.group);
-    if (stop.options) await throughOptions();
-  }
+  };
+  const missed = () => page.evaluate(([ids, other]) => walker.missed(ids as number[], other as string[]), [[...reached], Object.keys(OTHER_WAY)]);
+
+  if (within && (await page.locator(within).count()) === 0) return [`no such part of the screen: ${within}`];
+  await goRound();
   if (!onlySeen) {
-    const missed = await page.evaluate(([ids, other]) => walker.missed(ids as number[], other as string[]), [[...reached], Object.keys(OTHER_WAY)]);
-    problems.push(...missed.map((text) => `not reached by keyboard: ${text}`));
+    // events that came from the calendar after Tab had passed their day: once more, for them alone
+    if ((await missed()).length > 0) await goRound();
+    problems.push(...(await missed()).map((text) => `not reached by keyboard: ${text}`));
   }
   await page.evaluate(() => walker.leave());
   await cdp.detach();

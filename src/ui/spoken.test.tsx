@@ -150,7 +150,7 @@ it("a button that asks tells its question and forgets it after Esc", () => {
 
 it("the title of a saved event is kept for the words about it, until the next save and the sign-out", async () => {
   const save = async () => ({});
-  const scope = await appScope({ handlers: [[saveFx, save]] });
+  const scope = await appScope({ accounts: [ME, "other@example.com"], handlers: [[saveFx, save]] });
   expect(scope.getState($savedTitle)).toBeNull();
   await allSettled(saveFx, { scope, params: { draft, scope: "this" } });
   expect(scope.getState($savedTitle)).toBe("Lunch");
