@@ -671,6 +671,61 @@ describe("this and following", () => {
       expect(shown(app)).toEqual(DONE);
       expect(seriesAtGoogle()).toEqual([{ title: "Daily", days: [9, 10] }, { title: "Second", days: [11] }, { title: "Third", days: [12, 13] }]);
     });
+
+    describe("a day opened before the rule of another one came", () => {
+      const split = async () => {
+        const app = await started();
+        reads = () => (requests.length ? PAUSED : undefined);
+        await saveInForm(app, "Daily", 11, "Second");
+        await wait(20_000);
+        return app;
+      };
+      const openedAndClosed = ({ editor, find }: App, day: number) => {
+        editor.eventOpened(find("Daily", day));
+        editor.editorClosed();
+      };
+      const ruleInForm = ({ editor }: App) => editor.$draft.getState()?.recurrence;
+
+      it("of the new series, after one of the old: it is split again", async () => {
+        const app = await split();
+        openedAndClosed(app, 10);
+        await saveInForm(app, "Daily", 12, "Third", 0);
+        await wait(20_000);
+        expect(shown(app)).toEqual(DONE);
+        expect(seriesAtGoogle()).toEqual([{ title: "Daily", days: [9, 10] }, { title: "Second", days: [11] }, { title: "Third", days: [12, 13] }]);
+      });
+
+      it("of the old series, after one of the new: Cancel brings back its own rule", async () => {
+        const app = await split();
+        openedAndClosed(app, 12);
+        app.editor.eventOpened(app.find("Daily", 10));
+        await wait();
+        app.editor.editClicked();
+        app.editor.editCancelled();
+        expect(ruleInForm(app)).toEqual([expect.stringContaining("FREQ=DAILY;UNTIL=")]);
+      });
+
+      it("the same day, opened before the split and after it: the rule from before is not shown", async () => {
+        const app = await started();
+        const google = mocks.google.getMockImplementation() as (...request: unknown[]) => Promise<unknown>;
+        let answer = () => {};
+        const late = new Promise<void>((done) => (answer = done));
+        mocks.google.mockImplementationOnce(async (...request) => {
+          const before = await google(...request);
+          await late;
+          return before;
+        });
+        openedAndClosed(app, 12);
+        await wait();
+        reads = () => (requests.length ? PAUSED : undefined);
+        await saveInForm(app, "Daily", 11, "Second");
+        await wait(20_000);
+        app.editor.eventOpened(app.find("Daily", 12));
+        answer();
+        await wait();
+        expect(ruleInForm(app)).toEqual(["RRULE:FREQ=DAILY;COUNT=3"]);
+      });
+    });
   });
 
   it("without the repeat: the days after it go at once", async () => {
