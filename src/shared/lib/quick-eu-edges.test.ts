@@ -33,7 +33,7 @@ describe("European quick add: dates", () => {
   });
 
   it("a weekday followed by a date is not a bare hour", () => {
-    expect(es("lunes 13 de marzo examen")).toMatchObject({ allDay: true, start: at(13, 0, 0, 2, 2027) });
+    expect(es("lunes 13 de marzo examen")).toMatchObject({ title: "lunes examen", allDay: true, start: at(13, 0, 0, 2, 2027) });
   });
 });
 

@@ -1,5 +1,6 @@
 // German quick add: "morgen 19 Uhr Englischkurs 50 min #privat @Büro".
 import { makeEuParser } from "./quick-eu";
+import { monthsOf } from "./quick-words";
 
 export const parseQuickDe = makeEuParser({
   today: "heute",
@@ -10,7 +11,20 @@ export const parseQuickDe = makeEuParser({
   inN: "in",
   dayUnit: "tag(?:e|en)?",
   weekUnit: "wochen?",
-  months: ["j[äa]n", "feb", "m[äa]r", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"],
+  months: monthsOf([
+    "j[äa]nner|januar",
+    "februar|feber",
+    "m[äa]rz",
+    "april",
+    "mai",
+    "juni",
+    "juli",
+    "august",
+    "september",
+    "oktober",
+    "november",
+    "dezember",
+  ]),
   numericDate: "dot",
   weekdays: [
     "mo(?:ntag)?\\.?",

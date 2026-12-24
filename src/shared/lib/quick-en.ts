@@ -17,9 +17,23 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
+import { HOUR, NOT_AMOUNT, monthsOf, takeFirst, yearNear } from "./quick-words";
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const MONTH = `(${MONTHS.join("|")})[a-z]*\\.?`;
+const MONTHS = monthsOf([
+  "january",
+  "february|febuary",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+]);
+const MONTH = `(${MONTHS.name})\\.?`;
 /** Monday first */
 const WEEKDAYS = [
   "mon(?:day)?",
@@ -31,14 +45,14 @@ const WEEKDAYS = [
   "sun(?:day)?",
 ];
 const ORDINAL = "(?:st|nd|rd|th)?";
-const YEAR = "(?:,?\\s+(\\d{4}))?";
-
-const monthIndex = (name: string) => MONTHS.findIndex((m) => name.toLowerCase().startsWith(m));
+/** "5 Nov 18:00" and "5 Nov 18" are the fifth: the number after it is not the day */
+const NO_DAY_BEFORE = `(?<!\\d${ORDINAL}\\s+(?:of\\s+)?)`;
 
 type DateHit = { date: Date; evening?: boolean };
 
 const parseDate = (cut: Cut, now: Date): DateHit | null => {
   const today = startOfDay(now);
+  const YEAR = `(?:,?\\s+${yearNear(now)})?`;
 
   if (cut.take(re("(?:the\\s+)?day\\s+after\\s+tomorrow"))) return { date: addDays(today, 2) };
   if (cut.take(re("tomorrow|tmrw"))) return { date: addDays(today, 1) };
@@ -52,16 +66,16 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   }
 
   // "Nov 5", "November 5th, 2027"
-  const monthFirst = cut.take(re(`${MONTH}\\s+(\\d{1,2})${ORDINAL}${YEAR}`));
+  const monthFirst = cut.take(re(`${NO_DAY_BEFORE}${MONTH}\\s+(\\d{1,2})${ORDINAL}${YEAR}`));
   if (monthFirst) {
     const year = monthFirst[3] ? Number(monthFirst[3]) : null;
-    return { date: upcomingDate(today, monthIndex(monthFirst[1]), Number(monthFirst[2]), year) };
+    return { date: upcomingDate(today, MONTHS.index(monthFirst[1]), Number(monthFirst[2]), year) };
   }
   // "5 Nov", "5th of November"
   const dayFirst = cut.take(re(`(\\d{1,2})${ORDINAL}\\s+(?:of\\s+)?${MONTH}${YEAR}`));
   if (dayFirst) {
     const year = dayFirst[3] ? Number(dayFirst[3]) : null;
-    return { date: upcomingDate(today, monthIndex(dayFirst[2]), Number(dayFirst[1]), year) };
+    return { date: upcomingDate(today, MONTHS.index(dayFirst[2]), Number(dayFirst[1]), year) };
   }
 
   // "fri", "on Friday" — the nearest one, today included; "next friday" skips today
@@ -74,6 +88,17 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
 
 const PART = "([ap])\\.?m\\.?";
 const CLOCK = "(\\d{1,2})(?::(\\d{2}))?";
+const DOT_CLOCK = "(\\d{1,2})(?:[:.]([0-5]\\d))?";
+const DASH = "\\s*[-–—]\\s*";
+const TO = "\\s*(?:-|–|—|to|until|till)\\s*";
+/** Minutes after a dot make a time after "from", with a dash and before am or pm: "pay 10.50 to Ola" is a sum */
+const RANGES = [
+  `(?:from\\s+)?${DOT_CLOCK}\\s*(?:${PART})?${TO}${DOT_CLOCK}\\s*(?:${PART})`,
+  `from\\s+${DOT_CLOCK}\\s*(?:${PART})?${TO}${DOT_CLOCK}\\s*(?:${PART})?`,
+  `${DOT_CLOCK}\\s*(?:${PART})?${DASH}${DOT_CLOCK}\\s*(?:${PART})?`,
+  `${CLOCK}\\s*(?:${PART})?${TO}${CLOCK}\\s*(?:${PART})?`,
+].map(re);
+const EXACT = ["(?:at\\s+)?(\\d{1,2}):(\\d{2})", "at\\s+(\\d{1,2})\\.([0-5]\\d)"].map(re);
 
 /** 12-hour clock to 24: 12am is midnight, 12pm is noon */
 const to24 = (h: number, part?: string): number => {
@@ -88,7 +113,7 @@ const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
   if (cut.take(re("(?:at\\s+)?midnight"))) return { h: 0, m: 0 };
 
   // "7-9pm", "from 2 to 3:30pm", "19:00-20:30", "11am-1pm"
-  const range = cut.take(re(`(?:from\\s+)?${CLOCK}\\s*(?:${PART})?\\s*(?:-|–|—|to|until|till)\\s*${CLOCK}\\s*(?:${PART})?`));
+  const range = takeFirst(cut, RANGES);
   if (range) {
     const [startH, endH] = [Number(range[1]), Number(range[4])];
     const endPart = range[6];
@@ -102,16 +127,16 @@ const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
   }
 
   // "7pm", "at 7:30 pm"
-  const withPart = cut.take(re(`(?:at\\s+)?${CLOCK}\\s*${PART}`));
+  const withPart = cut.take(re(`(?:at\\s+)?${DOT_CLOCK}\\s*${PART}`));
   if (withPart) {
     const h = to24(Number(withPart[1]), withPart[3]);
     const m = Number(withPart[2] ?? 0);
     if (validTime(h, m)) return { h, m };
   }
 
-  // "19:00", "at 7:30"; "tonight at 8" means 20:00
+  // "19:00", "at 7:30", "at 7.30"; "tonight at 8" means 20:00
   const evening24 = (h: number) => (evening && h < 12 ? h + 12 : h);
-  const exact = cut.take(re("(?:at\\s+)?(\\d{1,2}):(\\d{2})"));
+  const exact = takeFirst(cut, EXACT);
   if (exact) {
     const h = evening24(Number(exact[1]));
     const m = Number(exact[2]);
@@ -140,11 +165,12 @@ const DAY_WORDS = [
   "tomorrow",
   "tmrw",
   // not the day of a date: "Fri 6 Nov"
-  ...WEEKDAYS.map((w) => `(?:(?:on|next)\\s+)?(?:${w})${shortDot(5)}(?!\\s+\\d{1,2}\\s+(?:${MONTHS.join("|")}))`),
-  `${MONTH.replace("(", "(?:")}\\s+\\d{1,2}${ORDINAL}`,
+  ...WEEKDAYS.map((w) => `(?:(?:on|next)\\s+)?(?:${w})${shortDot(5)}(?!\\s+\\d{1,2}\\s+${MONTHS.name})`),
+  `${NO_DAY_BEFORE}${MONTHS.name}\\.?\\s+\\d{1,2}${ORDINAL}`,
+  `\\d{1,2}${ORDINAL}\\s+(?:of\\s+)?${MONTHS.name}${MONTHS.dot}`,
 ].join("|");
 const BARE_HOUR = new RegExp(
-  `${L}(${DAY_WORDS})\\s+(\\d{1,2})(?![\\d:.,])(?!\\s*(?:[ap]\\.?m|m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|st|nd|rd|th|of)(?![\\p{L}]))`,
+  `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_AMOUNT}(?!\\s*(?:[ap]\\.?m|m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|st|nd|rd|th|of)(?![\\p{L}]))`,
   "iu",
 );
 
