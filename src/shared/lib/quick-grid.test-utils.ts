@@ -198,7 +198,7 @@ const endOf = (day: string, time: Time | null, minutes: number): Date => {
 /** a day, a time and a title in every order; a day inside its time; a day and a time inside the title */
 const ordersOf = (day: Part, time: Time | null, title: string): Part[][] => {
   const [head, tail] = title.split("|");
-  const part = { day, time, title: { kind: "title", text: title.replace("|", "") } } as const;
+  const part = { day, time, title: { kind: "title", text: title.replaceAll("|", "") } } as const;
   if (time?.around) {
     const [before, after] = time.around.map((text): Part => ({ kind: "hour", text }));
     return [[part.title, before, day, after], [before, day, after, part.title]];
@@ -212,7 +212,7 @@ const isUnclear = (parts: Part[], sep: string): boolean =>
   parts.slice(1).some((next, i) => Object.values(UNCLEAR).some((unclear) => unclear(parts[i], next, parts, sep)));
 
 const phrasesOf = (lang: GridLang, [dayText, day]: [string, string], time: Time | null, length: [string, number] | null, title: string): GridPhrase[] => {
-  const reading = { title: title.replace("|", ""), start: at(day, time?.start), end: endOf(day, time, length?.[1] ?? 60), allDay: !time };
+  const reading = { title: title.replaceAll("|", ""), start: at(day, time?.start), end: endOf(day, time, length?.[1] ?? 60), allDay: !time };
   // a length stands after the title or at the end; without one there is also a calendar in every place
   const withLength = (order: Part[]): Part[][] => {
     if (!length) return [order, ...Array.from({ length: order.length + 1 }, (_, i) => [...order.slice(0, i), TAG, ...order.slice(i)])];
