@@ -80,6 +80,8 @@ const pieceEnd = (text: string, end: number): number => {
 /** A phrase closes up where a piece was cut out: «с 9 утра завтра до 18:00» is a range. Only after a number that may be no
  *  time of its own (`loose`) this mark stays there: in «sala 5 sex. às 19h» there is no «5 às 19h» once the day is gone */
 export const GAP = "\u0000";
+/** Before an hour the parser itself has found: nothing joins it, whatever is cut out around */
+export const BREAK = "\u0001";
 
 export const cutter = (input: string, loose?: RegExp): Cut => {
   const state = { text: ` ${input} ` };
@@ -93,7 +95,7 @@ export const cutter = (input: string, loose?: RegExp): Cut => {
   };
   return {
     get text() {
-      return state.text.replaceAll(GAP, "");
+      return state.text.replaceAll(GAP, "").replaceAll(BREAK, "");
     },
     indexOf(r: RegExp) {
       return state.text.match(r)?.index;

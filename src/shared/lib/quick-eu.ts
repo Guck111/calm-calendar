@@ -3,7 +3,7 @@
 // the rest is the title. The language provides only the vocabulary (EuVocab), the patterns are shared.
 import { addDays, startOfDay } from "./date";
 import {
-  GAP,
+  BREAK,
   L,
   assemble,
   cleanTitle,
@@ -96,9 +96,9 @@ const SHORT = /^[1-3]\s*h(?:\d{2})?$/iu;
 /** What may be a length as well: «9h», «14h», «1h30», but not «19h», «à 9h» */
 const isUnsure = (text: string): boolean => /^(?:0?\d|1[0-6])\s*h(?:r?s)?$/iu.test(text) || SHORT.test(text);
 
-/** «17h» after a time with an «h», in Spanish, French and Portuguese, is the next time and not a length of 17 hours.
- *  «vol de 14h» and «24h» are lengths */
-const NEXT_TIME = re("(?<!\\sde\\s+)(?:1[3-9]|2[0-3])\\s*h(?:r?s|\\d{2})?");
+/** «17h» after a time with an «h», in Spanish, French and Portuguese, is the next time and not a length of 17 hours. After a
+ *  morning hour «14h» may be a flight. «vol de 14h» and «24h» are lengths */
+const nextTime = (h: number) => re(`(?<!\\sde\\s+)(?:1[${h > 12 ? 3 : 7}-9]|2[0-3])\\s*h(?:r?s|\\d{2})?`);
 
 /** Patterns for a word that writes a time as well as a length («h» in Spanish). It is a time from 13 to 23, after
  *  minutes, or in a range where one end is surely a time; otherwise «2h», «9h» and «24h» stay a length */
@@ -242,11 +242,13 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
       // «7 de la tarde» without a preposition
       [re(`(\\d{1,2})\\s*(${v.am}|${v.pm})`), (m) => [withPart(Number(m[1]), m[2], evening), 0]],
     ];
-    const found = singles
+    const found = cut.indexOf(new RegExp(BREAK)) ?? Infinity;
+    const ordered = singles
       .map(([r, read]) => ({ r, read, at: cut.indexOf(r) ?? Infinity }))
-      .sort((a, b) => a.at - b.at);
+      // the hour the parser has found itself comes first: «voo 14h sexta 9 hs»
+      .sort((a, b) => Number(b.at >= found) - Number(a.at >= found) || a.at - b.at);
     const take = (accept: (text: string) => boolean) => {
-      for (const { r, read } of found) {
+      for (const { r, read } of ordered) {
         const m = cut.takeWhere(r, ([text]) => accept(text));
         if (!m) continue;
         const [h, min] = read(m);
@@ -324,7 +326,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     const date = parseDate(cut, now);
     const early = parseDuration(cut, true);
     const time = parseTime(cut, date?.evening ?? false, end);
-    if (time?.marked) cut.take(NEXT_TIME);
+    if (time?.marked) cut.take(nextTime(time.h));
     const duration = early ?? parseDuration(cut, false);
     const title = cleanTitle(cut.text, v.prepositions);
     return { sure: time !== null && !time.unsure, weak: !time || Boolean(time.short) || (Boolean(time.unsure) && time.h >= 13), result: assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now) };
@@ -334,7 +336,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     const first = read(input, BARE_HOUR.test(input) ? NO_WORD_AFTER : "", now, calendars);
     if (first.sure) return first.result;
     const hour = hourOf(input, first.weak);
-    return hour ? read(input.replace(hour, `$1 ${GAP} ${v.atText} $2`), "", now, calendars).result : first.result;
+    return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
   };
 
   return (input, now, calendars) => {
