@@ -201,6 +201,9 @@ describe("Korean phrases one by one", () => {
     ["회의 15:30으로 변경", hour("회의 변경", at(nov(5), 15, 30))],
     ["회의 정오로 변경", hour("회의 변경", at(nov(5), 12))],
     ["내년 12/24 파티", wholeDay("파티", new Date(2027, 11, 24))],
+    ["회의, 내일, 오후 3시, 강남", hour("회의, 강남", at(nov(5), 15))],
+    // chestnuts, not the night
+    ["내일 7시 군밤 사기", hour("군밤 사기", at(nov(5), 7))],
     ["우유 , 빵 내일", wholeDay("우유 , 빵", nov(5))],
     ["오후 세 시 육십 분 회의", hour("회의", at(nov(5), 15), 60)],
     ["정오부터 금요일까지 휴가", { title: "휴가", start: at(nov(5), 12), end: at(nov(6), 13) }],
