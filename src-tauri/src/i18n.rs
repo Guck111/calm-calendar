@@ -309,15 +309,12 @@ pub fn system_lang() -> Lang {
 }
 
 /// Every language of Windows, the preferred one first, as tags ("ko-KR"); the language of its interface is one of them
-#[cfg(windows)]
 pub fn windows_languages() -> crate::error::Result<Vec<String>> {
-    let languages = windows::System::UserProfile::GlobalizationPreferences::Languages()
-        .map_err(|e| crate::error::Error::other(format!("the languages of Windows: {e}")))?;
-    Ok(languages.into_iter().map(|tag| tag.to_string_lossy()).collect())
-}
-
-#[cfg(not(windows))]
-pub fn windows_languages() -> crate::error::Result<Vec<String>> {
+    #[cfg(windows)]
+    return windows::System::UserProfile::GlobalizationPreferences::Languages()
+        .map(|languages| languages.into_iter().map(|tag| tag.to_string_lossy()).collect())
+        .map_err(|e| crate::error::Error::other(format!("the languages of Windows: {e}")));
+    #[cfg(not(windows))]
     Ok(Vec::new())
 }
 
@@ -358,7 +355,6 @@ mod tests {
     #[test]
     fn windows_names_its_languages_as_tags() {
         let languages = windows_languages().unwrap();
-        println!("{languages:?}");
         assert!(!languages.is_empty());
         assert!(languages.iter().all(|tag| tag.split('-').next().is_some_and(|l| (2..=3).contains(&l.len()))), "{languages:?}");
     }
