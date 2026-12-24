@@ -26,6 +26,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Typing in Japanese, Chinese and other languages with an input method**: Enter that confirms a word no longer adds an unfinished task or event, and Esc that takes a word back no longer closes the form or clears the line.
 - **Quick changes in a row end as you left them**: a task ticked and unticked at once, or an event dragged and then saved with another time, could keep the first change in Google on a slow connection.
 - An event you saved to another calendar and deleted right away is deleted there too.
+- **The whole app works without a mouse**: Tab stays inside an open card, form or window instead of wandering under it, and when it closes you are back where you were. After you delete an event, a task or a guest, you are on the next one, not at the start of the window. In the views, the colors and the lists of Settings the arrow keys choose.
+- **Screen readers say more**: the full date of a day in the small month, the day an event is on, the new week after you turn the page, "Saved" after you save an event, what is loading, and every error.
+- Esc in the command menu no longer closes the event form under it together with what you typed.
+- In the contrast themes of Windows the focus is seen on today in Schedule and on the open day in the small month.
 
 ## 0.20.8 — 2026-12-23
 

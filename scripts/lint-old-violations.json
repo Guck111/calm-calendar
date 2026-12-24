@@ -1,5 +1,5 @@
 {
-  "nestedTernaries": 99,
+  "nestedTernaries": 97,
   "files": {
     "src/agenda/agenda.ts": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
@@ -8,7 +8,7 @@
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
     },
     "src/app/useEventKeys.ts": {
-      "eslint(complexity): function has a complexity of 31. Maximum allowed is 20.": 1
+      "eslint(complexity): function has a complexity of 28. Maximum allowed is 20.": 1
     },
     "src/model/calendars.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
@@ -109,18 +109,12 @@
       "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
     },
-    "src/ui/MonthView.tsx": {
-      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
-      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
-    },
     "src/ui/RepeatField.tsx": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/ui/Settings.tsx": {
-      "eslint(max-lines): File has too many lines (792).": 1,
-      "jsx-a11y(interactive-supports-focus): Elements with the 'tablist' interactive role must be focusable.": 1,
+      "eslint(max-lines): File has too many lines (778).": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
-      "jsx-a11y(role-has-required-aria-props): `switch` role is missing required aria props `aria-checked`.": 11,
       "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'openSection'": 1,
       "react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'untouched'": 3
     },
@@ -150,8 +144,6 @@
     "src/ui/TimeGrid.tsx": {
       "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 32. Maximum allowed is 20.": 1,
-      "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
-      "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
       "react(refs): Cannot access refs during render": 1,
       "react-hooks(exhaustive-deps): React Hook useEffect has missing dependencies: 'stop', and 'release'": 1
     },
@@ -165,9 +157,6 @@
     },
     "src/ui/ViewMenu.tsx": {
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
-    },
-    "src/ui/Welcome.tsx": {
-      "jsx-a11y(role-has-required-aria-props): `switch` role is missing required aria props `aria-checked`.": 1
     },
     "src/ui/useBeside.test.tsx": {
       "jsx-a11y(control-has-associated-label): A control must be associated with a text label.": 3

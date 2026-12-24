@@ -164,7 +164,7 @@ test.describe("narrow window in early December", () => {
     await openApp(page);
     await page.keyboard.press("a");
     await page.getByRole("button", { name: t.toolbar.sidebar }).click();
-    await page.locator("aside").getByRole("button", { name: "30", exact: true }).first().click();
+    await page.locator("aside").getByText("30", { exact: true }).first().click();
     await page.keyboard.press("Escape");
     await expect(page.locator("aside")).toBeHidden();
     expect(await overflow(page, "main header > h2")).toBeLessThanOrEqual(0);

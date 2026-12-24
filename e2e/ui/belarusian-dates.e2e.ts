@@ -43,6 +43,6 @@ for (const lang of ["be", "ru"] as const) test.describe(`in May, ${lang}`, () =>
   test("the first day of the month has the name of the month in the case of a date", async ({ page, t }) => {
     await openApp(page);
     await page.getByRole("tab", { name: t.toolbar.views.month, exact: true }).click();
-    await expect(page.locator("main").getByRole("button", { name: "1 мая", exact: true })).toBeVisible();
+    await expect(page.locator("main").getByText("1 мая", { exact: true })).toBeVisible();
   });
 });

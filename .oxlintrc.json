@@ -100,6 +100,9 @@
         "typescript/no-non-null-assertion": "off"
       }
     },
+    // the switches are the browser's own checkboxes: it gives their state itself, and an aria-checked would be a second
+    // one. e2e/ui/walker.ts reads the state in the accessibility tree
+    { "files": ["src/ui/Settings.tsx", "src/ui/Welcome.tsx"], "rules": { "jsx-a11y/role-has-required-aria-props": "off" } },
     // no React here: "use" is a Playwright fixture or a helper of a test
     { "files": ["e2e/**", "scripts/**"], "rules": { "react/rules-of-hooks": "off" } }
   ]
