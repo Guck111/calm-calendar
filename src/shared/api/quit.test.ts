@@ -1,16 +1,20 @@
+// @vitest-environment jsdom
 // Quit in the tray menu: a page answers once its changes have reached Google
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteClicked, draftChanged, draftOpened, eventOpened, scopeChosen } from "@/model/editor";
 import { $taskLists, $tasks } from "@/model/tasks";
 import { taskChanged, taskMoved } from "@/model/tasks-changes";
+import { $undo, undoClicked } from "@/model/undo";
+import { saveRequested, shareAnswered, uploadClicked } from "@/model/upload";
 import { moveEvent, saveEvent } from "./event-save";
 import { answerQuit } from "./quit";
 import { calendarRef } from "./ref";
 import { clearCompleted, createTask, patchTask, type Task } from "./tasks";
-import type { AppError, EventDraft } from "./types";
+import type { AppError, CalendarEvent, EventDraft } from "./types";
 
-const mocks = vi.hoisted(() => ({ google: vi.fn(), invoke: vi.fn(async () => undefined), asked: undefined as (() => void) | undefined }));
-vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest: mocks.google }));
+const mocks = vi.hoisted(() => ({ google: vi.fn(), invoke: vi.fn(async (_command: string) => undefined), asked: undefined as (() => void) | undefined }));
+vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest: mocks.google, pickAndUpload: async () => ({ id: "f1", name: "Report.pdf", web_view_link: "https://drive.google.com/file/d/f1/view" }) }));
 vi.mock("./invoke", () => ({ inTauri: true, invoke: mocks.invoke }));
 vi.mock("./bus", async (original) => ({
   ...(await original<typeof import("./bus")>()),
@@ -40,7 +44,8 @@ const quit = async () => {
   mocks.asked?.();
   await settle();
 };
-const answers = () => mocks.invoke.mock.calls;
+const answers = () => mocks.invoke.mock.calls.filter(([command]) => command === "quit_ready");
+const sent = () => mocks.google.mock.calls.filter(([, method]) => method !== "GET").map(([, method, path]) => `${method} ${path.split("/").slice(-2).join("/")}`);
 
 describe("a quit", () => {
   it("is answered at once when nothing waits", async () => {
@@ -97,6 +102,58 @@ describe("a quit", () => {
     expect([mocks.google.mock.calls.map(([, method]) => method), answers()]).toEqual([["PATCH", "POST"], []]);
     waiting[1].answer();
     await settle();
+    expect(answers()).toEqual([["quit_ready"]]);
+  });
+
+  describe("while the bar offers to undo a deletion", () => {
+    const lunch: CalendarEvent = {
+      key: "me@x\u0000primary\u0000lunch", id: "lunch", calendarId: event.calendarId, account: "me@x", title: "Lunch", allDay: false,
+      start: new Date(2026, 10, 4, 9), end: new Date(2026, 10, 4, 10),
+    } as CalendarEvent;
+    const day = { ...lunch, key: "me@x\u0000primary\u0000s_2", id: "s_2", recurringEventId: "s", originalStart: { dateTime: "2026-11-04T09:00:00Z" } } as CalendarEvent;
+    const remove = async (shown: CalendarEvent) => {
+      eventOpened(shown);
+      deleteClicked();
+      if (shown.recurringEventId) scopeChosen("this");
+      await settle();
+      expect([$undo.getState()?.kind, sent()]).toEqual(["deleted", []]);
+    };
+
+    it.each([["an event", lunch, "DELETE events/lunch"], ["a day of a series", day, "DELETE events/s_2"]])("sends the deletion of %s and waits for it", async (_, shown, request) => {
+      await remove(shown);
+      await quit();
+      while (!sent().length) {
+        expect(answers()).toEqual([]);
+        waiting.splice(0).forEach(({ answer }) => answer());
+        await settle();
+      }
+      expect([$undo.getState(), sent(), answers()]).toEqual([null, [request], []]);
+      waiting.splice(0).forEach(({ answer }) => answer());
+      await settle();
+      expect([sent(), answers()]).toEqual([[request], [["quit_ready"]]]);
+    });
+
+    it("leaves an event taken back by Undo in Google", async () => {
+      await remove(lunch);
+      undoClicked();
+      await quit();
+      expect([sent(), answers()]).toEqual([[], [["quit_ready"]]]);
+    });
+  });
+
+  it("waits until the guests have access to the file of an event saved before", async () => {
+    draftOpened({ ...event, guests: [{ email: "ann@x" }, { email: "bob@x" }], attachments: [] });
+    uploadClicked();
+    await settle();
+    draftChanged({ title: "Planning" });
+    saveRequested();
+    shareAnswered(true);
+    await quit();
+    for (const requests of [["events"], ["permissions"], ["permissions"]]) {
+      expect([waiting.length, sent().slice(-1).map((r) => r.split("/")[1]), answers()]).toEqual([1, requests, []]);
+      waiting.splice(0).forEach(({ answer }) => answer());
+      await settle();
+    }
     expect(answers()).toEqual([["quit_ready"]]);
   });
 

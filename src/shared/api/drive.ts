@@ -2,6 +2,7 @@
 // (the drive.file permission): the app reaches only the files it uploaded itself.
 import { googleRequest, pickAndUpload } from "./bridge";
 import type { Attachment } from "./types";
+import { asWrite } from "./write-queue";
 
 const filePath = (fileId: string) => `/drive/v3/files/${encodeURIComponent(fileId)}`;
 
@@ -20,19 +21,20 @@ export const uploadAttachment = async (account: string): Promise<Attachment | nu
 };
 
 /** View access for the guests. No letter from Drive: the invitation from Calendar already tells them */
-export const shareWithGuests = async (account: string, fileIds: string[], emails: string[]): Promise<void> => {
-  for (const fileId of fileIds) {
-    for (const emailAddress of emails) {
-      await googleRequest(
-        account,
-        "POST",
-        `${filePath(fileId)}/permissions`,
-        { sendNotificationEmail: "false" },
-        { type: "user", role: "reader", emailAddress },
-      );
+export const shareWithGuests = (account: string, fileIds: string[], emails: string[]): Promise<void> =>
+  asWrite(async () => {
+    for (const fileId of fileIds) {
+      for (const emailAddress of emails) {
+        await googleRequest(
+          account,
+          "POST",
+          `${filePath(fileId)}/permissions`,
+          { sendNotificationEmail: "false" },
+          { type: "user", role: "reader", emailAddress },
+        );
+      }
     }
-  }
-};
+  });
 
 /** To the Drive trash, not deleted for good: the person can still take it back there */
 export const trashFile = async (account: string, fileId: string): Promise<void> => {

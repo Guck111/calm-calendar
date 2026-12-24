@@ -214,5 +214,6 @@ sample({
 // the read on its way, or the answer to a change made here before, could bring the task as it was before the widget changed it
 sample({ clock: taskSavedElsewhere, fn: (task) => task.key, target: versionBumped });
 sample({ clock: taskSavedElsewhere, target: taskSet });
-$inGoogle.on(taskSavedElsewhere, (all, task) => ({ ...all, [task.key]: task }));
+// only a change made here needs it, and that one has noted the task already: nothing is kept of an account signed out meanwhile
+$inGoogle.on(taskSavedElsewhere, (all, task) => (task.key in all ? { ...all, [task.key]: task } : all));
 sample({ clock: taskSavedElsewhere, source: { reading: $reading, asked: $readKind }, filter: ({ reading }) => reading, fn: ({ asked }) => asked, target: readKindAsked });

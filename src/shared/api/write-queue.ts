@@ -22,8 +22,14 @@ export const afterEarlierWrites = <T>(id: string, write: () => Promise<T>): Prom
   });
 };
 
+/** once the writes of an event, a series or a task asked for so far have their answers: a read that needs their result
+ *  waits for them, and no later write waits for the read */
+export const earlierWritesDone = async (id: string): Promise<void> => {
+  await lastWriteByEvent.get(id)?.catch(() => {});
+};
+
 let created = 0;
-/** a new event or task: nothing waits for it but the end of the app */
+/** a new event or task, or the guests' access to a file: nothing waits for it but the end of the app */
 export const asWrite = <T>(create: () => Promise<T>): Promise<T> =>
   // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
   afterEarlierWrites(`new ${++created}`, create);
