@@ -189,10 +189,9 @@ export const makeCjkParser = (v: CjkVocab) => {
       .split(/\s+/)
       .filter((part) => !alone.test(part))
       .map((part) => (edges ? part.replace(edges, "") : part))
-      .filter(Boolean)
       .join(" ")
-      // the commas of the pieces cut out: «明日, 牛乳, パン, 19時»
-      .replace(/,(?:\s*,)+/g, ",")
+      // the commas of the pieces cut out: «晚饭, 明天, 19点, 张三»
+      .replace(/,[\s,]*,/g, ",")
       .replace(/^[\s,]+|[\s,]+$/g, "");
 
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {

@@ -18,7 +18,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, hourAfterDay, joinsRange, looseNumber, monthsOf, yearNear } from "./quick-words";
+import { HOUR, NOT_AMOUNT, hourAfterDay, joinsRange, looseNumber, monthsOf, nightHour, sharedPart, yearNear } from "./quick-words";
 
 const MONTHS = monthsOf([
   "студзеня/5|студзень/5",
@@ -52,8 +52,7 @@ const toHour = (h: number, part?: string): number => {
   if (!part) return h;
   const p = part.toLowerCase();
   if ((p.startsWith("веч") || p.startsWith("дня")) && h < 12) return h + 12;
-  if (p.startsWith("ноч") && h === 12) return 0;
-  if (p.startsWith("ноч") && h >= 8 && h < 12) return h + 12;
+  if (p.startsWith("ноч")) return nightHour(h);
   return h;
 };
 
@@ -113,9 +112,7 @@ const parseTime = (cut: Cut, end: string): TimeRange | null => {
   const range = cut.take(re(`(?:(?:з|ад)\\s+)?${CLOCK}(?:\\s*${PART})?${joinsRange("да", "\\\\d{1,2}[:.]\\\\d{2}")}${CLOCK}(?:\\s*${PART})?`));
   if (range) {
     const endH = toHour(Number(range[4]), range[6]);
-    // «с 2 до 4 дня» is all in the afternoon, «с 9 до 6 вечера» begins in the morning
-    const sharesPart = range[6]?.toLowerCase().startsWith("ноч") || toHour(Number(range[1]), range[6]) <= endH;
-    const h = toHour(Number(range[1]), range[3] ?? (sharesPart ? range[6] : undefined));
+    const h = toHour(Number(range[1]), range[3] ?? sharedPart(Number(range[1]), endH, range[6], toHour));
     const m = Number(range[2] ?? 0);
     const endM = Number(range[5] ?? 0);
     if (validTime(h, m) && validTime(endH, endM)) return { h, m, endH, endM };

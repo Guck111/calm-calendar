@@ -290,7 +290,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     "\\d{1,2}/\\d{1,2}(?:/\\d+)?",
     `(?:${v.inN})\\s+\\d+\\s+(?:${v.dayUnit}|${v.weekUnit})`,
     `${v.months.name}\\.?${OF}\\s+\\d{4}`,
-    `(?:${v.weekdays.join("|")})\\.?\\s+(?:${v.nextAfter ?? "(?!)"})`,
+    `(?:${v.weekdays.join("|")})\\.?\\s+(?:${v.nextAfter})`,
   ].join("|");
   /** the one place that takes «9 hs» for an hour with no other sign of it: right after a day, or where nothing else in the
    *  phrase is a time */

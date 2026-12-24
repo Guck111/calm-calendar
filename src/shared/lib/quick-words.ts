@@ -63,6 +63,14 @@ const HIDDEN_ZERO = 0xe000;
 export const hideDigits = (piece: string): string => piece.replace(/\d/g, (digit) => String.fromCharCode(HIDDEN_ZERO + Number(digit)));
 export const showDigits = (title: string): string => title.replace(/[\ue000-\ue009]/g, (hidden) => String(hidden.charCodeAt(0) - HIDDEN_ZERO));
 
+/** «11 ночи» is 23, «12 ночи» 0, «2 ночи» 2 */
+export const nightHour = (h: number): number => (h === 12 ? 0 : h + ([8, 9, 10, 11].includes(h) ? 12 : 0));
+
+/** The part of the day of the end of a range, if the start has it too: «с 2 до 4 дня», «с 10 до 2 ночи», but «с 9 до 6 вечера»
+ *  begins in the morning */
+export const sharedPart = (start: number, end: number, part: string | undefined, toHour: (h: number, part?: string) => number): string | undefined =>
+  toHour(start, part) <= end || /^ноч/iu.test(part ?? "") ? part : undefined;
+
 /** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20». `prefix`: the words that make it an hour */
 export const looseNumber = (prefix: string): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])0?[1-6])`;
 
