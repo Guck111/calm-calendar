@@ -128,6 +128,11 @@ describe("the log of deletions on the disk", () => {
     expect(writes()).toEqual(trimmed);
   });
 
+  it("that is no list counts as empty", async () => {
+    disk.set(LOG, JSON.stringify({ draft, scope: "following" }));
+    expect((await start()).waiting()).toEqual([]);
+  });
+
   it("keeps a deletion that an error of the app itself stopped, says so, and sends it at the next start", async () => {
     disk.set(LOG, JSON.stringify([{ draft, scope: "following" }]));
     googleRequest.mockImplementation(async () => { throw new TypeError("r.getTime is not a function"); });
