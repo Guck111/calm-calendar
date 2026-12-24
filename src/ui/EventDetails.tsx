@@ -181,7 +181,7 @@ export const EventDetails = ({ event, editable }: { event: CalendarEvent; editab
           <Close />
         </Button>
       </div>
-      <p className={s.when}>{formatWhen(event)}</p>
+      <p id="event-when" className={s.when}>{formatWhen(event)}</p>
       <ZoneNote event={event} />
       {event.meeting && (
         <CardKey

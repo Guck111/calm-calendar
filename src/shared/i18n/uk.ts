@@ -436,6 +436,7 @@ export const uk: Dict = {
     signInHint: "Увійдіть у Google у вікні календаря",
     loadFailed: "Не вдалося завантажити події. Повторити",
     noUpcoming: "Найближчих подій немає",
+    hasEvents: "є події",
     collapse: "Згорнути",
     expand: "Розгорнути",
     tasksToday: (n: number) => `${n} ${ukPlural(n, ["завдання", "завдання", "завдань"])} на сьогодні`,

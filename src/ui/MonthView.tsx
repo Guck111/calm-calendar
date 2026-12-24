@@ -10,6 +10,7 @@ import { $weekNumbers } from "@/model/display";
 import type { CalendarEvent } from "@/shared/api/types";
 import {
   formatDayNumber,
+  formatFullDate,
   formatWeekNumber,
   formatFirstOfMonth,
   formatTime,
@@ -113,12 +114,15 @@ export const MonthView = () => {
           const visible = list.slice(0, shownLines(list.length, room));
           const hidden = list.length - visible.length;
           return (
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- a press on an empty day is for the mouse, the keyboard has N and Create
             <div
               key={day.getTime()}
               className={cx(s.cell, !isSameMonth(day, cursor) && s.outside, drop?.day === toDateKey(day) && s.dropOver)}
               onClick={onCellClick(day)}
               // a dragged task dropped here gets this day
               data-drop-day={toDateKey(day)}
+              role="group"
+              aria-label={formatFullDate(day)}
               data-drop-over={drop?.day === toDateKey(day)}
             >
               {weekNumbers && i % 7 === 0 && (
@@ -131,6 +135,8 @@ export const MonthView = () => {
                 className={cx(s.dayNumber, isSameDay(day, today) && s.today)}
                 onClick={() => openDay(day)}
                 title={t.common.openDay}
+                aria-label={formatFullDate(day)}
+                aria-current={isSameDay(day, today) ? "date" : undefined}
               >
                 {day.getDate() === 1 ? formatFirstOfMonth(day) : formatDayNumber(day)}
               </button>

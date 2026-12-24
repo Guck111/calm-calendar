@@ -6,6 +6,7 @@ import { openMain, inTauri } from "@/shared/api/bus";
 import type { ShownEvent } from "@/shared/api/schedule";
 import {
   formatDayNumber,
+  formatFullDate,
   addDays,
   formatClock,
   periodLeadsClock,
@@ -153,7 +154,7 @@ const Clock = ({ now }: { now: Date }) => {
   const leads = periodLeadsClock();
   const period = clock.period && <span className={cx(s.period, leads && s.leading)}>{clock.period}</span>;
   return (
-    <button type="button" className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
+    <button type="button" className={s.clock} onClick={() => openMain()} title={t.common.openCalendar} aria-label={`${formatTime(now)}, ${t.common.openCalendar}`}>
       {leads && period}
       {clock.time}
       {!leads && period}
@@ -294,6 +295,8 @@ export const Widget = () => {
                 className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, today) && s.today)}
                 onClick={() => openMain(toDateKey(d))}
                 title={t.widget.openDay}
+                aria-label={eventDays.has(d.getTime()) ? `${formatFullDate(d)}, ${t.widget.hasEvents}` : formatFullDate(d)}
+                aria-current={isSameDay(d, today) ? "date" : undefined}
               >
                 <span className={s.num}>{formatDayNumber(d)}</span>
                 {eventDays.has(d.getTime()) && <i className={s.dot} />}

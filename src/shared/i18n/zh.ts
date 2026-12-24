@@ -401,6 +401,7 @@ export const zh: Dict = {
     signInHint: "请在日历窗口中登录 Google",
     loadFailed: "无法加载活动。重试",
     noUpcoming: "近期没有活动",
+    hasEvents: "有活动",
     collapse: "收起",
     expand: "展开",
     tasksToday: (n: number) => `今天有${n}项任务`,

@@ -416,6 +416,7 @@ export const es: Dict = {
     signInHint: "Inicia sesión en Google en la ventana del calendario",
     loadFailed: "No se pudieron cargar los eventos. Reintentar",
     noUpcoming: "No hay eventos próximos",
+    hasEvents: "con eventos",
     collapse: "Contraer",
     expand: "Expandir",
     tasksToday: (n: number) => `${n} ${n === 1 ? "tarea" : "tareas"} para hoy`,

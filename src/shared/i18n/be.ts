@@ -484,6 +484,7 @@ export const be: Dict = {
     signInHint: "Увайдзіце ў Google у акне календара",
     loadFailed: "Не ўдалося загрузіць падзеі. Паўтарыць",
     noUpcoming: "Бліжэйшых падзей няма",
+    hasEvents: "ёсць падзеі",
     collapse: "Згарнуць",
     expand: "Разгарнуць",
     tasksToday: (n: number) => `${n} ${bePlural(n, ["задача", "задачы", "задач"])} на сёння`,

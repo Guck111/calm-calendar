@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "@/shared/i18n";
 import { eventColor } from "@/shared/lib/colors";
@@ -107,6 +107,11 @@ describe("in a browser", () => {
     fireEvent.click(button("Dismiss"));
     expect(titles()).toEqual([]);
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("the buttons stand in a group that names the meeting and when it starts", () => {
+    render(<AlertWindow />);
+    expect(within(screen.getByRole("group", { name: "Design sync, in 1 min" })).getByRole("button", { name: "Join" })).toBeTruthy();
   });
 
   it("the card doesn't drag or resize anything", () => {

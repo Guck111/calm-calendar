@@ -443,6 +443,7 @@ export const ru = {
     signInHint: "Войдите в Google в окне календаря",
     loadFailed: "Не удалось загрузить события. Повторить",
     noUpcoming: "Ближайших событий нет",
+    hasEvents: "есть события",
     collapse: "Свернуть",
     expand: "Развернуть",
     tasksToday: (n: number) => `${n} ${ruPlural(n, ["задача", "задачи", "задач"])} на сегодня`,

@@ -437,7 +437,6 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                   type="button"
                   {...choice("tab", section === id)}
                   aria-controls={`settings-panel-${id}`}
-                  tabIndex={section === id ? 0 : -1}
                   className={cx(s.navItem, section === id && s.navActive)}
                   onClick={() => openSection(id)}
                 >

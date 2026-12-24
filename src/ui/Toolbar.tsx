@@ -1,4 +1,5 @@
 import { useUnit } from "effector-react";
+import { useState } from "react";
 import { t } from "@/shared/i18n";
 import { $loading, refreshRequested } from "@/model/events";
 import { tasksRefreshClicked } from "@/model/tasks-reading";
@@ -27,7 +28,7 @@ const VIEWS: { id: ViewMode; key: string }[] = [
 ];
 
 export const Toolbar = () => {
-  const [view, cursor, loading, weekNumbers, sidebar] = useUnit([$view, $cursor, $loading, $weekNumbers, $sidebar]);
+  const [view, cursor, weekNumbers, sidebar] = useUnit([$view, $cursor, $weekNumbers, $sidebar]);
   const [onSidebar, onCreate] = useUnit([sidebarToggled, createClicked]);
   const [sound, onSound] = useUnit([$uiSound, uiSoundToggled]);
   // in the "Week" and "Day" views the week number is in the title
@@ -37,13 +38,11 @@ export const Toolbar = () => {
   const year = viewYear(view, cursor);
   const [yearBefore, yearAfter] = yearFirst() ? [year, null] : [null, year];
   const titleRef = useFitText<HTMLHeadingElement>(`${title} ${year} ${week}`);
-  const [onPrev, onNext, onToday, onView, onRefresh, onRefreshTasks] = useUnit([
+  const [onPrev, onNext, onToday, onView] = useUnit([
     prevClicked,
     nextClicked,
     todayClicked,
     viewChanged,
-    refreshRequested,
-    tasksRefreshClicked,
   ]);
 
   return (

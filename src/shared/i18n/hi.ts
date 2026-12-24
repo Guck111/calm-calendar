@@ -411,6 +411,7 @@ export const hi: Dict = {
     signInHint: "कैलेंडर की विंडो में Google में साइन इन करें",
     loadFailed: "इवेंट लोड नहीं हुए। फिर से कोशिश करें",
     noUpcoming: "आने वाला कोई इवेंट नहीं",
+    hasEvents: "इवेंट हैं",
     collapse: "संक्षिप्त करें",
     expand: "विस्तृत करें",
     tasksToday: (n: number) => `आज के लिए ${n} टास्क`,

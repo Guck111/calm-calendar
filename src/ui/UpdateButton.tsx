@@ -15,6 +15,7 @@ const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => v
         role="dialog"
         aria-modal="true"
         aria-labelledby="update-confirm-title"
+        aria-describedby="update-confirm-text"
         tabIndex={-1}
         onKeyDown={(e) => {
           if (e.key !== "Escape") return;
@@ -25,7 +26,7 @@ const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => v
         <div className={p.head}>
           <h2 id="update-confirm-title">{t.update.confirmTitle}</h2>
         </div>
-        <p className={s.text}>{t.update.confirmText}</p>
+        <p id="update-confirm-text" className={s.text}>{t.update.confirmText}</p>
         <div className={s.actions}>
           <Button variant="ghost" onClick={onClose}>
             {t.common.cancel}

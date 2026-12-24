@@ -110,6 +110,8 @@ export const TimeField = ({ value, onChange, step = 1, onInvalidChange, classNam
         className={cx(f.field, s.time, className)}
         value={typed ?? displayTime(value)}
         aria-invalid={invalid || undefined}
+        // the button beside it is for the mouse
+        aria-keyshortcuts="Alt+ArrowDown"
         onChange={(e) => {
           if (typed === null) before.current = latest.current;
           setTyped(e.target.value);

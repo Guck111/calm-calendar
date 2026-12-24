@@ -422,6 +422,7 @@ export const pt: Dict = {
     signInHint: "Faça login no Google na janela da agenda",
     loadFailed: "Não foi possível carregar os eventos. Tentar de novo",
     noUpcoming: "Nenhum evento próximo",
+    hasEvents: "com eventos",
     collapse: "Recolher",
     expand: "Expandir",
     tasksToday: (n: number) => `${n} ${n === 1 ? "tarefa" : "tarefas"} para hoje`,

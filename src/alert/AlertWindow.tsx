@@ -114,7 +114,7 @@ export const AlertWindow = () => {
   return (
     <div className={cx(g.glass, s.card)} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
       {items.map((a, i) => (
-        <section key={a.key} className={s.item} data-event-card style={{ "--c": a.color ?? eventColor(undefined, undefined) } as CSSProperties}>
+        <section key={a.key} role="group" aria-label={`${a.title}, ${alertStatus(a, now)}`} className={s.item} data-event-card style={{ "--c": a.color ?? eventColor(undefined, undefined) } as CSSProperties}>
           <div className={s.status}>{alertStatus(a, now)}</div>
           <h1 className={s.title}>{a.title}</h1>
           <div className={s.when}>

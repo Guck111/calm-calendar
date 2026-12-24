@@ -26,6 +26,7 @@ import { $loadError } from "@/model/events";
 import { $tier, tierLabel } from "@/model/license";
 import {
   formatDayNumber,
+  formatFullDate,
   formatWeekNumber,
   addMonths,
   formatMonthYear,
@@ -99,6 +100,8 @@ const MiniMonth = () => {
               isSameDay(d, today) && s.today,
             )}
             onClick={() => select(d)}
+            aria-label={formatFullDate(d)}
+            aria-current={isSameDay(d, today) ? "date" : picked(d) || undefined}
           >
             {formatDayNumber(d)}
           </button>,

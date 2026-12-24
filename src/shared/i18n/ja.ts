@@ -403,6 +403,7 @@ export const ja: Dict = {
     signInHint: "カレンダーのウィンドウで Google にログインしてください",
     loadFailed: "予定を読み込めませんでした。再試行",
     noUpcoming: "今後の予定はありません",
+    hasEvents: "予定あり",
     collapse: "折りたたむ",
     expand: "展開する",
     tasksToday: (n: number) => `今日のタスク${n}件`,

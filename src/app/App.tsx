@@ -277,8 +277,8 @@ const SignInCard = ({ onClose }: { onClose: () => void }) => {
     <div className={s.overlay} role="dialog" aria-modal="true" aria-label={t.auth.signIn}>
       <div className={s.signIn}>
         <div className={s.intro}>
-          <AuthScreen />
           <button autoFocus={!needsClient} type="button" className={s.close} aria-label={t.common.close} onClick={onClose}>×</button>
+          <AuthScreen />
         </div>
         <UpdateCard />
         <StatsNotice />

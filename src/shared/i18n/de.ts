@@ -416,6 +416,7 @@ export const de: Dict = {
     signInHint: "Melde dich im Kalenderfenster bei Google an",
     loadFailed: "Termine konnten nicht geladen werden. Erneut versuchen",
     noUpcoming: "Keine anstehenden Termine",
+    hasEvents: "mit Terminen",
     collapse: "Einklappen",
     expand: "Ausklappen",
     tasksToday: (n: number) => `${n} ${n === 1 ? "Aufgabe" : "Aufgaben"} für heute`,
