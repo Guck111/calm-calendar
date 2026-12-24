@@ -222,8 +222,8 @@ const goesBack = (from: Box, to: Box, rtl: boolean): boolean => {
   return (above && (before || sameColumn)) || (sameRow && before);
 };
 
-/** "Refresh" is busy while the calendar window reads: what comes meanwhile would stand behind Tab */
-const loaded = (page: Page) => expect(page.locator('main header [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
+/** "Refresh" is marked while the calendar window reads: what comes meanwhile would stand behind Tab */
+const loaded = (page: Page) => expect(page.locator('main header [data-loading="true"]')).toHaveCount(0, { timeout: 20_000 });
 
 /** walks only a part of the screen: the focus goes right before it */
 const enter = async (page: Page, part: string) => {

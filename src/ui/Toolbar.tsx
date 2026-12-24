@@ -47,7 +47,7 @@ const RefreshButton = () => {
         onBlur={() => setPressed(null)}
         title={t.toolbar.refresh}
         aria-label={t.toolbar.refresh}
-        aria-busy={loading}
+        data-loading={loading}
         className={cx(loading && s.spinning)}
       >
         <Refresh />
