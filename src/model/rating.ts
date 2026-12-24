@@ -42,8 +42,8 @@ export const $ratingOpen = combine(
   $cornerFree,
   $koreanHintKnown,
   $koreanHintOpen,
-  (state, today, storeBuild, cornerFree, koreanHintKnown, koreanHint) =>
-    storeBuild && cornerFree && koreanHintKnown && koreanHint === null && ratingDue(state, today),
+  (state, today, storeBuild, cornerFree, koreanHintKnown, koreanHintOpen) =>
+    storeBuild && cornerFree && koreanHintKnown && !koreanHintOpen && ratingDue(state, today),
 );
 
 sample({ clock: rateClicked, target: requestRatingFx });

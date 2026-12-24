@@ -1,5 +1,4 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { broadcast } from "@/shared/api/bus";
 import { readFirstRun } from "@/shared/api/install";
 import { APPEARANCE_KEY, firstAppearance, hasStoredAppearance, readAppearance, saveAppearance } from "@/shared/lib/appearance";
 import { followStored } from "@/shared/lib/follow-stored";
@@ -7,7 +6,7 @@ import { logError } from "@/shared/lib/log";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { track } from "@/shared/telemetry";
 import { appStarted } from "./auth";
-import { settingsRequested } from "./settings-window";
+import { settingsSectionRequested } from "./settings-window";
 import { $statsNoticeKnown, $statsNoticeOpen } from "./stats-notice";
 import { $offeredUpdate } from "./update";
 import { $welcomeOpen } from "./welcome";
@@ -32,7 +31,6 @@ export const styleChanged = createEvent();
 const calmChosen = createEvent();
 
 export const settleFx = createEffect(() => settleFirstStart(readFirstRun));
-export const showLookFx = createEffect(() => broadcast("settings-section", "look"));
 
 export const $calmHintDue = createStore(false)
   .on(settleFx.doneData, (_, due) => due)
@@ -51,7 +49,7 @@ export const $calmHintOpen = combine(
 );
 
 sample({ clock: appStarted, target: settleFx });
-sample({ clock: calmHintOpened, target: [showLookFx, settingsRequested] });
+sample({ clock: calmHintOpened, fn: () => "look" as const, target: settingsSectionRequested });
 
 followStored("appearance-changed", [{ key: APPEARANCE_KEY, reread: () => styleChanged() }]);
 sample({ clock: styleChanged, source: $calmHintDue, filter: (due) => due && readAppearance().style === "calm", target: calmChosen });

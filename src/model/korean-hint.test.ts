@@ -1,18 +1,15 @@
 // @vitest-environment jsdom
 import { allSettled, createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { broadcast } from "@/shared/api/bus";
-import { lang, setLang } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
 import { appStarted, fetchStatusFx } from "./auth";
 import { calmHintClosed, settleFx } from "./calm-hint";
 import {
-  $koreanHint,
+  $koreanHintDue,
   $koreanHintOpen,
-  koreanChosen,
   koreanHintClosed,
-  languageSettingOpened,
+  koreanHintOpened,
   settleKoreanFx,
   settleKoreanHint,
 } from "./korean-hint";
@@ -29,7 +26,6 @@ vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), logErr
 const listeners = vi.hoisted(() => new Map<string, () => void>());
 vi.mock("@/shared/api/bus", async (real) => ({
   ...(await real<object>()),
-  broadcast: vi.fn(),
   subscribe: (name: string, handler: () => void) => {
     listeners.set(name, handler);
     return () => listeners.delete(name);
@@ -39,84 +35,82 @@ vi.mock("@/shared/api/bus", async (real) => ({
 const KEY = "calm.koreanHint";
 const stored = (key: string): unknown => JSON.parse(localStorage.getItem(key) ?? "null");
 const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
-const windowsLanguages = (...tags: string[]) => vi.spyOn(navigator, "languages", "get").mockReturnValue(tags);
 
 const updated = async () => false;
 const newInstall = async () => true;
+const refuse = () => Promise.reject(new Error("no app"));
+const settle = (firstRun: () => Promise<boolean>, languages = ["ko-KR", "en-US"]) => settleKoreanHint({ firstRun, languages: async () => languages });
 
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  windowsLanguages("ko-KR", "en-US");
-  setLang("en");
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US", "ko-KR"]);
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  setLang("ru");
 });
 
 describe("who gets the card about Korean", () => {
   it.each([
-    ["the app follows Windows, Korean is first there", "system", ["ko-KR", "en-US"], "switched"],
-    ["the app follows Windows, the languages before Korean have no translation", "system", ["it-IT", "ko"], "switched"],
-    ["the app follows Windows, another translated language is first", "system", ["en-US", "ko-KR"], "offered"],
-    ["English was chosen by hand", "en", ["ko-KR", "en-US"], "offered"],
-    ["Korean was chosen by hand already", "ko", ["ko-KR"], null],
-    ["Windows has no Korean", "system", ["ja-JP", "en-US"], null],
-    ["another language of Windows only begins like Korean", "system", ["kok-IN", "en-US"], null],
-    ["the saved language is damaged, so the app follows Windows", { ko: 1 }, ["ko-KR"], "switched"],
-  ])("after an update, %s", async (_, setting, languages, hint) => {
+    ["Windows is in Korean and so is the app", "system", ["ko-KR", "en-US"], true],
+    ["Korean is one more language of Windows", "system", ["en-US", "ko"], true],
+    ["another language was chosen in the app", "en", ["ko-KR", "en-US"], true],
+    ["the saved language is damaged", { ko: 1 }, ["ko-KR"], true],
+    ["Korean was chosen in the app already", "ko", ["ko-KR"], false],
+    ["Windows has no Korean", "system", ["ja-JP", "en-US"], false],
+    ["another language of Windows only begins like Korean", "system", ["kok-IN", "en-US"], false],
+  ])("after an update, %s", async (_, setting, languages, due) => {
     store("calm.lang", setting);
-    windowsLanguages(...languages);
-    expect(await settleKoreanHint(updated)).toBe(hint);
-    expect(stored(KEY)).toBe(hint !== null);
+    expect(await settle(updated, languages)).toBe(due);
+    expect(stored(KEY)).toBe(due);
   });
 
   it("a new install never gets it, at later starts neither", async () => {
-    expect(await settleKoreanHint(newInstall)).toBeNull();
-    expect(await settleKoreanHint(updated)).toBeNull();
+    expect(await settle(newInstall)).toBe(false);
+    expect(await settle(updated)).toBe(false);
   });
 
-  it("Korean added to Windows after the first start brings no card", async () => {
-    windowsLanguages("en-US");
-    await settleKoreanHint(updated);
-    windowsLanguages("ko-KR");
-    expect(await settleKoreanHint(updated)).toBeNull();
+  it("Korean added to Windows after the first start brings no card, and Windows is not asked again", async () => {
+    await settle(updated, ["en-US"]);
+    const languages = vi.fn(async () => ["ko-KR"]);
+    expect(await settleKoreanHint({ firstRun: updated, languages })).toBe(false);
+    expect(languages).not.toHaveBeenCalled();
   });
 
-  it("not answered, it comes again at the next start without asking the app, by the languages of that day", async () => {
-    await settleKoreanHint(updated);
+  it("not answered, it comes again at the next start without asking for the first run, while Windows has Korean", async () => {
+    await settle(updated);
     const firstRun = vi.fn(updated);
-    windowsLanguages("en-US", "ko-KR");
-    expect(await settleKoreanHint(firstRun)).toBe("offered");
+    expect(await settle(firstRun)).toBe(true);
     expect(firstRun).not.toHaveBeenCalled();
-    windowsLanguages("en-US");
-    expect(await settleKoreanHint(firstRun)).toBeNull();
+    expect(await settle(firstRun, ["en-US"])).toBe(false);
     expect(stored(KEY)).toBe(false);
   });
 
   it.each([["yes"], [{}], [1]])("a damaged answer (%o) is decided anew", async (value) => {
     store(KEY, value);
-    expect(await settleKoreanHint(newInstall)).toBeNull();
+    expect(await settle(newInstall)).toBe(false);
     store(KEY, value);
-    expect(await settleKoreanHint(updated)).toBe("switched");
+    expect(await settle(updated)).toBe(true);
   });
 
-  it("decides nothing when the app cannot say, so the next start asks again", async () => {
-    await expect(settleKoreanHint(() => Promise.reject(new Error("no app")))).rejects.toThrow("no app");
+  it.each([
+    ["the first run", { firstRun: refuse, languages: async () => ["ko-KR"] }],
+    ["the languages", { firstRun: updated, languages: refuse }],
+  ])("decides nothing when the app cannot say %s, so the next start asks again", async (_, asks) => {
+    await expect(settleKoreanHint(asks)).rejects.toThrow("no app");
     expect(stored(KEY)).toBeNull();
   });
 });
 
-type Start = { hint?: "switched" | "offered" | null | Promise<null>; calm?: boolean; welcome?: boolean; notice?: boolean };
+type Start = { due?: boolean | Promise<boolean>; calm?: boolean; welcome?: boolean; notice?: boolean };
 
-const setup = async ({ hint = "switched", calm = false, welcome = false, notice = false }: Start = {}) => {
+const setup = async ({ due = true, calm = false, welcome = false, notice = false }: Start = {}) => {
   store(KEY, true);
   const scope = fork({
     handlers: [
       [fetchStatusFx, async () => ({ clientSource: "build", accounts: [] })],
       [settleFx, () => calm],
-      [settleKoreanFx, () => hint],
+      [settleKoreanFx, () => due],
       [checkNoticeFx, () => notice],
       [checkStoreFx, () => true],
     ] as never,
@@ -133,34 +127,33 @@ const setup = async ({ hint = "switched", calm = false, welcome = false, notice 
 
 describe("the card about Korean", () => {
   it("shows at start when it is due and not otherwise", async () => {
-    expect((await setup()).open()).toBe("switched");
-    expect((await setup({ hint: "offered" })).open()).toBe("offered");
-    expect((await setup({ hint: null })).open()).toBeNull();
+    expect((await setup()).open()).toBe(true);
+    expect((await setup({ due: false })).open()).toBe(false);
   });
 
   it("asks the app itself, played in the browser by the update switch", async () => {
     store("calm.mockEarlierRun", true);
-    expect(await settleKoreanFx()).toBe("switched");
+    expect(await settleKoreanFx()).toBe(true);
   });
 
   it("waits for the first-start card and the statistics notice", async () => {
-    expect((await setup({ welcome: true })).open()).toBeNull();
-    expect((await setup({ notice: true })).open()).toBeNull();
+    expect((await setup({ welcome: true })).open()).toBe(false);
+    expect((await setup({ notice: true })).open()).toBe(false);
   });
 
   it("waits for the card about Calm and comes after it", async () => {
     const { scope, open } = await setup({ calm: true });
-    expect(open()).toBeNull();
+    expect(open()).toBe(false);
     await allSettled(calmHintClosed, { scope });
-    expect(open()).toBe("switched");
+    expect(open()).toBe(true);
   });
 
   it("waits while the corner offers an update, and shows after Later", async () => {
     const { scope, open } = await setup();
     await allSettled(updateFound, { scope, params: "0.22.0" });
-    expect(open()).toBeNull();
+    expect(open()).toBe(false);
     await allSettled(updateLater, { scope });
-    expect(open()).toBe("switched");
+    expect(open()).toBe(true);
   });
 
   it("the rating card waits for its answer", async () => {
@@ -171,10 +164,10 @@ describe("the card about Korean", () => {
   });
 
   it("the rating card waits until it is known whether this one is due", async () => {
-    let settle = (_: null) => {};
-    const { scope, rated } = await setup({ hint: new Promise<null>((resolve) => (settle = resolve)) });
+    let decide = (_: boolean) => {};
+    const { scope, rated } = await setup({ due: new Promise<boolean>((resolve) => (decide = resolve)) });
     expect(rated).not.toHaveBeenCalled();
-    settle(null);
+    decide(false);
     await allSettled(scope);
     expect(rated).toHaveBeenLastCalledWith(true);
   });
@@ -182,30 +175,20 @@ describe("the card about Korean", () => {
   it("closing it hides it for good and changes nothing else", async () => {
     const { scope, open } = await setup();
     await allSettled(koreanHintClosed, { scope });
-    expect(open()).toBeNull();
+    expect(open()).toBe(false);
     expect(stored(KEY)).toBe(false);
     expect(stored("calm.lang")).toBeNull();
     expect(scope.getState($settingsDialogOpen)).toBe(false);
   });
 
-  it("“Open the language setting” opens Settings on Calendar and hides it for good", async () => {
+  it("“Open the language setting” opens Settings on Calendar, leaves the language and hides it for good", async () => {
     const { scope, open } = await setup();
-    await allSettled(languageSettingOpened, { scope });
-    expect(open()).toBeNull();
+    await allSettled(koreanHintOpened, { scope });
+    expect(open()).toBe(false);
     expect(stored(KEY)).toBe(false);
     expect(scope.getState($settingsDialogOpen)).toBe(true);
     expect(scope.getState($settingsDialogSection)).toBe("calendar");
-  });
-
-  it("“Switch to Korean” turns the app and its other windows Korean at once and hides it for good", async () => {
-    const { scope, open } = await setup({ hint: "offered" });
-    await allSettled(koreanChosen, { scope });
-    expect(lang).toBe("ko");
-    expect(stored("calm.lang")).toBe("ko");
-    expect(broadcast).toHaveBeenCalledWith("lang-changed", "ko");
-    expect(open()).toBeNull();
-    expect(stored(KEY)).toBe(false);
-    expect(scope.getState($settingsDialogOpen)).toBe(false);
+    expect(stored("calm.lang")).toBeNull();
   });
 
   it.each([
@@ -214,9 +197,9 @@ describe("the card about Korean", () => {
   ])("a language chosen in Settings hides it for good: told by %s", async (_, tell) => {
     store("calm.mockEarlierRun", true);
     await settleKoreanFx();
-    expect($koreanHint.getState()).toBe("switched");
+    expect($koreanHintDue.getState()).toBe(true);
     tell();
-    expect($koreanHint.getState()).toBeNull();
+    expect($koreanHintDue.getState()).toBe(false);
     expect(stored(KEY)).toBe(false);
   });
 
@@ -227,17 +210,16 @@ describe("the card about Korean", () => {
 
   it("a start the app could not settle is logged, shows no card and holds up no other", async () => {
     const error = new Error("no app");
-    const { open, rated } = await setup({ hint: Promise.reject(error) });
-    expect(open()).toBeNull();
+    const { open, rated } = await setup({ due: Promise.reject(error) });
+    expect(open()).toBe(false);
     expect(rated).toHaveBeenLastCalledWith(true);
     expect(logError).toHaveBeenCalledWith("whether to tell about Korean was not settled", error);
   });
 
   it("sends nothing to usage statistics", async () => {
-    const { scope } = await setup({ hint: "offered" });
+    const { scope } = await setup();
     vi.mocked(track).mockClear();
-    await allSettled(koreanChosen, { scope });
-    await allSettled(languageSettingOpened, { scope });
+    await allSettled(koreanHintOpened, { scope });
     await allSettled(koreanHintClosed, { scope });
     expect(track).not.toHaveBeenCalled();
   });

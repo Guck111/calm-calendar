@@ -589,7 +589,8 @@
   --font-fallback: "Segoe UI Variable Text", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif;
 }
 /* Korean has spaces and breaks its lines at them; only a word longer than the line is broken inside */
-:lang(ko) {
+:root:lang(ko),
+[lang="ko"] {
   word-break: keep-all;
   overflow-wrap: break-word;
 }

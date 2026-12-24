@@ -41,7 +41,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
       [checkStoreFx, () => store],
       [checkNoticeFx, () => false],
       [settleFx, () => false],
-      [settleKoreanFx, () => null],
+      [settleKoreanFx, () => false],
       [readNotInstalledFx, () => null],
       [requestRatingFx, () => void requests.push(1)],
     ],

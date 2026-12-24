@@ -4,7 +4,6 @@
 
 use crate::desktop;
 use crate::windowing;
-use std::ops::Add;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 pub const SETTINGS: &str = "settings";
@@ -29,7 +28,8 @@ pub fn show(app: &AppHandle, section: Option<&str>) {
         return;
     }
     let main = app.get_webview_window(desktop::MAIN);
-    let builder = tauri::WebviewWindowBuilder::new(app, SETTINGS, tauri::WebviewUrl::App("index.html?window=settings".to_owned().add(&section_part(section)).into()))
+    let section = section_part(section);
+    let builder = tauri::WebviewWindowBuilder::new(app, SETTINGS, tauri::WebviewUrl::App(format!("index.html?window=settings{section}").into()))
         .title(crate::desktop::app_title(app))
         .inner_size(SIZE.0, height(main.as_ref()))
         .resizable(false)

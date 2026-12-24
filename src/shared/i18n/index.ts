@@ -74,10 +74,8 @@ const systemLanguages = (): readonly string[] => {
   return navigator.languages?.length ? navigator.languages : [navigator.language];
 };
 
-const base = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0];
-
-/** Windows has this language, first or not */
-export const systemHas = (l: Lang): boolean => systemLanguages().map(base).includes(l);
+/** The language of a tag without its region: "ko-KR" is "ko" */
+export const base = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0];
 
 /** The first system language that has a translation; otherwise English */
 export const systemLang = (): Lang => systemLanguages().map(base).find(isLang) ?? "en";

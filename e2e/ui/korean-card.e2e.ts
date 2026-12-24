@@ -1,7 +1,6 @@
 // The card that says the app speaks Korean now: once, after an update, where Windows has Korean.
 import type { Page } from "@playwright/test";
 import { koreanHint } from "@/shared/i18n/korean-hint";
-import { ko } from "@/shared/i18n/ko";
 import { test, expect, openApp, windowsLanguages } from "./fixtures";
 
 const card = (page: Page) => page.getByRole("complementary", { name: koreanHint.title });
@@ -12,34 +11,21 @@ const comesNoMore = async (page: Page) => {
   await expect(card(page)).toBeHidden();
 };
 
-const UPDATED = { mockEarlierRun: true, appearance: { style: "calm", accent: "yellow", display: "auto", text: "auto" } };
-test.use({ storage: UPDATED });
+test.use({ storage: { mockEarlierRun: true, appearance: { style: "calm", accent: "yellow", display: "auto", text: "auto" } } });
 
-test.describe("the app followed Windows and turned Korean", () => {
-  test.use({ storage: { ...UPDATED, lang: "system" } });
-
-  test("the card opens Settings at the language, where another one can be chosen", async ({ page }) => {
-    await windowsLanguages(page, ["ko-KR", "en-GB"]);
-    await openApp(page);
-    await expect(card(page)).toContainText(koreanHint.switched.text);
-    await card(page).getByRole("button", { name: koreanHint.switched.action }).click();
-    const settings = page.getByRole("dialog", { name: ko.common.settings });
-    await expect(settings.getByRole("combobox", { name: ko.settings.language, exact: true })).toBeInViewport();
-    await settings.getByRole("combobox", { name: ko.settings.language, exact: true }).selectOption("en");
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await comesNoMore(page);
-  });
-});
-
-test("the app in English: the card does not take the focus and switches to Korean at once", async ({ page, t }) => {
+test("the card does not take the focus and opens Settings at the language, where Korean can be chosen", async ({ page, t }) => {
   await windowsLanguages(page, ["en-GB", "ko-KR"]);
   await openApp(page);
-  await expect(card(page)).toContainText(koreanHint.offered.text);
+  await expect(card(page)).toContainText(koreanHint.text);
   await page.keyboard.press("n");
   await expect(page.getByRole("textbox", { name: t.quick.label })).toBeFocused();
-  await card(page).getByRole("button", { name: koreanHint.offered.action }).click();
+  await card(page).getByRole("button", { name: koreanHint.open }).click();
+  await expect(card(page)).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  const language = page.getByRole("dialog", { name: t.common.settings }).getByRole("combobox", { name: t.settings.language, exact: true });
+  await expect(language).toBeInViewport();
+  await language.selectOption("ko");
   await expect(page.locator("html")).toHaveAttribute("lang", "ko");
-  await expect(page.getByRole("button", { name: ko.sidebar.create })).toBeVisible();
   await comesNoMore(page);
 });
 

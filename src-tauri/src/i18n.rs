@@ -308,6 +308,19 @@ pub fn system_lang() -> Lang {
     Lang::from_langid(id).unwrap_or(Lang::En)
 }
 
+/// Every language of Windows, the preferred one first, as tags ("ko-KR"); the language of its interface is one of them
+#[cfg(windows)]
+pub fn windows_languages() -> crate::error::Result<Vec<String>> {
+    let languages = windows::System::UserProfile::GlobalizationPreferences::Languages()
+        .map_err(|e| crate::error::Error::other(format!("the languages of Windows: {e}")))?;
+    Ok(languages.into_iter().map(|tag| tag.to_string_lossy()).collect())
+}
+
+#[cfg(not(windows))]
+pub fn windows_languages() -> crate::error::Result<Vec<String>> {
+    Ok(Vec::new())
+}
+
 #[cfg(not(windows))]
 fn system_lang() -> Lang {
     let env = std::env::var("LANG").unwrap_or_default();
@@ -340,6 +353,15 @@ pub fn sign_in_page(lang: Lang, ok: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_names_its_languages_as_tags() {
+        let languages = windows_languages().unwrap();
+        println!("{languages:?}");
+        assert!(!languages.is_empty());
+        assert!(languages.iter().all(|tag| tag.split('-').next().is_some_and(|l| (2..=3).contains(&l.len()))), "{languages:?}");
+    }
 
     #[test]
     fn parses_language_codes() {
