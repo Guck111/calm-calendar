@@ -804,20 +804,37 @@ describe("own changes", () => {
     expect(scope.getState($tasks).find((x) => x.id === "bank")?.completed).toBe(false);
   });
 
-  it("ticked in the widget between two changes that both fail, the task is as the widget left it", async () => {
+  it("the first of two changes is slow and saved, the second refused: the first stays on screen", async () => {
+    const late = deferred<void>();
+    const scope = await started();
+    googleRequest.mockImplementation(async (_account, _method, _path, _query, body: { title?: string }) => {
+      if (!body.title) throw { kind: "google", status: 403, message: "no" };
+      await late.promise;
+      return { id: "bank", title: body.title, status: "needsAction", due: "2026-12-15T00:00:00.000Z", position: "bank" };
+    });
+    const changes = [{ title: "Call the bank" }, { due: "2026-12-25" }].map((change) => allSettled(taskChanged, { scope, params: { key: bank.key, changes: change } }));
+    await nextTurn();
+    late.resolve();
+    await Promise.all(changes);
+    expect(scope.getState($tasks).find((x) => x.id === "bank")).toMatchObject({ title: "Call the bank", due: "2026-12-15" });
+  });
+
+  it.each([
+    ["the task is as the widget left it", { ...bank, completed: true }, { ...bank, completed: true }],
+    ["another task ticked there changes nothing", { ...tap, completed: true }, bank],
+  ])("ticked in the widget between two changes that both fail: %s", async (_, done, expected) => {
     const answers = [deferred<Task>(), deferred<Task>()];
     let n = 0;
     const scope = await started([[patchTaskFx, () => answers[n++].promise]]);
     const change = (changes: TaskChanges) => allSettled(taskChanged, { scope, params: { key: bank.key, changes } });
     const all = [change({ title: "Call the bank" })];
     await nextTurn();
-    const done = { ...bank, completed: true };
     scopeBind(taskSavedElsewhere, { scope })(done);
     all.push(change({ due: "2026-12-25" }));
     await nextTurn();
     answers.forEach(({ reject }) => reject({ kind: "network", message: "offline" }));
     await Promise.all(all);
-    expect(scope.getState($tasks)[0]).toEqual(done);
+    expect(scope.getState($tasks)[0]).toEqual(expected);
   });
 
   it("a new task, an edit and a move go to Google as they were asked", async () => {

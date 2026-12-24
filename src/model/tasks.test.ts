@@ -445,6 +445,7 @@ describe("ticking a task", () => {
     });
 
     it("both fail after another account signed out: the task is as Google has it", async () => {
+      const errors = consoleErrors();
       const { scope, answers, change } = await changing([me, work]);
       change({ title: "Call the bank today" });
       void allSettled(signOutFx, { scope, params: WORK });
@@ -455,6 +456,24 @@ describe("ticking a task", () => {
       answers[1].reject(OFFLINE);
       await nextTurn();
       expect(byId(scope, "bank")).toEqual(bank);
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it("a change of a task and its deletion with a subtask both fail: each comes back as it was", async () => {
+      const [saved, removed] = [deferred<Task>(), deferred<void>()];
+      const card = task("card", { parent: "bank" });
+      const scope = await started([
+        [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: [bank, card], failed: [], id })],
+        [patchTaskFx, () => saved.promise],
+        [deleteTaskFx, () => removed.promise],
+      ]);
+      void allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Call the bank today" } } });
+      void allSettled(taskDeleted, { scope, params: bank.key });
+      saved.reject(OFFLINE);
+      await nextTurn();
+      removed.reject(OFFLINE);
+      await nextTurn();
+      expect(scope.getState($tasks)).toEqual([bank, card]);
     });
 
     it("only the second fails: the first stays, as Google answered", async () => {

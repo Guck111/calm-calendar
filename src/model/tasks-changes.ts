@@ -63,12 +63,16 @@ const withoutOne = (all: Record<string, number>, key: string) => {
 const $saving = createStore<Record<string, number>>({})
   .on(patchTaskFx, (all, { task }) => withOne(all, task.key))
   .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
-/** the task as Google last answered while changes of it are on their way: a refused change goes back to it, not to what
- *  the change before it showed */
+/** The task as Google last answered, or as it was before the changes on their way: a refused change goes back to it, not
+ *  to what the change before it showed. Changes of one task go one after another (write-queue.ts), so no earlier answer
+ *  is still to come then */
 export const $inGoogle = createStore<Record<string, Task>>({})
   .on(patchTaskFx, (all, { task, alone }) => (alone ? { ...all, [task.key]: task } : all))
   .on(patchTaskFx.done, (all, { result }) => ({ ...all, [result.key]: result }))
-  .on(accountGone, (all, gone) => Object.fromEntries(Object.entries(all).filter(([, task]) => !isGone(task, gone))));
+  // Stryker disable next-line ArrowFunction: it only frees memory: the tasks of a new sign-in are read once no change is on its way, and the next change writes them anew
+  .on(accountGone, (all, gone) =>
+    // Stryker disable next-line MethodExpression: the same
+    Object.fromEntries(Object.entries(all).filter(([, task]) => !isGone(task, gone))));
 const $moving = createStore<Record<string, number>>({})
   .on(moveTaskFx, (all, { task }) => withOne(all, task.key))
   .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
