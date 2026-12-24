@@ -5,6 +5,11 @@ import { monthsOf } from "./quick-words";
 const AMANHA = "amanh[ãa]";
 const FEIRA = "(?:[-\\s]feira)?";
 
+// «curso de 3hs às 9» is a length and a time. A range is «das 9hs às 11hs», and «de 9hs às 11hs» with both marks
+const HS = "\\s*hr?s";
+const NOT_AFTER_LENGTH = `(?<!(?<!(?:das|desde(?:\\s+[àa]s)?)\\s+|[\\d:.])(?:0?\\d|1[0-2])${HS}\\s+)`;
+const BETWEEN_MARKS = `(?<=(?<![\\d:.])(?:0?[7-9]|1[01])${HS}\\s+)[àa]s?(?=\\s+\\d{1,2}(?:[:.]\\d{2})?${HS})`;
+
 export const parseQuickPt = makeEuParser({
   today: "hoje",
   tomorrow: AMANHA,
@@ -32,7 +37,7 @@ export const parseQuickPt = makeEuParser({
   weekdays: [
     `seg(?:unda)?${FEIRA}`,
     // a bare «ter» is the verb, so only «terça», «ter.» beside a time or at the start of the phrase
-    `ter[çc]a${FEIRA}|ter(?=\\.[,\\s]*(?:(?:[àa]s?|das?|desde|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
+    `ter[çc]a${FEIRA}|ter(?=\\.[,\\s]*(?:(?:[àa]s?|das?|de(?:sde)?|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
     `qua(?:rta)?${FEIRA}`,
     `qui(?:nta)?${FEIRA}`,
     `sex(?:ta)?${FEIRA}`,
@@ -44,7 +49,7 @@ export const parseQuickPt = makeEuParser({
   nextAfter: "que\\s+vem",
   at: "[àa]s?|desde\\s+[àa]s?",
   from: "das?|de(?:sde)?(?:\\s+[àa]s?)?",
-  to: "[àa]s?|at[ée](?:\\s+[àa]s?)?",
+  to: `${NOT_AFTER_LENGTH}[àa]s?|${BETWEEN_MARKS}|at[ée](?:\\s+[àa]s?)?`,
   // «19h» is a time; a duration is «durante 2h» or «2 horas»
   hourWord: "h",
   hourWordAfterAt: "horas?|hs|hrs",

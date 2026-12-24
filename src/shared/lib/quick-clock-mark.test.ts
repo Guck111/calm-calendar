@@ -111,6 +111,10 @@ describe("quick add: a length or a number of the title is not an hour", () => {
     expect(read("es", "mañana curso de 3h a las 16h")).toEqual({ title: "Curso", start: at(16), end: at(19), allDay: false });
     expect(read("es", "mañana cena de 10 a las 21:00")).toEqual({ title: "Cena de 10", start: at(21), end: at(22), allDay: false });
     expect(read("es", "mañana vuelo 14h a las 10:00")).toMatchObject({ start: at(10), end: at(0, 0, 6) });
+    expect(read("pt", "amanhã curso de 3hs às 9")).toEqual({ title: "Curso", start: at(9), end: at(12), allDay: false });
+    expect(read("pt", "amanhã curso 2hs às 16h")).toEqual({ title: "Curso", start: at(16), end: at(18), allDay: false });
+    expect(read("pt", "amanhã plantão de 12hs às 7hs")).toEqual({ title: "Plantão", start: at(7), end: at(19), allDay: false });
+    expect(read("pt", "amanhã plantão de 8hs às 9h")).toEqual({ title: "Plantão", start: at(9), end: at(17), allDay: false });
     expect(read("es", "vuelo 1.30h mañana a las 10:00").start).toEqual(at(10));
   });
 });
