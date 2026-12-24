@@ -46,10 +46,9 @@ type Draft = { typed: TaskDraft; back?: TaskDraft };
 type Asked = { task: Task; changes: TaskChanges };
 /** the parts of a draft without the fields of a newer change; no draft, if nothing else of it waits */
 const overtaken = (parts: (keyof Draft)[]) => (all: Kept<Draft>, { task: { key }, changes }: Asked): Kept<Draft> => {
-  const draft = all[key];
-  if (!draft) return all;
-  const left = { ...draft };
-  for (const part of parts) left[part] = without((draft[part] ?? {}) as Record<string, string>, Object.keys(changes));
+  // without a draft it is empty
+  const left = { ...all[key] };
+  for (const part of parts) left[part] = without({ ...left[part] } as Record<string, string>, Object.keys(changes));
   return Object.keys({ ...left.back, ...left.typed }).length > 0 ? { ...all, [key]: left } : without(all, [key]);
 };
 
