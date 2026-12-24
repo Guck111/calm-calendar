@@ -169,3 +169,55 @@ describe("the usual forms of Korean, each with each", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("Korean phrases one by one", () => {
+  const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+  const hour = (title: string, start: Date, minutes = 60): Expected => ({ title, start, end: new Date(start.getTime() + minutes * 60_000) });
+  const CASES: [string, Expected][] = [
+    ["내일 모레 오후 3시 회의", hour("회의", at(nov(6), 15))],
+    ["낼 모레 회의", wholeDay("회의", nov(6))],
+    ["내일은 모레 회의 준비", wholeDay("모레 회의 준비", nov(5))],
+    ["오후 3시 90분 회의", hour("회의", at(nov(5), 15), 90)],
+    ["10시 75분 회의", hour("회의", at(nov(5), 10), 75)],
+    ["3pm 30분 회의", hour("회의", at(nov(5), 15), 30)],
+    ["3pm15명 회의", hour("15명 회의", at(nov(5), 15))],
+    ["한 시간 삼십 분 뒤 전화", hour("전화", at(nov(4), 19, 30))],
+    ["내일7시저녁식사", hour("저녁식사", at(nov(5), 19))],
+    ["내일7시반에저녁식사", hour("저녁식사", at(nov(5), 19, 30))],
+    ["3시반납", hour("반납", at(nov(5), 3))],
+    ["3시반회의", hour("회의", at(nov(5), 3, 30))],
+    // a name after the half: 지민, not the ring 반지
+    ["3시반지민생일", hour("지민생일", at(nov(5), 3, 30))],
+    ["3시반응급실", hour("응급실", at(nov(5), 3, 30))],
+    ["3시반지를 찾기", hour("반지를 찾기", at(nov(5), 3))],
+    ["다다음 달 5일 병원", wholeDay("병원", new Date(2027, 0, 5))],
+    ["내년 12월 5일 결혼식", wholeDay("결혼식", new Date(2027, 11, 5))],
+    ["내후년 12월 5일 결혼식", wholeDay("결혼식", new Date(2028, 11, 5))],
+    ["올해 3월 5일 기록", wholeDay("기록", new Date(2026, 2, 5))],
+    ["내년 계획", wholeDay("내년 계획", nov(4))],
+    ["이번 금요일 회의", wholeDay("회의", nov(6))],
+    ["이번 일 많음", wholeDay("이번 일 많음", nov(4))],
+    ["금요일로 변경", wholeDay("변경", nov(6))],
+    ["회의 3시로 변경", hour("회의 변경", at(nov(5), 3))],
+    ["3일 뒤로 연기", wholeDay("연기", nov(7))],
+    ["3시로비 청소", hour("로비 청소", at(nov(5), 3))],
+    ["내일의사 상담", wholeDay("의사 상담", nov(5))],
+    ["오늘의사진", wholeDay("오늘의사진", nov(4))],
+    ["내일, 오후 3시, 회의", hour("회의", at(nov(5), 15))],
+    ["회의, 내일, 강남", wholeDay("회의, 강남", nov(5))],
+    // the time of the first day stands at each of them, as in «내일부터 금요일까지 오후 3시 출장»
+    ["오후 3시부터 금요일까지 출장", { title: "출장", start: at(nov(5), 15), end: at(nov(6), 16) }],
+    ["밤 9시부터 금요일까지 출장", { title: "출장", start: at(nov(4), 21), end: at(nov(6), 22) }],
+    ["오후 6시부터 금요일까지 출장", { title: "출장", start: at(nov(4), 18), end: at(nov(6), 19) }],
+    ["모레 오후 3시부터 25일까지는 출장", { title: "출장", start: at(nov(6), 15), end: at(nov(25), 16) }],
+    ["내일 두 시~금요일까지 출장", { title: "출장", start: at(nov(5), 2), end: at(nov(6), 3) }],
+    ["오후 3시부터 내일까지 출장", hour("출장", at(nov(5), 15))],
+    // a day before the first one is not its end
+    ["금요일 오후 3시부터 내일까지 출장", hour("내일까지 출장", at(nov(6), 15))],
+    ["9시부터 금요일 회의", hour("회의", at(nov(6), 9))],
+  ];
+
+  it.each(CASES)("%s", (text, expected) => {
+    expect(wrong(text, expected)).toEqual([]);
+  });
+});
