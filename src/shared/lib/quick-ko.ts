@@ -2,7 +2,7 @@
 // Words are written with or without spaces («다음 주»/«다음주», «10시 반»/«10시반»), and particles stick to what they
 // follow («7시에», «24일부터»), so a boundary is asked for only where a piece could be a part of another word:
 // «한 시간», «10시 반장», «3분기», «오늘의집» stay in the title.
-import { addDays, addMinutes, addMonths, daysBetween, isSameDay, startOfDay } from "./date";
+import { addDays, addMinutes, addMonths, daysBetween, isSameDay, minutesOfDay, startOfDay } from "./date";
 import {
   assemble,
   cutter,
@@ -394,7 +394,7 @@ const cleanTitle = (text: string): string =>
   text
     .replace(/\( *\)/g, "")
     .split(" ")
-    .filter((part) => part && !/^(?:에|에서|부터|까지|,+)$/u.test(part))
+    .filter((part) => part && !/^(?:에|에서|부터|까지|,)$/u.test(part))
     .join(" ")
     .replace(/^[,~·–—-]+ /u, "")
     .replace(/(?:,| [~·–—-]+)$/u, "");
@@ -467,7 +467,7 @@ const parseTimeToDay = (cut: Cut, now: Date): When | null => {
   const read = ([, day, timeOfDay, timeAlone, until]: RegExpMatchArray): When | null => {
     const time = timeOf(timeOfDay ?? timeAlone, undefined);
     if (!time) return null;
-    const passed = time.h * 60 + time.m < now.getHours() * 60 + now.getMinutes();
+    const passed = time.h * 60 + time.m < minutesOfDay(now);
     const date = day ? readDate(day, today, today) : addDays(today, passed ? 1 : 0);
     const last = readDate(until, date, today);
     return last >= date ? { date, last, time } : null;
