@@ -158,12 +158,11 @@ const monthsAhead = (month: string): number => {
   return month.startsWith("다다음") ? 2 : 1;
 };
 
-const WEEKS_IN_WORDS = ["첫", "둘", "셋", "넷", "다섯"];
 /** «둘째 주 토요일»: the second Saturday of the month; the fifth one may be missing */
 const weekdayOfMonth = (first: Date, week: string, letter: string): Date => {
   const days = [0, 7, 14, 21, 28].map((ahead) => addDays(nextWeekday(first, DAYS.indexOf(letter)), ahead)).filter((date) => date.getMonth() === first.getMonth());
   if (week === "마지막") return days[days.length - 1];
-  return days[WEEKS_IN_WORDS.findIndex((word) => week.startsWith(word))] ?? new Date(NaN);
+  return days["첫둘셋넷다".indexOf(week[0])] ?? new Date(NaN);
 };
 
 /** Each other kind of a date: its pattern and how to read it, the longer ones before their own beginnings */
@@ -314,8 +313,10 @@ const HALF = `(?:반(?!${HALF_WORDS})| 반(?=${TAIL}${END}))`;
 const AFTER_HOUR = `(?: ?(?:${MINUTES})|(?<=시)[0-5]\\d(?![\\d\\p{L}])|${HALF})?`;
 /** «한시적», «두시민»: words the hour is a part of */
 const NOT_HOUR = `(?!민|장(?!보기|소|례)|적|즌|름|라도|바삐|도(?!착|시락)|절|선(?!약|물|배|생)|대(?:의|를|가|에|와|는|적|${END})|스템|어머니|누이|풍속|리즈)`;
+/** no word goes on from the hour */
+const HOUR_OVER = `(?=${END}|반|정각|쯤|경|에|엔|부터|까지|${MINUTES})`;
 /** «두 시장 조사», «한 시민»: an hour in words must end as an hour, unless it is written as one word, «세시회의» */
-const HOUR_ENDS = `(?:(?=${END}|반|정각|쯤|경|에|엔|부터|까지|${MINUTES})|(?<=\\p{L}시)(?<!${START}(?:${NATIVE_NUMBER}) 시)${NOT_HOUR})`;
+const HOUR_ENDS = `(?:${HOUR_OVER}|(?<=\\p{L}시)(?<!${START}(?:${NATIVE_NUMBER}) 시)${NOT_HOUR})`;
 /** «7시회의», «회의 7시회의»; right after a title the hour ends as one: «치과3시», «PT3시», but «챕터3시작» and «N2시험» */
 const HOUR_IN_DIGITS =
   `(?<![\\d:.])(?:(?<=[^\\p{L}]|부터|까지|에서|으로|점심)\\d{1,2}${OCLOCK}(?!즌|리즈|세끼)|\\d{1,2}시(?=${TAIL}${END}))`;
@@ -345,7 +346,6 @@ const TIME_TAIL = `(?: ?정각)?(?:쯤|경(?=에|부터|까지|\\P{L})| 경(?=�
 const ONE_TIME = rx(`(${CLOCK})${TIME_TAIL}`);
 const TIME_RANGE = rx(`(${CLOCK}|${BARE_START}|${START}${NOON_OR_MIDNIGHT}) ?${TO} ?(${LAST_CLOCK})${TIME_TAIL}`);
 const NOON = rx(`(${START}${NOON_OR_MIDNIGHT})${TIME_TAIL}`);
-const HOUR_IN_WORDS = whole(`(?:${NATIVE_NUMBER})시`);
 const READ_CLOCK = whole(
   `(?:(${PARTS})에? ?)?(?:(\\d{1,2}):(\\d{2})|(\\d{1,2}|${NATIVE_NUMBER})(?: ?시(?: ?(\\d{1,2}|${SINO_TENS}|[${SINO}]) ?분?| ?(반))?)?)`,
 );
@@ -410,13 +410,12 @@ const timeOf = (piece: string, near: string | undefined): Hit | null => {
 /** a time that nothing else can be: with a part of the day or a colon */
 const CLEAR_TIME = rx(`(?:${PARTS})에? ?(?:\\d|(?:${NATIVE_NUMBER}) ?시)|\\d:\\d\\d`);
 /** «세시봉 공연 저녁 8시», «한시현 면접 오후 3시»: next to a clear time an hour in words that a word goes on from is a name */
-const isInName = (m: RegExpMatchArray, text: string): boolean =>
-  HOUR_IN_WORDS.test(m[0]) && /^\p{L}/u.test(text.slice((m.index ?? 0) + m[0].length)) && CLEAR_TIME.test(text);
+const TIME_NOT_IN_NAME = rx(`(${clockOf(START, HOUR_OVER)})${TIME_TAIL}`);
 
 const parseTime = (cut: Cut, near: string | undefined): Hit | null => {
   const range = cut.takeWhere(TIME_RANGE, (m) => rangeOf(m[1], m[2], near) !== null);
   if (range) return rangeOf(range[1], range[2], near);
-  const one = cut.takeWhere(ONE_TIME, (m) => timeOf(m[1], near) !== null && !isInName(m, m.input ?? ""));
+  const one = cut.takeWhere(CLEAR_TIME.test(cut.text) ? TIME_NOT_IN_NAME : ONE_TIME, (m) => timeOf(m[1], near) !== null);
   if (one) return timeOf(one[1], near);
   const named = cut.take(NOON);
   return named && timeOf(named[1], near);
@@ -477,7 +476,7 @@ const inFull = (text: string): string =>
   text
     // «자정 12시» is one time; «24시» ends a day, but «24시 카페» is open all day
     .replace(/자정(?= ?(?:12|0)(?: ?시|:\d))/gu, "밤")
-    .replace(/정오(?= ?12(?: ?시|:\d))/gu, "낮")
+    .replace(/정오(?= ?12(?: ?시|:\d))/gu, "")
     .replace(MIDNIGHT_IN_DIGITS, "자정")
     .replace(/(?<=(?<!\d)\d{1,2}:\d{2})분(?!기)(?=(\d?))/gu, (_all, next: string) => (next ? " " : ""))
     .replace(SHORT_TOMORROW, "내일")

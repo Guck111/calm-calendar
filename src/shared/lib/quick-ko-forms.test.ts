@@ -293,6 +293,10 @@ describe("Korean phrases one by one", () => {
     ["내일치과오후세시", hour("치과", at(nov(5), 15))],
     ["내일 자정 12시 배포", hour("배포", nov(6))],
     ["내일 자정 12시 30분 배포", hour("배포", at(nov(6), 0, 30))],
+    ["내일 자정 12:30 배포", hour("배포", at(nov(6), 0, 30))],
+    ["내일 정오 12:00 식사", hour("식사", at(nov(5), 12))],
+    ["내일 3 시반 회의", hour("회의", at(nov(5), 3, 30))],
+    ["내일 3 시경에 회의", hour("회의", at(nov(5), 3))],
     ["내일 정오 12시 식사", hour("식사", at(nov(5), 12))],
     // a weekday of a week of a month
     ["다음 달 둘째 주 토요일 결혼식", wholeDay("결혼식", dec(12))],
