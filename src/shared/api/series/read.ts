@@ -1,10 +1,12 @@
 // What Google has of a series: its rule, its days, the ones changed one by one.
 import { toAppError } from "@/shared/api/bridge";
 import { alreadyGone, api, eventsPath, getEvent, one } from "@/shared/api/event-requests";
+import { isFrom, type Write } from "@/shared/api/changes";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
 import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
+import { afterEarlierWritesOf, splitsOf } from "@/shared/api/write-queue";
 import { addDays } from "@/shared/lib/date";
 import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
 
@@ -66,12 +68,13 @@ export const occurrenceAt = async (calendarId: string, seriesId: string, at: Dat
   return page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
 };
 
+export const unlessGone = (e: unknown): undefined => {
+  if (!alreadyGone(toAppError(e))) throw e;
+};
+
 /** undefined: the series is gone, or the account was invited to one occurrence alone and does not see the series */
 export const seriesIfSeen = (calendarId: string, seriesId: string): Promise<FullEvent | undefined> =>
-  getEvent(calendarId, seriesId).catch((e: unknown) => {
-    if (alreadyGone(toAppError(e))) return undefined;
-    throw e;
-  });
+  getEvent(calendarId, seriesId).catch(unlessGone);
 
 /** The opened day after a save that changed the whole series or may have. It is the day the series starts with; Google
  *  gives the days of a series moved to another time new ids, and refuses a change or a deletion by the old one */
@@ -80,4 +83,24 @@ export const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undef
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const series = await seriesIfSeen(calendarId, draft.recurringEventId);
   return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
+};
+
+type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurringEventId" | "originalStart">;
+/** A day still on screen from before this app split its series is a day of the new series now, with another id */
+const dayInNewSeries = async <D extends Day>(day: D): Promise<D | undefined> => {
+  const { recurringEventId: series, originalStart: planned } = day;
+  // a series is split again only before the last split: the first one that took the day has it
+  const split = splitsOf<FullEvent>(day.originalCalendarId ?? day.calendarId, series as string).find(({ from }) => isFrom(from, { id: day.id as string, planned }));
+  const found = await split?.find(planned as EventTime);
+  return found && { ...day, id: found.id, recurringEventId: found.recurringEventId, originalStart: found.originalStartTime };
+};
+
+/** Changes the day where it is now, after the earlier writes of the series it is in; the one of the old series goes from the
+ *  screen. A series waits only for the ones made out of it, so no two wait for each other */
+export const onDayNow = async <D extends Day, T>(write: Write, shown: D, change: (now: D) => Promise<T>): Promise<T> => {
+  const now = await dayInNewSeries(shown);
+  if (!now) return change(shown);
+  const result = await afterEarlierWritesOf(now, () => onDayNow(write, now, change));
+  write.goes({ calendarId: shown.originalCalendarId ?? shown.calendarId, id: shown.id as string });
+  return result;
 };

@@ -212,7 +212,7 @@ describe("events in memory", () => {
     const { items } = ask("GET", "/s/instances", { showDeleted: "true" }) as { items: Json[] };
     expect(items.map((e) => [e.id, e.status])).toEqual([["s_20270101", undefined], ["s_20270102", "cancelled"], ["s_20270103", undefined]]);
     expect(starts(items)[2]).toBe("2027-01-05");
-    expect(thrown(() => ask("GET", "/none/instances"))).toEqual({ kind: "google", message: "mock: series not found" });
+    expect(thrown(() => ask("GET", "/none/instances"))).toEqual({ kind: "google", message: "404: Not Found" });
   });
 
   it("answers as Google about an event that is not there", () => {

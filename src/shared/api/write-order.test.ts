@@ -6,6 +6,7 @@ import { moveEvent, patchEvent, saveEditedEvent, saveEvent } from "./event-save"
 import { bodyBaseline } from "./google-events";
 import { calendarRef } from "./ref";
 import { clearCompleted, deleteTask, moveTask, patchTask, taskKey, type Task } from "./tasks";
+import { forgetMovesOfOthers } from "./write-queue";
 import type { AppError, CalendarEvent, EventDraft, MeetingCopy } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -35,6 +36,7 @@ const holdFirst = () => {
 const settle = () => new Promise((done) => setTimeout(done));
 
 beforeEach(() => {
+  forgetMovesOfOthers([]);
   googleRequest.mockReset();
   googleRequest.mockImplementation(answer);
 });
@@ -97,11 +99,13 @@ describe("an event: while the first change has no answer, the second is not sent
 
   it("another day of the series dragged at once goes right after the first, another event without waiting", async () => {
     const held = holdFirst();
-    const drags = [ofDay, kindsOf({ ...day, id: "s_20261105T090000Z" }), single].map((kinds) => kinds["a drag"]());
-    await drags[2];
+    const first = ofDay["a drag"]();
+    await settle();
+    const second = kindsOf({ ...day, id: "s_20261105T090000Z" })["a drag"]();
+    await single["a drag"]();
     expect(writes()).toEqual(["PATCH s_20261104T090000Z", "PATCH e"]);
     held.answer();
-    await Promise.all(drags);
+    await Promise.all([first, second]);
     expect(writes()).toEqual(["PATCH s_20261104T090000Z", "PATCH e", "PATCH s_20261105T090000Z"]);
   });
 
