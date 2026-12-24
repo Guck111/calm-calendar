@@ -63,6 +63,7 @@
     "src/ui/Welcome.tsx",
     "src/widget/Widget.tsx",
     "!src/**/*.test.ts",
+    "!src/**/*.test-utils.ts",
     "!src/**/*.d.ts",
     "!src/shared/i18n/!(index).ts",
     "!src/shared/api/mock.ts",
