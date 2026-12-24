@@ -21,7 +21,8 @@ export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => 
   // Registration in Tauri is asynchronous: if the component unmounts before it ends, the listener is removed
   // only later, and events in between must not reach the handler of an unmounted component
   let active = true;
-  const unlisten = listen<FromJson<T>>(name, (e) => active && handler(e.payload));
+  type Payload = FromJson<T>;
+  const unlisten = listen<Payload>(name, (e) => active && handler(e.payload));
   const ask = () => {
     if (active) listening?.();
   };
