@@ -9,6 +9,7 @@ import { createClicked, draftOpened } from "@/model/editor";
 import { quickCreateFx, quickFocusRequested } from "@/model/quick";
 import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "@/model/sidebar";
 import { openTaskRequested } from "@/model/tasks";
+import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { ConfirmButton } from "./ConfirmButton";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskPanel } from "./TaskPanel";
@@ -143,8 +144,7 @@ const ModeSwitch = () => {
   const tab = (id: SidebarMode, label: string, icon: React.ReactNode) => (
     <button
       type="button"
-      role="tab"
-      aria-selected={mode === id}
+      {...choice("tab", mode === id)}
       aria-label={label}
       title={label}
       className={cx(s.modeTab, mode === id && cx(k.key, s.modeOn))}
@@ -156,10 +156,10 @@ const ModeSwitch = () => {
   return (
     <div className={s.modeRow}>
       <h3 className={s.heading}>{mode === "tasks" ? t.tasks.title : t.sidebar.calendars}</h3>
-      <div className={s.modes} role="tablist" aria-label={`${t.tasks.calendarsTab}, ${t.tasks.title}`}>
+      <ChoiceGroup className={s.modes} role="tablist" aria-label={`${t.tasks.calendarsTab}, ${t.tasks.title}`}>
         {tab("calendars", t.tasks.calendarsTab, <CalendarDays size={14} />)}
         {tab("tasks", t.tasks.title, <Tasks size={14} />)}
-      </div>
+      </ChoiceGroup>
     </div>
   );
 };

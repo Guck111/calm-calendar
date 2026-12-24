@@ -27,6 +27,7 @@ import { COLOR_IDS, EVENT_COLORS, eventColor } from "@/shared/lib/colors";
 import { formatShortDate, formatSpan as travelSpan, formatTime, isSameDay, localTimeZone } from "@/shared/lib/date";
 import { MAX_REMINDERS } from "@/shared/lib/reminder-options";
 import { zoneMoment } from "@/shared/lib/tz";
+import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 import { RepeatField } from "./RepeatField";
 import { ReminderField } from "./ReminderField";
@@ -114,7 +115,7 @@ const ColorField = ({
   return (
     <div className={s.field}>
       <span>{t.editor.color}</span>
-      <div className={s.colors} role="radiogroup" aria-label={t.editor.color}>
+      <ChoiceGroup className={s.colors} role="radiogroup" aria-label={t.editor.color}>
         {["", ...COLOR_IDS].map((id) => {
           const name = id ? names[id] : t.editor.calendarColor;
           return (
@@ -122,8 +123,7 @@ const ColorField = ({
               // Stryker disable next-line StringLiteral: the calendar color is the only swatch without an id, so an empty key is its own too
               key={id || "calendar"}
               type="button"
-              role="radio"
-              aria-checked={value === id}
+              {...choice("radio", value === id)}
               aria-label={name}
               title={name}
               className={cx(s.color, !id && s.calendarColor, value === id && s.colorOn)}
@@ -132,7 +132,7 @@ const ColorField = ({
             />
           );
         })}
-      </div>
+      </ChoiceGroup>
     </div>
   );
 };

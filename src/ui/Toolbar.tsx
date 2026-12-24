@@ -9,6 +9,7 @@ import { createClicked } from "@/model/editor";
 import { $sidebar, sidebarToggled } from "@/model/sidebar";
 import { $uiSound, uiSoundToggled } from "@/model/ui-sound";
 import { Button, cx } from "./Button";
+import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { Search } from "./Search";
 import { FreeSlotsButton } from "./FreeSlots";
 import { SettingsButton } from "./SettingsButton";
@@ -116,13 +117,12 @@ export const Toolbar = () => {
         <Refresh />
       </Button>
       <SettingsButton />
-      <div className={s.segmented} role="tablist" aria-label={t.toolbar.view}>
+      <ChoiceGroup className={s.segmented} role="tablist" aria-label={t.toolbar.view}>
         {VIEWS.map((v) => (
           <button
             type="button"
             key={v.id}
-            role="tab"
-            aria-selected={view === v.id}
+            {...choice("tab", view === v.id)}
             className={cx(s.segment, view === v.id && cx(k.key, s.active))}
             onClick={() => onView(v.id)}
             title={`${t.toolbar.views[v.id]} (${v.key})`}
@@ -130,7 +130,7 @@ export const Toolbar = () => {
             {t.toolbar.views[v.id]}
           </button>
         ))}
-      </div>
+      </ChoiceGroup>
       <ViewMenu className={s.viewMenu} views={VIEWS} value={view} onChange={onView} />
     </header>
   );

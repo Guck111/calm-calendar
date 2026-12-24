@@ -1,7 +1,6 @@
 // The settings dialog: its sections, and the settings they change.
 import { useUnit } from "effector-react";
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
@@ -55,6 +54,7 @@ import { followTheme, readTheme, saveTheme, type Theme } from "@/shared/lib/them
 import { APP_VERSION, WHATS_NEW_URL } from "@/shared/lib/version";
 import { setUsageStats, track } from "@/shared/telemetry";
 import { Button, cx } from "./Button";
+import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { FeedbackForm } from "./FeedbackForm";
 import { FontSelect } from "./FontSelect";
 import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
@@ -155,16 +155,6 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const openSection = (id: SectionId) => {
     setSection(id);
     setError(null);
-  };
-  // up and down move along the list and open the section at once
-  const onSectionKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = SECTIONS[(SECTIONS.indexOf(section) + step + SECTIONS.length) % SECTIONS.length];
-    openSection(next);
-    // Stryker disable next-line OptionalChaining: the list always has the tab of every section
-    e.currentTarget.querySelector<HTMLElement>(`#settings-tab-${next}`)?.focus();
   };
   const reschedule = onReschedule;
   const [secondZone, setSecondZone] = useUnit([$secondZoneSetting, secondZoneChanged]);
@@ -432,12 +422,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
 
         <div className={s.body}>
           <div className={s.side}>
-          <div
+          <ChoiceGroup
             className={s.nav}
             role="tablist"
             aria-orientation="vertical"
             aria-label={t.common.settings}
-            onKeyDown={onSectionKey}
           >
             {SECTIONS.map((id) => {
               const Icon = SECTION_ICON[id];
@@ -446,8 +435,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                   key={id}
                   id={`settings-tab-${id}`}
                   type="button"
-                  role="tab"
-                  aria-selected={section === id}
+                  {...choice("tab", section === id)}
                   aria-controls={`settings-panel-${id}`}
                   tabIndex={section === id ? 0 : -1}
                   className={cx(s.navItem, section === id && s.navActive)}
@@ -458,7 +446,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 </button>
               );
             })}
-          </div>
+          </ChoiceGroup>
           <div className={s.version}>
             <small>{t.settings.version(APP_VERSION)}</small>
             <button type="button" className={s.whatsNew} onClick={() => void openExternal(WHATS_NEW_URL)}>
@@ -471,31 +459,29 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
           <Pane id="look" current={section}>
           <section className={s.section}>
             <h4>{t.settings.theme}</h4>
-            <div className={s.segmented} role="radiogroup" aria-label={t.settings.theme}>
+            <ChoiceGroup className={s.segmented} role="radiogroup" aria-label={t.settings.theme}>
               {THEMES.map((id) => (
                 <button
                   type="button"
                   key={id}
-                  role="radio"
-                  aria-checked={theme === id}
+                  {...choice("radio", theme === id)}
                   className={cx(s.segment, theme === id && s.active)}
                   onClick={() => pickTheme(id)}
                 >
                   {t.settings.themes[id]}
                 </button>
               ))}
-            </div>
+            </ChoiceGroup>
           </section>
 
           <section className={s.section}>
             <h4>{t.settings.style}</h4>
-            <div className={s.styles} role="radiogroup" aria-label={t.settings.style}>
+            <ChoiceGroup className={s.styles} role="radiogroup" aria-label={t.settings.style}>
               {STYLES.map((id) => (
                 <button
                   type="button"
                   key={id}
-                  role="radio"
-                  aria-checked={appearance.style === id}
+                  {...choice("radio", appearance.style === id)}
                   className={cx(s.styleCard, appearance.style === id && s.styleActive)}
                   onClick={() => changeAppearance({ style: id })}
                 >
@@ -508,19 +494,18 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                   <span className={s.styleName}>{t.settings.styles[id]}</span>
                 </button>
               ))}
-            </div>
+            </ChoiceGroup>
             {appearance.style === "calm" && (
               <div className={s.palettes}>
                 <span className={s.palettesLabel} aria-hidden>
                   {t.settings.palette}
                 </span>
-                <div className={s.swatches} role="radiogroup" aria-label={t.settings.palette}>
+                <ChoiceGroup className={s.swatches} role="radiogroup" aria-label={t.settings.palette}>
                   {ACCENTS.map((id) => (
                     <button
                       type="button"
                       key={id}
-                      role="radio"
-                      aria-checked={appearance.accent === id}
+                      {...choice("radio", appearance.accent === id)}
                       aria-label={t.settings.palettes[id]}
                       title={t.settings.palettes[id]}
                       className={cx(s.swatch, appearance.accent === id && s.swatchActive)}
@@ -529,7 +514,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                       <span className={s.swatchColor} data-accent-preview={id} />
                     </button>
                   ))}
-                </div>
+                </ChoiceGroup>
               </div>
             )}
             <div className={s.fonts}>

@@ -158,15 +158,15 @@ describe("settings window", () => {
 
   it("arrows move along the sections and wrap around, focus follows; other keys do nothing", async () => {
     await show();
-    const list = screen.getByRole("tablist");
-    fireEvent.keyDown(list, { key: "ArrowUp" });
+    const press = (key: string) => fireEvent.keyDown(screen.getByRole("tab", { selected: true }), { key });
+    press("ArrowUp");
     expect(tab("Help").getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tab("Help"));
-    fireEvent.keyDown(list, { key: "ArrowDown" });
+    press("ArrowDown");
     expect(tab("Appearance").getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(list, { key: "ArrowDown" });
+    press("ArrowDown");
     expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(list, { key: "ArrowRight" });
+    press("a");
     expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
   });
 

@@ -68,6 +68,7 @@ export const ViewMenu = ({ views, value, onChange, className }: Props) => {
               key={v.id}
               type="button"
               role="menuitemradio"
+              tabIndex={-1}
               aria-checked={v.id === value}
               className={cx(s.item, v.id === value && s.current)}
               onClick={() => {
