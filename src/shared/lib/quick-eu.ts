@@ -135,8 +135,8 @@ const clockMarks = (v: EuVocab, part: string) => {
       re(`${rangeFrom(v)}${CLOCK}(?:${end})?${to}${sure}${end}${part}`),
     ],
     singles: [
-      // «21 h 30»; «21h 30 min» is an hour and a length
-      re(`${at}(\\d{1,2})${late}\\s*h\\s*(\\d{2})${part}(?!\\s*(?:${v.minute})(?!\\p{L}))`),
+      // «21 h 30»; «21h 30 min» is an hour and a length. One space: in «21h viernes 13» the day is cut out between them
+      re(`${at}(\\d{1,2})${late}\\s*h\\s?(\\d{2})${part}(?!\\s*(?:${v.minute})(?!\\p{L}))`),
       // «21h», «9.30h»; «curso de 20h» is a length
       re(`${at}(\\d{1,2})(?:[:.h](\\d{2})|${late})${mark}${part}${notOf}`),
       // «9h de la noche»
@@ -222,7 +222,8 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     if (cut.take(re(`${AT}(?:${v.noon})`))) return { h: 12, m: 0 };
     if (cut.take(re(`${AT}(?:${v.midnight})`))) return { h: 0, m: 0 };
 
-    const range = takeFirst(cut, RANGES);
+    // no hour is after 23: «salle 5 vendredi 24 à 9h»
+    const range = takeFirst(cut, RANGES, (m) => Number(m[1]) < 24);
     if (range) {
       const [sh, eh] = [Number(range[1]), Number(range[3])];
       const part = range[5];
@@ -314,14 +315,13 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   /** «10h vendredi 5 amis», «dentiste 9h mardi 10»: an hour before the day is the hour, the number after the day is not. But
    *  «vol 14h vendredi 9 du matin», «garde de 12h vendredi 9». After a day with a dot it is the hour too, «ven. 13 ciné 15h», as up to 0.20.8 */
   const HOUR_H = `(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord})`;
-  const OWN_HOUR = new RegExp(`(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
+  const OWN_HOUR = new RegExp(`(?<!(?<!\\p{L})(?:de|${v.forWord})\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
   const PART_AFTER = new RegExp(`^\\s*(?:${v.am}|${v.pm})(?!\\p{L})`, "iu");
   const AT_NUMBER = re(`(?:${v.at})\\s+\\d{1,2}`);
   /** «sexta 6 jantar», «sexta 13 jantar 14h»: a word that begins like a month keeps the number from being the hour, when it is
    *  the day of the month or another hour follows, as up to 0.20.8. «ter. 10 jantar» is at 10 */
   const LIKE_MONTH = new RegExp(`^(?:\\s*[#@]\\S+)*\\s*${v.months.start}`, "iu");
-  const HOUR_AFTER = new RegExp(`(?<![\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
-  const isDayOfMonth = ([, word, day]: RegExpExecArray, after: string, date: Date) => !word.endsWith(".") && LIKE_MONTH.test(after) && (Number(day) === date.getDate() || HOUR_AFTER.test(after));
+  const isDayOfMonth = ([, word, day]: RegExpExecArray, after: string, date: Date) => !word.endsWith(".") && LIKE_MONTH.test(after) && (Number(day) === date.getDate() || OWN_HOUR.test(after));
 
   /** the number that is the hour when the phrase has no sure time; weak: not even «9h». «mañana 9 guardia 12 hs» is at 9,
    *  «viernes 5 amigos 9 hs» is not at 5 */
