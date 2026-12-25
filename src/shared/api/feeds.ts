@@ -23,7 +23,8 @@ const savedKey = (id: string) => `${SAVED_PREFIX}${id}`;
 const storedFeeds = (): Feed[] => parseFeeds(readJson<unknown>(FEEDS_KEY, null));
 const isSubscribed = (id: string): boolean => storedFeeds().some((f) => f.id === id);
 
-type Loaded = { at: number; url: string; text: string; layout: FeedLayout };
+/** content: the text without the times it was written at */
+type Loaded = { at: number; url: string; content: string; layout: FeedLayout };
 const memory = new Map<string, Loaded>();
 /** by link: the screen and the reminders ask at the same time */
 const loading = new Map<string, Promise<Loaded>>();
@@ -62,12 +63,18 @@ export const downloadFeed = async (url: string): Promise<IcsCalendar> => {
   return parseIcs(text);
 };
 
+/** Some servers write the time of the download into every event. The app does not read it
+ *  https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.7.2 */
+// Stryker disable next-line StringLiteral: any other text in place of a stamp is the same in both files
+const withoutStamps = (text: string): string => text.replace(/^DTSTAMP[;:].*/gim, "");
+
 /** The same file again keeps its days laid out */
 const keepInMemory = ({ id, url }: Feed, text: string): Loaded => {
   const known = memory.get(id);
-  if (known?.text === text) return Object.assign(known, { url, at: Date.now() });
+  const content = withoutStamps(text);
+  if (known?.content === content) return Object.assign(known, { url, at: Date.now() });
   const cal = parseIcs(text);
-  const loaded: Loaded = { at: Date.now(), url, text, layout: feedLayout(cal, () => memory.get(id) === loaded && isSubscribed(id)) };
+  const loaded: Loaded = { at: Date.now(), url, content, layout: feedLayout(cal, () => memory.get(id) === loaded && isSubscribed(id)) };
   memory.set(id, loaded);
   return loaded;
 };

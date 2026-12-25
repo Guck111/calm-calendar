@@ -48,7 +48,7 @@ describe("the work for large and old series", () => {
     expect(shown).toHaveLength(30);
   });
 
-  it("a finished series of 60 repeats takes 120 steps of the 5,000,000 of its file, so there is room for 40,000", () => {
+  it("a finished series of 60 repeats takes 120 steps of the 15,000,000 of its file, so there is room for 125,000", () => {
     const steps = { left: 1_000 };
     expect(expandIcs(parseIcs(ics(old(1, "FREQ=WEEKLY;COUNT=60", "20200106T090000Z"))), november, "cal", "ics", steps)).toEqual([]);
     expect(1_000 - steps.left).toBeLessThanOrEqual(120);
@@ -63,6 +63,14 @@ describe("the work for large and old series", () => {
     const range = (from: string) => ({ start: new Date(from), end: new Date("2012-07-01T00:00:00Z") });
     expect(dates(text, range("2012-05-01T00:00:00Z")).at(-1)).toBe("2012-06-19");
     expect(dates(text, range("2012-06-15T00:00:00Z")).at(-1)).toBe("2012-06-19");
+  });
+
+  // the clocks change on a Sunday and on a Friday
+  it.each([["Europe/Berlin", 1996, "0301T023000", "04-30"], ["Africa/Cairo", 2023, "0401T003000", "05-30"]])("a night hour skipped in spring in %s is not counted, whatever days are shown", (zone, from, start, last) => {
+    for (let year = from; year < 2036; year++) {
+      const text = ics(vevent("UID:night", `DTSTART;TZID=${zone}:${year}${start}`, "RRULE:FREQ=DAILY;COUNT=60"));
+      expect(dates(text, { start: new Date(`${year}-04-28T00:00:00Z`), end: new Date(`${year}-07-01T00:00:00Z`) }).at(-1)).toBe(`${year}-${last}`);
+    }
   });
 
   it.each(["DAILY;COUNT=600000", "DAILY;COUNT=9999999", "WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=600000", "DAILY;BYMONTH=2;BYMONTHDAY=30"])(
