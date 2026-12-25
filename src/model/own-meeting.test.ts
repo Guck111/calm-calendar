@@ -6,7 +6,7 @@ import type { RawEvent } from "@/shared/api/google-events";
 import { calendarRef } from "@/shared/api/ref";
 import { loadEvents } from "@/shared/api/load";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
-import { addDays, addMinutes } from "@/shared/lib/date";
+import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
 import { deleteClicked, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
 import { undoDismissed, undoTimerFx } from "./undo";
 
@@ -56,8 +56,8 @@ const shown = async (calendars: Calendar[]) => (await loadEvents(calendars, rang
 const app = () => fork({ handlers: [[undoTimerFx, () => -1]] });
 
 const timed = (day: number, hour = 10) => ({
-  start: { dateTime: new Date(2026, 10, day, hour).toISOString(), timeZone: "UTC" },
-  end: { dateTime: new Date(2026, 10, day, hour + 1).toISOString(), timeZone: "UTC" },
+  start: { dateTime: new Date(2026, 10, day, hour).toISOString(), timeZone: localTimeZone() },
+  end: { dateTime: new Date(2026, 10, day, hour + 1).toISOString(), timeZone: localTimeZone() },
 });
 const allDay = (day: number) => ({ start: { date: `2026-11-${day}` }, end: { date: `2026-11-${day + 1}` } });
 const MEETINGS = {
@@ -121,7 +121,7 @@ describe.each(ORDERS)("the organizer is %s the guest in the list of accounts", (
     await allSettled(scopeChosen, { scope, params: "following" });
     expect(writes()).toEqual(changeOf("s", "end", "recurrence", "start"));
     const startOf = (account: string) => google[account].find((e) => e.id === "s")?.start?.dateTime;
-    expect(startOf(HOST)).toContain("T15:00");
+    expect(new Date(startOf(HOST) as string)).toEqual(new Date(2026, 10, 11, 15));
     expect(startOf(GUEST)).toBe(startOf(HOST));
   });
 
