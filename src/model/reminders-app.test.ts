@@ -13,7 +13,7 @@ import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsResto
 import { localeChanged } from "./locale";
 import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
-import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
+import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRemindersFx } from "./reminders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("@/shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
@@ -101,20 +101,20 @@ describe("schedule sent to the app", () => {
     const events = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", ...inWork, iCalUID: "m" }), ev(60, { key: "c", ...inWork })];
     const calendars = [{ ...cal, accessRole: "owner" }, { ...cal, id: "d", accessRole: "owner" }] as Calendar[];
     await allSettled(sendRemindersFx, { scope: fork(), params: { events, calendars } });
-    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { key: string; accounts: string[] }[] };
-    expect([...new Set(items.map((i) => `${i.key.split("\u0000")[0]}: ${i.accounts}`))].sort()).toEqual(["a: me@x,work@x", "c: work@x"]);
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { start: number; accounts: string[] }[] };
+    expect([...new Set(items.map((i) => `${i.start}: ${i.accounts}`))].sort()).toEqual([`${+events[0].start}: me@x,work@x`, `${+events[2].start}: work@x`]);
   });
 
   it("a meeting two accounts were invited to goes to Rust once, as the copy the calendar shows", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
-    const copies = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", calendarId: "d", account: "you@x", iCalUID: "m" })];
+    const copies = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", calendarId: "d", account: "you@x", title: "Editable", iCalUID: "m" })];
     const calendars = [{ ...cal, accessRole: "reader" }, { ...cal, id: "d", accessRole: "owner" }] as Calendar[];
     await allSettled(sendRemindersFx, { scope: fork(), params: { events: copies, calendars } });
-    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { key: string; alert?: boolean }[] };
-    expect(items.map((i) => [i.key.split("\u0000")[0], Boolean(i.alert)])).toEqual([
-      ["b", false],
-      ["b", true],
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { title: string; alert?: boolean }[] };
+    expect(items.map((i) => [i.title, Boolean(i.alert)])).toEqual([
+      ["Editable", false],
+      ["Editable", true],
     ]);
   });
 
@@ -409,6 +409,21 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([ME]);
     await refresh();
     expect(sent()).toEqual([ME]);
+  });
+
+  it("a meeting organized by an account whose sign-in expired is reminded of as the account that answers has it", async () => {
+    const { state, scope, send, refresh } = await twoAccounts();
+    state.calendars = [ME, WORK].map((a) => of(a, { owned: true, accessRole: "owner", defaultReminders: [] }));
+    const meeting = (account: string, title: string) => ev(30, { calendarId: account, account, title, iCalUID: "m", organizerSelf: account === WORK, key: account });
+    state.events = { [ME]: meeting(ME, "Call"), [WORK]: meeting(WORK, "Call") };
+    await refresh();
+    state.expired = [WORK];
+    state.events = { ...state.events, [ME]: meeting(ME, "Call, another link") };
+    await allSettled(fetchStatusFx, { scope });
+    await refresh();
+    const { events, calendars } = send.mock.lastCall?.[0] as { events: CalendarEvent[]; calendars: Calendar[] };
+    expect(events).toHaveLength(2);
+    expect(remindedOnce(events, calendars).map((e) => [e.title, e.remindedFor])).toEqual([["Call, another link", [ME, WORK]]]);
   });
 
   it.each(["expired", "refused", "busy"] as const)("signing out of one account leaves the reminders of another that does not answer now (%s)", async (how) => {

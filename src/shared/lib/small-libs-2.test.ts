@@ -21,6 +21,18 @@ describe("one meeting in several accounts", () => {
     expect(mergeSharedMeetings(events, new Set()).map((e) => e.key)).toEqual(["m1", "m2"]);
   });
 
+  it("a day moved to the time of another day of its series: each stands for its own copy in the other account", () => {
+    const day = (key: string, account: string, planned: string) => ({ ...ev(key, account, "primary", at(5, 9), "s"), originalStart: { dateTime: planned } });
+    // each calendar gives the time in its own zone
+    const events = [day("m4", "me", "2026-11-04T09:00:00+01:00"), day("m5", "me", "2026-11-05T09:00:00+01:00"), day("w5", "work", "2026-11-05T08:00:00Z"), day("w4", "work", "2026-11-04T08:00:00Z")];
+    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
+  });
+
+  it("a day the other account does not have as one of a series is still the same meeting", () => {
+    const events = [{ ...ev("m", "me", "primary", at(5, 9), "s"), originalStart: { dateTime: "2026-11-05T08:00:00Z" } }, ev("w", "work", "primary", at(5, 9), "s")];
+    expect(mergeSharedMeetings(events, new Set()).map((e) => e.key)).toEqual(["m"]);
+  });
+
   it("events without an iCalUID are never merged", () => {
     const events = [ev("a", "me", "primary", at(4, 9)), ev("b", "work", "primary", at(4, 9))];
     expect(mergeSharedMeetings(events, new Set())).toEqual(events);

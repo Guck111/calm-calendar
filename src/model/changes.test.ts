@@ -137,8 +137,8 @@ const started = async () => {
   /** the coming two days, as sent to Rust */
   const reminders = () => {
     locale.localeChanged();
-    const { items } = mocks.invoke.mock.calls.filter(([name]) => name === "schedule_reminders").at(-1)?.[1] as { items: { title: string; start: number; alert?: boolean; key: string }[] };
-    return [...new Set(items.filter((i) => !i.alert).map((i) => text(i.title, new Date(i.start), i.key.split("\u0000")[0])))].sort();
+    const { items } = mocks.invoke.mock.calls.filter(([name]) => name === "schedule_reminders").at(-1)?.[1] as { items: { title: string; start: number; alert?: boolean; accounts: string[] }[] };
+    return [...new Set(items.filter((i) => !i.alert).map((i) => text(i.title, new Date(i.start), i.accounts[0])))].sort();
   };
   const find = (title: string, day: number, account = ME): CalendarEvent => {
     const found = model.$events.getState().find((e) => e.title === title && e.start.getDate() === day && e.account === account);

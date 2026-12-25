@@ -10,7 +10,7 @@ import { inEach } from "@/shared/api/written";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { eventColor } from "@/shared/lib/colors";
 import { daysBetween, formatTimeRange, toDateKey } from "@/shared/lib/date";
-import { markedInQuiet, sharedCopies } from "@/shared/lib/shared-meetings";
+import { markedInQuiet, plannedAt, sharedCopies } from "@/shared/lib/shared-meetings";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
@@ -89,12 +89,20 @@ export const remindedOnce = (
   const own = new Set(calendars.filter((c) => c.owned).map((c) => c.id));
   const kept = sharedCopies(events, writable, own);
   const hidden = new Set([...kept.values()].flat());
+  const named = new Set<string>();
+  /** Rust knows by the key what it has shown: it stays when another copy of the meeting comes to be the one on screen */
+  const keyOf = (e: CalendarEvent): string => {
+    const meeting = `${e.iCalUID}\u0000${plannedAt(e)}`;
+    if (!e.iCalUID || named.has(meeting)) return e.key;
+    named.add(meeting);
+    return meeting;
+  };
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
-    return [{ ...e, reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor }];
+    return [{ ...e, key: keyOf(e), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor }];
   });
 };
 
@@ -193,6 +201,9 @@ const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =
   accounts.filter((a) => !listed.includes(a.email)).map((a) => a.email),
 );
 
+/** Not the account's own any more: its events may be out of date, so a copy of an account that answers stands for the meeting */
+const asKnownBefore = ({ owned: _, ...calendar }: Calendar): Calendar => calendar;
+
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({
   calendars,
   known: Object.fromEntries(calendars.flatMap((c) => (known[c.id] ? [[c.id, known[c.id]] as const] : []))),
@@ -206,7 +217,7 @@ const loaded = sample({
   // its reminders are not dropped from the schedule
   fn: ({ known, reminded, silent, listed, changes, affected }, { params, result }) => ({
     ...eventsOf(
-      [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id))],
+      [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id)).map(asKnownBefore)],
       changes.reduce((events, change) => change(events), { ...known, ...result.byCalendar }),
     ),
     answered: Object.keys(result.byCalendar).filter((id) => !affected.includes(id)),

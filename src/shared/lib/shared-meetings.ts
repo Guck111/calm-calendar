@@ -16,6 +16,17 @@ const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
   return groups;
 };
 
+/** where the day stands in its series; NaN: an event of no series */
+// Stryker disable next-line StringLiteral: any text that is no date gives NaN
+export const plannedAt = ({ originalStart }: Pick<CalendarEvent, "originalStart">): number => Date.parse(originalStart?.dateTime ?? originalStart?.date ?? "");
+
+/** A calendar that has two events of a meeting at one time has two days of its series, one moved to the time of the other:
+ *  the copies of each are its own */
+const byDay = (copies: CalendarEvent[]): CalendarEvent[][] => {
+  if (new Set(copies.map((c) => c.calendarId)).size === copies.length) return [copies];
+  return [...new Set(copies.map(plannedAt))].map((day) => copies.filter((c) => Object.is(plannedAt(c), day)));
+};
+
 /**
  * Meetings in calendars of two or more accounts: the copy that stays and the copies of other accounts it stands for.
  * The account that organizes the meeting in a calendar of its own comes before the order of the accounts.
@@ -26,7 +37,7 @@ const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
  */
 export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own: Set<string>): Map<CalendarEvent, CalendarEvent[]> => {
   const kept = new Map<CalendarEvent, CalendarEvent[]>();
-  for (const copies of byMeeting(events).values()) {
+  for (const copies of [...byMeeting(events).values()].flatMap(byDay)) {
     if (new Set(copies.map((c) => c.account)).size < 2) continue;
     // Google passes on to the guests only what is changed in the copy of the organizer
     const mine = copies.find((c) => own.has(c.calendarId) && writable.has(c.calendarId) && c.organizerSelf);

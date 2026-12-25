@@ -101,6 +101,13 @@ describe("a change Google took, put into the events read before it", () => {
     expect(times(withWritten(known(), { calendarId: MINE, raw: raw("other", 15) }))).toEqual({ [MINE]: ["m 9-10", "other 15-16"], [WORK]: ["later 12-13", "m 9-10"] });
   });
 
+  it("another day of the series at the same time stays there, with its copy", () => {
+    const day = (calendarId: string, id: string, planned: number) => event(calendarId, raw(id, 9, { iCalUID: "s@google", recurringEventId: "s", originalStartTime: { dateTime: new Date(2026, 10, planned, 9).toISOString() } }));
+    const both = (calendarId: string) => [day(calendarId, "s_9", 9), day(calendarId, "s_10", 10)];
+    const moved = raw("s_9", 15, { iCalUID: "s@google", recurringEventId: "s", originalStartTime: { dateTime: new Date(2026, 10, 9, 9).toISOString() } });
+    expect(times(withWritten({ [MINE]: both(MINE), [WORK]: both(WORK) }, { calendarId: MINE, raw: moved }))).toEqual({ [MINE]: ["s_10 9-10", "s_9 15-16"], [WORK]: ["s_10 9-10", "s_9 15-16"] });
+  });
+
   it("in an answer from the middle of the change a copy goes along when it already did on screen, and nothing else", () => {
     const written = { calendarId: MINE, raw: raw("m", 15) };
     const onItsWay = { ...known(), [MINE]: [event(MINE, raw("m", 15))] };
