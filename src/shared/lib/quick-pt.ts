@@ -34,7 +34,7 @@ export const parseQuickPt = makeEuParser({
   ]),
   of: "de",
   // not «ao meio-dia 14 de novembro», nor «último dia 14»
-  onDate: "(?:n?o\\s+)?(?<!(?:meio|último|todo(?:\\s+o)?)[-\\s])dia|em",
+  onDate: "(?:n?o\\s+)?(?<!(?:meio|bom|primeiro|último|todo(?:\\s+o)?)[-\\s])dia|em",
   numericDate: "slash",
   weekdays: [
     `seg(?:unda)?${FEIRA}`,

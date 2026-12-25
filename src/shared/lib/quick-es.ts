@@ -29,7 +29,7 @@ export const parseQuickEs = makeEuParser({
   ]),
   of: "de|del",
   // not «todo el día 14 de noviembre»
-  onDate: "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|el)\\s+)d[ií]a|(?<!todo\\s+)el",
+  onDate: "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|primer|buen|medio|el)\\s+)d[ií]a|(?<!todo\\s+)el",
   numericDate: "slash",
   weekdays: [
     "lun(?:es)?",

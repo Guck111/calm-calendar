@@ -255,6 +255,16 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     expect(parseQuick(phrase, GRID_NOW, [], "en")).toMatchObject({ start: at(0), allDay: true });
   });
 
+  it.each<[GridLang, string, string]>([
+    ["pt", "bom dia 6 de novembro", "Bom dia"],
+    ["pt", "primeiro dia 6 de novembro", "Primeiro dia"],
+    ["es", "buen día 6 de noviembre", "Buen día"],
+    ["es", "primer día 6 de noviembre", "Primer día"],
+    ["es", "al medio día 6 de noviembre", "Al medio día"],
+  ])("%s: «%s» keeps «dia» in its title", (lang, phrase, title) => {
+    expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
+  });
+
   it("pt: «sexta 6 Jantar» is a day and no hour, as up to 0.20.8", () => {
     expect(parseQuick("sexta 6 Jantar", GRID_NOW, [], "pt")).toMatchObject({ title: "6 Jantar", start: at(0), allDay: true });
   });
