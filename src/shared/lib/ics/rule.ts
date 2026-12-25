@@ -69,8 +69,9 @@ const untilTime = (until: IcsTime, first: IcsTime): IcsTime => {
   return first.time ? { ...until, time: { h: 23, mi: 59, s: 59 }, ...clock } : until;
 };
 
-/** Clocks go forward at night: a later hour is there on every day. Finding a time in its zone is a hundred times the rest of
- *  the work for a day */
+/** Clocks go forward at night, so the days of a later hour are counted without a look at the clock: finding a time in its
+ *  zone is a hundred times the rest of the work for a day. The few days a known zone left out whole (Samoa, 30 December 2011) or
+ *  changed later (Casey in Antarctica) then count toward COUNT. A zone described in the file may change at any hour */
 const NIGHT_ENDS = 4;
 
 /** The clock of the event has this time on this day: it was not skipped as clocks went forward */
@@ -85,7 +86,7 @@ export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, las
   const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
   // the days before the first needed one only count toward COUNT
-  const checkedFrom = first.time && first.time.h < NIGHT_ENDS ? start : earliest;
+  const checkedFrom = first.time && (first.customZone || first.time.h < NIGHT_ENDS) ? start : earliest;
   let produced = 1;
   if (produced >= count) return;
   for (const day of ruleDays(rule, start, from, lastDay, steps)) {
