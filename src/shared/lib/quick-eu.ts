@@ -320,7 +320,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   /** «sexta 6 jantar», «sexta 13 jantar 14h»: a word that begins like a month keeps the number from being the hour, when it is
    *  the day of the month or another hour follows, as up to 0.20.8. «ter. 10 jantar» is at 10 */
   const LIKE_MONTH = new RegExp(`^(?:\\s*[#@]\\S+)*\\s*${v.months.start}`, "iu");
-  const HOUR_AFTER = new RegExp(`(?<![\\d:.,])(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord}|${v.clockMark?.hourAlone ?? "(?!)"})(?![\\p{L}\\d])`, "iu");
+  const HOUR_AFTER = new RegExp(`(?<![\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
   const isDayOfMonth = ([, word, day]: RegExpExecArray, after: string, date: Date) => !word.endsWith(".") && LIKE_MONTH.test(after) && (Number(day) === date.getDate() || HOUR_AFTER.test(after));
 
   /** the number that is the hour when the phrase has no sure time; weak: not even «9h». «mañana 9 guardia 12 hs» is at 9,
@@ -352,7 +352,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const bare = BARE_HOUR.exec(input);
-    const after = bare ? input.slice(bare.index + bare[0].length) : "";
+    const after = input.slice((bare?.index ?? 0) + (bare?.[0].length ?? 0));
     const first = read(input, bare && !hasOwnHour(input, bare, AT_NUMBER) ? NO_WORD_AFTER : "", now, calendars);
     if (first.sure || (hasOwnHour(input, bare, OWN_HOUR) && !PART_AFTER.test(after))) return first.result;
     const number = !bare || isDayOfMonth(bare, after, first.result.start) ? undefined : Number(bare[2]);
