@@ -48,13 +48,19 @@ const takenByCrash = (key: string): Kept | undefined => {
   return inFile && inFile.n > numberInPage(key) ? inFile : undefined;
 };
 
+/** settings whose last write did not reach both places */
+const apart = new Set<string>();
+
 /** @returns why there is no place for it */
 const toPage = (key: string, { n, value }: Kept): unknown => {
   try {
     // the number last: cut between the two, the value is taken from the file, where it is the same
     saveText(key, value);
-    return saveText(numberKey(key), String(n));
+    saveText(numberKey(key), String(n));
+    apart.delete(key);
+    return undefined;
   } catch (e) {
+    apart.add(key);
     return e;
   }
 };
@@ -90,10 +96,10 @@ export const keptValue = (key: string) => {
 /** Without room in localStorage the windows keep the choice before, as they always did, and the file has the new one. A
  *  failed write of the file is in the log of Rust */
 export const keepSetting = (key: string, value: string): void => {
-  if (readText(key) === value) return;
+  if (readText(key) === value && !apart.has(key)) return;
   const kept = numbered(key, value);
   toPage(key, kept);
-  toFile(key, kept).catch(() => {});
+  toFile(key, kept).catch(() => apart.add(key));
 };
 
 // before any module of the page reads its settings: they all import this one

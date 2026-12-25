@@ -10,13 +10,13 @@ let page: Map<string, string>;
 let file: Record<string, Kept>;
 let broken: "read" | "write" | undefined;
 
-const use = (storage: Partial<Storage>) => vi.stubGlobal("localStorage", storage);
+const storageIs = (storage: Partial<Storage>) => vi.stubGlobal("localStorage", storage);
 beforeEach(() => {
   page = new Map();
   file = {};
   broken = undefined;
   mocks.tauri = true;
-  use({ getItem: (k) => page.get(k) ?? null, setItem: (k, v) => void page.set(k, v), removeItem: (k) => void page.delete(k) });
+  storageIs({ getItem: (k) => page.get(k) ?? null, setItem: (k, v) => void page.set(k, v), removeItem: (k) => void page.delete(k) });
   mocks.invoke.mockReset().mockImplementation(async (command: string, args?: { key: string; kept: Kept }) => {
     if (command === "kept_values") return broken === "read" ? Promise.reject(new Error("locked")) : structuredClone(file);
     if (broken === "write") throw new Error("disk full");
@@ -109,7 +109,7 @@ describe("which choice counts at the start", () => {
     window.writeJson("calm.theme", "dark");
     window.writeJson("calm.theme", "light");
     page.clear();
-    use({ getItem: () => null, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
+    storageIs({ getItem: () => null, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
     const next = await open();
     next.writeJson("calm.theme", "system");
     expect(file["calm.theme"].value).toBe('"system"');
@@ -125,29 +125,54 @@ it("the same value is not written again: many parts of a page write theirs as it
   expect(writes()).toEqual(["calm.theme"]);
 });
 
-it("a list of subscriptions that found no room leaves the one before it in the windows, now and at the next start", async () => {
-  (await open()).writeJson("calm.feeds", ["one"]);
-  const room = [...page].join().length;
-  use({
-    getItem: (k) => page.get(k) ?? null,
-    setItem: (k, v) => {
-      if ([...new Map([...page, [k, v]])].join().length > room) throw new Error("QuotaExceededError");
-      page.set(k, v);
-    },
-    removeItem: (k) => void page.delete(k),
+describe("localStorage without room for a longer list of subscriptions", () => {
+  beforeEach(async () => {
+    (await open()).writeJson("calm.feeds", ["one"]);
+    const room = [...page].join().length;
+    storageIs({
+      getItem: (k) => page.get(k) ?? null,
+      setItem: (k, v) => {
+        if ([...new Map([...page, [k, v]])].join().length > room) throw new Error("QuotaExceededError");
+        page.set(k, v);
+      },
+      removeItem: (k) => void page.delete(k),
+    });
   });
+  const roomAgain = () => storageIs({ getItem: (k) => page.get(k) ?? null, setItem: (k, v) => void page.set(k, v) });
+  const feeds = async () => (await open()).readJson<unknown>("calm.feeds", null);
+
+  it("keeps the one before it, now and at the next start, until there is room", async () => {
+    const window = await open();
+    window.writeJson("calm.feeds", ["one", "two"]);
+    expect(window.readJson("calm.feeds", null)).toEqual(["one"]);
+    expect(await feeds()).toEqual(["one"]);
+    roomAgain();
+    expect(await feeds()).toEqual(["one", "two"]);
+  });
+
+  it.each(["at once", "after a new start"])("does not bring back a subscription removed %s", async (when) => {
+    const window = await open();
+    window.writeJson("calm.feeds", ["one", "two"]);
+    (when === "at once" ? window : await open()).writeJson("calm.feeds", ["one"]);
+    roomAgain();
+    expect(await feeds()).toEqual(["one"]);
+  });
+});
+
+it("a choice whose write failed is written when it is chosen again, and then no more", async () => {
   const window = await open();
-  window.writeJson("calm.feeds", ["one", "two"]);
-  expect(window.readJson("calm.feeds", null)).toEqual(["one"]);
-  expect((await open()).readJson("calm.feeds", null)).toEqual(["one"]);
-  // room again: the file has the whole list
-  use({ getItem: (k) => page.get(k) ?? null, setItem: (k, v) => void page.set(k, v) });
-  expect((await open()).readJson("calm.feeds", null)).toEqual(["one", "two"]);
+  broken = "write";
+  window.writeJson("calm.theme", "dark");
+  await new Promise((done) => setTimeout(done));
+  broken = undefined;
+  window.writeJson("calm.theme", "dark");
+  window.writeJson("calm.theme", "dark");
+  expect([file["calm.theme"].value, writes()]).toEqual(['"dark"', ["calm.theme", "calm.theme"]]);
 });
 
 it("a storage that is full or switched off does not stop the page, and the file keeps the choice", async () => {
   (await open()).writeJson("calm.theme", "dark");
-  use({ getItem: () => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("SecurityError"); }, removeItem: () => {} });
+  storageIs({ getItem: () => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("SecurityError"); }, removeItem: () => {} });
   const window = await open();
   window.writeJson("calm.theme", "light");
   expect(file["calm.theme"].value).toBe('"light"');
