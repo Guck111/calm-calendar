@@ -19,7 +19,7 @@ const writes = () => googleRequest.mock.calls.filter(([, method]) => method !== 
 beforeEach(() => {
   googleRequest.mockReset().mockImplementation(async (account: string, method: string, path: string, _query: unknown, body?: Partial<RawEvent>) => {
     const id = path.match(/\/events\/([^/]+)$/)?.[1];
-    if (!id) return { items: google[account] };
+    if (!id) return { items: google[account].filter((e) => !e.recurrence) };
     const own = google[account].find((e) => e.id === id) as RawEvent;
     if (method === "PATCH") {
       const time = { ...(body?.start ? { start: body.start } : {}), ...(body?.end ? { end: body.end } : {}) };
@@ -54,6 +54,7 @@ const allDay = (day: number) => ({ start: { date: `2026-11-${day}` }, end: { dat
 const MEETINGS = {
   "a single one": timed(11),
   "an all-day one": allDay(11),
+  "a day of an all-day series": { ...allDay(11), recurringEventId: "s", originalStartTime: allDay(11).start },
   "a day of a series": { ...timed(11), recurringEventId: "s", originalStartTime: timed(11).start },
   "a day of a series moved before": { ...timed(11, 14), recurringEventId: "s", originalStartTime: timed(11).start },
 };
@@ -86,6 +87,33 @@ describe.each(ORDERS)("the organizer is %s the guest in the list of accounts", (
       expect([+after[0].start, +after[0].end]).not.toEqual([+before.start, +before.end]);
       expect(writes()).toEqual([`PATCH ${HOST}`]);
     });
+  });
+
+  it("a series that ends after five times gets another time as a whole", async () => {
+    const day = { ...timed(11), id: "s_1", recurringEventId: "s", originalStartTime: timed(11).start };
+    meet(day);
+    const days = google;
+    meet({ ...timed(11), id: "s", recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] });
+    google = { [HOST]: [...days[HOST], ...google[HOST]], [GUEST]: [...days[GUEST], ...google[GUEST]] };
+    const [event] = await shown(calendars);
+    const scope = app();
+    await allSettled(eventOpened, { scope, params: event });
+    await allSettled(draftChanged, { scope, params: { startTime: "15:00", endTime: "16:00" } });
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(writes()).toEqual([`PATCH ${HOST}`]);
+    const startOf = (account: string) => google[account].find((e) => e.id === "s")?.start?.dateTime;
+    expect(startOf(HOST)).toContain("T15:00");
+    expect(startOf(GUEST)).toBe(startOf(HOST));
+  });
+
+  it("the guest invited to one day of a series only: that day moves in both, the others stay", async () => {
+    meet({ ...timed(11), recurringEventId: "s", originalStartTime: timed(11).start });
+    const next = { ...timed(12), id: "n", iCalUID: "m@google.com", recurringEventId: "s", originalStartTime: timed(12).start, organizer: { email: HOST, self: true } } as RawEvent;
+    google[HOST].push(next);
+    const [event] = await shown(calendars);
+    await allSettled(eventMoved, { scope: app(), params: { event, start: addMinutes(event.start, 60), end: addMinutes(event.end, 60) } });
+    expect((await shown(calendars)).map((e) => [e.id, +e.start])).toEqual([["m", +addMinutes(event.start, 60)], ["n", Date.parse(String(next.start?.dateTime))]]);
   });
 
   it("a color from Ctrl+K goes to the same copy", async () => {
