@@ -6,10 +6,13 @@ import { WEEKDAYS } from "./quick-en";
 import { hideDigits, outsideTags } from "./quick-words";
 
 /** alone: only when the parser finds no other hour in the phrase: in «завтра утром в 2 поликлинике приём в 10» the number beside
- *  the part of the day is no hour */
-type Rule = [pattern: RegExp, said: string | ((...groups: string[]) => string), alone?: true];
+ *  the part of the day is no hour. first: only when it finds none before the form, which is surely an hour itself: in
+ *  «cena 9pm, recoger a Ana a las 8» the form is the hour, in «a las 9 mañana 3pm» it is not */
+type Rule = [pattern: RegExp, said: string | ((...groups: string[]) => string), when?: "alone" | "first"];
 
 const all = (body: string) => new RegExp(re(body).source, "giu");
+/** the others in the phrase stay as they were said */
+const firstOf = (body: string) => new RegExp(re(body).source, "iu");
 
 const HOUR = "(?:0?\\d|1\\d|2[0-3])";
 const MINUTES = "(?:[:.][0-5]\\d)";
@@ -51,8 +54,8 @@ const slavic = ({ at, edges, hours, parts, to }: { at: string; edges: string; ho
     // «в 3 часа дня»
     [all(`((?:${edges})\\s+(${HOUR}))\\s+(?:${hours})\\s+(${after})`), (phrase, time, clock, part) => withPart(phrase, time, clock, part.toLowerCase())],
     // «утром в 9», «в 9 утром»
-    [all(`(${alone})\\s+${clock}${NO_RANGE}(?!\\s+(?:${to})\\s+\\d|\\s*(?:${after})${R})`), (phrase, said, time, clock) => withPart(phrase, time, clock, partOf(said)), true],
-    [all(`${clock}\\s+(${alone})`), (phrase, time, clock, said) => withPart(phrase, time, clock, partOf(said)), true],
+    [all(`(${alone})\\s+${clock}${NO_RANGE}(?!\\s+(?:${to})\\s+\\d|\\s*(?:${after})${R})`), (phrase, said, time, clock) => withPart(phrase, time, clock, partOf(said)), "alone"],
+    [all(`${clock}\\s+(${alone})`), (phrase, time, clock, said) => withPart(phrase, time, clock, partOf(said)), "alone"],
   ];
 };
 
@@ -108,24 +111,24 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
       (phrase, h, own, part, night) => enPart(phrase, h, part ?? night, own, (said) => `${h}:30${own ? `${own}m` : said}`)],
     // "tomorrow morning at 9", but not "every morning at 9"
     [all(`((?:${EN_DAY})\\s+)(morning|afternoon|evening|night)\\s+at\\s+(${HOUR}${MINUTES}?)(\\s*([ap])\\.?m)?(?!\\s*[ap]\\.?m)${NO_RANGE}(?!\\s+(?:to|until|till)\\s+\\d)`),
-      (phrase, day, part, clock, own, half) => enPart(phrase, clock, part, half, (said) => `${day}at ${clock}${own ?? said}`), true],
+      (phrase, day, part, clock, own, half) => enPart(phrase, clock, part, half, (said) => `${day}at ${clock}${own ?? said}`), "alone"],
   ],
   de: [
     [all("halb\\s+(1[0-2]|[1-9])(?:\\s+am\\s+(nachmittag|abend))?"), (_, h, part) => `${h === "1" ? 12 : Number(h) - 1}:30${part ? ` ${part}s` : ""}`],
     [new RegExp(`${L}((?:(?:${DE_DAY})|heute(?!\\s+abend))\\s+)(fr[üu]h|vormittag|nachmittag|abend)\\s+(um\\s+(${HOUR}${MINUTES}?)(?:\\s+uhr)?)(?!\\s+uhr)${NO_RANGE}(?!\\s+bis\\s+\\d)${R}`, "giu"),
-      (phrase, day, part, time, clock) => moved(phrase, clock, DE_PARTS[part[0].toLowerCase()] ?? "morning", `${part}s`, (said) => day + time + said), true],
+      (phrase, day, part, time, clock) => moved(phrase, clock, DE_PARTS[part[0].toLowerCase()] ?? "morning", `${part}s`, (said) => day + time + said), "alone"],
   ],
   es: [
     [all(`(?<=(?<!\\p{L})(?:de|desde)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)(\\s+(?:a|hasta)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange],
     [all(`(?<!/)(${HOUR})(${MINUTES}?)(\\s*[-–—]\\s*)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange],
-    [all(`((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`), (_, at, h, m, part) => `${at}${pm12(h, part)}${m || ":00"}`, true],
+    [firstOf(`((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`), (_, at, h, m, part) => `${at}${pm12(h, part)}${m || ":00"}`, "first"],
     [all("(las?\\s+[1-5])\\s+y\\s+media\\s+de\\s+la\\s+noche"), "$1:30"],
     [all("(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)"), "$1:30"],
-    [all(`(?<!hoy\\s+)${ES_PART}\\s+(a\\s+las?\\s+(${HOUR}${MINUTES}?)(?:\\s*h)?)(?!\\s*h${R})${NO_RANGE}(?!\\s+(?:a|hasta)\\s)`), (phrase, part, time, clock) => romancePart(phrase, clock, part, `de la ${part}`, (said) => time + said), true],
+    [all(`(?<!hoy\\s+)${ES_PART}\\s+(a\\s+las?\\s+(${HOUR}${MINUTES}?)(?:\\s*h)?)(?!\\s*h${R})${NO_RANGE}(?!\\s+(?:a|hasta)\\s)`), (phrase, part, time, clock) => romancePart(phrase, clock, part, `de la ${part}`, (said) => time + said), "alone"],
   ],
   fr: [
     [all(`(${HOUR})\\s*h(?:eures?)?\\s+et\\s+demie`), "$1h30"],
-    [all(`((?:${FR_DAY})\\s+)(matin|apr[èe]s[-\\s]midi|soir)\\s+(à\\s+(${HOUR})\\s*h(?:eures?|\\d{2})?)${NO_RANGE}`), (phrase, day, part, time, clock) => romancePart(phrase, clock, part, "du soir", (said) => day + time + said), true],
+    [all(`((?:${FR_DAY})\\s+)(matin|apr[èe]s[-\\s]midi|soir)\\s+(à\\s+(${HOUR})\\s*h(?:eures?|\\d{2})?)${NO_RANGE}`), (phrase, day, part, time, clock) => romancePart(phrase, clock, part, "du soir", (said) => day + time + said), "alone"],
     // the «midi» in it would be taken for noon
     [all(`(${HOUR}\\s*h(?:eures?|\\d{2})?\\s+)de\\s+l['’]apr[èe]s[-\\s]midi`), "$1du soir"],
     room("salle|table", "à"),
@@ -134,7 +137,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
     [all("((?:[àa]s?|das?)\\s+[1-5])\\s*(?:h|horas?)?\\s+e\\s+meia\\s+da\\s+noite"), "$1:30"],
     [all("((?:[àa]s?|das?)\\s+(?:1[0-2]|[1-9]))\\s*(?:h|horas?)?\\s+e\\s+meia(?!\\s+hora)"), "$1:30"],
     [all(`((?:${PT_DAY})\\s+)(?:de|[àa]|pela)\\s+(manh[ãa]|tarde|noite)\\s+([àa]s?\\s+(${HOUR}(?:[:.h][0-5]\\d)?)(?:\\s*(?:hr?s|h|horas?))?)(?!\\s*(?:hr?s|h|horas?)${R})${NO_RANGE}(?!\\s+(?:[àa]s?|at[ée])\\s)`),
-      (phrase, day, part, time, clock) => romancePart(phrase, clock, part, `da ${part}`, (said) => day + time + said), true],
+      (phrase, day, part, time, clock) => romancePart(phrase, clock, part, `da ${part}`, (said) => day + time + said), "alone"],
     room("sala|mesa", "[àa]s"),
   ],
 };
@@ -143,8 +146,9 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
 export const asWritten = (phrase: string, lang: Lang, hasHour: (phrase: string) => boolean): string =>
   outsideTags(phrase, (words) =>
     // Stryker disable next-line ArrayDeclaration: whatever stands in place of the rules is no rule
-    (RULES[lang] ?? []).reduce((text, [pattern, said, alone]) => {
+    (RULES[lang] ?? []).reduce((text, [pattern, said, when]) => {
       const written = text.replace(pattern, said as string);
+      const others = when === "first" ? text.slice(0, text.search(pattern)) : text.replace(pattern, "");
       // Stryker disable next-line ConditionalExpression: a phrase left as it is needs no second look, which only takes time
-      return written === text || (alone && hasHour(text.replace(pattern, ""))) ? text : written;
+      return written === text || (when && hasHour(others)) ? text : written;
     }, words));
