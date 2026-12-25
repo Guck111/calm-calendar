@@ -79,30 +79,37 @@ const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] 
   e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
 
 /** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
- *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet) */
+ *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet)
+ *  @param given the keys given before, by the copy: Rust knows by the key what it has shown. A copy keeps its key when
+ *  another one of its account is hidden or comes back, and one that takes the place of another takes its key too */
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
+  given = new Map<string, string>(),
 ): RemindedEvent[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   const writable = new Set(calendars.filter(canWrite).map((c) => c.id));
   const own = new Set(calendars.filter((c) => c.owned).map((c) => c.id));
   const kept = sharedCopies(events, writable, own);
   const hidden = new Set([...kept.values()].flat());
-  const named = new Set<string>();
-  /** Rust knows by the key what it has shown: it stays when another copy of the meeting comes to be the one on screen */
+  const shown = events.filter((e) => !hidden.has(e));
+  const meetingOf = (e: CalendarEvent) => `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
+  const copyOf = (e: CalendarEvent) => `${e.key}\u0000${meetingOf(e)}`;
+  const heldNow = new Set(shown.map((e) => given.get(copyOf(e))));
+  const used = new Set<string>();
   const keyOf = (e: CalendarEvent): string => {
-    const meeting = `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
-    if (!e.iCalUID || named.has(meeting)) return e.key;
-    named.add(meeting);
-    return meeting;
+    const before = given.get(copyOf(e));
+    const meeting = e.iCalUID && !heldNow.has(meetingOf(e)) && !used.has(meetingOf(e)) ? meetingOf(e) : e.key;
+    const key = before && !used.has(before) ? before : meeting;
+    used.add(key);
+    given.set(copyOf(e), key);
+    return key;
   };
-  return events.flatMap((e) => {
-    if (hidden.has(e)) return [];
+  return shown.map((e) => {
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
-    return [{ ...e, key: keyOf(e), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor }];
+    return { ...e, key: keyOf(e), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor };
   });
 };
 
@@ -174,10 +181,13 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
   return { byCalendar, failed };
 });
 
+/** of the events of a few days at most each time, for as long as the app runs */
+const givenKeys = new Map<string, string>();
+
 /** the schedule goes to Rust as a whole and replaces the previous one */
 export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
   const now = new Date();
-  const once = remindedOnce(events, calendars);
+  const once = remindedOnce(events, calendars, givenKeys);
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
   const alerts = buildAlerts(once, calendars, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));

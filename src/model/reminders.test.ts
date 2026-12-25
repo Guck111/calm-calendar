@@ -239,6 +239,30 @@ describe("one meeting two accounts were invited to", () => {
     }
   });
 
+  it("a copy keeps its reminder when the other calendar of its account is hidden and shown again, and passes it on to another account", () => {
+    const [mine, team, work] = [copy("home", "A", { reminders: [10] }), copy("team", "A", { reminders: [10] }), copy("work", "B", { reminders: [10] })];
+    const given = new Map<string, string>();
+    const keys = (...events: CalendarEvent[]) => Object.fromEntries(remindedOnce(events, own, given).map((e) => [e.calendarId, e.key]));
+    const both = keys(mine, team);
+    expect(both.home).not.toBe(both.team);
+    expect(keys(team)).toEqual({ team: both.team });
+    expect(keys(team, mine)).toEqual(both);
+    expect(keys(work)).toEqual({ work: both.home });
+  });
+
+  it("a copy that was alone keeps its reminder when the other calendar of its account is shown", () => {
+    const [mine, team] = [copy("home", "A", { reminders: [10] }), copy("team", "A", { reminders: [10] })];
+    const given = new Map<string, string>();
+    const keys = (...events: CalendarEvent[]) => Object.fromEntries(remindedOnce(events, own, given).map((e) => [e.calendarId, e.key]));
+    const alone = keys(team).team;
+    expect(keys(mine, team).team).toBe(alone);
+    // each was alone once: still a reminder for each
+    given.clear();
+    keys(team);
+    keys(mine);
+    expect(new Set(Object.values(keys(mine, team))).size).toBe(2);
+  });
+
   it("each copy brings the reminders of its own calendar", () => {
     expect(remind([copy("home", "A"), copy("work", "B")]).map((r) => r.at).sort()).toEqual([at(18, 30), at(18, 50)]);
   });
