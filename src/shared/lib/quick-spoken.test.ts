@@ -48,7 +48,7 @@ en friday afternoon at 3 call => Call | 11-06 15:00-16:00
 en friday evening at 19:00 dinner => Dinner | 11-06 19:00-20:00
 en flight tomorrow night at 11 => Flight | 11-05 23:00-00:00
 en flight tomorrow night at 1 => Flight | 11-05 01:00-02:00
-en flight friday night at 5 => Flight | 11-06 17:00-18:00
+en flight friday night at 6 => Flight | 11-06 18:00-19:00
 en flight friday afternoon at 9 => Flight | 11-06 09:00-10:00
 en dinner tomorrow at half past 7 in the evening => Dinner | 11-05 19:30-20:30
 en run tomorrow half past 7 in the morning => Run | 11-05 07:30-08:30
@@ -87,7 +87,7 @@ es cena sábado 21h 30 => Cena | 11-07 21:30-22:30
 fr vétérinaire demain matin à 9h => Vétérinaire | 11-05 09:00-10:00
 fr appel demain matin à 12h => Appel | 11-05 12:00-13:00
 fr ciné demain soir à 8h => Ciné | 11-05 20:00-21:00
-fr vol demain soir à 1h => Vol | 11-05 01:00-02:00
+fr vol demain soir à 1h => Vol soir | 11-05 01:00-02:00
 fr ciné demain soir à 20h30 => Ciné | 11-05 20:30-21:30
 fr appel vendredi après-midi à 3h15 => Appel | 11-06 15:15-16:15
 fr demain à 3h de l'après-midi dentiste => Dentiste | 11-05 15:00-16:00
@@ -171,4 +171,36 @@ es vuelo 14h viernes 9 => Vuelo | 11-06 09:00-23:00
 pt plantão 8hs sexta 13 => Plantão | 11-06 13:00-21:00
 fr garde de 12h vendredi 13 => Garde | 11-06 13:00-01:00
 `))("%s: «%s»: the number is no day of the month", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+
+  it.each(check(`
+ru завтра в 4 часа вечера чай => Чай | 11-05 16:00-17:00
+ru завтра в 3 часа вечера чай => Чай | 11-05 15:00-16:00
+ru завтра в 11 часов дня чай => Чай | 11-05 11:00-12:00
+ru завтра вечером в 4 чай => Чай | 11-05 16:00-17:00
+ru завтра к 4 часам вечера отчёт => К 4 вечера отчёт | 11-05
+uk завтра о 4 годині вечора чай => Чай | 11-05 16:00-17:00
+be заўтра а 4 гадзіне вечара чай => Чай | 11-05 16:00-17:00
+en tomorrow half past 4 in the evening tea => Tea | 11-05 16:30-17:30
+en tomorrow night at 6 flight => Flight | 11-05 18:00-19:00
+es vuelo mañana a las 4 y media de la noche => Vuelo | 11-05 04:30-05:30
+pt voo amanhã às 4 e meia da noite => Voo | 11-05 04:30-05:30
+fr thé demain soir à 4h => Thé | 11-05 16:00-17:00
+de tee morgen abend um 4 => Tee | 11-05 16:00-17:00
+`))("an early evening and a late night: %s %s", (lang, phrase, expected) => {
+    expect(read(lang, phrase)).toBe(expected);
+  });
+
+  it.each(check(`
+ru завтра в 12 часов вечера чай => Вечера чай | 11-05
+ru завтра вечером в 12 чай => Вечером чай | 11-05 12:00-13:00
+ru завтра вечером в 2 чай => Вечером чай | 11-05 02:00-03:00
+en tomorrow half past 12 at night flight => Half past 12 at night flight | 11-05
+en tomorrow night at 5 flight => Night flight | 11-05 05:00-06:00
+en tomorrow night at 4 flight => Night flight | 11-05 04:00-05:00
+en tomorrow evening at 1 tea => Evening tea | 11-05 01:00-02:00
+en tomorrow afternoon at 0 tea => Afternoon tea | 11-05 00:00-01:00
+de tee morgen abend um 12 => Tee abend | 11-05 12:00-13:00
+`))("an hour the part of the day does not fit: the word stays to be seen: %s %s", (lang, phrase, expected) => {
+    expect(read(lang, phrase)).toBe(expected);
+  });
 });
