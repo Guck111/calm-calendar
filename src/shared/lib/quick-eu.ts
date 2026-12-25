@@ -205,7 +205,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   const PREFIX = `${v.from}|${v.at}|${v.clockMark?.between ?? v.at}`;
   const HW = `(?:\\s*(?:${v.hourWord}))?`;
-  const NOT_DURATION = `(?!\\s*(?:${v.minute}|${v.hour}|${v.dayUnit}|${v.weekUnit})(?![\\p{L}]))`;
+  const NOT_DURATION = `(?!\\s*(?:${v.minute}|${v.hour}|(?:${v.dayUnit})(?!\\s+\\d)|${v.weekUnit})(?![\\p{L}]))`;
 
   const RANGE_END = `(?:\\s*(?:${[v.hourWord, v.clockMark?.word].join("|")}))?`;
   const marks = clockMarks(v, PART);
@@ -311,22 +311,27 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     "iu",
   );
 
-  /** «10h vendredi 5 amis», «visite 10h vendredi 3 personnes»: the hour before the day is the hour, when the phrase begins with
-   *  it or the number after the day belongs to a word. Not «vol 14h vendredi 9», nor «garde de 12h vendredi 9 amis» */
+  /** «10h vendredi 5 amis», «dentiste 9h mardi 10»: an hour before the day is the hour, the number after the day is not. But
+   *  «vol 14h vendredi 9 du matin», «garde de 12h vendredi 9» */
   const HOUR_H = `(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord})`;
+  const HOUR_BEFORE = new RegExp(`(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
+  const PART_AFTER = new RegExp(`^\\s*(?:${v.am}|${v.pm})(?!\\p{L})`, "iu");
+  const AT_NUMBER = re(`(?:${v.at})\\s+\\d{1,2}`);
   const COUNT = `\\d{1,2}(?!\\s*(?:${v.hour}|${v.minute}|${v.am}|${v.pm})(?!\\p{L}))\\s+\\p{L}`;
-  const HOUR_DAY = `${HOUR_H}\\s+(?:[#@]\\S+\\s+)?(?:${DAY_WORDS})`;
-  const HOUR_THEN_DAY = new RegExp(`^\\s*${HOUR_DAY}(?!\\p{L})|(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_DAY}\\s+${COUNT}`, "iu");
+  /** «sexta 6 jantar», «sexta 13 jantar 14h»: a word that begins like a month keeps the number from being the hour, when it is
+   *  the day of the month or another hour follows, as up to 0.20.8. «ter. 10 jantar» is at 10 */
+  const LIKE_MONTH = new RegExp(`^(?:\\s*[#@]\\S+)*\\s*${v.months.start}`, "iu");
+  const HOUR_AFTER = new RegExp(`(?<![\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
+  const isDayOfMonth = ([, word, day]: RegExpExecArray, after: string, date: Date) => !word.endsWith(".") && LIKE_MONTH.test(after) && (Number(day) === date.getDate() || HOUR_AFTER.test(after));
   /** «sam. 2 clients 15h»: the number belongs to the word, as up to 0.20.8. After a day with no dot it is the hour, «demain 9 vol 14h» */
   const DAY_THEN_COUNT = new RegExp(`${L}(?:${v.weekdays.join("|")})\\.\\s+${COUNT}.*(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
 
   /** the number that is the hour when the phrase has no sure time; weak: not even «9h». «mañana 9 guardia 12 hs» is at 9,
    *  «viernes 5 amigos 9 hs» is not at 5 */
-  const hourOf = (phrase: string, weak: boolean, late: boolean): RegExp | undefined => {
+  const hourOf = (phrase: string, bare: number | undefined, weak: boolean, late: boolean): RegExp | undefined => {
     if ((weak || late) && HS_AFTER_DAY?.test(phrase)) return HS_AFTER_DAY;
-    const bare = BARE_HOUR.exec(phrase);
-    if (weak && Number(bare?.[2] ?? 0) < 7 && HS_ALONE?.test(phrase)) return HS_ALONE;
-    return bare ? BARE_HOUR : undefined;
+    if (weak && (bare ?? 0) < 7 && HS_ALONE?.test(phrase)) return HS_ALONE;
+    return bare === undefined ? undefined : BARE_HOUR;
   };
 
   /** «cours de 2h», «curso 8 hs», «guardia 24hs», but not «das 9hs» */
@@ -349,9 +354,13 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   };
 
   const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-    const first = read(input, BARE_HOUR.test(input) ? NO_WORD_AFTER : "", now, calendars);
-    if (first.sure || HOUR_THEN_DAY.test(input) || DAY_THEN_COUNT.test(input)) return first.result;
-    const hour = hourOf(input, first.weak, first.late);
+    const bare = BARE_HOUR.exec(input);
+    const [before, after] = bare ? [input.slice(0, bare.index), input.slice(bare.index + bare[0].length)] : ["", ""];
+    // «viernes 18 cena a las 5 esquinas» is at 18, «a las 9 cena viernes 6» at 9
+    const first = read(input, bare && !AT_NUMBER.test(before) ? NO_WORD_AFTER : "", now, calendars);
+    if (first.sure || (HOUR_BEFORE.test(before) && !PART_AFTER.test(after)) || DAY_THEN_COUNT.test(input)) return first.result;
+    const number = !bare || isDayOfMonth(bare, after, first.result.start) ? undefined : Number(bare[2]);
+    const hour = hourOf(input, number, first.weak, first.late);
     return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
   };
 

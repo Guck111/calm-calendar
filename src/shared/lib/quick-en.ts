@@ -4,6 +4,7 @@ import { addDays, startOfDay } from "./date";
 import {
   GAP,
   L,
+  NOT_SMALL_NUMBER,
   assemble,
   cleanTitle,
   cutter,
@@ -188,7 +189,7 @@ const DAY_WORDS = [
   // not the day of a date: "Fri 6 Nov"
   ...WEEKDAYS.map((w) => `(?:(?:on|next)\\s+)?(?:${w})${shortDot(5)}(?!\\s+\\d{1,2}\\s+${MONTHS.name})`),
   // before "Nov 6 10", so that "Room 5 Nov 6" does not become the fifth
-  `(?:(?<!-)on\\s+)?(?:(?<=${BEFORE_DATE})\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}${MONTHS.dot}`,
+  `(?:(?<!-)on\\s+)?(?:(?<=${BEFORE_DATE})\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}${MONTHS.dot}${NOT_SMALL_NUMBER}`,
   `(?:(?<!-)on\\s+)?(?<!${BEFORE_DATE}\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}\\.?\\s+\\d{1,2}${ORDINAL}`,
 ].join("|");
 const BARE_HOUR = new RegExp(

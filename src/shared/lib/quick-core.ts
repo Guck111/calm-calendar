@@ -26,8 +26,10 @@ export const R = "(?![\\p{L}\\p{M}\\d]|(?<=(?<![\\d:.])\\d+)[:.]\\d)";
 export const re = (body: string) => new RegExp(`${L}(?:${body})${R}`, "iu");
 
 /** The dot of a short word, «ven.», «нояб.», before a number that belongs to it: «ven. 18 ciné». After a longer word the
- *  dot ends a sentence: «dîner jeudi. 5 amis viennent» */
-export const shortDot = (letters = 4) => `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})\\.)?`;
+ *  dot ends a sentence: «dîner jeudi. 5 amis viennent». Up to six the number is a day of the month or of a word, as it was
+ *  up to 0.20.8: «Fri. 6», «Fri. 2 clients» */
+export const NOT_SMALL_NUMBER = "(?!\\s+0?[1-6](?!\\d))";
+export const shortDot = (letters = 4) => `(?:(?<=(?<![\\p{L}\\p{M}\\d])\\p{L}{1,${letters}})\\.${NOT_SMALL_NUMBER})?`;
 
 /** Zeros of digits typed instead of 0–9: Arabic, Persian, Devanagari, Bengali, full-width */
 const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];
@@ -77,6 +79,8 @@ export type Cut = {
  *  after it («today.com»), nor one between digits («at 7.30») */
 const DOTS_AFTER = /\.+(?![\p{L}.])(?:(?<=\p{L}\.)|(?!\d))/uy;
 
+const DOT_AND_SMALL_NUMBER = /^\.\s+0?[1-6](?!\d)/u;
+
 const pieceEnd = (text: string, end: number): number => {
   DOTS_AFTER.lastIndex = end;
   return end + (DOTS_AFTER.exec(text)?.[0].length ?? 0);
@@ -93,10 +97,13 @@ export const cutter = (input: string, loose?: RegExp): Cut => {
   const remove = (m: RegExpMatchArray) => {
     const at = m.index ?? 0;
     const before = state.text.slice(0, at);
-    const after = state.text.slice(pieceEnd(state.text, at + m[0].length));
+    const end = at + m[0].length;
+    const after = state.text.slice(pieceEnd(state.text, end));
     // a mark right after the piece was left by its own number, «Nov 6 #work»
     const rest = after.replace(new RegExp(`^\\s*${GAP}`), "");
-    const left = `${before} ${loose?.test(before) ? GAP : ""} ${rest}`;
+    // «check-in at Fri. 6»: no «at 6» once the day is gone
+    const mark = DOT_AND_SMALL_NUMBER.test(state.text.slice(end)) ? BREAK : "";
+    const left = `${before} ${loose?.test(before) ? GAP : ""}${mark} ${rest}`;
     state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };
   return {

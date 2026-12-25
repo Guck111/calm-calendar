@@ -177,7 +177,7 @@ const UNCLEAR: Record<string, (part: Part, next: Part, parts: Part[], sep: strin
   // «fri 5 friends»: 5:00, as in «fri 18 cinema». «demain 5 amis 9h»: from 5:00 for 9 hours, as in «demain 9 garde 12h»,
   // but «sam. 5 amis 9h» at 9:00: both as 0.20.8 read them
   "a number right after a day, with no sure time": (part, next, parts, sep) =>
-    sep === " " && part.kind === "day" && next.kind === "title" && /^\d/.test(next.text) && !parts.some(({ kind, text }, i) => /hour|range|bare/.test(kind) && (!/^(?:9|12|15)h$/.test(text) || /^\p{L}+\.$/u.test(part.text) || parts.slice(i + 1).find((x) => x.kind !== "tag") === part)),
+    sep === " " && part.kind === "day" && !(/^\p{L}+\.$/u.test(part.text) && !/^(?:Mo|Di|Mi|Do|Fr|Sa|So)\.$/.test(part.text)) && next.kind === "title" && /^\d/.test(next.text) && !parts.some(({ kind, text }, i) => /hour|range|bare/.test(kind) && (!/^(?:9|12|15)h$/.test(text) || /^\p{L}+\.$/u.test(part.text) || parts.slice(i + 1).find((x) => x.kind !== "tag") === part)),
   // With a day between them they are apart: «salle 12 vendredi à 15h» is at 15:00. In French and Portuguese that holds for every
   // number with no «h», so «réunion 9 vendredi à 11h» is at 11:00 too, though 0.20.8 read 9:00–11:00: the one stated exception
   // to "nothing worse than the last release"
@@ -242,7 +242,8 @@ const ordersOf = (day: Part, time: Time | null, title: string): Part[][] => {
 const isUnclear = (parts: Part[], sep: string): boolean =>
   parts.slice(1).some((next, i) => Object.values(UNCLEAR).some((unclear) => unclear(parts[i], next, parts, sep)));
 
-const phrasesOf = (lang: GridLang, [dayText, day]: [string, string], time: Time | null, length: [string, number] | null, title: string): GridPhrase[] => {
+/** the parts in every order; `reads`: which of the orders have one reading */
+const placed = (lang: GridLang, [dayText, day]: [string, string], time: Time | null, length: [string, number] | null, title: string, reads: (parts: Part[], sep: string) => boolean = () => true): GridPhrase[] => {
   const reading = { title: title.replaceAll("|", ""), start: at(day, time?.start), end: endOf(day, time, length?.[1] ?? 60), allDay: !time };
   // a length stands after the title or at the end; without one there is also a calendar in every place
   const withLength = (order: Part[]): Part[][] => {
@@ -254,8 +255,11 @@ const phrasesOf = (lang: GridLang, [dayText, day]: [string, string], time: Time 
   const seps = title.includes("|") || length || time?.around ? [" "] : [" ", ", "];
   return ordersOf({ kind: "day", text: dayText }, time, title)
     .flatMap(withLength)
-    .flatMap((parts) => seps.filter((sep) => !(parts.includes(TAG) && sep !== " ") && standsRight(parts, sep) && !isUnclear(parts, sep)).map((sep) => ({ lang, phrase: parts.map(({ text }) => text).join(sep), ...reading })));
+    .flatMap((parts) => seps.filter((sep) => !(parts.includes(TAG) && sep !== " ") && reads(parts, sep)).map((sep) => ({ lang, phrase: parts.map(({ text }) => text).join(sep), ...reading })));
 };
+
+const phrasesOf = (lang: GridLang, day: [string, string], time: Time | null, length: [string, number] | null, title: string): GridPhrase[] =>
+  placed(lang, day, time, length, title, (parts, sep) => standsRight(parts, sep) && !isUnclear(parts, sep));
 
 const timesOf = (lang: GridLang): Time[] => {
   const { hours, bareHours = [], ranges, around = [], spans } = FORMS[lang];
@@ -282,6 +286,43 @@ export const gridOf = function* (lang: GridLang): Generator<GridPhrase> {
       for (const time of [null, ...times]) if (!(fewTitles && time?.around)) yield* phrasesOf(lang, day, time, null, title);
       if (fewTitles) continue;
       for (const time of times.filter(({ kind }) => kind !== "range")) for (const length of lengths) yield* phrasesOf(lang, day, time, length, title);
+    }
+  }
+};
+
+/** Forms the parsers do not read whole: a weekday with the day of the month, noon and midnight in words, titles that end like
+ *  the word before a date. They are only measured: what the last release found of the day and the hour must not be lost */
+const EDGES: Record<GridLang, { days: string[]; later: [text: string, day: string][]; hours: [text: string, time: string][]; titles: string[] }> = {
+  en: { later: [["Tue 10", "10"], ["Mon 9", "9"]], days: ["Fri 6", "Friday 6", "Fri 6th", "Friday the 6th", "on Fri 6", "Fri. 6"], hours: [["noon", "12:00"], ["at noon", "12:00"], ["midnight", "0:00"], ["at midnight", "0:00"]], titles: ["Dinner", "2 clients", "Room 5", "Carry-on", "Check-in at", "Hands-on 3 people"] },
+  ru: { later: [["вт 10", "10"], ["понедельник 9", "9"]], days: ["пт 6", "пятница 6", "в пятницу 6", "пт 6-го", "пт. 6"], hours: [["в полдень", "12:00"], ["полдень", "12:00"], ["в полночь", "0:00"]], titles: ["Ужин", "2 клиента", "Кабинет 5", "Онлайн-встреча", "Всё-таки на", "Кое-что до"] },
+  uk: { later: [["вт 10", "10"], ["понеділок 9", "9"]], days: ["пт 6", "у п'ятницю 6", "пт 6-го", "пт. 6"], hours: [["опівдні", "12:00"], ["опівночі", "0:00"]], titles: ["Вечеря", "2 клієнти", "Кабінет 5", "Онлайн-зустріч", "Все-таки на"] },
+  be: { later: [["аўт 10", "10"], ["панядзелак 9", "9"]], days: ["пт 6", "у пятніцу 6", "пт 6-га", "пт. 6"], hours: [["апоўдні", "12:00"], ["апоўначы", "0:00"]], titles: ["Вячэра", "2 кліенты", "Кабінет 5", "Анлайн-сустрэча", "Усё-ткі на"] },
+  es: { later: [["martes 10", "10"], ["lun 9", "9"]], days: ["vie 6", "viernes 6", "el viernes 6", "vie. 6", "viernes día 6", "el viernes 6 de noviembre"], hours: [["al mediodía", "12:00"], ["mediodía", "12:00"], ["a mediodía", "12:00"], ["a medianoche", "0:00"], ["medianoche", "0:00"], ["15h", "15:00"]], titles: ["Cena", "2 clientes", "Sala 5", "Último día", "Todo el día", "Check-in en", "Medio día"] },
+  fr: { later: [["mardi 10", "10"], ["lun 9", "9"]], days: ["ven 6", "vendredi 6", "le vendredi 6", "ven. 6", "vendredi le 6", "vendredi 6 novembre"], hours: [["midi", "12:00"], ["à midi", "12:00"], ["minuit", "0:00"], ["à minuit", "0:00"], ["8h", "8:00"], ["14h", "14:00"]], titles: ["Dîner", "2 clients", "Salle 5", "Rappelle-le", "Rendez-vous le", "Après-midi"] },
+  pt: { later: [["terça 10", "10"], ["seg 9", "9"]], days: ["sex 6", "sexta 6", "na sexta 6", "sex. 6", "sexta dia 6", "sexta-feira 6 de novembro", "sexta-feira, dia 6"], hours: [["ao meio-dia", "12:00"], ["meio-dia", "12:00"], ["meio dia", "12:00"], ["à meia-noite", "0:00"], ["meia-noite", "0:00"], ["8h", "8:00"], ["14h", "14:00"]], titles: ["Jantar", "2 clientes", "Sala 5", "Último dia", "Todo o dia", "Bom dia", "Check-in em"] },
+  de: { later: [["Dienstag 10", "10"], ["Mo 9", "9"]], days: ["Fr 6", "Freitag 6", "am Freitag 6.", "Fr. 6.", "Freitag, 6.", "Freitag 6. November"], hours: [["mittags", "12:00"], ["Mitternacht", "0:00"], ["um Mitternacht", "0:00"]], titles: ["Kino", "2 Kunden", "Raum 5", "Check-in am", "Add-on", "Vor-Ort-Termin"] },
+  ar: { later: [["الثلاثاء 10", "10"], ["الاثنين 9", "9"]], days: ["الجمعة 6", "يوم الجمعة 6", "الجمعة 6 نوفمبر"], hours: [["الظهر", "12:00"], ["منتصف الليل", "0:00"]], titles: ["عشاء", "2 عملاء", "غرفة 5", "آخر يوم"] },
+  hi: { later: [["मंगलवार 10", "10"], ["सोमवार 9", "9"]], days: ["शुक्रवार 6", "शुक्रवार 6 नवंबर"], hours: [["दोपहर 12 बजे", "12:00"], ["आधी रात", "0:00"]], titles: ["चाय", "2 ग्राहक", "कमरा 5", "ऑन-साइट"] },
+  bn: { later: [["মঙ্গলবার 10", "10"], ["সোমবার 9", "9"]], days: ["শুক্রবার 6", "শুক্রবার 6 নভেম্বর"], hours: [["দুপুর ১২টায়", "12:00"], ["মধ্যরাতে", "0:00"]], titles: ["জিম", "2 গ্রাহক", "রুম 5", "অন-সাইট"] },
+  ja: { later: [["火曜日10日", "10"], ["9日(月)", "9"]], days: ["金曜日6日", "6日金曜日", "6日(金)", "11月6日(金)"], hours: [["正午", "12:00"], ["午前0時", "0:00"]], titles: ["英会話", "2名", "会議室5", "オン-サイト"] },
+  zh: { later: [["周二10号", "10"], ["9号周一", "9"]], days: ["周五6号", "6号周五", "11月6号周五"], hours: [["正午", "12:00"], ["中午12点", "12:00"], ["凌晨0点", "0:00"]], titles: ["晚饭", "2人", "会议室5", "线-上"] },
+};
+
+/** every phrase of a language with such a form, on Friday, November 6, or on the Tuesday or Monday after it
+ *  @public scripts/quick-grid.mjs reads them */
+export const edgesOf = function* (lang: GridLang): Generator<GridPhrase> {
+  const { days, lengths } = FORMS[lang];
+  const edges = EDGES[lang];
+  // «turno 8 hs a las 9 hs»: from 8 to 9, and not 8 hours from 9; «sala 5 às 9hs»: from 5 to 9
+  const isClear = (parts: Part[], sep: string) => !parts.slice(1).some((next, i) => UNCLEAR["a number before the word that joins a range"](parts[i], next, parts, sep));
+  const times = [...timesOf(lang).filter(({ kind, around }) => kind !== "bare" && !around), ...edges.hours.map(([text, start]): Time => ({ kind: "hour", text, start }))];
+  const allDays = [...edges.days.map((text): [string, string] => [text, "6"]), ...edges.later, ...days.filter(([, day]) => day === "6")];
+  for (const day of allDays) {
+    for (const title of edges.titles) {
+      for (const time of [null, ...times]) {
+        yield* placed(lang, day, time, null, title, isClear);
+        if (time && time.kind !== "range") yield* placed(lang, day, time, lengths[0], title, isClear);
+      }
     }
   }
 };

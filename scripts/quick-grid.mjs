@@ -36,7 +36,7 @@ rmSync(OLD, { recursive: true, force: true });
 const server = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 const wrong = [];
 try {
-  const { GRID_LANGS, gridOf, mistakeIn, startsRight } = await server.ssrLoadModule(`/${LIB}/quick-grid.test-utils.ts`);
+  const { GRID_LANGS, edgesOf, gridOf, mistakeIn, startsRight } = await server.ssrLoadModule(`/${LIB}/quick-grid.test-utils.ts`);
   const { koreanPhrases } = await server.ssrLoadModule(`/${LIB}/quick-grid-ko.test-utils.ts`);
   const { parseQuick } = await server.ssrLoadModule(`/${LIB}/quick.ts`);
   const others = [];
@@ -53,7 +53,7 @@ try {
   const table = {};
   let worse = 0;
   for (const lang of [...GRID_LANGS, "ko"].filter((l) => !only || only.includes(l))) {
-    const row = { phrases: 0, ...Object.fromEntries(refs.map((ref) => [ref, 0])), now: 0, worse: 0, "start lost": 0 };
+    const row = { phrases: 0, ...Object.fromEntries(refs.map((ref) => [ref, 0])), now: 0, worse: 0, edges: 0, "start lost": 0 };
     for (const phrase of lang === "ko" ? koreanPhrases(KOREAN_STEP) : gridOf(lang)) {
       row.phrases++;
       const before = others.map(({ parse, knowsKorean }) => (lang !== "ko" || knowsKorean) && mistakeIn(parse, phrase) === null);
@@ -67,6 +67,13 @@ try {
         row["start lost"]++;
         wrong.push(`${lang} START ${mistake}`);
       }
+    }
+    // these are not read whole by any version, so only a loss counts
+    for (const phrase of lang === "ko" ? [] : edgesOf(lang)) {
+      row.edges++;
+      if (!losesStart(others[0].parse, parseQuick, phrase)) continue;
+      row["start lost"]++;
+      wrong.push(`${lang} START ${mistakeIn(parseQuick, phrase)}`);
     }
     worse += row.worse + row["start lost"];
     table[lang] = row;

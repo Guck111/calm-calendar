@@ -1,6 +1,6 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { GAP, L, type Cut } from "./quick-core";
+import { GAP, L, NOT_SMALL_NUMBER, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
 
@@ -15,6 +15,8 @@ export type Months = {
   name: string;
   /** the dot of a shortened month: after a whole one it ends a sentence («5 ноября. 18 человек») */
   dot: string;
+  /** how a longer word may begin too: «jantar», «маркетинг» */
+  start: string;
   index: (word: string) => number;
 };
 
@@ -26,7 +28,8 @@ export const monthsOf = (names: string[], letters = 3): Months => {
   const whole = forms.flat().map(([name]) => name).join("|");
   return {
     name: `(?:${patterns.join("|")})${WORD_END}`,
-    dot: `(?:(?<!${L}(?:${whole}))\\.)?`,
+    dot: `(?:(?<!${L}(?:${whole}))\\.${NOT_SMALL_NUMBER})?`,
+    start: `(?:${patterns.join("|")})`,
     index: (word) => patterns.findIndex((p) => new RegExp(`^(?:${p})$`, "iu").test(word)),
   };
 };
@@ -47,7 +50,9 @@ export const NO_WORD_AFTER = "(?!\\s+\\p{L})";
 /** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
  *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
 export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string): T => {
-  const found = read(phrase, NO_WORD_AFTER);
+  // «at 9 check-in at Fri 6» is at 9
+  const hasHour = new RegExp(`${L}${at}\\s+\\d{1,2}(?!\\d)`, "iu").test(phrase.slice(0, bare.exec(phrase)?.index ?? 0));
+  const found = read(phrase, hasHour ? "" : NO_WORD_AFTER);
   return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
 };
 
