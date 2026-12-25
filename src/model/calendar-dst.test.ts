@@ -7,7 +7,7 @@ import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { addDays, localTimeZone, startOfDay, startOfMonth } from "@/shared/lib/date";
 import { shiftEvent } from "@/shared/lib/drag";
 import { freeSlots } from "@/shared/lib/free";
-import { expandIcs } from "@/shared/lib/ics/expand";
+import { expandIcs } from "@/shared/lib/ics.test-utils";
 import { parseIcs } from "@/shared/lib/ics/parse";
 import { eventsForDay, layoutDay } from "@/shared/lib/layout";
 import { parseQuick, quickToDraft } from "@/shared/lib/quick";

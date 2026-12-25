@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { expandIcs } from "./ics/expand";
+import { expandIcs } from "./ics.test-utils";
 import { firstIndex } from "./ics/first-index";
 import { parseIcs } from "./ics/parse";
 import { parseRule, ruleStarts, type IcsRule } from "./ics/rule";
@@ -106,7 +106,17 @@ describe("the work for large and old series", () => {
     expect(conversions("20200101T090000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(10);
     expect(conversions("20200101T040000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(10);
     expect(conversions("20200101T090000", "FREQ=DAILY;COUNT=2450;UNTIL=20261001T120000Z")).toBeLessThan(30);
-    expect(conversions("20200101T035900", "FREQ=DAILY;COUNT=2400")).toBeGreaterThan(2_400);
+    // two for every two weeks, and the weeks with a change of the clock day by day
+    expect(conversions("20200101T023000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(3_000);
+  });
+
+  it("a day whose hour was skipped as clocks went forward does not count toward COUNT, whatever day that was", () => {
+    for (let day = 1; day <= 28; day++) {
+      const forward = `202602${String(day).padStart(2, "0")}T020000`;
+      const own = ["BEGIN:VTIMEZONE", "TZID:Own", "BEGIN:DAYLIGHT", `DTSTART:${forward}`, "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "END:DAYLIGHT", "END:VTIMEZONE"].join("\r\n");
+      const last = (clock: string) => dates(ics(own, vevent("UID:1", `DTSTART;TZID=Own:20260110T${clock}`, "RRULE:FREQ=DAILY;COUNT=300"))).at(-1);
+      expect([day, last("023000"), last("090000")]).toEqual([day, "2026-11-06", "2026-11-05"]);
+    }
   });
 
   it("a calendar of many series shows the repeats of each", () => {

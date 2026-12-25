@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/i18n";
 import { addDays } from "@/shared/lib/date";
 import { FEED_ACCOUNT, FEEDS_KEY } from "@/shared/lib/feeds";
+import { nextTask } from "@/shared/lib/slices";
 import { calendarRef } from "./ref";
 import { searchEvents } from "./calendar";
 import { downloadFeed, dropFeedCache, dropRemovedFeeds, forgetFeeds, isCalendarText, listFeedEvents, searchFeedEvents } from "./feeds";
@@ -105,6 +106,60 @@ describe("subscription events", () => {
     await titles();
     expect(fetchFeed).toHaveBeenLastCalledWith("https://example.com/other.ics");
     expect(fetchFeed).toHaveBeenCalledTimes(4);
+  });
+
+  it("a refresh that brings the same file does not read it anew, a changed link neither", async () => {
+    fetchFeed.mockResolvedValue(YOGA);
+    await titles();
+    // the year around the shown days is laid out after them
+    for (let i = 0; i < 100; i++) await nextTask();
+    forgetFeeds();
+    subscribe("https://example.com/moved.ics");
+    const count = vi.spyOn(Date, "UTC");
+    expect(await titles()).toEqual(["Йога", "Матч"]);
+    expect(count).not.toHaveBeenCalled();
+    expect(fetchFeed).toHaveBeenLastCalledWith("https://example.com/moved.ics");
+    count.mockRestore();
+    await titles();
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+  });
+
+  it("a subscription removed while it is searched has no matches", async () => {
+    let finish = (_text: string) => {};
+    fetchFeed.mockReturnValueOnce(new Promise<string>((resolve) => (finish = resolve)));
+    const searching = searchFeedEvents(CALENDAR, "йога", range, 50);
+    saveFeeds(OTHER);
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => (now += 10));
+    finish(YOGA);
+    expect(await searching).toEqual({ events: [] });
+    clock.mockRestore();
+  });
+
+  it("the screen and the reminders that ask at once download the file once", async () => {
+    fetchFeed.mockResolvedValue(YOGA);
+    expect(await Promise.all([titles(), titles()])).toEqual([["Йога", "Матч"], ["Йога", "Матч"]]);
+    expect(fetchFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it("two subscriptions asked for at once each show their own file", async () => {
+    saveFeeds(OTHER, { id: FEED_ID, url: URL });
+    fetchFeed.mockImplementation(async (url: string) => (url === URL ? YOGA : ics(vevent("other", "Другое", 5))));
+    const other = async () => (await listFeedEvents(calendarRef(FEED_ACCOUNT, OTHER.id), range)).map((e) => e.title);
+    expect(await Promise.all([titles(), other()])).toEqual([["Йога", "Матч"], ["Другое"]]);
+  });
+
+  it("a changed file takes the place of the one before, also for the one who is still waiting for that", async () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 10));
+    fetchFeed.mockResolvedValueOnce(ics(...Array.from({ length: 5000 }, (_, i) => vevent(`old${i}`, "Старое", 4))));
+    const waiting = titles();
+    while (!now) await new Promise((done) => setTimeout(done));
+    forgetFeeds();
+    fetchFeed.mockResolvedValue(YOGA);
+    const refreshed = titles();
+    expect(await Promise.all([waiting, refreshed])).toEqual([["Йога", "Матч"], ["Йога", "Матч"]]);
+    vi.restoreAllMocks();
   });
 
   it("without network the last downloaded file is shown and kept for a while", async () => {

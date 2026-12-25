@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expandIcs } from "./ics/expand";
+import { expandIcs } from "./ics.test-utils";
 import { parseIcs } from "./ics/parse";
 
 const ics = (...parts: string[]) => ["BEGIN:VCALENDAR", "VERSION:2.0", ...parts, "END:VCALENDAR"].join("\r\n");

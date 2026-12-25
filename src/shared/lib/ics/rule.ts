@@ -78,6 +78,23 @@ const NIGHT_ENDS = 4;
 const isThere = (time: IcsTime): boolean =>
   !time.time || wallStamp(timeAt(time, toInstant(time))) === wallStamp(time);
 
+const BLOCK_DAYS = 14;
+
+/** Tells the days near no change of the clock, two weeks at a time: a time at night is there on each of them. No zone changes
+ *  its clock and changes it back within that */
+const quietDays = (first: IcsTime): ((day: number) => boolean) => {
+  const offsetAt = (day: number): number => {
+    const noon = { ...onDay(first, day), time: { h: 12, mi: 0, s: 0 } };
+    return wallStamp(noon) - toInstant(noon).getTime();
+  };
+  let known: { block: number; isQuiet: boolean } | undefined;
+  return (day) => {
+    const block = Math.floor(day / BLOCK_DAYS);
+    if (known?.block !== block) known = { block, isQuiet: offsetAt(block * BLOCK_DAYS - 1) === offsetAt((block + 1) * BLOCK_DAYS) };
+    return known.isQuiet;
+  };
+};
+
 /** The starts from the day `earliest` to `lastDay`, without the first one; ends early when the steps run out */
 export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number, steps: Steps): Iterable<IcsTime> {
   const start = dayNumber(first.y, first.mo, first.d);
@@ -86,12 +103,13 @@ export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, las
   const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
   // the days before the first needed one only count toward COUNT
-  const checkedFrom = first.time && (first.customZone || first.time.h < NIGHT_ENDS) ? start : earliest;
+  const nightOnly = first.time && first.time.h < NIGHT_ENDS ? quietDays(first) : () => true;
+  const isCounted = first.customZone ? () => false : nightOnly;
   let produced = 1;
   if (produced >= count) return;
   for (const day of ruleDays(rule, start, from, lastDay, steps)) {
     if (steps.left-- <= 0) return;
-    if (day >= checkedFrom) {
+    if (day >= earliest || !isCounted(day)) {
       const time = onDay(first, day);
       if (!isThere(time)) continue;
       if (until && toInstant(time) > until) return;

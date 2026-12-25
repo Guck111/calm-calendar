@@ -1,4 +1,5 @@
 // Writes of one event, or of one task, go to Google one after another.
+import { nextTask } from "@/shared/lib/slices";
 import { isRemoved } from "./active-account";
 import { eventKey, splitRef } from "./ref";
 import type { From } from "./changes";
@@ -33,13 +34,6 @@ let created = 0;
 export const asWrite = <T>(create: () => Promise<T>): Promise<T> =>
   // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
   afterEarlierWrites(`new ${++created}`, create);
-
-/** the next task of the page: a timer of a window long hidden may wait for a minute */
-const nextTask = () => new Promise<void>((done) => {
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = () => done();
-  port2.postMessage(null);
-});
 
 /** Once no write of this window is on its way or waits for another, the ones that failed too. The answer to a write may
  *  start the next one, as when completed tasks are deleted one by one: it is there by the next task */
