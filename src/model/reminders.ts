@@ -78,6 +78,9 @@ export const buildReminders = (
 const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] =>
   e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
 
+/** by the copy of an event: the key it has, and the account it is of */
+type GivenKeys = Map<string, { key: string; account: string }>;
+
 /** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
  *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet)
  *  @param given the keys given before, by the copy: Rust knows by the key what it has shown. A copy keeps its key when
@@ -85,7 +88,7 @@ const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] 
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
-  given = new Map<string, string>(),
+  given: GivenKeys = new Map(),
 ): RemindedEvent[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   const writable = new Set(calendars.filter(canWrite).map((c) => c.id));
@@ -95,14 +98,14 @@ export const remindedOnce = (
   const shown = events.filter((e) => !hidden.has(e));
   const meetingOf = (e: CalendarEvent) => `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
   const copyOf = (e: CalendarEvent) => `${e.key}\u0000${meetingOf(e)}`;
-  const heldNow = new Set(shown.map((e) => given.get(copyOf(e))));
+  const heldNow = new Set(shown.map((e) => given.get(copyOf(e))?.key));
   const used = new Set<string>();
   const keyOf = (e: CalendarEvent): string => {
-    const before = given.get(copyOf(e));
+    const before = given.get(copyOf(e))?.key;
     const meeting = e.iCalUID && !heldNow.has(meetingOf(e)) && !used.has(meetingOf(e)) ? meetingOf(e) : e.key;
     const key = before && !used.has(before) ? before : meeting;
     used.add(key);
-    given.set(copyOf(e), key);
+    given.set(copyOf(e), { key, account: e.account });
     return key;
   };
   return shown.map((e) => {
@@ -181,8 +184,11 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
   return { byCalendar, failed };
 });
 
-/** of the events of a few days at most each time, for as long as the app runs */
-const givenKeys = new Map<string, string>();
+/** of the events of a few days at most each time, for as long as the app runs or the account is signed in */
+const givenKeys: GivenKeys = new Map();
+signOutFx.done.watch(({ params: account }) => {
+  for (const [copy, given] of givenKeys) if (!account || given.account === account) givenKeys.delete(copy);
+});
 
 /** the schedule goes to Rust as a whole and replaces the previous one */
 export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {

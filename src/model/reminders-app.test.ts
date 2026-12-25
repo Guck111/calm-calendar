@@ -58,6 +58,23 @@ describe("reminder texts and window", () => {
 });
 
 describe("schedule sent to the app", () => {
+  it.each([["ME", ["me@x"]], ["everyone", ["me@x", "work@x"]]])("the reminders kept apart are forgotten with the account that signs out, and only with it: %s", async (who, gone) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const scope = fork({ handlers: [[signOutFx, () => undefined], [fetchStatusFx, () => ({ clientSource: "file", accounts: [] })], [retryFx, () => undefined]] });
+    const [main, team] = ["me@x", "work@x"].map((account) => [`${account} main`, `${account} team`].map((c) => ev(30, { key: c, calendarId: c, account, iCalUID: `${who} ${account}` }))).reduce(([a, b], [x, y]) => [[...a, x], [...b, y]], [[], []] as CalendarEvent[][]);
+    const keysOf = async (events: CalendarEvent[]): Promise<string[]> => {
+      await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
+      const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
+      return items.filter((i) => !i.alert).map((i) => i.key);
+    };
+    const before = await keysOf([...main, ...team]);
+    await allSettled(signOutFx, { scope, params: gone.length > 1 ? (undefined as never) : gone[0] });
+    const after = await keysOf(team);
+    // alone from the start, a copy has the key of its meeting
+    expect(after).toEqual(team.map((e, i) => (gone.includes(e.account) ? before[i] : before[i + 2])));
+  });
+
   it("loads events of two days around now, by calendar, naming those that failed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
