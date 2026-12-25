@@ -31,10 +31,28 @@ let written: Promise<unknown> = Promise.resolve();
 /** once Rust has answered every write of this page: an app that ends earlier would start with the value from before */
 export const keptOnDisk = (): Promise<unknown> => written;
 
+/** the last write of each key by this page */
+const latest = new Map<string, Kept>();
+
 const toFile = (key: string, kept: Kept): Promise<void> => {
-  const writing = invoke<void>("keep_value", { key, kept });
+  latest.set(key, kept);
+  const writing = writeFile(key, kept);
   written = Promise.allSettled([written, writing]);
   return writing;
+};
+
+/** Windows know the numbers of each other by localStorage. While that is full, another one may have written with this number
+ *  or a later one: Rust then leaves the file and tells the number there. This write came after that one, so it goes again
+ *  with a number of its own, unless this page has made a later choice meanwhile */
+const writeFile = async (key: string, kept: Kept): Promise<void> => {
+  // null: the file has this write
+  const there = Number(await invoke<number | null>("keep_value", { key, kept }));
+  if (!(there >= kept.n) || latest.get(key) !== kept) return;
+  last = Math.max(last, there);
+  const again = numbered(key, kept.value);
+  latest.set(key, again);
+  toPage(key, again);
+  await writeFile(key, again);
 };
 
 const numberKey = (key: string): string => `${key}.n`;
@@ -48,7 +66,7 @@ const takenByCrash = (key: string): Kept | undefined => {
   return inFile && inFile.n > numberInPage(key) ? inFile : undefined;
 };
 
-/** settings whose last write did not reach both places */
+/** settings whose last write did not reach both places, in the run before too */
 const apart = new Set<string>();
 
 /** @returns why there is no place for it */
@@ -106,4 +124,6 @@ export const keepSetting = (key: string, value: string): void => {
 for (const key of SETTINGS) {
   const later = takenByCrash(key);
   if (later) toPage(key, later);
+  // the file was not written then: the same choice made again is not one it has
+  else if (file && numberInPage(key) > (file[key]?.n ?? 0)) apart.add(key);
 }

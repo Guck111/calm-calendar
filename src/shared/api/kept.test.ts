@@ -20,8 +20,10 @@ beforeEach(() => {
   mocks.invoke.mockReset().mockImplementation(async (command: string, args?: { key: string; kept: Kept }) => {
     if (command === "kept_values") return broken === "read" ? Promise.reject(new Error("locked")) : structuredClone(file);
     if (broken === "write") throw new Error("disk full");
-    if (args && args.kept.n > (file[args.key]?.n ?? 0)) file[args.key] = args.kept;
-    return undefined;
+    const there = args && file[args.key];
+    if (there && there.n >= args.kept.n) return there.n === args.kept.n && there.value === args.kept.value ? null : there.n;
+    if (args) file[args.key] = args.kept;
+    return null;
   });
 });
 afterEach(() => {
@@ -99,6 +101,8 @@ describe("which choice counts at the start", () => {
     settings.writeJson("calm.theme", "light");
     vi.spyOn(Date, "now").mockReturnValue(1);
     main.writeJson("calm.theme", "system");
+    await new Promise((done) => setTimeout(done));
+    expect(writes()).toHaveLength(3);
     page.clear();
     expect(await theme()).toBe("system");
   });
@@ -116,6 +120,59 @@ describe("which choice counts at the start", () => {
     next.writeJson("calm.theme", "dark");
     expect(file["calm.theme"].value).toBe('"dark"');
   });
+});
+
+describe("two windows with a full localStorage and a clock behind the file: neither sees the numbers of the other", () => {
+  const settled = () => new Promise((done) => setTimeout(done));
+  let windows: Awaited<ReturnType<typeof open>>[];
+  beforeEach(async () => {
+    (await open()).writeJson("calm.theme", "dark");
+    vi.spyOn(Date, "now").mockReturnValue(1);
+    storageIs({ getItem: (k) => page.get(k) ?? null, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
+    windows = [await open(), await open()];
+  });
+
+  it.each([1, 3])("the file has the later choice, after %d in the other window", async (times) => {
+    for (let i = 0; i < times; i++) windows[0].writeJson("calm.theme", i % 2 ? "dark" : "light");
+    await settled();
+    windows[1].writeJson("calm.theme", "system");
+    await settled();
+    expect(file["calm.theme"].value).toBe('"system"');
+    windows[0].writeJson("calm.theme", "light");
+    await settled();
+    expect(file["calm.theme"].value).toBe('"light"');
+  });
+
+  it("two choices in a row in the second window: the last one stays, and the first is not written again", async () => {
+    for (const choice of ["light", "dark", "light"]) windows[0].writeJson("calm.theme", choice);
+    await settled();
+    mocks.invoke.mockClear();
+    windows[1].writeJson("calm.theme", "system");
+    windows[1].writeJson("calm.theme", "dark");
+    await settled();
+    expect(file["calm.theme"].value).toBe('"dark"');
+    expect(mocks.invoke.mock.calls.map(([, { kept }]) => (kept as Kept).value)).toEqual(['"system"', '"dark"', '"dark"']);
+  });
+});
+
+it("a write that went again finds a later one once more, and goes a third time", async () => {
+  const window = await open();
+  vi.spyOn(Date, "now").mockReturnValue(1);
+  mocks.invoke.mockClear().mockResolvedValueOnce(7).mockResolvedValueOnce(20);
+  window.writeJson("calm.theme", "dark");
+  await new Promise((done) => setTimeout(done));
+  expect(mocks.invoke.mock.calls.map(([, { kept }]) => (kept as Kept).n)).toEqual([1, 8, 21]);
+});
+
+it("a write that went again keeps localStorage and the file the same", async () => {
+  const [settings, main] = [await open(), await open()];
+  vi.spyOn(Date, "now").mockReturnValue(5);
+  settings.writeJson("calm.theme", "dark");
+  // both windows wrote before either saw the other
+  page.clear();
+  main.writeJson("calm.theme", "light");
+  await new Promise((done) => setTimeout(done));
+  expect([page.get("calm.theme"), page.get("calm.theme.n"), file["calm.theme"]]).toEqual(['"light"', "6", { n: 6, value: '"light"' }]);
 });
 
 it("the same value is not written again: many parts of a page write theirs as it loads", async () => {
@@ -168,6 +225,33 @@ it("a choice whose write failed is written when it is chosen again, and then no 
   window.writeJson("calm.theme", "dark");
   window.writeJson("calm.theme", "dark");
   expect([file["calm.theme"].value, writes()]).toEqual(['"dark"', ["calm.theme", "calm.theme"]]);
+});
+
+describe("the same choice made again after a new start", () => {
+  it.each(["the first one", "a later one"])("reaches the file when %s did not", async (which) => {
+    if (which === "a later one") (await open()).writeJson("calm.theme", "light");
+    broken = "write";
+    (await open()).writeJson("calm.theme", "dark");
+    await new Promise((done) => setTimeout(done));
+    broken = undefined;
+    (await open()).writeJson("calm.theme", "dark");
+    expect(file["calm.theme"].value).toBe('"dark"');
+  });
+
+  it("is not written when the file has it, was not read, or the choice is of a version without the file", async () => {
+    const again = async () => {
+      mocks.invoke.mockClear();
+      (await open()).writeJson("calm.theme", "dark");
+      return writes();
+    };
+    page.set("calm.theme", '"dark"');
+    expect(await again()).toEqual([]);
+    page.clear();
+    (await open()).writeJson("calm.theme", "dark");
+    expect(await again()).toEqual([]);
+    broken = "read";
+    expect(await again()).toEqual([]);
+  });
 });
 
 it("a storage that is full or switched off does not stop the page, and the file keeps the choice", async () => {

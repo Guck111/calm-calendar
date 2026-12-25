@@ -82,18 +82,19 @@ fn read(dir: &Path) -> Result<Values> {
     }))
 }
 
-fn keep(dir: &Path, key: String, kept: Kept) -> Result<()> {
+/// The number in the file when that is another write, no earlier than this one: the file stays as it is
+fn keep(dir: &Path, key: String, kept: Kept) -> Result<Option<u64>> {
     let limit = limit_of(&key).ok_or_else(|| Error::other("not a value the app keeps".into()))?;
     if kept.value.len() > limit {
         return Err(Error::other(format!("{key} is too long to keep")));
     }
     let _in_use = one_at_a_time();
     let mut values = read(dir)?;
-    if values.get(&key).is_some_and(|there| there.n >= kept.n) {
-        return Ok(());
+    if let Some(there) = values.get(&key).filter(|there| there.n >= kept.n) {
+        return Ok((*there != kept).then_some(there.n));
     }
     values.insert(key, kept);
-    config::write_json(dir, FILE, &values)
+    config::write_json(dir, FILE, &values).map(|()| None)
 }
 
 /// Off the main thread, which would freeze the windows for the time of the disk
@@ -117,7 +118,7 @@ pub(crate) async fn kept_values(app: AppHandle) -> Result<Values> {
 }
 
 #[tauri::command]
-pub(crate) async fn keep_value(app: AppHandle, key: String, kept: Kept) -> Result<()> {
+pub(crate) async fn keep_value(app: AppHandle, key: String, kept: Kept) -> Result<Option<u64>> {
     let kept = with_the_disk(app.clone(), |dir| keep(dir, key, kept)).await;
     crate::checked(&app, Op::SettingsSave, "keep a value of the pages", kept)
 }
@@ -171,10 +172,18 @@ mod tests {
     #[test]
     fn an_older_write_that_comes_later_changes_nothing() {
         let dir = folder("order");
-        for n in [2, 1, 2] {
-            keep(&dir, KEY.into(), value(n, &format!("[{n}]"))).unwrap();
+        for (n, there) in [(2, None), (1, Some(2)), (2, None)] {
+            assert_eq!(keep(&dir, KEY.into(), value(n, &format!("[{n}]"))).unwrap(), there);
         }
         assert_eq!(on_disk(&dir), Some(value(2, "[2]")));
+    }
+
+    #[test]
+    fn another_value_with_the_number_of_the_one_in_the_file_is_told_of_it() {
+        let dir = folder("same-number");
+        assert_eq!(keep(&dir, KEY.into(), value(2, "[1]")).unwrap(), None);
+        assert_eq!(keep(&dir, KEY.into(), value(2, "[2]")).unwrap(), Some(2));
+        assert_eq!(on_disk(&dir), Some(value(2, "[1]")));
     }
 
     #[test]
