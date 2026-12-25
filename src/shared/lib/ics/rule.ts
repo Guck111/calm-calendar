@@ -103,8 +103,8 @@ export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, las
   const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
   // the days before the first needed one only count toward COUNT
-  const nightOnly = first.time && first.time.h < NIGHT_ENDS ? quietDays(first) : () => true;
-  const isCounted = first.customZone ? () => false : nightOnly;
+  const isQuiet = first.time && first.time.h < NIGHT_ENDS ? quietDays(first) : () => true;
+  const isCounted = (day: number): boolean => !first.customZone && isQuiet(day);
   let produced = 1;
   if (produced >= count) return;
   for (const day of ruleDays(rule, start, from, lastDay, steps)) {

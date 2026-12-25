@@ -13,9 +13,9 @@ import { addCalendarDays, DAY_MS, dayNumber, type Duration, durationSize, type I
 const MAX_OCCURRENCES = 5000;
 
 /** Steps through the repeats of one event, enough for a daily series of 130 years; and of all the events together, only the
- *  ones that lead to nothing on the needed days: 40,000 finished series of 60 repeats */
+ *  ones that lead to nothing on the needed days: 125,000 finished series of 60 repeats, more than a file has room for */
 const EVENT_STEPS = 100_000;
-const FILE_STEPS = 5_000_000;
+const FILE_STEPS = 15_000_000;
 /** a repeat takes a step for its period and one for its day */
 const STEPS_SHOWN = 2;
 

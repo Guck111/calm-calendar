@@ -124,6 +124,28 @@ describe("subscription events", () => {
     expect(fetchFeed).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["DTSTAMP:", "dtstamp;X-A=1:"])("a refresh where only the time of writing (%s) is another one is the same file", async (stamp) => {
+    const written = (at: string) => YOGA.replaceAll("END:VEVENT", `${stamp}${at}\r\nEND:VEVENT`);
+    fetchFeed.mockResolvedValue(written("20261109T080000Z"));
+    await titles();
+    for (let i = 0; i < 100; i++) await nextTask();
+    forgetFeeds();
+    fetchFeed.mockResolvedValue(written("20261109T081000Z"));
+    const count = vi.spyOn(Date, "UTC");
+    expect(await titles()).toEqual(["Йога", "Матч"]);
+    expect(count).not.toHaveBeenCalled();
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+    count.mockRestore();
+  });
+
+  it("another title that speaks of a stamp is another file", async () => {
+    fetchFeed.mockResolvedValue(YOGA.replace("SUMMARY:", "SUMMARY:DTSTAMP:1 "));
+    await titles();
+    forgetFeeds();
+    fetchFeed.mockResolvedValue(YOGA.replace("SUMMARY:", "SUMMARY:DTSTAMP:2 "));
+    expect((await titles()).join()).toContain("DTSTAMP:2");
+  });
+
   it("a subscription removed while it is searched has no matches", async () => {
     let finish = (_text: string) => {};
     fetchFeed.mockReturnValueOnce(new Promise<string>((resolve) => (finish = resolve)));
