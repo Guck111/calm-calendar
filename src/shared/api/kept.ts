@@ -31,28 +31,10 @@ let written: Promise<unknown> = Promise.resolve();
 /** once Rust has answered every write of this page: an app that ends earlier would start with the value from before */
 export const keptOnDisk = (): Promise<unknown> => written;
 
-/** the last write of each key by this page */
-const latest = new Map<string, Kept>();
-
 const toFile = (key: string, kept: Kept): Promise<void> => {
-  latest.set(key, kept);
-  const writing = writeFile(key, kept);
+  const writing = invoke<void>("keep_value", { key, kept });
   written = Promise.allSettled([written, writing]);
   return writing;
-};
-
-/** Windows know the numbers of each other by localStorage. While that is full, another one may have written with this number
- *  or a later one: Rust then leaves the file and tells the number there. This write came after that one, so it goes again
- *  with a number of its own, unless this page has made a later choice meanwhile, or localStorage shows one of that window */
-const writeFile = async (key: string, kept: Kept): Promise<void> => {
-  // null: the file has this write
-  const there = Number(await invoke<number | null>("keep_value", { key, kept }));
-  if (!(there >= kept.n) || latest.get(key) !== kept || numberInPage(key) > kept.n) return;
-  last = Math.max(last, there);
-  const again = numbered(key, kept.value);
-  latest.set(key, again);
-  toPage(key, again);
-  await writeFile(key, again);
 };
 
 const numberKey = (key: string): string => `${key}.n`;
@@ -84,7 +66,8 @@ const toPage = (key: string, { n, value }: Kept): unknown => {
 };
 
 let last = 0;
-/** The time: another window may have written since, and the number in a file that was not read is not known */
+/** The time orders the choices of two windows, also while localStorage does not show one the number of the other. Only with
+ *  the clock behind the last number too may Rust take the later choice for an older write, and leave the file as it is */
 const numbered = (key: string, value: string): Kept => {
   last = Math.max(last + 1, numberInPage(key) + 1, (file?.[key]?.n ?? 0) + 1, Date.now());
   return { n: last, value };
