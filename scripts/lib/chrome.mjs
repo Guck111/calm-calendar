@@ -87,6 +87,7 @@ export const capture = async ({ cdp, evaluate }, { path, width, height, scheme, 
     localStorage.setItem("calm.appearance", JSON.stringify({ style: "${style ?? "calm"}", accent: "${accent ?? "yellow"}", display: "auto", text: "auto" }));
     localStorage.setItem("calm.sidebarMode", JSON.stringify("${sidebar}"));
     localStorage.setItem("calm.widgetCompact", "${compact === true}");
+    localStorage.removeItem("calm.feeds");
     for (const [key, value] of Object.entries(${JSON.stringify(storage)})) localStorage.setItem(key, JSON.stringify(value))`);
   await cdp("Page.navigate", { url: `${BASE}${path}` });
   await sleep(2500);

@@ -153,6 +153,7 @@ html {
 
 /* the Windows fonts of these scripts, as in the app */
 html[lang="ja"] { --fallback: "Segoe UI", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif; }
+html[lang="ko"] { --fallback: "Segoe UI", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; overflow-wrap: break-word; }
 html[lang="zh-Hans"] { --fallback: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
 html:is([lang="hi"], [lang="bn"]) { --fallback: "Segoe UI", "Nirmala UI", system-ui, sans-serif; }
 

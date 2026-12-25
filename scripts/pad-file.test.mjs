@@ -27,11 +27,9 @@ describe("the PAD descriptor on the website", () => {
   });
 
   it("lists the app's languages by their names in the PAD specification", () => {
-    const padNames = { en: "English", ru: "Russian", uk: "Ukrainian", be: "Byelorussian", es: "Spanish", fr: "French", pt: "Portuguese", de: "German", ja: "Japanese", zh: "ChineseSimplified", hi: "Hindi", ar: "Arabic", bn: "Bengali" };
+    const padNames = { en: "English", ru: "Russian", uk: "Ukrainian", be: "Byelorussian", es: "Spanish", fr: "French", pt: "Portuguese", de: "German", ja: "Japanese", ko: "Korean", zh: "ChineseSimplified", hi: "Hindi", ar: "Arabic", bn: "Bengali" };
     const listed = field("Program_Language").split(",");
-    // the file describes the version people download: Korean joins it with the website, on the day of its release
-    const released = LANGS.filter((code) => code !== "ko");
-    expect(listed.toSorted()).toEqual(released.map((code) => padNames[code]).toSorted());
+    expect(listed.toSorted()).toEqual(LANGS.map((code) => padNames[code]).toSorted());
   });
 
   it("gives one installer size in bytes, kilobytes and megabytes", () => {
