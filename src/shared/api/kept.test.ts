@@ -125,6 +125,26 @@ it("the same value is not written again: many parts of a page write theirs as it
   expect(writes()).toEqual(["calm.theme"]);
 });
 
+it("a list of subscriptions that found no room leaves the one before it in the windows, now and at the next start", async () => {
+  (await open()).writeJson("calm.feeds", ["one"]);
+  const room = [...page].join().length;
+  use({
+    getItem: (k) => page.get(k) ?? null,
+    setItem: (k, v) => {
+      if ([...new Map([...page, [k, v]])].join().length > room) throw new Error("QuotaExceededError");
+      page.set(k, v);
+    },
+    removeItem: (k) => void page.delete(k),
+  });
+  const window = await open();
+  window.writeJson("calm.feeds", ["one", "two"]);
+  expect(window.readJson("calm.feeds", null)).toEqual(["one"]);
+  expect((await open()).readJson("calm.feeds", null)).toEqual(["one"]);
+  // room again: the file has the whole list
+  use({ getItem: (k) => page.get(k) ?? null, setItem: (k, v) => void page.set(k, v) });
+  expect((await open()).readJson("calm.feeds", null)).toEqual(["one", "two"]);
+});
+
 it("a storage that is full or switched off does not stop the page, and the file keeps the choice", async () => {
   (await open()).writeJson("calm.theme", "dark");
   use({ getItem: () => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("SecurityError"); }, removeItem: () => {} });

@@ -12,7 +12,8 @@ const SETTINGS = [
   "calm.freeSlots", "calm.uiSound", "calm.widgetCompact", "calm.widgetPlace", "calm.calmHint", "calm.koreanHint", "calm.welcome",
   "calm.rating", "calm.updateLater", "calm.updateLaterDay",
 ];
-export const isSetting = (key: string): boolean => SETTINGS.includes(key);
+/** in a browser there is no file */
+export const isSetting = (key: string): boolean => inTauri && SETTINGS.includes(key);
 
 /** n grows with every write */
 type Kept = { n: number; value: string };
@@ -49,21 +50,10 @@ const takenByCrash = (key: string): Kept | undefined => {
 
 /** @returns why there is no place for it */
 const toPage = (key: string, { n, value }: Kept): unknown => {
-  // the number last: cut between the two, the value is taken from the file, where it is the same
-  const save = () => {
+  try {
+    // the number last: cut between the two, the value is taken from the file, where it is the same
     saveText(key, value);
-    saveText(numberKey(key), String(n));
-  };
-  try {
-    save();
-    return undefined;
-  } catch {
-    // no space: drop the old value and write again. If that fails too, it must not stay for the next start
-    removeText(key);
-    removeText(numberKey(key));
-  }
-  try {
-    return save();
+    return saveText(numberKey(key), String(n));
   } catch (e) {
     return e;
   }
@@ -76,14 +66,6 @@ const numbered = (key: string, value: string): Kept => {
   return { n: last, value };
 };
 
-/** Fails when the value is not on the disk: in the app that is for the file to say */
-const keep = async (key: string, value: string): Promise<void> => {
-  const kept = numbered(key, value);
-  const noPlace = toPage(key, kept);
-  if (inTauri) await toFile(key, kept);
-  else if (noPlace) throw noPlace;
-};
-
 /** The value the last run left and the way to write the next ones */
 export const keptValue = (key: string) => {
   const text = readText(key);
@@ -92,14 +74,29 @@ export const keptValue = (key: string) => {
     value,
     /** the file does not have this value yet: the first start after an update, or the last write to it failed */
     notInFile: file !== undefined && value !== null && value !== file[key]?.value,
-    keep: (next: string): Promise<void> => keep(key, next),
+    /** Fails when the value is not on the disk: in the app that is for the file to say */
+    keep: async (next: string): Promise<void> => {
+      const kept = numbered(key, next);
+      let noPlace = toPage(key, kept);
+      if (noPlace) {
+        // drop the old value and write again. If that fails too, it must not stay for the next start
+        removeText(key);
+        removeText(numberKey(key));
+        noPlace = toPage(key, kept);
+      }
+      if (inTauri) await toFile(key, kept);
+      else if (noPlace) throw noPlace;
+    },
   };
 };
 
-/** A failed write is in the log of Rust: the choice holds while the app runs, and localStorage keeps it as before */
+/** Without room in localStorage the windows keep the choice before, as they always did, and the file has the new one. A
+ *  failed write of the file is in the log of Rust */
 export const keepSetting = (key: string, value: string): void => {
-  if (!inTauri) saveText(key, value);
-  else if (readText(key) !== value) keep(key, value).catch(() => {});
+  if (readText(key) === value) return;
+  const kept = numbered(key, value);
+  toPage(key, kept);
+  toFile(key, kept).catch(() => {});
 };
 
 // before any module of the page reads its settings: they all import this one
