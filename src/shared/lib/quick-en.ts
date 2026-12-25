@@ -84,7 +84,7 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   }
 
   // "Nov 5", "November 5th, 2027"
-  const monthFirst = cut.takeWhere(re(`(?:on\\s+)?${MONTH}\\s+(\\d{1,2})${ORDINAL}${YEAR}`), (m) => {
+  const monthFirst = cut.takeWhere(re(`(?:(?<!-)on\\s+)?${MONTH}\\s+(\\d{1,2})${ORDINAL}${YEAR}`), (m) => {
     const [phrase, at] = [m.input as string, m.index as number];
     return /on\s/iu.test(m[0]) || !isDayFirst(phrase.slice(0, at), phrase.slice(at + m[0].length));
   });
@@ -93,7 +93,7 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
     return { date: upcomingDate(today, MONTHS.index(monthFirst[1]), Number(monthFirst[2]), year) };
   }
   // "5 Nov", "5th of November"
-  const dayFirst = cut.take(re(`(?:on\\s+)?(\\d{1,2})${ORDINAL}\\s+(?:of\\s+)?${MONTH}${YEAR}`));
+  const dayFirst = cut.take(re(`(?:(?<!-)on\\s+)?(\\d{1,2})${ORDINAL}\\s+(?:of\\s+)?${MONTH}${YEAR}`));
   if (dayFirst) {
     const year = dayFirst[3] ? Number(dayFirst[3]) : null;
     return { date: upcomingDate(today, MONTHS.index(dayFirst[2]), Number(dayFirst[1]), year) };
@@ -188,8 +188,8 @@ const DAY_WORDS = [
   // not the day of a date: "Fri 6 Nov"
   ...WEEKDAYS.map((w) => `(?:(?:on|next)\\s+)?(?:${w})${shortDot(5)}(?!\\s+\\d{1,2}\\s+${MONTHS.name})`),
   // before "Nov 6 10", so that "Room 5 Nov 6" does not become the fifth
-  `(?:on\\s+)?(?:(?<=${BEFORE_DATE})\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}${MONTHS.dot}`,
-  `(?:on\\s+)?(?<!${BEFORE_DATE}\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}\\.?\\s+\\d{1,2}${ORDINAL}`,
+  `(?:(?<!-)on\\s+)?(?:(?<=${BEFORE_DATE})\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}${MONTHS.dot}`,
+  `(?:(?<!-)on\\s+)?(?<!${BEFORE_DATE}\\d{1,2}\\s+|${SURE_DAY})${MONTHS.name}\\.?\\s+\\d{1,2}${ORDINAL}`,
 ].join("|");
 const BARE_HOUR = new RegExp(
   `${L}(${DAY_WORDS})\\s+${HOUR}${NOT_AMOUNT}(?!\\s*(?:[ap]\\.?m|m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|st|nd|rd|th|of)(?![\\p{L}]))`,

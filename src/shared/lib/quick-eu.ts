@@ -149,7 +149,8 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   const MONTH = `(${v.months.name})\\.?`;
   const OF = v.of ? `(?:\\s+(?:${v.of}))?` : "";
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
-  const ON_DATE = opt(v.onDate);
+  // not the end of a word, «rappelle-le 14 novembre»
+  const ON_DATE = v.onDate ? `(?:(?<!-)(?:${v.onDate})\\s+)?` : "";
   const DAY = "(0?[1-9]|[12]\\d|3[01])";
   const MON = "(0?[1-9]|1[0-2])";
   const year = (s?: string) => (s ? (s.length === 2 ? 2000 + Number(s) : Number(s)) : null);
@@ -215,7 +216,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   ];
 
   /** marked — the time has an «h», so another «17h» is the next time, not a length of 17 hours.
-   *  unsure — «14h» with nothing else that makes it a time: in «demain 9 vol 14h» it is a length. short — «2h». late — a Spanish «14h», which is a length once «9 hs» follows a day. end — what must not
+   *  unsure — «14h» with nothing else that makes it a time: in «demain 9 vol 14h» it is a length. short — «2h». late — a Spanish «14h» or «voo de 14h», a length once «9 hs» follows a day. end — what must not
    *  follow an hour with no mark */
   const parseTime = (cut: Cut, evening: boolean, end: string): (TimeRange & { marked?: boolean; unsure?: boolean; short?: boolean; late?: boolean }) | null => {
     if (cut.take(re(`${AT}(?:${v.noon})`))) return { h: 12, m: 0 };
@@ -258,7 +259,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
         const m = cut.takeWhere(r, ([text]) => accept(text));
         if (!m) continue;
         const [h, min] = read(m);
-        if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]), unsure: isUnsure(m[0]), short: SHORT.test(m[0]) };
+        if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]), unsure: isUnsure(m[0]), short: SHORT.test(m[0]), late: /(?<!\p{L})de\s+$/iu.test(String(m.input).slice(0, m.index)) };
       }
       return null;
     };

@@ -28,7 +28,8 @@ export const parseQuickEs = makeEuParser({
     "diciembre",
   ]),
   of: "de|del",
-  onDate: "(?:el\\s+)?d[ií]a|el",
+  // not «todo el día 14 de noviembre»
+  onDate: "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|el)\\s+)d[ií]a|(?<!todo\\s+)el",
   numericDate: "slash",
   weekdays: [
     "lun(?:es)?",
@@ -54,7 +55,7 @@ export const parseQuickEs = makeEuParser({
   am: `(?:de|por)\\s+la\\s+(?:${MAÑANA}|madrugada)`,
   pm: "(?:de|por)\\s+la\\s+(?:tarde|noche)|del\\s+mediod[ií]a",
   noon: "(?:al\\s+|el\\s+)?mediod[ií]a",
-  midnight: "(?:la\\s+)?medianoche",
+  midnight: "(?:a\\s+)?(?:la\\s+)?medianoche",
   forWord: "durante|por",
   minute: "min(?:utos?)?|m",
   hour: "h(?:oras?)?|hr?s?",
