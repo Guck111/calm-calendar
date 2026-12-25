@@ -3,14 +3,14 @@
 // https://developers.google.com/workspace/calendar/api/concepts/inviting-attendees-to-events
 import type { Write } from "./changes";
 import { eventsPath, getEvent, notifyOfChange, one, saveQuery } from "./event-requests";
-import { changedFields, eventBody, type FullEvent, instant } from "./google-events";
+import { changedFields, eventBody, type FullEvent, instant, toCalendarEvent } from "./google-events";
 import { ownCalendarOf } from "./own-calendars";
 import { fetchAllPages, readFresh } from "./pages";
 import { splitRef } from "./ref";
 import { notInGoogle } from "./repeated-save";
 import { recurrenceEdited } from "./series/plan";
 import { calendarOf, occurrenceAt, onDayNow } from "./series/read";
-import type { EventDraft } from "./types";
+import type { CalendarEvent, EventDraft } from "./types";
 
 type Body = Record<string, unknown>;
 
@@ -23,6 +23,10 @@ const without = (body: Body, fields: string[]): Body => Object.fromEntries(Objec
 
 /** the fields of a change that every guest is to see */
 const sharedFields = (body: Body): Body => without(body, OF_EACH_COPY);
+
+const changesOwn = (body: Body): boolean => OF_EACH_COPY.some((field) => field in body);
+/** the save changes what each account has for itself: Google does not bring that from the organizer */
+export const changesOwnFields = (draft: EventDraft): boolean => changesOwn(changedFields(eventBody(draft), draft.baseline));
 
 /** the save changes what the guests see, or finishes an earlier one that did */
 export const changesShared = (draft: EventDraft): boolean =>
@@ -84,18 +88,30 @@ export const onOrganizersDay = <T>(write: Write, { draft, event }: OrganizersCop
     return there && change({ draft: asOrganizer(now), event: there, isMoved });
   });
 
+/** left: what is to be changed in the copy on screen, if anything. comes: Google brings all of that from the organizer anyway.
+ *  before: the organizer's day as it was, when the one on screen is of the series before its split */
+type AfterOrganizer = { left?: Body; comes?: boolean; before?: CalendarEvent };
+
+/** A change of the copy on screen that comes from the organizer anyway is written only to be seen sooner: the meeting has been
+ *  changed and its guests told, so a failure here is none of the change */
+export const unlessItComes = async (comes: boolean | undefined, write: Promise<unknown>): Promise<void> => {
+  await write.catch((e: unknown) => {
+    if (!comes) throw e;
+  });
+};
+
 /** The organizer's copy first, its guests get the emails. What is left goes to the copy on screen, the new time too: that
- *  copy is right at once, whenever Google passes the change on
- *  @returns what is left to be changed in the copy on screen; undefined: nothing */
-export const changeOrganizersCopy = async (write: Write, shown: EventDraft, changed: Body, found?: OrganizersCopy): Promise<Body | undefined> => {
+ *  copy is right at once, whenever Google passes the change on */
+export const changeOrganizersCopy = async (write: Write, shown: EventDraft, changed: Body, found?: OrganizersCopy): Promise<AfterOrganizer> => {
   const shared = sharedFields(changed);
   const copy = Object.keys(shared).length ? (found ?? (await organizersCopy(shown))) : undefined;
   const taken = copy && (await onOrganizersDay(write, copy, async ({ draft, event, isMoved }) => {
     const patch = notInGoogle(event, shared);
     if (Object.keys(patch).length) await write.send(draft.calendarId, "PATCH", one(event.id), saveQuery(draft, notifyOfChange(draft)), patch);
     write.touch(calendarOf(shown));
-    return { left: isMoved ? {} : without(changed, OF_ORGANIZER) };
+    if (isMoved) return { before: toCalendarEvent(draft.calendarId, event) ?? undefined };
+    const left = without(changed, OF_ORGANIZER);
+    return Object.keys(left).length ? { left, comes: !changesOwn(changed) } : {};
   }));
-  if (!taken) return changed;
-  return Object.keys(taken.left).length ? taken.left : undefined;
+  return taken ?? { left: changed };
 };

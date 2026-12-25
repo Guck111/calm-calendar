@@ -14,9 +14,9 @@ import { forgetCalendarsOfOthers } from "@/shared/api/own-calendars";
 import type { AppError, AuthStatus, Calendar, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { forgetMovesOfOthers } from "@/shared/api/write-queue";
 import { addDays, addMinutes } from "@/shared/lib/date";
-import { $draft, $editorError, draftChanged, eventMoved, eventOpened, eventPatched, moveFx, saveClicked, scopeChosen } from "./editor";
+import { $draft, $editorError, draftChanged, eventMoved, eventOpened, eventPatched, moveFx, patchFx, saveClicked, saveFx, scopeChosen } from "./editor";
 import { fromEvent } from "./event-draft";
-import { undoTimerFx } from "./undo";
+import { undoClicked, undoTimerFx } from "./undo";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
@@ -250,7 +250,7 @@ describe("this and following", () => {
   it("the copy on screen failed after the organizer's: the next save finishes it with no second email", async () => {
     isSlow = true;
     refused = (method, calendar) => (method === "PATCH" && calendar === GUEST ? OFFLINE : undefined);
-    const scope = await series(0, LATER);
+    const scope = await series(0, { ...LATER, colorId: "5" });
     expect(scope.getState($editorError)).toBeTruthy();
     expect(scope.getState($draft)).not.toBeNull();
     refused = () => undefined;
@@ -279,6 +279,19 @@ describe("this and following", () => {
     expect(google[HOST]).toHaveLength(3);
   });
 
+  it("a day still on screen from before the split is dragged and put back: to its time in the new series", async () => {
+    meet({ ...timed(11), ...DAILY });
+    const before = await shown();
+    isSlow = true;
+    const scope = app();
+    await saveForm(scope, before[2], LATER, "following");
+    const split = await timesIn(HOST);
+    await drag(scope, before[3], 10);
+    expect(await timesIn(HOST)).not.toEqual(split);
+    await allSettled(undoClicked, { scope });
+    expect(await timesIn(HOST)).toEqual(split);
+  });
+
   it("a day still on screen from before the split is moved in the new series", async () => {
     meet({ ...timed(11), ...DAILY });
     const before = await shown();
@@ -302,6 +315,8 @@ describe("this and following", () => {
     meet({ ...timed(11), ...DAILY });
     const draft = fromEvent((await shown())[2], DAILY.recurrence);
     expect(await saveEditedEvent({ ...draft, title: "Plans" }, "following")).toEqual({ newSeries: true });
+    const first = fromEvent((await shown())[0], google[GUEST][0].recurrence as string[]);
+    expect(await saveEditedEvent({ ...first, title: "Talks" }, "following")).toBeUndefined();
   });
 
   it("the new series may have been made, and the next save is of that day alone: the organizer takes it back and tells the guests", async () => {
@@ -327,6 +342,42 @@ describe("this and following", () => {
   it("a color alone changes the series of the copy on screen", async () => {
     await series(0, { colorId: "5" });
     expect(writes()).toEqual([`PATCH ${GUEST}`]);
+  });
+});
+
+describe("the organizer has the change, and the copy on screen fails", () => {
+  const ALL: [string, Partial<RawEvent>, (scope: App, event: CalendarEvent) => Promise<unknown>][] = [
+    ["a drag", {}, (scope, event) => drag(scope, event)],
+    ["the form", {}, (scope, event) => saveForm(scope, event, { title: "Plans" })],
+    ["\"This and following\" from the first day", DAILY, (scope, event) => saveForm(scope, event, { title: "Plans" }, "following")],
+  ];
+  const failing = async (raw: Partial<RawEvent>, change: (scope: App, event: CalendarEvent) => Promise<unknown>) => {
+    meet({ ...timed(11), ...raw });
+    isSlow = true;
+    const [event] = await shown();
+    refused = (method, calendar) => (method === "PATCH" && calendar === GUEST ? OFFLINE : undefined);
+    const scope = app();
+    const said = vi.fn();
+    createWatch({ unit: moveFx.failData, fn: said, scope });
+    createWatch({ unit: patchFx.failData, fn: said, scope });
+    createWatch({ unit: saveFx.failData, fn: said, scope });
+    await change(scope, event);
+    expect(writes()).toEqual([`PATCH ${HOST}`, `PATCH ${GUEST}`]);
+    return said;
+  };
+
+  it.each(ALL)("%s: no error, as the meeting is changed, and Google brings it", async (_, raw, change) => {
+    expect(await failing(raw, change)).not.toHaveBeenCalled();
+    passOn();
+    expect((await shown()).map(timeOf)).toEqual(await timesIn(HOST));
+    expect((await shown())[0].title).toBe(google[HOST][0].summary);
+  });
+
+  it.each([
+    ["the form", {}, (scope: App, event: CalendarEvent) => saveForm(scope, event, { title: "Plans", colorId: "5" })],
+    ["\"This and following\"", DAILY, (scope: App, event: CalendarEvent) => saveForm(scope, event, { title: "Plans", colorId: "5" }, "following")],
+  ])("%s with a color, which Google does not bring: the error is shown", async (_, raw, change) => {
+    expect(await failing(raw, change)).toHaveBeenCalledWith(expect.objectContaining(OFFLINE));
   });
 });
 

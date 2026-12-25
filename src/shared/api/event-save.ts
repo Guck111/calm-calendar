@@ -9,7 +9,7 @@ import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { splitRef } from "./ref";
-import { changeOrganizersCopy, changesShared, onOrganizersDay, type OrganizersCopy, organizersCopy } from "./organizer-copy";
+import { changeOrganizersCopy, changesOwnFields, changesShared, onOrganizersDay, type OrganizersCopy, organizersCopy, unlessItComes } from "./organizer-copy";
 import { notInGoogle } from "./repeated-save";
 import { recurrenceEdited } from "./series/plan";
 import { calendarOf, onDayNow, openedDayNow } from "./series/read";
@@ -45,9 +45,9 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
 };
 
 /** before: what is to be known of the event before the change, in the calendar and under the id it has now */
-const patchDay = <T>(
-  draft: EventDraft & { id: string }, changed: (keyof EventDraft)[], before?: (calendarId: string, id: string) => Promise<T>,
-): Promise<T | undefined> => {
+const patchDay = (
+  draft: EventDraft & { id: string }, changed: (keyof EventDraft)[], before?: (calendarId: string, id: string) => Promise<CalendarEvent | undefined>,
+): Promise<CalendarEvent | undefined> => {
   const full: Record<string, unknown> = draftToBody(draft);
   // Stryker disable next-line ArrayDeclaration: no field of the request has the name Stryker puts in
   const keys = new Set(changed.flatMap((k) => BODY_FIELDS[k] ?? []));
@@ -57,9 +57,9 @@ const patchDay = <T>(
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
-        const left = await changeOrganizersCopy(write, day, body);
-        if (left) await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft, notifyOfChange(draft)), left);
-        return known;
+        const { left, comes, before: organizers } = await changeOrganizersCopy(write, day, body);
+        if (left) await unlessItComes(comes, write.send(calendarId, "PATCH", one(day.id), saveQuery(draft, notifyOfChange(draft)), left));
+        return organizers ?? known;
       })));
 };
 
@@ -136,7 +136,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   if (draft.creation && !draft.splitSeries) await removeCreated(send, draft.creation, organizers ? { sendUpdates: "all" } : notify(draft));
   const changed = changedFields(body, draft.baseline);
   // the organizer's copy first: without it nothing is changed, also not the calendar of this one
-  const left = await changeOrganizersCopy(write, draft, changed, organizers);
+  const { left, comes } = await changeOrganizersCopy(write, draft, changed, organizers);
   const calendarId = await inChosenCalendar(send, draft);
   // nothing changed: no request, so guests don't get an empty update
   if (!left || !Object.keys(left).length) return false;
@@ -148,7 +148,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
     if (Object.keys(patch).length) await send(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
   };
-  await sendChanged().catch((e: unknown) => {
+  await unlessItComes(comes, sendChanged()).catch((e: unknown) => {
     throw staysPut(draft) ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
   return false;
@@ -165,9 +165,10 @@ const saveOrganizersSeries = async (write: Write, shown: EventDraft, organizers:
   // the opened day was the first one, and the change may have reached this copy already
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day, so nothing is given back
   const changedWhole = { answersBack: [] };
-  return saveFollowing(write, { ...shown, ...changedWhole, addMeet: undefined }).catch((e: unknown) => {
+  await unlessItComes(!changesOwnFields(shown), saveFollowing(write, { ...shown, ...changedWhole, addMeet: undefined })).catch((e: unknown) => {
     throw withProgress(e, changedWhole);
   });
+  return false;
 };
 
 const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;
