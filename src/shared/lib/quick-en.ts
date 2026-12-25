@@ -86,7 +86,7 @@ const parseDate = (cut: Cut, now: Date): DateHit | null => {
   // "Nov 5", "November 5th, 2027"
   const monthFirst = cut.takeWhere(re(`(?:on\\s+)?${MONTH}\\s+(\\d{1,2})${ORDINAL}${YEAR}`), (m) => {
     const [phrase, at] = [m.input as string, m.index as number];
-    return /^on\s/iu.test(m[0]) || !isDayFirst(phrase.slice(0, at), phrase.slice(at + m[0].length));
+    return /on\s/iu.test(m[0]) || !isDayFirst(phrase.slice(0, at), phrase.slice(at + m[0].length));
   });
   if (monthFirst) {
     const year = monthFirst[3] ? Number(monthFirst[3]) : null;

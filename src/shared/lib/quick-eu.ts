@@ -268,7 +268,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     const marked = takeFirst(cut, marks.singles);
     if (!marked) return take(() => true);
     const [h, m] = [withPart(Number(marked[1]), marked[3], evening), Number(marked[2] ?? 0)];
-    return validTime(h, m) ? { h, m, marked: true, unsure: isUnsure(marked[0]), late: h >= 13 } : null;
+    return validTime(h, m) ? { h, m, marked: true, unsure: isUnsure(marked[0]), late: true } : null;
   };
 
   /** prefixed — only with «на/pendant/für»: such durations are removed before the time, otherwise «pendant 2h» would become 02:00 */
