@@ -220,7 +220,7 @@ describe("a meeting several accounts were invited to", () => {
     expect(meeting).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary", id: "m-work@x" }] });
   });
 
-  it("found in an account that organizes it, opens with that copy to delete too and its guests to tell", async () => {
+  it("found in two accounts, opens the copy of the one that organizes it, with the other to delete too", async () => {
     const owned = (account: string) => ({ ...calendar(account), owned: true as const });
     const guests = [{ email: "work@x", self: true }, { email: "kate@x" }];
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
@@ -231,7 +231,8 @@ describe("a meeting several accounts were invited to", () => {
       params: { query: "planning", calendars: [owned("me@x"), owned("work@x")], id: 1 },
     });
     const [meeting] = (found.value as { results: CalendarEvent[] }).results;
-    expect(meeting.alsoIn).toEqual([expect.objectContaining({ calendarId: "work@x|primary", own: true, notifiesGuests: true })]);
+    expect(meeting.alsoIn).toEqual([expect.objectContaining({ calendarId: "me@x|primary", own: true })]);
+    expect(meeting).toMatchObject({ calendarId: "work@x|primary", attendees: guests });
   });
 
   it("keeps the copies of one meeting together within the 40 results", async () => {

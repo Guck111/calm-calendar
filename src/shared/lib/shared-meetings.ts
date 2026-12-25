@@ -18,6 +18,7 @@ const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
 
 /**
  * Meetings in calendars of two or more accounts: the copy that stays and the copies of other accounts it stands for.
+ * The account that organizes the meeting in a calendar of its own comes before the order of the accounts.
  * Copies in the account of the one that stays (two of its calendars) stay too: Google shows them the same way,
  * and the one in the account's own calendar stands for the others
  * @param events events of all calendars in account order
@@ -27,7 +28,9 @@ export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own
   const kept = new Map<CalendarEvent, CalendarEvent[]>();
   for (const copies of byMeeting(events).values()) {
     if (new Set(copies.map((c) => c.account)).size < 2) continue;
-    const first = copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
+    // Google passes on to the guests only what is changed in the copy of the organizer
+    const mine = copies.find((c) => own.has(c.calendarId) && writable.has(c.calendarId) && c.organizerSelf);
+    const first = mine ?? copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
     const main = copies.find((c) => c.account === first.account && own.has(c.calendarId)) ?? first;
     kept.set(main, copies.filter((c) => c.account !== main.account));
   }
