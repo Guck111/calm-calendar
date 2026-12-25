@@ -80,18 +80,17 @@ const copyOf =
  *  a copy there is deleted with it */
 export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): CalendarEvent[] => {
   const kept = sharedCopies(events, writable, own);
-  const mine = new Set(events.filter((e) => e.iCalUID && own.has(e.calendarId)).map(meetingKey));
-  if (!kept.size && !mine.size) return events;
-  const meetings = byMeeting(events);
+  if (!kept.size && !events.some((e) => e.iCalUID && own.has(e.calendarId))) return events;
+  const copiesOf = new Map([...byMeeting(events).values()].flatMap(byDay).flatMap((copies) => copies.map((e) => [e, copies] as const)));
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
     const others = kept.get(e);
     if (!others) {
-      const copies = organizedByTeamCalendar(e) ? meetings.get(meetingKey(e)) : undefined;
-      const answersInCopies = copies?.map((c) => ({ calendarId: c.calendarId, attendance: myAnswer(c, own) }));
+      const copies = copiesOf.get(e);
+      const answersInCopies = !organizedByTeamCalendar(e) ? undefined : copies?.map((c) => ({ calendarId: c.calendarId, attendance: myAnswer(c, own) }));
       const answered = { ...e, ...(answersInCopies ? { answersInCopies } : {}) };
-      const ownCopyOnScreen = mine.has(meetingKey(e)) && (!own.has(e.calendarId) || declinedInAccount(answered));
+      const ownCopyOnScreen = copies?.some((c) => own.has(c.calendarId)) && (!own.has(e.calendarId) || declinedInAccount(answered));
       return [{ ...answered, ...(ownCopyOnScreen ? { ownCopyOnScreen } : {}) }];
     }
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};

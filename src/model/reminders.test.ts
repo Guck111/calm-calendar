@@ -226,6 +226,12 @@ describe("one meeting two accounts were invited to", () => {
     expect([keys([guest, organizer]), keys([organizer])]).toEqual([keys([guest]), keys([guest])]);
   });
 
+  it("copies that have split keep each its own reminder when the other goes", () => {
+    const later = copy("work", "B", { reminders: [10], start: new Date(2026, 10, 4, 20), end: new Date(2026, 10, 4, 21) });
+    const keyOfLater = (events: CalendarEvent[]) => remind(events).find((r) => r.start === later.start.getTime())?.key;
+    expect(keyOfLater([copy("home", "A", { reminders: [10] }), later])).toBe(keyOfLater([later]));
+  });
+
   it("two calendars of one account remind each for itself, and so do two days of a series at one time", () => {
     const days = ["2026-11-04T19:00:00Z", "2026-11-05T19:00:00Z"].map((dateTime, i) => copy("home", "A", { key: `d${i}`, reminders: [10], originalStart: { dateTime } }));
     for (const events of [[copy("home", "A", { reminders: [10] }), copy("work", "A", { reminders: [10] })], days]) {

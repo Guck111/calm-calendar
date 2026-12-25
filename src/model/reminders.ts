@@ -92,7 +92,7 @@ export const remindedOnce = (
   const named = new Set<string>();
   /** Rust knows by the key what it has shown: it stays when another copy of the meeting comes to be the one on screen */
   const keyOf = (e: CalendarEvent): string => {
-    const meeting = `${e.iCalUID}\u0000${plannedAt(e)}`;
+    const meeting = `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
     if (!e.iCalUID || named.has(meeting)) return e.key;
     named.add(meeting);
     return meeting;

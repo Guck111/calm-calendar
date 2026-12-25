@@ -28,14 +28,27 @@ describe("one meeting in several accounts", () => {
     expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
   });
 
+  it("two days of a series at one time in a team calendar each have the answers of their own copies", () => {
+    const TEAM = "t@group.calendar.google.com";
+    const day = (key: string, account: string, calendar: string, planned: number, answer: "declined" | "accepted") => ({
+      ...ev(key, account, calendar, at(5, 9), "s"), originalStart: { dateTime: at(planned, 9).toISOString() },
+      organizerSelf: calendar === TEAM, attendees: [{ email: "me", self: calendar !== TEAM, responseStatus: answer }],
+    });
+    const events = [day("m4", "me", "primary", 4, "declined"), day("m5", "me", "primary", 5, "accepted"), day("t4", "me", TEAM, 4, "declined"), day("t5", "me", TEAM, 5, "accepted")];
+    const merged = mergeSharedMeetings(events, new Set(), new Set(["me\u0000primary"]));
+    expect(merged.filter((e) => e.calendarId.endsWith(TEAM)).map((e) => [e.key, [...new Set(e.answersInCopies?.map((c) => c.attendance))]])).toEqual([["t4", ["declined"]], ["t5", ["possible"]]]);
+  });
+
   it("a day the other account does not have as one of a series is still the same meeting", () => {
     const events = [{ ...ev("m", "me", "primary", at(5, 9), "s"), originalStart: { dateTime: "2026-11-05T08:00:00Z" } }, ev("w", "work", "primary", at(5, 9), "s")];
     expect(mergeSharedMeetings(events, new Set()).map((e) => e.key)).toEqual(["m"]);
   });
 
   it("events without an iCalUID are never merged", () => {
-    const events = [ev("a", "me", "primary", at(4, 9)), ev("b", "work", "primary", at(4, 9))];
+    const events = [ev("a", "me", "primary", at(4, 9)), ev("b", "work", "primary", at(4, 9)), ev("t", "me", "t@group.calendar.google.com", at(4, 9))];
     expect(mergeSharedMeetings(events, new Set())).toEqual(events);
+    const mine = ev("mine", "me", "primary", at(5, 9), "x");
+    expect(mergeSharedMeetings([...events, mine], new Set(), new Set([mine.calendarId]))).toEqual([...events, mine]);
   });
 
   it("the writable copy stays, other accounts go to alsoIn, a copy in another calendar of the same account stays as is", () => {
