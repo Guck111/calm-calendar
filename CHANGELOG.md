@@ -19,6 +19,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- **An event you deleted no longer comes back after a crash or a power cut.** The app now saves the deletion to the disk as soon as you choose it and sends it to Google at the next start.
 - **What you type in a task is no longer lost** when your Google sign-in expires, also if the app finds it out only as you save, when you click another task in the widget, or when Google is only just answering about a new task.
 - A subtask you were typing is there at once after you sign in again.
 - When Google does not give the tasks of one of your accounts, they stay on screen, with the task you are editing, and are read again later.

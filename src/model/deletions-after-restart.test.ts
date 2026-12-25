@@ -1,16 +1,14 @@
 // A deletion that did not reach Google before the app closed goes at the next start, read back from the disk
-import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppError, CalendarEvent, Scope } from "@/shared/api/types";
+import type { AppError } from "@/shared/api/types";
 import type { RawEvent } from "@/shared/api/google-events";
+import { CAL, start } from "./restart.test-utils";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
 const logError = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError }));
 
-const ME = "me@example.com";
-const CAL = `${ME}\u0000primary`;
 const LOG = "calm.pendingDeletes";
 const OFFLINE: AppError = { kind: "network", message: "offline" };
 
@@ -37,34 +35,6 @@ const online = (events: Google) => async (_account: string, method: string, path
 const writes = () =>
   googleRequest.mock.calls.filter(([, method]) => method !== "GET").map(([, method, path, , body]) => [method, path.split("/").at(-1), body]);
 
-/** the app started anew: only what is on the disk is left of the previous run */
-const start = async () => {
-  vi.resetModules();
-  const [undo, editor, events, auth, calendars, google] = await Promise.all([
-    import("./undo"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
-  ]);
-  const scope = fork({
-    handlers: [
-      [undo.undoTimerFx, () => -1],
-      [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: ME, signedIn: true, features: [] }] })],
-      [calendars.fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
-      [events.fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
-    ],
-  });
-  return {
-    signIn: () => allSettled(auth.fetchStatusFx, { scope }),
-    delete: async (raw: RawEvent, chosen: Scope) => {
-      const event = google.toCalendarEvent(CAL, raw) as CalendarEvent;
-      await allSettled(events.$events, { scope, params: [event] });
-      await allSettled(editor.eventOpened, { scope, params: event });
-      await allSettled(editor.deleteClicked, { scope });
-      if (event.recurring) await allSettled(editor.scopeChosen, { scope, params: chosen });
-      await allSettled(undo.undoDismissed, { scope });
-    },
-    waiting: () => scope.getState(undo.$deleteJournal).map(({ draft }) => draft.id),
-    error: () => scope.getState(events.$actionError),
-  };
-};
 const onDisk = () => JSON.parse(disk.get(LOG) ?? "[]") as { draft: { originalTimes?: unknown } }[];
 
 const timed = (day: number) => ({

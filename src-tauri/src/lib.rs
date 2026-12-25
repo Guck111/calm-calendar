@@ -11,6 +11,7 @@ mod failure;
 mod feeds;
 mod google;
 mod i18n;
+mod kept;
 mod logging;
 mod oauth;
 mod proxy;
@@ -726,6 +727,8 @@ pub fn run() {
             demo::demo_read,
             demo::demo_write,
             demo::demo_clear,
+            kept::kept_values,
+            kept::keep_value,
             save_client_config,
             sign_in,
             sign_in_reopen,
