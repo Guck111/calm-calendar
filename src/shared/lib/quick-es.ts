@@ -28,6 +28,7 @@ export const parseQuickEs = makeEuParser({
     "diciembre",
   ]),
   of: "de|del",
+  onDate: "(?:el\\s+)?d[ií]a|el",
   numericDate: "slash",
   weekdays: [
     "lun(?:es)?",

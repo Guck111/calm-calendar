@@ -33,6 +33,7 @@ export const parseQuickPt = makeEuParser({
     "dezembro",
   ]),
   of: "de",
+  onDate: "(?:n?o\\s+)?dia|em",
   numericDate: "slash",
   weekdays: [
     `seg(?:unda)?${FEIRA}`,

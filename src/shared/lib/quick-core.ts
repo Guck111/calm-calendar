@@ -95,7 +95,8 @@ export const cutter = (input: string, loose?: RegExp): Cut => {
     const before = state.text.slice(0, at);
     const after = state.text.slice(pieceEnd(state.text, at + m[0].length));
     // a mark right after the piece was left by its own number, «Nov 6 #work»
-    const left = loose?.test(before) ? `${before} ${GAP} ${after}` : `${before}  ${after.replace(new RegExp(`^\\s*${GAP}`), "")}`;
+    const rest = after.replace(new RegExp(`^\\s*${GAP}`), "");
+    const left = `${before} ${loose?.test(before) ? GAP : ""} ${rest}`;
     state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };
   return {
