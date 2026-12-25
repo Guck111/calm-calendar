@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **An event you deleted no longer comes back after a crash or a power cut.** The app now saves the deletion to the disk as soon as you choose it and sends it to Google at the next start.
+- **A setting changed shortly before a crash or a power cut stays changed**: the theme, the view, hidden calendars, subscriptions and the rest go to the disk right after you change them, not up to a minute later. If the app's own storage is full, a choice may still go back to the one before.
 
 ## 0.21.0 — 2026-12-25
 

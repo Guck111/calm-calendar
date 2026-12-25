@@ -16,8 +16,22 @@ const FILE: &str = "page-state.json";
 const DAMAGED_FILE: &str = "page-state.damaged.json";
 const READS_AGAIN: u32 = 5;
 const READ_PAUSE: Duration = Duration::from_millis(100);
-/// Every window can call the commands: only these keys, none longer than its limit in bytes
-const KEYS: [(&str, usize); 1] = [("calm.pendingDeletes", 2_000_000)];
+/// Every window can call the commands: only the log of waiting deletions and these keys are taken, none longer than its
+/// limit in bytes. The same list as `SETTINGS` in src/shared/api/kept.ts
+const DELETES: &str = "calm.pendingDeletes";
+const DELETES_LIMIT: usize = 2_000_000;
+const SETTINGS: [&str; 24] = [
+    "calm.lang", "calm.theme", "calm.appearance", "calm.weekStart", "calm.timeFormat", "calm.weekNumbers", "calm.secondZone",
+    "calm.view", "calm.sidebar", "calm.sidebarMode", "calm.holidays", "calm.feeds", "calm.calendarVisibility", "calm.taskListVisibility",
+    "calm.freeSlots", "calm.uiSound", "calm.widgetCompact", "calm.widgetPlace", "calm.calmHint", "calm.koreanHint", "calm.welcome",
+    "calm.rating", "calm.updateLater", "calm.updateLaterDay",
+];
+/// Hundreds of subscriptions or hidden calendars fit
+const SETTING_LIMIT: usize = 250_000;
+
+fn limit_of(key: &str) -> Option<usize> {
+    if key == DELETES { Some(DELETES_LIMIT) } else { SETTINGS.contains(&key).then_some(SETTING_LIMIT) }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Kept {
@@ -69,8 +83,8 @@ fn read(dir: &Path) -> Result<Values> {
 }
 
 fn keep(dir: &Path, key: String, kept: Kept) -> Result<()> {
-    let (_, limit) = KEYS.iter().find(|(known, _)| *known == key).ok_or_else(|| Error::other("not a value the app keeps".into()))?;
-    if kept.value.len() > *limit {
+    let limit = limit_of(&key).ok_or_else(|| Error::other("not a value the app keeps".into()))?;
+    if kept.value.len() > limit {
         return Err(Error::other(format!("{key} is too long to keep")));
     }
     let _in_use = one_at_a_time();
@@ -99,7 +113,7 @@ pub(crate) fn forget_damaged(dir: &Path) {
 
 #[tauri::command]
 pub(crate) async fn kept_values(app: AppHandle) -> Result<Values> {
-    with_the_disk(app, values).await
+    with_the_disk(app, values).await.inspect_err(|e| log::error!("what the pages keep was not read: {e}"))
 }
 
 #[tauri::command]
@@ -114,7 +128,7 @@ mod tests {
     use crate::test_log::{capture, logged};
     use std::path::PathBuf;
 
-    const KEY: &str = "calm.pendingDeletes";
+    const KEY: &str = DELETES;
 
     fn folder(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("calm-kept-{name}-{}", std::process::id()));
@@ -258,12 +272,21 @@ mod tests {
     #[test]
     fn only_a_listed_key_within_its_limit_is_taken() {
         let dir = folder("limits");
-        let limit = KEYS[0].1;
-        assert!(keep(&dir, "calm.theme".into(), value(1, "[]")).is_err());
-        assert!(keep(&dir, KEY.into(), value(1, &"x".repeat(limit + 1))).is_err());
-        assert!(!dir.join(FILE).exists());
-        keep(&dir, KEY.into(), value(1, &"x".repeat(limit))).unwrap();
-        assert_eq!(on_disk(&dir).unwrap().value.len(), limit);
+        assert!(keep(&dir, "calm.cache.v1".into(), value(1, "[]")).is_err());
+        for (key, limit) in [(DELETES, DELETES_LIMIT), ("calm.feeds", SETTING_LIMIT)] {
+            assert!(keep(&dir, key.into(), value(1, &"x".repeat(limit + 1))).is_err());
+            assert!(!values(&dir).unwrap().contains_key(key));
+            keep(&dir, key.into(), value(1, &"x".repeat(limit))).unwrap();
+            assert_eq!(values(&dir).unwrap()[key].value.len(), limit);
+        }
+    }
+
+    #[test]
+    fn the_settings_the_pages_keep_are_the_ones_taken_here() {
+        let page = include_str!("../../src/shared/api/kept.ts");
+        let list = page.split_once("const SETTINGS = [").unwrap().1.split_once("];").unwrap().0;
+        let of_page: Vec<_> = list.split(',').map(|key| key.trim().trim_matches('"')).filter(|key| !key.is_empty()).collect();
+        assert_eq!(of_page, SETTINGS);
     }
 
     #[test]

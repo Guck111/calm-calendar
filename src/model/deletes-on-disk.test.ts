@@ -139,7 +139,7 @@ describe("an update from a version that kept the deletions in the pages only", (
 
   it("writes no file when there is nothing to take over", async () => {
     await (await start()).takeOver();
-    expect(file).toEqual({});
+    expect(file[LOG]).toBeUndefined();
   });
 
   it.each([["none", "[]"], ["one", undefined]])("a crash in its first minute loses no deletion: %s waited before", async (_, text) => {
@@ -165,7 +165,7 @@ describe("a return to an older version", () => {
   it("finds the deletions where it keeps them", async () => {
     await (await start()).delete(dentist);
     expect(inPage()).toEqual(["dentist"]);
-    expect(page.has(`${LOG}.kept`)).toBe(true);
+    expect(page.get(`${LOG}.n`)).toBe(String(file[LOG].n));
     expect(JSON.parse(page.get(LOG) as string)).toEqual([{ draft: expect.objectContaining({ id: "dentist" }), scope: "this" }]);
   });
 
@@ -230,11 +230,10 @@ describe("a file that was not written or not read", () => {
     expect((await start()).waiting()).toEqual(["dentist"]);
   });
 
-  it("not read: the app starts with what the pages have, and says so in the log", async () => {
+  it("not read: the app starts with what the pages have", async () => {
     await (await start()).delete(dentist);
     broken = "read";
     expect((await start()).waiting()).toEqual(["dentist"]);
-    expect(logError).toHaveBeenCalledWith("reading what the pages keep failed", { kind: "other", message: "locked" });
   });
 
   it("not read after a crash: the older list of the pages does not take its place", async () => {
@@ -297,5 +296,5 @@ it("the deletion of an example never reaches the file", async () => {
   const app = await start([]);
   await app.choose(dentist, "this", CAL.replace(ME, DEMO));
   await app.undo();
-  expect([file, page.get(LOG)]).toEqual([{}, undefined]);
+  expect([file[LOG], page.get(LOG)]).toEqual([undefined, undefined]);
 });

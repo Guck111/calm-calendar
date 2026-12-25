@@ -1,22 +1,31 @@
 // What a crash must not take: WebView2 writes localStorage to the disk about once a minute, Rust writes its file at once
-// (src-tauri/src/kept.rs). localStorage goes on being written, for a return to an older version of the app
-import { logError } from "@/shared/lib/log";
-import { readJson, readText, removeJson, saveJson, saveText } from "@/shared/lib/storage";
+// (src-tauri/src/kept.rs). While the app runs the windows share localStorage as before, and an older version of the app
+// finds everything there; the file only gives back what a crash took from it
+import { readText, removeText, saveText } from "@/shared/lib/page-storage";
 import { inTauri, invoke } from "./invoke";
+
+/** What the app remembers of the choices of the person. The saved answers of Google and the texts of subscriptions are
+ *  read again after a crash, and the examples of a person without an account end with it: they are not here */
+const SETTINGS = [
+  "calm.lang", "calm.theme", "calm.appearance", "calm.weekStart", "calm.timeFormat", "calm.weekNumbers", "calm.secondZone",
+  "calm.view", "calm.sidebar", "calm.sidebarMode", "calm.holidays", "calm.feeds", "calm.calendarVisibility", "calm.taskListVisibility",
+  "calm.freeSlots", "calm.uiSound", "calm.widgetCompact", "calm.widgetPlace", "calm.calmHint", "calm.koreanHint", "calm.welcome",
+  "calm.rating", "calm.updateLater", "calm.updateLaterDay",
+];
+/** in a browser there is no file */
+export const isSetting = (key: string): boolean => inTauri && SETTINGS.includes(key);
 
 /** n grows with every write */
 type Kept = { n: number; value: string };
 
-const readFile = async (): Promise<Record<string, Kept> | undefined> => {
-  try {
-    return await invoke<Record<string, Kept>>("kept_values");
-  } catch (e) {
-    logError("reading what the pages keep failed", e);
-    return undefined;
-  }
-};
-/** none: not read, which says nothing about what is in it. Asked by every load of the page, a reload too: a value given with the window would be as old as the window */
-const file = inTauri ? await readFile() : undefined;
+/** none: not read, which says nothing about what is in it. Asked by every load of the page, a reload too: a value given
+ *  with the window would be as old as the window */
+let file: Record<string, Kept> | undefined;
+try {
+  if (inTauri) file = await invoke<Record<string, Kept>>("kept_values");
+} catch {
+  // Rust has a line about it in the log
+}
 
 let written: Promise<unknown> = Promise.resolve();
 /** once Rust has answered every write of this page: an app that ends earlier would start with the value from before */
@@ -28,50 +37,76 @@ const toFile = (key: string, kept: Kept): Promise<void> => {
   return writing;
 };
 
+const numberKey = (key: string): string => `${key}.n`;
+/** An older version of the app writes the value and leaves the number of the write before */
+const numberInPage = (key: string): number => Number(readText(numberKey(key)));
+
+/** The value of the file when localStorage has an earlier one: a crash took its last minute. What an older version wrote
+ *  is taken to be from before that; wrong only if it ran between that crash and this start */
+const takenByCrash = (key: string): Kept | undefined => {
+  const inFile = file?.[key];
+  return inFile && inFile.n > numberInPage(key) ? inFile : undefined;
+};
+
+/** settings whose last write did not reach both places, in the run before too */
+const apart = new Set<string>();
+
+/** @returns why there is no place for it */
+const toPage = (key: string, { n, value }: Kept): unknown => {
+  try {
+    // the number last: cut between the two, the value is taken from the file, where it is the same
+    saveText(key, value);
+    saveText(numberKey(key), String(n));
+    apart.delete(key);
+    return undefined;
+  } catch (e) {
+    apart.add(key);
+    return e;
+  }
+};
+
+let last = 0;
+/** The time orders the choices of two windows, also while localStorage does not show one the number of the other. Only with
+ *  the clock behind the last number too may Rust take the later choice for an older write, and leave the file as it is */
+const numbered = (key: string, value: string): Kept => {
+  last = Math.max(last + 1, numberInPage(key) + 1, (file?.[key]?.n ?? 0) + 1, Date.now());
+  return { n: last, value };
+};
+
 /** The value the last run left and the way to write the next ones */
 export const keptValue = (key: string) => {
-  // an older version writes only the key itself: where its copy differs, the older version was the last to write
-  const copyKey = `${key}.kept`;
   const text = readText(key);
-  const copy = readJson<Kept | null>(copyKey, null);
-  const inFile = file?.[key];
-  const byOlderVersion = text !== copy?.value;
-  const inPage = copy?.n ?? 0;
-  // a file later than the copy: a crash took the last minute of localStorage. What an older version wrote is taken to be from
-  // before that; wrong only if it ran between that crash and this start
-  const fromFile = inFile && (byOlderVersion ? inFile.n > inPage : inFile.n >= inPage);
-  let last = Math.max(inPage, inFile?.n ?? 0);
-
-  const toPage = (kept: Kept): void => {
-    const save = () => {
-      saveText(key, kept.value);
-      saveJson(copyKey, kept);
-    };
-    try {
-      save();
-    } catch {
-      // no space: drop the old copies and write again. If that fails too, an old value must not stay for the next start
-      removeJson(key);
-      removeJson(copyKey);
-      save();
-    }
-  };
-
+  const value = takenByCrash(key)?.value ?? text;
   return {
-    value: fromFile ? inFile.value : text,
+    value,
     /** the file does not have this value yet: the first start after an update, or the last write to it failed */
-    notInFile: file !== undefined && !fromFile && text !== null,
+    notInFile: file !== undefined && value !== null && value !== file[key]?.value,
     /** Fails when the value is not on the disk: in the app that is for the file to say */
-    keep: async (value: string): Promise<void> => {
-      // the time: also after a file that was not read, whose number is not known, the next write is a later one
-      last = Math.max(last + 1, Date.now());
-      const kept: Kept = { n: last, value };
-      try {
-        toPage(kept);
-      } catch (e) {
-        if (!inTauri) throw e;
-      }
+    keep: async (next: string): Promise<void> => {
+      const kept = numbered(key, next);
+      // the old value makes room, and without room for the new one it must not stay for the next start
+      removeText(key);
+      removeText(numberKey(key));
+      const noPlace = toPage(key, kept);
       if (inTauri) await toFile(key, kept);
+      else if (noPlace) throw noPlace;
     },
   };
 };
+
+/** Without room in localStorage the windows keep the choice before, as they always did, and the file has the new one. A
+ *  failed write of the file is in the log of Rust */
+export const keepSetting = (key: string, value: string): void => {
+  if (readText(key) === value && !apart.has(key)) return;
+  const kept = numbered(key, value);
+  toPage(key, kept);
+  toFile(key, kept).catch(() => apart.add(key));
+};
+
+// before any module of the page reads its settings: they all import this one
+for (const key of SETTINGS) {
+  const later = takenByCrash(key);
+  if (later) toPage(key, later);
+  // the file was not written then: the same choice made again is not one it has
+  else if (file && numberInPage(key) > (file[key]?.n ?? 0)) apart.add(key);
+}

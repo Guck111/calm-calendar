@@ -1306,7 +1306,7 @@ describe("deletion log that doesn't fit on disk", () => {
   const change = { draft: { id: "e1", calendarId: "c" } as EventDraft, scope: "this" as Scope };
   /** storage that has room only after the old log is removed, or none at all */
   const stubStorage = (room: "after-remove" | "none") => {
-    const data = new Map<string, string>([["calm.pendingDeletes", "[old]"], ["calm.pendingDeletes.kept", "{}"]]);
+    const data = new Map<string, string>([["calm.pendingDeletes", "[old]"], ["calm.pendingDeletes.n", "1"]]);
     vi.stubGlobal("localStorage", {
       getItem: (k: string) => data.get(k) ?? null,
       setItem: (k: string, v: string) => {
