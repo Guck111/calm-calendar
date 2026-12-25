@@ -222,6 +222,8 @@
     "src/widget/model.ts",
     "src/shared/lib/time-input.ts",
     "src/shared/lib/ics/rule.ts",
+    "src/shared/lib/ics/rule-days.ts",
+    "src/shared/lib/ics/first-index.ts",
     "src/shared/lib/shared-meetings.ts",
     "src/shared/lib/quick-indic.ts",
     "src/shared/lib/quick-uk.ts",

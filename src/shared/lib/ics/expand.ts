@@ -2,33 +2,77 @@
 // (RECURRENCE-ID).
 import type { CalendarEvent } from "@/shared/api/types";
 import type { DateRange } from "@/shared/lib/date";
-import { findMeeting } from "@/shared/lib/meeting";
+import { findMeeting, type Meeting } from "@/shared/lib/meeting";
 import type { IcsCalendar, IcsEvent } from "./parse";
+import { firstIndex } from "./first-index";
 import { parseRule, ruleStarts } from "./rule";
-import { addCalendarDays, DAY_MS, dayNumber, type Duration, durationSize, type IcsTime, sameMoment, timeAt, toInstant, wallStamp } from "./time";
+import type { Steps } from "./rule-days";
+import { addCalendarDays, DAY_MS, dayNumber, type Duration, durationSize, type IcsTime, timeAt, toInstant, wallStamp } from "./time";
 
 /** the maximum number of occurrences we expand for one event */
 const MAX_OCCURRENCES = 5000;
 
+/** Steps through the repeats of one event, enough for a daily series of 130 years; and of all the events together, only the
+ *  ones that lead to nothing on the needed days: 80,000 finished series of 60 repeats, more than a file has room for */
+const EVENT_STEPS = 100_000;
+const FILE_STEPS = 5_000_000;
+/** a repeat takes a step for its period and one for its day */
+const STEPS_SHOWN = 2;
+
+const dayOf = (t: IcsTime): number => dayNumber(t.y, t.mo, t.d);
+
+/** Times to look up: two are the same at the same instant, or on the same date when one of them has no time */
+const momentSet = (times: IcsTime[]) => {
+  const all = new Set<number>();
+  const wholeDays = new Set<number>();
+  const instants = new Set<number>();
+  const add = (t: IcsTime): void => {
+    all.add(dayOf(t));
+    if (t.time) instants.add(toInstant(t).getTime());
+    else wholeDays.add(dayOf(t));
+  };
+  times.forEach(add);
+  return {
+    add,
+    has: (t: IcsTime): boolean =>
+      t.time ? wholeDays.has(dayOf(t)) || (instants.size > 0 && instants.has(toInstant(t).getTime())) : all.has(dayOf(t)),
+  };
+};
+
 /** Occurrence starts of the event that may touch the range (with a margin for the duration) */
-const occurrenceStarts = (e: IcsEvent, range: DateRange, durationMs: number): IcsTime[] => {
+const occurrenceStarts = (e: IcsEvent, range: DateRange, durationMs: number, fileSteps: Steps): IcsTime[] => {
   const first = e.start;
   const rule = e.rrule ? parseRule(e.rrule) : null;
-  const out: IcsTime[] = [first];
+  const lastDay = Math.floor(range.end.getTime() / DAY_MS) + 2;
+  const earliest = Math.floor((range.start.getTime() - Math.max(durationMs, 0)) / DAY_MS) - 2;
+  const near = (t: IcsTime): boolean => {
+    const day = dayOf(t);
+    // Stryker disable next-line EqualityOperator: the days at both ends are the margin, nothing on them touches the range
+    return day >= earliest && day <= lastDay;
+  };
+  const out = [first].filter(near);
   if (rule) {
-    const lastDay = Math.floor(range.end.getTime() / DAY_MS) + 2;
-    const earliest = Math.floor((range.start.getTime() - Math.max(durationMs, 0)) / DAY_MS) - 2;
     // Old occurrences count toward COUNT, but not toward the limit of returned dates.
-    let remaining = MAX_OCCURRENCES - Number(dayNumber(first.y, first.mo, first.d) >= earliest);
-    for (const time of ruleStarts(first, rule, earliest, lastDay)) {
+    let remaining = MAX_OCCURRENCES - Number(dayOf(first) >= earliest);
+    const steps = { left: Math.min(EVENT_STEPS, fileSteps.left) };
+    const given = steps.left;
+    for (const time of ruleStarts(first, rule, earliest, lastDay, steps)) {
       out.push(time);
       if (--remaining === 0) break;
     }
+    fileSteps.left -= Math.max(0, given - steps.left - STEPS_SHOWN * out.length);
   }
-  for (const r of [...e.rdates, ...(e.periods ?? []).map(({ start }) => start)]) {
-    if (!out.some((o) => sameMoment(o, r))) out.push(r);
+  const added = [...e.rdates, ...(e.periods ?? []).map(({ start }) => start)].filter(near);
+  if (added.length) {
+    const known = momentSet(out);
+    for (const time of added) {
+      if (known.has(time)) continue;
+      known.add(time);
+      out.push(time);
+    }
   }
-  return out.filter((t) => !e.exdates.some((x) => sameMoment(x, t)));
+  const removed = momentSet(e.exdates.filter(near));
+  return out.filter((t) => !removed.has(t));
 };
 
 /** duration: DTEND, DURATION or the default (a day for all-day events, zero for the rest) */
@@ -48,12 +92,11 @@ const instanceKey = (t: IcsTime, at?: number): string =>
 /** App calendar event: read-only, not linked to Google */
 const toEvent = (
   calendarId: string, account: string, e: IcsEvent, start: IcsTime, duration: Duration,
-  begin = toInstant(start),
+  meeting: Meeting | undefined, begin: Date,
 ): CalendarEvent => {
   const nominalEnd = duration.days ? toInstant(addCalendarDays(start, duration.days)) : begin;
   const end = new Date(Math.max(begin.getTime(), nominalEnd.getTime() + duration.ms));
   const id = `${e.uid}_${instanceKey(start, begin.getTime())}`;
-  const meeting = findMeeting({ location: e.location, description: e.description });
   return {
     key: `${calendarId}\u0000${id}`,
     id,
@@ -76,6 +119,53 @@ const toEvent = (
 };
 
 type RangeEdit = { event: IcsEvent; at: number; shift: number; duration?: Duration };
+/** the edits "this and following" of one series, the latest first, and the farthest they move and stretch its events */
+type SeriesEdits = { list: RangeEdit[]; back: number; forward: number; longest: number };
+
+const rangeEdit = (event: IcsEvent, original: IcsTime): RangeEdit => {
+  const at = toInstant(original).getTime();
+  const shift = original.time ? toInstant(event.start).getTime() - at : wallStamp(event.start) - wallStamp(original);
+  return { event, at, shift };
+};
+
+const seriesEdits = (list: RangeEdit[]): SeriesEdits => {
+  list.sort((a, b) => a.at - b.at);
+  const edits = { list, back: 0, forward: 0, longest: 0 };
+  let duration: Duration | undefined;
+  for (const edit of list) {
+    if (edit.event.end || edit.event.durationMs !== undefined) duration = durationOf(edit.event);
+    edit.duration = duration;
+    edits.back = Math.min(edits.back, edit.shift);
+    edits.forward = Math.max(edits.forward, edit.shift);
+    if (duration) edits.longest = Math.max(edits.longest, durationSize(duration));
+  }
+  list.reverse();
+  return edits;
+};
+
+/** Moved occurrences by UID and original time, series by UID and their edits "this and following" */
+const readSeries = (events: IcsEvent[]) => {
+  const moved = new Set<string>();
+  const masters = new Map<string, IcsEvent>();
+  const rangeEdits = new Map<IcsEvent, RangeEdit>();
+  const lists = new Map<string, RangeEdit[]>();
+  for (const e of events) {
+    const original = e.recurrenceId;
+    if (!original) {
+      if (!e.cancelled) masters.set(e.uid, e);
+      continue;
+    }
+    moved.add(`${e.uid}\u0000${instanceKey(original)}`);
+    if (!e.rangeFuture) continue;
+    const edit = rangeEdit(e, original);
+    rangeEdits.set(e, edit);
+    const list = lists.get(e.uid);
+    if (list) list.push(edit);
+    else lists.set(e.uid, [edit]);
+  }
+  const edits = new Map([...lists].map(([uid, list]) => [uid, seriesEdits(list)]));
+  return { moved, masters, rangeEdits, edits };
+};
 
 /** Calendar events from the file that touch the range: recurrences expanded, moved and cancelled ones accounted for */
 export const expandIcs = (
@@ -83,78 +173,47 @@ export const expandIcs = (
   range: DateRange,
   calendarId: string,
   account: string,
+  steps: Steps = { left: FILE_STEPS },
 ): CalendarEvent[] => {
-  // moved occurrences by UID and original time
-  const moved = new Map<string, IcsEvent>();
-  const ranged = new Map<string, RangeEdit[]>();
-  const masters = new Map<string, IcsEvent>();
-  for (const e of cal.events) {
-    const original = e.recurrenceId;
-    if (!original) {
-      if (!e.cancelled) masters.set(e.uid, e);
-      continue;
-    }
-    moved.set(`${e.uid}\u0000${instanceKey(original)}`, e);
-    if (!e.rangeFuture) continue;
-    const at = toInstant(original).getTime();
-    const shift = original.time ? toInstant(e.start).getTime() - at
-      : wallStamp(e.start) - wallStamp(original);
-    const edit = { event: e, at, shift };
-    const list = ranged.get(e.uid);
-    if (list) list.push(edit);
-    else ranged.set(e.uid, [edit]);
-  }
-  for (const edits of ranged.values()) {
-    edits.sort((a, b) => a.at - b.at);
-    let duration: Duration | undefined;
-    for (const edit of edits) {
-      if (edit.event.end || edit.event.durationMs !== undefined) duration = durationOf(edit.event);
-      edit.duration = duration;
-    }
-    edits.reverse();
-  }
-
+  const { moved, masters, rangeEdits, edits } = readSeries(cal.events);
   const out: CalendarEvent[] = [];
-  const add = (e: IcsEvent, start: IcsTime, duration = durationOf(e), begin?: Date) => {
-    const event = toEvent(calendarId, account, e, start, duration, begin);
-    if (event.start < range.end && (event.end > range.start || event.start >= range.start)) out.push(event);
-  };
-  for (const e of cal.events) {
-    if (e.cancelled) continue;
-    const edits = ranged.get(e.uid) ?? [];
-    if (e.recurrenceId) {
-      const edit = edits.find(({ event }) => event === e);
-      const master = masters.get(e.uid);
-      add(e, e.start, edit ? edit.duration ?? (master && durationOf(master)) : undefined);
-      continue;
-    }
 
+  const addSeries = (e: IcsEvent, meeting: Meeting | undefined) => {
+    const add = (start: IcsTime, length: Duration, begin = toInstant(start)) => {
+      const event = toEvent(calendarId, account, e, start, length, meeting, begin);
+      if (event.start < range.end && (event.end > range.start || event.start >= range.start)) out.push(event);
+    };
+    if (e.recurrenceId) {
+      const master = masters.get(e.uid);
+      const edit = rangeEdits.get(e);
+      add(e.start, edit?.duration ?? durationOf(edit && master ? master : e));
+      return;
+    }
     const duration = durationOf(e);
     const periods = new Map(e.periods?.map((period) => [instanceKey(period.start), period.duration]));
-    const displacements = edits.map(({ shift }) => shift);
-    const originalRange = {
-      start: new Date(range.start.getTime() - Math.max(0, ...displacements)),
-      end: new Date(range.end.getTime() - Math.min(0, ...displacements)),
-    };
-    const maxDuration = edits.reduce((max, edit) =>
-      edit.duration ? Math.max(max, durationSize(edit.duration)) : max, durationSize(duration));
-    for (const start of occurrenceStarts(e, originalRange, maxDuration)) {
+    const { list, back, forward, longest } = edits.get(e.uid) ?? seriesEdits([]);
+    const originalRange = { start: new Date(range.start.getTime() - forward), end: new Date(range.end.getTime() - back) };
+    const farthest = [...periods.values()].reduce((max, period) => Math.max(max, durationSize(period)), Math.max(longest, durationSize(duration)));
+    for (const start of occurrenceStarts(e, originalRange, farthest, steps)) {
       const original = toInstant(start);
       const at = original.getTime();
       const key = instanceKey(start, at);
       if (moved.has(`${e.uid}\u0000${key}`)) continue;
-      const edit = edits.find((entry) => entry.at <= at);
+      const edit = list.at(firstIndex(list.length, (i) => list[i].at <= at));
       if (edit?.event.cancelled) continue;
       const length = edit?.duration ?? periods.get(key) ?? duration;
       if (!edit) {
-        add(e, start, length, original);
+        add(start, length, original);
       } else if (!start.time) {
-        add(e, addCalendarDays(start, edit.shift / DAY_MS), length);
+        add(addCalendarDays(start, edit.shift / DAY_MS), length);
       } else {
         const begin = new Date(at + edit.shift);
-        add(e, timeAt(edit.event.start, begin), length, begin);
+        add(timeAt(edit.event.start, begin), length, begin);
       }
     }
+  };
+  for (const e of cal.events) {
+    if (!e.cancelled) addSeries(e, findMeeting({ location: e.location, description: e.description }));
   }
   return out.sort((a, b) => a.start.getTime() - b.start.getTime());
 };

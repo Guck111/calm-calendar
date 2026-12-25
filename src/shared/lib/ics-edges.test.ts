@@ -246,6 +246,7 @@ describe(".ics time zone names", () => {
 
   it("a prefixed name ends with the time zone, which may have three parts", () => {
     expect(zoneOf("/citadel/America/Argentina/Buenos_Aires")).toBe("America/Argentina/Buenos_Aires");
+    expect(zoneOf(" /mozilla.org/20050126_1/Europe/Berlin ")).toBe("Europe/Berlin");
     expect(zoneOf("Europe/Paris (custom)")).toBeUndefined();
     expect(zoneOf("Mars/Olympus")).toBeUndefined();
   });

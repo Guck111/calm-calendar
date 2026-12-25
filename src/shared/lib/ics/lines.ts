@@ -48,6 +48,9 @@ export const parseLine = (raw: string): Line | null => {
 export const unescapeText = (v: string): string =>
   v.replace(/\\([nN,;\\])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
 
+/** Not push(...more): a line may have more dates than a call may have arguments */
+export const append = <T>(list: T[], more: T[]): void => more.forEach((item) => list.push(item));
+
 export const listTimes = (line: Line, zones?: ReadonlyMap<string, CustomZone>): IcsTime[] =>
   line.params.VALUE === "PERIOD"
     ? []
