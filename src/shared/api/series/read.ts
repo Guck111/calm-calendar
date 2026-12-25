@@ -116,7 +116,8 @@ export const dayAfterChanges = async (
 };
 
 export type Day = Pick<EventDraft, "id" | "calendarId" | "originalCalendarId" | "recurringEventId" | "originalStart">;
-const calendarOf = (day: Day): string => day.originalCalendarId ?? day.calendarId;
+/** the calendar the event is in, whatever other one is chosen in the form */
+export const calendarOf = (day: Pick<Day, "calendarId" | "originalCalendarId">): string => day.originalCalendarId ?? day.calendarId;
 
 /** Where this app split the series of a day on screen at the day or before it. A series is split again only before the last
  *  split: the first one that took the day has it. Whether the day is from before its series was moved whole cannot be told

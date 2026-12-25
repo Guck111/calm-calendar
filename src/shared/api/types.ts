@@ -104,6 +104,8 @@ export type CalendarEvent = {
   attendees?: Attendee[];
   /** the organizer is this account: only it can change the guest list */
   organizerSelf?: boolean;
+  /** the email of the organizer when it is another account */
+  organizer?: string;
   /** the event's own color in Google (1–11); none — the calendar color */
   colorId?: string;
   /** attached Google Drive files */
@@ -171,6 +173,8 @@ export type EventDraft = {
   remindInQuiet?: boolean;
   /** guests; undefined — leave the list alone (someone else's event, only the organizer can change it) */
   guests?: Attendee[];
+  /** someone else's meeting: the email of its organizer, who may be another account of the app, and the id all its copies share */
+  organizedBy?: { email: string; iCalUID: string };
   /** create a Google Meet video meeting on save; undefined — the event already has one */
   addMeet?: boolean;
   /** the event's own color; "" — calendar color; undefined — leave alone */

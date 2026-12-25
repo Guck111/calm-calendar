@@ -3,6 +3,7 @@ import { broadcast } from "./bus";
 import { forgetOthers } from "./cache";
 import type { AuthStatus } from "./types";
 import { INTRO_KEY, clearDemo, demoMoved, enterDemo, demoStatus } from "./demo";
+import { forgetCalendarsOfOthers } from "./own-calendars";
 import { forgetMovesOfOthers } from "./write-queue";
 import { readJson, removeJson, writeJson } from "@/shared/lib/storage";
 
@@ -39,6 +40,7 @@ export const sessionStatus = async (raw: AuthStatus): Promise<AuthStatus> => {
   const accounts = raw.accounts.map((a) => a.email);
   forgetOthers(accounts);
   forgetMovesOfOthers(accounts);
+  forgetCalendarsOfOthers(accounts);
   const status = !raw.accounts.length && formKept() ? raw : demoStatus(raw);
   const changed = inDemo() !== isDemo(status) || (isDemo(status) && await demoMoved());
   if (current && changed && typeof window !== "undefined") {

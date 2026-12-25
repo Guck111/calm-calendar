@@ -115,6 +115,10 @@ export const movedTo = (e: CalendarEvent, calendarId: string): CalendarEvent =>
 
 const otherZone = (end: string | undefined, start: string | undefined) => (start && sameZone(end ?? start, start) ? undefined : end);
 
+/** Google doesn't send self: false; an event without an organizer is our own */
+const organizerOf = ({ organizer }: RawEvent): Pick<CalendarEvent, "organizerSelf" | "organizer"> =>
+  !organizer || organizer.self === true ? { organizerSelf: true } : { organizerSelf: false, ...(organizer.email ? { organizer: organizer.email } : {}) };
+
 export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?: string): CalendarEvent | null => {
   if (raw.status === "cancelled") return null;
   const times = eventTimes(raw, calendarZone);
@@ -144,8 +148,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     ...(parseTravel(raw) ? { travelMinutes: parseTravel(raw) } : {}),
     ...(raw.extendedProperties?.private?.[REMIND_IN_QUIET_KEY] === "1" ? { remindInQuiet: true } : {}),
     ...(raw.attendees?.length ? { attendees: raw.attendees } : {}),
-    // Google doesn't send self: false; an event without an organizer is our own
-    organizerSelf: raw.organizer ? raw.organizer.self === true : true,
+    ...organizerOf(raw),
     ...(isColorId(raw.colorId) ? { colorId: raw.colorId } : {}),
     ...(raw.attachments?.length ? { attachments: raw.attachments.filter((a) => a.fileUrl).map(cleanAttachment) } : {}),
     ...(raw.updated ? { updated: raw.updated } : {}),

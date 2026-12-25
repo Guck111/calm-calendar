@@ -14,6 +14,12 @@ export const fromEvent = (e: CalendarEvent, series?: string[] | null): EventDraf
   return { ...draft, baseline: bodyBaseline(draft) };
 };
 
+/** only the organizer changes the guest list and the attachments; for someone else's meeting leave them alone */
+const organizedFields = (e: CalendarEvent): Pick<EventDraft, "guests" | "attachments" | "organizedBy"> => {
+  if (e.organizerSelf !== false) return { guests: e.attendees ?? [], attachments: e.attachments ?? [] };
+  return e.organizer && e.iCalUID ? { organizedBy: { email: e.organizer, iCalUID: e.iCalUID } } : {};
+};
+
 const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
   const zone = e.timeZone ?? localTimeZone();
   // all-day event — just dates, it needs no time zone
@@ -44,10 +50,7 @@ const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
     ...(e.travelMinutes ? { travelMinutes: e.travelMinutes } : {}),
     ...(e.remindInQuiet ? { remindInQuiet: true } : {}),
     ...(e.alsoIn ? { alsoIn: e.alsoIn } : {}),
-    // only the organizer changes the guest list; for someone else's meeting leave it alone
-    ...(e.organizerSelf !== false ? { guests: e.attendees ?? [] } : {}),
-    // attachments of someone else's meeting are changed by its organizer
-    ...(e.organizerSelf !== false ? { attachments: e.attachments ?? [] } : {}),
+    ...organizedFields(e),
     colorId: e.colorId ?? "",
     // a video meeting can be added only if there isn't one yet
     ...(e.meeting ? {} : { addMeet: false }),
@@ -69,6 +72,7 @@ export const duplicateDraft = (e: CalendarEvent, writable: string[]): EventDraft
   delete draft.htmlLink;
   delete draft.baseline;
   delete draft.alsoIn;
+  delete draft.organizedBy;
   return {
     ...draft,
     calendarId: writable.includes(e.calendarId) ? e.calendarId : (writable[0] ?? e.calendarId),
