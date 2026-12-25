@@ -217,7 +217,7 @@ const WITH_DATE = {
   asDate: (day: Date) => `on ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`,
 };
 
-export const parseQuickEn = (input: string, now: Date, calendars: QuickCalendar[], sure = false): QuickResult => {
-  const parse = (text: string, isSure: boolean) => hourAfterDay((phrase, end) => read(phrase, end, now, calendars), text, BARE_HOUR, "at", isSure);
+export const parseQuickEn = (input: string, now: Date, calendars: QuickCalendar[], sure?: boolean): QuickResult => {
+  const parse = (text: string, isSure?: boolean) => hourAfterDay((phrase, end) => read(phrase, end, now, calendars), text, BARE_HOUR, "at", isSure);
   return parse(outsideTags(input, (phrase) => weekdayWithDate(phrase, now, WITH_DATE, (text) => parse(text, true))), sure);
 };

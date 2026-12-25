@@ -298,7 +298,7 @@ export const gridOf = function* (lang: GridLang): Generator<GridPhrase> {
   for (const [phrase, title, day, time] of whole) yield { lang, phrase, title, start: at(day, time), end: at(day, time, 60), allDay: false };
   const times = timesOf(lang);
   for (const [text, day, start] of together) {
-    for (const title of titles) for (const length of [null, ...lengths.slice(0, 1)]) yield* placed(lang, [text, day], { kind: "hour", text: "", start }, length, title);
+    for (const title of titles) for (const length of [null, ...lengths.filter(([text], i) => i === 0 || /\dh/.test(text))]) yield* placed(lang, [text, day], { kind: "hour", text: "", start }, length, title);
   }
   for (const day of days) {
     for (const title of titles) {

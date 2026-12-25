@@ -118,7 +118,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
   es: [
     [all(`(?<=(?<!\\p{L})(?:de|desde)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)(\\s+(?:a|hasta)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange],
     [all(`(?<!/)(${HOUR})(${MINUTES}?)(\\s*[-–—]\\s*)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange],
-    [all(`(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`), (_, h, m, part) => `${pm12(h, part)}${m || ":00"}`],
+    [all(`((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`), (_, at, h, m, part) => `${at}${pm12(h, part)}${m || ":00"}`, true],
     [all("(las?\\s+[1-5])\\s+y\\s+media\\s+de\\s+la\\s+noche"), "$1:30"],
     [all("(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)"), "$1:30"],
     [all(`(?<!hoy\\s+)${ES_PART}\\s+(a\\s+las?\\s+(${HOUR}${MINUTES}?)(?:\\s*h)?)(?!\\s*h${R})${NO_RANGE}(?!\\s+(?:a|hasta)\\s)`), (phrase, part, time, clock) => romancePart(phrase, clock, part, `de la ${part}`, (said) => time + said), true],

@@ -353,7 +353,11 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     return { sure: time !== null && !time.unsure, weak: !time || Boolean(time.short), late: Boolean(time?.late), result: assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now) };
   };
 
-  const parse = (input: string, now: Date, calendars: QuickCalendar[], sure = false): QuickResult => {
+  // «garde de 12h», «dîner 2h» and «8 hs» may be lengths
+  const MAYBE_LENGTH = new RegExp(`(?:${LENGTH}|(?<=(?<!\\p{L})(?:de|${v.forWord})\\s+)\\d{1,2}\\s*(?:${v.hour}|${v.hourWord}))(?![\\p{L}\\d])`, "giu");
+  const parse = (phrase: string, now: Date, calendars: QuickCalendar[], sure?: boolean): QuickResult => {
+    // Stryker disable next-line StringLiteral: a word in place of a length says nothing of an hour
+    const input = sure ? phrase.replace(MAYBE_LENGTH, "") : phrase;
     const bare = BARE_HOUR.exec(input);
     const after = input.slice((bare?.index ?? 0) + (bare?.[0].length ?? 0));
     const first = read(input, bare && !hasOwnHour(input, bare, AT_NUMBER) ? NO_WORD_AFTER : "", now, calendars);
@@ -363,17 +367,13 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
   };
 
-  const MAYBE_LENGTH = new RegExp(`(?:${LENGTH}|(?<=(?<!\\p{L})(?:de|${v.forWord})\\s+)\\d{1,2}\\s*(?:${v.hour}|${v.hourWord}))(?![\\p{L}\\d])`, "giu");
   // «mardi 10 à 12» may be a range, so the hour after it has its word
   const asDate = (day: Date) => [day.getDate(), day.getMonth() + 1, day.getFullYear()].join(v.numericDate === "slash" ? "/" : ".");
   const WITH_DATE = v.dateBeforeHour && { weekdays: v.weekdays, before: v.on, next: v.nextBefore, number: "(\\d{1,2})\\.?", hour: v.dateBeforeHour, asDate };
 
   return (input, now, calendars, sure) => {
     const phrase = input.replace(EVERY, hideDigits);
-    // «garde de 12h» and «8 hs» may be lengths
-    // Stryker disable next-line StringLiteral,ArrayDeclaration: a word in place of a length, or a calendar, says nothing of an hour
-    const readSure = (text: string) => parse(text.replace(MAYBE_LENGTH, ""), now, [], true);
-    const dated = (text: string) => (WITH_DATE ? weekdayWithDate(text, now, WITH_DATE, readSure) : text);
+    const dated = (text: string) => (WITH_DATE ? weekdayWithDate(text, now, WITH_DATE, (read) => parse(read, now, calendars, true)) : text);
     const result = parse(outsideTags(phrase, dated), now, calendars, sure);
     return { ...result, title: showDigits(result.title) };
   };

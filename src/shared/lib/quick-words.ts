@@ -55,7 +55,7 @@ export const hasOwnHour = (phrase: string, day: RegExpExecArray | null, hour: Re
 
 /** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
  *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema». sure: only an hour that says it is one counts */
-export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string, sure: boolean): T => {
+export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string, sure?: boolean): T => {
   const hour = new RegExp(`${L}${at}\\s+\\d{1,2}(?!\\d)`, "iu");
   const found = read(phrase, hasOwnHour(phrase, bare.exec(phrase), hour) ? "" : NO_WORD_AFTER);
   if (!found.allDay || (sure && bare.test(phrase))) return found;
