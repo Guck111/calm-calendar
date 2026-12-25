@@ -212,8 +212,9 @@ const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]
 
 /** parseText has left one space between two words */
 const WITH_DATE = {
-  weekdays: WEEKDAYS, before: "next", number: "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?", hour: "at \\d", anyHour: /\d:\d|\d ?[ap]\.?m|(?<!\p{L})at \d/iu,
-  asDate: (day: Date) => day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+  weekdays: WEEKDAYS, before: "on|next", number: "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?", hour: "at \\d", anyHour: /\d:\d|\d ?[ap]\.?m|(?<!\p{L})at \d/iu,
+  // «on»: after «1 on 1» the month would take that number for its day
+  asDate: (day: Date) => `on ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`,
 };
 
 export const parseQuickEn = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
