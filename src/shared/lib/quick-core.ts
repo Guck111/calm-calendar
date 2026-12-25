@@ -79,7 +79,7 @@ export type Cut = {
  *  after it («today.com»), nor one between digits («at 7.30») */
 const DOTS_AFTER = /\.+(?![\p{L}.])(?:(?<=\p{L}\.)|(?!\d))/uy;
 
-const DOT_AND_SMALL_NUMBER = /^\.\s+0?[1-6](?!\d)/u;
+const DOT_AND_NUMBER = /^\.\s+\d/u;
 
 const pieceEnd = (text: string, end: number): number => {
   DOTS_AFTER.lastIndex = end;
@@ -101,8 +101,8 @@ export const cutter = (input: string, loose?: RegExp): Cut => {
     const after = state.text.slice(pieceEnd(state.text, end));
     // a mark right after the piece was left by its own number, «Nov 6 #work»
     const rest = after.replace(new RegExp(`^\\s*${GAP}`), "");
-    // «check-in at Fri. 6»: no «at 6» once the day is gone
-    const mark = DOT_AND_SMALL_NUMBER.test(state.text.slice(end)) ? BREAK : "";
+    // «check-in at Fri. 13 at 9»: no «at 13» once the day is gone
+    const mark = DOT_AND_NUMBER.test(state.text.slice(end)) ? BREAK : "";
     const left = `${before} ${loose?.test(before) ? GAP : ""}${mark} ${rest}`;
     state.text = ` ${left.replace(new RegExp(`^[\\s${GAP}]+|[\\s${GAP}]+$`, "g"), "")} `;
   };

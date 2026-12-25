@@ -19,7 +19,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, hideDigits, joinsRange, looseNumber, showDigits, takeFirst, yearNear, type Months } from "./quick-words";
+import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, hasOwnHour, hideDigits, joinsRange, looseNumber, showDigits, takeFirst, yearNear, type Months } from "./quick-words";
 
 /** All fields are pieces of regular expressions without capturing groups */
 export type EuVocab = {
@@ -312,19 +312,16 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   );
 
   /** «10h vendredi 5 amis», «dentiste 9h mardi 10»: an hour before the day is the hour, the number after the day is not. But
-   *  «vol 14h vendredi 9 du matin», «garde de 12h vendredi 9» */
+   *  «vol 14h vendredi 9 du matin», «garde de 12h vendredi 9». After a day with a dot it is the hour too, «ven. 13 ciné 15h», as up to 0.20.8 */
   const HOUR_H = `(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord})`;
-  const HOUR_BEFORE = new RegExp(`(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
+  const OWN_HOUR = new RegExp(`(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
   const PART_AFTER = new RegExp(`^\\s*(?:${v.am}|${v.pm})(?!\\p{L})`, "iu");
   const AT_NUMBER = re(`(?:${v.at})\\s+\\d{1,2}`);
-  const COUNT = `\\d{1,2}(?!\\s*(?:${v.hour}|${v.minute}|${v.am}|${v.pm})(?!\\p{L}))\\s+\\p{L}`;
   /** «sexta 6 jantar», «sexta 13 jantar 14h»: a word that begins like a month keeps the number from being the hour, when it is
    *  the day of the month or another hour follows, as up to 0.20.8. «ter. 10 jantar» is at 10 */
   const LIKE_MONTH = new RegExp(`^(?:\\s*[#@]\\S+)*\\s*${v.months.start}`, "iu");
-  const HOUR_AFTER = new RegExp(`(?<![\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
+  const HOUR_AFTER = new RegExp(`(?<![\\d:.,])(?:0?[4-9]|1\\d)\\s*(?:${v.hourWord}|${v.clockMark?.hourAlone ?? "(?!)"})(?![\\p{L}\\d])`, "iu");
   const isDayOfMonth = ([, word, day]: RegExpExecArray, after: string, date: Date) => !word.endsWith(".") && LIKE_MONTH.test(after) && (Number(day) === date.getDate() || HOUR_AFTER.test(after));
-  /** «sam. 2 clients 15h»: the number belongs to the word, as up to 0.20.8. After a day with no dot it is the hour, «demain 9 vol 14h» */
-  const DAY_THEN_COUNT = new RegExp(`${L}(?:${v.weekdays.join("|")})\\.\\s+${COUNT}.*(?<!(?<!\\p{L})de\\s+|[\\d:.,])${HOUR_H}(?![\\p{L}\\d])`, "iu");
 
   /** the number that is the hour when the phrase has no sure time; weak: not even «9h». «mañana 9 guardia 12 hs» is at 9,
    *  «viernes 5 amigos 9 hs» is not at 5 */
@@ -355,11 +352,9 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const bare = BARE_HOUR.exec(input);
-    const before = input.slice(0, bare?.index ?? 0);
-    const after = input.slice(before.length + (bare?.[0].length ?? 0));
-    // «viernes 18 cena a las 5 esquinas» is at 18, «a las 9 cena viernes 6» at 9
-    const first = read(input, bare && !AT_NUMBER.test(before) ? NO_WORD_AFTER : "", now, calendars);
-    if (first.sure || (HOUR_BEFORE.test(before) && !PART_AFTER.test(after)) || DAY_THEN_COUNT.test(input)) return first.result;
+    const after = bare ? input.slice(bare.index + bare[0].length) : "";
+    const first = read(input, bare && !hasOwnHour(input, bare, AT_NUMBER) ? NO_WORD_AFTER : "", now, calendars);
+    if (first.sure || (hasOwnHour(input, bare, OWN_HOUR) && !PART_AFTER.test(after))) return first.result;
     const number = !bare || isDayOfMonth(bare, after, first.result.start) ? undefined : Number(bare[2]);
     const hour = hourOf(input, number, first.weak, first.late);
     return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
