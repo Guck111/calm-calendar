@@ -89,14 +89,14 @@ const durationOf = (e: IcsEvent): Duration => {
 const instanceKey = (t: IcsTime, at?: number): string =>
   t.time ? String(at ?? toInstant(t).getTime()) : `${t.y}-${t.mo}-${t.d}`;
 
+/** An event on one of its days. There may be hundreds of thousands: what is the same for all of them stays in `event`.
+ *  zone: with a time zone of its own, as a moved one may have */
+export type Occurrence = { event: IcsEvent; allDay: boolean; zone?: string; begin: number; end: number };
+
 /** App calendar event: read-only, not linked to Google */
-const toEvent = (
-  calendarId: string, account: string, e: IcsEvent, start: IcsTime, duration: Duration,
-  meeting: Meeting | undefined, begin: Date,
-): CalendarEvent => {
-  const nominalEnd = duration.days ? toInstant(addCalendarDays(start, duration.days)) : begin;
-  const end = new Date(Math.max(begin.getTime(), nominalEnd.getTime() + duration.ms));
-  const id = `${e.uid}_${instanceKey(start, begin.getTime())}`;
+const toEvent = (calendarId: string, account: string, { event: e, allDay, zone, begin, end }: Occurrence, meeting: Meeting | undefined): CalendarEvent => {
+  const start = new Date(begin);
+  const id = `${e.uid}_${allDay ? `${start.getFullYear()}-${start.getMonth() + 1}-${start.getDate()}` : begin}`;
   return {
     key: `${calendarId}\u0000${id}`,
     id,
@@ -104,10 +104,10 @@ const toEvent = (
     account,
     free: e.free,
     title: e.summary ?? "",
-    start: begin,
-    end,
-    allDay: !start.time,
-    ...(start.time && start.zone ? { timeZone: start.zone } : {}),
+    start,
+    end: new Date(end),
+    allDay,
+    ...(zone ? { timeZone: zone } : {}),
     ...(e.location ? { location: e.location } : {}),
     ...(e.description ? { description: e.description } : {}),
     ...(meeting ? { meeting } : {}),
@@ -116,6 +116,16 @@ const toEvent = (
     reminders: "default",
     organizerSelf: false,
   };
+};
+
+/** The events of the occurrences; the text of a series is searched for a call link once */
+export const toEvents = (calendarId: string, account: string, occurrences: Occurrence[]): CalendarEvent[] => {
+  const meetings = new Map<IcsEvent, Meeting | undefined>();
+  return occurrences.map((occurrence) => {
+    const { event } = occurrence;
+    if (!meetings.has(event)) meetings.set(event, findMeeting({ location: event.location, description: event.description }));
+    return toEvent(calendarId, account, occurrence, meetings.get(event));
+  });
 };
 
 type RangeEdit = { event: IcsEvent; at: number; shift: number; duration?: Duration };
@@ -167,21 +177,38 @@ const readSeries = (events: IcsEvent[]) => {
   return { moved, masters, rangeEdits, edits };
 };
 
-/** Calendar events from the file that touch the range: recurrences expanded, moved and cancelled ones accounted for */
-export const expandIcs = (
-  cal: IcsCalendar,
-  range: DateRange,
-  calendarId: string,
-  account: string,
-  steps: Steps = { left: FILE_STEPS },
-): CalendarEvent[] => {
-  const { moved, masters, rangeEdits, edits } = readSeries(cal.events);
-  const out: CalendarEvent[] = [];
+/** whether an occurrence is in the range, at least in part */
+export const touches = ({ start, end }: DateRange) => {
+  const [from, to] = [start.getTime(), end.getTime()];
+  return (o: Occurrence): boolean => o.begin < to && (o.end > from || o.begin >= from);
+};
 
-  const addSeries = (e: IcsEvent, meeting: Meeting | undefined) => {
+
+type LayOut = {
+  steps?: Steps;
+  /** which events are laid out; the edits of the others still count */
+  isWanted?: (e: IcsEvent) => boolean;
+  /** with more occurrences the work stops and gives null */
+  most?: number;
+};
+
+/** The events of the file on their days within the range, the earliest first: recurrences expanded, moved and cancelled ones
+ *  accounted for. Pauses after every event, so that the work can be done in portions */
+export function* layOut(
+  cal: IcsCalendar, range: DateRange, { steps = { left: FILE_STEPS }, isWanted = () => true, most = Infinity }: LayOut = {},
+): Generator<undefined, Occurrence[] | null> {
+  const { moved, masters, rangeEdits, edits } = readSeries(cal.events);
+  const isNear = touches(range);
+  const out: Occurrence[] = [];
+
+  const addSeries = (e: IcsEvent) => {
     const add = (start: IcsTime, length: Duration, begin = toInstant(start)) => {
-      const event = toEvent(calendarId, account, e, start, length, meeting, begin);
-      if (event.start < range.end && (event.end > range.start || event.start >= range.start)) out.push(event);
+      const nominalEnd = length.days ? toInstant(addCalendarDays(start, length.days)) : begin;
+      const occurrence: Occurrence = {
+        event: e, allDay: !start.time, begin: begin.getTime(), end: Math.max(begin.getTime(), nominalEnd.getTime() + length.ms),
+        zone: start.zone,
+      };
+      if (isNear(occurrence)) out.push(occurrence);
     };
     if (e.recurrenceId) {
       const master = masters.get(e.uid);
@@ -213,7 +240,10 @@ export const expandIcs = (
     }
   };
   for (const e of cal.events) {
-    if (!e.cancelled) addSeries(e, findMeeting({ location: e.location, description: e.description }));
+    if (e.cancelled || !isWanted(e)) continue;
+    addSeries(e);
+    if (out.length > most) return null;
+    yield;
   }
-  return out.sort((a, b) => a.start.getTime() - b.start.getTime());
-};
+  return out.sort((a, b) => a.begin - b.begin);
+}

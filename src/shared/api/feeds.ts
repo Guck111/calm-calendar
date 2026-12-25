@@ -1,13 +1,16 @@
 // Loading .ics subscriptions: Rust downloads the file (fetch_feed), lib/ics parses it.
-// The parsed file is kept in memory for 10 minutes: views and the widget ask for events often, and the file changes rarely.
+// The file is kept in memory for 10 minutes, its events laid out on their days (feed-layout.ts): views and the reminders
+// ask for events often, and the file changes rarely.
 // The last downloaded text is kept in localStorage — without network the subscription shows it.
 import { t } from "@/shared/i18n";
-import { expandIcs } from "@/shared/lib/ics/expand";
-import { parseIcs, type IcsCalendar } from "@/shared/lib/ics/parse";
+import { toEvents } from "@/shared/lib/ics/expand";
+import { parseIcs, type IcsCalendar, type IcsEvent } from "@/shared/lib/ics/parse";
 import { FEED_ACCOUNT, FEEDS_KEY, parseFeeds, type Feed } from "@/shared/lib/feeds";
 import type { DateRange } from "@/shared/lib/date";
+import { readText } from "@/shared/lib/page-storage";
 import { readJson } from "@/shared/lib/storage";
 import { fetchFeed } from "./bridge";
+import { feedLayout, type FeedLayout } from "./feed-layout";
 import { splitRef } from "./ref";
 import type { CalendarEvent } from "./types";
 
@@ -20,10 +23,13 @@ const savedKey = (id: string) => `${SAVED_PREFIX}${id}`;
 const storedFeeds = (): Feed[] => parseFeeds(readJson<unknown>(FEEDS_KEY, null));
 const isSubscribed = (id: string): boolean => storedFeeds().some((f) => f.id === id);
 
-const memory = new Map<string, { at: number; url: string; cal: IcsCalendar }>();
+type Loaded = { at: number; url: string; text: string; layout: FeedLayout };
+const memory = new Map<string, Loaded>();
+/** by link: the screen and the reminders ask at the same time */
+const loading = new Map<string, Promise<Loaded>>();
 
-/** "Refresh" button: the next request re-downloads subscriptions */
-export const forgetFeeds = (): void => memory.clear();
+/** "Refresh" button: the next request re-downloads subscriptions. What is laid out stays for a file that has not changed */
+export const forgetFeeds = (): void => memory.forEach((loaded) => (loaded.at = -Infinity));
 
 /** remove saved data of a deleted subscription */
 export const dropFeedCache = (id: string): void => {
@@ -56,32 +62,41 @@ export const downloadFeed = async (url: string): Promise<IcsCalendar> => {
   return parseIcs(text);
 };
 
-const loadFeed = async (feed: Feed): Promise<IcsCalendar> => {
-  const cached = memory.get(feed.id);
-  if (cached && cached.url === feed.url && Date.now() - cached.at < FRESH_MS) return cached.cal;
+/** The same file again keeps its days laid out */
+const keepInMemory = ({ id, url }: Feed, text: string): Loaded => {
+  const known = memory.get(id);
+  if (known?.text === text) return Object.assign(known, { url, at: Date.now() });
+  const cal = parseIcs(text);
+  const loaded: Loaded = { at: Date.now(), url, text, layout: feedLayout(cal, () => memory.get(id) === loaded && isSubscribed(id)) };
+  memory.set(id, loaded);
+  return loaded;
+};
+
+const download = async (feed: Feed): Promise<Loaded> => {
   try {
     const text = await fetchFeed(feed.url);
     if (!isCalendarText(text)) throw { kind: "other", message: t.settings.feedNotIcs };
-    const cal = parseIcs(text);
-    memory.set(feed.id, { at: Date.now(), url: feed.url, cal });
+    const loaded = keepInMemory(feed, text);
     try {
       if (text.length <= SAVE_LIMIT && isSubscribed(feed.id)) localStorage.setItem(savedKey(feed.id), text);
     } catch {
       // no space — without network the subscription just won't be visible
     }
-    return cal;
+    return loaded;
   } catch (e) {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(savedKey(feed.id));
-    } catch {
-      saved = null;
-    }
+    const saved = readText(savedKey(feed.id));
     if (saved === null) throw e;
-    const cal = parseIcs(saved);
-    memory.set(feed.id, { at: Date.now(), url: feed.url, cal });
-    return cal;
+    return keepInMemory(feed, saved);
   }
+};
+
+const loadFeed = (feed: Feed): Promise<Loaded> => {
+  const known = memory.get(feed.id);
+  if (known && known.url === feed.url && Date.now() - known.at < FRESH_MS) return Promise.resolve(known);
+  const key = `${feed.id} ${feed.url}`;
+  const loaded = loading.get(key) ?? download(feed).finally(() => loading.delete(key));
+  loading.set(key, loaded);
+  return loaded;
 };
 
 const feedOf = (calendarId: string): Feed | undefined => {
@@ -89,12 +104,20 @@ const feedOf = (calendarId: string): Feed | undefined => {
   return storedFeeds().find((f) => f.id === googleId);
 };
 
-/** subscription events in a range */
-export const listFeedEvents = async (calendarId: string, range: DateRange): Promise<CalendarEvent[]> => {
-  const feed = feedOf(calendarId);
-  if (!feed) return [];
-  return expandIcs(await loadFeed(feed), range, calendarId, FEED_ACCOUNT);
+/** Asks the file of the subscription; asks again when a newer one has taken its place meanwhile. none: the subscription was
+ *  removed */
+const askFeed = async <T>(calendarId: string, ask: (layout: FeedLayout) => Promise<T | undefined>): Promise<T | undefined> => {
+  for (;;) {
+    const feed = feedOf(calendarId);
+    if (!feed) return undefined;
+    const answer = await ask((await loadFeed(feed)).layout);
+    if (answer !== undefined) return answer;
+  }
 };
+
+/** subscription events in a range */
+export const listFeedEvents = async (calendarId: string, range: DateRange): Promise<CalendarEvent[]> =>
+  toEvents(calendarId, FEED_ACCOUNT, (await askFeed(calendarId, (layout) => layout.occurrencesIn(range))) ?? []);
 
 /** subscription search: in title, location and description, over the same period Google searches, the earliest
  *  first; completeBefore: the start of the first match left out */
@@ -106,8 +129,10 @@ export const searchFeedEvents = async (
 ): Promise<{ events: CalendarEvent[]; completeBefore?: Date }> => {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return { events: [] };
-  const matches = (await listFeedEvents(calendarId, range))
-    .filter((e) => [e.title, e.location, e.description].some((v) => v?.toLocaleLowerCase().includes(needle)));
-  const leftOut = matches.at(limit);
-  return leftOut ? { events: matches.slice(0, limit), completeBefore: leftOut.start } : { events: matches };
+  const matches = ({ summary, location, description }: IcsEvent) =>
+    [summary, location, description].some((v) => v?.toLocaleLowerCase().includes(needle));
+  const found = (await askFeed(calendarId, (layout) => layout.search(range, matches))) ?? [];
+  const events = toEvents(calendarId, FEED_ACCOUNT, found.slice(0, limit));
+  const leftOut = found.at(limit);
+  return leftOut ? { events, completeBefore: new Date(leftOut.begin) } : { events };
 };
