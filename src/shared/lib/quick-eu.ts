@@ -44,7 +44,7 @@ export type EuVocab = {
   /** article or preposition before a weekday: «el viernes», «am Freitag» */
   on?: string;
   /** article or preposition before a date: «le 12 novembre», «no dia 14 de novembro» */
-  onDate?: string;
+  onDate: string;
   /** "next" before or after a weekday: «el próximo viernes», «vendredi prochain» */
   nextBefore?: string;
   nextAfter?: string;
@@ -150,7 +150,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
   const OF = v.of ? `(?:\\s+(?:${v.of}))?` : "";
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
   // not the end of a word, «rappelle-le 14 novembre»
-  const ON_DATE = v.onDate ? `(?:(?<!-)(?:${v.onDate})\\s+)?` : "";
+  const ON_DATE = `(?:(?<!-)(?:${v.onDate})\\s+)?`;
   const DAY = "(0?[1-9]|[12]\\d|3[01])";
   const MON = "(0?[1-9]|1[0-2])";
   const year = (s?: string) => (s ? (s.length === 2 ? 2000 + Number(s) : Number(s)) : null);
@@ -259,7 +259,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
         const m = cut.takeWhere(r, ([text]) => accept(text));
         if (!m) continue;
         const [h, min] = read(m);
-        if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]), unsure: isUnsure(m[0]), short: SHORT.test(m[0]), late: /(?<!\p{L})de\s+$/iu.test(String(m.input).slice(0, m.index)) };
+        if (validTime(h, min)) return { h, m: min, marked: /\d\s*h/iu.test(m[0]), unsure: isUnsure(m[0]), short: SHORT.test(m[0]), late: String(m.input).slice(0, m.index).trimEnd().toLowerCase().endsWith(" de") };
       }
       return null;
     };
