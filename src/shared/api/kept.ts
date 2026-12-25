@@ -43,11 +43,11 @@ const toFile = (key: string, kept: Kept): Promise<void> => {
 
 /** Windows know the numbers of each other by localStorage. While that is full, another one may have written with this number
  *  or a later one: Rust then leaves the file and tells the number there. This write came after that one, so it goes again
- *  with a number of its own, unless this page has made a later choice meanwhile */
+ *  with a number of its own, unless this page has made a later choice meanwhile, or localStorage shows one of that window */
 const writeFile = async (key: string, kept: Kept): Promise<void> => {
   // null: the file has this write
   const there = Number(await invoke<number | null>("keep_value", { key, kept }));
-  if (!(there >= kept.n) || latest.get(key) !== kept) return;
+  if (!(there >= kept.n) || latest.get(key) !== kept || numberInPage(key) > kept.n) return;
   last = Math.max(last, there);
   const again = numbered(key, kept.value);
   latest.set(key, again);

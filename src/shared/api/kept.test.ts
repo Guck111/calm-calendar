@@ -155,6 +155,19 @@ describe("two windows with a full localStorage and a clock behind the file: neit
   });
 });
 
+it("a later choice of the other window that reaches the file first stays", async () => {
+  const [settings, main] = [await open(), await open()];
+  vi.spyOn(Date, "now").mockReturnValue(5);
+  let late = () => {};
+  const inOrder = mocks.invoke.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+  mocks.invoke.mockImplementationOnce((...args) => new Promise((done) => (late = () => done(inOrder(...args)))));
+  settings.writeJson("calm.theme", "dark");
+  main.writeJson("calm.theme", "light");
+  late();
+  await new Promise((done) => setTimeout(done));
+  expect([page.get("calm.theme"), file["calm.theme"]]).toEqual(['"light"', { n: 6, value: '"light"' }]);
+});
+
 it("a write that went again finds a later one once more, and goes a third time", async () => {
   const window = await open();
   vi.spyOn(Date, "now").mockReturnValue(1);
