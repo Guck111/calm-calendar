@@ -36,6 +36,8 @@ export type IndicVocab = {
   weekdays: string[];
   /** what comes after a weekday: «शुक्रवार को», «শুক্রবারে» */
   weekdaySuffix: string;
+  /** what comes after a date: «6 नवंबर को» */
+  dateSuffix?: string;
   /** "next" before a weekday */
   next: string;
   am: string;
@@ -79,6 +81,8 @@ export const makeIndicParser = (raw: IndicVocab) => {
 
   const ORD = v.ordinal ? `(?:${v.ordinal})?` : "";
 
+  const AFTER_DATE = v.dateSuffix ? `(?:${v.dateSuffix})?` : "";
+
   const parseDate = (cut: Cut, now: Date): DateHit | null => {
     const today = startOfDay(now);
     if (cut.take(re(v.dayAfterTomorrow))) return { date: addDays(today, 2) };
@@ -92,10 +96,10 @@ export const makeIndicParser = (raw: IndicVocab) => {
     if (weeks) return { date: addDays(today, Number(weeks[1]) * 7) };
 
     // «5 नवंबर», «৫ই নভেম্বর 2027», «5 Nov»
-    const named = cut.take(re(`(\\d{1,2})${ORD}\\s+(${MONTHS.name})(?:\\s+${yearNear(now)})?`));
+    const named = cut.take(re(`(\\d{1,2})${ORD}\\s+(${MONTHS.name})(?:\\s+${yearNear(now)})?${AFTER_DATE}`));
     if (named) return { date: upcomingDate(today, MONTHS.index(named[2]), Number(named[1]), named[3] ? Number(named[3]) : null) };
     // «12/11» — in India and Bangladesh the day comes first
-    const numeric = cut.take(re("(0?[1-9]|[12]\\d|3[01])/(0?[1-9]|1[0-2])(?:/(\\d{4}))?"));
+    const numeric = cut.take(re(`(0?[1-9]|[12]\\d|3[01])/(0?[1-9]|1[0-2])(?:/(\\d{4}))?${AFTER_DATE}`));
     if (numeric) {
       return { date: upcomingDate(today, Number(numeric[2]) - 1, Number(numeric[1]), numeric[3] ? Number(numeric[3]) : null) };
     }

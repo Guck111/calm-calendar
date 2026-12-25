@@ -47,6 +47,10 @@ describe("quick add: U+200B in a copied phrase", () => {
     expect(read("ar", `عمل من${MARK}الساعة 9 غدا إلى الساعة 18`).start).toEqual(at(9));
   });
 
+  it("ru: a word made of two known ones does not win when it leaves more in the title", () => {
+    expect(read("ru", `ужин с 9.30 через 3 дня${MARK}до 11`)).toMatchObject({ title: "Ужин", start: new Date(2026, 10, 7, 9, 30), end: new Date(2026, 10, 7, 11) });
+  });
+
   it("the words of the title get their spaces", () => {
     expect(read("hi", "कल शाम 7 बजे टीम मीटिंग".replaceAll(" ", MARK)).title).toBe("टीम मीटिंग");
     expect(read("en", "tomorrow 7 pm team dinner".replaceAll(" ", MARK)).title).toBe("Team dinner");
@@ -101,7 +105,7 @@ describe("quick add: U+200B in a copied phrase", () => {
 
   it("a narrow space a page has is a space, and the title has one space between words", () => {
     expect(read("en", "tomorrow\u20057pm team\u2005dinner")).toMatchObject({ title: "Team dinner", start: at(19) });
-    expect(read("en", `party on november 14th${MARK}from 8pm`).title).toBe("Party on from");
+    expect(read("en", `party on november 14th${MARK}from 8pm`).title).toBe("Party from");
   });
 
   it("other marks beside it change nothing", () => {

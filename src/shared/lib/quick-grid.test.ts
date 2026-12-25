@@ -14,7 +14,7 @@ const at = (h: number, m = 0, day = 6, month = 11) => new Date(2026, month - 1, 
 describe("quick add: of two readings", () => {
   it.each<[GridLang, string, string, Date, Date]>([
     ["en", "Fri 5 friends", "Friends", at(5), at(6)],
-    ["fr", "ven. 5 amis 9h", "Amis", at(5), at(14)],
+    ["fr", "vendredi 5 amis 9h", "Amis", at(5), at(14)],
     ["pt", "Sala 5 às 9 sex.", "Sala", at(5), at(9)],
     ["fr", "ven. cours 2h à 9h", "Cours", at(2), at(9)],
     ["ja", "金曜日 英会話 19時 50分", "英会話", at(19, 50), at(20, 50)],
@@ -73,8 +73,59 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["fr", "10h vendredi 5 amis", "5 amis", at(10), at(11)],
     ["fr", "4h Vendredi 5 amis", "5 amis", at(4), at(5)],
     ["pt", "9h sexta 3 pessoas", "3 pessoas", at(9), at(10)],
-    ["fr", "vol 14h vendredi 9", "Vol", at(9), at(23)],
-    ["fr", "vol 14h vendredi 9 #work", "Vol", at(9), at(23)],
+    ["fr", "vol 14h vendredi 9", "Vol 9", at(14), at(15)],
+    ["fr", "déjeuner 12h le 6 novembre 4 invités", "Déjeuner 4 invités", at(12), at(13)],
+    ["fr", "15h le 6 novembre 3 personnes", "3 personnes", at(15), at(16)],
+    ["es", "cena a las 21 el 6 de noviembre 6 personas", "Cena 6 personas", at(21), at(22)],
+    ["pt", "almoço 12h no dia 6 de novembro 4 pessoas", "Almoço 4 pessoas", at(12), at(13)],
+    ["pt", "almoço às 12 dia 6/11 4 pessoas", "Almoço 4 pessoas", at(12), at(13)],
+    ["pt", "almoço ao meio-dia 6 de novembro", "Almoço", at(12), at(13)],
+    ["pt", "reunião do meio dia 6/11 com Ana", "Reunião com Ana", at(12), at(13)],
+    ["pt", "voo de 14h sexta 9 hs", "Voo", at(9), at(23)],
+    ["fr", "dentiste 9h vendredi 6", "Dentiste 6", at(9), at(10)],
+    ["fr", "dentiste 9h vendredi 6 @Paris", "Dentiste 6", at(9), at(10)],
+    ["fr", "déjeuner 12h vendredi 6 1h", "Déjeuner 6", at(12), at(13)],
+    ["pt", "sexta 6 jantar 14h", "6 jantar", at(14), at(15)],
+    ["pt", "sexta 13 #work jantar 14h", "13 jantar", at(14), at(15)],
+    ["pt", "sexta 13 Jantar 14H", "13 Jantar", at(14), at(15)],
+    ["fr", "dentiste 9H vendredi 6", "Dentiste 6", at(9), at(10)],
+    ["fr", "vol 14h vendredi 9 Du Matin", "Vol", at(9), at(23)],
+    ["en", "At 9 check-in at Fri 6", "Check-in at 6", at(9), at(10)],
+    ["pt", "ter. 10 jantar", "Jantar", at(10, 0, 10), at(11, 0, 10)],
+    ["en", "Fri. 13 at 8 dinner", "13 dinner", at(8), at(9)],
+    ["en", "check-in at Fri. 13 at 9", "Check-in at 13", at(9), at(10)],
+    ["en", "Fri. 13 dinner at 8 with Ann", "13 dinner with Ann", at(8), at(9)],
+    ["en", "fri 18 dinner at 5 Elm Street", "Dinner at 5 Elm Street", at(18), at(19)],
+    ["ru", "пт. 13 в 8 ужин", "13 ужин", at(8), at(9)],
+    ["uk", "пт. 13 о 21 вечеря", "13 вечеря", at(21), at(22)],
+    ["be", "пт. 13 а 8 вячэра", "13 вячэра", at(8), at(9)],
+    ["fr", "réunion ven. 13 15h", "Réunion 13", at(15), at(16)],
+    ["fr", "ven. 13 ciné 15h", "13 ciné", at(15), at(16)],
+    ["pt", "dentista sex. 9 8h", "Dentista 9", at(8), at(9)],
+    ["es", "vie. 13 a las 20 reunión", "13 reunión", at(20), at(21)],
+    ["pt", "sexta 13 jantar 9 hs", "Jantar", at(13), at(22)],
+    ["en", "at 9 lunch fri 13 pizza", "Lunch 13 pizza", at(9), at(10)],
+    ["pt", "sexta 18 jantar", "Jantar", at(18), at(19)],
+    ["en", "at 9 check-in at Fri 6", "Check-in at 6", at(9), at(10)],
+    ["es", "a las 9 hs viernes día 6 cena", "Día 6 cena", at(9), at(10)],
+    ["pt", "almoço 12h sexta 6", "Almoço 6", at(12), at(13)],
+    ["es", "a las 9 cena viernes 6", "Cena 6", at(9), at(10)],
+    ["en", "Fri. 6 at 9 dinner", "6 dinner", at(9), at(10)],
+    ["ru", "пт. 6 в 9 ужин", "6 ужин", at(9), at(10)],
+    ["pt", "voo De 14h sexta 9 hs", "Voo", at(9), at(23)],
+    ["en", "carry-on 6 nov 10:00", "Carry-on", at(10), at(11)],
+    ["en", "hands-on Nov 6 10:00 workshop", "Hands-on workshop", at(10), at(11)],
+    ["fr", "rappelle-le 6 novembre à 10h", "Rappelle-le", at(10), at(11)],
+    ["pt", "último dia 6 de novembro 10h", "Último dia", at(10), at(11)],
+    ["es", "todo el día 6 de noviembre a las 10", "Todo el día", at(10), at(11)],
+    ["fr", "ven. 2 clients 15h", "2 clients", at(15), at(16)],
+    ["fr", "ven. 10 amis 15h", "10 amis", at(15), at(16)],
+    ["pt", "sex. 2 visitas 9h", "2 visitas", at(9), at(10)],
+    ["fr", "vendredi 9 vol 14h", "Vol", at(9), at(23)],
+    ["fr", "ven. 18 ciné 2h", "Ciné", at(18), at(20)],
+    ["en", "6 on Nov 6 #work to 11 gym", "Gym", at(6), at(11)],
+    ["en", "9 on November 6th to 11 gym", "Gym", at(9), at(11)],
+    ["fr", "vol 14h vendredi 9 #work", "Vol 9", at(14), at(15)],
     ["fr", "vol 14h vendredi 9 du matin", "Vol", at(9), at(23)],
     ["pt", "voo 14h sexta 9 da manhã", "Voo", at(9), at(23)],
     ["fr", "visite 10h vendredi 3 personnes", "Visite 3 personnes", at(10), at(11)],
@@ -173,7 +224,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["es", "vuelo 14h viernes 9 hs", "Vuelo", at(9), at(23)],
     ["pt", "sexta 9h voo 14h", "Voo", at(9), at(23)],
     ["pt", "sexta 12h voo 14h", "Voo", at(12), at(2, 0, 7)],
-    ["pt", "voo 14h sexta 9 hs", "Voo", at(9), at(23)],
+    ["pt", "voo 14h sexta 9 hs", "Voo", at(14), at(23)],
     ["es", "llamada 2 viernes - 15h", "Llamada", at(2), at(15)],
     ["es", "entre 5 viernes y 7h taller", "Taller", at(5), at(7)],
     ["es", "ayuno 12 hs 6/11 9 hs", "Ayuno", at(9), at(21)],
@@ -211,6 +262,24 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["ja", "会議室5 金曜日 - 7人", "会議室5 - 7人"],
   ])("%s: «%s»: numbers on both sides of a day are no range", (lang, phrase, title) => {
     expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
+  });
+
+  it.each(["check-in at Fri. 6", "check-in at Fri. #work 6"])("en: «%s» is on Friday and has no hour, as up to 0.20.8", (phrase) => {
+    expect(parseQuick(phrase, GRID_NOW, [], "en")).toMatchObject({ start: at(0), allDay: true });
+  });
+
+  it.each<[GridLang, string, string]>([
+    ["pt", "bom dia 6 de novembro", "Bom dia"],
+    ["pt", "primeiro dia 6 de novembro", "Primeiro dia"],
+    ["es", "buen día 6 de noviembre", "Buen día"],
+    ["es", "primer día 6 de noviembre", "Primer día"],
+    ["es", "al medio día 6 de noviembre", "Al medio día"],
+  ])("%s: «%s» keeps «dia» in its title", (lang, phrase, title) => {
+    expect(parseQuick(phrase, GRID_NOW, [], lang)).toMatchObject({ title, start: at(0), allDay: true });
+  });
+
+  it("pt: «sexta 6 Jantar» is a day and no hour, as up to 0.20.8", () => {
+    expect(parseQuick("sexta 6 Jantar", GRID_NOW, [], "pt")).toMatchObject({ title: "6 Jantar", start: at(0), allDay: true });
   });
 
   it("fr: a length with «de» before the day is no hour", () => {

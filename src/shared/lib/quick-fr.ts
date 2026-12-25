@@ -27,6 +27,7 @@ export const parseQuickFr = makeEuParser({
     "d[ée]cembre",
   ]),
   ordinal: "er|re|e",
+  onDate: "le",
   numericDate: "slash",
   weekdays: ["lun(?:di)?", "mar(?:di)?", "mer(?:credi)?", "jeu(?:di)?", "ven(?:dredi)?", "sam(?:edi)?", "dim(?:anche)?"],
   on: "le|ce",

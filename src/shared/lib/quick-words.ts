@@ -1,6 +1,6 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { GAP, L, type Cut } from "./quick-core";
+import { GAP, L, NOT_SMALL_NUMBER, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
 
@@ -15,6 +15,8 @@ export type Months = {
   name: string;
   /** the dot of a shortened month: after a whole one it ends a sentence («5 ноября. 18 человек») */
   dot: string;
+  /** how a longer word may begin too: «jantar», «маркетинг» */
+  start: string;
   index: (word: string) => number;
 };
 
@@ -26,7 +28,8 @@ export const monthsOf = (names: string[], letters = 3): Months => {
   const whole = forms.flat().map(([name]) => name).join("|");
   return {
     name: `(?:${patterns.join("|")})${WORD_END}`,
-    dot: `(?:(?<!${L}(?:${whole}))\\.)?`,
+    dot: `(?:(?<!${L}(?:${whole}))\\.${NOT_SMALL_NUMBER})?`,
+    start: `(?:${patterns.join("|")})`,
     index: (word) => patterns.findIndex((p) => new RegExp(`^(?:${p})$`, "iu").test(word)),
   };
 };
@@ -44,10 +47,16 @@ export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|m
 /** «fri 18 dinner at 5 Elm Street»: beside a number after the day, «at 5» is an hour only with no word after it */
 export const NO_WORD_AFTER = "(?!\\s+\\p{L})";
 
+/** «at 9 check-in at Fri 6» is at 9: the hour stands before the day. After a day with a dot it may stand anywhere, as up to
+ *  0.20.8: «Fri. 13 at 8 dinner» is at 8, but «fri 18 dinner at 5 Elm Street» at 18. `day`: a day with the number after it */
+export const hasOwnHour = (phrase: string, day: RegExpExecArray | null, hour: RegExp): boolean =>
+  day !== null && hour.test(day[1].endsWith(".") ? phrase : phrase.slice(0, day.index));
+
 /** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
  *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
 export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string): T => {
-  const found = read(phrase, NO_WORD_AFTER);
+  const hour = new RegExp(`${L}${at}\\s+\\d{1,2}(?!\\d)`, "iu");
+  const found = read(phrase, hasOwnHour(phrase, bare.exec(phrase), hour) ? "" : NO_WORD_AFTER);
   return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
 };
 

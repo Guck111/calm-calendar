@@ -33,6 +33,8 @@ export const parseQuickPt = makeEuParser({
     "dezembro",
   ]),
   of: "de",
+  // not «ao meio-dia 14 de novembro», nor «último dia 14»
+  onDate: "(?:n?o\\s+)?(?<!(?:meio|bom|primeiro|último|todo(?:\\s+o)?)[-\\s])dia|em",
   numericDate: "slash",
   weekdays: [
     `seg(?:unda)?${FEIRA}`,
@@ -57,8 +59,8 @@ export const parseQuickPt = makeEuParser({
   clockMark: { word: "hs|hrs", between: "entre(?:\\s+[àa]s)?", and: "e(?:\\s+[àa]s)?", hourAlone: "hs|hrs", every: "(?:cada\\s+|c/\\s*)(?:\\d+\\s+a\\s+)?|de\\s+\\d+\\s+em\\s+" },
   am: "da\\s+(?:manh[ãa]|madrugada)",
   pm: "da\\s+(?:tarde|noite)",
-  noon: "(?:o\\s+)?meio[-\\s]dia",
-  midnight: "(?:a\\s+)?meia[-\\s]noite",
+  noon: "(?:[ad]?o\\s+)?meio[-\\s]dia",
+  midnight: "(?:[aà]\\s+)?meia[-\\s]noite",
   forWord: "durante|por",
   minute: "min(?:utos?)?|m",
   hour: "h|horas?|hr?s?",

@@ -3,13 +3,11 @@
 import { INVISIBLE, MAYBE_SPACE, type QuickResult } from "./quick-core";
 
 const MARK = "\u200b";
-/** Not in the name of a calendar or a place */
-const NOT_IN_TAG = "(?<![#@＃＠]\\S*)";
 const [LETTER, DIGIT] = ["[\\p{L}\\p{M}]", "\\p{Nd}"];
 /** Beside a number, a dash or a sign of money, or after the dot or comma of a word, it is a space: «7\u200bबजे», «14.\u200bNovember».
  *  Not inside a time */
 const NUMBER_MARK = new RegExp(
-  `${NOT_IN_TAG}(?:${[
+  `(?:${[
     `(?<=${LETTER}|(?<!:)${DIGIT})${MARK}(?=${DIGIT})`,
     `(?<=${DIGIT}|[.,;!?)])${MARK}(?=${LETTER})`,
     `(?<=\\.${DIGIT}+\\.)${MARK}(?=${DIGIT})`,
@@ -17,14 +15,19 @@ const NUMBER_MARK = new RegExp(
   ].join("|")})`,
   "gu",
 );
-const MARKED_WORDS = new RegExp(`${NOT_IN_TAG}(?<!${LETTER})${LETTER}+(?:${MARK}${LETTER}+)+`, "gu");
+const MARKED_WORDS = new RegExp(`(?<!${LETTER})${LETTER}+(?:${MARK}${LETTER}+)+`, "gu");
 
 /** Before «#work» and «@Office» it is a space too, and after them if the phrase has no spaces of its own */
 const placeMarks = (input: string): string => {
   const single = input.replaceAll(MAYBE_SPACE, " ").replace(new RegExp(`${INVISIBLE.source}*${MARK}${INVISIBLE.source}*`, "gu"), MARK);
   const beforeTags = single.replace(/\u200b(?=[#@＃＠])/gu, " ");
-  return (/\s/u.test(input) ? beforeTags : beforeTags.replace(/(?<=[#@＃＠][^\s\u200b]+)\u200b/gu, " ")).replace(NUMBER_MARK, " ");
+  const afterTags = /\s/u.test(input) ? beforeTags : beforeTags.replace(/([#@＃＠][^\s\u200b]+)\u200b/gu, "$1 ");
+  // the marks left in a name are inside its words
+  return afterTags.replace(/[#@＃＠]\S+/gu, (name) => name.replaceAll(MARK, "")).replace(NUMBER_MARK, " ");
 };
+
+/** Each try reads the whole phrase anew, so in a long text only the first words are tried: they show what the marks stand for */
+const WORDS_TRIED = 20;
 
 const lettersOf = ({ title }: QuickResult): string => title.replace(/\s/gu, "").toLowerCase();
 
@@ -44,7 +47,7 @@ export const withoutMarks = (input: string, inWords: boolean, read: (phrase: str
     // «tomor\u200brow»: whole, the word is known and gone from the title
     return !left.includes(whole(words).normalize("NFC").toLowerCase()) && left.length <= leftApart.length;
   };
-  const verdicts = [...phrase.matchAll(MARKED_WORDS)].map(isOneWord);
+  const verdicts = [...phrase.matchAll(MARKED_WORDS)].slice(0, WORDS_TRIED).map(isOneWord);
   // the marks of one phrase come from one page: once they stand for spaces, they do in its title
   const inTitle = inWords && !verdicts.includes(false);
   return phrase.replace(MARKED_WORDS, (words) => ((verdicts.shift() ?? inTitle) ? whole(words) : apart(words)));

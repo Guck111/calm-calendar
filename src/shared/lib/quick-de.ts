@@ -25,6 +25,7 @@ export const parseQuickDe = makeEuParser({
     "november",
     "dezember",
   ]),
+  onDate: "am",
   numericDate: "dot",
   weekdays: [
     "mo(?:ntag)?\\.?",
