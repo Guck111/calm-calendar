@@ -48,6 +48,23 @@ describe("the work for large and old series", () => {
     expect(shown).toHaveLength(30);
   });
 
+  it("a finished series of 60 repeats takes 120 steps of the 5,000,000 of its file, so there is room for 40,000", () => {
+    const steps = { left: 1_000 };
+    expect(expandIcs(parseIcs(ics(old(1, "FREQ=WEEKLY;COUNT=60", "20200106T090000Z"))), november, "cal", "ics", steps)).toEqual([]);
+    expect(1_000 - steps.left).toBeLessThanOrEqual(120);
+  });
+
+  it("a zone of the file that goes forward by day: a series with a COUNT ends on the same day whatever days are shown", () => {
+    const zone = [
+      "BEGIN:VTIMEZONE", "TZID:Own", "BEGIN:STANDARD", "DTSTART:20120101T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0000", "END:STANDARD",
+      "BEGIN:DAYLIGHT", "DTSTART:20120601T100000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100", "END:DAYLIGHT", "END:VTIMEZONE",
+    ];
+    const text = ics(...zone, vevent("UID:own", "DTSTART;TZID=Own:20120520T103000", "RRULE:FREQ=DAILY;COUNT=30"));
+    const range = (from: string) => ({ start: new Date(from), end: new Date("2012-07-01T00:00:00Z") });
+    expect(dates(text, range("2012-05-01T00:00:00Z")).at(-1)).toBe("2012-06-19");
+    expect(dates(text, range("2012-06-15T00:00:00Z")).at(-1)).toBe("2012-06-19");
+  });
+
   it.each(["DAILY;COUNT=600000", "DAILY;COUNT=9999999", "WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=600000", "DAILY;BYMONTH=2;BYMONTHDAY=30"])(
     "a thousand old series FREQ=%s together stop at the limit of their file",
     (rule) => {
