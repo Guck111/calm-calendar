@@ -202,18 +202,26 @@ mod tests {
         assert!(dir.join(FILE).is_dir());
     }
 
+    // without the lock of the file: waiting for the other tests would give it back before the first read
     #[test]
     fn a_file_another_program_holds_for_a_moment_is_read_after_it() {
-        let dir = folder("held");
-        std::fs::create_dir_all(dir.join(FILE)).unwrap();
+        let file = folder("held").join(FILE);
+        std::fs::create_dir_all(&file).unwrap();
         std::thread::scope(|s| {
             s.spawn(|| {
                 std::thread::sleep(READ_PAUSE + READ_PAUSE / 2);
-                std::fs::remove_dir(dir.join(FILE)).unwrap();
-                std::fs::write(dir.join(FILE), r#"{"calm.pendingDeletes":{"n":4,"value":"[4]"}}"#).unwrap();
+                std::fs::remove_dir(&file).unwrap();
+                std::fs::write(&file, "text").unwrap();
             });
-            assert_eq!(on_disk(&dir), Some(value(4, "[4]")));
+            assert_eq!(read_patiently(&file).unwrap(), b"text");
         });
+    }
+
+    #[test]
+    fn a_file_that_is_not_there_is_not_waited_for() {
+        let started = std::time::Instant::now();
+        assert_eq!(read_patiently(&folder("missing").join(FILE)).unwrap_err().kind(), ErrorKind::NotFound);
+        assert!(started.elapsed() < READ_PAUSE * READS_AGAIN);
     }
 
     #[test]
