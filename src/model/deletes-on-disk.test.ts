@@ -183,6 +183,13 @@ describe("a return to an older version", () => {
     await app.takeOver();
     expect(inFile()).toEqual(["lunch"]);
   });
+
+  it("what the older version sent does not go again when it leaves the same text as before the first update", async () => {
+    olderVersionLeaves("[]");
+    await (await start()).delete(dentist);
+    olderVersionLeaves("[]");
+    expect((await start()).waiting()).toEqual([]);
+  });
 });
 
 describe("a file that was not written or not read", () => {
@@ -228,6 +235,23 @@ describe("a file that was not written or not read", () => {
     broken = "read";
     expect((await start()).waiting()).toEqual(["dentist"]);
     expect(logError).toHaveBeenCalledWith("reading what the pages keep failed", { kind: "other", message: "locked" });
+  });
+
+  it("not read after a crash: the older list of the pages does not take its place", async () => {
+    await (await start()).delete(lunch);
+    const before = new Map(page);
+    await (await start()).delete(dentist);
+    crash(before);
+    broken = "read";
+    await (await start()).takeOver();
+    broken = undefined;
+    expect((await start()).waiting()).toEqual(["lunch", "dentist"]);
+  });
+
+  it("a list that is damaged is told in the log, without its text", async () => {
+    file[LOG] = { n: 1, value: '[{"draft":{"title":"Dentist"' };
+    expect((await start()).waiting()).toEqual([]);
+    expect(logError.mock.calls).toEqual([["the log of waiting deletions is damaged"]]);
   });
 
   it("not read after a crash: a deletion chosen then is written all the same", async () => {

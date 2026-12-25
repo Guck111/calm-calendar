@@ -5,6 +5,7 @@
 import { keptValue } from "@/shared/api/kept";
 import { draftFromJson } from "@/shared/api/google-events";
 import type { EventDraft, Scope } from "@/shared/api/types";
+import { logError } from "@/shared/lib/log";
 import type { FromJson } from "@/shared/lib/json";
 
 export type Change = { draft: EventDraft; scope: Scope };
@@ -16,6 +17,8 @@ const read = (text: string | null): Change[] => {
     const saved = JSON.parse(text ?? "[]") as FromJson<Change[]>;
     return saved.filter((c) => c?.draft).map((c) => ({ ...c, draft: draftFromJson(c.draft) }));
   } catch {
+    // the error itself quotes the text, which has titles of events
+    logError("the log of waiting deletions is damaged");
     return [];
   }
 };

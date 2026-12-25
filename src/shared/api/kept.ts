@@ -4,8 +4,8 @@ import { logError } from "@/shared/lib/log";
 import { readJson, readText, removeJson, saveJson, saveText } from "@/shared/lib/storage";
 import { inTauri, invoke } from "./invoke";
 
-/** n grows with every write; insteadOf: what an older version had left in localStorage when this value took its place */
-type Kept = { n: number; value: string; insteadOf?: string };
+/** n grows with every write */
+type Kept = { n: number; value: string };
 
 const readFile = async (): Promise<Record<string, Kept> | undefined> => {
   try {
@@ -15,7 +15,7 @@ const readFile = async (): Promise<Record<string, Kept> | undefined> => {
     return undefined;
   }
 };
-/** asked by every load of the page, a reload too: a value given with the window would be as old as the window */
+/** none: not read, which says nothing about what is in it. Asked by every load of the page, a reload too: a value given with the window would be as old as the window */
 const file = inTauri ? await readFile() : undefined;
 
 let written: Promise<unknown> = Promise.resolve();
@@ -35,11 +35,11 @@ export const keptValue = (key: string) => {
   const text = readText(key);
   const copy = readJson<Kept | null>(copyKey, null);
   const inFile = file?.[key];
-  const byOlderVersion = text !== null && text !== copy?.value;
-  // what it had left before this version came may still be there after a crash
-  const fromFile = inFile && (byOlderVersion ? text === inFile.insteadOf : inFile.n >= (copy?.n ?? 0));
-  const insteadOf = byOlderVersion ? text : undefined;
-  let last = Math.max(copy?.n ?? 0, inFile?.n ?? 0);
+  const byOlderVersion = text !== copy?.value;
+  const inPage = copy?.n ?? 0;
+  // a file later than the copy: a crash took the last minute of localStorage, and what an older version wrote came before it
+  const fromFile = inFile && (byOlderVersion ? inFile.n > inPage : inFile.n >= inPage);
+  let last = Math.max(inPage, inFile?.n ?? 0);
 
   const toPage = (kept: Kept): void => {
     const save = () => {
@@ -59,12 +59,12 @@ export const keptValue = (key: string) => {
   return {
     value: fromFile ? inFile.value : text,
     /** the file does not have this value yet: the first start after an update, or the last write to it failed */
-    notInFile: inTauri && !fromFile && text !== null,
+    notInFile: file !== undefined && !fromFile && text !== null,
     /** Fails when the value is not on the disk: in the app that is for the file to say */
     keep: async (value: string): Promise<void> => {
       // the time: also after a file that was not read, whose number is not known, the next write is a later one
       last = Math.max(last + 1, Date.now());
-      const kept: Kept = { n: last, value, insteadOf };
+      const kept: Kept = { n: last, value };
       try {
         toPage(kept);
       } catch (e) {

@@ -9,22 +9,21 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 use tauri::AppHandle;
 
 const FILE: &str = "page-state.json";
 const DAMAGED_FILE: &str = "page-state.damaged.json";
+const READS_AGAIN: u32 = 5;
+const READ_PAUSE: Duration = Duration::from_millis(100);
 /// Every window can call the commands: only these keys, none longer than its limit in bytes
 const KEYS: [(&str, usize); 1] = [("calm.pendingDeletes", 2 * 1024 * 1024)];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub(crate) struct Kept {
     /// grows with every write of the key: writes that come in another order leave the latest one
     n: u64,
     value: String,
-    /// what an older version of the app had left in the storage of the pages when this value took its place
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    instead_of: Option<String>,
 }
 
 type Values = BTreeMap<String, Kept>;
@@ -39,9 +38,22 @@ fn values(dir: &Path) -> Result<Values> {
     read(dir)
 }
 
+/// Another program, such as an antivirus, may hold the file for a moment
+fn read_patiently(file: &Path) -> std::io::Result<Vec<u8>> {
+    let mut text = std::fs::read(file);
+    for _ in 0..READS_AGAIN {
+        if text.as_ref().err().is_none_or(|e| e.kind() == ErrorKind::NotFound) {
+            break;
+        }
+        std::thread::sleep(READ_PAUSE);
+        text = std::fs::read(file);
+    }
+    text
+}
+
 /// A file that was not read is an error: writing would lose the other values in it. A damaged one has none to lose
 fn read(dir: &Path) -> Result<Values> {
-    let text = match std::fs::read(dir.join(FILE)) {
+    let text = match read_patiently(&dir.join(FILE)) {
         Ok(text) => text,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Values::new()),
         Err(e) => return Err(e.into()),
@@ -58,7 +70,7 @@ fn read(dir: &Path) -> Result<Values> {
 
 fn keep(dir: &Path, key: String, kept: Kept) -> Result<()> {
     let (_, limit) = KEYS.iter().find(|(known, _)| *known == key).ok_or_else(|| Error::other("not a value the app keeps".into()))?;
-    if kept.value.len().max(kept.instead_of.as_ref().map_or(0, String::len)) > *limit {
+    if kept.value.len() > *limit {
         return Err(Error::other(format!("{key} is too long to keep")));
     }
     let _in_use = one_at_a_time();
@@ -71,20 +83,29 @@ fn keep(dir: &Path, key: String, kept: Kept) -> Result<()> {
 }
 
 /// Off the main thread, which would freeze the windows for the time of the disk
-async fn with_the_disk<T: Send + 'static>(app: AppHandle, what: &'static str, work: impl FnOnce(&Path) -> Result<T> + Send + 'static) -> Result<T> {
-    let host = app.clone();
-    let done = tauri::async_runtime::spawn_blocking(move || work(&config::config_dir(&host)?)).await;
-    crate::checked(&app, Op::SettingsSave, what, done.unwrap_or_else(|e| Err(Error::other(e.to_string()))))
+async fn with_the_disk<T: Send + 'static>(app: AppHandle, work: impl FnOnce(&Path) -> Result<T> + Send + 'static) -> Result<T> {
+    let done = tauri::async_runtime::spawn_blocking(move || work(&config::config_dir(&app)?)).await;
+    done.unwrap_or_else(|e| Err(Error::other(e.to_string())))
+}
+
+/// The damaged file may have events of the account that signs out
+pub(crate) fn forget_damaged(dir: &Path) {
+    if let Err(e) = std::fs::remove_file(dir.join(DAMAGED_FILE))
+        && e.kind() != ErrorKind::NotFound
+    {
+        log::warn!("{DAMAGED_FILE} was not deleted: {e}");
+    }
 }
 
 #[tauri::command]
 pub(crate) async fn kept_values(app: AppHandle) -> Result<Values> {
-    with_the_disk(app, "read what the pages keep", values).await
+    with_the_disk(app, values).await
 }
 
 #[tauri::command]
 pub(crate) async fn keep_value(app: AppHandle, key: String, kept: Kept) -> Result<()> {
-    with_the_disk(app, "keep a value of the pages", |dir| keep(dir, key, kept)).await
+    let kept = with_the_disk(app.clone(), |dir| keep(dir, key, kept)).await;
+    crate::checked(&app, Op::SettingsSave, "keep a value of the pages", kept)
 }
 
 #[cfg(test)]
@@ -103,7 +124,7 @@ mod tests {
     }
 
     fn value(n: u64, value: &str) -> Kept {
-        Kept { n, value: value.into(), instead_of: None }
+        Kept { n, value: value.into() }
     }
 
     fn on_disk(dir: &Path) -> Option<Kept> {
@@ -114,9 +135,8 @@ mod tests {
     fn a_value_is_on_the_disk_when_the_page_gets_its_answer() {
         let dir = folder("written");
         assert_eq!(values(&dir).unwrap(), Values::new());
-        let first = Kept { instead_of: Some("[]".into()), ..value(1, "[1]") };
-        keep(&dir, KEY.into(), first.clone()).unwrap();
-        assert_eq!(on_disk(&dir), Some(first));
+        keep(&dir, KEY.into(), value(1, "[1]")).unwrap();
+        assert_eq!(on_disk(&dir), Some(value(1, "[1]")));
         keep(&dir, KEY.into(), value(2, "[]")).unwrap();
         assert_eq!(on_disk(&dir), Some(value(2, "[]")));
         let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().file_name()).collect();
@@ -125,7 +145,7 @@ mod tests {
 
     #[test]
     fn the_page_and_the_file_name_the_parts_of_a_value_the_same() {
-        let from_page = serde_json::json!({ "n": 3, "value": "[1]", "insteadOf": "[]" });
+        let from_page = serde_json::json!({ "n": 3, "value": "[1]" });
         let kept: Kept = serde_json::from_value(from_page.clone()).unwrap();
         assert_eq!(serde_json::to_value(kept).unwrap(), from_page);
         let page = include_str!("../../src/shared/api/kept.ts");
@@ -183,6 +203,35 @@ mod tests {
     }
 
     #[test]
+    fn a_file_another_program_holds_for_a_moment_is_read_after_it() {
+        let dir = folder("held");
+        std::fs::create_dir_all(dir.join(FILE)).unwrap();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(READ_PAUSE + READ_PAUSE / 2);
+                std::fs::remove_dir(dir.join(FILE)).unwrap();
+                std::fs::write(dir.join(FILE), r#"{"calm.pendingDeletes":{"n":4,"value":"[4]"}}"#).unwrap();
+            });
+            assert_eq!(on_disk(&dir), Some(value(4, "[4]")));
+        });
+    }
+
+    #[test]
+    fn a_sign_out_deletes_the_damaged_file_and_leaves_what_waits() {
+        let dir = folder("sign-out");
+        std::fs::write(dir.join(FILE), "{").unwrap();
+        keep(&dir, KEY.into(), value(1, "[1]")).unwrap();
+        assert!(dir.join(DAMAGED_FILE).exists());
+        forget_damaged(&dir);
+        forget_damaged(&dir);
+        assert!(!dir.join(DAMAGED_FILE).exists());
+        assert_eq!(on_disk(&dir), Some(value(1, "[1]")));
+        let lib = include_str!("lib.rs");
+        let sign_out = &lib[lib.find("async fn sign_out(").unwrap()..lib.find("async fn google_request(").unwrap()];
+        assert!(sign_out.contains("kept::forget_damaged("));
+    }
+
+    #[test]
     fn a_write_that_fails_is_told_and_leaves_the_value_from_before() {
         let dir = folder("failed");
         keep(&dir, KEY.into(), value(1, "[1]")).unwrap();
@@ -197,7 +246,6 @@ mod tests {
         let limit = KEYS[0].1;
         assert!(keep(&dir, "calm.theme".into(), value(1, "[]")).is_err());
         assert!(keep(&dir, KEY.into(), value(1, &"x".repeat(limit + 1))).is_err());
-        assert!(keep(&dir, KEY.into(), Kept { instead_of: Some("x".repeat(limit + 1)), ..value(1, "[]") }).is_err());
         assert!(!dir.join(FILE).exists());
         keep(&dir, KEY.into(), value(1, &"x".repeat(limit))).unwrap();
         assert_eq!(on_disk(&dir).unwrap().value.len(), limit);
