@@ -90,9 +90,9 @@ export const joinsRange = (words: string, sureEnd: string, clearWords = words): 
   `(?:\\s*(?:-|–|—|${words})\\s*|\\s*${GAP}\\s*(?:(?:${clearWords})\\s*|[-–—]\\s*(?=${sureEnd})))`;
 
 /** The first pattern found in the string is cut out of it */
-export const takeFirst = (cut: Cut, patterns: RegExp[]) => {
+export const takeFirst = (cut: Cut, patterns: RegExp[], accept: (m: RegExpMatchArray) => boolean = () => true) => {
   for (const pattern of patterns) {
-    const found = cut.take(pattern);
+    const found = cut.takeWhere(pattern, accept);
     if (found) return found;
   }
   return null;
