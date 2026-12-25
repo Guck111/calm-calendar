@@ -92,6 +92,10 @@ const room = (words: string, at: string): Rule => [all(`((?:${words})\\s+)(\\d{1
 const pm12 = (h: string, part: string): number => (Number(h) % 12) + (/p/iu.test(part) ? 12 : 0);
 const minutesOf = (h: number, m: string): number => h * 60 + Number(m.slice(1));
 const AM_PM = "([ap])\\.?\\s?m\\.?";
+const clockOf = (h: string, m: string, part: string): string => `${pm12(h, part)}${m || ":00"}`;
+const ES_PM = `(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`;
+/** what joins the two hours of a range: «cita 3pm y 5pm» is none */
+const ES_TO = "\\s+(?:a|hasta)(?:\\s+las?)?\\s+|\\s*[-–—]\\s*";
 /** «de 3 a 5pm» begins in the afternoon too, «de 11 a 1pm» in the morning */
 const pmRange = (_: string, h: string, m: string, to: string, endH: string, endM: string, part: string): string => {
   const [shared, end] = [pm12(h, part), pm12(endH, part)];
@@ -121,7 +125,9 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
   es: [
     [all(`(?<=(?<!\\p{L})(?:de|desde)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)(\\s+(?:a|hasta)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange],
     [all(`(?<!/)(${HOUR})(${MINUTES}?)(\\s*[-–—]\\s*)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange],
-    [firstOf(`((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`), (_, at, h, m, part) => `${at}${pm12(h, part)}${m || ":00"}`, "first"],
+    [firstOf(`entre\\s+(?:las?\\s+)?${ES_PM}\\s+y\\s+(?:las?\\s+)?${ES_PM}`), (_, h, m, part, endH, endM, endPart) => `de ${clockOf(h, m, part)} a ${clockOf(endH, endM, endPart)}`, "first"],
+    [firstOf(`((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)${ES_PM}(?:(${ES_TO})${ES_PM})?`),
+      (_, at, h, m, part, to, endH, endM, endPart) => `${at}${clockOf(h, m, part)}${to ? to + clockOf(endH, endM, endPart) : ""}`, "first"],
     [all("(las?\\s+[1-5])\\s+y\\s+media\\s+de\\s+la\\s+noche"), "$1:30"],
     [all("(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)"), "$1:30"],
     [all(`(?<!hoy\\s+)${ES_PART}\\s+(a\\s+las?\\s+(${HOUR}${MINUTES}?)(?:\\s*h)?)(?!\\s*h${R})${NO_RANGE}(?!\\s+(?:a|hasta)\\s)`), (phrase, part, time, clock) => romancePart(phrase, clock, part, `de la ${part}`, (said) => time + said), "alone"],
