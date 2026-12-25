@@ -77,13 +77,10 @@ export const keptValue = (key: string) => {
     /** Fails when the value is not on the disk: in the app that is for the file to say */
     keep: async (next: string): Promise<void> => {
       const kept = numbered(key, next);
-      let noPlace = toPage(key, kept);
-      if (noPlace) {
-        // drop the old value and write again. If that fails too, it must not stay for the next start
-        removeText(key);
-        removeText(numberKey(key));
-        noPlace = toPage(key, kept);
-      }
+      // the old value makes room, and without room for the new one it must not stay for the next start
+      removeText(key);
+      removeText(numberKey(key));
+      const noPlace = toPage(key, kept);
       if (inTauri) await toFile(key, kept);
       else if (noPlace) throw noPlace;
     },
