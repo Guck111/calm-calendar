@@ -330,7 +330,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - They leave the small windows with a sign-out. Auto: `src/widget/model-flow.test.ts` "signed out here lose their calendars and events at once, before the main window sends anything".
 - Download limits. Auto: `src-tauri/src/feeds.rs` "refuses_a_file_announced_as_too_large", `src-tauri/src/feeds.rs` "only_web_links_pass".
 - Offline copy of a subscription. Auto: `e2e/ui/feeds.e2e.ts` "without a network the subscription shows the last downloaded copy".
-- Recurrence and zones in .ics files. Auto: `src/shared/lib/ics.test.ts`, `src/shared/lib/ics-edges.test.ts`, `src/shared/lib/tz-feeds.test.ts`.
+- Recurrence and zones in .ics files. Auto: `src/shared/lib/ics.test.ts`, `src/shared/lib/ics-edges.test.ts`, `src/shared/lib/tz-feeds.test.ts`. Large and old series are read in a limited number of steps and on the same days. Auto: `src/shared/lib/ics-steps.test.ts`.
 
 ### Quick add
 - Ctrl+Enter opens the form, N focuses the field. Auto: `e2e/ui/quick-add.e2e.ts` "Ctrl+Enter opens the full form filled in", `e2e/ui/quick-add.e2e.ts` "N focuses the field".
