@@ -19,7 +19,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, hourAfterDay, joinsRange, looseNumber, monthsOf, takeFirst, weekdayWithDate, yearNear } from "./quick-words";
+import { HOUR, NOT_AMOUNT, hourAfterDay, joinsRange, looseNumber, monthsOf, outsideTags, takeFirst, weekdayWithDate, yearNear } from "./quick-words";
 
 const MONTHS = monthsOf([
   "january",
@@ -37,7 +37,7 @@ const MONTHS = monthsOf([
 ]);
 const MONTH = `(${MONTHS.name})\\.?`;
 /** Monday first */
-const WEEKDAYS = [
+export const WEEKDAYS = [
   "mon(?:day)?",
   "tue(?:s(?:day)?)?",
   "wed(?:nesday)?",
@@ -212,10 +212,12 @@ const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]
 
 /** parseText has left one space between two words */
 const WITH_DATE = {
-  weekdays: WEEKDAYS, before: "on|next", number: "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?", hour: "at \\d", anyHour: /\d:\d|\d ?[ap]\.?m|(?<!\p{L})at \d/iu,
+  weekdays: WEEKDAYS, before: "on", next: "next", number: "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?", hour: "at (?:\\d|noon|midnight)",
   // «on»: after «1 on 1» the month would take that number for its day
   asDate: (day: Date) => `on ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`,
 };
 
-export const parseQuickEn = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
-  hourAfterDay((phrase, end) => read(phrase, end, now, calendars), weekdayWithDate(input, now, WITH_DATE), BARE_HOUR, "at");
+export const parseQuickEn = (input: string, now: Date, calendars: QuickCalendar[], sure = false): QuickResult => {
+  const parse = (text: string, isSure: boolean) => hourAfterDay((phrase, end) => read(phrase, end, now, calendars), text, BARE_HOUR, "at", isSure);
+  return parse(outsideTags(input, (phrase) => weekdayWithDate(phrase, now, WITH_DATE, (text) => parse(text, true))), sure);
+};

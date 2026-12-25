@@ -21,11 +21,11 @@ import { parseQuickEs } from "./quick-es";
 import { phraseLang } from "./quick-detect";
 import { withoutMarks } from "./quick-marks";
 import { asWritten } from "./quick-spoken";
-import { showDigits } from "./quick-words";
 
 export type { QuickCalendar, QuickResult } from "./quick-core";
 
-type Parser = (input: string, now: Date, calendars: QuickCalendar[]) => QuickResult;
+/** sure: «fri 18 cinema» has no hour, as nothing says that the number is one. Only the languages of quick-spoken.ts know it */
+type Parser = (input: string, now: Date, calendars: QuickCalendar[], sure?: boolean) => QuickResult;
 
 /** A new UI language won't build without its own parser */
 const PARSERS: Record<Lang, Parser> = {
@@ -65,8 +65,9 @@ const parseText = (
   // for the parsers two spaces in a row show where a piece was cut out, so the ones a person typed become one
   const text = normalizeInput(input).replace(new RegExp(SPACES, "g"), " ");
   const phraseLanguage = phraseLang(text, language);
-  const parsed = PARSERS[phraseLanguage](asWritten(text, phraseLanguage), now, calendars);
-  const title = showDigits(parsed.title).replace(/\s+/g, " ").trim();
+  const parse = (phrase: string, sure = false) => PARSERS[phraseLanguage](phrase, now, calendars, sure);
+  const parsed = parse(asWritten(text, phraseLanguage, (phrase) => !parse(phrase, true).allDay));
+  const title = parsed.title.replace(/\s+/g, " ").trim();
   const result = { ...parsed, title: capitalizeTitle(title, phraseLanguage) };
   // «в 25:30» is not dropped quietly turning the event into an all-day one: the hint asks to check the time
   return impossibleClock(text) ? { ...result, start: new Date(NaN), end: new Date(NaN) } : result;

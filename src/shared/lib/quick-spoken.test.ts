@@ -203,4 +203,97 @@ de tee morgen abend um 12 => Tee abend | 11-05 12:00-13:00
 `))("an hour the part of the day does not fit: the word stays to be seen: %s %s", (lang, phrase, expected) => {
     expect(read(lang, phrase)).toBe(expected);
   });
+
+  it.each(check(`
+en 1:1 tomorrow evening at 8 => 1:1 | 11-05 20:00-21:00
+en tomorrow evening at 7 with 2 American clients => With 2 American clients | 11-05 19:00-20:00
+en dinner sunday evening at 8 2 friends => Dinner 2 friends | 11-08 20:00-21:00
+en call tomorrow at half past 7pm => Call | 11-05 19:30-20:30
+en call tomorrow half past 7 a.m. => Call | 11-05 07:30-08:30
+en call tomorrow half past 7 pm in the evening => Call | 11-05 19:30-20:30
+en tomorrow evening at 9pm flight => Flight | 11-05 21:00-22:00
+en tomorrow morning at 9am flight => Flight | 11-05 09:00-10:00
+en tomorrow afternoon at 12pm flight => Flight | 11-05 12:00-13:00
+en tomorrow night at 5am flight => Flight | 11-05 05:00-06:00
+en tomorrow night at 6pm flight => Flight | 11-05 18:00-19:00
+es guardia mañana de 14 a 4am => Guardia | 11-05 14:00-04:00
+es guardia mañana de 00 a 3pm => Guardia | 11-05 00:00-15:00
+es guardia mañana de 12 a 3pm => Guardia | 11-05 12:00-15:00
+fr table 5 à 9h demain => Table 5 | 11-05 09:00-10:00
+fr rangée 5 à 9h demain => Rangée | 11-05 05:00-09:00
+pt mesa 5 às 9 amanhã => Mesa 5 | 11-05 09:00-10:00
+pt fila 5 às 9 amanhã => Fila | 11-05 05:00-09:00
+`))("%s: «%s»: what is no hour does not stop it", (lang, phrase, expected) => {
+    expect(read(lang, phrase)).toBe(expected);
+  });
+
+  it.each(check(`
+ru завтра утром в 2 кабинете встреча 9 утра => Утром в 2 кабинете встреча | 11-05 09:00-10:00
+ru завтра вечером в 5 зале йога 7 вечера => Вечером в 5 зале йога | 11-05 19:00-20:00
+ru завтра утром в 2 поликлинике приём 10.30 => Утром в 2 поликлинике приём | 11-05 10:30-11:30
+uk завтра вранці о 2 кабінет 9 ранку => Вранці о 2 кабінет | 11-05 09:00-10:00
+be заўтра раніцай а 2 кабінет 9 раніцы => Раніцай а 2 кабінет | 11-05 09:00-10:00
+en workshop tomorrow evening at 7 pm to 21 => Workshop evening | 11-05 19:00-21:00
+de Training morgen Abend um 7 Uhr bis 9 => Training Abend | 11-05 07:00-09:00
+pt encontro amanhã à noite às 8 h até 11 => Encontro à noite | 11-05 08:00-11:00
+es planta mañana por la tarde a las 2 cita 10:30 => Planta por la tarde cita 10:30 | 11-05 02:00-03:00
+pt sala amanhã à tarde às 2 consulta 10:30 => Sala à tarde consulta 10:30 | 11-05 02:00-03:00
+es cena mañana por la noche a las 8 h a 11 => Cena por la noche | 11-05 08:00-11:00
+en tomorrow morning at 9pm flight => Morning flight | 11-05 21:00-22:00
+en tomorrow evening at 9am flight => Evening flight | 11-05 09:00-10:00
+en tomorrow morning at 12pm flight => Morning flight | 11-05 12:00-13:00
+en tomorrow afternoon at 11am flight => Afternoon flight | 11-05 11:00-12:00
+en tomorrow evening at 12pm flight => Evening flight | 11-05 12:00-13:00
+en tomorrow night at 6am flight => Night flight | 11-05 06:00-07:00
+en tomorrow night at 5pm flight => Night flight | 11-05 17:00-18:00
+ru завтра кабинет в 2 утром приём 10:30 => Кабинет в 2 утром приём | 11-05 10:30-11:30
+en flight tomorrow half past 9 am at night => Flight half past at night | 11-05 09:00-10:00
+de Flug morgen früh um 21 Uhr => Flug früh | 11-05 21:00-22:00
+fr vol demain matin à 20h => Vol matin | 11-05 20:00-21:00
+ru завтра утром в 21 чай => Утром чай | 11-05 21:00-22:00
+ja 会議\ue001 明日 9時 => 会議\ue001 | 11-05 09:00-10:00
+en meeting\ue001 tomorrow 9am => Meeting\ue001 | 11-05 09:00-10:00
+`.replaceAll("\\ue001", "\ue001")))("%s: «%s» is read as before, another hour, a range, or a part of the day against the hour", (lang, phrase, expected) => {
+    expect(read(lang, phrase)).toBe(expected);
+  });
+
+  it.each(check(`
+en 1:1 Fri 13 => 1:1 | 11-06 13:00-14:00
+en party Friday the 13th at noon => Party | 11-13 12:00-13:00
+en test undefined Friday 13 at 8 => Test undefined | 11-13 08:00-09:00
+fr test undefined mardi 10 à 15h => Test undefined | 11-10 15:00-16:00
+fr réunion mardi 10 à 12 hôtel => Réunion hôtel | 11-10 10:00-12:00
+fr réunion mardi 10 à 12 hôpital => Réunion hôpital | 11-10 10:00-12:00
+fr réunion mardi 10 à 12 heures => Réunion | 11-10 12:00-13:00
+fr réunion mardi 10 à 12h30 => Réunion | 11-10 12:30-13:30
+fr réunion mardi 10 à midi => Réunion | 11-10 12:00-13:00
+fr GARDE DE 12H VENDREDI 13 => GARDE | 11-06 13:00-01:00
+en sat 5 friends, Friday 13 => Sat friends, 13 | 11-06 05:00-06:00
+fr sam 5 amis, vendredi 13 => Sam amis, 13 | 11-06 05:00-06:00
+es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
+`))("a weekday with a number, by the hour the parser itself finds: %s «%s»", (lang, phrase, expected) => {
+    expect(read(lang, phrase)).toBe(expected);
+  });
+
+  it("\"next\" is never today, and the date is one of the next five such weekdays", () => {
+    const from = (now: Date, phrase: string, lang: Lang = "en") => toDateKey(parseQuick(phrase, now, [], lang).start);
+    const friday = new Date(2026, 1, 13, 7);
+    expect(["Friday 13 at 8", "next Friday the 13th at 8"].map((said) => from(friday, `meeting ${said}`))).toEqual(["2026-02-13", "2026-03-13"]);
+    expect(from(friday, "reunión el próximo viernes 13 a las 8", "es")).toBe("2026-03-13");
+    // 28 days on, and 35: the sixth Friday
+    expect(from(new Date(2026, 0, 16, 7), "meeting Friday 13 at 8")).toBe("2026-02-13");
+    expect(from(new Date(2026, 0, 9, 7), "meeting Friday 13 at 8")).toBe("2026-01-09");
+  });
+
+  it("the name of a calendar or a place is not read as a time", () => {
+    const calendars = [{ id: "own", name: "grupo-3pm privado" }, { id: "shared", name: "grupo-15:00 compartido" }];
+    const draft = (phrase: string, lang: Lang) => {
+      const { calendarId, location, title } = parseQuick(phrase, GRID_NOW, calendars, lang);
+      return [calendarId, location, title, read(lang, phrase).slice(-17)];
+    };
+    expect(draft("cita mañana a las 9 #grupo-3pm @Sala-3pm", "es")).toEqual(["own", "Sala-3pm", "Cita", "11-05 09:00-10:00"]);
+    expect(draft("#grupo-3pm cita mañana a las 9", "es")).toEqual(["own", undefined, "Cita", "11-05 09:00-10:00"]);
+    expect(draft("cita mañana a las 9 de 3 a 5pm @de_3_a_5pm", "es")[1]).toBe("de 3 a 5pm");
+    expect(parseQuick("lunch tomorrow at 1 @Friday 13 at 8", GRID_NOW, [], "en").location).toBe("Friday");
+  });
 });

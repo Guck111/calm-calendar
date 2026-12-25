@@ -30,6 +30,9 @@ it.each<[Lang, string, string]>([
     day.repeat(4000),
     `${plan} `.replaceAll(" ", MARK).repeat(1000),
     `${day[0]}${MARK}${day.slice(1)} `.repeat(2000),
+    `${"1".repeat(64_000)}x`,
+    `${day} ${plan} ${"12 ".repeat(6000)}`,
+    `${plan} #${"3".repeat(64_000)}`,
   ];
   const started = performance.now();
   for (const text of texts) parseQuick(text, now, [], lang);

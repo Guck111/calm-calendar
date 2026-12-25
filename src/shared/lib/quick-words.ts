@@ -1,6 +1,6 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { addDays, startOfDay } from "./date";
+import { addDays, isSameDay, startOfDay } from "./date";
 import { GAP, L, NOT_SMALL_NUMBER, R, nextWeekday, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
@@ -54,39 +54,45 @@ export const hasOwnHour = (phrase: string, day: RegExpExecArray | null, hour: Re
   day !== null && hour.test(day[1].endsWith(".") ? phrase : phrase.slice(0, day.index));
 
 /** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
- *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
-export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string): T => {
+ *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema». sure: only an hour that says it is one counts */
+export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string, sure: boolean): T => {
   const hour = new RegExp(`${L}${at}\\s+\\d{1,2}(?!\\d)`, "iu");
   const found = read(phrase, hasOwnHour(phrase, bare.exec(phrase), hour) ? "" : NO_WORD_AFTER);
-  return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
+  if (!found.allDay || (sure && bare.test(phrase))) return found;
+  return read(phrase.replace(bare, `$1 ${at} $2`), "");
 };
 
 const WEEKS_AHEAD = 5;
 
+/** the phrase as the parser itself reads it */
+type Read = (phrase: string) => { start: Date; allDay: boolean };
+
 type WeekdayWithDate = {
   weekdays: string[];
   /** words before a weekday */
-  before: string;
+  before?: string;
+  /** the ones that mean not today */
+  next?: string;
   /** the number with its own words and marks */
   number: string;
   /** an hour with its word, right after them */
   hour: string;
-  /** what is surely an hour, wherever it stands */
-  anyHour: RegExp;
   asDate: (day: Date) => string;
 };
 
 /** "Friday 13 at 8", «mardi 10 à 15h», «cita 15h martes 10»: the number after a weekday is its day of the month, when that
- *  weekday falls on it within a few weeks, the phrase has an hour, and the number stands right before it or ends its part of
- *  the phrase. The two are written as one date. "fri 6 friends at 7" and "fri 18 cinema" have no such number */
-export const weekdayWithDate = (phrase: string, now: Date, { weekdays, before, number, hour, anyHour, asDate }: WeekdayWithDate): string => {
-  if (!anyHour.test(phrase)) return phrase;
+ *  weekday falls on it one of the next five times, the number stands right before an hour or ends its part of the phrase, and
+ *  the phrase with that date has an hour for the parser. The two are written as one date. "fri 6 friends at 7" and "fri 18 cinema" have no such number */
+// Stryker disable next-line StringLiteral: no word is looked for either way
+export const weekdayWithDate = (phrase: string, now: Date, { weekdays, before = "(?!)", next = "(?!)", number, hour, asDate }: WeekdayWithDate, read: Read): string => {
   const today = startOfDay(now);
   return weekdays.reduce((text, weekday, i) => {
-    const dated = new RegExp(`${L}(?:(?:${before})\\s+)?(?:${weekday})\\.?\\s+${number}(?=\\s+${hour}|\\s*,|(?:\\s+[#@]\\S+)*\\s*$)${R}`, "iu");
-    return text.replace(dated, (said, date) => {
-      const day = Array.from({ length: WEEKS_AHEAD }, (_, week) => addDays(nextWeekday(today, i), 7 * week)).find((d) => d.getDate() === Number(date));
-      return day ? asDate(day) : said;
+    const dated = new RegExp(`${L}(?:(?:${before})\\s+)*(?:(${next})\\s+)?(?:${weekday})\\.?\\s+${number}(?=\\s+${hour}|\\s*,|(?:\\s+[#@]\\S+)*\\s*$)${R}`, "iu");
+    return text.replace(dated, (said: string, isNext: string | undefined, date: string, at: number) => {
+      const day = Array.from({ length: WEEKS_AHEAD }, (_, week) => addDays(nextWeekday(today, i, Boolean(isNext)), 7 * week)).find((d) => d.getDate() === Number(date));
+      if (!day) return said;
+      const { start, allDay } = read(text.slice(0, at) + asDate(day) + text.slice(at + said.length));
+      return !allDay && isSameDay(start, day) ? asDate(day) : said;
     });
   }, phrase);
 };
@@ -96,6 +102,17 @@ export const weekdayWithDate = (phrase: string, now: Date, { weekdays, before, n
 export const betweenHs = (word: string): string => {
   const end = "(?:[:.]\\d{2})?\\s*hr?s";
   return `(?<=(?:0?[6-9]|1[01])\\s*hr?s\\s+)(?:${word})(?=\\s+\\d{1,2}${end})|(?<=12\\s*hr?s\\s+)(?:${word})(?=\\s+1[3-7]${end})`;
+};
+
+const TAG = /(?<=(?:^|\s)[#@])\S+/gu;
+const FIRST_TAG = 0xe010;
+/** Changes the phrase but for its tags: the name of a calendar or a place may have words of a time, «#grupo-3pm» */
+export const outsideTags = (phrase: string, change: (phrase: string) => string): string => {
+  // Stryker disable next-line ArrayDeclaration: without a tag none is asked for
+  const tags = phrase.match(TAG) ?? [];
+  let i = 0;
+  const changed = change(phrase.replace(TAG, () => String.fromCharCode(FIRST_TAG + i++)));
+  return changed.replace(/(?<=[#@])[\ue010-\uf8ff]/gu, (tag) => tags[tag.charCodeAt(0) - FIRST_TAG] ?? tag);
 };
 
 /** Digits no pattern sees, for a piece that must stay in the title as it is: characters of the private use area */
