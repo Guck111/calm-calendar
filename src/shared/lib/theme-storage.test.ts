@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readJson, removeJson, saveJson, writeJson } from "./storage";
+import { saveText } from "./page-storage";
+import { readJson, removeJson, writeJson } from "./storage";
 import { applyTheme, followTheme, nextTheme, readTheme, saveTheme } from "./theme";
 
 const memoryStorage = () => {
@@ -49,7 +50,7 @@ describe("stored settings", () => {
     expect(readJson("k", "fallback")).toBe("fallback");
     expect(() => writeJson("k", 1)).not.toThrow();
     expect(() => removeJson("k")).not.toThrow();
-    expect(() => saveJson("k", 1)).toThrow("full");
+    expect(() => saveText("k", "1")).toThrow("full");
   });
 });
 

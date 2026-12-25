@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ tauri: true, invoke: vi.fn() }));
 vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
-  invoke: (...args: unknown[]) => mocks.invoke(...args),
+  // the page asks for the kept settings and keeps them (src/shared/api/kept.test.ts)
+  invoke: (...args: unknown[]) => (/^(kept_values|keep_value)$/.test(String(args[0])) ? Promise.resolve({}) : mocks.invoke(...args)),
 }));
 vi.mock(import("@/shared/api/invoke"), async (importOriginal) => ({
   ...(await importOriginal()),

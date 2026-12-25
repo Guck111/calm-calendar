@@ -6,7 +6,8 @@ const emit = vi.hoisted(() => vi.fn());
 const listen = vi.hoisted(() => vi.fn());
 const openUrl = vi.hoisted(() => vi.fn());
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+// every page asks for the kept settings as it loads (kept.test.ts)
+vi.mock("@tauri-apps/api/core", () => ({ invoke: async (...call: unknown[]) => (call[0] === "kept_values" ? {} : invoke(...call)) }));
 vi.mock("@tauri-apps/api/event", () => ({ emit, listen }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 
