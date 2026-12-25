@@ -9,6 +9,7 @@ import { knownZone } from "./event-time";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { popupMinutes, type RawEvent, type RawReminder, toCalendarEvent } from "./google-events";
 import { fetchAllPages, fetchPages, type Page, pageBatch, type PageReader, readWithCache } from "./pages";
+import { noteOwnCalendars } from "./own-calendars";
 import { calendarRef, splitRef } from "./ref";
 import type { AccessRole, AppError, Calendar, CalendarEvent } from "./types";
 
@@ -50,9 +51,10 @@ const readCalendars = async (account: string, read: PageReader): Promise<Calenda
   const raw = await fetchAllPages<RawCalendar>(account, "/calendar/v3/users/me/calendarList", {
     minAccessRole: "reader",
   }, read);
-  return raw
-    .filter((c) => !c.hidden)
-    .map((c) => toCalendar(account, c))
+  const listed = raw.map((c) => toCalendar(account, c));
+  noteOwnCalendars(account, listed.filter((c) => c.owned && c.accessRole === "owner").map((c) => c.id));
+  return listed
+    .filter((_, i) => !raw[i].hidden)
     .sort((a, b) => roleOrder(a) - roleOrder(b) || a.name.localeCompare(b.name, locale));
 };
 

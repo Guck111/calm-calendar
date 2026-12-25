@@ -2,16 +2,17 @@
 import { t } from "@/shared/i18n";
 import { toAppError } from "./bridge";
 import { inOneMessage, type Write } from "./changes";
-import { answerLost, removeCreated, withProgress } from "./create-once";
+import { answerLost, removeCreated, type Send, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
 import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { splitRef } from "./ref";
+import { changeOrganizersCopy, changesShared, onOrganizersDay, type OrganizersCopy, organizersCopy } from "./organizer-copy";
 import { notInGoogle } from "./repeated-save";
 import { recurrenceEdited } from "./series/plan";
-import { onDayNow, openedDayNow } from "./series/read";
+import { calendarOf, onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, saveFollowing } from "./series/save";
 import type { CalendarEvent, EventDraft, Scope } from "./types";
 import { afterEarlierWritesOf, asWrite, noteMove } from "./write-queue";
@@ -56,7 +57,8 @@ const patchDay = <T>(
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
-        await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft, notifyOfChange(draft)), body);
+        const left = await changeOrganizersCopy(write, day, body);
+        if (left) await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft, notifyOfChange(draft)), left);
         return known;
       })));
 };
@@ -92,49 +94,80 @@ export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promi
     return notMarked && { notMarked };
   });
 
+/** no other calendar was chosen in this form: an event an earlier save moved stays where that put it */
+const staysPut = (draft: EventDraft): boolean => !draft.movingTo && draft.calendarId === calendarOf(draft);
+
+/** moves the event to the calendar chosen in the form
+ *  @returns the calendar it is in then */
+const inChosenCalendar = async (send: Send, draft: EventDraft): Promise<string> => {
+  const id = draft.id as string;
+  let calendarId = await currentCalendar(draft);
+  if (calendarId !== draft.calendarId && !staysPut(draft)) {
+    const from = splitRef(calendarId);
+    const to = splitRef(draft.calendarId);
+    // Google moves an event only between calendars of one account; the form doesn't offer others
+    if (from.account !== to.account) throw { kind: "other", message: t.errors.otherAccount };
+    const originalCalendarId = calendarId;
+    await send(calendarId, "POST", `${one(id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
+      const mayBeMoved = answerLost(toAppError(e));
+      if (mayBeMoved) noteMove(originalCalendarId, id, draft.calendarId);
+      throw withProgress(e, { originalCalendarId, movingTo: mayBeMoved ? draft.calendarId : undefined });
+    });
+    noteMove(originalCalendarId, id, draft.calendarId);
+    calendarId = draft.calendarId;
+  }
+  return calendarId;
+};
+
 const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> => {
   const { send } = write;
-  if (draft.recurringEventId && scope === "following") return !sendsNothing(draft, scope) && saveFollowing(write, draft);
-  await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
+  const organizers = changesShared(draft) ? await organizersCopy(draft) : undefined;
+  if (draft.recurringEventId && scope === "following") {
+    if (sendsNothing(draft, scope)) return false;
+    return (organizers && (await saveOrganizersSeries(write, draft, organizers))) ?? saveFollowing(write, draft);
+  }
+  await giveAnswersBack(send, calendarOf(organizers?.draft ?? draft), draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft));
     return false;
   }
   // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
-  if (draft.creation && !draft.splitSeries) await removeCreated(send, draft.creation, notify(draft));
-  let calendarId = await currentCalendar(draft);
-  // no other calendar was chosen in this form: an event an earlier save moved stays where that put it
-  const stays = !draft.movingTo && draft.calendarId === (draft.originalCalendarId ?? draft.calendarId);
-  if (calendarId !== draft.calendarId && !stays) {
-    const from = splitRef(calendarId);
-    const to = splitRef(draft.calendarId);
-    // Google moves an event only between calendars of one account; the form doesn't offer others
-    if (from.account !== to.account) throw { kind: "other", message: t.errors.otherAccount };
-    const originalCalendarId = calendarId;
-    await send(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
-      const mayBeMoved = answerLost(toAppError(e));
-      if (mayBeMoved) noteMove(originalCalendarId, draft.id as string, draft.calendarId);
-      throw withProgress(e, { originalCalendarId, movingTo: mayBeMoved ? draft.calendarId : undefined });
-    });
-    noteMove(originalCalendarId, draft.id, draft.calendarId);
-    calendarId = draft.calendarId;
-  }
+  if (draft.creation && !draft.splitSeries) await removeCreated(send, draft.creation, organizers ? { sendUpdates: "all" } : notify(draft));
   const changed = changedFields(body, draft.baseline);
+  // the organizer's copy first: without it nothing is changed, also not the calendar of this one
+  const left = await changeOrganizersCopy(write, draft, changed, organizers);
+  const calendarId = await inChosenCalendar(send, draft);
   // nothing changed: no request, so guests don't get an empty update
-  if (!Object.keys(changed).length) return false;
+  if (!left || !Object.keys(left).length) return false;
   const day = await openedDayNow(draft);
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
-    const attendees = changed.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
-    const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
+    const attendees = left.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
+    const now = guestsNowIn(draft, keptInGoogle(draft, left, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
     if (Object.keys(patch).length) await send(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
   };
   await sendChanged().catch((e: unknown) => {
-    throw stays ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
+    throw staysPut(draft) ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
   return false;
+};
+
+/** "This and following" of a meeting another account of the person organizes. A new series is made by the organizer alone:
+ *  one made in the copy on screen would be another meeting. A series changed whole is changed in both
+ *  @returns undefined when the organizer has not got that day */
+const saveOrganizersSeries = async (write: Write, shown: EventDraft, organizers: OrganizersCopy): Promise<boolean | undefined> => {
+  const isDone = await onOrganizersDay(write, organizers, async ({ draft, isMoved }) => (await saveFollowing(write, draft)) || isMoved);
+  if (isDone === undefined) return undefined;
+  write.touch(calendarOf(shown));
+  if (isDone) return true;
+  // the opened day was the first one, and the change may have reached this copy already
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day, so nothing is given back
+  const changedWhole = { answersBack: [] };
+  return saveFollowing(write, { ...shown, ...changedWhole, addMeet: undefined }).catch((e: unknown) => {
+    throw withProgress(e, changedWhole);
+  });
 };
 
 const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;
