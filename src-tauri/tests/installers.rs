@@ -12,7 +12,7 @@ fn manifest_dir() -> &'static Path {
 fn each_store_description_opens_with_the_webview2_dependency() {
     let listing = include_str!("../../docs/store-listing.md");
     let descriptions = listing.split("**Description:**").skip(1);
-    assert_eq!(descriptions.clone().count(), 13);
+    assert_eq!(descriptions.clone().count(), 14);
     for description in descriptions {
         let first = description.trim_start().lines().next().unwrap();
         assert!(first.contains("Microsoft Edge WebView2 Runtime"), "{first}");

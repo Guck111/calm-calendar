@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Windows에서 Google Tasks 사용하기: 캘린더와 함께 보는 데스크톱 앱</title>
+  <meta name="description" content="Windows 11 및 10에서 쓰는 Google Calendar용 무료 데스크톱 앱의 사이드 패널, 해당 날짜, 위젯에서 Google Tasks의 할 일을 보고 추가하고 완료하세요.">
+  <link rel="canonical" href="https://calmcalendar.co.uk/ko/google-tasks.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/google-tasks.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/google-tasks.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/google-tasks.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/google-tasks.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/google-tasks.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/google-tasks.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/google-tasks.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/google-tasks.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/google-tasks.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/google-tasks.html">
+  <link rel="alternate" hreflang="ko" href="https://calmcalendar.co.uk/ko/google-tasks.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/google-tasks.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/google-tasks.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/google-tasks.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/google-tasks.html">
+  <meta property="og:title" content="Windows에서 Google Tasks 사용하기: 캘린더와 함께 보는 데스크톱 앱">
+  <meta property="og:description" content="Windows 11 및 10에서 쓰는 Google Calendar용 무료 데스크톱 앱의 사이드 패널, 해당 날짜, 위젯에서 Google Tasks의 할 일을 보고 추가하고 완료하세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:url" content="https://calmcalendar.co.uk/ko/google-tasks.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="여러 색상의 일정이 표시된 Calm Calendar 주간 보기">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      "name": "할 일을 표시하는 방법",
+      "inLanguage": "ko",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Calm Calendar 설치",
+          "text": "Microsoft Store에서 받아 Google 계정으로 로그인하세요."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Google Tasks 허용",
+          "text": "Google 로그인 페이지에서 Google Tasks 체크박스를 선택하세요. 선택하지 않고 로그인했다면 사이드 패널에서 할 일을 열고 ‘액세스 허용’을 클릭하세요."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "사이드 패널을 할 일로 전환",
+          "text": "월간 캘린더 아래의 체크 표시 아이콘을 클릭하세요. 목록이 계정별로 표시되며, 목록 옆의 체크박스로 그 할 일을 캘린더에 표시하거나 숨길 수 있습니다."
+        }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "inLanguage": "ko",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "공식 Google Tasks 앱인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "아니요. Calm Calendar는 Google이 만들지 않은 독립적인 앱입니다. Google의 공식 Tasks API를 통해 할 일을 읽고 변경합니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "할 일에 시간이나 알림을 설정할 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "아니요. Google은 할 일의 날짜만 저장하므로 시간과 알림은 없습니다. 할 일을 시간 위로 끌어다 놓으면 1시간짜리 일정이 만들어집니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "할 일은 오프라인에서도 작동하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "마지막으로 불러온 목록을 볼 수 있습니다. 변경하려면 연결이 필요합니다. 연결이 없으면 변경이 취소되고 그 이유가 표시됩니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "여러 계정의 할 일을 볼 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "네. Google Tasks를 허용한 계정마다 목록이 계정별로 표시됩니다."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar 홈">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="기본 메뉴">
+      <ul>
+        <li><a href="./#features">기능</a></li>
+        <li><a href="widget.html">위젯</a></li>
+        <li><a href="styles.html">스타일</a></li>
+        <li><a href="../whats-new.html" hreflang="en">새로운 기능</a></li>
+        <li><a href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website-nav">다운로드</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="밝은 테마로 전환" data-to-dark="어두운 테마로 전환" aria-label="밝은 테마로 전환" title="밝은 테마로 전환">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget-hero" aria-labelledby="guide-title">
+      <div class="widget-about">
+        <p class="eyebrow">Google Tasks · Windows 10 및 11</p>
+        <h1 id="guide-title">Windows 바탕 화면에서 만나는 Google Tasks</h1>
+        <p class="lead">Calm Calendar는 Windows에서 쓰는 Google Calendar용 무료 앱입니다. Google Tasks의 할 일을 일정과 함께 사이드 패널, 캘린더의 해당 날짜, 바탕 화면 위젯, 작업 표시줄 시계 옆에 표시합니다.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            Microsoft Store에서 받기
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            GitHub에서 다운로드
+          </a>
+        </div>
+        <p class="cta-terminal">터미널에서 설치: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p>
+      </div>
+    </section>
+
+    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/tasks-dark.webp" width="1600" height="1000" alt="사이드 패널에 Google Tasks 목록이 있고 주간 보기의 날짜마다 할 일이 표시된 Calm Calendar" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/tasks-light.webp" width="1600" height="1000" alt="사이드 패널에 Google Tasks 목록이 있고 주간 보기의 날짜마다 할 일이 표시된 Calm Calendar" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/tasks-dark.webp" width="1600" height="1000" alt="사이드 패널에 Google Tasks 목록이 있고 주간 보기의 날짜마다 할 일이 표시된 Calm Calendar" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/tasks-light.webp" width="1600" height="1000" alt="사이드 패널에 Google Tasks 목록이 있고 주간 보기의 날짜마다 할 일이 표시된 Calm Calendar" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/tasks-dark.webp" width="1600" height="1000" alt="사이드 패널에 Google Tasks 목록이 있고 주간 보기의 날짜마다 할 일이 표시된 Calm Calendar" loading="lazy"><img class="on-light in-violet" src="../shots/violet/tasks-light.webp" width="1600" height="1000" alt="사이드 패널에 Google Tasks 목록이 있고 주간 보기의 날짜마다 할 일이 표시된 Calm Calendar" loading="lazy"></div>
+      </figure>
+    </div>
+
+    <section class="wrap section" aria-labelledby="guide-steps-title">
+      <div class="glass panel">
+        <h2 id="guide-steps-title">할 일을 표시하는 방법</h2>
+        <ol class="steps">
+          <li><h3>Calm Calendar 설치</h3><p>Microsoft Store에서 받아 Google 계정으로 로그인하세요.</p></li>
+          <li><h3>Google Tasks 허용</h3><p>Google 로그인 페이지에서 Google Tasks 체크박스를 선택하세요. 선택하지 않고 로그인했다면 사이드 패널에서 할 일을 열고 ‘액세스 허용’⁠을 클릭하세요.</p></li>
+          <li><h3>사이드 패널을 할 일로 전환</h3><p>월간 캘린더 아래의 체크 표시 아이콘을 클릭하세요. 목록이 계정별로 표시되며, 목록 옆의 체크박스로 그 할 일을 캘린더에 표시하거나 숨길 수 있습니다.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-points-title">
+      <div class="section-head">
+        <h2 id="guide-points-title">할 일로 할 수 있는 작업</h2>
+      </div>
+      <ul class="features">
+        <li><h3>추가 및 수정</h3><p>목록 아래의 ‘새 할 일’⁠로 할 일을 추가합니다. 할 일을 클릭하면 제목, 메모, 날짜가 열립니다.</p></li>
+        <li><h3>하위 할 일</h3><p>열린 할 일 아래에 하위 할 일을 추가하거나, 할 일을 바로 위 할 일의 하위 할 일로 만드세요. Google은 한 단계까지만 지원합니다.</p></li>
+        <li><h3>끌어서 계획하기</h3><p>할 일을 다른 날로 끌어서 옮기거나, 주간 또는 일간 보기의 시간 위에 놓아 1시간을 비워 두세요.</p></li>
+        <li><h3>어디서나 완료 표시</h3><p>사이드 패널, 캘린더, 위젯, 트레이 일정 목록에서 동그란 체크 표시로 할 일을 완료할 수 있습니다. 변경 사항은 Google에 반영됩니다.</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section widget" aria-labelledby="guide-side-title">
+      <div class="widget-shot">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="시계, 다음 일정까지 남은 시간, 작은 월간 캘린더, 예정된 일정 목록이 있는 Calm Calendar 바탕 화면 위젯" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="시계, 다음 일정까지 남은 시간, 작은 월간 캘린더, 예정된 일정 목록이 있는 Calm Calendar 바탕 화면 위젯" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="시계, 다음 일정까지 남은 시간, 작은 월간 캘린더, 예정된 일정 목록이 있는 Calm Calendar 바탕 화면 위젯" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="시계, 다음 일정까지 남은 시간, 작은 월간 캘린더, 예정된 일정 목록이 있는 Calm Calendar 바탕 화면 위젯" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="시계, 다음 일정까지 남은 시간, 작은 월간 캘린더, 예정된 일정 목록이 있는 Calm Calendar 바탕 화면 위젯" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="시계, 다음 일정까지 남은 시간, 작은 월간 캘린더, 예정된 일정 목록이 있는 Calm Calendar 바탕 화면 위젯" loading="lazy"></div>
+      </div>
+      <div class="widget-about">
+        <h2 id="guide-side-title">바탕 화면에서 보는 오늘 할 일</h2>
+        <p class="muted">바탕 화면 위젯은 오늘까지이거나 기한이 지난 할 일을 최대 3개까지 일정 아래에 표시합니다. 위젯에서 완료로 표시하면 Google에서도 완료됩니다.</p>
+        <a class="btn btn-secondary" href="widget.html">위젯 자세히 알아보기 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-faq-title">
+      <div class="section-head">
+        <h2 id="guide-faq-title">자주 묻는 질문</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>공식 Google Tasks 앱인가요?</summary><div><p>아니요. Calm Calendar는 Google이 만들지 않은 독립적인 앱입니다. Google의 공식 Tasks API를 통해 할 일을 읽고 변경합니다.</p></div></details>
+        <details class="glass"><summary>할 일에 시간이나 알림을 설정할 수 있나요?</summary><div><p>아니요. Google은 할 일의 날짜만 저장하므로 시간과 알림은 없습니다. 할 일을 시간 위로 끌어다 놓으면 1시간짜리 일정이 만들어집니다.</p></div></details>
+        <details class="glass"><summary>할 일은 오프라인에서도 작동하나요?</summary><div><p>마지막으로 불러온 목록을 볼 수 있습니다. 변경하려면 연결이 필요합니다. 연결이 없으면 변경이 취소되고 그 이유가 표시됩니다.</p></div></details>
+        <details class="glass"><summary>여러 계정의 할 일을 볼 수 있나요?</summary><div><p>네. Google Tasks를 허용한 계정마다 목록이 계정별로 표시됩니다.</p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guides-title">
+      <div class="section-head">
+        <h2 id="guides-title">다른 가이드</h2>
+      </div>
+      <ul class="cta guides">
+        <li><a class="btn btn-secondary" href="google-calendar-desktop.html">설치 가이드 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="multiple-accounts.html">여러 Google 계정 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="quick-add.html">빠른 추가 단축키 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+      </ul>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">할 일과 캘린더를 한 창에서</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Microsoft Store에서 받기
+        </a>
+        <a class="btn btn-secondary" href="./">홈으로 돌아가기</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav class="guide-links" aria-label="가이드">
+        <ul>
+          <li><a href="google-calendar-desktop.html">설치 가이드</a></li>
+          <li><a href="google-tasks.html" aria-current="page">데스크톱에서 Google Tasks 사용하기</a></li>
+          <li><a href="multiple-accounts.html">여러 Google 계정</a></li>
+          <li><a href="calendar-reminders.html">Windows에서 알림 받기</a></li>
+          <li><a href="offline-calendar.html">오프라인 캘린더</a></li>
+          <li><a href="outlook-calendar.html">Outlook 캘린더</a></li>
+          <li><a href="quick-add.html">빠른 추가 단축키</a></li>
+        </ul>
+      </nav>
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="하단 메뉴">
+        <ul>
+          <li><a href="privacy.html">개인정보처리방침</a></li>
+          <li><a href="terms.html">이용약관</a></li>
+          <li><a href="../whats-new.html" hreflang="en">새로운 기능</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="언어 선택">
+        <ul>
+          <li><a href="../google-tasks.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/google-tasks.html" lang="es" hreflang="es">Español</a></li>
+          <li><a href="../pt/google-tasks.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/google-tasks.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/google-tasks.html" lang="de" hreflang="de">Deutsch</a></li>
+          <li><a href="../ru/google-tasks.html" lang="ru" hreflang="ru">Русский</a></li>
+          <li><a href="../uk/google-tasks.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/google-tasks.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/google-tasks.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
+          <li><a href="../ja/google-tasks.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../ko/google-tasks.html" lang="ko" hreflang="ko" aria-current="page">한국어</a></li>
+          <li><a href="../hi/google-tasks.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/google-tasks.html" lang="bn" hreflang="bn">বাংলা</a></li>
+          <li><a href="../ar/google-tasks.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>

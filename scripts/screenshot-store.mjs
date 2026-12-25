@@ -140,7 +140,7 @@ const quickAdd = async () => {
   });
   await feature("screenshot-quick-add-store", {
     title: "Type it the way you say it",
-    text: "One line over any window: press the shortcut, type, press Enter. Works in 13 languages.",
+    text: "One line over any window: press the shortcut, type, press Enter. Works in 14 languages.",
     extra: `${key("Ctrl")} ${plus} ${key("Alt")} ${plus} ${key("Space")}<div style="margin-top:44px">${PHRASES.map((phrase) => chip(phrase)).join("")}</div>`,
     art: at("left:560px;top:72px", otherProgram(LIGHT)) + at("left:613px;top:250px", img(quick, 1.35, SHADOW)),
   });
@@ -308,7 +308,7 @@ async function rest() {
   const dark = await capture(browser, { ...widget, scheme: "dark" });
   const compact = await capture(browser, { ...widget, scheme: "dark", compact: true });
   await compose("screenshot-widget-store", `<body style="margin:0;width:1440px;height:900px;background:radial-gradient(900px 620px at 50% 0%,rgba(255,196,64,.30) 0%,transparent 70%),#15110a;display:flex;align-items:center;justify-content:center;gap:56px">
-    ${img(light, 1.15, "background:#fff;border-radius:24px")}${img(dark, 1.15)}${img(compact, 1.15)}</body>`);
+    ${img(light, 1.15)}${img(dark, 1.15)}${img(compact, 1.15)}</body>`);
 
   const backdrop = await capture(browser, { ...WINDOW, scheme: "light" });
   // the alert and the agenda at their real size: where Windows puts them, over the calendar

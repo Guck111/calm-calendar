@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/">
   <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/">
   <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/">
+  <link rel="alternate" hreflang="ko" href="https://calmcalendar.co.uk/ko/">
   <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/">
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/">
@@ -43,7 +44,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Calendar",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.20.8",
+      "softwareVersion": "0.21.0",
       "availableLanguage": [
         "en",
         "es",
@@ -55,6 +56,7 @@
         "be",
         "zh-Hans",
         "ja",
+        "ko",
         "hi",
         "bn",
         "ar"
@@ -127,7 +129,7 @@
           "name": "Which languages is the app in?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "English, Spanish, Portuguese, French, German, Russian, Ukrainian, Belarusian, Chinese, Japanese, Hindi, Bengali and Arabic. The app follows the Windows language, or you can pick one in Settings → Language."
+            "text": "English, Spanish, Portuguese, French, German, Russian, Ukrainian, Belarusian, Chinese, Japanese, Korean, Hindi, Bengali and Arabic. The app follows the Windows language, or you can pick one in Settings → Language."
           }
         },
         {
@@ -177,7 +179,7 @@
   <div class="lang-suggest" id="lang-suggest" hidden><a></a><button type="button">×</button></div>
   <script>
   (function () {
-    var offers = {"es":{"href":"es/","text":"Este sitio está disponible en español","close":"Cerrar","rtl":false},"pt":{"href":"pt/","text":"Este site está disponível em português","close":"Fechar","rtl":false},"fr":{"href":"fr/","text":"Ce site est disponible en français","close":"Fermer","rtl":false},"de":{"href":"de/","text":"Diese Seite gibt es auch auf Deutsch","close":"Schließen","rtl":false},"ru":{"href":"ru/","text":"Этот сайт есть на русском","close":"Закрыть","rtl":false},"uk":{"href":"uk/","text":"Цей сайт є українською","close":"Закрити","rtl":false},"be":{"href":"be/","text":"Гэты сайт ёсць па-беларуску","close":"Закрыць","rtl":false},"zh":{"href":"zh/","text":"本网站提供简体中文版","close":"关闭","rtl":false},"ja":{"href":"ja/","text":"このサイトは日本語でもご覧いただけます","close":"閉じる","rtl":false},"hi":{"href":"hi/","text":"यह साइट हिन्दी में भी उपलब्ध है","close":"बंद करें","rtl":false},"bn":{"href":"bn/","text":"এই সাইটটি বাংলায়ও আছে","close":"বন্ধ করুন","rtl":false},"ar":{"href":"ar/","text":"هذا الموقع متوفر بالعربية","close":"إغلاق","rtl":true}};
+    var offers = {"es":{"href":"es/","text":"Este sitio está disponible en español","close":"Cerrar","rtl":false},"pt":{"href":"pt/","text":"Este site está disponível em português","close":"Fechar","rtl":false},"fr":{"href":"fr/","text":"Ce site est disponible en français","close":"Fermer","rtl":false},"de":{"href":"de/","text":"Diese Seite gibt es auch auf Deutsch","close":"Schließen","rtl":false},"ru":{"href":"ru/","text":"Этот сайт есть на русском","close":"Закрыть","rtl":false},"uk":{"href":"uk/","text":"Цей сайт є українською","close":"Закрити","rtl":false},"be":{"href":"be/","text":"Гэты сайт ёсць па-беларуску","close":"Закрыць","rtl":false},"zh":{"href":"zh/","text":"本网站提供简体中文版","close":"关闭","rtl":false},"ja":{"href":"ja/","text":"このサイトは日本語でもご覧いただけます","close":"閉じる","rtl":false},"ko":{"href":"ko/","text":"이 사이트는 한국어로도 볼 수 있습니다","close":"닫기","rtl":false},"hi":{"href":"hi/","text":"यह साइट हिन्दी में भी उपलब्ध है","close":"बंद करें","rtl":false},"bn":{"href":"bn/","text":"এই সাইটটি বাংলায়ও আছে","close":"বন্ধ করুন","rtl":false},"ar":{"href":"ar/","text":"هذا الموقع متوفر بالعربية","close":"إغلاق","rtl":true}};
     try { if (localStorage.getItem("lang-suggest-closed")) return; } catch (e) {}
     var langs = navigator.languages || [navigator.language || ""];
     for (var i = 0; i < langs.length; i++) {
@@ -304,7 +306,7 @@
           </li>
           <li>
             <h3>Quick add from any app</h3>
-            <p>Press Ctrl+Alt+Space anywhere, type “tomorrow 7pm gym 50 min” and press Enter. Understands all 13 languages of the app.</p>
+            <p>Press Ctrl+Alt+Space anywhere, type “tomorrow 7pm gym 50 min” and press Enter. Understands all 14 languages of the app.</p>
           </li>
           <li>
             <h3>Join calls in one click</h3>
@@ -379,7 +381,7 @@
     <!-- 6. Languages -->
     <section class="wrap section" id="languages" aria-labelledby="languages-title">
       <div class="section-head">
-        <h2 id="languages-title">13 languages</h2>
+        <h2 id="languages-title">14 languages</h2>
         <p>Menus, dates, the tray and quick add are translated into all of them.</p>
       </div>
       <ul class="lang-list">
@@ -393,6 +395,7 @@
         <li lang="be">Беларуская</li>
         <li lang="zh">中文（简体）</li>
         <li lang="ja">日本語</li>
+        <li lang="ko">한국어</li>
         <li lang="hi">हिन्दी</li>
         <li lang="bn">বাংলা</li>
         <li lang="ar" dir="rtl">العربية</li>
@@ -459,7 +462,7 @@
         </details>
         <details class="glass">
           <summary>Which languages is the app in?</summary>
-          <div><p>English, Spanish, Portuguese, French, German, Russian, Ukrainian, Belarusian, Chinese, Japanese, Hindi, Bengali and Arabic. The app follows the Windows language, or you can pick one in Settings → Language.</p></div>
+          <div><p>English, Spanish, Portuguese, French, German, Russian, Ukrainian, Belarusian, Chinese, Japanese, Korean, Hindi, Bengali and Arabic. The app follows the Windows language, or you can pick one in Settings → Language.</p></div>
         </details>
         <details class="glass">
           <summary>Can I use more than one Google account?</summary>
@@ -528,6 +531,7 @@
           <li><a href="be/" lang="be" hreflang="be">Беларуская</a></li>
           <li><a href="zh/" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
           <li><a href="ja/" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="ko/" lang="ko" hreflang="ko">한국어</a></li>
           <li><a href="hi/" lang="hi" hreflang="hi">हिन्दी</a></li>
           <li><a href="bn/" lang="bn" hreflang="bn">বাংলা</a></li>
           <li><a href="ar/" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>

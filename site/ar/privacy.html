@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/privacy.html">
   <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/privacy.html">
   <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/privacy.html">
+  <link rel="alternate" hreflang="ko" href="https://calmcalendar.co.uk/ko/privacy.html">
   <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/privacy.html">
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/privacy.html">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/privacy.html">
@@ -72,7 +73,7 @@
     <article class="wrap prose">
       <header class="doc-head" id="top">
         <h1>سياسة الخصوصية لتطبيق Calm Calendar</h1>
-        <p class="doc-meta">تاريخ السريان: <time datetime="2026-12-20">20 ديسمبر 2026</time></p>
+        <p class="doc-meta">تاريخ السريان: <time datetime="2026-12-25">25 ديسمبر 2026</time></p>
         <p class="doc-note">هذه ترجمة. إذا اختلفت عن <a href="../privacy.html" hreflang="en">النسخة الإنجليزية</a>، فالنسخة الإنجليزية هي المعتمدة.</p>
       </header>
 
@@ -153,7 +154,7 @@
         <h2 id="data-storage">أين تُخزَّن البيانات</h2>
         <p>تجري كل معالجة لبيانات Google الخاصة بك على حاسوبك.يتصل Calm Calendar مباشرة بخوادم Google (<code>accounts.google.com</code> و<code>oauth2.googleapis.com</code> و<code>www.googleapis.com</code>) عبر اتصالات HTTPS مشفّرة. لا يُرسل أي شيء من بيانات Google الخاصة بك إلينا أو إلى أي طرف ثالث. الشيء الوحيد الذي يرسله التطبيق إلينا هو إحصاءات الاستخدام المجهولة الهوية الموضّحة في القسم التالي.</p>
         <p>إذا أضفت اشتراكًا في تقويم عبر رابط (الإعدادات ← الاشتراك في التقويمات)، فإن التطبيق ينزّل أيضًا ملف &lrm;.ics مباشرة من العنوان الذي أدخلته؛ ويرى ذلك الموقع طلب تنزيل عاديًا من حاسوبك. والنقر على مكان الحدث يفتح خرائط Google في متصفحك مع البحث عن ذلك المكان.</p>
-        <p>إذا ثبّتَّ التطبيق من GitHub (مثبّت &lrm;.exe أو &lrm;.msi)، فإنه يسأل GitHub (<code>github.com</code> ومخزن ملفاته <code>release-assets.githubusercontent.com</code>) مرة في اليوم عن رقم أحدث إصدار؛ ويرى GitHub طلب تنزيل عاديًا من حاسوبك، دون أي معلومات عنك أو عن تقويمك. ولا يُنزَّل الإصدار الجديد من GitHub إلا عندما تختار التحديث. أما الإصدار من Microsoft Store فيسأل Microsoft Store وحده، مرة في اليوم، هل صدر تحديث، ولا يسأل GitHub أبدًا؛ والتحديث نفسه يثبّته Store.</p>
+        <p>إذا ثبّتَّ التطبيق من GitHub (مثبّت &lrm;.exe أو &lrm;.msi)، فإنه يسأل GitHub (<code>github.com</code> ومخزن ملفاته <code>release-assets.githubusercontent.com</code>) مرة في اليوم عن رقم أحدث إصدار؛ ويرى GitHub طلب تنزيل عاديًا من حاسوبك، دون أي معلومات عنك أو عن تقويمك. ولا يُنزَّل الإصدار الجديد من GitHub إلا عندما تختار التحديث. أما الإصدار من Microsoft Store فيسأل Microsoft Store وحده، كل أربع ساعات، هل صدر تحديث، ولا يسأل GitHub أبدًا؛ والتحديث نفسه يثبّته Store. ويسأل كلا الإصدارين قبل ذلك عند كل بدء تشغيل للتطبيق ما دام التحديث الذي عُثر عليه غير مثبّت، وبعد تحقق تعذّر فيه الاتصال بـ GitHub أو Store؛ ويسأل الإصدار من GitHub أيضًا مباشرةً بعد تحديث لم يُثبَّت.</p>
         <p>الملف الذي ترفقه بحدث ينتقل من حاسوبك مباشرة إلى Google Drive الخاص بك. ولا يحتفظ التطبيق بأي نسخة منه.</p>
         <p>يحتفظ التطبيق على حاسوبك بما يلي:</p>
         <ul>
@@ -164,7 +165,7 @@
           <li><strong>الأذونات التي منحتها.</strong> الأذونات الاختيارية التي منحها كل حساب، لكي يعرف التطبيق الميزات التي يعرضها.</li>
           <li><strong>الاشتراكات في التقويمات.</strong> الروابط التي تضيفها وآخر نسخة منزّلة من كل تقويم، لعرضه دون اتصال. وعند إزالة اشتراك تُحذف نسخته.</li>
           <li><strong>الإعدادات</strong>، مثل السمة واللغة وموضع الأداة والتقويمات المعروضة.</li>
-          <li><strong>التحقق من التحديثات.</strong> وقت آخر تحقق من وجود إصدار جديد، في الملف <code>updater.json</code> داخل مجلد إعدادات التطبيق، والإصدار الذي أجّلته بزر «لاحقًا» ويوم تأجيله، في التخزين المحلي للتطبيق. وما يلي ينطبق على التثبيتات من GitHub فقط. أثناء تثبيت التحديث، يُخبر الملف <code>updated.json</code> في المجلد نفسه الإصدارَ الجديد بأن يُظهر نافذته، ويُحذف عند بدء تشغيله. ويبقى المثبّت الذي جرى تنزيله في المجلد المؤقت لنظام Windows. ويُحذف مثبّت &lrm;.exe بعد دقيقة من التشغيل التالي للتطبيق. أما مثبّت &lrm;.msi فيُحذف فور انتهاء التثبيت، وإن لم يحدث ذلك فبعد دقيقة من أول تشغيل للتطبيق بعد مرور يوم على الأقل على التنزيل.</li>
+          <li><strong>التحقق من التحديثات.</strong> وقت آخر تحقق من وجود إصدار جديد، وأوقات عمليات التحقق خلال آخر 24 ساعة، وإذا عُثر على تحديث، إصدار التطبيق الذي كان مثبّتًا حينها، في الملف <code>updater.json</code> داخل مجلد إعدادات التطبيق، والإصدار الذي أجّلته بزر «لاحقًا» ويوم تأجيله، في التخزين المحلي للتطبيق. وما يلي ينطبق على التثبيتات من GitHub فقط. أثناء تثبيت التحديث، يُخبر الملف <code>updated.json</code> في المجلد نفسه الإصدارَ الجديد بأن يُظهر نافذته، ويُحذف عند بدء تشغيله. ويبقى المثبّت الذي جرى تنزيله في المجلد المؤقت لنظام Windows. ويُحذف مثبّت &lrm;.exe بعد دقيقة من التشغيل التالي للتطبيق. أما مثبّت &lrm;.msi فيُحذف فور انتهاء التثبيت، وإن لم يحدث ذلك فبعد دقيقة من أول تشغيل للتطبيق بعد مرور يوم على الأقل على التنزيل.</li>
           <li><strong>ملف إحصاءات الاستخدام.</strong> المعرّف العشوائي للتثبيت والأحداث التي تنتظر الإرسال (انظر القسم التالي)، في الملف <code>telemetry.json</code> داخل مجلد إعدادات التطبيق. وبعد تعطّل التطبيق ينتظر حدث التعطّل هناك، في الملف <code>telemetry-crash.json</code>، حتى التشغيل التالي.</li>
           <li><strong>ملف السجل.</strong> سجل تقني في <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> يدوّن مرات تشغيل التطبيق وتسجيل الدخول والخروج والأخطاء، كي يمكن فحص المشكلات. لا يحتوي على عناوين الأحداث أو أوصافها ولا على الرموز. لا تظهر عناوين البريد الإلكتروني في سجلات الإصدارات الأحدث من 0.20.1. وقد تحتوي الإدخالات المكتوبة قبل التحديث، بما فيها الموجودة في الملف الحالي، على الحرف الأول والنطاق (<code>a***@gmail.com</code>) ونص رسائل الأخطاء. يُحتفظ بما يصل إلى خمسة ملفات بحجم 1&nbsp;ميغابايت، وتُحذف الأقدم تلقائيًا. لا يغادر السجل حاسوبك من تلقاء نفسه: لا نراه إلا إذا أرفقته برسالة إلى الدعم (الإعدادات ← «فتح مجلد السجل»).</li>
         </ul>
@@ -285,6 +286,7 @@
           <li><a href="../be/privacy.html" lang="be" hreflang="be">Беларуская</a></li>
           <li><a href="../zh/privacy.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
           <li><a href="../ja/privacy.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../ko/privacy.html" lang="ko" hreflang="ko">한국어</a></li>
           <li><a href="../hi/privacy.html" lang="hi" hreflang="hi">हिन्दी</a></li>
           <li><a href="../bn/privacy.html" lang="bn" hreflang="bn">বাংলা</a></li>
           <li><a href="../ar/privacy.html" lang="ar" hreflang="ar" dir="rtl" aria-current="page">العربية</a></li>

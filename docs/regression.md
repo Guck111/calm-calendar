@@ -552,6 +552,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ## Added by release
 
+- 0.21.0: Korean, its quick add and the card about it (Quick add, Languages and regions); every screen by keyboard, the open windows and the keys (Keyboard shortcuts); text typed in a task, two changes that fail, an expired sign-in (Tasks); the order of the changes, Quit with changes waiting, deletions and later days of a series after a restart (Events, Recurring events); an update found offered again after a restart, the Store asked every 4 hours, the log folder (Installation and updates).
 - 0.20.8: too many requests to Google: the pause, the cap, events and deletions kept meanwhile, one load for a held arrow, neighbor weeks read together; a change reads again only the calendars it may have touched, one request for the screen, the reminders and the widget; each write shown the same everywhere, answers in any order; changes made here in the data saved for work without a network, and the newest of that data shown; the widget, the tray agenda and quick add get their events from the main window (Views, Events, Search, Offline, Desktop widget).
 - 0.20.7: the widget on the shown desktop: Win+D, Win+M, a restart of Explorer (Desktop widget).
 - 0.20.6: no new checks; the package of 0.20.5 renumbered for Microsoft Store.

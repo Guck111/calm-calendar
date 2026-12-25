@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/privacy.html">
   <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/privacy.html">
   <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/privacy.html">
+  <link rel="alternate" hreflang="ko" href="https://calmcalendar.co.uk/ko/privacy.html">
   <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/privacy.html">
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/privacy.html">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/privacy.html">
@@ -72,7 +73,7 @@
     <article class="wrap prose">
       <header class="doc-head" id="top">
         <h1>Política de Privacidade do Calm Calendar</h1>
-        <p class="doc-meta">Data de vigência: <time datetime="2026-12-20">20 de dezembro de 2026</time></p>
+        <p class="doc-meta">Data de vigência: <time datetime="2026-12-25">25 de dezembro de 2026</time></p>
         <p class="doc-note">Esta é uma tradução. Em caso de divergência com a <a href="../privacy.html" hreflang="en">versão em inglês</a>, prevalece a versão em inglês.</p>
       </header>
 
@@ -153,7 +154,7 @@
         <h2 id="data-storage">Onde os dados são armazenados</h2>
         <p>Todo o processamento dos seus dados do Google acontece no seu computador. O Calm Calendar se comunica diretamente com os servidores do Google (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>www.googleapis.com</code>) por conexões HTTPS criptografadas. Nenhum dos seus dados do Google é enviado para nós ou para terceiros. A única coisa que o app nos envia são as estatísticas de uso anônimas descritas na próxima seção.</p>
         <p>Se você adicionar uma assinatura de agenda por link (Configurações → Assinaturas de agendas), o app também baixa esse arquivo .ics diretamente do endereço informado; esse site vê uma solicitação comum de download vinda do seu computador. Um clique no local de um evento abre o Google Maps no navegador com esse local na busca.</p>
-        <p>Se você instalou o app pelo GitHub (o instalador .exe ou .msi), uma vez por dia ele pergunta ao GitHub (<code>github.com</code> e seu armazenamento de arquivos <code>release-assets.githubusercontent.com</code>) o número da versão mais recente; o GitHub vê uma solicitação comum de download vinda do seu computador, sem nada sobre você ou sua agenda. Uma versão nova só é baixada do GitHub quando você decide atualizar. A versão da Microsoft Store pergunta apenas à Microsoft Store, uma vez por dia, se saiu uma atualização, e nunca ao GitHub; quem instala a atualização é a própria Store.</p>
+        <p>Se você instalou o app pelo GitHub (o instalador .exe ou .msi), uma vez por dia ele pergunta ao GitHub (<code>github.com</code> e seu armazenamento de arquivos <code>release-assets.githubusercontent.com</code>) o número da versão mais recente; o GitHub vê uma solicitação comum de download vinda do seu computador, sem nada sobre você ou sua agenda. Uma versão nova só é baixada do GitHub quando você decide atualizar. A versão da Microsoft Store pergunta apenas à Microsoft Store, a cada quatro horas, se saiu uma atualização, e nunca ao GitHub; quem instala a atualização é a própria Store. As duas versões perguntam antes disso a cada inicialização do app enquanto uma atualização encontrada não estiver instalada, e depois de uma verificação que não conseguiu se conectar ao GitHub ou à Store; a versão do GitHub, também logo após uma atualização que não foi instalada.</p>
         <p>Um arquivo que você anexa a um evento vai do seu computador diretamente para o seu Google Drive. O aplicativo não guarda nenhuma cópia.</p>
         <p>O app mantém no seu computador:</p>
         <ul>
@@ -164,7 +165,7 @@
           <li><strong>Permissões concedidas.</strong> Quais permissões opcionais cada conta concedeu, para que o aplicativo saiba quais recursos mostrar.</li>
           <li><strong>Assinaturas de agendas.</strong> Os links que você adiciona e a última cópia baixada de cada agenda, para exibi-la offline. Remover uma assinatura exclui a cópia.</li>
           <li><strong>Configurações</strong>, como tema, idioma, posição do widget e quais agendas são exibidas.</li>
-          <li><strong>Busca de atualizações.</strong> A hora da última busca por uma versão nova, no arquivo <code>updater.json</code> da pasta de configurações do app, e a versão que você adiou com “Mais tarde”, com o dia em que fez isso, no armazenamento local do app. O restante vale só para as instalações pelo GitHub. Enquanto uma atualização é instalada, o arquivo <code>updated.json</code> da mesma pasta indica à versão nova que mostre sua janela e é apagado quando ela inicia. O instalador baixado fica na pasta temporária do Windows. O instalador .exe é apagado um minuto depois da próxima inicialização do app. O instalador .msi é apagado assim que a instalação termina ou, se isso não acontecer, um minuto depois da primeira inicialização do app que ocorrer pelo menos um dia após o download.</li>
+          <li><strong>Busca de atualizações.</strong> A hora da última busca por uma versão nova, os horários das buscas das últimas 24 horas e, se uma atualização foi encontrada, a versão do app instalada naquele momento, no arquivo <code>updater.json</code> da pasta de configurações do app, e a versão que você adiou com “Mais tarde”, com o dia em que fez isso, no armazenamento local do app. O restante vale só para as instalações pelo GitHub. Enquanto uma atualização é instalada, o arquivo <code>updated.json</code> da mesma pasta indica à versão nova que mostre sua janela e é apagado quando ela inicia. O instalador baixado fica na pasta temporária do Windows. O instalador .exe é apagado um minuto depois da próxima inicialização do app. O instalador .msi é apagado assim que a instalação termina ou, se isso não acontecer, um minuto depois da primeira inicialização do app que ocorrer pelo menos um dia após o download.</li>
           <li><strong>Arquivo de estatísticas de uso.</strong> O identificador aleatório da instalação e os eventos que aguardam envio (veja a próxima seção), no arquivo <code>telemetry.json</code> da pasta de configurações do app. Depois de um encerramento por falha, o evento correspondente aguarda ali, no arquivo <code>telemetry-crash.json</code>, até a próxima inicialização.</li>
           <li><strong>Arquivo de log.</strong> Um log técnico em <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> registra inicializações do app, logins, saídas e erros, para que problemas possam ser investigados. Ele não contém títulos nem descrições de eventos nem tokens. As versões posteriores à 0.20.1 omitem os endereços de e-mail. Entradas gravadas antes da atualização, inclusive no arquivo atual, podem conter a primeira letra e o domínio (<code>a***@gmail.com</code>) e o texto de mensagens de erro. São mantidos até cinco arquivos de 1&nbsp;MB; os mais antigos são excluídos automaticamente. O log nunca sai do seu computador sozinho: só o vemos se você anexá-lo a um e-mail para o suporte (Configurações → “Abrir pasta de log”).</li>
         </ul>
@@ -285,6 +286,7 @@
           <li><a href="../be/privacy.html" lang="be" hreflang="be">Беларуская</a></li>
           <li><a href="../zh/privacy.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
           <li><a href="../ja/privacy.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../ko/privacy.html" lang="ko" hreflang="ko">한국어</a></li>
           <li><a href="../hi/privacy.html" lang="hi" hreflang="hi">हिन्दी</a></li>
           <li><a href="../bn/privacy.html" lang="bn" hreflang="bn">বাংলা</a></li>
           <li><a href="../ar/privacy.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
