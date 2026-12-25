@@ -3,6 +3,8 @@
 // The language provides the vocabulary (CjkVocab), the patterns are shared.
 import { addDays, startOfDay } from "./date";
 import {
+  GAP,
+  SPACES,
   assemble,
   cutter,
   mondayIndex,
@@ -40,8 +42,6 @@ export type CjkVocab = {
   noon: string;
   /** between the start and end of a range */
   rangeSep: string;
-  /** after the end of a range: «まで» */
-  rangeEnd?: string;
   durMinute: string;
   durHour: string;
   /** "half an hour" */
@@ -122,14 +122,13 @@ export const makeCjkParser = (v: CjkVocab) => {
   };
 
   // hour: «午後7時半», «下午3点15分», «19:30», «7時»
-  // one space before the minutes: more of them stand where a day was, «9時 明日 50分» is an hour and a length
-  const TIME = `(?:(?:${v.am}|${v.pm})\\s*)?\\d{1,2}(?:\\s*(?:${v.hour})(?!間|间)(?:\\s?\\d{1,2}\\s*分(?!钟|鐘|間|间)|\\s*半)?|:\\d{2})`;
+  const TIME = `(?:(?:${v.am}|${v.pm})\\s*)?\\d{1,2}(?:\\s*(?:${v.hour})(?!間|间)(?:\\s*\\d{1,2}\\s*分(?!钟|鐘|間|间)|\\s*半)?|:\\d{2})`;
   const ONE = rx(
     `^(?:(${v.am})|(${v.pm}))?\\s*(\\d{1,2})(?:\\s*(?:${v.hour})(?:\\s*(\\d{1,2})\\s*分|\\s*(半))?|:(\\d{2}))$`,
   );
 
-  /** «14時から 明日 15時まで»: every hour has a word of its own, so nothing joins by mistake once a day between is cut */
-  const OPENER = rx("");
+  /** «9時 明日 50分» is an hour and a length, not 9:50 */
+  const LOOSE = rx(`\\d\\s*(?:${v.hour})\\s*$`);
 
   type Clock = { h: number; m: number; part?: "am" | "pm" };
   const readClock = (s: string): Clock | null => {
@@ -147,7 +146,7 @@ export const makeCjkParser = (v: CjkVocab) => {
   const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
     if (cut.take(rx(v.noon))) return { h: 12, m: 0 };
 
-    const range = cut.take(rx(`(${TIME})\\s*(?:${v.rangeSep})\\s*(${TIME})${v.rangeEnd ? `(?:\\s*(?:${v.rangeEnd}))?` : ""}`));
+    const range = cut.take(rx(`(${TIME})\\s*${GAP}?\\s*(?:${v.rangeSep})\\s*(${TIME})`));
     if (range) {
       const a = readClock(range[1]);
       const b = readClock(range[2]);
@@ -186,15 +185,16 @@ export const makeCjkParser = (v: CjkVocab) => {
   const edges = v.edgeParticles ? new RegExp(`^(?:${v.edgeParticles})+|(?:${v.edgeParticles})+$`, "gu") : null;
   const cleanTitle = (text: string) =>
     text
-      .split(/\s+/)
+      .split(new RegExp(SPACES))
       .filter((part) => !alone.test(part))
       .map((part) => (edges ? part.replace(edges, "") : part))
-      .filter((part) => part !== "" && part !== ",")
       .join(" ")
-      .replace(/,$/, "");
+      // the commas of the pieces cut out: «晚饭, 明天, 19点, 张三»
+      .replace(/,[\s,]*,/g, ",")
+      .replace(/^[\s,]+|[\s,]+$/g, "");
 
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-    const cut = cutter(kanjiToDigits(input), OPENER);
+    const cut = cutter(kanjiToDigits(input), LOOSE);
     const tags = takeTags(cut, calendars);
     const date = parseDate(cut, now);
     const time = parseTime(cut, date?.evening ?? false);

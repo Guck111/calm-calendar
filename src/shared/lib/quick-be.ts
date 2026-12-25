@@ -18,7 +18,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, hourAfterDay, monthsOf, yearNear } from "./quick-words";
+import { HOUR, NOT_AMOUNT, hourAfterDay, joinsRange, looseNumber, monthsOf, nightHour, sharedPart, yearNear } from "./quick-words";
 
 const MONTHS = monthsOf([
   "студзеня/5|студзень/5",
@@ -52,7 +52,7 @@ const toHour = (h: number, part?: string): number => {
   if (!part) return h;
   const p = part.toLowerCase();
   if ((p.startsWith("веч") || p.startsWith("дня")) && h < 12) return h + 12;
-  if (p.startsWith("ноч") && h === 12) return 0;
+  if (p.startsWith("ноч")) return nightHour(h);
   return h;
 };
 
@@ -109,12 +109,11 @@ const CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
 
 const parseTime = (cut: Cut, end: string): TimeRange | null => {
   // «з 19 да 21», «19:00-20:30»
-  const range = cut.take(re(`(?:(?:з|ад)\\s+)?${CLOCK}(?:\\s*${PART})?\\s*(?:-|–|—|да)\\s*${CLOCK}(?:\\s*${PART})?`));
+  const range = cut.take(re(`(?:(?:з|ад)\\s+)?${CLOCK}(?:\\s*${PART})?${joinsRange("да", "\\d{1,2}[:.]\\d{2}")}${CLOCK}(?:\\s*${PART})?`));
   if (range) {
-    const h = toHour(Number(range[1]), range[3] ?? range[6]);
-    const m = Number(range[2] ?? 0);
     const endH = toHour(Number(range[4]), range[6]);
-    const endM = Number(range[5] ?? 0);
+    const [m, endM] = [Number(range[2] ?? 0), Number(range[5] ?? 0)];
+    const h = toHour(Number(range[1]), range[3] ?? sharedPart([Number(range[1]), m], [endH, endM], range[6], toHour));
     if (validTime(h, m) && validTime(endH, endM)) return { h, m, endH, endM };
   }
   // «19:00», «а 19.30»
@@ -158,12 +157,11 @@ const BARE_HOUR = new RegExp(
   "iu",
 );
 
-/** the start of a range or an hour, with a day after it: «с 9 завтра до 11», «19:00 завтра до 21:00», «а 7 завтра …» */
-const OPENER = re(`(?:(?:з|ад|а|${IN})\\s+${CLOCK}|\\d{1,2}:\\d{2})\\s*$`);
+const LOOSE = re(`${looseNumber(`з|ад|а|${IN}`)}\\s*$`);
 
 /** end: what must not follow an hour */
 const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-  const cut = cutter(phrase, OPENER);
+  const cut = cutter(phrase, LOOSE);
   const tags = takeTags(cut, calendars);
   const date = parseDate(cut, now);
   const time = parseTime(cut, end);

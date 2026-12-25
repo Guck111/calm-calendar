@@ -3,7 +3,7 @@
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
 import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
-import { capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
+import { SPACES, capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
 import { parseQuickUk } from "./quick-uk";
@@ -19,6 +19,7 @@ import { parseQuickPt } from "./quick-pt";
 import { parseQuickFr } from "./quick-fr";
 import { parseQuickEs } from "./quick-es";
 import { phraseLang } from "./quick-detect";
+import { withoutMarks } from "./quick-marks";
 
 export type { QuickCalendar, QuickResult } from "./quick-core";
 
@@ -48,10 +49,22 @@ export const parseQuick = (
   calendars: QuickCalendar[] = [],
   language: Lang = uiLang,
 ): QuickResult => {
-  const text = normalizeInput(input);
+  const inWords = / /.test(input) || ["ja", "zh"].includes(phraseLang(input, language));
+  const read = (phrase: string) => parseText(phrase, now, calendars, language);
+  return read(withoutMarks(input, inWords, read));
+};
+
+const parseText = (
+  input: string,
+  now: Date,
+  calendars: QuickCalendar[],
+  language: Lang,
+): QuickResult => {
+  // for the parsers two spaces in a row show where a piece was cut out, so the ones a person typed become one
+  const text = normalizeInput(input).replace(new RegExp(SPACES, "g"), " ");
   const phraseLanguage = phraseLang(text, language);
   const parsed = PARSERS[phraseLanguage](text, now, calendars);
-  const result = { ...parsed, title: capitalizeTitle(parsed.title, phraseLanguage) };
+  const result = { ...parsed, title: capitalizeTitle(parsed.title.replace(/\s+/g, " ").trim(), phraseLanguage) };
   // «в 25:30» is not dropped quietly turning the event into an all-day one: the hint asks to check the time
   return impossibleClock(text) ? { ...result, start: new Date(NaN), end: new Date(NaN) } : result;
 };

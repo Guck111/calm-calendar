@@ -28,6 +28,8 @@ export const parseQuickEs = makeEuParser({
     "diciembre",
   ]),
   of: "de|del",
+  // not «todo el día 14 de noviembre»
+  onDate: "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|primer|buen|medio|el)\\s+)d[ií]a|(?<!todo\\s+)el",
   numericDate: "slash",
   weekdays: [
     "lun(?:es)?",
@@ -44,6 +46,7 @@ export const parseQuickEs = makeEuParser({
   at: "(?:a|desde)\\s+las?",
   from: "(?:de|desde)(?:\\s+las?)?",
   // «de las 9 a las 11», but «vuelo de 2h a las 10:00» and «cena de 10 a las 21:00»
+  until: `a|hasta(?:\\s+las?)?`,
   to: `a|hasta(?:\\s+las?)?|(?<=(?:(?:de|desde)\\s+las?|desde)\\s+\\d[\\d:.h]*\\s*(?:h|hs|hrs)?\\s+)a\\s+las?|${betweenHs("a\\s+las?")}`,
   // a bare «2h» is a duration; «a las 19h» and «21h» are times
   hourWord: "(?!)",
@@ -52,7 +55,7 @@ export const parseQuickEs = makeEuParser({
   am: `(?:de|por)\\s+la\\s+(?:${MAÑANA}|madrugada)`,
   pm: "(?:de|por)\\s+la\\s+(?:tarde|noche)|del\\s+mediod[ií]a",
   noon: "(?:al\\s+|el\\s+)?mediod[ií]a",
-  midnight: "(?:la\\s+)?medianoche",
+  midnight: "(?:a\\s+)?(?:la\\s+)?medianoche",
   forWord: "durante|por",
   minute: "min(?:utos?)?|m",
   hour: "h(?:oras?)?|hr?s?",

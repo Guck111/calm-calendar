@@ -1,6 +1,6 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { L, type Cut } from "./quick-core";
+import { GAP, L, NOT_SMALL_NUMBER, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
 
@@ -15,6 +15,8 @@ export type Months = {
   name: string;
   /** the dot of a shortened month: after a whole one it ends a sentence («5 ноября. 18 человек») */
   dot: string;
+  /** how a longer word may begin too: «jantar», «маркетинг» */
+  start: string;
   index: (word: string) => number;
 };
 
@@ -26,7 +28,8 @@ export const monthsOf = (names: string[], letters = 3): Months => {
   const whole = forms.flat().map(([name]) => name).join("|");
   return {
     name: `(?:${patterns.join("|")})${WORD_END}`,
-    dot: `(?:(?<!${L}(?:${whole}))\\.)?`,
+    dot: `(?:(?<!${L}(?:${whole}))\\.${NOT_SMALL_NUMBER})?`,
+    start: `(?:${patterns.join("|")})`,
     index: (word) => patterns.findIndex((p) => new RegExp(`^(?:${p})$`, "iu").test(word)),
   };
 };
@@ -38,16 +41,22 @@ export const yearNear = (now: Date): string =>
   `(${Array.from({ length: 2 * YEARS_AROUND + 1 }, (_, i) => now.getFullYear() - YEARS_AROUND + i).join("|")})(?!\\d)`;
 
 /** The hour right after a day: «fri 18 cinema». Not a number the clock does not have, nor an amount: «fri 5% off» */
-export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/])";
+export const HOUR = "([01]?\\d|2[0-3])(?![\\d:.,/ºª]|\\p{L})";
 export const NOT_AMOUNT = `(?!\\s*(?:[%‰€$£₽₴₹৳°]|(?:km|kg|cm|mm|miles?|lbs?|км|кг|см|мм|шт|чел|руб|грн|كم|كغ)${WORD_END}))`;
 
 /** «fri 18 dinner at 5 Elm Street»: beside a number after the day, «at 5» is an hour only with no word after it */
 export const NO_WORD_AFTER = "(?!\\s+\\p{L})";
 
+/** «at 9 check-in at Fri 6» is at 9: the hour stands before the day. After a day with a dot it may stand anywhere, as up to
+ *  0.20.8: «Fri. 13 at 8 dinner» is at 8, but «fri 18 dinner at 5 Elm Street» at 18. `day`: a day with the number after it */
+export const hasOwnHour = (phrase: string, day: RegExpExecArray | null, hour: RegExp): boolean =>
+  day !== null && hour.test(day[1].endsWith(".") ? phrase : phrase.slice(0, day.index));
+
 /** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
  *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
 export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: string, end: string) => T, phrase: string, bare: RegExp, at: string): T => {
-  const found = read(phrase, NO_WORD_AFTER);
+  const hour = new RegExp(`${L}${at}\\s+\\d{1,2}(?!\\d)`, "iu");
+  const found = read(phrase, hasOwnHour(phrase, bare.exec(phrase), hour) ? "" : NO_WORD_AFTER);
   return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
 };
 
@@ -63,10 +72,27 @@ const HIDDEN_ZERO = 0xe000;
 export const hideDigits = (piece: string): string => piece.replace(/\d/g, (digit) => String.fromCharCode(HIDDEN_ZERO + Number(digit)));
 export const showDigits = (title: string): string => title.replace(/[\ue000-\ue009]/g, (hidden) => String(hidden.charCodeAt(0) - HIDDEN_ZERO));
 
+/** «11 ночи» is 23, «12 ночи» 0, «2 ночи» 2 */
+export const nightHour = (h: number): number => (h === 12 ? 0 : h + ([8, 9, 10, 11].includes(h) ? 12 : 0));
+
+/** The part of the day of the end of a range, if the start has it too: «с 2 до 4 дня», «с 10 до 2 ночи», but «с 9 до 6 вечера»
+ *  begins in the morning */
+export const sharedPart = ([h, m]: [number, number], [endH, endM]: [number, number], part: string | undefined, toHour: (h: number, part?: string) => number): string | undefined =>
+  part && (toHour(h, part) * 60 + m < endH * 60 + endM || /ноч/iu.test(part)) ? part : undefined;
+
+/** A number with no mark of a time, up to six: a room or a table rather than an hour. Or a sum, «$20».
+ *  `numbers`: where an hour always has its mark, any bare number. `prefix`: the words that make it an hour */
+export const looseNumber = (prefix: string, numbers = "0?[1-6]"): string => `(?:(?<=\\p{Sc}\\s*)\\d+|(?<!(?<!\\p{L})(?:${prefix})\\s+)(?<![\\d:.,])(?:${numbers}))`;
+
+/** Joins the ends of a range. Over the gap after a loose number only a word that means nothing else does, «call 2 tomorrow to
+ *  3», or a dash before a sure time: «room 5 fri - 7 people» is no range */
+export const joinsRange = (words: string, sureEnd: string, clearWords = words): string =>
+  `(?:\\s*(?:-|–|—|${words})\\s*|\\s*${GAP}\\s*(?:(?:${clearWords})\\s*|[-–—]\\s*(?=${sureEnd})))`;
+
 /** The first pattern found in the string is cut out of it */
-export const takeFirst = (cut: Cut, patterns: RegExp[]) => {
+export const takeFirst = (cut: Cut, patterns: RegExp[], accept: (m: RegExpMatchArray) => boolean = () => true) => {
   for (const pattern of patterns) {
-    const found = cut.take(pattern);
+    const found = cut.takeWhere(pattern, accept);
     if (found) return found;
   }
   return null;
