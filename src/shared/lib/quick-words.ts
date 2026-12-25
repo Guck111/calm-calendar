@@ -50,7 +50,7 @@ export const NO_WORD_AFTER = "(?!\\s+\\p{L})";
 /** «at 9 check-in at Fri 6» is at 9: the hour stands before the day. After a day with a dot it may stand anywhere, as up to
  *  0.20.8: «Fri. 13 at 8 dinner» is at 8, but «fri 18 dinner at 5 Elm Street» at 18. `day`: a day with the number after it */
 export const hasOwnHour = (phrase: string, day: RegExpExecArray | null, hour: RegExp): boolean =>
-  day !== null && (hour.test(phrase.slice(0, day.index)) || (day[1].endsWith(".") && hour.test(phrase.slice(day.index + day[0].length))));
+  day !== null && hour.test(day[1].endsWith(".") ? phrase : phrase.slice(0, day.index));
 
 /** A number right after a day is an hour only in a phrase with no other time: «19:00 fri 5 friends» has one. `bare` puts
  *  the word before an hour in: «fri 18 cinema» → «fri at 18 cinema» */
