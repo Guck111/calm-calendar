@@ -53,6 +53,7 @@ vi.mock("./shared/lib/appearance", () => ({
   syncSolidMain: step("syncSolidMain", Promise.resolve()),
 }));
 vi.mock("./model/ui-sound", () => ({ followUiSound: step("followUiSound") }));
+vi.mock("./model/undo", () => ({ deletesTakenOver: step("deletesTakenOver") }));
 vi.mock("./shared/i18n", async (real) => ({
   ...(await real<object>()),
   followLang: step("followLang"),
@@ -158,6 +159,7 @@ describe("the page", () => {
       "syncTrayIcon(soft)",
       "syncSolidMain(soft)",
       "dropRemovedFeeds",
+      "deletesTakenOver",
       "render",
     ]);
     mocks.setup.length = 0;
@@ -166,6 +168,7 @@ describe("the page", () => {
     expect(mocks.setup).not.toContain("syncTrayIcon(soft)");
     expect(mocks.setup).not.toContain("syncSolidMain(soft)");
     expect(mocks.setup).not.toContain("dropRemovedFeeds");
+    expect(mocks.setup).not.toContain("deletesTakenOver");
     expect(mocks.setup).toContain("followLang");
     expect(mocks.setup).toContain("followFormat");
     expect(mocks.setup).toContain("answerQuit");
