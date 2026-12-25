@@ -17,7 +17,7 @@ const DAMAGED_FILE: &str = "page-state.damaged.json";
 const READS_AGAIN: u32 = 5;
 const READ_PAUSE: Duration = Duration::from_millis(100);
 /// Every window can call the commands: only these keys, none longer than its limit in bytes
-const KEYS: [(&str, usize); 1] = [("calm.pendingDeletes", 2 * 1024 * 1024)];
+const KEYS: [(&str, usize); 1] = [("calm.pendingDeletes", 2_000_000)];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Kept {
@@ -222,10 +222,17 @@ mod tests {
         std::fs::write(dir.join(FILE), "{").unwrap();
         keep(&dir, KEY.into(), value(1, "[1]")).unwrap();
         assert!(dir.join(DAMAGED_FILE).exists());
+        capture();
+        let told = || logged("page-state.damaged.json was not deleted").len();
+        let before = told();
         forget_damaged(&dir);
         forget_damaged(&dir);
         assert!(!dir.join(DAMAGED_FILE).exists());
+        assert_eq!(told(), before);
         assert_eq!(on_disk(&dir), Some(value(1, "[1]")));
+        std::fs::create_dir(dir.join(DAMAGED_FILE)).unwrap();
+        forget_damaged(&dir);
+        assert_eq!(told(), before + 1);
         let lib = include_str!("lib.rs");
         let sign_out = &lib[lib.find("async fn sign_out(").unwrap()..lib.find("async fn google_request(").unwrap()];
         assert!(sign_out.contains("kept::forget_damaged("));
