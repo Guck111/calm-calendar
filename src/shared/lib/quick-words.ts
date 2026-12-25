@@ -1,6 +1,7 @@
 // What the quick add parsers of all languages share about words and numbers. A word is a month, or a number an hour, only
 // as a whole: «маркетинг» is not March, and the 30 of «10:30» is not a day.
-import { GAP, L, NOT_SMALL_NUMBER, type Cut } from "./quick-core";
+import { addDays, startOfDay } from "./date";
+import { GAP, L, NOT_SMALL_NUMBER, R, nextWeekday, type Cut } from "./quick-core";
 
 const WORD_END = "(?![\\p{L}\\p{M}])";
 
@@ -58,6 +59,36 @@ export const hourAfterDay = <T extends { allDay: boolean }>(read: (phrase: strin
   const hour = new RegExp(`${L}${at}\\s+\\d{1,2}(?!\\d)`, "iu");
   const found = read(phrase, hasOwnHour(phrase, bare.exec(phrase), hour) ? "" : NO_WORD_AFTER);
   return found.allDay ? read(phrase.replace(bare, `$1 ${at} $2`), "") : found;
+};
+
+const WEEKS_AHEAD = 5;
+
+type WeekdayWithDate = {
+  weekdays: string[];
+  /** words before a weekday */
+  before: string;
+  /** the number with its own words and marks */
+  number: string;
+  /** an hour with its word, right after them */
+  hour: string;
+  /** what is surely an hour, wherever it stands */
+  anyHour: RegExp;
+  asDate: (day: Date) => string;
+};
+
+/** "Friday 13 at 8", «mardi 10 à 15h», «cita 15h martes 10»: the number after a weekday is its day of the month, when that
+ *  weekday falls on it within a few weeks, the phrase has an hour, and the number stands right before it or ends its part of
+ *  the phrase. The two are written as one date. "fri 6 friends at 7" and "fri 18 cinema" have no such number */
+export const weekdayWithDate = (phrase: string, now: Date, { weekdays, before, number, hour, anyHour, asDate }: WeekdayWithDate): string => {
+  if (!anyHour.test(phrase)) return phrase;
+  const today = startOfDay(now);
+  return weekdays.reduce((text, weekday, i) => {
+    const dated = new RegExp(`${L}(?:(?:${before})\\s+)?(?:${weekday})\\.?\\s+${number}(?=\\s+${hour}|\\s*,|(?:\\s+[#@]\\S+)*\\s*$)${R}`, "iu");
+    return text.replace(dated, (said, date) => {
+      const day = Array.from({ length: WEEKS_AHEAD }, (_, week) => addDays(nextWeekday(today, i), 7 * week)).find((d) => d.getDate() === Number(date));
+      return day ? asDate(day) : said;
+    });
+  }, phrase);
 };
 
 /** Joins a range of two marked hours, «9hs às 11hs», where the first could be a length as well: from 6 to 11, and at 12 a
