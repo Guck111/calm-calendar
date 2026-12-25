@@ -10,6 +10,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **A setting changed shortly before a crash or a power cut stays changed**: the theme, the view, hidden calendars, subscriptions and the rest go to the disk right after you change them, not up to a minute later. If the app's own storage is full, a choice may still go back to the one before.
 - **A meeting between two of your own accounts no longer splits in two** when you move it: the new time goes to the account that organizes it, and Google passes it on to the other one.
 - **A guest you added in Google Calendar gets the email about a new time** of a meeting you organize also when you drag it or move it from Ctrl+K before the app has seen that guest.
+- **Quick add understands the hour the way you say it**: "tomorrow morning at 9", "half past 7", «завтра в 3 часа дня», «сьогодні ввечері о 8», «morgen früh um 9», «um halb 8», «mañana 3pm», «a las 7 y media», «demain matin à 9h», «às 7 e meia».
+- **"Friday 13 at 8" is Friday the 13th**, and so are «mardi 10 à 15h», «viernes 13 a las 20» and «sexta 13 às 19h». Before, the number was taken for an hour or left in the title.
 
 ## 0.21.0 — 2026-12-25
 

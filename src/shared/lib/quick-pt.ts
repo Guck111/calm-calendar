@@ -47,6 +47,7 @@ export const parseQuickPt = makeEuParser({
     "dom(?:ingo)?",
   ],
   on: "na|no|nesta|neste|esta|este",
+  dateBeforeHour: "[àa]s\\s+\\d{1,2}(?:\\s*h|:\\d)",
   nextBefore: "pr[óo]xim[oa]",
   nextAfter: "que\\s+vem",
   at: "[àa]s?|desde\\s+[àa]s?",
@@ -56,7 +57,7 @@ export const parseQuickPt = makeEuParser({
   // «19h» is a time; a duration is «durante 2h» or «2 horas»
   hourWord: "h",
   hourWordAfterAt: "horas?|hs|hrs",
-  clockMark: { word: "hs|hrs", between: "entre(?:\\s+[àa]s)?", and: "e(?:\\s+[àa]s)?", hourAlone: "hs|hrs", every: "(?:cada\\s+|c/\\s*)(?:\\d+\\s+a\\s+)?|de\\s+\\d+\\s+em\\s+" },
+  clockMark: { word: "hs|hrs", between: "entre(?:\\s+[àa]s)?", and: "e(?:\\s+[àa]s)?", hourAlone: "hs|hrs", every: "(?:cada\\s+|c/\\s*)(?:\\d+\\s+a\\s+)?|de\\s+\\d+\\s+em\\s+", people: "pessoas?|amig[oa]s|convidad[oa]s|clientes|crianças" },
   am: "da\\s+(?:manh[ãa]|madrugada)",
   pm: "da\\s+(?:tarde|noite)",
   noon: "(?:[ad]?o\\s+)?meio[-\\s]dia",

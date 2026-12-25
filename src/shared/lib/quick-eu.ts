@@ -19,7 +19,7 @@ import {
   type QuickResult,
   type TimeRange,
 } from "./quick-core";
-import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, hasOwnHour, hideDigits, joinsRange, looseNumber, showDigits, takeFirst, yearNear, type Months } from "./quick-words";
+import { HOUR, NOT_AMOUNT, NO_WORD_AFTER, hasOwnHour, hideDigits, joinsRange, looseNumber, showDigits, takeFirst, weekdayWithDate, yearNear, type Months } from "./quick-words";
 
 /** All fields are pieces of regular expressions without capturing groups */
 export type EuVocab = {
@@ -45,6 +45,8 @@ export type EuVocab = {
   on?: string;
   /** article or preposition before a date: «le 12 novembre», «no dia 14 de novembro» */
   onDate: string;
+  /** an hour that shows the number before it to be a day of the month: «mardi 10 à 15h» */
+  dateBeforeHour?: string;
   /** "next" before or after a weekday: «el próximo viernes», «vendredi prochain» */
   nextBefore?: string;
   nextAfter?: string;
@@ -61,8 +63,9 @@ export type EuVocab = {
   /** a word that writes a time as well as a length: «21h» is a time, «2h» two hours (see clockMarks). between, and:
    *  a range whose words mean nothing without each other, «entre 19h y 21h», but «salas 2 y 3». hourAlone: the ones that
    *  write a time in a phrase with no other one, «dentista 9 hs», from 7 to 12: «3 hs» is a length.
+   *  people: whom a number after an hour counts, «21h 10 personas».
    *  every: what stands before the number of «cada 8 hs», which is neither and stays in the title */
-  clockMark?: { word: string; between: string; and: string; hourAlone: string; every: string };
+  clockMark?: { word: string; between: string; and: string; hourAlone: string; every: string; people: string };
   /** parts of the day: morning — am, afternoon and evening — pm */
   am: string;
   pm: string;
@@ -136,7 +139,7 @@ const clockMarks = (v: EuVocab, part: string) => {
     ],
     singles: [
       // «21 h 30»; «21h 30 min» is an hour and a length. One space: in «21h viernes 13» the day is cut out between them
-      re(`${at}(\\d{1,2})${late}\\s*h\\s?(\\d{2})${part}(?!\\s*(?:${v.minute})(?!\\p{L}))`),
+      re(`${at}(\\d{1,2})${late}\\s*h\\s?(\\d{2})${part}(?!\\s*(?:${v.minute}|${v.clockMark.people})(?!\\p{L}))`),
       // «21h», «9.30h»; «curso de 20h» is a length
       re(`${at}(\\d{1,2})(?:[:.h](\\d{2})|${late})${mark}${part}${notOf}`),
       // «9h de la noche»
@@ -360,8 +363,15 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
   };
 
+  /** surely an hour, and not «2h», «de 14h», «8 hs» */
+  const ANY_HOUR = new RegExp(`\\d:\\d{2}|(?<!\\p{L})(?:${v.at})\\s+\\d|(?<!(?<!\\p{L})(?:de|${v.forWord})\\s+|[\\d:.,])(?:(?:0?[4-9]|1\\d|2[0-3])\\s*(?:${v.hourWord})|(?:1[3-9]|2[0-3])\\s*(?:${v.clockMark?.word ?? v.hourWord}))(?!\\p{L})`, "iu");
+  // «mardi 10 à 12» may be a range, so the hour after it has its word
+  const asDate = (day: Date) => [day.getDate(), day.getMonth() + 1, day.getFullYear()].join(v.numericDate === "slash" ? "/" : ".");
+  const WITH_DATE = v.dateBeforeHour && { weekdays: v.weekdays, before: `${v.on}|${v.nextBefore}`, number: "(\\d{1,2})\\.?", hour: v.dateBeforeHour, anyHour: ANY_HOUR, asDate };
+
   return (input, now, calendars) => {
-    const result = parse(input.replace(EVERY, hideDigits), now, calendars);
+    const phrase = input.replace(EVERY, hideDigits);
+    const result = parse(WITH_DATE ? weekdayWithDate(phrase, now, WITH_DATE) : phrase, now, calendars);
     return { ...result, title: showDigits(result.title) };
   };
 };

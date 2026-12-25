@@ -1,0 +1,142 @@
+// The hour as people say it: a part of the day beside it, half past, a.m. and p.m., and a weekday with its day of the month
+import { describe, expect, it } from "vitest";
+import type { Lang } from "@/shared/i18n";
+import { toDateKey, toTimeKey } from "./date";
+import { parseQuick } from "./quick";
+import { GRID_NOW } from "./quick-grid.test-utils";
+
+const read = (lang: Lang, phrase: string): string => {
+  const { title, start, end, allDay } = parseQuick(phrase, GRID_NOW, [], lang);
+  return `${title} | ${toDateKey(start).slice(5)}${allDay ? "" : ` ${toTimeKey(start)}-${toTimeKey(end)}`}`;
+};
+
+const check = (rows: string) => rows.trim().split("\n").map((row) => row.split(" => ")).map(([asked, answer]) => [asked.slice(0, 2) as Lang, asked.slice(3), answer] as const);
+
+describe("quick add: the hour as people say it", () => {
+  it.each(check(`
+ru завтра в 3 часа дня стоматолог => Стоматолог | 11-05 15:00-16:00
+ru ужин в 7 часов вечера => Ужин | 11-04 19:00-20:00
+ru завтра с 2 часов дня до 5 часов вечера склад => Склад | 11-05 14:00-17:00
+ru завтра утром в 9 зарядка => Зарядка | 11-05 09:00-10:00
+ru сегодня вечером в 8:30 бар => Бар | 11-04 20:30-21:30
+ru вечером в 19:30 ужин завтра => Ужин | 11-05 19:30-20:30
+ru днем в 2 обед завтра => Обед | 11-05 14:00-15:00
+ru днём в 2 обед завтра => Обед | 11-05 14:00-15:00
+ru завтра ночью в 11 поезд => Поезд | 11-05 23:00-00:00
+ru завтра вечером в 7 часов кино => Кино | 11-05 19:00-20:00
+ru Завтра Вечером в 8 кино => Кино | 11-05 20:00-21:00
+ru кино завтра в 8 вечером => Кино | 11-05 20:00-21:00
+uk вечеря о 7 годині вечора => Вечеря | 11-04 19:00-20:00
+uk завтра з 2 години дня до 5 години вечора склад => Склад | 11-05 14:00-17:00
+uk зранку о 9 зарядка завтра => Зарядка | 11-05 09:00-10:00
+uk завтра вдень о 2 обід => Обід | 11-05 14:00-15:00
+uk завтра вночі об 11 потяг => Потяг | 11-05 23:00-00:00
+be вячэра а 7 гадзіне вечара => Вячэра | 11-04 19:00-20:00
+be заўтра ўдзень а 2 абед => Абед | 11-05 14:00-15:00
+be заўтра ўначы а 11 цягнік => Цягнік | 11-05 23:00-00:00
+be вечарам а 8 кіно заўтра => Кіно | 11-05 20:00-21:00
+en gym tomorrow at half past 7 => Gym | 11-05 07:30-08:30
+en gym tomorrow half past 7 pm => Gym | 11-05 19:30-20:30
+en dinner tonight at half past 7 => Dinner | 11-04 19:30-20:30
+en work tomorrow from half past 9 to half past 10 => Work | 11-05 09:30-10:30
+en vet tomorrow morning at 9:15 => Vet | 11-05 09:15-10:15
+en friday afternoon at 3 call => Call | 11-06 15:00-16:00
+en friday evening at 19:00 dinner => Dinner | 11-06 19:00-20:00
+en movie tomorrow night at 9 pm => Movie | 11-05 21:00-22:00
+de Tierarzt morgen früh um 9 => Tierarzt | 11-05 09:00-10:00
+de Yoga morgen um halb 8 => Yoga | 11-05 07:30-08:30
+de Essen morgen um halb 1 => Essen | 11-05 12:30-13:30
+de Kino morgen Abend um halb 8 => Kino | 11-05 19:30-20:30
+de Kino morgen Abend um 20:15 Uhr => Kino | 11-05 20:15-21:15
+de Anruf Freitag Vormittag um 10 Uhr => Anruf | 11-06 10:00-11:00
+de heute Abend um 8 Kino => Kino | 11-04 20:00-21:00
+es dentista mañana 3pm => Dentista | 11-05 15:00-16:00
+es dentista mañana a las 3:30 p. m. => Dentista | 11-05 15:30-16:30
+es yoga mañana 9 am => Yoga | 11-05 09:00-10:00
+es comida mañana 12pm => Comida | 11-05 12:00-13:00
+es tren mañana 12am => Tren | 11-05 00:00-01:00
+es taller mañana de 3 a 5pm => Taller | 11-05 15:00-17:00
+es taller mañana de 3:30 a 5:15pm => Taller | 11-05 15:30-17:15
+es taller mañana de 11 a 1pm => Taller | 11-05 11:00-13:00
+es taller mañana de las 9 a las 11am => Taller | 11-05 09:00-11:00
+es taller mañana 3-5pm => Taller | 11-05 15:00-17:00
+es fiesta mañana de 11:15 a 11:45pm => Fiesta | 11-05 23:15-23:45
+es guardia mañana de 5 a 5pm => Guardia | 11-05 05:00-17:00
+es Sala 3 a las 5pm mañana => Sala 3 | 11-05 17:00-18:00
+es yoga mañana a las 7 y media de la tarde => Yoga | 11-05 19:30-20:30
+es veterinario mañana por la mañana a las 9 => Veterinario | 11-05 09:00-10:00
+es cine mañana por la noche a las 9:30 => Cine | 11-05 21:30-22:30
+es cena sábado 21h 10 personas => Cena 10 personas | 11-07 21:00-22:00
+pt jantar sábado 21hs 10 pessoas => Jantar 10 pessoas | 11-07 21:00-22:00
+es cena sábado 21h 30 => Cena | 11-07 21:30-22:30
+fr vétérinaire demain matin à 9h => Vétérinaire | 11-05 09:00-10:00
+fr appel demain matin à 12h => Appel | 11-05 12:00-13:00
+fr ciné demain soir à 8h => Ciné | 11-05 20:00-21:00
+fr ciné demain soir à 20h30 => Ciné | 11-05 20:30-21:30
+fr appel vendredi après-midi à 3h15 => Appel | 11-06 15:15-16:15
+fr demain à 3h de l'après-midi dentiste => Dentiste | 11-05 15:00-16:00
+fr yoga demain à 7h et demie => Yoga | 11-05 07:30-08:30
+fr cours de 2h et demie demain à 9h => Cours | 11-05 09:00-11:30
+fr salle 5 à 9h demain => Salle 5 | 11-05 09:00-10:00
+pt veterinário amanhã de manhã às 9 => Veterinário | 11-05 09:00-10:00
+pt exame amanhã de manhã às 12h => Exame | 11-05 12:00-13:00
+pt cinema sexta à noite às 8h30 => Cinema | 11-06 20:30-21:30
+pt ioga amanhã às 7 e meia => Ioga | 11-05 07:30-08:30
+pt sala 5 às 9 amanhã => Sala 5 | 11-05 09:00-10:00
+`))("%s: «%s»", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+
+  it.each(check(`
+ru вечером ужин в 8 завтра => Вечером ужин | 11-05 08:00-09:00
+ru вечером с 7 до 9 кино завтра => Вечером кино | 11-05 07:00-09:00
+ru вечером в 7 до 9 кино завтра => Вечером в кино | 11-05 07:00-09:00
+uk увечері о 7 до 9 кіно завтра => Увечері о кіно | 11-05 07:00-09:00
+be увечары а 7 да 9 кіно заўтра => Увечары а кіно | 11-05 07:00-09:00
+ru завтра утром в 9-10 звонок => Утром в звонок | 11-05 09:00-10:00
+en every morning at 9 vitamins => Every morning vitamins | 11-05 09:00-10:00
+en coffee morning friday at 10 => Coffee morning | 11-06 10:00-11:00
+en friday morning at 9-10 call => Morning at call | 11-06 09:00-10:00
+es ensayo mañana 2 horas y media => Ensayo y media | 11-05
+fr demain matin réunion à 9h => Matin réunion | 11-05 09:00-10:00
+`))("%s: «%s» stays as it was: what the words belong to is not clear", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+});
+
+describe("quick add: a weekday with its day of the month", () => {
+  it.each(check(`
+en Friday 13 at 8 dinner => Dinner | 11-13 08:00-09:00
+en on Friday the 13th at 8 dinner => Dinner | 11-13 08:00-09:00
+en dinner 7pm Fri 13 => Dinner | 11-13 19:00-20:00
+en dinner 7 pm Fri 13 => Dinner | 11-13 19:00-20:00
+en dinner next Fri 13 at 8 with Ann => Dinner with Ann | 11-13 08:00-09:00
+en dinner on Fri 13 at 8 with Ann => Dinner with Ann | 11-13 08:00-09:00
+en 19:00 dinner fri 6 #work @Rome => Dinner | 11-06 19:00-20:00
+en dinner Fri. 4 at 8 => Dinner | 12-04 08:00-09:00
+fr réunion mardi 10 à 15h => Réunion | 11-10 15:00-16:00
+fr réunion le mardi 17 à 15:30 => Réunion | 11-17 15:30-16:30
+fr réunion Mardi 10 À 15H => Réunion | 11-10 15:00-16:00
+pt reunião na sexta 13 às 19h com Ana => Reunião com Ana | 11-13 19:00-20:00
+es cena el próximo viernes 13 a las 20 con Ana => Cena con Ana | 11-13 20:00-21:00
+fr dentiste 9h mardi 10 => Dentiste | 11-10 09:00-10:00
+es cita 15h martes 10 => Cita | 11-10 15:00-16:00
+es dentista 15h el martes 10 => Dentista | 11-10 15:00-16:00
+es viernes 13 a las 20 reunión => Reunión | 11-13 20:00-21:00
+pt Sala 5 às 9hs segunda 9 => Sala 5 | 11-09 09:00-10:00
+pt reunião sexta-feira 13 às 19h => Reunião | 11-13 19:00-20:00
+de Dienstag 10 um 15 Uhr Zahnarzt => Zahnarzt | 11-10 15:00-16:00
+de Zahnarzt 15 Uhr, Dienstag 10. => Zahnarzt | 11-10 15:00-16:00
+`))("%s: «%s»", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+
+  it.each(check(`
+en fri 6 friends at 7 => 6 friends | 11-06 07:00-08:00
+en fri 13 dinner at 5 Elm Street => Dinner at 5 Elm Street | 11-06 13:00-14:00
+en fri 18 cinema => Cinema | 11-06 18:00-19:00
+en cinema fri 13 => Cinema | 11-06 13:00-14:00
+en format 8 fri 13 => Format 8 | 11-06 13:00-14:00
+en cinema 2h fri 13 => Cinema | 11-06 13:00-15:00
+fr mardi 10 à 12 réunion => Réunion | 11-10 10:00-12:00
+fr vendredi 9 à 11h réunion => Réunion | 11-06 09:00-11:00
+fr vendredi 6 amis 19h => 6 amis | 11-06 19:00-20:00
+es vuelo 14h viernes 9 => Vuelo | 11-06 09:00-23:00
+pt plantão 8hs sexta 13 => Plantão | 11-06 13:00-21:00
+fr garde de 12h vendredi 13 => Garde | 11-06 13:00-01:00
+`))("%s: «%s»: the number is no day of the month", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+});
