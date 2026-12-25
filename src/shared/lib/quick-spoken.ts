@@ -34,8 +34,6 @@ const slavic = ({ at, edges, hours, parts, to }: { at: string; edges: string; ho
 const EN_DAY = "today|tomorrow|tmrw|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?";
 const ES_PART = "por\\s+la\\s+(ma[ñn]ana|tarde|noche)";
 const FR_DAY = "demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
-/** by the first letter; «matin à 9h» is just «à 9h» */
-const FR_PARTS: Record<string, string | undefined> = { a: "de l'après-midi", s: "du soir" };
 const PT_DAY = "amanh[ãa]|(?:segunda|ter[çc]a|quarta|quinta|sexta)(?:[-\\s]feira)?|s[áa]bado|domingo";
 const DE_DAY = "morgen|[üu]e?bermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag";
 
@@ -76,7 +74,9 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
   ],
   fr: [
     [all(`(${HOUR})\\s*h(?:eures?)?\\s+et\\s+demie`), "$1h30"],
-    [all(`((?:${FR_DAY})\\s+)(matin|apr[èe]s[-\\s]midi|soir)\\s+(à\\s+(${HOUR})\\s*h(?:eures?|\\d{2})?)${NO_RANGE}`), (_, day, part, time, clock) => `${day}${time}${upTo11(clock, FR_PARTS[part[0].toLowerCase()])}`],
+    [all(`((?:${FR_DAY})\\s+)(matin|apr[èe]s[-\\s]midi|soir)\\s+(à\\s+(${HOUR})\\s*h(?:eures?|\\d{2})?)${NO_RANGE}`), (_, day, part, time, clock) => `${day}${time}${upTo11(clock, /^m/iu.test(part) ? undefined : "du soir")}`],
+    // the «midi» in it would be taken for noon
+    [all(`(${HOUR}\\s*h(?:eures?|\\d{2})?\\s+)de\\s+l['’]apr[èe]s[-\\s]midi`), "$1du soir"],
     room("salle|table", "à"),
   ],
   pt: [

@@ -75,6 +75,7 @@ fr ciné demain soir à 8h => Ciné | 11-05 20:00-21:00
 fr ciné demain soir à 20h30 => Ciné | 11-05 20:30-21:30
 fr appel vendredi après-midi à 3h15 => Appel | 11-06 15:15-16:15
 fr demain à 3h de l'après-midi dentiste => Dentiste | 11-05 15:00-16:00
+fr entre 2h et 4h de l’après-midi demain atelier => Atelier | 11-05 14:00-16:00
 fr yoga demain à 7h et demie => Yoga | 11-05 07:30-08:30
 fr cours de 2h et demie demain à 9h => Cours | 11-05 09:00-11:30
 fr salle 5 à 9h demain => Salle 5 | 11-05 09:00-10:00
