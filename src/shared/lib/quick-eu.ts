@@ -355,7 +355,8 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   const parse = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const bare = BARE_HOUR.exec(input);
-    const [before, after] = bare ? [input.slice(0, bare.index), input.slice(bare.index + bare[0].length)] : ["", ""];
+    const before = input.slice(0, bare?.index ?? 0);
+    const after = input.slice(before.length + (bare?.[0].length ?? 0));
     // «viernes 18 cena a las 5 esquinas» is at 18, «a las 9 cena viernes 6» at 9
     const first = read(input, bare && !AT_NUMBER.test(before) ? NO_WORD_AFTER : "", now, calendars);
     if (first.sure || (HOUR_BEFORE.test(before) && !PART_AFTER.test(after)) || DAY_THEN_COUNT.test(input)) return first.result;
