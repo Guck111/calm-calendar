@@ -82,7 +82,7 @@ describe("one meeting in several accounts", () => {
       const work = asked("work", answer, over);
       const both = new Set([primary("me"), primary("work")]);
       const shown = [[me, work], [work, me]].map((copies) => mergeSharedMeetings(copies, both, both));
-      expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[["me", declined]], [["work", declined]]]);
+      expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[[over.organizerSelf ? "work" : "me", declined]], [["work", declined]]]);
     });
 
     it.each<[Answer, Answer, boolean]>([
