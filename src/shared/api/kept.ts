@@ -37,7 +37,8 @@ export const keptValue = (key: string) => {
   const inFile = file?.[key];
   const byOlderVersion = text !== copy?.value;
   const inPage = copy?.n ?? 0;
-  // a file later than the copy: a crash took the last minute of localStorage, and what an older version wrote came before it
+  // a file later than the copy: a crash took the last minute of localStorage. What an older version wrote is taken to be from
+  // before that; wrong only if it ran between that crash and this start
   const fromFile = inFile && (byOlderVersion ? inFile.n > inPage : inFile.n >= inPage);
   let last = Math.max(inPage, inFile?.n ?? 0);
 
