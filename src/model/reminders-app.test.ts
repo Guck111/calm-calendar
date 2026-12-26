@@ -62,7 +62,7 @@ describe("schedule sent to the app", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
     const scope = fork({ handlers: [[signOutFx, () => undefined], [fetchStatusFx, () => ({ clientSource: "file", accounts: [] })], [retryFx, () => undefined]] });
-    const [main, team] = ["me@x", "work@x"].map((account) => [`${account} main`, `${account} team`].map((c) => ev(30, { key: c, calendarId: c, account, iCalUID: `${who} ${account}` }))).reduce(([a, b], [x, y]) => [[...a, x], [...b, y]], [[], []] as CalendarEvent[][]);
+    const [main, team] = ["me@x", "work@x"].map((account) => [`${who} ${account} main`, `${who} ${account} team`].map((c) => ev(30, { key: c, calendarId: c, account, iCalUID: `${who} ${account}` }))).reduce(([a, b], [x, y]) => [[...a, x], [...b, y]], [[], []] as CalendarEvent[][]);
     const keysOf = async (events: CalendarEvent[]): Promise<string[]> => {
       await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
       const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
@@ -73,6 +73,23 @@ describe("schedule sent to the app", () => {
     const after = await keysOf(team);
     // alone from the start, a copy has the key of its meeting
     expect(after).toEqual(team.map((e, i) => (gone.includes(e.account) ? before[i] : before[i + 2])));
+  });
+
+  it("the reminders kept apart are forgotten a minute after the start: the list does not grow while the app runs", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const scope = fork();
+    const [main, team] = ["main", "team"].map((c) => ev(30, { key: c, calendarId: c, iCalUID: "passed" }));
+    const keysAt = async (minutes: number, ...events: CalendarEvent[]): Promise<string[]> => {
+      vi.setSystemTime(now.getTime() + minutes * 60_000);
+      await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
+      const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
+      return items.filter((i) => !i.alert).map((i) => i.key);
+    };
+    const [ofMain, ofTeam] = await keysAt(0, main, team);
+    expect(await keysAt(31, team)).toEqual([ofTeam]);
+    await keysAt(31.1);
+    // the clock goes back only to see what is kept: alone from the start, a copy has the key of its meeting
+    expect(await keysAt(0, team)).toEqual([ofMain]);
   });
 
   it("loads events of two days around now, by calendar, naming those that failed", async () => {

@@ -1,6 +1,7 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
 import { declinedInAccount, myAttendance, organizedByTeamCalendar } from "@/shared/api/attendance";
+import { parseTime } from "@/shared/api/event-time";
 import type { Attendance, CalendarEvent, MeetingCopy } from "@/shared/api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
@@ -17,14 +18,16 @@ const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
 };
 
 /** where the day stands in its series; NaN: an event of no series */
-// Stryker disable next-line StringLiteral: any text that is no date gives NaN
-export const plannedAt = ({ originalStart }: Pick<CalendarEvent, "originalStart">): number => Date.parse(originalStart?.dateTime ?? originalStart?.date ?? "");
+export const plannedAt = ({ originalStart, timeZone }: Pick<CalendarEvent, "originalStart" | "timeZone">): number =>
+  parseTime(originalStart, timeZone)?.date.getTime() ?? NaN;
 
-/** A calendar that has two events of a meeting at one time has two days of its series, one moved to the time of the other:
- *  the copies of each are its own */
+/** Two days of a series may be at one time, one moved to the time of the other: the copies of each are its own, though
+ *  no calendar has both. A guest of one day only may have a copy that names no day: it is of the day the others are of */
 const byDay = (copies: CalendarEvent[]): CalendarEvent[][] => {
-  if (new Set(copies.map((c) => c.calendarId)).size === copies.length) return [copies];
-  return [...new Set(copies.map(plannedAt))].map((day) => copies.filter((c) => Object.is(plannedAt(c), day)));
+  const days = [...new Set(copies.map(plannedAt))];
+  const oncePerCalendar = new Set(copies.map((c) => c.calendarId)).size === copies.length;
+  if (oncePerCalendar && days.filter((day) => !Number.isNaN(day)).length < 2) return [copies];
+  return days.map((day) => copies.filter((c) => Object.is(plannedAt(c), day)));
 };
 
 /**

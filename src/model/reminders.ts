@@ -78,13 +78,14 @@ export const buildReminders = (
 const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] =>
   e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
 
-/** by the copy of an event: the key it has, and the account it is of */
-type GivenKeys = Map<string, { key: string; account: string }>;
+/** by the copy of a meeting: the key it has, the account it is of and when it starts */
+type GivenKeys = Map<string, { key: string; account: string; start: number }>;
 
 /** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
  *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet)
- *  @param given the keys given before, by the copy: Rust knows by the key what it has shown. A copy keeps its key when
- *  another one of its account is hidden or comes back, and one that takes the place of another takes its key too */
+ *  @param given the keys given before: Rust knows by the key what it has shown. All copies that are reminded of as one
+ *  have one key and keep it, whichever of them stays on screen. Another calendar of the same account has a key of its own,
+ *  hidden or not */
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
@@ -96,23 +97,28 @@ export const remindedOnce = (
   const kept = sharedCopies(events, writable, own);
   const hidden = new Set([...kept.values()].flat());
   const shown = events.filter((e) => !hidden.has(e));
-  const meetingOf = (e: CalendarEvent) => `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
-  const copyOf = (e: CalendarEvent) => `${e.key}\u0000${meetingOf(e)}`;
-  const heldNow = new Set(shown.map((e) => given.get(copyOf(e))?.key));
+  const copyOf = (e: CalendarEvent) => `${e.key}\u0000${e.start.getTime()}`;
+  const onScreen = new Set(events.map(copyOf));
+  const holders = [...given];
   const used = new Set<string>();
-  const keyOf = (e: CalendarEvent): string => {
+  const keyOf = (e: CalendarEvent, others: CalendarEvent[]): string => {
+    if (!e.iCalUID) return e.key;
+    const together = new Set([e, ...others].map(copyOf));
+    const isFree = (key: string) =>
+      !used.has(key) && !holders.some(([copy, by]) => by.key === key && !together.has(copy) && (by.account === e.account || onScreen.has(copy)));
     const before = given.get(copyOf(e))?.key;
-    const meeting = e.iCalUID && !heldNow.has(meetingOf(e)) && !used.has(meetingOf(e)) ? meetingOf(e) : e.key;
-    const key = before && !used.has(before) ? before : meeting;
+    const passedOn = others.flatMap((c) => given.get(copyOf(c))?.key ?? []);
+    const meeting = `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
+    const key = before && !used.has(before) ? before : ([...passedOn, meeting].find(isFree) ?? e.key);
     used.add(key);
-    given.set(copyOf(e), { key, account: e.account });
+    for (const c of [e, ...others]) given.set(copyOf(c), { key, account: c.account, start: c.start.getTime() });
     return key;
   };
   return shown.map((e) => {
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
-    return { ...e, key: keyOf(e), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor };
+    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor };
   });
 };
 
@@ -184,7 +190,7 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
   return { byCalendar, failed };
 });
 
-/** of the events of a few days at most each time, for as long as the app runs or the account is signed in */
+/** of the meetings still to come, for as long as the account is signed in */
 const givenKeys: GivenKeys = new Map();
 signOutFx.done.watch(({ params: account }) => {
   for (const [copy, given] of givenKeys) if (!account || given.account === account) givenKeys.delete(copy);
@@ -193,6 +199,8 @@ signOutFx.done.watch(({ params: account }) => {
 /** the schedule goes to Rust as a whole and replaces the previous one */
 export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
   const now = new Date();
+  // nothing is reminded of after its start, but for the minute buildReminders allows
+  for (const [copy, { start }] of givenKeys) if (start < now.getTime() - 60_000) givenKeys.delete(copy);
   const once = remindedOnce(events, calendars, givenKeys);
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);

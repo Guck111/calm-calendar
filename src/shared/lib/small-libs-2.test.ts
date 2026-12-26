@@ -28,6 +28,30 @@ describe("one meeting in several accounts", () => {
     expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
   });
 
+  it("two days of a series at one time are two meetings though each account has only one of them; a copy that names no day is apart from both", () => {
+    const [m4, w5] = [["m4", "me", 4], ["w5", "work", 5]].map(([key, account, planned]) => ({ ...ev(String(key), String(account), "primary", at(5, 9), "s"), originalStart: { dateTime: at(Number(planned), 9).toISOString() } }));
+    const shown = (...events: CalendarEvent[]) => mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn]);
+    expect(shown(m4, w5)).toEqual([["m4", undefined], ["w5", undefined]]);
+    expect(shown(m4, w5, ev("x", "third", "primary", at(5, 9), "s"))).toEqual([["m4", undefined], ["w5", undefined], ["x", undefined]]);
+  });
+
+  it("a copy that names no day, next to a day of the series in one calendar, does not stand for the copy of that day", () => {
+    const planned = { originalStart: { dateTime: at(5, 9).toISOString() } };
+    const events = [ev("x", "me", "primary", at(5, 9), "s"), { ...ev("m", "me", "primary", at(5, 9), "s"), ...planned }, { ...ev("w", "work", "primary", at(5, 9), "s"), ...planned }];
+    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["x", undefined], ["m", ["w"]]]);
+  });
+
+  it.each([
+    ["the time names its zone", (dateTime: string) => ({ originalStart: { dateTime, timeZone: "Asia/Tokyo" } })],
+    ["the event names it", (dateTime: string) => ({ originalStart: { dateTime }, timeZone: "Asia/Tokyo" })],
+  ])("a day whose planned time comes without an offset is one with its copy in another account: %s", (_, planned) => {
+    const days = [4, 5].flatMap((d) => [
+      { ...ev(`m${d}`, "me", "primary", at(5, 9), "s"), ...planned(`2026-11-0${d}T17:45:00`) },
+      { ...ev(`w${d}`, "work", "primary", at(5, 9), "s"), originalStart: { dateTime: `2026-11-0${d}T08:45:00Z` } },
+    ]);
+    expect(mergeSharedMeetings(days, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
+  });
+
   it("two days of a series at one time in a team calendar each have the answers of their own copies", () => {
     const TEAM = "t@group.calendar.google.com";
     const day = (key: string, account: string, calendar: string, planned: number, answer: "declined" | "accepted") => ({
