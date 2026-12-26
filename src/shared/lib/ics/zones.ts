@@ -3,7 +3,7 @@ import { firstIndex } from "./first-index";
 import { append, type Line, listTimes, unescapeText } from "./lines";
 import { type IcsRule, parseRule, ruleStarts } from "./rule";
 import type { Steps } from "./rule-days";
-import { type CustomZone, DAY_MS, dayNumber, type IcsTime, parseTime, timeAt, wallStamp } from "./time";
+import { type CustomZone, dayNumber, type IcsTime, parseTime, timeAt, wallStamp } from "./time";
 
 type Observance = { start: IcsTime; from: number; to: number; rule?: IcsRule; rdates: IcsTime[] };
 type Transition = { instant: number; from: number; to: number };
@@ -51,15 +51,11 @@ const customTimeZone = (observances: Observance[], steps: Steps): CustomZone => 
     const next = firstIndex(transitions.length, (i) => transitions[i].instant > instant);
     return next ? transitions[next - 1].to : transitions[0].from;
   };
-  /** the change whose skipped hour holds this wall time: no offset is longer than a day */
+  /** the change whose skipped hour holds this wall time: the last one that has begun by the clock before it */
   const gapAt = (wall: number): Transition | undefined => {
     const transitions = changes();
-    for (let i = firstIndex(transitions.length, (n) => transitions[n].instant > wall - DAY_MS); i < transitions.length; i++) {
-      const { instant, from, to } = transitions[i];
-      if (instant > wall + DAY_MS) return undefined;
-      if (wall >= instant + from && wall < instant + to) return transitions[i];
-    }
-    return undefined;
+    const change: Transition | undefined = transitions[firstIndex(transitions.length, (i) => transitions[i].instant + transitions[i].from > wall) - 1];
+    return change && wall < change.instant + change.to ? change : undefined;
   };
   return {
     offsetAt,

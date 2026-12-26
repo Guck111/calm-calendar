@@ -111,53 +111,5 @@
     "replacement": "false",
     "times": 1,
     "why": "the form is drawn only with a draft; the types need the check"
-  },
-  {
-    "line": "const edit = list.at(firstIndex(list.length, (i) => list[i].at <= at));",
-    "mutator": "EqualityOperator",
-    "original": "list[i].at <= at",
-    "replacement": "list[i].at < at",
-    "times": 1,
-    "why": "the day of the edit itself is skipped just above as a moved one; a RECURRENCE-ID without the time of its series is against RFC 5545"
-  },
-  {
-    "line": "const tail = /([A-Za-z]+\\/[A-Za-z_]+(?:\\/[A-Za-z_]+)?)$/.exec(tzid.trim().slice(-MAX_ZONE_NAME))?.[1];",
-    "mutator": "MethodExpression",
-    "original": "tzid.trim().slice(-MAX_ZONE_NAME)",
-    "replacement": "tzid.trim()",
-    "times": 1,
-    "why": "no time zone has a longer name: the same is found, only later"
-  },
-  {
-    "line": "for (let i = firstIndex(transitions.length, (n) => transitions[n].instant > wall - DAY_MS); i < transitions.length; i++) {",
-    "mutator": "ConditionalExpression",
-    "original": "transitions[n].instant > wall - DAY_MS",
-    "replacement": "true",
-    "times": 1,
-    "why": "the changes before the day are looked at too, and none of them skips this time: no offset is longer than a day"
-  },
-  {
-    "line": "for (let i = firstIndex(transitions.length, (n) => transitions[n].instant > wall - DAY_MS); i < transitions.length; i++) {",
-    "mutator": "EqualityOperator",
-    "original": "transitions[n].instant > wall - DAY_MS",
-    "replacement": "transitions[n].instant >= wall - DAY_MS",
-    "times": 1,
-    "why": "the changes before the day are looked at too, and none of them skips this time: no offset is longer than a day"
-  },
-  {
-    "line": "if (instant > wall + DAY_MS) return undefined;",
-    "mutator": "ConditionalExpression",
-    "original": "instant > wall + DAY_MS",
-    "replacement": "false",
-    "times": 1,
-    "why": "the changes after the day are looked at too, and none of them skips this time: no offset is longer than a day"
-  },
-  {
-    "line": "if (instant > wall + DAY_MS) return undefined;",
-    "mutator": "EqualityOperator",
-    "original": "instant > wall + DAY_MS",
-    "replacement": "instant >= wall + DAY_MS",
-    "times": 1,
-    "why": "the changes after the day are looked at too, and none of them skips this time: no offset is longer than a day"
   }
 ]

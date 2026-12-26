@@ -65,16 +65,14 @@ const WINDOWS_ZONES: Record<string, string> = {
   "Central Standard Time (Mexico)": "America/Mexico_City",
 };
 
-/** twice the longest IANA name */
-const MAX_ZONE_NAME = 64;
-
 /** TZID from the file → IANA time zone; «/Europe/Berlin» and «/mozilla.org/…/Europe/Berlin» are recognized too */
 export const zoneOf = (tzid: string | undefined): string | undefined => {
   if (!tzid) return undefined;
   const name = tzid.trim();
   if (isTimeZone(name)) return name;
   if (Object.hasOwn(WINDOWS_ZONES, name)) return WINDOWS_ZONES[name];
-  const tail = /([A-Za-z]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?)$/.exec(tzid.trim().slice(-MAX_ZONE_NAME))?.[1];
+  // every run of letters is tried once: a long name of a hostile file takes no longer than its length
+  const tail = /(?<![A-Za-z])[A-Za-z]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/.exec(name)?.[0];
   return tail && isTimeZone(tail) ? tail : undefined;
 };
 

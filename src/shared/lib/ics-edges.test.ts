@@ -249,6 +249,13 @@ describe(".ics time zone names", () => {
     expect(zoneOf(" /mozilla.org/20050126_1/Europe/Berlin ")).toBe("Europe/Berlin");
     expect(zoneOf("Europe/Paris (custom)")).toBeUndefined();
     expect(zoneOf("Mars/Olympus")).toBeUndefined();
+    expect(zoneOf("Berlin 2 Europe/Berlin")).toBe("Europe/Berlin");
+  });
+
+  it.each([["letters", "a".repeat(300_000)], ["short parts", "a/".repeat(150_000)], ["one long part", `a/${"a_".repeat(150_000)}!`], ["many starts", "a-a/".repeat(75_000)]])("a hostile name of 300,000 characters is looked through at once: %s", (_, name) => {
+    const began = performance.now();
+    expect(zoneOf(name)).toBeUndefined();
+    expect(performance.now() - began).toBeLessThan(1_000);
   });
 });
 
@@ -449,6 +456,14 @@ describe(".ics moved and edited occurrences", () => {
     expect(dates(text, "2026-11-09T00:00:00Z", "2026-11-14T00:00:00Z")).toEqual(["2026-11-09", "2026-11-10"]);
   });
 
+  it("a whole-range edit that names its day without the time counts for that day too", () => {
+    const text = ics(
+      vevent("UID:day", "DTSTART:20261109T000000", "DURATION:PT1H", "RRULE:FREQ=DAILY;COUNT=3"),
+      vevent("UID:day", "RECURRENCE-ID;VALUE=DATE;RANGE=THISANDFUTURE:20261110", "DTSTART;VALUE=DATE:20261110", "STATUS:CANCELLED"),
+    );
+    expect(read(text, "2026-11-08T00:00:00", "2026-11-14T00:00:00").map((e) => e.start)).toEqual([new Date(2026, 10, 9)]);
+  });
+
   it("an all-day whole-range edit shifts the following days and keeps them all-day", () => {
     const text = ics(
       vevent("UID:ad", "DTSTART;VALUE=DATE:20261102", "RRULE:FREQ=WEEKLY;COUNT=3"),
@@ -567,6 +582,16 @@ describe(".ics time zones defined in the file", () => {
       observance("DAYLIGHT", "DTSTART:20260601T000000", "TZOFFSETFROM:+0500", "TZOFFSETTO:+0600"),
     );
     expect(at(zone, "Odd", "20260531T210000")).toBe("2026-05-31T15:00:00.000Z");
+  });
+
+  it("two changes of one moment: the first hour after the one skipped by the first of them is read by the offset after both", () => {
+    const zone = vtimezone(
+      "Twice",
+      observance("DAYLIGHT", "DTSTART:20260601T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100"),
+      observance("STANDARD", "DTSTART:20260601T030000", "TZOFFSETFROM:+0300", "TZOFFSETTO:+0400"),
+    );
+    expect(at(zone, "Twice", "20260601T005900")).toBe("2026-06-01T00:59:00.000Z");
+    expect(at(zone, "Twice", "20260601T010000")).toBe("2026-05-31T21:00:00.000Z");
   });
 
   it("of two changes at one moment, a time that only the second one skips is read by the second", () => {
