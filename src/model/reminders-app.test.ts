@@ -102,12 +102,12 @@ describe("schedule sent to the app", () => {
       const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
       return items.filter((i) => !i.alert).map((i) => i.key);
     };
-    const ids = ["m", "m_20261104T113000Z", "m2"];
+    const ids = ["m", "m_20261104T113000Z", "m2", "m_R20261104T113000_20261104T113000Z"];
     const before = await keysOf(...ids.map((id) => of(HOME, id)));
     await allSettled(eventsChanged, { scope, params: written({ calendarId: TEAM, from: HOME, raw: { id: "m" } }) });
-    const [event, day, other] = await keysOf(...ids.map((id) => of(TEAM, id)));
+    const [event, day, ...others] = await keysOf(...ids.map((id) => of(TEAM, id)));
     expect([event, day]).toEqual(before.slice(0, 2));
-    expect(other).not.toBe(before[2]);
+    others.forEach((key, i) => expect(key).not.toBe(before[i + 2]));
     // a new copy in the calendar it left is reminded of for itself
     expect(new Set(await keysOf(of(TEAM, "m"), of(HOME, "m"))).size).toBe(2);
   });

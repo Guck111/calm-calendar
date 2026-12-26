@@ -7,8 +7,10 @@ import type { Attendance, CalendarEvent, MeetingCopy } from "@/shared/api/types"
 /** where the day stands in its series; NaN: an event of no series */
 const plannedAt = ({ originalStart, timeZone }: CalendarEvent): number => parseTime(originalStart, timeZone)?.date.getTime() ?? NaN;
 
-/** Both are days of a series, and not the same one */
-export const areOtherDays = (a: CalendarEvent, b: CalendarEvent): boolean => Math.abs(plannedAt(a) - plannedAt(b)) > 0;
+/** Two days of a series at one time. At different times they may be one day of a series that was moved, read in one account
+ *  before the other */
+export const areTwoDays = (a: CalendarEvent, b: CalendarEvent): boolean =>
+  a.start.getTime() === b.start.getTime() && Math.abs(plannedAt(a) - plannedAt(b)) > 0;
 
 /** Copies are one meeting only when this proves it: all days of a series share an iCalUID, and one of them may be moved to
  *  the time of another, so the day they were planned for is to be the same too. Two events shown for one meeting do no

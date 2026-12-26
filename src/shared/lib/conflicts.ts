@@ -3,7 +3,7 @@
 import { isDeclined, myAttendance, organizedByTeamCalendar } from "@/shared/api/attendance";
 import { splitRef } from "@/shared/api/ref";
 import type { CalendarEvent, MeetingCopy } from "@/shared/api/types";
-import { areOtherDays } from "./shared-meetings";
+import { areTwoDays } from "./shared-meetings";
 
 type MyCopy = Pick<CalendarEvent, "account" | "free" | "travelMinutes"> & Pick<MeetingCopy, "attendance"> & { organizedHere?: boolean };
 
@@ -44,9 +44,9 @@ export type Conflicts = Map<string, CalendarEvent[]>;
 type Taken = { event: CalendarEvent; from: Date };
 
 /** For two events that start in this order, the second before the first ends.
- *  The same meeting both accounts were invited to (shared iCalUID) is not an overlap, unless they are known to be two days of its series */
+ *  The same meeting both accounts were invited to (shared iCalUID) is not an overlap, unless they are two days of its series at one time */
 const clash = (a: Taken, b: Taken): boolean =>
-  a.event.account !== b.event.account && !(a.event.iCalUID && a.event.iCalUID === b.event.iCalUID && !areOtherDays(a.event, b.event)) && a.from < b.event.end;
+  a.event.account !== b.event.account && !(a.event.iCalUID && a.event.iCalUID === b.event.iCalUID && !areTwoDays(a.event, b.event)) && a.from < b.event.end;
 
 export const findConflicts = (events: CalendarEvent[]): Conflicts => {
   const timed = events

@@ -55,6 +55,8 @@ describe("overlaps between accounts", () => {
       ev(key, account, 9, 10, { iCalUID: "s@google.com", ...(planned !== undefined ? { originalStart: { dateTime: `2026-11-0${planned}T09:00:00Z` } } : {}) });
     expect(keys(findConflicts([day("4th", "me", 4), day("5th", "work", 5)]))).toEqual({ "4th": ["5th"], "5th": ["4th"] });
     expect(findConflicts([day("5th", "me", 5), day("a 5th", "work", 5), day("unknown", "home")]).size).toBe(0);
+    // the whole series moved by half an hour, and one account does not have it yet
+    expect(findConflicts([day("moved", "me", 4), { ...day("not yet", "work", 5), start: new Date(2026, 10, 9, 9, 30) }]).size).toBe(0);
   });
 
   it("a long event overlaps several", () => {

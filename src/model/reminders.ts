@@ -192,11 +192,11 @@ signOutFx.done.watch(({ params: account }) => {
   for (const [copy, given] of givenKeys) if (!account || given.account === account) givenKeys.delete(copy);
 });
 
-/** an event moved to another calendar, and with a series its days, keeps the reminder it had there */
+/** an event moved to another calendar, and with a series its days (the id and the date after it), keeps the reminder it had there */
 savedElsewhere.watch(({ was, calendarId, id }) => {
   for (const [copy, given] of [...givenKeys]) {
     const rest = copy.slice(was.length);
-    if (!copy.startsWith(was) || !/^[\u0000_]/.test(rest)) continue;
+    if (!copy.startsWith(was) || !/^(\u0000|_\d)/.test(rest)) continue;
     givenKeys.delete(copy);
     givenKeys.set(`${eventKey(calendarId, id)}${rest}`, given);
   }
