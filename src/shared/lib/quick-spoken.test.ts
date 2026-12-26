@@ -177,7 +177,7 @@ ru завтра в 4 часа вечера чай => Чай | 11-05 16:00-17:00
 ru завтра в 3 часа вечера чай => Чай | 11-05 15:00-16:00
 ru завтра в 11 часов дня чай => Чай | 11-05 11:00-12:00
 ru завтра вечером в 4 чай => Чай | 11-05 16:00-17:00
-ru завтра к 4 часам вечера отчёт => К 4 вечера отчёт | 11-05
+ru завтра к 4 часам вечера отчёт => К 4 часам вечера отчёт | 11-05
 uk завтра о 4 годині вечора чай => Чай | 11-05 16:00-17:00
 be заўтра а 4 гадзіне вечара чай => Чай | 11-05 16:00-17:00
 en tomorrow half past 4 in the evening tea => Tea | 11-05 16:30-17:30
@@ -321,4 +321,94 @@ es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
     expect(draft("cita mañana a las 9 de 3 a 5pm @de_3_a_5pm", "es")[1]).toBe("de 3 a 5pm");
     expect(parseQuick("lunch tomorrow at 1 @Friday 13 at 8", GRID_NOW, [], "en").location).toBe("Friday");
   });
+});
+
+describe("quick add: a form that stands in the phrase twice", () => {
+  const DAYS: Partial<Record<Lang, { day: string; hour: string; dated: string[]; words: string[] }>> = {
+    en: { day: "monday", hour: "at 9", dated: ["friday 13", "wed 11", "sun 15"], words: ["about party", "lunch,", "for"] },
+    de: { day: "Montag", hour: "um 9 Uhr", dated: ["Freitag 13", "Mittwoch 11", "So 15"], words: ["für die Party", "Essen,", "für"] },
+    es: { day: "lunes", hour: "a las 9h", dated: ["viernes 13", "el miércoles 11", "dom 15"], words: ["sobre la fiesta", "comida,", "para"] },
+    fr: { day: "lundi", hour: "à 9h", dated: ["vendredi 13", "mercredi 11", "dim 15"], words: ["pour la fête", "repas,", "pour"] },
+    pt: { day: "segunda", hour: "às 9h", dated: ["sexta 13", "quarta 11", "dom 15"], words: ["sobre a festa", "almoço,", "para"] },
+  };
+  it.each(Object.entries(DAYS) as [Lang, NonNullable<(typeof DAYS)[Lang]>][])("%s: the day said first is the day, a later weekday with its number stays in the title", (lang, { day, hour, dated, words }) => {
+    for (const said of [`${day} ${hour}`, `${hour} ${day}`])
+      for (const other of dated)
+        for (const word of words) {
+          const phrase = `call ${said} ${word} ${other}`;
+          expect([phrase, read(lang, phrase).split(" | ")[1]]).toEqual([phrase, "11-09 09:00-10:00"]);
+        }
+  });
+
+  it.each(check(`
+en flight 9am fri 6 return sun 8 => Flight 6 return sun 8 | 11-06 09:00-10:00
+en dinner friday 8pm, lunch sun 8 => Dinner , lunch sun 8 | 11-06 20:00-21:00
+en rehearsal sat 7 at 8, fri 13 at 7 => Rehearsal , fri 13 at 7 | 11-07 08:00-09:00
+en Friday 13 at 8 dinner, monday call => Dinner, monday call | 11-13 08:00-09:00
+en call monday 9 at 5 Elm Street => Call at 5 Elm Street | 11-09 09:00-10:00
+en call monday 9 at 15 High St => Call at 15 High St | 11-09 09:00-10:00
+en call monday 9 at 5 with Elm Streeter => Call with Elm Streeter | 11-09 05:00-06:00
+de Lernen Montag um 18 Uhr für Mittwoch 11 => Lernen für Mittwoch 11 | 11-09 18:00-19:00
+ru завтра утром в 9 и вечером в 8 таблетки => И вечером в 8 таблетки | 11-05 09:00-10:00
+ru завтра вечером в 7 ужин, вечером в 9 кино => Ужин, вечером в 9 кино | 11-05 19:00-20:00
+ru завтра в 9 утром врач, в 7 утром бег => Врач, в 7 утром бег | 11-05 09:00-10:00
+ru завтра в 9 часов утра врач, в 5 часов вечера кино => Врач, в 5 вечера кино | 11-05 09:00-10:00
+ru завтра в 11 часов дня врач, в 5 часов вечера кино => Врач, в 5 вечера кино | 11-05 11:00-12:00
+ru завтра в 9 врач, в 5 часов вечера кино => Врач, в вечера кино | 11-05 09:00-14:00
+ru завтра в 2 кабинете в 3 часа дня врач => 2 кабинете врач | 11-05 15:00-16:00
+ru завтра с 11 часов дня до 5 часов вечера склад => Склад | 11-05 11:00-17:00
+ru завтра до 11 часов дня склад => 11 склад | 11-05
+ru к 9 часам утра завтра врач => К 9 часам утра врач | 11-05
+uk завтра вранці о 9 лікар, ввечері о 7 кіно => Лікар, ввечері о 7 кіно | 11-05 09:00-10:00
+be заўтра раніцай а 9 лекар, увечары а 7 кіно => Лекар, увечары а 7 кіно | 11-05 09:00-10:00
+en pills tomorrow morning at 8 and tomorrow night at 8 => Pills at 8 and tomorrow night | 11-05 08:00-09:00
+de Kino morgen Abend um 7 und Freitag früh um 9 Arzt => Kino und Freitag früh um 9 Arzt | 11-05 19:00-20:00
+es clase mañana por la tarde a las 4 y mañana por la noche a las 9 => Clase y mañana por la noche a las 9 | 11-05 16:00-17:00
+pt aula amanhã à tarde às 4 e sexta à noite às 9 => Aula e sexta à noite às 9 | 11-05 16:00-17:00
+`))("%s: «%s»: the first is meant", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+});
+
+describe("quick add: a part of the day beside half past", () => {
+  it.each(check(`
+de Freitag Abend halb 8 Essen => Essen | 11-06 19:30-20:30
+de morgen Nachmittag halb 3 Arzt => Arzt | 11-05 14:30-15:30
+de morgen Nachmittag halb 1 Arzt => Arzt | 11-05 12:30-13:30
+de morgen früh halb 8 Yoga => Yoga | 11-05 07:30-08:30
+de heute Abend halb 8 Essen => Essen | 11-04 19:30-20:30
+de heute Nachmittag halb 8 Essen => Essen | 11-04 19:30-20:30
+de Freitag Abend von halb 8 bis halb 10 Kino => Kino | 11-06 19:30-21:30
+de Freitag Abend halb 8 bis 10 Uhr Kino => Kino | 11-06 19:30-22:00
+de Freitag Abend halb 8 bis 22:15 Kino => Kino | 11-06 19:30-22:15
+de Freitag Abend halb 11 bis 1 Uhr Kino => Kino | 11-06 22:30-01:00
+de Freitag Abend halb 1 Bar => Abend halb 1 Bar | 11-06
+de Abend halb 8 Essen morgen => Abend halb 8 Essen | 11-05
+en tomorrow evening half past 7 cinema => Cinema | 11-05 19:30-20:30
+en friday night half past 8 dinner => Dinner | 11-06 20:30-21:30
+en this evening half past 7 cinema => Cinema | 11-04 19:30-20:30
+en tomorrow evening at half past 7 cinema => Cinema | 11-05 19:30-20:30
+en tomorrow evening half past 7 to 10 cinema => Cinema | 11-05 19:30-22:00
+en tomorrow evening from half past 7 to half past 9 cinema => Cinema | 11-05 19:30-21:30
+en tomorrow morning half past 7 pm cinema => Morning cinema | 11-05 19:30-20:30
+en tomorrow evening half past 7 in the evening cinema => Evening cinema | 11-05 19:30-20:30
+en tomorrow evening half past 7 in the office => The office | 11-05 19:30-20:30
+en tomorrow night half past 12 bar => Night half past 12 bar | 11-05
+en every evening half past 7 pills => Every evening half past 7 pills | 11-04
+en party evening from half past 7 to half past 9 tomorrow => Party evening from half past 7 to half past 9 | 11-05
+fr demain soir 7h et demie dîner => Dîner | 11-05 19:30-20:30
+fr demain matin 7 heures et demie yoga => Yoga | 11-05 07:30-08:30
+`))("%s: «%s»: the hour is of that part, or the phrase stays whole", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+
+  it.each(check(`
+es martes 5 a 7pm futbol => Futbol | 11-10 17:00-19:00
+es lunes de 5pm a 7 clase => Clase | 11-09 17:00-19:00
+es lunes de 9am a 5 trabajo => Trabajo | 11-09 09:00-17:00
+es lunes de 9am a 11:30 trabajo => Trabajo | 11-09 09:00-11:30
+es lunes de 9am a 14 trabajo => Trabajo | 11-09 09:00-14:00
+es lunes de 10pm a 6 turno => Turno | 11-09 22:00-06:00
+es lunes de 10am a 12 turno => Turno | 11-09 10:00-12:00
+es reunión mañana entre las 3 y las 5 pm => Reunión | 11-05 15:00-17:00
+es cena viernes 6 a las 8pm => Cena | 11-06 20:00-21:00
+fr demain de 2h de l'après-midi à 4h de l'après-midi atelier => Atelier | 11-05 14:00-16:00
+fr demain de 2h30 de l'après-midi à 4h de l'après-midi atelier => Atelier | 11-05 14:30-16:00
+`))("%s: «%s»: said at one end of a range or at both", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });

@@ -81,16 +81,16 @@ type WeekdayWithDate = {
 };
 
 /** "Friday 13 at 8", «mardi 10 à 15h», «cita 15h martes 10»: the number after a weekday is its day of the month, when that
- *  weekday falls on it one of the next five times, the number stands right before an hour or ends its part of the phrase, and
+ *  weekday falls on it one of the next five times, no other day is said before it, the number stands right before an hour or ends its part of the phrase, and
  *  the phrase with that date has an hour for the parser. The two are written as one date. "fri 6 friends at 7" and "fri 18 cinema" have no such number */
 // Stryker disable next-line StringLiteral: no word is looked for either way
-export const weekdayWithDate = (phrase: string, now: Date, { weekdays, before = "(?!)", next = "(?!)", number, hour, asDate }: WeekdayWithDate, read: Read): string => {
+export const weekdayWithDate = (phrase: string, now: Date, { weekdays, before = "(?!)", next = "(?!)", number, hour, asDate }: WeekdayWithDate, read: Read, hasDay: (phrase: string) => boolean): string => {
   const today = startOfDay(now);
   return weekdays.reduce((text, weekday, i) => {
     const dated = new RegExp(`${L}(?:(?:${before})\\s+)*(?:(${next})\\s+)?(?:${weekday})\\.?\\s+${number}(?=\\s+${hour}|\\s*,|(?:\\s+[#@]\\S+)*\\s*$)${R}`, "iu");
     return text.replace(dated, (said: string, isNext: string | undefined, date: string, at: number) => {
       const day = Array.from({ length: WEEKS_AHEAD }, (_, week) => addDays(nextWeekday(today, i, Boolean(isNext)), 7 * week)).find((d) => d.getDate() === Number(date));
-      if (!day) return said;
+      if (!day || hasDay(text.slice(0, at))) return said;
       const { start, allDay } = read(text.slice(0, at) + asDate(day) + text.slice(at + said.length));
       return !allDay && isSameDay(start, day) ? asDate(day) : said;
     });

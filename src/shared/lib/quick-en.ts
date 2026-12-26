@@ -210,14 +210,17 @@ const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]
   return assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now);
 };
 
+/** «monday 9 at 5 Elm Street»: the number after "at" is of a house */
+const NO_STREET = "(?!\\d* \\p{L}+ (?:street|st|avenue|ave|road|rd|lane|drive|boulevard|blvd|square)(?!\\p{L}))";
+
 /** parseText has left one space between two words */
 const WITH_DATE = {
-  weekdays: WEEKDAYS, before: "on", next: "next", number: "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?", hour: "at (?:\\d|noon|midnight)",
+  weekdays: WEEKDAYS, before: "on", next: "next", number: "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?", hour: `at (?:\\d${NO_STREET}|noon|midnight)`,
   // «on»: after «1 on 1» the month would take that number for its day
   asDate: (day: Date) => `on ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`,
 };
 
 export const parseQuickEn = (input: string, now: Date, calendars: QuickCalendar[], sure?: boolean): QuickResult => {
   const parse = (text: string, isSure?: boolean) => hourAfterDay((phrase, end) => read(phrase, end, now, calendars), text, BARE_HOUR, "at", isSure);
-  return parse(outsideTags(input, (phrase) => weekdayWithDate(phrase, now, WITH_DATE, (text) => parse(text, true))), sure);
+  return parse(outsideTags(input, (phrase) => weekdayWithDate(phrase, now, WITH_DATE, (text) => parse(text, true), (text) => parseDate(cutter(text, LOOSE), now) !== null)), sure);
 };
