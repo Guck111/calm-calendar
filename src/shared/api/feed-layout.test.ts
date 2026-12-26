@@ -177,6 +177,16 @@ it("a calendar with too many events to lay out ahead shows them all", async () =
   expect(laid.times).toBe(5);
 });
 
+it("a calendar with exactly as many events as are laid out ahead is ready for the next days", async () => {
+  const { cal, laid } = counted(calendar(...["a", "b", "c"].map((uid) => vevent(uid, "DTSTART:20261104T090000Z"))));
+  const { occurrencesIn } = feedLayout(cal, always, 3);
+  await occurrencesIn(days(0));
+  await settle();
+  const before = laid.times;
+  await occurrencesIn(days(7));
+  expect(laid.times).toBe(before);
+});
+
 describe("the work in portions", () => {
   /** every look at the clock is a portion later */
   const slowComputer = () => {
