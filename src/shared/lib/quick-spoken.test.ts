@@ -482,6 +482,10 @@ be заўтра а 9 гадзін раніцы лекар, а 7 гадзін в�
 be заўтра 9 гадзін раніцы лекар, а 7 гадзін вечара кіно => Раніцы лекар, а 7 гадзін вечара кіно | 11-05
 de Kurs morgen um 9 Uhr, Yoga halb 8 => Kurs , Yoga halb 8 | 11-05 09:00-10:00
 fr cours demain à 9h et yoga à 7h et demie => Cours et yoga à et demie | 11-05 09:00-16:00
+ru завтра кабинет в 2 утром приём 10.30 => Кабинет в 2 утром приём | 11-05 10:30-11:30
+en tomorrow morning at 5 Guys 7.30pm => Morning at 5 Guys | 11-05 19:30-20:30
+de morgen Abend um 5 Freunde 7 abends => Abend Freunde 7 abends | 11-05 05:00-06:00
+de morgen Abend um 5 Freunde 19-21 Uhr => Abend um 5 Freunde | 11-05 19:00-21:00
 `))("%s: «%s»: with two hours, or a part of the day that is not beside its hour, it is read as in 0.21.0", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });
 

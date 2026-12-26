@@ -45,7 +45,8 @@ const moved = (phrase: string, clock: string, part: Part, said: string, rest: (s
 /** «halb 8» or "half past 7". With a part of the day in the phrase that does not belong to it the phrase stays as it was said, all
  *  day: read as an hour of the morning, the mistake would not be seen. own: the half with the part of the day that does */
 const halfAlone = (parts: string, half: string, said: string | ((form: string, hour: string, part?: string) => string), own?: string) => (phrase: string): string =>
-  new RegExp(`(?<!\\p{L})(?:${parts})(?!\\p{L})`, "iu").test(own ? phrase.replace(all(own), "") : phrase) ? phrase : phrase.replace(all(half), said as string);
+  // Stryker disable next-line StringLiteral: any text without a part of the day may stand for the half
+  new RegExp(`(?<!\\p{L})(?:${parts})(?!\\p{L})`, "iu").test(own ? phrase.replace(all(own), " ") : phrase) ? phrase : phrase.replace(all(half), said as string);
 
 /** Russian, Ukrainian and Belarusian. at: before an hour; edges: the same with the words of a range; hours: «часа», «часов»;
  *  parts: how a part of the day is said alone, and after an hour */
@@ -185,17 +186,17 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
 
 /** An hour, or a range of them: a phrase with two is left as it was said, as it was read before these rules. Which of the two
  *  is the hour is for the parser to find, and a form written another way would only change its choice */
-const timesOf = (times: string, to: string, end = `\\d{1,2}${MINUTES}?`): RegExp => all(`(?:${times})(?:\\s*(?:${to}|[-–—])\\s*(?:${times}|${end}))?`);
+const timesOf = (times: string, to?: string): RegExp => all(`(?:${times})(?:(?:\\s+${to ? `(?:(?:${to})\\s+)?` : ""}|\\s*[-–—]\\s*)(?:${times}))?`);
 /** sure: the parts of the day that make a number an hour with no other word: «3 дня» are three days */
 const slavicTimes = (edges: string, hours: string, sure: string): RegExp =>
-  timesOf(`${HOUR}${MINUTES}?\\s+(?:(?:${hours})\\s+дня|(?:(?:${hours})\\s+)?(?:${sure}))|(?:${edges})\\s+${HOUR}${MINUTES}?(?:\\s+(?:${hours}))?(?:\\s+(?:дня|${sure}))?|${HOUR}:[0-5]\\d`, "до|да");
+  timesOf(`${HOUR}${MINUTES}?\\s+(?:(?:${hours})\\s+дня|(?:(?:${hours})\\s+)?(?:${sure}))|(?:${edges})\\s+${HOUR}${MINUTES}?(?:\\s+(?:${hours}))?(?:\\s+(?:дня|${sure}))?|${HOUR}:[0-5]\\d`);
 const TIMES: Partial<Record<Lang, RegExp>> = {
   ru: slavicTimes("в|к|с|до|после", "час(?:а|ов|у|ам)?", "утра|вечера|ночи"),
   uk: slavicTimes("об?|з|із|від|до|після", "годин[иіау]?", "ранку|вечора|ночі"),
   be: slavicTimes("а|[уўв]|з|ад|да|пасля", "гадзін[еыау]?", "раніцы|вечара|ночы"),
   en: timesOf(`(?:(?:at|from|around|about|by|after|before|until|till)\\s+)?(?:half\\s+past\\s+\\d{1,2}|${HOUR}:[0-5]\\d|${HOUR}(?=\\s*[ap]\\.?m(?!\\p{L})))(?:\\s*[ap]\\.?m\\.?)?|(?:at|from)\\s+${HOUR}|noon|midnight`, "to|until|till"),
   de: timesOf(`(?:(?:um|von|ab|gegen)\\s+)?(?:halb\\s+\\d{1,2}|${HOUR}(?:[:.][0-5]\\d)?(?=\\s+uhr)|${HOUR}:[0-5]\\d)(?:\\s+uhr)?|(?:um|von|ab)\\s+${HOUR}`, "bis"),
-  fr: timesOf(`(?:à|entre)\\s+${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?|${HOUR}:[0-5]\\d`, "à|et|jusqu['’]à", `${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?`),
+  fr: timesOf(`(?:à|entre)\\s+${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?|${HOUR}:[0-5]\\d`),
 };
 const hasTwoTimes = (phrase: string, lang: Lang): boolean => {
   const times = TIMES[lang];
