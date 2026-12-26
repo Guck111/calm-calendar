@@ -317,6 +317,7 @@ es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
     };
     expect(draft("cita mañana a las 9 #grupo-3pm @Sala-3pm", "es")).toEqual(["own", "Sala-3pm", "Cita", "11-05 09:00-10:00"]);
     expect(draft("#grupo-3pm cita mañana a las 9", "es")).toEqual(["own", undefined, "Cita", "11-05 09:00-10:00"]);
+    expect(draft("cita mañana @Sala-3pm", "es")[1]).toBe("Sala-3pm");
     expect(draft("cita mañana a las 9 de 3 a 5pm @de_3_a_5pm", "es")[1]).toBe("de 3 a 5pm");
     expect(parseQuick("lunch tomorrow at 1 @Friday 13 at 8", GRID_NOW, [], "en").location).toBe("Friday");
   });

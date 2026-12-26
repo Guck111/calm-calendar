@@ -154,6 +154,7 @@ export const asWritten = (phrase: string, lang: Lang, hasHour: (phrase: string) 
     // Stryker disable next-line ArrayDeclaration: whatever stands in place of the rules is no rule
     (RULES[lang] ?? []).reduce((text, [pattern, said, when]) => {
       const written = text.replace(pattern, said as string);
+      // Stryker disable next-line StringLiteral: what stands in place of the form is only looked at for an hour, and has none
       const others = when === "first" ? text.slice(0, text.search(pattern)) : text.replace(pattern, "");
       // Stryker disable next-line ConditionalExpression: a phrase left as it is needs no second look, which only takes time
       return written === text || (when && hasHour(others)) ? text : written;

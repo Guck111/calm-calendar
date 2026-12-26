@@ -50,6 +50,7 @@ describe("quick add: the hour with «h»", () => {
     ["pt", "amanhã às 9hs dentista", "Dentista", at(9), at(10)],
     ["pt", "amanhã 21:30hs jantar", "Jantar", at(21, 30), at(22, 30)],
     ["pt", "amanhã 21h30 jantar", "Jantar", at(21, 30), at(22, 30)],
+    ["pt", "amanhã 15 h30 jantar", "Jantar", at(15, 30), at(16, 30)],
   ])("%s: «%s» is a time", (lang, phrase, title, start, end) => {
     expect(read(lang, phrase)).toEqual({ title, start, end, allDay: false });
   });
