@@ -2,7 +2,11 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
-## Unreleased
+## 0.21.1 — 2026-12-26
+
+### Changed
+
+- **The privacy policy says more exactly what the app keeps**: what stays on your computer after you sign out or uninstall, and that without a network the app's access at Google stays until you remove it in your Google Account. None of this is new in the app.
 
 ### Fixed
 
