@@ -554,6 +554,27 @@ de Yoga morgen halb 9 bis um 11 => Yoga halb 9 | 11-05 11:00-12:00
 pt yoga amanhã entre as 9 e meia e as 11 => Yoga entre e meia e as 11 | 11-05 09:00-10:00
 pt yoga amanhã das 9 e meia até as 11 => Yoga das 9 e meia até | 11-05 11:00-12:00
 ru лекция завтра в 3 часа дня ч. 2 => Лекция в дня ч. 2 | 11-05
+es clase sábado de 3 a las 5pm => Clase de 3 a las 5pm | 11-07
+es clase sábado de 3 a las 5am => Clase de 3 a las 5am | 11-07
+es clase sábado de 3:30 a las 5pm => Clase de a las 5pm | 11-07 03:30-04:30
+es clase sábado 3 a las 5pm => Clase a las 5pm | 11-07 03:00-04:00
+es clase sábado de 15 a las 5pm => Clase de 15 a las 5pm | 11-07
+de Kurs morgen 9h bis halb 11 => Kurs bis halb 11 | 11-05
+de Kurs morgen 9 h bis halb 11 => Kurs bis halb 11 | 11-05
+de Kurs morgen halb 9 h bis 11 => Kurs halb bis 11 | 11-05
+de Kurs morgen ab halb 9, Ende 11 Uhr => Kurs ab halb 9, Ende | 11-05 11:00-12:00
+en meeting tomorrow 9h to half past 10 => Meeting to half past 10 | 11-05
+en meeting tomorrow 9 o'clock to half past 10 => Meeting o'clock to half past 10 | 11-05 09:00-10:00
+en meeting tomorrow half past 9 till about 11 => Meeting half past 9 till about 11 | 11-05
+de Kurs morgen halb 9 bis ca. 11 => Kurs halb 9 bis ca. 11 | 11-05
+de Kurs morgen halb 9 bis gegen 11 Uhr => Kurs halb 9 bis gegen | 11-05 11:00-12:00
+de Kurs morgen halb 9 bis ungefähr 11 => Kurs halb 9 bis ungefähr 11 | 11-05
+fr cours demain 9h30 à 10h et demie => Cours et demie | 11-05 09:30-10:00
+fr cours demain 9 heures et demie - 11 heures => Cours et demie - 11 heures | 11-05
+es clase mañana de 9h a 10 y media => Clase y media | 11-05 09:00-10:00
+es clase mañana de 9 hs a 10 y media => Clase y media | 11-05 09:00-10:00
+pt aula amanhã das 9 horas às 10 horas e meia => Aula das e meia | 11-05 10:00-19:00
+pt aula amanhã das 9hs às 10 e meia => Aula e meia | 11-05 09:00-10:00
 `))("%s: «%s»: with two hours, a half in a range, a length before the hour or a part of the day not beside its hour it is read as in 0.21.0", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });
 

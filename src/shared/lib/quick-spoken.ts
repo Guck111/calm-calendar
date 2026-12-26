@@ -155,7 +155,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
       (phrase, day, part, time, clock) => moved(phrase, clock, DE_PARTS[part[0].toLowerCase()] ?? "morning", `${part}s`, (said) => day + time + said), "alone"],
   ],
   es: [
-    [firstOf(`(?<=(?<!\\p{L}|\\d\\s+)(?:de|desde)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)(\\s+(?:a|hasta)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange, "first"],
+    [firstOf(`(?<=(?<!\\p{L}|\\d\\s+)(?:de|desde)(?:\\s+las?)?\\s+)(?!(?<!las?\\s+)${HOUR}${MINUTES}?\\s+a\\s+las?\\s)(${HOUR})(${MINUTES}?)(\\s+(?:a|hasta)(?:\\s+las?)?\\s+)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange, "first"],
     [firstOf(`(?<!/)(${HOUR})(${MINUTES}?)(\\s*[-–—]\\s*)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange, "first"],
     [firstOf(`entre\\s+(?:las?\\s+)?${ES_PM}\\s+y\\s+(?:las?\\s+)?${ES_PM}`), (_, h, m, part, endH, endM, endPart) => `de ${clockOf(h, m, part)} a ${clockOf(endH, endM, endPart)}`, "first"],
     // not «de 5pm a 7», «5 a 7pm», «entre las 3 y las 5 pm»: of a range with one mark the other end is not clear
@@ -203,11 +203,11 @@ const halfInRange = (half: string, to: string, said: string): RegExp => {
   return new RegExp(`${half}${joined}(?:\\d|half|halb|noon|mid|min)|(?<!\\d)\\d{1,2}${joined}${half}`, "iu");
 };
 const HALF_IN_RANGE: Partial<Record<Lang, RegExp>> = {
-  en: halfInRange("half\\s+past\\s+\\d{1,2}", "to|until|till|through|and", "\\s*[ap]\\.?m\\.?|\\s+(?:in\\s+the|at)\\s+(?:morning|afternoon|evening|night)"),
-  de: halfInRange("halb\\s+\\d{1,2}", "(?:bis|und)(?:\\s+um)?", "\\s+(?:uhr|(?:morgen|mittag|abend|nacht|vormittag|nachmittag)s|am\\s+(?:morgen|vormittag|nachmittag|abend))"),
-  es: halfInRange("\\d{1,2}\\s+y\\s+media", "(?:a|hasta|y)(?:\\s+las?)?", "\\s*h|\\s*[ap]\\.?m\\.?|\\s+(?:de|por)\\s+la\\s+(?:ma[ñn]ana|tarde|noche)"),
+  en: halfInRange("half\\s+past\\s+\\d{1,2}", "(?:to|until|till|through|and)(?:\\s+(?:about|around))?", "\\s*[ap]\\.?m\\.?|\\s*h|\\s+o['’]?clock|\\s+(?:in\\s+the|at)\\s+(?:morning|afternoon|evening|night)"),
+  de: halfInRange("halb\\s+\\d{1,2}", "(?:bis|und)(?:\\s+(?:um|ca\\.?|circa|etwa|gegen|ungef[äa]hr))?", "\\s*h|\\s+(?:uhr|(?:morgen|mittag|abend|nacht|vormittag|nachmittag)s|am\\s+(?:morgen|vormittag|nachmittag|abend))"),
+  es: halfInRange("\\d{1,2}\\s+y\\s+media", "(?:a|hasta|y)(?:\\s+las?)?", "\\s*h(?:oras?|r?s)?|\\s*[ap]\\.?m\\.?|\\s+(?:de|por)\\s+la\\s+(?:ma[ñn]ana|tarde|noche)"),
   fr: halfInRange("\\d{1,2}\\s*h(?:eures?)?\\s+et\\s+demie", "(?:jusqu['’])?[àa]|et", "\\s*h(?:eures?|\\d{2})?|\\s+du\\s+(?:matin|soir)|\\s+de\\s+l['’]apr[èe]s[-\\s]midi"),
-  pt: halfInRange("\\d{1,2}\\s*(?:h|horas?)?\\s+e\\s+meia", "[àa]s?|(?:at[ée]|e)(?:\\s+[àa]s?)?", "\\s*h(?:oras?)?|\\s+(?:da|de|[àa]|pela)\\s+(?:manh[ãa]|tarde|noite)"),
+  pt: halfInRange("\\d{1,2}\\s*(?:h|horas?)?\\s+e\\s+meia", "[àa]s?|(?:at[ée]|e)(?:\\s+[àa]s?)?", "\\s*h(?:oras?|r?s)?|\\s+(?:da|de|[àa]|pela)\\s+(?:manh[ãa]|tarde|noite)"),
 };
 const hasTwoTimes = (phrase: string, lang: Lang): boolean => {
   const times = TIMES[lang];
