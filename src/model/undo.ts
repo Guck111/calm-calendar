@@ -258,6 +258,7 @@ const confirmedEdit = sample({
     patchFx.done.map(({ params: { draft } }) => ({ draft, scope: "this" as const })),
     sample({
       clock: [moveFx.done, restoreMoveFx.done, rsvpFx.done],
+      // Stryker disable next-line StringLiteral: every scope but "following" is one day
       fn: ({ params: { event } }): Change => ({ draft: fromEvent(event), scope: "this" }),
     }),
   ],

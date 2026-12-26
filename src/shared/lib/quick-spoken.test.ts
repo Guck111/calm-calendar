@@ -479,6 +479,9 @@ ru завтра после 9 часов утра до 6 часов вечера 
 es cita a las 9 mañana 3-5pm clase => Cita 3-5pm clase | 11-05 09:00-10:00
 es cita mañana a las 9, clase de 3 a 5pm => Cita , clase de 3 a 5pm | 11-05 09:00-10:00
 be заўтра а 9 гадзін раніцы лекар, а 7 гадзін вечара кіно => Раніцы лекар, а 7 гадзін вечара кіно | 11-05
+be заўтра 9 гадзін раніцы лекар, а 7 гадзін вечара кіно => Раніцы лекар, а 7 гадзін вечара кіно | 11-05
+de Kurs morgen um 9 Uhr, Yoga halb 8 => Kurs , Yoga halb 8 | 11-05 09:00-10:00
+fr cours demain à 9h et yoga à 7h et demie => Cours et yoga à et demie | 11-05 09:00-16:00
 `))("%s: «%s»: with two hours, or a part of the day that is not beside its hour, it is read as in 0.21.0", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });
 
@@ -528,5 +531,8 @@ es cena mañana a las 7 y media de la tarde => Cena | 11-05 19:30-20:30
 pt jantar amanhã às 7 e meia da noite => Jantar | 11-05 19:30-20:30
 ru завтра смена 2 часа в 5 часов вечера => Смена | 11-05 17:00-19:00
 de Freitag Vormittag halb 9 Kurs => Kurs | 11-06 08:30-09:30
+fr cours demain de 7:30 à 9h et demie => Cours | 11-05 07:30-09:30
+fr cours demain de 14h à 15h et demie => Cours | 11-05 14:00-15:30
+de Kurs morgen von halb 8 bis 9 Uhr => Kurs | 11-05 07:30-09:00
 `))("%s: «%s»", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });
