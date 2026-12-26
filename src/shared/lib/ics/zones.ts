@@ -1,10 +1,20 @@
 // The file's own time zones (VTIMEZONE).
-import { type Line, listTimes, unescapeText } from "./lines";
+import { firstIndex } from "./first-index";
+import { append, type Line, listTimes, unescapeText } from "./lines";
 import { type IcsRule, parseRule, ruleStarts } from "./rule";
+import type { Steps } from "./rule-days";
 import { type CustomZone, dayNumber, type IcsTime, parseTime, timeAt, wallStamp } from "./time";
 
 type Observance = { start: IcsTime; from: number; to: number; rule?: IcsRule; rdates: IcsTime[] };
 type Transition = { instant: number; from: number; to: number };
+
+/** steps for the rules of all the time zones of a file: a zone described from 1601, as Outlook does, takes 2,400 */
+const MAX_STEPS = 200_000;
+/** the clock changes are counted up to this day, later the clock stays as it is */
+const LAST_DAY = dayNumber(2200, 1, 1);
+/** real time zones have a few offsets and, with their whole history listed, a few hundred changes */
+const MAX_OFFSETS = 50;
+const MAX_CHANGES = 1000;
 
 const parseOffset = (value: string): number | undefined => {
   const parts = /^([+-])(\d{2})(\d{2})(\d{2})?$/.exec(value.trim());
@@ -15,41 +25,37 @@ const parseOffset = (value: string): number | undefined => {
   return (sign === "-" ? -1 : 1) * ((+h * 60 + +m) * 60 + +s) * 1000;
 };
 
-const customTimeZone = (observances: Observance[]): CustomZone => {
-  const offsets = new Set(observances.flatMap(({ from, to }) => [from, to]));
-  const transition = (time: IcsTime, from: number, to: number): Transition =>
-    ({ instant: wallStamp(time) - from, from, to });
-  const transitions = observances.flatMap(({ start, rdates, from, to }) =>
-    [start, ...rdates].map((time) => transition(time, from, to)));
-  const sort = () => transitions.sort((a, b) => a.instant - b.instant);
-  sort();
+const offsetsOf = (observances: Observance[]): Set<number> => new Set(observances.flatMap(({ from, to }) => [from, to]));
 
-  const rules = observances.flatMap(({ start, rule, from, to }) => {
-    if (!rule) return [];
-    const until = rule.until?.utc ? timeAt(rule.until, new Date(wallStamp(rule.until) + from)) : rule.until;
-    return [{ first: { ...start, utc: true }, rule: { ...rule, until }, from, to }];
-  });
-  let through = Math.min(...rules.map(({ first }) => dayNumber(first.y, first.mo, first.d))) - 1;
+const isUsable = (observances: Observance[]): boolean => {
+  const changes = observances.reduce((sum, { rdates }) => sum + 1 + rdates.length, 0);
+  return changes >= 1 && changes <= MAX_CHANGES && offsetsOf(observances).size <= MAX_OFFSETS;
+};
+
+/** Every change of the clock, in order */
+const transitionsOf = (observances: Observance[], steps: Steps): Transition[] =>
+  observances.flatMap(({ start, rdates, rule, from, to }) => {
+    const until = rule?.until?.utc ? timeAt(rule.until, new Date(wallStamp(rule.until) + from)) : rule?.until;
+    const repeats = rule ? ruleStarts({ ...start, utc: true }, { ...rule, until }, -Infinity, LAST_DAY, steps) : [];
+    // The transition time is given by the clock before the offset change.
+    return [start, ...rdates, ...repeats].map((time) => ({ instant: wallStamp(time) - from, from, to }));
+  }).sort((a, b) => a.instant - b.instant);
+
+const customTimeZone = (observances: Observance[], steps: Steps): CustomZone => {
+  const offsets = offsetsOf(observances);
+  let counted: Transition[] | undefined;
+  // files describe zones that none of their events uses: counted when first needed
+  const changes = () => (counted ??= transitionsOf(observances, steps));
   const offsetAt = (instant: number): number => {
-    // The transition time is given by the clock before the offset change. One year of margin covers the year boundary.
-    const year = new Date(instant).getUTCFullYear();
-    if (dayNumber(year + 1, 1, 1) > through) {
-      const next = dayNumber(year + 2, 1, 1) - 1;
-      for (const { first, rule, from, to } of rules) {
-        // Stryker disable next-line ArithmeticOperator: the same change listed twice is still one change
-        for (const time of ruleStarts(first, rule, through + 1, next)) transitions.push(transition(time, from, to));
-      }
-      through = next;
-      sort();
-    }
-    let lo = 0;
-    let hi = transitions.length;
-    while (lo < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (transitions[mid].instant <= instant) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo ? transitions[lo - 1].to : transitions[0].from;
+    const transitions = changes();
+    const next = firstIndex(transitions.length, (i) => transitions[i].instant > instant);
+    return next ? transitions[next - 1].to : transitions[0].from;
+  };
+  /** the change whose skipped hour holds this wall time: the last one that has begun by the clock before it */
+  const gapAt = (wall: number): Transition | undefined => {
+    const transitions = changes();
+    const change: Transition | undefined = transitions[firstIndex(transitions.length, (i) => transitions[i].instant + transitions[i].from > wall) - 1];
+    return change && wall < change.instant + change.to ? change : undefined;
   };
   return {
     offsetAt,
@@ -59,15 +65,14 @@ const customTimeZone = (observances: Observance[]): CustomZone => {
         const at = wall - offset;
         if (offsetAt(at) === offset) first = Math.min(first, at);
       }
-      if (Number.isFinite(first)) return first;
-      const gap = transitions.find(({ instant, from, to }) => wall >= instant + from && wall < instant + to);
-      return wall - (gap?.from ?? offsetAt(wall));
+      return Number.isFinite(first) ? first : wall - (gapAt(wall)?.from ?? offsetAt(wall));
     },
   };
 };
 
 export const readZones = (lines: Line[]): Map<string, CustomZone> => {
   const zones = new Map<string, CustomZone>();
+  const steps = { left: MAX_STEPS };
   let zone: { id?: string; observances: Observance[] } | undefined;
   let current: (Partial<Observance> & Pick<Observance, "rdates">) | undefined;
   for (const line of lines) {
@@ -77,7 +82,7 @@ export const readZones = (lines: Line[]): Map<string, CustomZone> => {
     } else if (!zone) {
       continue;
     } else if (line.name === "END" && component === "VTIMEZONE") {
-      if (zone.id && zone.observances.length) zones.set(zone.id, customTimeZone(zone.observances));
+      if (zone.id && isUsable(zone.observances)) zones.set(zone.id, customTimeZone(zone.observances, steps));
       zone = undefined;
       current = undefined;
     } else if (line.name === "BEGIN" && (component === "STANDARD" || component === "DAYLIGHT")) {
@@ -93,7 +98,7 @@ export const readZones = (lines: Line[]): Map<string, CustomZone> => {
         case "TZOFFSETFROM": current.from = parseOffset(line.value); break;
         case "TZOFFSETTO": current.to = parseOffset(line.value); break;
         case "RRULE": current.rule = parseRule(line.value) ?? undefined; break;
-        case "RDATE": current.rdates.push(...listTimes(line)); break;
+        case "RDATE": append(current.rdates, listTimes(line)); break;
       }
     } else if (line.name === "TZID") {
       zone.id = unescapeText(line.value.trim());

@@ -25,7 +25,7 @@ const providerOf = (url: string): string | undefined => PROVIDERS.find(([re]) =>
 // in the description a link may be inside HTML: href="…", with &amp; instead of &, with a period or bracket after it
 const URL_IN_TEXT = /https:\/\/[^\s"'<>()]+/gi;
 
-const cleanUrl = (raw: string): string => raw.replace(/&amp;/g, "&").replace(/[.,;:!?)\]]+$/, "");
+const cleanUrl = (raw: string): string => raw.replace(/&amp;/g, "&").replace(/(?<![.,;:!?)\]])[.,;:!?)\]]+$/, "");
 
 /** First link of a known service in the text */
 export const findMeetingInText = (text: string | undefined): Meeting | undefined => {

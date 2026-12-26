@@ -58,17 +58,13 @@
     "src/shared/lib/free.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
-    "src/shared/lib/ics/expand.ts": {
-      "eslint(complexity): function has a complexity of 28. Maximum allowed is 20.": 1
-    },
     "src/shared/lib/ics/parse.ts": {
       "eslint(complexity): function has a complexity of 43. Maximum allowed is 20.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
     "src/shared/lib/ics/rule.ts": {
-      "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 1,
-      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
+      "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
     "src/shared/lib/ics/zones.ts": {
       "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 1

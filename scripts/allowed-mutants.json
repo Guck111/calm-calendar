@@ -80,60 +80,12 @@
     "why": "no reader asks for a parameter with an empty name"
   },
   {
-    "line": "if ((time.time && !time.utc) || until) {",
-    "mutator": "ConditionalExpression",
-    "original": "(time.time && !time.utc) || until",
-    "replacement": "true",
-    "times": 1,
-    "why": "without the condition the moment is only counted for nothing"
-  },
-  {
-    "line": "if ((time.time && !time.utc) || until) {",
-    "mutator": "LogicalOperator",
-    "original": "time.time && !time.utc",
-    "replacement": "time.time || !time.utc",
-    "times": 1,
-    "why": "without the condition the moment is only counted for nothing"
-  },
-  {
-    "line": "if (dayNumber(year + 1, 1, 1) > through) {",
-    "mutator": "ConditionalExpression",
-    "original": "dayNumber(year + 1, 1, 1) > through",
-    "replacement": "true",
-    "times": 1,
-    "why": "the changes are only listed again, and one listed twice is still one; only two yearly changes at one moment over New Year could change places, and their order is chance today too: it depends on the other events of the file"
-  },
-  {
-    "line": "if (dayNumber(year + 1, 1, 1) > through) {",
-    "mutator": "EqualityOperator",
-    "original": "dayNumber(year + 1, 1, 1) > through",
-    "replacement": "dayNumber(year + 1, 1, 1) >= through",
-    "times": 1,
-    "why": "the changes are only listed again, and one listed twice is still one"
-  },
-  {
-    "line": "const next = dayNumber(year + 2, 1, 1) - 1;",
-    "mutator": "ArithmeticOperator",
-    "original": "dayNumber(year + 2, 1, 1) - 1",
-    "replacement": "dayNumber(year + 2, 1, 1) + 1",
-    "times": 1,
-    "why": "the changes are listed two days further, and the next listing goes on from there; only two yearly changes at one moment over New Year could change places, and their order is chance today too: it depends on the other events of the file"
-  },
-  {
     "line": "} else if (!zone) {",
     "mutator": "BlockStatement",
     "original": "{ continue; }",
     "replacement": "{}",
     "times": 1,
     "why": "the branches after it belong to the same chain, so none of them runs"
-  },
-  {
-    "line": "const edit = edits.find((entry) => entry.at <= at);",
-    "mutator": "EqualityOperator",
-    "original": "entry.at <= at",
-    "replacement": "entry.at < at",
-    "times": 1,
-    "why": "the day of the edit itself is skipped just above as a moved one; a RECURRENCE-ID without the time of its series is against RFC 5545"
   },
   {
     "line": "const own = series && e.recurringEventId && sameSeries(series, { calendarId: e.calendarId, id: e.recurringEventId });",

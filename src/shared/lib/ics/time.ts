@@ -70,8 +70,9 @@ export const zoneOf = (tzid: string | undefined): string | undefined => {
   if (!tzid) return undefined;
   const name = tzid.trim();
   if (isTimeZone(name)) return name;
-  if (WINDOWS_ZONES[name]) return WINDOWS_ZONES[name];
-  const tail = /([A-Za-z]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?)$/.exec(name)?.[1];
+  if (Object.hasOwn(WINDOWS_ZONES, name)) return WINDOWS_ZONES[name];
+  // every run of letters is tried once: a long name of a hostile file takes no longer than its length
+  const tail = /(?<![A-Za-z])[A-Za-z]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/.exec(name)?.[0];
   return tail && isTimeZone(tail) ? tail : undefined;
 };
 
@@ -98,12 +99,17 @@ export const parseTime = (
   return customZone ? { ...base, time, customZone } : { ...base, time };
 };
 
+/** a thousand years */
+const MAX_LENGTH = 1000 * 365 * 86_400_000;
+
 export const durationParts = (value: string): Duration | null => {
   const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value.trim());
   if (!m || value.trim() === "P" || value.trim().endsWith("T")) return null;
   const [, sign, w, d, h, mi, s] = m;
   const days = Number(w ?? 0) * 7 + Number(d ?? 0);
   const ms = ((Number(h ?? 0) * 60 + Number(mi ?? 0)) * 60 + Number(s ?? 0)) * 1000;
+  // no date has an end that far, and with it the event would have none
+  if (days * DAY_MS + ms > MAX_LENGTH) return null;
   return sign === "-" ? { days: -days, ms: -ms } : { days, ms };
 };
 
@@ -136,9 +142,6 @@ export const fromDayNumber = (n: number) => {
 };
 export const daysInMonth = (y: number, mo: number) => new Date(Date.UTC(y, mo, 0)).getUTCDate();
 export const daysInYear = (y: number) => dayNumber(y + 1, 1, 1) - dayNumber(y, 1, 1);
-
-export const sameMoment = (a: IcsTime, b: IcsTime): boolean =>
-  a.time && b.time ? toInstant(a).getTime() === toInstant(b).getTime() : a.y === b.y && a.mo === b.mo && a.d === b.d;
 
 export const timeAt = (basis: IcsTime, date: Date): IcsTime => {
   const clock = basis.utc ? new WallClockDate(date.getTime())

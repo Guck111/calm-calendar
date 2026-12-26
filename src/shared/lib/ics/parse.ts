@@ -1,6 +1,6 @@
 // Reads a calendar in iCalendar format (.ics, RFC 5545). Needed for link subscriptions: Rust downloads them, and this
 // code puts the events into the calendar.
-import { listPeriods, listTimes, parseLine, unescapeText, unfold } from "./lines";
+import { append, listPeriods, listTimes, parseLine, unescapeText, unfold } from "./lines";
 import { durationParts, durationSize, type IcsTime, parseTime, type Period } from "./time";
 import { readZones } from "./zones";
 
@@ -28,6 +28,9 @@ export type IcsEvent = {
 };
 
 export type IcsCalendar = { name?: string; events: IcsEvent[] };
+
+/** real identifiers are ten times shorter; it is repeated in every occurrence */
+const MAX_UID = 1000;
 
 export const parseIcs = (text: string): IcsCalendar => {
   const events: IcsEvent[] = [];
@@ -59,7 +62,7 @@ export const parseIcs = (text: string): IcsCalendar => {
     if (nested) continue;
     switch (line.name) {
       case "UID":
-        current.uid = line.value.trim();
+        current.uid = line.value.trim().slice(0, MAX_UID);
         break;
       case "SUMMARY":
         current.summary = unescapeText(line.value).trim();
@@ -86,11 +89,11 @@ export const parseIcs = (text: string): IcsCalendar => {
         current.rrule = line.value.trim();
         break;
       case "EXDATE":
-        current.exdates.push(...listTimes(line, zones));
+        append(current.exdates, listTimes(line, zones));
         break;
       case "RDATE":
-        if (line.params.VALUE === "PERIOD") (current.periods ??= []).push(...listPeriods(line, zones));
-        else current.rdates.push(...listTimes(line, zones));
+        if (line.params.VALUE === "PERIOD") append((current.periods ??= []), listPeriods(line, zones));
+        else append(current.rdates, listTimes(line, zones));
         break;
       case "RECURRENCE-ID":
         current.recurrenceId = parseTime(line.value, line.params, zones) ?? undefined;

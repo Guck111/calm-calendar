@@ -1,7 +1,8 @@
 // Recurrence rules of an .ics file. Supported are those found in real files (Google, Outlook, timetables, sports):
 // FREQ DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (and "2nd Tuesday"), BYMONTHDAY, BYMONTH.
 // A rule with anything else (BYSETPOS…) shows only the first event of the series — better one correct than many wrong.
-import { dayNumber, daysInMonth, daysInYear, fromDayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
+import { ruleDays, type Steps } from "./rule-days";
+import { dayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
 
 type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 const WEEKDAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -17,6 +18,9 @@ export type IcsRule = {
   /** week start day for INTERVAL with WEEKLY, 0 — Sunday */
   wkst: number;
 };
+
+/** more than any calendar has days: a longer interval gives the same, the first period alone */
+const MAX_INTERVAL = 1e7;
 
 const numbers = (v: string | undefined, max: number): number[] | null => {
   if (!v) return [];
@@ -55,59 +59,7 @@ export const parseRule = (value: string): IcsRule | null => {
   if (!byMonthDay || !byMonth || byMonth.some((n) => n <= -1)) return null;
   const wkst = WEEKDAY_CODES.indexOf(parts.get("WKST") ?? "MO");
   if (wkst < 0) return null;
-  return { freq, interval, ...(count ? { count } : {}), ...(until ? { until } : {}), byDay, byMonthDay, byMonth, wkst };
-};
-
-/** the day (day number) matches the rule; start — day number of the series start */
-const matches = (rule: IcsRule, start: number, day: number): boolean => {
-  const s = fromDayNumber(start);
-  const c = fromDayNumber(day);
-  switch (rule.freq) {
-    case "DAILY":
-      if ((day - start) % rule.interval !== 0) return false;
-      break;
-    case "WEEKLY": {
-      const weekStart = (n: number) => n - ((fromDayNumber(n).wd - rule.wkst + 7) % 7);
-      if (Math.round((weekStart(day) - weekStart(start)) / 7) % rule.interval !== 0) return false;
-      break;
-    }
-    case "MONTHLY":
-      if (((c.y - s.y) * 12 + c.mo - s.mo) % rule.interval !== 0) return false;
-      break;
-    case "YEARLY":
-      if ((c.y - s.y) % rule.interval !== 0) return false;
-      break;
-  }
-  const hasDay = rule.byDay.length > 0;
-  const hasMonthDay = rule.byMonthDay.length > 0;
-  // month
-  if (rule.byMonth.length) {
-    if (!rule.byMonth.includes(c.mo)) return false;
-  } else if (rule.freq === "YEARLY" && !hasDay && !hasMonthDay) {
-    if (c.mo !== s.mo) return false;
-  }
-  // day of month
-  if (hasMonthDay) {
-    const dim = daysInMonth(c.y, c.mo);
-    if (!rule.byMonthDay.some((n) => (n >= 1 ? n : dim + n + 1) === c.d)) return false;
-  } else if ((rule.freq === "MONTHLY" || rule.freq === "YEARLY") && !hasDay) {
-    if (c.d !== s.d) return false;
-  }
-  // weekday, with a number — within the month (or the year for YEARLY without BYMONTH)
-  if (hasDay) {
-    const inYear = rule.freq === "YEARLY" && !rule.byMonth.length;
-    const ok = rule.byDay.some(({ n, wd }) => {
-      if (wd !== c.wd) return false;
-      if (!n || rule.freq === "DAILY" || rule.freq === "WEEKLY") return true;
-      const index = inYear ? day - dayNumber(c.y, 1, 1) : c.d - 1;
-      const total = inYear ? daysInYear(c.y) : daysInMonth(c.y, c.mo);
-      return n >= 1 ? Math.floor(index / 7) + 1 === n : Math.floor((total - 1 - index) / 7) + 1 === -n;
-    });
-    if (!ok) return false;
-  } else if (rule.freq === "WEEKLY" && c.wd !== s.wd) {
-    return false;
-  }
-  return true;
+  return { freq, interval: Math.min(interval, MAX_INTERVAL), ...(count ? { count } : {}), ...(until ? { until } : {}), byDay, byMonthDay, byMonth, wkst };
 };
 
 /** UNTIL by the event clock: time without Z is in the event time zone, a date without time for a timed event — until the end of the day */
@@ -117,20 +69,34 @@ const untilTime = (until: IcsTime, first: IcsTime): IcsTime => {
   return first.time ? { ...until, time: { h: 23, mi: 59, s: 59 }, ...clock } : until;
 };
 
-export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number): Iterable<IcsTime> {
+/** Clocks go forward at night, so the days of a later hour are counted without a look at the clock: finding a time in its
+ *  zone is a hundred times the rest of the work for a day. The few days a known zone left out whole (Samoa, 30 December 2011) or
+ *  changed later (Casey in Antarctica) then count toward COUNT. A zone described in the file may change at any hour */
+const NIGHT_ENDS = 4;
+
+/** The clock of the event has this time on this day: it was not skipped as clocks went forward */
+const isThere = (time: IcsTime): boolean =>
+  !time.time || wallStamp(timeAt(time, toInstant(time))) === wallStamp(time);
+
+/** The starts from the day `earliest` to `lastDay`, without the first one; ends early when the steps run out */
+export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number, steps: Steps): Iterable<IcsTime> {
   const start = dayNumber(first.y, first.mo, first.d);
-  const from = rule.count ? start + 1 : Math.max(start + 1, earliest);
+  // a day has one start at most: a COUNT of at least as many as there are days does not end the series before the last one
+  const count = rule.count ?? Infinity;
+  const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
+  // the days before the first needed one only count toward COUNT
+  const checkedFrom = first.time && (first.customZone || first.time.h < NIGHT_ENDS) ? start : earliest;
   let produced = 1;
-  for (let day = from; day <= lastDay && produced < (rule.count ?? Infinity); day++) {
-    if (!matches(rule, start, day)) continue;
-    const time = onDay(first, day);
-    if ((time.time && !time.utc) || until) {
-      const at = toInstant(time);
-      if (time.time && !time.utc && wallStamp(timeAt(time, at)) !== wallStamp(time)) continue;
-      if (until && at > until) break;
+  if (produced >= count) return;
+  for (const day of ruleDays(rule, start, from, lastDay, steps)) {
+    if (steps.left-- <= 0) return;
+    if (day >= checkedFrom) {
+      const time = onDay(first, day);
+      if (!isThere(time)) continue;
+      if (until && toInstant(time) > until) return;
+      if (day >= earliest) yield time;
     }
-    produced++;
-    if (day >= earliest) yield time;
+    if (++produced >= count) return;
   }
 }
