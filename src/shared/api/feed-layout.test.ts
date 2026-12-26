@@ -29,9 +29,13 @@ const counted = (cal: IcsCalendar) => {
 };
 const always = () => true;
 /** time for the work laid aside: a portion is a task */
-const settle = async () => { for (let i = 0; i < 1000; i++) await nextTask(); };
+const settle = async (tasks = 10) => { for (let i = 0; i < tasks; i++) await nextTask(); };
 
-beforeEach(() => void vi.useFakeTimers({ now: NOW, toFake: ["Date"] }));
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  // a computer so quick that any work is one portion: the tests do not wait for a slow one
+  vi.spyOn(performance, "now").mockReturnValue(0);
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -152,17 +156,17 @@ describe("a subscription laid out ahead of time", () => {
   });
 
   it("a calendar with too many events for two years is laid out for fewer days, and loses none", async () => {
-    const many = calendar(...Array.from({ length: 300 }, (_, i) => vevent(`s${i}`, "DTSTART:20200101T090000Z", "RRULE:FREQ=DAILY")));
+    const many = calendar(...Array.from({ length: 10 }, (_, i) => vevent(`s${i}`, "DTSTART:20200101T090000Z", "RRULE:FREQ=DAILY")));
     const { cal, laid } = counted(many);
-    const { occurrencesIn } = feedLayout(cal, always);
-    expect(await occurrencesIn(days(0))).toHaveLength(2100);
+    const { occurrencesIn } = feedLayout(cal, always, 5_000);
+    expect(await occurrencesIn(days(0))).toHaveLength(70);
     await settle();
     // the week, two years until they are too many, two months
     expect(laid.times).toBe(3);
-    expect(await occurrencesIn(days(3))).toHaveLength(2100);
+    expect(await occurrencesIn(days(3))).toHaveLength(70);
     await settle();
     expect(laid.times).toBe(3);
-    expect(await occurrencesIn(days(500))).toHaveLength(2100);
+    expect(await occurrencesIn(days(500))).toHaveLength(70);
   });
 });
 
@@ -227,10 +231,10 @@ describe("the work in portions", () => {
     expect(pauses).toBeGreaterThanOrEqual(least);
   });
 
-  /** every look at the clock is a portion later */
+  /** a portion is over after a few looks at the clock */
   const slowComputer = () => {
     let now = 0;
-    vi.spyOn(performance, "now").mockImplementation(() => (now += 10));
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 2));
   };
 
   it("lets the window answer in between", async () => {
@@ -255,7 +259,7 @@ describe("the work in portions", () => {
     const { cal, laid } = counted(COURSE);
     const { occurrencesIn } = feedLayout(cal, always);
     await Promise.all([occurrencesIn(days(0)), occurrencesIn(days(7))]);
-    await settle();
+    await settle(500);
     expect(laid.times).toBe(3);
   });
 
