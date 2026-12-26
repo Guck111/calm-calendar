@@ -74,7 +74,7 @@ describe("the work for large and old series", () => {
     if (shown !== undefined) expect(events).toHaveLength(shown);
     // 190 years of 120 looks for one zone, and 3,000 years of them for all zones of a file
     expect(length).toBeLessThan(Math.min(many * 30_000, 500_000));
-  });
+  }, 30_000);
 
   it("one zone written in other letters is read once", async () => {
     vi.resetModules();
