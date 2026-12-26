@@ -1,8 +1,10 @@
 // Recurrence rules of an .ics file. Supported are those found in real files (Google, Outlook, timetables, sports):
 // FREQ DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (and "2nd Tuesday"), BYMONTHDAY, BYMONTH.
 // A rule with anything else (BYSETPOS…) shows only the first event of the series — better one correct than many wrong.
+import { localTimeZone } from "@/shared/lib/date";
+import { zoneOffset } from "@/shared/lib/tz";
 import { ruleDays, type Steps } from "./rule-days";
-import { dayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
+import { DAY_MS, dayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
 
 type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 const WEEKDAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -69,34 +71,76 @@ const untilTime = (until: IcsTime, first: IcsTime): IcsTime => {
   return first.time ? { ...until, time: { h: 23, mi: 59, s: 59 }, ...clock } : until;
 };
 
-/** Clocks go forward at night, so the days of a later hour are counted without a look at the clock: finding a time in its
- *  zone is a hundred times the rest of the work for a day. The few days a known zone left out whole (Samoa, 30 December 2011) or
- *  changed later (Casey in Antarctica) then count toward COUNT. A zone described in the file may change at any hour */
-const NIGHT_ENDS = 4;
-
 /** The clock of the event has this time on this day: it was not skipped as clocks went forward */
 const isThere = (time: IcsTime): boolean =>
   !time.time || wallStamp(timeAt(time, toInstant(time))) === wallStamp(time);
 
-/** The starts from the day `earliest` to `lastDay`, without the first one; ends early when the steps run out */
-export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number, steps: Steps): Iterable<IcsTime> {
+/** the shortest change of a clock and back takes an hour less than a week: Gaza, October 2040 */
+const BLOCK_DAYS = 5;
+const BLOCKS = 60;
+const partOf = (day: number): number => Math.floor(day / (BLOCKS * BLOCK_DAYS));
+/** before the first zones by law every place had one time of its own */
+const FIRST_PART = partOf(dayNumber(1840, 1, 1));
+/** a file with hundreds of old zones may not take the computer for long: its steps end first */
+const PART_STEPS = 5_000;
+/** By zone and part of the calendar, the days on which its clock may have been changed. Finding a time in its zone is a
+ *  hundred times the rest of the work for a day, and the series of a file share a few zones */
+const changeDays = new Map<string, Map<number, Set<number>>>();
+
+const readChangeDays = (zone: string, part: number): Set<number> => {
+  const offsetAt = (day: number): number => zoneOffset(zone, new Date(day * DAY_MS));
+  const isChanged = (from: number, to: number): boolean => offsetAt(from) !== offsetAt(to);
+  return new Set(
+    Array.from({ length: BLOCKS }, (_, i) => (part * BLOCKS + i) * BLOCK_DAYS)
+      // the midnight is of Greenwich: with a day more on each side it is before and after the day in any zone
+      .filter((block) => isChanged(block - 1, block + BLOCK_DAYS + 1))
+      .flatMap((block) => Array.from({ length: BLOCK_DAYS }, (_, i) => block + i))
+      .filter((day) => isChanged(day - 1, day + 2)),
+  );
+};
+
+/** Tells the days on which the clock may skip a time: an earlier day that is none of them is counted without a look at the clock */
+const mayBeSkipped = (first: IcsTime, steps: Steps): ((day: number) => boolean) => {
+  // these are quick to ask; the first two are always there
+  if (!first.time || first.utc || first.customZone) return () => true;
+  // Stryker disable next-line MethodExpression: the letters only have to be of one kind
+  const zone = (first.zone ?? localTimeZone()).toLowerCase();
+  const parts = changeDays.get(zone) ?? new Map<number, Set<number>>();
+  changeDays.set(zone, parts);
+  const read = (part: number): Set<number> => {
+    steps.zones = (steps.zones ?? 0) + PART_STEPS;
+    const days = readChangeDays(zone, part);
+    parts.set(part, days);
+    return days;
+  };
+  return (day) => {
+    const part = Math.max(partOf(day), FIRST_PART);
+    return (parts.get(part) ?? read(part)).has(day);
+  };
+};
+
+/** The starts from the day `earliest` to `lastDay`, without the first one; ends early when the steps run out. undefined: an
+ *  earlier day that only counts */
+export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number, steps: Steps): Iterable<IcsTime | undefined> {
   const start = dayNumber(first.y, first.mo, first.d);
   // a day has one start at most: a COUNT of at least as many as there are days does not end the series before the last one
   const count = rule.count ?? Infinity;
   const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
   // the days before the first needed one only count toward COUNT
-  const checkedFrom = first.time && (first.customZone || first.time.h < NIGHT_ENDS) ? start : earliest;
+  const isDoubtful = mayBeSkipped(first, steps);
   let produced = 1;
   if (produced >= count) return;
   for (const day of ruleDays(rule, start, from, lastDay, steps)) {
     if (steps.left-- <= 0) return;
-    if (day >= checkedFrom) {
+    let shown: IcsTime | undefined;
+    if (day >= earliest || isDoubtful(day)) {
       const time = onDay(first, day);
       if (!isThere(time)) continue;
       if (until && toInstant(time) > until) return;
-      if (day >= earliest) yield time;
+      if (day >= earliest) shown = time;
     }
+    yield shown;
     if (++produced >= count) return;
   }
 }

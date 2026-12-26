@@ -36,7 +36,8 @@ const isUsable = (observances: Observance[]): boolean => {
 const transitionsOf = (observances: Observance[], steps: Steps): Transition[] =>
   observances.flatMap(({ start, rdates, rule, from, to }) => {
     const until = rule?.until?.utc ? timeAt(rule.until, new Date(wallStamp(rule.until) + from)) : rule?.until;
-    const repeats = rule ? ruleStarts({ ...start, utc: true }, { ...rule, until }, -Infinity, LAST_DAY, steps) : [];
+    // with no earlier days to count there are no pauses
+    const repeats = rule ? (ruleStarts({ ...start, utc: true }, { ...rule, until }, -Infinity, LAST_DAY, steps) as Iterable<IcsTime>) : [];
     // The transition time is given by the clock before the offset change.
     return [start, ...rdates, ...repeats].map((time) => ({ instant: wallStamp(time) - from, from, to }));
   }).sort((a, b) => a.instant - b.instant);

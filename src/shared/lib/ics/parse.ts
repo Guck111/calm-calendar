@@ -31,6 +31,9 @@ export type IcsCalendar = { name?: string; events: IcsEvent[] };
 
 /** real identifiers are ten times shorter; it is repeated in every occurrence */
 const MAX_UID = 1000;
+const UID_PART = 490;
+/** two long ones that begin alike differ in the end or in the length */
+const boundUid = (uid: string): string => (uid.length <= MAX_UID ? uid : `${uid.slice(0, UID_PART)}…${uid.length}…${uid.slice(-UID_PART)}`);
 
 export const parseIcs = (text: string): IcsCalendar => {
   const events: IcsEvent[] = [];
@@ -62,7 +65,7 @@ export const parseIcs = (text: string): IcsCalendar => {
     if (nested) continue;
     switch (line.name) {
       case "UID":
-        current.uid = line.value.trim().slice(0, MAX_UID);
+        current.uid = boundUid(line.value.trim());
         break;
       case "SUMMARY":
         current.summary = unescapeText(line.value).trim();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { expandIcs } from "./ics/expand";
+import { expandIcs } from "./ics.test-utils";
 import { parseDuration, parseTime, zoneOf } from "./ics/time";
 import { parseIcs } from "./ics/parse";
 import { parseRule } from "./ics/rule";
