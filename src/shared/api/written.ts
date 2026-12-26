@@ -3,7 +3,7 @@
 import { sameCalendar } from "./ref";
 import { toCalendarEvent } from "./google-events";
 import type { TouchedCalendars, WrittenEvent } from "./event-requests";
-import { meetingKey } from "@/shared/lib/shared-meetings";
+import { areOneMeeting } from "@/shared/lib/shared-meetings";
 import { isOlder, staying, type EventsChanged } from "./changes";
 import { guestsAfter } from "./guest-lists";
 import type { Calendar, CalendarEvent } from "./types";
@@ -76,15 +76,14 @@ export const withWritten = (known: EventsByCalendar, written: WrittenEvent, show
     return read && { ...read, attendees: guestsAfter({ ...raw, attendees: read.attendees }, old?.attendees), ...reminders };
   };
   const now = eventIn(calendarId);
-  const isMeeting = (e: CalendarEvent) => old?.iCalUID !== undefined && e.iCalUID === old.iCalUID;
-  const isCopy = (e: CalendarEvent) => isMeeting(e) && meetingKey(e) === meetingKey(old as CalendarEvent);
+  const isCopy = (e: CalendarEvent) => old !== undefined && areOneMeeting(e, old);
   const wentAlong = (e: CalendarEvent, id: string, start: Date) =>
     shown[id]?.some((s) => s.id === e.id && s.iCalUID !== undefined && s.iCalUID === raw.iCalUID && s.start.getTime() === start.getTime());
   return inEach(known, (events, id) => {
     const isHere = sameCalendar(id, calendarId);
     const others = events
-      .filter((e) => (isHere || sameCalendar(id, from) ? e.id !== raw.id && !isDay(e) : isCopy(e) || !(old && isDay(old) && isMeeting(e))))
-      .map((e) => (now && (isCopy(e) || wentAlong(e, id, now.start)) ? { ...e, start: now.start, end: now.end, allDay: now.allDay } : e));
+      .filter((e) => (isHere || sameCalendar(id, from) ? e.id !== raw.id && !isDay(e) : isCopy(e) || !(old && isDay(old) && old.iCalUID !== undefined && e.iCalUID === old.iCalUID)))
+      .map((e) => (now && (isCopy(e) || wentAlong(e, id, now.start)) ? { ...e, start: now.start, end: now.end, allDay: now.allDay, originalStart: now.originalStart } : e));
     const own = events.find((e) => e.id === raw.id);
     if (isHere && own && isOlder(raw, own)) return [...others, own];
     const event = id === calendarId ? now : isHere && eventIn(id, { reminders: own?.reminders ?? "default", emailReminders: own?.emailReminders });

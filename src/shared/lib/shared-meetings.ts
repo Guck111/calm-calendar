@@ -7,17 +7,27 @@ import type { Attendance, CalendarEvent, MeetingCopy } from "@/shared/api/types"
 /** where the day stands in its series; NaN: an event of no series */
 const plannedAt = ({ originalStart, timeZone }: CalendarEvent): number => parseTime(originalStart, timeZone)?.date.getTime() ?? NaN;
 
+/** Both are days of a series, and not the same one */
+export const areOtherDays = (a: CalendarEvent, b: CalendarEvent): boolean => Math.abs(plannedAt(a) - plannedAt(b)) > 0;
+
 /** Copies are one meeting only when this proves it: all days of a series share an iCalUID, and one of them may be moved to
  *  the time of another, so the day they were planned for is to be the same too. Two events shown for one meeting do no
  *  harm, a deletion that takes another day does. A series that was moved may be read in one account before the other,
  *  hence the start */
 export const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${plannedAt(e)}|${e.start.getTime()}`;
 
+const idAt = (e: CalendarEvent) => `${e.iCalUID}|${e.id}|${e.start.getTime()}`;
+
+/** For two copies: the same id proves it too, for a copy that does not name its day */
+export const areOneMeeting = (a: CalendarEvent, b: CalendarEvent): boolean =>
+  a.iCalUID !== undefined && (meetingKey(a) === meetingKey(b) || idAt(a) === idAt(b));
+
 const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
+  const meetings = events.filter((e) => e.iCalUID);
+  const keyById = new Map(meetings.filter((e) => e.originalStart).map((e) => [idAt(e), meetingKey(e)]));
   const groups = new Map<string, CalendarEvent[]>();
-  for (const e of events) {
-    if (!e.iCalUID) continue;
-    const key = meetingKey(e);
+  for (const e of meetings) {
+    const key = keyById.get(idAt(e)) ?? meetingKey(e);
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   return groups;

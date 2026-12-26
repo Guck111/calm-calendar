@@ -10,6 +10,7 @@ import type { TouchedCalendars, WrittenEvent } from "./event-requests";
 import { eventsChanged } from "@/model/events";
 import { onEventsChanged, type EventsChanged } from "./changes";
 import type { CalendarEvent, EventDraft } from "./types";
+import { mergeSharedMeetings } from "@/shared/lib/shared-meetings";
 import { affectedBy, inEach, withWritten } from "./written";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -179,6 +180,20 @@ describe("a change Google took, put into the events read before it", () => {
     expect(times(withWritten(withWritten(before, written), written))).toEqual({ [MINE]: ["other 9-10", "s 10-11"], [WORK]: ["s_9 10-11", "x 12-13"] });
     const noUid = { [MINE]: [event(MINE, raw("s_9", 9, { recurringEventId: "s", iCalUID: undefined }))], [WORK]: [event(WORK, raw("x", 12, { iCalUID: undefined }))] };
     expect(times(withWritten(noUid, written))[WORK]).toEqual(["x 12-13"]);
+  });
+
+  it.each([["lost its rule", "s"], ["a day of it was moved", "s_9"]])("a copy that goes along is still one meeting with it: %s", (_, id) => {
+    const day = (calendarId: string) => event(calendarId, raw("s_9", 9, { recurringEventId: "s", iCalUID: "s@g", originalStartTime: time(9) }));
+    const of = id === "s" ? {} : { recurringEventId: "s", originalStartTime: time(9) };
+    const after = withWritten({ [MINE]: [day(MINE)], [WORK]: [day(WORK)] }, { calendarId: MINE, raw: raw(id, 10, { iCalUID: "s@g", ...of }) });
+    expect(mergeSharedMeetings([...after[MINE], ...after[WORK]], new Set()).map((e) => [e.id, e.alsoIn?.length])).toEqual([[id, 1]]);
+  });
+
+  it("a copy that does not name its day goes along when it has the id of the changed one, and only then", () => {
+    const day = (id: string, over: Partial<RawEvent> = {}) => raw(id, 9, { recurringEventId: "s", iCalUID: "s@g", ...over });
+    const before = { [MINE]: [event(MINE, day("s_9", { originalStartTime: time(9) }))], [WORK]: [event(WORK, day("s_9")), event(WORK, day("unknown"))] };
+    const moved = { ...day("s_9", { originalStartTime: time(9) }), start: time(15), end: time(16) };
+    expect(times(withWritten(before, { calendarId: MINE, raw: moved }))[WORK]).toEqual(["s_9 15-16", "unknown 9-10"]);
   });
 
   it("keeps the guests Google left out of the answer", () => {
