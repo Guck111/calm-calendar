@@ -6,13 +6,12 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **An event you deleted no longer comes back after a crash or a power cut.** The app now saves the deletion to the disk as soon as you choose it and sends it to Google at the next start.
-- **A setting changed shortly before a crash or a power cut stays changed**: the theme, the view, hidden calendars, subscriptions and the rest go to the disk right after you change them, not up to a minute later. If the app's own storage is full, a choice may still go back to the one before.
 - **A meeting between two of your own accounts no longer splits in two** when you move it: the new time goes to the account that organizes it, and Google passes it on to the other one.
 - **A guest you added in Google Calendar gets the email about a new time** of a meeting you organize also when you drag it or move it from Ctrl+K before the app has seen that guest.
 - **Quick add understands the hour the way you say it**: "tomorrow morning at 9", "half past 7", «завтра в 3 часа дня», «сьогодні ввечері о 8», «morgen früh um 9», «um halb 8», «mañana 3pm», «a las 7 y media», «demain matin à 9h», «às 7 e meia».
 - **"Friday 13 at 8" is Friday the 13th** when one of the next five Fridays is, and «mardi 10 à 15h» and «viernes 13 a las 20» are read the same way. Before, the number was taken for an hour or left in the title.
 - **Calendar subscriptions with many or old repeating events no longer slow the app down**: they are read faster, the weeks turn at once, and the window answers while a large calendar is being read.
+- **A power cut no longer leaves the list of your accounts or the app's settings files empty**: a new file is on the disk before it takes the place of the old one.
 
 ## 0.21.0 — 2026-12-25
 

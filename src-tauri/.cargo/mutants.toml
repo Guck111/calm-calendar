@@ -16,7 +16,6 @@ exclude_re = [
   '^src/config\.rs:.*(replace|in) (<impl ConfigHome for AppHandle>::.*|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|is_first_run|load_widget|save_widget|load_settings|update_settings)( |$)',
   '^src/google\.rs:.*(replace|in) (google_error|request)( |$)',
   '^src/i18n\.rs:.*(replace|in) (system_lang|current)( |$)',
-  '^src/kept\.rs:.*(replace|in) (kept_values|keep_value|with_the_disk)( |$)',
   '^src/logging\.rs:.*(replace|in) (plugin|install_panic_hook|open_folder)( |$)',
   '^src/oauth\.rs:.*(replace|in) (keyring_entry|stored_refresh_token|forget_refresh_token|delete_refresh_token|migrate_legacy|Auth::(new|reopen_sign_in|http|accounts|has_feature|post_token|sign_in|exchange_code|access_token|sign_out))( |$)',
   '^src/reminders\.rs:.*(replace|in) (now_ms|Reminders::fire_due|notification_failed|show_toast|demo_alert|start)( |$)',
