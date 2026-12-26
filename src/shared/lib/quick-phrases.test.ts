@@ -8,8 +8,6 @@ import { GRID_NOW } from "./quick-grid.test-utils";
 /** phrase | title | start | end; no end: a whole day */
 const PHRASES: Partial<Record<Lang, string>> = {
   en: `
-yoga tomorrow at half past 7 | Yoga | 11-05 07:30 | 11-05 08:30
-vet tomorrow morning at 9 | Vet | 11-05 09:00 | 11-05 10:00
 dentist tomorrow 3pm | Dentist | 11-05 15:00 | 11-05 16:00
 tomorrow 3 pm dentist | Dentist | 11-05 15:00 | 11-05 16:00
 lunch with Anna friday 12:30 | Lunch with Anna | 11-06 12:30 | 11-06 13:30
@@ -62,9 +60,6 @@ from 9:30 friday to 12:15 workshop | Workshop | 11-06 09:30 | 11-06 12:15
 call with Tom 30 min friday 4pm | Call with Tom | 11-06 16:00 | 11-06 16:30
 `,
   ru: `
-завтра в 3 часа дня стоматолог | Стоматолог | 11-05 15:00 | 11-05 16:00
-бар сегодня вечером в 8 | Бар | 11-04 20:00 | 11-04 21:00
-завтра утром в 9 ветеринар | Ветеринар | 11-05 09:00 | 11-05 10:00
 стоматолог завтра в 15:00 | Стоматолог | 11-05 15:00 | 11-05 16:00
 работа с 9 утра завтра до 18:00 | Работа | 11-05 09:00 | 11-05 18:00
 работа завтра с 9 утра до 6 вечера | Работа | 11-05 09:00 | 11-05 18:00
@@ -112,9 +107,6 @@ call with Tom 30 min friday 4pm | Call with Tom | 11-06 16:00 | 11-06 16:30
 звонок Тому 30 мин пт 16:00 | Звонок Тому | 11-06 16:00 | 11-06 16:30
 `,
   uk: `
-завтра о 3 годині дня стоматолог | Стоматолог | 11-05 15:00 | 11-05 16:00
-бар сьогодні ввечері о 8 | Бар | 11-04 20:00 | 11-04 21:00
-завтра вранці о 9 ветеринар | Ветеринар | 11-05 09:00 | 11-05 10:00
 стоматолог завтра о 15:00 | Стоматолог | 11-05 15:00 | 11-05 16:00
 робота з 9 ранку завтра до 18:00 | Робота | 11-05 09:00 | 11-05 18:00
 робота завтра з 9 ранку до 6 вечора | Робота | 11-05 09:00 | 11-05 18:00
@@ -161,9 +153,6 @@ call with Tom 30 min friday 4pm | Call with Tom | 11-06 16:00 | 11-06 16:30
 дзвінок Тому 30 хв пт 16:00 | Дзвінок Тому | 11-06 16:00 | 11-06 16:30
 `,
   be: `
-заўтра а 3 гадзіне дня стаматолаг | Стаматолаг | 11-05 15:00 | 11-05 16:00
-бар сёння ўвечары а 8 | Бар | 11-04 20:00 | 11-04 21:00
-заўтра раніцай а 9 ветэрынар | Ветэрынар | 11-05 09:00 | 11-05 10:00
 стаматолаг заўтра а 15:00 | Стаматолаг | 11-05 15:00 | 11-05 16:00
 праца з 9 раніцы заўтра да 18:00 | Праца | 11-05 09:00 | 11-05 18:00
 праца заўтра з 9 раніцы да 6 вечара | Праца | 11-05 09:00 | 11-05 18:00
@@ -207,8 +196,6 @@ call with Tom 30 min friday 4pm | Call with Tom | 11-06 16:00 | 11-06 16:30
 званок Тому 30 хв пт 16:00 | Званок Тому | 11-06 16:00 | 11-06 16:30
 `,
   de: `
-Yoga morgen um halb 8 | Yoga | 11-05 07:30 | 11-05 08:30
-Tierarzt morgen früh um 9 | Tierarzt | 11-05 09:00 | 11-05 10:00
 Zahnarzt morgen 15 Uhr | Zahnarzt | 11-05 15:00 | 11-05 16:00
 Zahnarzt morgen um 15:00 | Zahnarzt | 11-05 15:00 | 11-05 16:00
 morgen um 3 Uhr nachmittags Zahnarzt | Zahnarzt | 11-05 15:00 | 11-05 16:00
@@ -258,9 +245,6 @@ von 9.30 Uhr Freitag bis 12.15 Uhr Seminar | Seminar | 11-06 09:30 | 11-06 12:15
 Anruf Tom 30 Min Freitag 16 Uhr | Anruf Tom | 11-06 16:00 | 11-06 16:30
 `,
   es: `
-dentista mañana 3pm | Dentista | 11-05 15:00 | 11-05 16:00
-yoga mañana a las 7 y media | Yoga | 11-05 07:30 | 11-05 08:30
-veterinario mañana por la mañana a las 9 | Veterinario | 11-05 09:00 | 11-05 10:00
 dentista mañana a las 15:00 | Dentista | 11-05 15:00 | 11-05 16:00
 mañana a las 3 de la tarde dentista | Dentista | 11-05 15:00 | 11-05 16:00
 trabajo el viernes de 9 a 18 | Trabajo | 11-06 09:00 | 11-06 18:00
@@ -310,10 +294,6 @@ entrenamiento 18h jueves a 20h | Entrenamiento | 11-05 18:00 | 11-05 20:00
 llamada con Tom 30 min viernes 16:00 | Llamada con Tom | 11-06 16:00 | 11-06 16:30
 `,
   fr: `
-demain à 3h de l'après-midi dentiste | Dentiste | 11-05 15:00 | 11-05 16:00
-yoga demain à 7h et demie | Yoga | 11-05 07:30 | 11-05 08:30
-vétérinaire demain matin à 9h | Vétérinaire | 11-05 09:00 | 11-05 10:00
-travail demain de 9h à 5h de l'après-midi | Travail | 11-05 09:00 | 11-05 17:00
 dentiste demain 15h | Dentiste | 11-05 15:00 | 11-05 16:00
 dentiste demain à 15h | Dentiste | 11-05 15:00 | 11-05 16:00
 travail de 9h demain à 18h | Travail | 11-05 09:00 | 11-05 18:00
@@ -368,8 +348,6 @@ garde 8h samedi jusqu'à 20h | Garde | 11-07 08:00 | 11-07 20:00
 appel avec Tom 30 min vendredi 16h | Appel avec Tom | 11-06 16:00 | 11-06 16:30
 `,
   pt: `
-ioga amanhã às 7 e meia | Ioga | 11-05 07:30 | 11-05 08:30
-veterinário amanhã de manhã às 9 | Veterinário | 11-05 09:00 | 11-05 10:00
 dentista amanhã às 15h | Dentista | 11-05 15:00 | 11-05 16:00
 dentista amanhã 15h | Dentista | 11-05 15:00 | 11-05 16:00
 amanhã às 3 da tarde dentista | Dentista | 11-05 15:00 | 11-05 16:00

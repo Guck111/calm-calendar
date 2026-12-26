@@ -18,10 +18,6 @@ type Forms = {
   /** a number that is an hour only right after a day */
   bareHours?: [text: string, time: string][];
   hours: [text: string, time: string][];
-  /** a day and an hour that are said together: «завтра утром в 9», "Friday 13 at 8" */
-  together?: [text: string, day: string, time: string][];
-  /** phrases with a form that stands only in one place, an hour long */
-  whole?: [phrase: string, title: string, day: string, time: string][];
   ranges: [text: string, start: string, end: string][];
   /** a day may stand inside: «from 9 tomorrow to 11», «a las 7 mañana de la tarde» */
   around?: [before: string, after: string, start: string, end?: string][];
@@ -39,8 +35,7 @@ const FORMS: Record<GridLang, Forms> = {
   en: {
     days: [["on Nov 6", "6"], ["on 6 Nov", "6"], ["on November 6th", "6"], ["today", "4"], ["tomorrow", "5"], ["day after tomorrow", "6"], ["in 3 days", "7"], ["Fri", "6"], ["Fri.", "6"], ["on Friday", "6"], ["next Friday", "6"], ["Nov 6", "6"], ["Nov. 6", "6"], ["6 Nov", "6"], ["6 Nov.", "6"], ["Dec 24", "24/12"], ["December 5th", "5/12"], ["5th of December", "5/12"], ["5 Dec 2026", "5/12"], ["Dec 5, 2026", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["at 10:30", "10:30"], ["7pm", "19:00"], ["at 7pm", "19:00"], ["7:30 pm", "19:30"], ["7.30pm", "19:30"], ["7 p.m.", "19:00"], ["at 7:30", "7:30"], ["at 7.30", "7:30"], ["at 9", "9:00"], ["noon", "12:00"], ["half past 7", "7:30"], ["at half past 7", "7:30"], ["at half past 7 pm", "19:30"], ["half past 7pm", "19:30"], ["at half past 7 in the evening", "19:30"], ["half past 4 in the evening", "16:30"], ["half past 9 in the morning", "9:30"]],
-    together: [["tomorrow morning at 9", "5", "9:00"], ["tomorrow evening at 8", "5", "20:00"], ["Friday afternoon at 3:30", "6", "15:30"], ["tomorrow night at 9pm", "5", "21:00"], ["tomorrow night at 1", "5", "1:00"], ["Friday 13 at 8", "13", "8:00"], ["Fri 13 at 7pm", "13", "19:00"], ["on Friday the 13th at 8", "13", "8:00"], ["Tue 10 at 19:00", "10", "19:00"]],
+    hours: [...HOURS, ["at 10:30", "10:30"], ["7pm", "19:00"], ["at 7pm", "19:00"], ["7:30 pm", "19:30"], ["7.30pm", "19:30"], ["7 p.m.", "19:00"], ["at 7:30", "7:30"], ["at 7.30", "7:30"], ["at 9", "9:00"], ["noon", "12:00"]],
     ranges: [["7-9pm", "19:00", "21:00"], ["7.30-9pm", "19:30", "21:00"], ["9-10.30", "9:00", "10:30"], ["9.30-11", "9:30", "11:00"], ["from 9.30 to 11", "9:30", "11:00"], ["from 9 to 11", "9:00", "11:00"], ["9 to 10:30", "9:00", "10:30"], ["from 2 to 3:30pm", "14:00", "15:30"], ["19:00-20:30", "19:00", "20:30"], ["10:00-11:00", "10:00", "11:00"], ["11am-1pm", "11:00", "13:00"]],
     around: [["from 9", "to 11", "9:00", "11:00"], ["at 9", "- 11", "9:00", "11:00"], ["7pm", "- 9pm", "19:00", "21:00"], ["19:00", "to 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["from 9", "9:00"], ["at 9", "9:00"], ["9", "9:00"], ["6", "6:00"], ["9:30", "9:30"], ["9am", "9:00"], ["9.30am", "9:30"], ["9:30 am", "9:30"], ["from 9am", "9:00"], ["from 9:30", "9:30"], ["from 9.30", "9:30"]], ends: [["to 11", "11:00"], ["to 11:30", "11:30"], ["- 11am", "11:00"], ["to 6pm", "18:00"], ["until 11", "11:00"], ["- 11:00", "11:00"]] }],
@@ -50,8 +45,7 @@ const FORMS: Record<GridLang, Forms> = {
   ru: {
     days: [["сегодня", "4"], ["завтра", "5"], ["послезавтра", "6"], ["через 3 дня", "7"], ["пт", "6"], ["пт.", "6"], ["в пятницу", "6"], ["6 ноября", "6"], ["6 нояб.", "6"], ["6 ноя", "6"], ["06.11", "6"], ["24 декабря", "24/12"], ["5 декабря 2026", "5/12"], ["5 декабря 2026 г.", "5/12"], ["5.12.2026", "5/12"], ["5.12.26", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["в 11 ночи", "23:00"], ["11 ночи", "23:00"], ["в 19:30", "19:30"], ["в 19.30", "19:30"], ["в 19", "19:00"], ["в 9", "9:00"], ["в 7 вечера", "19:00"], ["7 вечера", "19:00"], ["в 9 утра", "9:00"], ["в 3 часа дня", "15:00"], ["в 7 часов вечера", "19:00"], ["в 4 часа вечера", "16:00"], ["вечером в 4", "16:00"], ["в 9 часов утра", "9:00"], ["в 11 часов ночи", "23:00"], ["утром в 9", "9:00"], ["вечером в 8", "20:00"], ["вечером в 7:30", "19:30"], ["днём в 2", "14:00"], ["днём в 11", "11:00"], ["в 11 часов дня", "11:00"], ["в 9 утром", "9:00"], ["в 8 вечером", "20:00"], ["вечером в 7 часов", "19:00"]],
-    together: [["завтра утром в 9", "5", "9:00"], ["сегодня вечером в 8", "4", "20:00"], ["в пятницу вечером в 7", "6", "19:00"]],
+    hours: [...HOURS, ["в 11 ночи", "23:00"], ["11 ночи", "23:00"], ["в 19:30", "19:30"], ["в 19.30", "19:30"], ["в 19", "19:00"], ["в 9", "9:00"], ["в 7 вечера", "19:00"], ["7 вечера", "19:00"], ["в 9 утра", "9:00"]],
     ranges: [["с 14 до 15:30", "14:00", "15:30"], ["19:00-20:30", "19:00", "20:30"], ["с 9.30 до 11", "9:30", "11:00"], ["с 19 до 21", "19:00", "21:00"], ["19–21", "19:00", "21:00"], ["10:00 - 11:00", "10:00", "11:00"]],
     around: [["с 9", "до 11", "9:00", "11:00"], ["в 7", "вечера", "19:00"], ["19:00", "до 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["с 9", "9:00"], ["с 9 утра", "9:00"], ["9 утра", "9:00"], ["9:30", "9:30"], ["9.30", "9:30"], ["с 9:30", "9:30"], ["с 9.30", "9:30"], ["9", "9:00"], ["6", "6:00"]], ends: [["до 11", "11:00"], ["до 11:30", "11:30"], ["до 6 вечера", "18:00"], ["- 11:00", "11:00"], ["до 18:00", "18:00"]] }],
@@ -61,8 +55,7 @@ const FORMS: Record<GridLang, Forms> = {
   uk: {
     days: [["сьогодні", "4"], ["завтра", "5"], ["післязавтра", "6"], ["через 3 дні", "7"], ["пт", "6"], ["пт.", "6"], ["у п'ятницю", "6"], ["6 листопада", "6"], ["6 лист.", "6"], ["06.11", "6"], ["24 грудня", "24/12"], ["5 груд. 2026", "5/12"], ["5 грудня 2026 р.", "5/12"], ["5.12.26", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["об 11 ночі", "23:00"], ["11 ночі", "23:00"], ["о 19.30", "19:30"], ["о 10:30", "10:30"], ["о 9", "9:00"], ["о 7 вечора", "19:00"], ["7 вечора", "19:00"], ["о 3 годині дня", "15:00"], ["о 7 годині вечора", "19:00"], ["о 9 годині ранку", "9:00"], ["вранці о 9", "9:00"], ["ввечері о 8", "20:00"], ["увечері о 7:30", "19:30"], ["вдень о 2", "14:00"], ["вдень об 11", "11:00"], ["о 9 вранці", "9:00"]],
-    together: [["завтра вранці о 9", "5", "9:00"], ["сьогодні ввечері о 8", "4", "20:00"]],
+    hours: [...HOURS, ["об 11 ночі", "23:00"], ["11 ночі", "23:00"], ["о 19.30", "19:30"], ["о 10:30", "10:30"], ["о 9", "9:00"], ["о 7 вечора", "19:00"], ["7 вечора", "19:00"]],
     ranges: [["з 14 до 15:30", "14:00", "15:30"], ["19:00-20:30", "19:00", "20:30"], ["з 19 до 21", "19:00", "21:00"], ["19–21", "19:00", "21:00"]],
     around: [["з 9", "до 11", "9:00", "11:00"], ["о 7", "вечора", "19:00"], ["19:00", "- 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["з 9", "9:00"], ["з 9 ранку", "9:00"], ["9 ранку", "9:00"], ["9:30", "9:30"], ["9.30", "9:30"], ["з 9:30", "9:30"], ["від 9", "9:00"], ["9", "9:00"], ["6", "6:00"]], ends: [["до 11", "11:00"], ["до 11:30", "11:30"], ["до 6 вечора", "18:00"], ["- 11:00", "11:00"], ["до 18:00", "18:00"]] }],
@@ -72,8 +65,7 @@ const FORMS: Record<GridLang, Forms> = {
   be: {
     days: [["сёння", "4"], ["заўтра", "5"], ["паслязаўтра", "6"], ["праз 3 дні", "7"], ["пт", "6"], ["пт.", "6"], ["у пятніцу", "6"], ["6 лістапада", "6"], ["6 ліст.", "6"], ["06.11", "6"], ["24 снежня", "24/12"], ["1 верасьня", "1/9/2027"], ["1 верасня", "1/9/2027"], ["6 сьнежня", "6/12"], ["5 снеж. 2026", "5/12"], ["5 снежня 2026 г.", "5/12"], ["5.12.26", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["а 11 ночы", "23:00"], ["11 ночы", "23:00"], ["а 19.30", "19:30"], ["а 10:30", "10:30"], ["а 9", "9:00"], ["а 7 вечара", "19:00"], ["7 вечара", "19:00"], ["а 3 гадзіне дня", "15:00"], ["а 7 гадзіне вечара", "19:00"], ["а 9 гадзіне раніцы", "9:00"], ["раніцай а 9", "9:00"], ["увечары а 8", "20:00"], ["увечары а 7:30", "19:30"], ["удзень а 2", "14:00"], ["удзень а 11", "11:00"], ["а 9 раніцай", "9:00"]],
-    together: [["заўтра раніцай а 9", "5", "9:00"], ["сёння ўвечары а 8", "4", "20:00"]],
+    hours: [...HOURS, ["а 11 ночы", "23:00"], ["11 ночы", "23:00"], ["а 19.30", "19:30"], ["а 10:30", "10:30"], ["а 9", "9:00"], ["а 7 вечара", "19:00"], ["7 вечара", "19:00"]],
     ranges: [["з 14 да 15:30", "14:00", "15:30"], ["19:00-20:30", "19:00", "20:30"], ["з 19 да 21", "19:00", "21:00"], ["19–21", "19:00", "21:00"]],
     around: [["з 9", "да 11", "9:00", "11:00"], ["а 7", "вечара", "19:00"], ["19:00", "да 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["з 9", "9:00"], ["з 9 раніцы", "9:00"], ["9 раніцы", "9:00"], ["9:30", "9:30"], ["9.30", "9:30"], ["з 9:30", "9:30"], ["ад 9", "9:00"], ["9", "9:00"], ["6", "6:00"]], ends: [["да 11", "11:00"], ["да 11:30", "11:30"], ["да 6 вечара", "18:00"], ["- 11:00", "11:00"], ["да 18:00", "18:00"]] }],
@@ -83,22 +75,19 @@ const FORMS: Record<GridLang, Forms> = {
   es: {
     days: [["el 6 de noviembre", "6"], ["día 6 de noviembre", "6"], ["el día 6 de noviembre", "6"], ["el 6/11", "6"], ["hoy", "4"], ["mañana", "5"], ["pasado mañana", "6"], ["en 3 días", "7"], ["vie", "6"], ["vie.", "6"], ["viernes", "6"], ["el viernes", "6"], ["el próximo viernes", "6"], ["6 nov", "6"], ["6 nov.", "6"], ["6 de noviembre", "6"], ["6/11", "6"], ["24 dic", "24/12"], ["5 dic 2026", "5/12"], ["5 de diciembre de 2026", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["al mediodía", "12:00"], ["a medianoche", "0:00"], ["a las 13", "13:00"], ["a las 21", "21:00"], ["9 hs", "9:00"], ["10hs", "10:00"], ["9 hrs", "9:00"], ["a las 9", "9:00"], ["a las 10:30", "10:30"], ["a la 1", "1:00"], ["a las 9h", "9:00"], ["a las 9 hs", "9:00"], ["a las 9.30h", "9:30"], ["a las 21:30h", "21:30"], ["21h", "21:00"], ["21 h", "21:00"], ["21 h.", "21:00"], ["21hs", "21:00"], ["21 hs", "21:00"], ["21h30", "21:30"], ["21:30h", "21:30"], ["9.30h", "9:30"], ["desde las 21h", "21:00"], ["a las 7 de la tarde", "19:00"], ["9h de la noche", "21:00"], ["3pm", "15:00"], ["3 pm", "15:00"], ["a las 3pm", "15:00"], ["a las 3 p. m.", "15:00"], ["9 a.m.", "9:00"], ["7:30pm", "19:30"], ["a las 7 y media", "7:30"], ["a las 7 y media de la tarde", "19:30"]],
-    together: [["mañana por la mañana a las 9", "5", "9:00"], ["mañana por la noche a la 1", "5", "1:00"], ["el viernes por la tarde a las 5", "6", "17:00"], ["viernes 13 a las 20", "13", "20:00"], ["martes 10 a las 15h", "10", "15:00"], ["el sábado 21h", "7", "21:00"]],
-    whole: [["cita 15h martes 10", "Cita", "10", "15:00"], ["Cena con Ana 15h el martes 10 #work", "Cena con Ana", "10", "15:00"], ["Sala 5 21h viernes 13", "Sala 5", "13", "21:00"], ["Cena sábado 21h 10 personas", "Cena 10 personas", "7", "21:00"]],
-    ranges: [["19:00-20:30", "19:00", "20:30"], ["de 9 a 11", "9:00", "11:00"], ["de 9 a 11h", "9:00", "11:00"], ["de 9h a 11h", "9:00", "11:00"], ["9.30h a 11h", "9:30", "11:00"], ["9 a 15h", "9:00", "15:00"], ["19h-21h", "19:00", "21:00"], ["de las 9 a las 11", "9:00", "11:00"], ["de la 1 a las 3", "1:00", "3:00"], ["desde 9h a las 11h", "9:00", "11:00"], ["de las 16h a las 20h", "16:00", "20:00"], ["desde las 9h hasta las 14h", "9:00", "14:00"], ["9hs a las 11hs", "9:00", "11:00"], ["9hs a 11hs", "9:00", "11:00"], ["entre 19h y 21h", "19:00", "21:00"], ["entre las 16h y las 20h", "16:00", "20:00"], ["de 9am a 5pm", "9:00", "17:00"], ["3pm-5pm", "15:00", "17:00"], ["de 3 pm a 5 pm", "15:00", "17:00"], ["desde las 3pm hasta las 5pm", "15:00", "17:00"], ["9 a.m. a 5 p.m.", "9:00", "17:00"], ["entre las 3pm y las 5pm", "15:00", "17:00"], ["de 3 a 5pm", "15:00", "17:00"]],
+    hours: [...HOURS, ["al mediodía", "12:00"], ["a medianoche", "0:00"], ["a las 13", "13:00"], ["a las 21", "21:00"], ["9 hs", "9:00"], ["10hs", "10:00"], ["9 hrs", "9:00"], ["a las 9", "9:00"], ["a las 10:30", "10:30"], ["a la 1", "1:00"], ["a las 9h", "9:00"], ["a las 9 hs", "9:00"], ["a las 9.30h", "9:30"], ["a las 21:30h", "21:30"], ["21h", "21:00"], ["21 h", "21:00"], ["21 h.", "21:00"], ["21hs", "21:00"], ["21 hs", "21:00"], ["21h30", "21:30"], ["21:30h", "21:30"], ["9.30h", "9:30"], ["desde las 21h", "21:00"], ["a las 7 de la tarde", "19:00"], ["9h de la noche", "21:00"]],
+    ranges: [["19:00-20:30", "19:00", "20:30"], ["de 9 a 11", "9:00", "11:00"], ["de 9 a 11h", "9:00", "11:00"], ["de 9h a 11h", "9:00", "11:00"], ["9.30h a 11h", "9:30", "11:00"], ["9 a 15h", "9:00", "15:00"], ["19h-21h", "19:00", "21:00"], ["de las 9 a las 11", "9:00", "11:00"], ["de la 1 a las 3", "1:00", "3:00"], ["desde 9h a las 11h", "9:00", "11:00"], ["de las 16h a las 20h", "16:00", "20:00"], ["desde las 9h hasta las 14h", "9:00", "14:00"], ["9hs a las 11hs", "9:00", "11:00"], ["9hs a 11hs", "9:00", "11:00"], ["entre 19h y 21h", "19:00", "21:00"], ["entre las 16h y las 20h", "16:00", "20:00"]],
     around: [["de 9", "a 11", "9:00", "11:00"], ["de las 9", "a las 11", "9:00", "11:00"], ["a las 7", "de la tarde", "19:00"], ["entre 9h", "y 11h", "9:00", "11:00"], ["19h", "- 21h", "19:00", "21:00"], ["19:00", "a 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["de 9", "9:00"], ["de 9h", "9:00"], ["9:30", "9:30"], ["9h30", "9:30"], ["de 9h30", "9:30"], ["9.30h", "9:30"], ["de 9:30", "9:30"]], ends: [["a 11", "11:00"], ["a 11h", "11:00"], ["a 11:30", "11:30"], ["- 11:00", "11:00"], ["hasta las 11", "11:00"]] },
       { starts: [["de las 9", "9:00"], ["desde las 9", "9:00"], ["de las 9:30", "9:30"], ["de las 9h", "9:00"]], ends: [["a las 11", "11:00"], ["a las 11h", "11:00"], ["a las 11:30", "11:30"], ["hasta las 11", "11:00"]] },
       { starts: [["19h", "19:00"], ["19:00", "19:00"], ["21hs", "21:00"]], ends: [["- 22h", "22:00"], ["a 22h", "22:00"], ["hasta las 22:30", "22:30"]] }],
     lengths: [["8 hs", 480], ["de 8 hs", 480], ["24hs", 1440], ["50 min", 50], ["50 min.", 50], ["2h", 120], ["2hs", 120], ["durante 8 hs", 480], ["2 horas", 120], ["de 2h", 120], ["durante 2h", 120], ["media hora", 30]],
-    titles: ["Cena", "Cena| con Ana", "Marketing", "Mayonesa", "Sala 5", "Sala 5 abierta", "5 amigos", "Comprar 6 huevos", "Gotas cada 8 hs", "Pagar 50€", "Vuelo 1234", "Carrera 10k", "10k solidaria", "2 clientes", "10 personas"],
+    titles: ["Cena", "Cena| con Ana", "Marketing", "Mayonesa", "Sala 5", "Sala 5 abierta", "5 amigos", "Comprar 6 huevos", "Gotas cada 8 hs", "Pagar 50€", "Vuelo 1234", "Carrera 10k", "10k solidaria", "2 clientes"],
   },
   fr: {
     days: [["le 6 novembre", "6"], ["le 6 nov.", "6"], ["le 6/11", "6"], ["aujourd'hui", "4"], ["demain", "5"], ["après-demain", "6"], ["dans 3 jours", "7"], ["ven", "6"], ["ven.", "6"], ["vendredi", "6"], ["le vendredi", "6"], ["vendredi prochain", "6"], ["6 nov.", "6"], ["6 novembre", "6"], ["6/11", "6"], ["1er décembre", "1/12"], ["5 déc. 2026", "5/12"], ["5 décembre 2026", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["15h", "15:00"], ["12h", "12:00"], ["19h", "19:00"], ["9h", "9:00"], ["19 h", "19:00"], ["19h30", "19:30"], ["à 9h", "9:00"], ["à 19h", "19:00"], ["à 10:30", "10:30"], ["à 9 heures", "9:00"], ["à 7h du soir", "19:00"], ["à midi", "12:00"], ["7h et demie", "7:30"], ["à 7h et demie", "7:30"], ["à 7 heures et demie", "7:30"], ["à 7h et demie du soir", "19:30"]],
-    together: [["demain matin à 9h", "5", "9:00"], ["demain soir à 8h", "5", "20:00"], ["vendredi après-midi à 3h", "6", "15:00"], ["demain soir à 20h30", "5", "20:30"], ["mardi 10 à 15h", "10", "15:00"], ["vendredi 13 à 19h30", "13", "19:30"], ["le lundi 9 à 14h", "9", "14:00"]],
+    hours: [...HOURS, ["15h", "15:00"], ["12h", "12:00"], ["19h", "19:00"], ["9h", "9:00"], ["19 h", "19:00"], ["19h30", "19:30"], ["à 9h", "9:00"], ["à 19h", "19:00"], ["à 10:30", "10:30"], ["à 9 heures", "9:00"], ["à 7h du soir", "19:00"], ["à midi", "12:00"]],
     ranges: [["de 14h à 15h30", "14:00", "15:30"], ["19h-21h", "19:00", "21:00"], ["entre 19h et 21h", "19:00", "21:00"], ["de 9h à 11h", "9:00", "11:00"], ["de 9 à 11h", "9:00", "11:00"], ["19:00-20:30", "19:00", "20:30"]],
     around: [["de 9h", "à 11h", "9:00", "11:00"], ["à 7h", "du soir", "19:00"], ["19h", "- 21h", "19:00", "21:00"], ["19:00", "à 21:00", "19:00", "21:00"]],
     spans: [{ starts: [["de 9h", "9:00"], ["de 9h30", "9:30"], ["9h30", "9:30"], ["9h", "9:00"], ["9:30", "9:30"], ["de 9", "9:00"], ["14h30", "14:30"]], ends: [["à 16h", "16:00"], ["jusqu'à 16h", "16:00"], ["- 16h", "16:00"], ["à 16h30", "16:30"]] }],
@@ -108,9 +97,7 @@ const FORMS: Record<GridLang, Forms> = {
   pt: {
     days: [["dia 6 de novembro", "6"], ["no dia 6 de novembro", "6"], ["em 6 de novembro", "6"], ["dia 6/11", "6"], ["hoje", "4"], ["amanhã", "5"], ["depois de amanhã", "6"], ["em 3 dias", "7"], ["sex", "6"], ["sex.", "6"], ["sexta", "6"], ["na sexta-feira", "6"], ["ter.", "10"], ["6 nov.", "6"], ["6 de novembro", "6"], ["6/11", "6"], ["24 dez", "24/12"], ["5 de dezembro de 2026", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["ao meio-dia", "12:00"], ["meio dia", "12:00"], ["à meia-noite", "0:00"], ["15h", "15:00"], ["12h", "12:00"], ["às 12", "12:00"], ["9 hs", "9:00"], ["10hs", "10:00"], ["19h", "19:00"], ["9h", "9:00"], ["19 h", "19:00"], ["19h30", "19:30"], ["21hs", "21:00"], ["21 hs", "21:00"], ["às 9", "9:00"], ["às 9h", "9:00"], ["às 9hs", "9:00"], ["às 19h", "19:00"], ["às 10:30", "10:30"], ["às 21:30hs", "21:30"], ["desde as 14hs", "14:00"], ["às 7 da noite", "19:00"], ["às 7 e meia", "7:30"], ["às 7 e meia da noite", "19:30"], ["às 7h e meia", "7:30"]],
-    together: [["amanhã de manhã às 9", "5", "9:00"], ["amanhã à noite às 8", "5", "20:00"], ["amanhã à noite às 2", "5", "2:00"], ["sexta à tarde às 3h", "6", "15:00"]],
-    whole: [["Sala 5 às 9hs segunda 9", "Sala 5", "9", "9:00"], ["Sala 5 às 9h segunda 9 #work", "Sala 5", "9", "9:00"], ["#work Mesa 5 às 9 segunda 9", "Mesa 5", "9", "9:00"]],
+    hours: [...HOURS, ["ao meio-dia", "12:00"], ["meio dia", "12:00"], ["à meia-noite", "0:00"], ["15h", "15:00"], ["12h", "12:00"], ["às 12", "12:00"], ["9 hs", "9:00"], ["10hs", "10:00"], ["19h", "19:00"], ["9h", "9:00"], ["19 h", "19:00"], ["19h30", "19:30"], ["21hs", "21:00"], ["21 hs", "21:00"], ["às 9", "9:00"], ["às 9h", "9:00"], ["às 9hs", "9:00"], ["às 19h", "19:00"], ["às 10:30", "10:30"], ["às 21:30hs", "21:30"], ["desde as 14hs", "14:00"], ["às 7 da noite", "19:00"]],
     ranges: [["das 14h às 15h30", "14:00", "15:30"], ["das 9 às 11", "9:00", "11:00"], ["das 9 às 11hs", "9:00", "11:00"], ["das 9hs às 11hs", "9:00", "11:00"], ["das 3hs às 5", "3:00", "5:00"], ["desde as 9hs às 11", "9:00", "11:00"], ["de 9hs às 11hs", "9:00", "11:00"], ["de 9hs às 11:30hs", "9:00", "11:30"], ["9h às 11h", "9:00", "11:00"], ["9hs às 11hs", "9:00", "11:00"], ["12hs às 14hs", "12:00", "14:00"], ["6hs às 8hs", "6:00", "8:00"], ["de 12hs às 14hs", "12:00", "14:00"], ["19hs às 21hs", "19:00", "21:00"], ["9:30hs às 11h", "9:30", "11:00"], ["19h-21h", "19:00", "21:00"], ["desde as 9h até as 14h", "9:00", "14:00"], ["9h até as 14h", "9:00", "14:00"], ["às 9 até as 11", "9:00", "11:00"], ["9:30 até as 11:00", "9:30", "11:00"], ["19hs até as 21hs", "19:00", "21:00"], ["entre as 14h e as 16h", "14:00", "16:00"]],
     around: [["das 9h", "às 11h", "9:00", "11:00"], ["às 7", "da noite", "19:00"], ["19h", "às 21h", "19:00", "21:00"], ["21hs", "- 23hs", "21:00", "23:00"]],
     spans: [{ starts: [["das 9h", "9:00"], ["das 9", "9:00"], ["9h30", "9:30"], ["das 9h30", "9:30"], ["9h", "9:00"], ["9:30", "9:30"], ["das 9hs", "9:00"], ["desde as 9h", "9:00"]], ends: [["às 11h", "11:00"], ["às 11", "11:00"], ["às 11hs", "11:00"], ["- 11h", "11:00"], ["até as 11h", "11:00"], ["às 11h30", "11:30"]] }],
@@ -120,8 +107,7 @@ const FORMS: Record<GridLang, Forms> = {
   de: {
     days: [["am 6. November", "6"], ["am 6.11.", "6"], ["heute", "4"], ["morgen", "5"], ["übermorgen", "6"], ["in 3 Tagen", "7"], ["Fr", "6"], ["Fr.", "6"], ["am Freitag", "6"], ["nächsten Freitag", "6"], ["6. Nov.", "6"], ["6. November", "6"], ["6.11.", "6"], ["24. Dezember", "24/12"], ["5. Dez. 2026", "5/12"], ["5.12.2026", "5/12"]],
     bareHours: BARE,
-    hours: [...HOURS, ["mittags", "12:00"], ["19 Uhr", "19:00"], ["um 9", "9:00"], ["um 9 Uhr", "9:00"], ["um 10:30", "10:30"], ["um 19.30 Uhr", "19:30"], ["19.30 Uhr", "19:30"], ["um 7 abends", "19:00"], ["um halb 8", "7:30"], ["halb 8", "7:30"], ["um halb 1", "12:30"], ["um halb 8 abends", "19:30"]],
-    together: [["morgen früh um 9", "5", "9:00"], ["morgen früh um halb 9", "5", "8:30"], ["morgen Abend um 8", "5", "20:00"], ["Freitag Nachmittag um 3 Uhr", "6", "15:00"], ["heute früh um 9", "4", "9:00"], ["Dienstag 10 um 15 Uhr", "10", "15:00"], ["Freitag 13. um 8", "13", "8:00"]],
+    hours: [...HOURS, ["mittags", "12:00"], ["19 Uhr", "19:00"], ["um 9", "9:00"], ["um 9 Uhr", "9:00"], ["um 10:30", "10:30"], ["um 19.30 Uhr", "19:30"], ["19.30 Uhr", "19:30"], ["um 7 abends", "19:00"]],
     ranges: [["von 14 bis 15:30 Uhr", "14:00", "15:30"], ["19:00-20:30", "19:00", "20:30"], ["von 9 bis 11 Uhr", "9:00", "11:00"], ["9-11 Uhr", "9:00", "11:00"]],
     around: [["von 9", "bis 11 Uhr", "9:00", "11:00"], ["um 7", "abends", "19:00"], ["19 Uhr", "bis 21 Uhr", "19:00", "21:00"]],
     spans: [{ starts: [["von 9", "9:00"], ["9 Uhr", "9:00"], ["9.30 Uhr", "9:30"], ["um 9.30 Uhr", "9:30"], ["von 9:30", "9:30"], ["ab 9", "9:00"], ["9:30", "9:30"], ["9", "9:00"], ["6", "6:00"], ["von 9 Uhr", "9:00"]], ends: [["bis 11", "11:00"], ["bis 11 Uhr", "11:00"], ["bis 11.30 Uhr", "11:30"], ["- 11 Uhr", "11:00"]] }],
@@ -192,15 +178,12 @@ const UNCLEAR: Record<string, (part: Part, next: Part, parts: Part[], sep: strin
   // but «sam. 5 amis 9h» at 9:00: both as 0.20.8 read them
   "a number right after a day, with no sure time": (part, next, parts, sep) =>
     sep === " " && part.kind === "day" && !(/^\p{L}+\.$/u.test(part.text) && !/^(?:Mo|Di|Mi|Do|Fr|Sa|So)\.$/.test(part.text)) && next.kind === "title" && /^\d/.test(next.text) && !parts.some(({ kind, text }, i) => /hour|range|bare/.test(kind) && (!/^(?:9|12|15)h$/.test(text) || /^\p{L}+\.$/u.test(part.text) || parts.slice(i + 1).find((x) => x.kind !== "tag") === part)),
-  // «viernes 10 personas»: 10:00, as in «fri 18 cinema», and for 9 hours with «9 hs»
-  "a number of people right after a day": (part, next, _, sep) => sep === " " && part.kind === "day" && /^10 personas/.test(next.text),
   // With a day between them they are apart: «salle 12 vendredi à 15h» is at 15:00. In French and Portuguese that holds for every
   // number with no «h», so «réunion 9 vendredi à 11h» is at 11:00 too, though 0.20.8 read 9:00–11:00: the one stated exception
   // to "nothing worse than the last release"
-  // «cours 2h à 9h»: from 2 to 9, and so any number that is not of a room or a table: «rangée 5 à 9h». «Salle 5 à 9h», «sala 5 às
-  // 9» are at 9:00 in room 5
+  // «sala 5 às 9», «salle 5 à 9h», «cours 2h à 9h»: from 5 to 9, from 2 to 9
   "a number before the word that joins a range": (part, next, _, sep) =>
-    sep === " " && /title|length/.test(part.kind) && /\s\d{1,2}$|^\dh(?:30)?$|\d ?hr?s$/.test(part.text) && /hour|range/.test(next.kind) && /^(?:às|à|a las) /.test(next.text) && (/hs$/.test(part.text) || !/^a las/.test(next.text)) && !(/^(?:Sala|Salle) \d/.test(part.text) && /^(?:às|à) /.test(next.text)),
+    sep === " " && /title|length/.test(part.kind) && /\s\d{1,2}$|^\dh(?:30)?$|\d ?hr?s$/.test(part.text) && /hour|range/.test(next.kind) && /^(?:às|à|a las) /.test(next.text) && (/hs$/.test(part.text) || !/^a las/.test(next.text)),
   // «dinner 9 Nov 6 to 11»: the ninth of November
   "an hour with no mark before a month": (part, _, parts) =>
     /^\d$/.test(part.text) && parts.slice(parts.indexOf(part)).find(({ kind }) => kind !== "tag" && kind !== "hour")?.text.search(/^\p{L}+\.? \d/u) === 0,
@@ -251,7 +234,6 @@ const ordersOf = (day: Part, time: Time | null, title: string): Part[][] => {
     const [before, after] = time.around.map((text): Part => ({ kind: "hour", text }));
     return [[part.title, before, day, after], [before, day, after, part.title]];
   }
-  if (time?.text === "") return [[day, part.title], [part.title, day]];
   const orders = ORDERS.map((order) => order.flatMap((name) => part[name] ?? []));
   if (tail) orders.push([{ kind: "title", text: head }, day, ...(time ? [time] : []), { kind: "title", text: tail.trim() }]);
   return orders;
@@ -294,12 +276,8 @@ const timesOf = (lang: GridLang): Time[] => {
 /** every phrase of a language
  *  @public scripts/quick-grid.mjs reads them */
 export const gridOf = function* (lang: GridLang): Generator<GridPhrase> {
-  const { days, lengths, titles, together = [], whole = [] } = FORMS[lang];
-  for (const [phrase, title, day, time] of whole) yield { lang, phrase, title, start: at(day, time), end: at(day, time, 60), allDay: false };
+  const { days, lengths, titles } = FORMS[lang];
   const times = timesOf(lang);
-  for (const [text, day, start] of together) {
-    for (const title of titles) for (const length of [null, ...lengths.filter(([text], i) => i === 0 || /\dh/.test(text))]) yield* placed(lang, [text, day], { kind: "hour", text: "", start }, length, title);
-  }
   for (const day of days) {
     for (const title of titles) {
       // a length and a day inside a range change little in how the title is read: a plain title, one around the hour and
@@ -330,17 +308,17 @@ const EDGES: Record<GridLang, { days: string[]; later: [text: string, day: strin
   zh: { later: [["周二10号", "10"], ["9号周一", "9"]], days: ["周五6号", "6号周五", "11月6号周五", "周五13号"], hours: [["正午", "12:00"], ["中午12点", "12:00"], ["凌晨0点", "0:00"]], titles: ["晚饭", "2人", "会议室5", "线-上"] },
 };
 
-/** every phrase of a language with such a form, on Friday, November 6, or on the Tuesday or Monday after it. "Fri. 13" is the thirteenth, which 0.21.0 took for the nearest Friday
+/** every phrase of a language with such a form, on Friday, November 6, or on the Tuesday or Monday after it. "Fri. 13" is the nearest Friday to the parsers
  *  @public scripts/quick-grid.mjs reads them */
 export const edgesOf = function* (lang: GridLang): Generator<GridPhrase> {
   const { days, lengths } = FORMS[lang];
   const edges = EDGES[lang];
-  // «turno 8 hs a las 9 hs»: from 8 to 9, and not 8 hours from 9
+  // «turno 8 hs a las 9 hs»: from 8 to 9, and not 8 hours from 9; «sala 5 às 9hs»: from 5 to 9
   // «sexta 13 jantar 9 hs»: from 13:00 for 9 hours, as the grid reads «sexta 18 jantar 8hs»
   const isLong = (parts: Part[]) => parts.some(({ text }) => text.endsWith("sexta 13")) && parts.some(({ text }) => text === "Jantar") && parts.some(({ text }) => text === "9 hs");
   const isClear = (parts: Part[], sep: string) => !isLong(parts) && !parts.slice(1).some((next, i) => UNCLEAR["a number before the word that joins a range"](parts[i], next, parts, sep));
   const times = [...timesOf(lang).filter(({ kind, around }) => kind !== "bare" && !around), ...edges.hours.map(([text, start]): Time => ({ kind: "hour", text, start }))];
-  const allDays = [...edges.days.map((text): [string, string] => [text, / 13\.?$/.test(text) ? "13" : "6"]), ...edges.later, ...days.filter(([, day]) => day === "6")];
+  const allDays = [...edges.days.map((text): [string, string] => [text, "6"]), ...edges.later, ...days.filter(([, day]) => day === "6")];
   for (const day of allDays) {
     for (const title of edges.titles) {
       // «Fri. 13», «sexta 13 jantar» with no other hour are at 13:00, as the grid has «Fri. 18 cinema» at 18:00

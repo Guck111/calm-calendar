@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { eventPageInAccount, fileInAccount, findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
+import { eventPageInAccount, fileInAccount, findMeeting, findMeetingInText, inAccount, isJoinable, shortPlace } from "./meeting";
 
 describe("findMeeting", () => {
   it("takes the video entry point of conferenceData first", () => {
@@ -43,6 +43,12 @@ describe("findMeeting", () => {
       url: "https://telemost.yandex.ru/j/12345678901234",
       provider: "Telemost",
     });
+  });
+
+  it("a link with thousands of dots does not hold the window", () => {
+    const started = performance.now();
+    expect(findMeetingInText(`https://meet.google.com/abc-defg-hij${".".repeat(100_000)}x`)).toBeDefined();
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("ignores ordinary links and events without a call", () => {

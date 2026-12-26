@@ -9,7 +9,8 @@ import { loadEvents } from "@/shared/api/load";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { withWritten } from "@/shared/api/written";
 import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
-import { deleteClicked, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
+import { deleteClicked, deleteRequested, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
+import { fromEvent } from "./event-draft";
 import { buildReminders, remindedOnce } from "./reminders";
 import { undoDismissed, undoTimerFx } from "./undo";
 
@@ -216,6 +217,37 @@ describe("the copy on screen is still the first one that can be edited", () => {
   it("when the organizer is a colleague whose calendar one of the accounts may edit", async () => {
     meet(timed(11));
     expect(await first([calendar(GUEST), calendar(HOST, { owned: undefined, accessRole: "writer" })])).toEqual([GUEST]);
+  });
+
+  describe("when the account of the organizer has another copy of the meeting: that one would stay on screen beside it", () => {
+    const [TEAM, KATE] = ["team@group.calendar.google.com", "kate@example.com"];
+    const both = (other: string, over: Partial<Calendar>) => [calendar(GUEST), calendar(HOST), { ...calendar(HOST, over), id: calendarRef(HOST, other), googleId: other, primary: false }];
+    const copyIn = (place: string) => {
+      const answer = googleRequest.getMockImplementation() as (...asked: unknown[]) => Promise<unknown>;
+      const items = [{ ...google[HOST][0], organizer: { email: place === TEAM ? TEAM : HOST, self: place === TEAM } }];
+      googleRequest.mockImplementation(async (account: string, method: string, path: string, ...rest: unknown[]) => {
+        if (!path.includes(encodeURIComponent(place))) return answer(account, method, path, ...rest);
+        return method === "GET" ? { items } : {};
+      });
+    };
+
+    it("its own team calendar, which organizes it", async () => {
+      meet(timed(11));
+      google[HOST][0].organizer = google[GUEST][0].organizer = { email: TEAM };
+      copyIn(TEAM);
+      const events = await shown(both(TEAM, {}));
+      expect(events.map((e) => [e.account, e.alsoIn?.length])).toEqual([[GUEST, 2]]);
+      const scope = app();
+      await allSettled(deleteRequested, { scope, params: { draft: { ...fromEvent(events[0]), id: "m" }, scope: "this", event: events[0] } });
+      await allSettled(undoDismissed, { scope });
+      expect(writes().map(([account, method, path]) => [account, method, decodeURIComponent(String(path)).split("/")[4]]).sort()).toEqual([[GUEST, "DELETE", GUEST], [HOST, "DELETE", HOST], [HOST, "DELETE", TEAM]]);
+    });
+
+    it("the calendar of a colleague it can see", async () => {
+      meet(timed(11));
+      copyIn(KATE);
+      expect((await shown(both(KATE, { owned: undefined, accessRole: "reader" }))).map((e) => [e.account, e.alsoIn?.length])).toEqual([[GUEST, 2]]);
+    });
   });
 
   it("when someone else organizes the meeting", async () => {
