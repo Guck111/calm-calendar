@@ -1,8 +1,9 @@
 // Recurrence rules of an .ics file. Supported are those found in real files (Google, Outlook, timetables, sports):
 // FREQ DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (and "2nd Tuesday"), BYMONTHDAY, BYMONTH.
 // A rule with anything else (BYSETPOS…) shows only the first event of the series — better one correct than many wrong.
+import { localTimeZone } from "@/shared/lib/date";
 import { ruleDays, type Steps } from "./rule-days";
-import { dayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
+import { dayNumber, fromDayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
 
 type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 const WEEKDAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -69,52 +70,70 @@ const untilTime = (until: IcsTime, first: IcsTime): IcsTime => {
   return first.time ? { ...until, time: { h: 23, mi: 59, s: 59 }, ...clock } : until;
 };
 
-/** Clocks go forward at night, so the days of a later hour are counted without a look at the clock: finding a time in its
- *  zone is a hundred times the rest of the work for a day. The few days a known zone left out whole (Samoa, 30 December 2011) or
- *  changed later (Casey in Antarctica) then count toward COUNT. A zone described in the file may change at any hour */
-const NIGHT_ENDS = 4;
-
 /** The clock of the event has this time on this day: it was not skipped as clocks went forward */
 const isThere = (time: IcsTime): boolean =>
   !time.time || wallStamp(timeAt(time, toInstant(time))) === wallStamp(time);
 
-const BLOCK_DAYS = 14;
+/** the shortest change of a clock and back took a week: Brazil, October 2000 */
+const BLOCK_DAYS = 6;
+const BLOCKS = 60;
+/** By zone and part of the calendar, the days on which its clock was changed. Finding a time in its zone is a hundred times
+ *  the rest of the work for a day, and the series of a file share a few zones */
+const changeDays = new Map<string, Map<number, Set<number>>>();
 
-/** Tells the days near no change of the clock, two weeks at a time: a time at night is there on each of them. No zone changes
- *  its clock and changes it back within that */
-const quietDays = (first: IcsTime): ((day: number) => boolean) => {
+const readChangeDays = (zone: string, part: number): Set<number> => {
   const offsetAt = (day: number): number => {
-    const noon = { ...onDay(first, day), time: { h: 12, mi: 0, s: 0 } };
+    const { y, mo, d } = fromDayNumber(day);
+    const noon = { y, mo, d, time: { h: 12, mi: 0, s: 0 }, zone };
     return wallStamp(noon) - toInstant(noon).getTime();
   };
-  let known: { block: number; isQuiet: boolean } | undefined;
+  const isChanged = (from: number, to: number): boolean => offsetAt(from) !== offsetAt(to);
+  return new Set(
+    Array.from({ length: BLOCKS }, (_, i) => (part * BLOCKS + i) * BLOCK_DAYS)
+      .filter((block) => isChanged(block - 1, block + BLOCK_DAYS))
+      .flatMap((block) => Array.from({ length: BLOCK_DAYS }, (_, i) => block + i))
+      .filter((day) => isChanged(day - 1, day + 1)),
+  );
+};
+
+/** Tells the days on which the clock may skip a time: an earlier day that is none of them is counted without a look at the clock */
+const mayBeSkipped = (first: IcsTime): ((day: number) => boolean) => {
+  // a zone described in the file is quick to ask
+  if (first.customZone) return () => true;
+  // a date without a time and a time in UTC are always there: a needless look at them is short
+  const zone = first.zone ?? localTimeZone();
+  const parts = changeDays.get(zone) ?? new Map<number, Set<number>>();
+  changeDays.set(zone, parts);
   return (day) => {
-    const block = Math.floor(day / BLOCK_DAYS);
-    if (known?.block !== block) known = { block, isQuiet: offsetAt(block * BLOCK_DAYS - 1) === offsetAt((block + 1) * BLOCK_DAYS) };
-    return known.isQuiet;
+    const part = Math.floor(day / (BLOCKS * BLOCK_DAYS));
+    const days = parts.get(part) ?? readChangeDays(zone, part);
+    parts.set(part, days);
+    return days.has(day);
   };
 };
 
-/** The starts from the day `earliest` to `lastDay`, without the first one; ends early when the steps run out */
-export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number, steps: Steps): Iterable<IcsTime> {
+/** The starts from the day `earliest` to `lastDay`, without the first one; ends early when the steps run out. undefined: an
+ *  earlier day that only counts */
+export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, lastDay: number, steps: Steps): Iterable<IcsTime | undefined> {
   const start = dayNumber(first.y, first.mo, first.d);
   // a day has one start at most: a COUNT of at least as many as there are days does not end the series before the last one
   const count = rule.count ?? Infinity;
   const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
   // the days before the first needed one only count toward COUNT
-  const isQuiet = first.time && first.time.h < NIGHT_ENDS ? quietDays(first) : () => true;
-  const isCounted = (day: number): boolean => !first.customZone && isQuiet(day);
+  const isDoubtful = mayBeSkipped(first);
   let produced = 1;
   if (produced >= count) return;
   for (const day of ruleDays(rule, start, from, lastDay, steps)) {
     if (steps.left-- <= 0) return;
-    if (day >= earliest || !isCounted(day)) {
+    let shown: IcsTime | undefined;
+    if (day >= earliest || isDoubtful(day)) {
       const time = onDay(first, day);
       if (!isThere(time)) continue;
       if (until && toInstant(time) > until) return;
-      if (day >= earliest) yield time;
+      if (day >= earliest) shown = time;
     }
+    yield shown;
     if (++produced >= count) return;
   }
 }

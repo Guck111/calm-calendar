@@ -23,14 +23,24 @@ const savedKey = (id: string) => `${SAVED_PREFIX}${id}`;
 const storedFeeds = (): Feed[] => parseFeeds(readJson<unknown>(FEEDS_KEY, null));
 const isSubscribed = (id: string): boolean => storedFeeds().some((f) => f.id === id);
 
-/** content: the text without the times it was written at */
-type Loaded = { at: number; url: string; content: string; layout: FeedLayout };
+/** asked: the number of the download; content: the text without the times it was written at */
+type Loaded = { at: number; asked: number; url: string; content: string; layout: FeedLayout };
 const memory = new Map<string, Loaded>();
 /** by link: the screen and the reminders ask at the same time */
 const loading = new Map<string, Promise<Loaded>>();
 
-/** "Refresh" button: the next request re-downloads subscriptions. What is laid out stays for a file that has not changed */
-export const forgetFeeds = (): void => memory.forEach((loaded) => (loaded.at = -Infinity));
+/** downloads asked so far, and at the last "Refresh": an answer to an earlier one may be from before it */
+let asked = 0;
+let askedBefore = 0;
+
+/** "Refresh" button: the next request re-downloads subscriptions, also one on its way now. What is laid out stays for a file
+ *  that has not changed; a subscription removed in the settings, another window, goes */
+export const forgetFeeds = (): void => {
+  askedBefore = asked;
+  loading.clear();
+  const subscribed = new Set(storedFeeds().map((f) => f.id));
+  memory.forEach((loaded, id) => (subscribed.has(id) ? (loaded.at = -Infinity) : memory.delete(id)));
+};
 
 /** remove saved data of a deleted subscription */
 export const dropFeedCache = (id: string): void => {
@@ -69,23 +79,27 @@ export const downloadFeed = async (url: string): Promise<IcsCalendar> => {
 const withoutStamps = (text: string): string => text.replace(/^DTSTAMP[;:].*/gim, "");
 
 /** The same file again keeps its days laid out */
-const keepInMemory = ({ id, url }: Feed, text: string): Loaded => {
+const keepInMemory = ({ id, url }: Feed, text: string, number: number): Loaded => {
   const known = memory.get(id);
+  // a later download was answered first
+  if (known && Math.max(known.asked, number) !== number) return known;
+  const place = { url, asked: number, at: number > askedBefore ? Date.now() : -Infinity };
   const content = withoutStamps(text);
-  if (known?.content === content) return Object.assign(known, { url, at: Date.now() });
+  if (known?.content === content) return Object.assign(known, place);
   const cal = parseIcs(text);
-  const loaded: Loaded = { at: Date.now(), url, content, layout: feedLayout(cal, () => memory.get(id) === loaded && isSubscribed(id)) };
-  memory.set(id, loaded);
+  const loaded: Loaded = { ...place, content, layout: feedLayout(cal, () => memory.get(id) === loaded && isSubscribed(id)) };
+  if (isSubscribed(id)) memory.set(id, loaded);
   return loaded;
 };
 
 const download = async (feed: Feed): Promise<Loaded> => {
+  const number = ++asked;
   try {
     const text = await fetchFeed(feed.url);
     if (!isCalendarText(text)) throw { kind: "other", message: t.settings.feedNotIcs };
-    const loaded = keepInMemory(feed, text);
+    const loaded = keepInMemory(feed, text, number);
     try {
-      if (text.length <= SAVE_LIMIT && isSubscribed(feed.id)) localStorage.setItem(savedKey(feed.id), text);
+      if (loaded.asked === number && text.length <= SAVE_LIMIT && isSubscribed(feed.id)) localStorage.setItem(savedKey(feed.id), text);
     } catch {
       // no space — without network the subscription just won't be visible
     }
@@ -93,7 +107,7 @@ const download = async (feed: Feed): Promise<Loaded> => {
   } catch (e) {
     const saved = readText(savedKey(feed.id));
     if (saved === null) throw e;
-    return keepInMemory(feed, saved);
+    return keepInMemory(feed, saved, number);
   }
 };
 
@@ -101,7 +115,11 @@ const loadFeed = (feed: Feed): Promise<Loaded> => {
   const known = memory.get(feed.id);
   if (known && known.url === feed.url && Date.now() - known.at < FRESH_MS) return Promise.resolve(known);
   const key = `${feed.id} ${feed.url}`;
-  const loaded = loading.get(key) ?? download(feed).finally(() => loading.delete(key));
+  const onItsWay = loading.get(key);
+  if (onItsWay) return onItsWay;
+  const loaded = download(feed).finally(() => {
+    if (loading.get(key) === loaded) loading.delete(key);
+  });
   loading.set(key, loaded);
   return loaded;
 };

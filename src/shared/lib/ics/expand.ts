@@ -21,8 +21,12 @@ const STEPS_SHOWN = 2;
 
 const dayOf = (t: IcsTime): number => dayNumber(t.y, t.mo, t.d);
 
+type Moments = { add: (t: IcsTime) => void; has: (t: IcsTime) => boolean };
+/** Work that pauses often enough for the window to answer in between */
+type Work<T> = Generator<undefined, T>;
+
 /** Times to look up: two are the same at the same instant, or on the same date when one of them has no time */
-const momentSet = (times: IcsTime[]) => {
+function* momentSet(times: IcsTime[]): Work<Moments> {
   const all = new Set<number>();
   const wholeDays = new Set<number>();
   const instants = new Set<number>();
@@ -31,16 +35,19 @@ const momentSet = (times: IcsTime[]) => {
     if (t.time) instants.add(toInstant(t).getTime());
     else wholeDays.add(dayOf(t));
   };
-  times.forEach(add);
+  for (const t of times) {
+    add(t);
+    yield;
+  }
   return {
     add,
-    has: (t: IcsTime): boolean =>
+    has: (t) =>
       t.time ? wholeDays.has(dayOf(t)) || (instants.size > 0 && instants.has(toInstant(t).getTime())) : all.has(dayOf(t)),
   };
-};
+}
 
-/** Occurrence starts of the event that may touch the range (with a margin for the duration) */
-const occurrenceStarts = (e: IcsEvent, range: DateRange, durationMs: number, fileSteps: Steps): IcsTime[] => {
+/** Occurrence starts of the event that may touch the range (with a margin for the duration); added: the starts of its periods */
+function* occurrenceStarts(e: IcsEvent, range: DateRange, durationMs: number, added: IcsTime[], fileSteps: Steps): Work<IcsTime[]> {
   const first = e.start;
   const rule = e.rrule ? parseRule(e.rrule) : null;
   const lastDay = Math.floor(range.end.getTime() / DAY_MS) + 2;
@@ -57,23 +64,27 @@ const occurrenceStarts = (e: IcsEvent, range: DateRange, durationMs: number, fil
     const steps = { left: Math.min(EVENT_STEPS, fileSteps.left) };
     const given = steps.left;
     for (const time of ruleStarts(first, rule, earliest, lastDay, steps)) {
+      yield;
+      if (!time) continue;
       out.push(time);
       if (--remaining === 0) break;
     }
+    if (steps.left < 0 || remaining === 0) fileSteps.isOut = true;
     fileSteps.left -= Math.max(0, given - steps.left - STEPS_SHOWN * out.length);
   }
-  const added = [...e.rdates, ...(e.periods ?? []).map(({ start }) => start)].filter(near);
-  if (added.length) {
-    const known = momentSet(out);
-    for (const time of added) {
+  const more = [...e.rdates.filter(near), ...added];
+  if (more.length) {
+    const known = yield* momentSet(out);
+    for (const time of more) {
+      yield;
       if (known.has(time)) continue;
       known.add(time);
       out.push(time);
     }
   }
-  const removed = momentSet(e.exdates.filter(near));
+  const removed = yield* momentSet(e.exdates.filter(near));
   return out.filter((t) => !removed.has(t));
-};
+}
 
 /** duration: DTEND, DURATION or the default (a day for all-day events, zero for the rest) */
 const durationOf = (e: IcsEvent): Duration => {
@@ -85,6 +96,19 @@ const durationOf = (e: IcsEvent): Duration => {
   const days = Math.max(0, e.durationDays ?? 0);
   return { days, ms: Math.max(0, (e.durationMs ?? 0) - days * DAY_MS) };
 };
+
+type Added = { start: IcsTime; length: Duration };
+/** The added periods of the event and how long each is. They are not many, and a long one may touch the range from far */
+function* addedPeriods(e: IcsEvent): Work<Added[]> {
+  const out: Added[] = [];
+  for (const period of e.periods ?? []) {
+    yield;
+    const { start } = period;
+    const length = "end" in period ? { days: 0, ms: toInstant(period.end).getTime() - toInstant(start).getTime() } : period.duration;
+    if (durationSize(length) > 0) out.push({ start, length });
+  }
+  return out;
+}
 
 const instanceKey = (t: IcsTime, at?: number): string =>
   t.time ? String(at ?? toInstant(t).getTime()) : `${t.y}-${t.mo}-${t.d}`;
@@ -154,12 +178,14 @@ const seriesEdits = (list: RangeEdit[]): SeriesEdits => {
 };
 
 /** Moved occurrences by UID and original time, series by UID and their edits "this and following" */
-const readSeries = (events: IcsEvent[]) => {
+type Series = { moved: Set<string>; masters: Map<string, IcsEvent>; rangeEdits: Map<IcsEvent, RangeEdit>; edits: Map<string, SeriesEdits> };
+function* readSeries(events: IcsEvent[]): Work<Series> {
   const moved = new Set<string>();
   const masters = new Map<string, IcsEvent>();
   const rangeEdits = new Map<IcsEvent, RangeEdit>();
   const lists = new Map<string, RangeEdit[]>();
   for (const e of events) {
+    yield;
     const original = e.recurrenceId;
     if (!original) {
       if (!e.cancelled) masters.set(e.uid, e);
@@ -175,7 +201,7 @@ const readSeries = (events: IcsEvent[]) => {
   }
   const edits = new Map([...lists].map(([uid, list]) => [uid, seriesEdits(list)]));
   return { moved, masters, rangeEdits, edits };
-};
+}
 
 /** whether an occurrence is in the range, at least in part */
 export const touches = ({ start, end }: DateRange) => {
@@ -183,25 +209,25 @@ export const touches = ({ start, end }: DateRange) => {
   return (o: Occurrence): boolean => o.begin < to && (o.end > from || o.begin >= from);
 };
 
-
 type LayOut = {
   steps?: Steps;
   /** which events are laid out; the edits of the others still count */
   isWanted?: (e: IcsEvent) => boolean;
-  /** with more occurrences the work stops and gives null */
+  /** With more occurrences the work stops and gives null, and so it does when the steps run out: fewer days take fewer of
+   *  them. Without it there is what there were steps for */
   most?: number;
 };
 
 /** The events of the file on their days within the range, the earliest first: recurrences expanded, moved and cancelled ones
- *  accounted for. Pauses after every event, so that the work can be done in portions */
+ *  accounted for. Pauses often, so that the work can be done in portions */
 export function* layOut(
-  cal: IcsCalendar, range: DateRange, { steps = { left: FILE_STEPS }, isWanted = () => true, most = Infinity }: LayOut = {},
-): Generator<undefined, Occurrence[] | null> {
-  const { moved, masters, rangeEdits, edits } = readSeries(cal.events);
+  cal: IcsCalendar, range: DateRange, { steps = { left: FILE_STEPS }, isWanted = () => true, most }: LayOut = {},
+): Work<Occurrence[] | null> {
+  const { moved, masters, rangeEdits, edits } = yield* readSeries(cal.events);
   const isNear = touches(range);
   const out: Occurrence[] = [];
 
-  const addSeries = (e: IcsEvent) => {
+  function* addSeries(e: IcsEvent): Work<void> {
     const add = (start: IcsTime, length: Duration, begin = toInstant(start)) => {
       const nominalEnd = length.days ? toInstant(addCalendarDays(start, length.days)) : begin;
       const occurrence: Occurrence = {
@@ -217,11 +243,13 @@ export function* layOut(
       return;
     }
     const duration = durationOf(e);
-    const periods = new Map(e.periods?.map((period) => [instanceKey(period.start), period.duration]));
     const { list, back, forward, longest } = edits.get(e.uid) ?? seriesEdits([]);
     const originalRange = { start: new Date(range.start.getTime() - forward), end: new Date(range.end.getTime() - back) };
-    const farthest = [...periods.values()].reduce((max, period) => Math.max(max, durationSize(period)), Math.max(longest, durationSize(duration)));
-    for (const start of occurrenceStarts(e, originalRange, farthest, steps)) {
+    const added = yield* addedPeriods(e);
+    const periods = new Map(added.map(({ start, length }) => [instanceKey(start), length]));
+    const starts = yield* occurrenceStarts(e, originalRange, Math.max(longest, durationSize(duration)), added.map(({ start }) => start), steps);
+    for (const start of starts) {
+      yield;
       const original = toInstant(start);
       const at = original.getTime();
       const key = instanceKey(start, at);
@@ -238,12 +266,12 @@ export function* layOut(
         add(timeAt(edit.event.start, begin), length, begin);
       }
     }
-  };
+  }
   for (const e of cal.events) {
-    if (e.cancelled || !isWanted(e)) continue;
-    addSeries(e);
-    if (out.length > most) return null;
     yield;
+    if (e.cancelled || !isWanted(e)) continue;
+    yield* addSeries(e);
+    if (most !== undefined && (steps.isOut || out.length > most)) return null;
   }
   return out.sort((a, b) => a.begin - b.begin);
 }

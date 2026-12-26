@@ -102,7 +102,10 @@ describe("the work for large and old series", () => {
     expect(dates(ics(...ended, vevent("UID:new", "DTSTART:20261102T090000Z", "RRULE:FREQ=WEEKLY;COUNT=4")))).toEqual(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"]);
   });
 
-  it("the days of an old series before the shown month are counted without their time zone, but for the hours a clock may skip", () => {
+  it("the days of an old series before the shown month are counted without their time zone, but for the days its clock changes", async () => {
+    // what is known of the zones stays for as long as the app runs: here nothing is known yet
+    vi.resetModules();
+    const [{ parseIcs }, { expandIcs }] = [await import("./ics/parse"), await import("./ics.test-utils")];
     const conversions = (start: string, rule: string) => {
       const calendar = parseIcs(ics(vevent("UID:1", `DTSTART;TZID=Europe/Berlin:${start}`, `RRULE:${rule}`)));
       const convert = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
@@ -111,11 +114,9 @@ describe("the work for large and old series", () => {
       vi.restoreAllMocks();
       return length;
     };
-    expect(conversions("20200101T090000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(10);
-    expect(conversions("20200101T040000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(10);
-    expect(conversions("20200101T090000", "FREQ=DAILY;COUNT=2450;UNTIL=20261001T120000Z")).toBeLessThan(30);
-    // two for every two weeks, and the weeks with a change of the clock day by day
-    expect(conversions("20200101T023000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(3_000);
+    // the zone is asked once for a few days of every year, whatever series ask
+    expect(conversions("20200101T090000", "FREQ=DAILY;COUNT=2400")).toBeLessThan(6_000);
+    for (const start of ["20200101T090000", "20200101T040000", "20200102T023000"]) expect(conversions(start, "FREQ=DAILY;COUNT=2400")).toBeLessThan(200);
   });
 
   it("a day whose hour was skipped as clocks went forward does not count toward COUNT, whatever day that was", () => {
@@ -125,6 +126,17 @@ describe("the work for large and old series", () => {
       const last = (clock: string) => dates(ics(own, vevent("UID:1", `DTSTART;TZID=Own:20260110T${clock}`, "RRULE:FREQ=DAILY;COUNT=300"))).at(-1);
       expect([day, last("023000"), last("090000")]).toEqual([day, "2026-11-06", "2026-11-05"]);
     }
+  });
+
+  it.each([
+    ["Asia/Baku", "20150325T043000", "2015-04-03", "2015-04-04"],
+    ["Pacific/Apia", "20111225T090000", "2012-01-03", "2012-01-04"],
+    ["America/Recife", "20001001T003000", "2000-10-10", "2000-10-11"],
+  ])("a series with a COUNT ends on the same day whatever days are shown, over a change of the clock late at night, by a day or for a week: %s", (zone, first, from, last) => {
+    const series = parseIcs(ics(vevent("UID:1", `DTSTART;TZID=${zone}:${first}`, "RRULE:FREQ=DAILY;COUNT=10")));
+    const shown = (start: string) => expandIcs(series, { start: new Date(start), end: new Date("2016-01-01") }, "cal", "ics").map((e) => e.start.toLocaleDateString("sv", { timeZone: zone }));
+    expect(shown("2000-01-01").at(-1)).toBe(last);
+    expect(shown(from).at(-1)).toBe(last);
   });
 
   it("a calendar of many series shows the repeats of each", () => {
@@ -236,7 +248,18 @@ describe("the work for large and old series", () => {
   it("an endless identifier is cut, a long one is not", () => {
     const id = (uid: string) => read(ics(vevent(`UID:${uid}`, "DTSTART:20261111T090000Z")))[0].id.split("_")[0];
     expect(id("a".repeat(1_000))).toHaveLength(1_000);
-    expect(id("a".repeat(5_000))).toHaveLength(1_000);
+    expect(id("a".repeat(5_000)).length).toBeLessThanOrEqual(1_000);
+  });
+
+  it("two endless identifiers that begin alike are two events: a moved day is of its own one", () => {
+    const long = "a".repeat(5_000);
+    for (const [one, other] of [[`${long}1`, `${long}2`], [long, `${long}a`]]) {
+      const series = (uid: string) => vevent(`UID:${uid}`, "DTSTART:20261109T090000Z", "RRULE:FREQ=DAILY;COUNT=2");
+      const moved = vevent(`UID:${one}`, "RECURRENCE-ID:20261109T090000Z", "DTSTART:20261120T090000Z");
+      const events = read(ics(series(one), series(other), moved));
+      expect(events.map((e) => e.start.getUTCDate())).toEqual([9, 10, 10, 20]);
+      expect(new Set(events.map((e) => e.key)).size).toBe(4);
+    }
   });
 });
 
@@ -248,6 +271,23 @@ describe("lengths and lists out of the ordinary", () => {
     const [event, ...rest] = read(ics(vevent("UID:1", "DTSTART:20260901T090000Z", "DTEND:20260901T100000Z", period)));
     expect(rest).toEqual([]);
     expect(event.end > november.start).toBe(true);
+  });
+
+  it("a very long added period that is over does not take the repeats of its series", () => {
+    expect(dates(ics(vevent("UID:1", "DTSTART:20100101T090000Z", "RRULE:FREQ=DAILY", "RDATE;VALUE=PERIOD:20100101T090000Z/P5500D")))).toHaveLength(30);
+  });
+
+  it("the end of an added period without a zone goes by the clock of the computer, also after its zone was changed", () => {
+    vi.stubEnv("TZ", "UTC");
+    const calendar = parseIcs(ics(vevent("UID:1", "DTSTART:20260101T090000", "RDATE;VALUE=PERIOD:20260308T013000/20260308T033000")));
+    vi.stubEnv("TZ", "America/New_York");
+    const [event] = expandIcs(calendar, { start: new Date(2026, 2, 8), end: new Date(2026, 2, 9) }, "cal", "ics");
+    vi.unstubAllEnvs();
+    expect([event.start, event.end].map((t) => t.toISOString())).toEqual(["2026-03-08T06:30:00.000Z", "2026-03-08T07:30:00.000Z"]);
+  });
+
+  it.each(["20261110T090000Z", "20261110T080000Z"])("an added period that ends at its start or before it (%s) is no event", (end) => {
+    expect(dates(ics(vevent("UID:1", "DTSTART:20261102T090000Z", `RDATE;VALUE=PERIOD:20261110T090000Z/${end}`)))).toEqual(["2026-11-02"]);
   });
 
   it("a length of a thousand years is still one", () => {
@@ -299,7 +339,7 @@ describe("the steps of one rule", () => {
     const rule = parseRule(text);
     if (!rule) throw new Error(`unreadable: ${text}`);
     const steps = { left };
-    const days = [...ruleStarts(first, rule, start + from, start + to, steps)].map((t) => dayNumber(t.y, t.mo, t.d) - start);
+    const days = [...ruleStarts(first, rule, start + from, start + to, steps)].flatMap((t) => t ?? []).map((t) => dayNumber(t.y, t.mo, t.d) - start);
     return { days, used: left - steps.left };
   };
 
@@ -411,7 +451,7 @@ describe("a rule gives the days a walk through every day gives", () => {
         const first = parseTime(date + time, time && !time.endsWith("Z") ? { TZID: zone } : {});
         if (!rule || !first) throw new Error(`unreadable: ${text}`);
         const earliest = dayNumber(first.y, first.mo, first.d) + after;
-        const got = [...ruleStarts(first, rule, earliest, earliest + length, { left: 1e6 })].map((t) => dayNumber(t.y, t.mo, t.d));
+        const got = [...ruleStarts(first, rule, earliest, earliest + length, { left: 1e6 })].flatMap((t) => t ?? []).map((t) => dayNumber(t.y, t.mo, t.d));
         expect(got).toEqual(dayByDay(first, rule, earliest, earliest + length));
       }),
       { numRuns: 400 },

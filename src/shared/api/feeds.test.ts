@@ -138,6 +138,68 @@ describe("subscription events", () => {
     count.mockRestore();
   });
 
+  it("a refresh asks for the file anew also when an earlier download is on its way, and the later answer stays", async () => {
+    const answers: ((text: string) => void)[] = [];
+    fetchFeed.mockImplementation(() => new Promise<string>((done) => answers.push(done)));
+    const before = titles();
+    forgetFeeds();
+    const refreshed = titles();
+    expect(answers).toHaveLength(2);
+    answers[1](YOGA);
+    expect(await refreshed).toEqual(["Йога", "Матч"]);
+    answers[0](ics(vevent("old", "Старое", 4)));
+    expect(await before).toEqual(["Йога", "Матч"]);
+    expect(await titles()).toEqual(["Йога", "Матч"]);
+    expect(stored.get(SAVED)).toBe(YOGA);
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+  });
+
+  it("an answer from before a refresh does not count as a fresh one, nor does its end stop the new download", async () => {
+    const answers: ((text: string) => void)[] = [];
+    fetchFeed.mockImplementation(() => new Promise<string>((done) => answers.push(done)));
+    const before = titles();
+    forgetFeeds();
+    answers[0](ics(vevent("old", "Старое", 4)));
+    expect(await before).toEqual(["Старое"]);
+    const [one, two] = [titles(), titles()];
+    expect(answers).toHaveLength(2);
+    answers[1](YOGA);
+    expect(await Promise.all([one, two])).toEqual([["Йога", "Матч"], ["Йога", "Матч"]]);
+  });
+
+  it("the end of an earlier download leaves the one of the refresh to all who ask", async () => {
+    const answers: ((text: string) => void)[] = [];
+    fetchFeed.mockImplementation(() => new Promise<string>((done) => answers.push(done)));
+    const before = titles();
+    forgetFeeds();
+    const refreshed = titles();
+    answers[0](YOGA);
+    await before;
+    const third = titles();
+    answers[1](YOGA);
+    await Promise.all([refreshed, third]);
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["removed before a refresh", "removed while its file downloads"])("a subscription %s is not kept in memory: added again, its file is read anew", async (when) => {
+    let answer = (_: string) => {};
+    fetchFeed.mockImplementationOnce(() => new Promise<string>((done) => (answer = done)));
+    const loading = titles();
+    if (when.includes("downloads")) saveFeeds(OTHER);
+    answer(YOGA);
+    await loading;
+    for (let i = 0; i < 100; i++) await nextTask();
+    saveFeeds(OTHER);
+    if (when.includes("refresh")) forgetFeeds();
+    subscribe();
+    fetchFeed.mockResolvedValue(YOGA);
+    const count = vi.spyOn(Date, "UTC");
+    expect(await titles()).toEqual(["Йога", "Матч"]);
+    expect(count).toHaveBeenCalled();
+    count.mockRestore();
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+  });
+
   it("another title that speaks of a stamp is another file", async () => {
     fetchFeed.mockResolvedValue(YOGA.replace("SUMMARY:", "SUMMARY:DTSTAMP:1 "));
     await titles();

@@ -1,5 +1,5 @@
 // The lines of an .ics file: name, parameters, value, and the lists of times in a value.
-import { type CustomZone, durationParts, durationSize, type IcsTime, parseTime, type Period, toInstant } from "./time";
+import { type CustomZone, durationParts, durationSize, type IcsTime, parseTime, type Period } from "./time";
 
 /** file lines: a line break followed by a space or tab continues the previous line */
 export const unfold = (text: string): string[] =>
@@ -57,14 +57,13 @@ export const listTimes = (line: Line, zones?: ReadonlyMap<string, CustomZone>): 
     : line.value.split(",").flatMap((v) => parseTime(v, line.params, zones) ?? []);
 
 export const listPeriods = (line: Line, zones: ReadonlyMap<string, CustomZone>): Period[] =>
-  line.value.split(",").flatMap((value) => {
+  line.value.split(",").flatMap((value): Period[] => {
     const [from, to, ...rest] = value.split("/");
     if (!to || rest.length) return [];
     const start = parseTime(from, line.params, zones);
     if (!start?.time) return [];
     const end = parseTime(to, line.params, zones);
-    const duration = end?.time
-      ? { days: 0, ms: toInstant(end).getTime() - toInstant(start).getTime() }
-      : durationParts(to);
+    if (end?.time) return [{ start, end }];
+    const duration = durationParts(to);
     return duration && durationSize(duration) > 0 ? [{ start, duration }] : [];
   });

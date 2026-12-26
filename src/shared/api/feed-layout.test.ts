@@ -177,6 +177,32 @@ it("a calendar with too many events to lay out ahead shows them all", async () =
   expect(laid.times).toBe(5);
 });
 
+it("a calendar that takes more steps than there are is not laid out ahead: fewer days show more of its events", async () => {
+  // followed from so far back that the repeats end before the shown days are over
+  const { cal } = counted(calendar(vevent("long", "DTSTART:20000101T090000Z", "DURATION:P4995D", "RRULE:FREQ=DAILY")));
+  const { occurrencesIn } = feedLayout(cal, always);
+  for (const from of [0, 0, 1]) {
+    expect(shown(await occurrencesIn(days(from)))).toEqual(atOnce(cal, days(from)));
+    await settle();
+  }
+});
+
+it("what is laid out ahead is whole, or is not kept: with every number of steps", () => {
+  const cal = calendar(vevent("a", "DTSTART:20261104T090000Z", "RRULE:FREQ=DAILY;COUNT=4"), vevent("b", "DTSTART:20261001T090000Z", "RRULE:FREQ=WEEKLY;COUNT=6"));
+  const range = days(-3, 14);
+  const laid = (left: number, most?: number) => {
+    const work = layOut(cal, range, { steps: { left }, most });
+    let step = work.next();
+    while (!step.done) step = work.next();
+    return step.value;
+  };
+  const whole = laid(1_000)?.length;
+  const results = Array.from({ length: 40 }, (_, left) => ({ shown: laid(left)?.length, ahead: laid(left, 1_000)?.length }));
+  expect(results.filter(({ ahead }) => ahead !== undefined && ahead !== whole)).toEqual([]);
+  // no step more than the whole takes is asked for
+  expect(results.findIndex(({ ahead }) => ahead === whole)).toBe(results.findIndex(({ shown }) => shown === whole));
+});
+
 it("a calendar with exactly as many events as are laid out ahead is ready for the next days", async () => {
   const { cal, laid } = counted(calendar(...["a", "b", "c"].map((uid) => vevent(uid, "DTSTART:20261104T090000Z"))));
   const { occurrencesIn } = feedLayout(cal, always, 3);
@@ -188,6 +214,19 @@ it("a calendar with exactly as many events as are laid out ahead is ready for th
 });
 
 describe("the work in portions", () => {
+  it.each([
+    ["a series", calendar(vevent("1", "DTSTART;TZID=Europe/Berlin:20260101T090000", "RRULE:FREQ=DAILY")), 365],
+    ["many dates", calendar(vevent("1", "DTSTART:20250101T090000Z", `RDATE;TZID=Europe/Berlin:${Array.from({ length: 300 }, (_, i) => `2026${String(1 + Math.floor(i / 28)).padStart(2, "0")}${String(1 + (i % 28)).padStart(2, "0")}T090000`).join()}`)), 300],
+    ["dates taken out", calendar(vevent("1", "DTSTART:20260101T090000Z", `EXDATE;TZID=Europe/Berlin:${Array.from({ length: 300 }, (_, i) => `2026${String(1 + Math.floor(i / 28)).padStart(2, "0")}${String(1 + (i % 28)).padStart(2, "0")}T090000`).join()}`)), 300],
+    ["the count of the days before", calendar(vevent("1", "DTSTART;TZID=Europe/Berlin:19900101T090000", "RRULE:FREQ=DAILY;COUNT=11000")), 50],
+    ["events left out", calendar(...Array.from({ length: 300 }, (_, i) => vevent(`${i}`, "DTSTART:20260101T090000Z", "STATUS:CANCELLED"))), 600],
+  ])("%s of one event let the window answer in between", (_, cal, least) => {
+    const work = layOut(cal, { start: new Date(2026, 0, 1), end: new Date(2027, 0, 1) });
+    let pauses = 0;
+    while (!work.next().done) pauses++;
+    expect(pauses).toBeGreaterThanOrEqual(least);
+  });
+
   /** every look at the clock is a portion later */
   const slowComputer = () => {
     let now = 0;

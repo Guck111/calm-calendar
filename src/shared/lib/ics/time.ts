@@ -8,7 +8,8 @@ export type CustomZone = {
 };
 
 export type Duration = { days: number; ms: number };
-export type Period = { start: IcsTime; duration: Duration };
+/** with an end the length is told only by the clock: the time zone of the computer may change after the file was read */
+export type Period = { start: IcsTime } & ({ end: IcsTime } | { duration: Duration });
 
 /** time from the file as written: date, wall clock time, UTC or time zone */
 export type IcsTime = {

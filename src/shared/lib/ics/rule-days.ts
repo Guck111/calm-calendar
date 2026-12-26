@@ -2,8 +2,8 @@
 import type { IcsRule } from "./rule";
 import { dayNumber, daysInMonth, daysInYear, fromDayNumber } from "./time";
 
-/** How many more periods and days a large or old series may take */
-export type Steps = { left: number };
+/** How many more periods and days a large or old series may take; isOut: something was left out for want of them */
+export type Steps = { left: number; isOut?: boolean };
 
 /** BYMONTHDAY with a day counted from the end of the month too */
 const hasMonthDay = (monthDays: Set<number>, d: number, inMonth: number): boolean =>
