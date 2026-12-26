@@ -461,6 +461,24 @@ en call friday 13 at 8 north main street => Call at 8 north main street | 11-06 
 es mañana de 3pm a las 5 clase => 3pm clase | 11-05 05:00-06:00
 es mañana de 9am a las 5 trabajo => 9am trabajo | 11-05 05:00-06:00
 fr demain de 2 heures de l'après-midi à 4 heures de l'après-midi atelier => De l'après- à 4 heures de l'après-midi atelier | 11-05 12:00-14:00
+uk завтра після 9 години ранку до 6 години вечора => Після ранку до 6 години вечора | 11-05
+be заўтра пасля 9 гадзін раніцы да 6 гадзін вечара => Пасля раніцы да 6 гадзін вечара | 11-05
+de Essen halb 8 am Freitagabend => Essen halb 8 am Freitagabend | 11-04
+de Essen heute abends halb 8 => Essen abends halb 8 | 11-04
+en call half past 2 tomorrow afternoon => Call half past 2 afternoon | 11-05
+en call monday 9 at 12 Baker St #work => Call at 12 Baker St | 11-09 09:00-10:00
+en call monday 9 at 12 Baker St. visit => Call at 12 Baker St. visit | 11-09 09:00-10:00
+en dinner half past 7 friday evening => Dinner half past 7 evening | 11-06
+en half past 7 this evening call => Half past 7 this evening call | 11-04
+es cena mañana por la noche sobre las 7 y media => Cena por la noche sobre las 7 y media | 11-05
+es cena viernes noche sobre las 9 y media => Cena noche sobre las 9 y media | 11-06
+pt jantar amanhã à noite por volta das 7 e meia => Jantar à noite por volta das 7 e meia | 11-05
+ru завтра 9 часов врач, в 5 часов вечера кино => Врач, в 5 часов вечера кино | 11-05
+ru завтра после 4 часов вечера отчёт => После вечера отчёт | 11-05
+ru завтра после 9 часов утра до 6 часов вечера => После утра до 6 часов вечера | 11-05
+es cita a las 9 mañana 3-5pm clase => Cita 3-5pm clase | 11-05 09:00-10:00
+es cita mañana a las 9, clase de 3 a 5pm => Cita , clase de 3 a 5pm | 11-05 09:00-10:00
+be заўтра а 9 гадзін раніцы лекар, а 7 гадзін вечара кіно => Раніцы лекар, а 7 гадзін вечара кіно | 11-05
 `))("%s: «%s»: with two hours, or a part of the day that is not beside its hour, it is read as in 0.21.0", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });
 
@@ -503,5 +521,12 @@ es reunión mañana de las 3 a las 5pm => Reunión | 11-05 15:00-17:00
 es cena viernes 6 a las 8pm => Cena | 11-06 20:00-21:00
 de morgen früh halb 8 bis 7:45 Yoga => Früh Yoga | 11-05 07:30-07:45
 fr demain à 2 heures de l'après-midi atelier => Atelier | 11-05 14:00-15:00
+de Essen morgen halb 3 Uhr nachmittags => Essen | 11-05 14:30-15:30
+de Essen morgen halb 8 abends => Essen | 11-05 19:30-20:30
+en dinner tomorrow half past 7 in the evening => Dinner | 11-05 19:30-20:30
+es cena mañana a las 7 y media de la tarde => Cena | 11-05 19:30-20:30
+pt jantar amanhã às 7 e meia da noite => Jantar | 11-05 19:30-20:30
+ru завтра смена 2 часа в 5 часов вечера => Смена | 11-05 17:00-19:00
+de Freitag Vormittag halb 9 Kurs => Kurs | 11-06 08:30-09:30
 `))("%s: «%s»", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });

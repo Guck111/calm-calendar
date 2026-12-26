@@ -68,9 +68,6 @@ const hidesCopy = (h: HiddenCopy, e: CalendarEvent): boolean =>
   sameCalendar(e.calendarId, h.calendarId) &&
   ("id" in h ? e.id === h.id : e.recurringEventId === h.recurringEventId && isFrom(h.from, placed(e)));
 
-const hidesAnyCopy = (h: Hidden, e: CalendarEvent): boolean =>
-  hides(h, e) || (e.alsoIn ?? []).some(({ calendarId, id, recurringEventId }) => hides(h, { ...e, calendarId, id, recurringEventId }));
-
 export const withoutHidden = (events: CalendarEvent[], hidden: Hidden[]) => events.filter((e) => !hidden.some((h) => hides(h, e)));
 
 export const eventsHidden = createEvent<Hidden[]>();
@@ -173,8 +170,7 @@ export const $hidden = createStore<Hidden[]>([])
   // deleted here before the answer to its move came: the key stays, as the deletion goes by it
   .on(savedElsewhere, (list, { was, ...place }) =>
     list.map((h) => ([h, ...h.copies].some((copy) => "id" in copy && deleteKey(copy.calendarId, copy.id) === was) ? { ...h, copies: [...h.copies, place] } : h)))
-  // an earlier deletion of the event may hide another copy of it
-  .on(eventsRestored, (list, { hidden, events }) => list.filter((h) => h.key !== hidden.key && !events.some((e) => hidesAnyCopy(h, e))))
+  .on(eventsRestored, (list, { hidden }) => list.filter(({ key }) => key !== hidden.key))
   .on(hidingEnded, (list, keys) => list.filter(({ key }) => !keys.includes(key)));
 
 /** Number of the latest event request. A response to an older one is not applied: the week was already paged

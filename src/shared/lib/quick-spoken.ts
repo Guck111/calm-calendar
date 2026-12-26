@@ -42,12 +42,10 @@ const moved = (phrase: string, clock: string, part: Part, said: string, rest: (s
   const meant = by24(hour, part);
   return meant === null ? phrase : rest(meant === hour ? "" : ` ${said}`);
 };
-/** «halb 8» or "half past 7". With a part of the day before it that is not right beside it and its day the phrase stays as it
- *  was said, all day: read as an hour of the morning, the mistake would not be seen */
-const halfAlone = (parts: string, half: string, said: (hour: string, part?: string) => string) => (phrase: string): string => {
-  const partAt = phrase.search(new RegExp(`(?<!\\p{L})(?:${parts})(?!\\p{L})`, "iu"));
-  return phrase.replace(all(half), (form: string, hour: string, part: string | undefined, start: number) => (partAt >= 0 && partAt < start ? form : said(hour, part)));
-};
+/** «halb 8» or "half past 7". With a part of the day in the phrase that does not belong to it the phrase stays as it was said, all
+ *  day: read as an hour of the morning, the mistake would not be seen. own: the half with the part of the day that does */
+const halfAlone = (parts: string, own: string, half: string, said: string | ((form: string, hour: string, part?: string) => string)) => (phrase: string): string =>
+  new RegExp(`(?<!\\p{L})(?:${parts})(?!\\p{L})`, "iu").test(phrase.replace(all(own), "")) ? phrase : phrase.replace(all(half), said as string);
 
 /** Russian, Ukrainian and Belarusian. at: before an hour; edges: the same with the words of a range; hours: «часа», «часов»;
  *  parts: how a part of the day is said alone, and after an hour */
@@ -64,7 +62,7 @@ const slavic = ({ at, edges, hours, parts, to }: { at: string; edges: string; ho
     return /веч/u.test(part) ? moved(phrase, clock, "evening", part, rest) : rest(` ${part}`);
   };
   const withHours = all(`((?:${edges})\\s+(${HOUR}))\\s+(?:${hours})\\s+(${after})`);
-  const bareHours = firstOf(`(?:${edges})\\s+${HOUR}\\s+(?:${hours})${R}(?!\\s+(?:${after})${R})`);
+  const bareHours = firstOf(`п\\p{L}+\\s+${HOUR}\\s+(?:${hours})|(?:(?:${edges})\\s+${HOUR}|[7-9]|1\\d|2[0-3])\\s+(?:${hours})${R}(?!\\s+(?:${after})${R})`);
   return [
     // «в 3 часа дня», «с 2 часов дня до 5 часов вечера». «С 9 часов до 6 часов вечера» stays as it was: there «9 часов» is a length for the parsers
     (phrase) => (bareHours.test(phrase) ? phrase : phrase.replace(withHours, (form: string, time: string, clock: string, part: string) => withPart(form, time, clock, part.toLowerCase()))),
@@ -102,7 +100,7 @@ const DE_DAY = "morgen|[üu]e?bermorgen|montag|dienstag|mittwoch|donnerstag|frei
 
 /** «früh», «Vormittag» are the morning */
 const DE_PARTS: Partial<Record<string, Part>> = { n: "day", a: "evening" };
-const DE_HALF_PARTS: [word: RegExp, part: Part][] = [[/^(?:nach)?mittag/iu, "day"], [/^abend/iu, "evening"], [/^nacht/iu, "night"]];
+const DE_HALF_PARTS: [word: RegExp, part: Part][] = [[/^(?:nach)?mittag/iu, "day"], [/abend/iu, "evening"], [/nacht/iu, "night"]];
 /** «halb 8» is 7:30 */
 const beforeHalf = (h: string): number => (h === "1" ? 12 : Number(h) - 1);
 
@@ -142,7 +140,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
       (phrase, day, part, h) => inPart(phrase, Number(h), EN_PARTS[part.toLowerCase()] ?? "morning", (hour) => `${/this/iu.test(day) ? "today" : day} ${hour}:30`)],
     [all(`${EN_HALF}(?=${EN_SAID})(?:\\s*([ap])\\.?m\\.?)?(?:\\s+(?:in\\s+the\\s+(morning|afternoon|evening)|at\\s+(night)))?`),
       (phrase, h, own, part, night) => enPart(phrase, h, part ?? night, own, (said) => `${h}:30${own ? `${own}m` : said}`)],
-    halfAlone("(?:after)?noon|morning|evening|night", `${EN_HALF}(?!${EN_SAID})()`, (h) => `${h}:30`),
+    halfAlone("(?:after)?noon|morning|evening|night", `${EN_HALF}(?:${EN_SAID})`, `${EN_HALF}(?!${EN_SAID})`, "$1:30"),
     // "tomorrow morning at 9", but not "every morning at 9"
     [all(`((?:${EN_DAY})\\s+)(morning|afternoon|evening|night)\\s+at\\s+(${HOUR}${MINUTES}?)(\\s*([ap])\\.?m)?(?!\\s*[ap]\\.?m)${NO_RANGE}(?!\\s+(?:to|until|till)\\s+\\d)`),
       (phrase, day, part, clock, own, half) => enPart(phrase, clock, part, half, (said) => `${day}at ${clock}${own ?? said}`), "alone"],
@@ -151,7 +149,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
     // «Freitag Abend halb 8», «Freitagabend gegen halb 8»
     [firstOf(`((?:${DE_DAY})|heute(?!\\s+abend))\\s*(fr[üu]h|(?:vormittag|nachmittag|mittag|abend|nacht)s?),?\\s+(?:(?:um|gegen)\\s+)?halb\\s+(1[0-2]|[1-9])(?!\\s+am\\s+(?:nachmittag|abend)|(?:\\s+uhr)?\\s*(?:bis|[-–—])\\s*(?:\\d|halb))`),
       (phrase, day, part, h) => inPart(phrase, beforeHalf(h), DE_HALF_PARTS.find(([word]) => word.test(part))?.[1] ?? "morning", (hour) => `${day} ${hour}:30`)],
-    halfAlone("(?!(?<=heute\\s+)abend)\\p{L}*(?:abend|mittag|nacht)s?", "halb\\s+(1[0-2]|[1-9])(?:\\s+am\\s+(nachmittag|abend))?", (h, part) => `${beforeHalf(h)}:30${part ? ` ${part}s` : ""}`),
+    halfAlone("(?!(?<=heute\\s+)abend(?!s))\\p{L}*(?:abend|mittag|nacht)s?", "halb\\s+\\d+(?:\\s+uhr)?\\s+(?:am\\s+)?(?:nachmittag|vormittag|abend|nacht)s?", "halb\\s+(1[0-2]|[1-9])(?:\\s+am\\s+(nachmittag|abend))?", (_, h, part) => `${beforeHalf(h)}:30${part ? ` ${part}s` : ""}`),
     [new RegExp(`${L}((?:(?:${DE_DAY})|heute(?!\\s+abend))\\s+)(fr[üu]h|vormittag|nachmittag|abend)\\s+(um\\s+(${HOUR}${MINUTES}?)(?:\\s+uhr)?)(?!\\s+uhr)${NO_RANGE}(?!\\s+bis\\s+\\d)${R}`, "giu"),
       (phrase, day, part, time, clock) => moved(phrase, clock, DE_PARTS[part[0].toLowerCase()] ?? "morning", `${part}s`, (said) => day + time + said), "alone"],
   ],
@@ -163,7 +161,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
     [firstOf(`(?<!\\d\\s+(?:a|hasta|y)\\s+(?:las?\\s+)?)((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)${ES_PM}(?:(${ES_TO})${ES_PM})?(?!(?:${ES_TO})\\d)`),
       (_, at, h, m, part, to, endH, endM, endPart) => `${at}${clockOf(h, m, part)}${to ? to + clockOf(endH, endM, endPart) : ""}`, "first"],
     [all("(las?\\s+[1-5])\\s+y\\s+media\\s+de\\s+la\\s+noche"), "$1:30"],
-    [all("(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)"), "$1:30"],
+    halfAlone("tarde|noche|por\\s+la\\s+ma[ñn]ana", "de\\s+la\\s+(?:tarde|noche)|por\\s+la\\s+(?:ma[ñn]ana|tarde|noche)(?=\\s+a\\s+las?\\s)", "(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)", "$1:30"),
     [all(`(?<!hoy\\s+)${ES_PART}\\s+(a\\s+las?\\s+(${HOUR}${MINUTES}?)(?:\\s*h)?)(?!\\s*h${R})${NO_RANGE}(?!\\s+(?:a|hasta)\\s)`), (phrase, part, time, clock) => romancePart(phrase, clock, part, `de la ${part}`, (said) => time + said), "alone"],
   ],
   fr: [
@@ -177,7 +175,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
   ],
   pt: [
     [all("((?:[àa]s?|das?)\\s+[1-5])\\s*(?:h|horas?)?\\s+e\\s+meia\\s+da\\s+noite"), "$1:30"],
-    [all("((?:[àa]s?|das?)\\s+(?:1[0-2]|[1-9]))\\s*(?:h|horas?)?\\s+e\\s+meia(?!\\s+hora)"), "$1:30"],
+    halfAlone("tarde|noite|(?:de|pela)\\s+manh[ãa]", "da\\s+(?:tarde|noite|manh[ãa])|(?:de|[àa]|pela)\\s+(?:tarde|noite|manh[ãa])(?=\\s+[àa]s?\\s)", "((?:[àa]s?|das?)\\s+(?:1[0-2]|[1-9]))\\s*(?:h|horas?)?\\s+e\\s+meia(?!\\s+hora)", "$1:30"),
     [all(`((?:${PT_DAY})\\s+)(?:de|[àa]|pela)\\s+(manh[ãa]|tarde|noite)\\s+([àa]s?\\s+(${HOUR}(?:[:.h][0-5]\\d)?)(?:\\s*(?:hr?s|h|horas?))?)(?!\\s*(?:hr?s|h|horas?)${R})${NO_RANGE}(?!\\s+(?:[àa]s?|at[ée])\\s)`),
       (phrase, day, part, time, clock) => romancePart(phrase, clock, part, `da ${part}`, (said) => day + time + said), "alone"],
     room("sala|mesa", "[àa]s"),
@@ -188,12 +186,12 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
  *  is the hour is for the parser to find, and a form written another way would only change its choice */
 const timesOf = (times: string, to: string): RegExp => all(`(?:${times})(?:\\s*(?:${to}|[-–—])\\s*(?:${times}|\\d{1,2}${MINUTES}?))?`);
 /** sure: the parts of the day that make a number an hour with no other word: «3 дня» are three days */
-const slavicTimes = (edges: string, hours: string, sure: string, to: string): RegExp =>
-  timesOf(`${HOUR}${MINUTES}?\\s+(?:(?:${hours})\\s+дня|(?:(?:${hours})\\s+)?(?:${sure}))|(?:${edges})\\s+${HOUR}${MINUTES}?(?:\\s+(?:${hours}))?(?:\\s+(?:дня|${sure}))?|${HOUR}:[0-5]\\d`, to);
+const slavicTimes = (edges: string, hours: string, sure: string): RegExp =>
+  timesOf(`${HOUR}${MINUTES}?\\s+(?:(?:${hours})\\s+дня|(?:(?:${hours})\\s+)?(?:${sure}))|(?:${edges})\\s+${HOUR}${MINUTES}?(?:\\s+(?:${hours}))?(?:\\s+(?:дня|${sure}))?|${HOUR}:[0-5]\\d`, "до|да");
 const TIMES: Partial<Record<Lang, RegExp>> = {
-  ru: slavicTimes("в|к|с|до|после", "час(?:а|ов|у|ам)?", "утра|вечера|ночи", "до"),
-  uk: slavicTimes("об?|з|із|від|до|після", "годин[иіау]?", "ранку|вечора|ночі", "до"),
-  be: slavicTimes("а|[уўв]|з|ад|да|пасля", "гадзін[еыау]?", "раніцы|вечара|ночы", "да"),
+  ru: slavicTimes("в|к|с|до|после", "час(?:а|ов|у|ам)?", "утра|вечера|ночи"),
+  uk: slavicTimes("об?|з|із|від|до|після", "годин[иіау]?", "ранку|вечора|ночі"),
+  be: slavicTimes("а|[уўв]|з|ад|да|пасля", "гадзін[еыау]?", "раніцы|вечара|ночы"),
   en: timesOf(`(?:(?:at|from|around|about|by|after|before|until|till)\\s+)?(?:half\\s+past\\s+\\d{1,2}|${HOUR}:[0-5]\\d|${HOUR}(?=\\s*[ap]\\.?m(?!\\p{L})))(?:\\s*[ap]\\.?m\\.?)?|(?:at|from)\\s+${HOUR}|noon|midnight`, "to|until|till"),
   de: timesOf(`(?:(?:um|von|ab|gegen|bis)\\s+)?(?:halb\\s+\\d{1,2}|${HOUR}(?:[:.][0-5]\\d)?(?=\\s+uhr)|${HOUR}:[0-5]\\d)(?:\\s+uhr)?|(?:um|von|ab)\\s+${HOUR}`, "bis"),
   fr: timesOf(`(?:à|entre)\\s+${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?|${HOUR}:[0-5]\\d`, "à|et|jusqu['’]à"),

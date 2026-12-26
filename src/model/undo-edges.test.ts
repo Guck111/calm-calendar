@@ -640,16 +640,6 @@ describe("deletion log edge cases", () => {
         }
       });
 
-      it("after Undo nothing of the first deletion hides the other copy, also when that copy comes on screen alone", async () => {
-        const app = await google({ events: [host], left: [change({ ...guest, alsoIn: undefined })], answers: [limit] });
-        expect(app.shown()).toEqual(["host"]);
-        await allSettled(deleteRequested, { scope: app.scope, params: request(host) });
-        await allSettled(undoClicked, { scope: app.scope });
-        app.state.events = [{ ...guest, alsoIn: undefined }];
-        await app.refresh();
-        expect(app.shown()).toEqual(["guest"]);
-      });
-
       it("the organizer's account does not answer now: the same copy again takes the place of the one that waits", async () => {
         const alone = { ...guest, alsoIn: undefined };
         const sameCopy = await waiting(change(guest), alone);
