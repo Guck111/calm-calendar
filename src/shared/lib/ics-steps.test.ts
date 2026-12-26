@@ -54,6 +54,43 @@ describe("the work for large and old series", () => {
     expect(1_000 - steps.left).toBeLessThanOrEqual(120);
   });
 
+  it("a finished all-day series takes as few", () => {
+    const steps = { left: 1_000 };
+    expandIcs(parseIcs(ics(vevent("UID:1", "DTSTART;VALUE=DATE:20200101", "RRULE:FREQ=WEEKLY;COUNT=60"))), november, "cal", "ics", steps);
+    expect(1_000 - steps.left).toBeLessThanOrEqual(120);
+  });
+
+  it.each([
+    ["the year 100", 1, "0100", 1], ["1970", 45, "1970", 45], ["the year 100, more zones than there are steps for", 418, "0100", undefined],
+  ])("yearly series from %s, each in a zone of its own, take a limited number of looks at the zones", async (_, many, year, shown) => {
+    vi.resetModules();
+    const [{ parseIcs }, { expandIcs }] = [await import("./ics/parse"), await import("./ics.test-utils")];
+    const zones = Intl.supportedValuesOf("timeZone").slice(0, many);
+    const calendar = parseIcs(ics(...zones.map((zone) => vevent(`UID:${zone}`, `DTSTART;TZID=${zone}:${year}1105T090000`, "RRULE:FREQ=YEARLY;COUNT=5000"))));
+    const convert = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    const events = expandIcs(calendar, november, "cal", "ics");
+    const { length } = convert.mock.calls;
+    vi.restoreAllMocks();
+    if (shown !== undefined) expect(events).toHaveLength(shown);
+    // 190 years of 120 looks for one zone, and 3,000 years of them for all zones of a file
+    expect(length).toBeLessThan(Math.min(many * 30_000, 500_000));
+  });
+
+  it("one zone written in other letters is read once", async () => {
+    vi.resetModules();
+    const [{ parseIcs }, { expandIcs }] = [await import("./ics/parse"), await import("./ics.test-utils")];
+    const looks = (zone: string) => {
+      const calendar = parseIcs(ics(vevent("UID:1", `DTSTART;TZID=${zone}:19700101T090000`, "RRULE:FREQ=YEARLY;COUNT=50")));
+      const convert = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+      expandIcs(calendar, november, "cal", "ics");
+      const { length } = convert.mock.calls;
+      vi.restoreAllMocks();
+      return length;
+    };
+    expect(looks("Europe/Madrid")).toBeGreaterThan(3_000);
+    expect(looks("europe/MADRID")).toBeLessThan(100);
+  });
+
   it("a zone of the file that goes forward by day: a series with a COUNT ends on the same day whatever days are shown", () => {
     const zone = [
       "BEGIN:VTIMEZONE", "TZID:Own", "BEGIN:STANDARD", "DTSTART:20120101T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0000", "END:STANDARD",
@@ -284,6 +321,10 @@ describe("lengths and lists out of the ordinary", () => {
     const [event] = expandIcs(calendar, { start: new Date(2026, 2, 8), end: new Date(2026, 2, 9) }, "cal", "ics");
     vi.unstubAllEnvs();
     expect([event.start, event.end].map((t) => t.toISOString())).toEqual(["2026-03-08T06:30:00.000Z", "2026-03-08T07:30:00.000Z"]);
+  });
+
+  it.each(["EXDATE:20261020T090000Z", "EXDATE;VALUE=DATE:20261020"])("an added period taken out is not shown, however long before it began: %s", (out) => {
+    expect(dates(ics(vevent("UID:1", "DTSTART:20260901T090000Z", "DURATION:PT1H", "RDATE;VALUE=PERIOD:20261020T090000Z/P30D", out)))).toEqual([]);
   });
 
   it.each(["20261110T090000Z", "20261110T080000Z"])("an added period that ends at its start or before it (%s) is no event", (end) => {

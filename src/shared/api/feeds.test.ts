@@ -167,6 +167,38 @@ describe("subscription events", () => {
     expect(await Promise.all([one, two])).toEqual([["Йога", "Матч"], ["Йога", "Матч"]]);
   });
 
+  it("the answer of an earlier download takes the place of the saved file shown when the refresh failed", async () => {
+    stored.set(SAVED, ics(vevent("old", "Старое", 4)));
+    const answers: { done: (text: string) => void; fail: (e: unknown) => void }[] = [];
+    fetchFeed.mockImplementation(() => new Promise<string>((done, fail) => answers.push({ done, fail })));
+    const before = titles();
+    forgetFeeds();
+    const refreshed = titles();
+    answers[1].fail(offline);
+    expect(await refreshed).toEqual(["Старое"]);
+    await titles();
+    expect(answers).toHaveLength(2);
+    answers[0].done(YOGA);
+    expect(await before).toEqual(["Йога", "Матч"]);
+    expect(stored.get(SAVED)).toBe(YOGA);
+  });
+
+  it("without network the file in memory is shown before an earlier saved one, and kept for a while", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 4, 9), toFake: ["Date"] });
+    stored.set(SAVED, ics(vevent("old", "Старое", 4)));
+    const large = YOGA.replace("Йога", `Йога${"!".repeat(1_500_000)}`);
+    fetchFeed.mockResolvedValueOnce(large);
+    expect((await titles())[0]).toContain("Йога");
+    forgetFeeds();
+    fetchFeed.mockRejectedValue(offline);
+    expect((await titles())[0]).toContain("Йога");
+    await titles();
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(10 * 60_000);
+    await titles();
+    expect(fetchFeed).toHaveBeenCalledTimes(3);
+  });
+
   it("the end of an earlier download leaves the one of the refresh to all who ask", async () => {
     const answers: ((text: string) => void)[] = [];
     fetchFeed.mockImplementation(() => new Promise<string>((done) => answers.push(done)));
@@ -272,8 +304,7 @@ describe("subscription events", () => {
     forgetFeeds();
     fetchFeed.mockResolvedValueOnce("<html></html>");
     expect(await titles()).toEqual(["Йога", "Матч"]);
-    stored.delete(SAVED);
-    forgetFeeds();
+    dropFeedCache(FEED_ID);
     fetchFeed.mockResolvedValueOnce("<html></html>");
     await expect(titles()).rejects.toEqual({ kind: "other", message: t.settings.feedNotIcs });
   });

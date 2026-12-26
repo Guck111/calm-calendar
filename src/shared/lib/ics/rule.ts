@@ -2,8 +2,9 @@
 // FREQ DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (and "2nd Tuesday"), BYMONTHDAY, BYMONTH.
 // A rule with anything else (BYSETPOS…) shows only the first event of the series — better one correct than many wrong.
 import { localTimeZone } from "@/shared/lib/date";
+import { zoneOffset } from "@/shared/lib/tz";
 import { ruleDays, type Steps } from "./rule-days";
-import { dayNumber, fromDayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
+import { DAY_MS, dayNumber, type IcsTime, onDay, parseTime, timeAt, toInstant, wallStamp } from "./time";
 
 type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 const WEEKDAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -77,38 +78,44 @@ const isThere = (time: IcsTime): boolean =>
 /** the shortest change of a clock and back took a week: Brazil, October 2000 */
 const BLOCK_DAYS = 6;
 const BLOCKS = 60;
-/** By zone and part of the calendar, the days on which its clock was changed. Finding a time in its zone is a hundred times
- *  the rest of the work for a day, and the series of a file share a few zones */
+const partOf = (day: number): number => Math.floor(day / (BLOCKS * BLOCK_DAYS));
+/** before the first zones by law every place had one time of its own */
+const FIRST_PART = partOf(dayNumber(1840, 1, 1));
+/** a file with hundreds of old zones may not take the computer for long: its steps end first */
+const PART_STEPS = 5_000;
+/** By zone and part of the calendar, the days on which its clock may have been changed. Finding a time in its zone is a
+ *  hundred times the rest of the work for a day, and the series of a file share a few zones */
 const changeDays = new Map<string, Map<number, Set<number>>>();
 
 const readChangeDays = (zone: string, part: number): Set<number> => {
-  const offsetAt = (day: number): number => {
-    const { y, mo, d } = fromDayNumber(day);
-    const noon = { y, mo, d, time: { h: 12, mi: 0, s: 0 }, zone };
-    return wallStamp(noon) - toInstant(noon).getTime();
-  };
+  const offsetAt = (day: number): number => zoneOffset(zone, new Date(day * DAY_MS));
   const isChanged = (from: number, to: number): boolean => offsetAt(from) !== offsetAt(to);
   return new Set(
     Array.from({ length: BLOCKS }, (_, i) => (part * BLOCKS + i) * BLOCK_DAYS)
-      .filter((block) => isChanged(block - 1, block + BLOCK_DAYS))
+      // the midnight is of Greenwich: with a day more on each side it is before and after the day in any zone
+      .filter((block) => isChanged(block - 1, block + BLOCK_DAYS + 1))
       .flatMap((block) => Array.from({ length: BLOCK_DAYS }, (_, i) => block + i))
-      .filter((day) => isChanged(day - 1, day + 1)),
+      .filter((day) => isChanged(day - 1, day + 2)),
   );
 };
 
 /** Tells the days on which the clock may skip a time: an earlier day that is none of them is counted without a look at the clock */
-const mayBeSkipped = (first: IcsTime): ((day: number) => boolean) => {
-  // a zone described in the file is quick to ask
-  if (first.customZone) return () => true;
-  // a date without a time and a time in UTC are always there: a needless look at them is short
-  const zone = first.zone ?? localTimeZone();
+const mayBeSkipped = (first: IcsTime, steps: Steps): ((day: number) => boolean) => {
+  // these are quick to ask; the first two are always there
+  if (!first.time || first.utc || first.customZone) return () => true;
+  // Stryker disable next-line MethodExpression: the letters only have to be of one kind
+  const zone = (first.zone ?? localTimeZone()).toLowerCase();
   const parts = changeDays.get(zone) ?? new Map<number, Set<number>>();
   changeDays.set(zone, parts);
-  return (day) => {
-    const part = Math.floor(day / (BLOCKS * BLOCK_DAYS));
-    const days = parts.get(part) ?? readChangeDays(zone, part);
+  const read = (part: number): Set<number> => {
+    steps.zones = (steps.zones ?? 0) + PART_STEPS;
+    const days = readChangeDays(zone, part);
     parts.set(part, days);
-    return days.has(day);
+    return days;
+  };
+  return (day) => {
+    const part = Math.max(partOf(day), FIRST_PART);
+    return (parts.get(part) ?? read(part)).has(day);
   };
 };
 
@@ -121,7 +128,7 @@ export function* ruleStarts(first: IcsTime, rule: IcsRule, earliest: number, las
   const from = count <= lastDay - start ? start + 1 : Math.max(start + 1, earliest);
   const until = rule.until ? toInstant(untilTime(rule.until, first)) : null;
   // the days before the first needed one only count toward COUNT
-  const isDoubtful = mayBeSkipped(first);
+  const isDoubtful = mayBeSkipped(first, steps);
   let produced = 1;
   if (produced >= count) return;
   for (const day of ruleDays(rule, start, from, lastDay, steps)) {

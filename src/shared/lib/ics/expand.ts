@@ -61,7 +61,7 @@ function* occurrenceStarts(e: IcsEvent, range: DateRange, durationMs: number, ad
   if (rule) {
     // Old occurrences count toward COUNT, but not toward the limit of returned dates.
     let remaining = MAX_OCCURRENCES - Number(dayOf(first) >= earliest);
-    const steps = { left: Math.min(EVENT_STEPS, fileSteps.left) };
+    const steps: Steps = { left: Math.min(EVENT_STEPS, fileSteps.left) };
     const given = steps.left;
     for (const time of ruleStarts(first, rule, earliest, lastDay, steps)) {
       yield;
@@ -70,7 +70,7 @@ function* occurrenceStarts(e: IcsEvent, range: DateRange, durationMs: number, ad
       if (--remaining === 0) break;
     }
     if (steps.left < 0 || remaining === 0) fileSteps.isOut = true;
-    fileSteps.left -= Math.max(0, given - steps.left - STEPS_SHOWN * out.length);
+    fileSteps.left -= Math.max(0, given - steps.left - STEPS_SHOWN * out.length) + (steps.zones ?? 0);
   }
   const more = [...e.rdates.filter(near), ...added];
   if (more.length) {
@@ -82,7 +82,9 @@ function* occurrenceStarts(e: IcsEvent, range: DateRange, durationMs: number, ad
       out.push(time);
     }
   }
-  const removed = yield* momentSet(e.exdates.filter(near));
+  // a long period that began far from the range may be taken out as well
+  const addedDays = new Set(added.map(dayOf));
+  const removed = yield* momentSet(e.exdates.filter((t) => near(t) || addedDays.has(dayOf(t))));
   return out.filter((t) => !removed.has(t));
 }
 

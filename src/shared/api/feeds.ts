@@ -83,7 +83,8 @@ const keepInMemory = ({ id, url }: Feed, text: string, number: number): Loaded =
   const known = memory.get(id);
   // a later download was answered first
   if (known && Math.max(known.asked, number) !== number) return known;
-  const place = { url, asked: number, at: number > askedBefore ? Date.now() : -Infinity };
+  const isSaved = number === 0;
+  const place = { url, asked: number, at: isSaved || number > askedBefore ? Date.now() : -Infinity };
   const content = withoutStamps(text);
   if (known?.content === content) return Object.assign(known, place);
   const cal = parseIcs(text);
@@ -105,9 +106,13 @@ const download = async (feed: Feed): Promise<Loaded> => {
     }
     return loaded;
   } catch (e) {
+    // what is in memory is later than what is saved: a file that has grown too large for the storage is only there
+    const known = memory.get(feed.id);
+    if (known) return Object.assign(known, { at: Date.now() });
     const saved = readText(savedKey(feed.id));
     if (saved === null) throw e;
-    return keepInMemory(feed, saved, number);
+    // any answer still on its way is later than the saved one
+    return keepInMemory(feed, saved, 0);
   }
 };
 
