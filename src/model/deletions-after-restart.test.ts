@@ -165,6 +165,10 @@ describe("the log of deletions on the disk", () => {
     ["of a day with a time in place of its date", { draft: { ...draft, originalStart: { date: "2026-11-04T09:00:00Z" } }, scope: "following" }],
     ["of a day with a damaged start of its date", { draft: { ...draft, originalStart: { date: "02026-11-04" } }, scope: "following" }],
     ["of a day with its date in a list", { draft: { ...draft, originalStart: { date: ["2026-11-04"] } }, scope: "following" }],
+    ["with times that cannot be read at all", { draft: { ...draft, originalTimes: { zone: "UTC", start: { toString: null }, end: "2026-11-04T10:00:00.000Z" } }, scope: "following" }],
+    ["with a damaged end", { draft: { ...draft, originalTimes: { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: { toString: null } } }, scope: "following" }],
+    ["with a start that is read as 1970", { draft: { ...draft, originalTimes: { zone: "UTC", start: null, end: "2026-11-04T10:00:00.000Z" } }, scope: "following" }],
+    ["with times in a damaged zone", { draft: { ...draft, originalTimes: { zone: 5, start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" } }, scope: "following" }],
     ["with an empty answer to give back", { draft: { ...draft, answersBack: [{}] }, scope: "following" }],
     ["with an answer to give back without its series", { draft: { ...draft, answersBack: [{ id: "d", guests: [] }] }, scope: "following" }],
     ["with an answer to give back without its guests", { draft: { ...draft, answersBack: [{ id: "d", series: [] }] }, scope: "following" }],
@@ -183,7 +187,7 @@ describe("the log of deletions on the disk", () => {
   });
 
   it("with every kind of whole entry loses none and says nothing", async () => {
-    const whole = [{ ...draft, guests: [{ email: "a@x" }], answersBack: [], movingTo: CAL }, { ...draft, recurringEventId: undefined, originalStart: undefined }, { ...draft, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d", guests: [{ email: "a@x" }], series: [] }] }, { ...draft, guests: [], alsoIn: [] }, { ...draft, alsoIn: [copy, { ...copy, readOnly: true, recurringEventId: "ws", notifiesGuests: true }, { ...copy, notifiesGuests: false }] }];
+    const whole = [{ ...draft, guests: [{ email: "a@x" }], answersBack: [], movingTo: CAL, originalTimes: { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" } }, { ...draft, recurringEventId: undefined, originalStart: undefined }, { ...draft, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d", guests: [{ email: "a@x" }], series: [] }] }, { ...draft, guests: [], alsoIn: [] }, { ...draft, alsoIn: [copy, { ...copy, readOnly: true, recurringEventId: "ws", notifiesGuests: true }, { ...copy, notifiesGuests: false }] }];
     disk.set(LOG, JSON.stringify(whole.flatMap((d) => ["this", "following"].map((scope) => ({ draft: d, scope })))));
     expect((await start()).waiting()).toHaveLength(10);
     expect(logError).not.toHaveBeenCalled();

@@ -14,12 +14,14 @@ const isTrue: Check = (v) => v === true;
 const isCopy = has({ id: isText, calendarId: isText, recurringEventId: orNone(isText), own: orNone(isTrue), readOnly: orNone(isTrue), notifiesGuests: orNone((v) => typeof v === "boolean") });
 const looksLike = (form: RegExp): Check => (v) => typeof v === "string" && form.test(v);
 /** a damaged time may be read as one of 1970 or 2001, before the series, and the whole of it would go */
-const isTime = has({ date: orNone(looksLike(/^\d{4}-\d\d-\d\d$/)), dateTime: orNone(looksLike(/^\d{4}-\d\d-\d\dT\d\d:\d\d/)), timeZone: orNone(isText) });
+const isMoment = looksLike(/^\d{4}-\d\d-\d\dT\d\d:\d\d/);
+const isTime = has({ date: orNone(looksLike(/^\d{4}-\d\d-\d\d$/)), dateTime: orNone(isMoment), timeZone: orNone(isText) });
 const isGuestList = listOf(has({}));
 /** with any of these the whole series goes */
 const isAnswer = has({ id: isText, guests: isGuestList, series: isGuestList });
 const isDraft = has({
   id: isText, calendarId: isText, originalCalendarId: orNone(isText), movingTo: orNone(isText), recurringEventId: orNone(isText), originalStart: orNone(isTime),
+  originalTimes: orNone(has({ zone: isText, start: isMoment, end: isMoment })),
   guests: orNone(isGuestList), alsoIn: orNone(listOf(isCopy)), answersBack: orNone(listOf(isAnswer)),
 });
 /** What is deleted, how much of its series and who hears of it is told by these fields: an entry with one of them damaged
