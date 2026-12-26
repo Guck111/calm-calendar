@@ -148,9 +148,9 @@ const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => 
   const [uid, wasSeries] = [old?.iCalUID, old?.recurringEventId === raw.id];
   const isMeeting = (e: RawEvent) => uid !== undefined && e.iCalUID === uid;
   // as areOneMeeting tells it: another day of the series may be at the same time
-  const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && before.some((s) => startOf(s.event, s.zone) === startOf(e, zone) && (s.event.id === e.id || plannedAt(s.event, s.zone) === plannedAt(e, zone)));
+  const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && before.some((s) => startOf(s.event, s.zone) === startOf(e, zone) && plannedAt(s.event, s.zone) === plannedAt(e, zone));
   const zone = answers.find((a) => a.calendar === calendar)?.zone;
-  const [start, end] = [inItsZone(raw.start, zone), inItsZone(raw.end, raw.start?.timeZone, zone)];
+  const [start, end, originalStartTime] = [inItsZone(raw.start, zone), ...[raw.end, raw.originalStartTime].map((t) => inItsZone(t, raw.start?.timeZone, zone))];
   const comes = { ...raw, start, end, attendees: guestsAfter(raw, old?.attendees) };
   amendEvents((other) => {
     if (other === calendar) return { goes: isIt, comes };
@@ -159,6 +159,6 @@ const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => 
     }
     if (isSame(other, from)) return { goes: isIt };
     const copy = saved.find((s) => s.calendar === other && isCopy(s.event, s.zone))?.event;
-    return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start, end, originalStartTime: raw.originalStartTime } };
+    return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start, end, originalStartTime } };
   });
 };

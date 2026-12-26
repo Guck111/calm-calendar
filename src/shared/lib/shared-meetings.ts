@@ -16,18 +16,13 @@ export const areOtherDays = (a: CalendarEvent, b: CalendarEvent): boolean => Mat
  *  hence the start */
 export const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${plannedAt(e)}|${e.start.getTime()}`;
 
-const idAt = (e: CalendarEvent) => `${e.iCalUID}|${e.id}|${e.start.getTime()}`;
-
-/** For two copies: the same id proves it too, for a copy that does not name its day */
-export const areOneMeeting = (a: CalendarEvent, b: CalendarEvent): boolean =>
-  a.iCalUID !== undefined && (meetingKey(a) === meetingKey(b) || idAt(a) === idAt(b));
+export const areOneMeeting = (a: CalendarEvent, b: CalendarEvent): boolean => a.iCalUID !== undefined && meetingKey(a) === meetingKey(b);
 
 const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
-  const meetings = events.filter((e) => e.iCalUID);
-  const keyById = new Map(meetings.filter((e) => e.originalStart).map((e) => [idAt(e), meetingKey(e)]));
   const groups = new Map<string, CalendarEvent[]>();
-  for (const e of meetings) {
-    const key = keyById.get(idAt(e)) ?? meetingKey(e);
+  for (const e of events) {
+    if (!e.iCalUID) continue;
+    const key = meetingKey(e);
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   return groups;

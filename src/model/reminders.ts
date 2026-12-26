@@ -7,6 +7,7 @@ import { listEvents } from "@/shared/api/calendar";
 import { readFresh } from "@/shared/api/pages";
 import { canWrite } from "@/shared/api/load";
 import { inEach } from "@/shared/api/written";
+import { eventKey } from "@/shared/api/ref";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { eventColor } from "@/shared/lib/colors";
 import { daysBetween, formatTimeRange, toDateKey } from "@/shared/lib/date";
@@ -15,7 +16,7 @@ import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, withoutHidden } from "./events";
+import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -189,6 +190,16 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
 const givenKeys: GivenKeys = new Map();
 signOutFx.done.watch(({ params: account }) => {
   for (const [copy, given] of givenKeys) if (!account || given.account === account) givenKeys.delete(copy);
+});
+
+/** an event moved to another calendar, and with a series its days, keeps the reminder it had there */
+savedElsewhere.watch(({ was, calendarId, id }) => {
+  for (const [copy, given] of [...givenKeys]) {
+    const rest = copy.slice(was.length);
+    if (!copy.startsWith(was) || !/^[\u0000_]/.test(rest)) continue;
+    givenKeys.delete(copy);
+    givenKeys.set(`${eventKey(calendarId, id)}${rest}`, given);
+  }
 });
 
 /** the schedule goes to Rust as a whole and replaces the previous one */

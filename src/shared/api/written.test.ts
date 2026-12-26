@@ -189,11 +189,20 @@ describe("a change Google took, put into the events read before it", () => {
     expect(mergeSharedMeetings([...after[MINE], ...after[WORK]], new Set()).map((e) => [e.id, e.alsoIn?.length])).toEqual([[id, 1]]);
   });
 
-  it("a copy that does not name its day goes along when it has the id of the changed one, and only then", () => {
-    const day = (id: string, over: Partial<RawEvent> = {}) => raw(id, 9, { recurringEventId: "s", iCalUID: "s@g", ...over });
-    const before = { [MINE]: [event(MINE, day("s_9", { originalStartTime: time(9) }))], [WORK]: [event(WORK, day("s_9")), event(WORK, day("unknown"))] };
-    const moved = { ...day("s_9", { originalStartTime: time(9) }), start: time(15), end: time(16) };
-    expect(times(withWritten(before, { calendarId: MINE, raw: moved }))[WORK]).toEqual(["s_9 15-16", "unknown 9-10"]);
+  it("in an answer from the middle of the change another day of the series, at the new time already, keeps its day", () => {
+    const day = (id: string, planned: number, h: number) => raw(id, h, { recurringEventId: "s", iCalUID: "s@g", originalStartTime: { dateTime: new Date(2026, 10, planned, 9).toISOString() } });
+    const before = { [MINE]: [event(MINE, day("s_9", 9, 9))], [WORK]: [event(WORK, day("s_9", 9, 9)), event(WORK, day("s_10", 10, 15))] };
+    const written = { calendarId: MINE, raw: day("s_9", 9, 15) };
+    const after = withWritten(before, written, withWritten(before, written));
+    expect(mergeSharedMeetings([...after[MINE], ...after[WORK]], new Set()).map((e) => [e.id, e.alsoIn?.map((c) => c.id)])).toEqual([["s_9", ["s_9"]], ["s_10", undefined]]);
+  });
+
+  it("the planned day without an offset goes along in the zone of the changed event", () => {
+    const planned = (over: Partial<RawEvent>) => raw("s_9", 9, { recurringEventId: "s", iCalUID: "s@g", ...over });
+    const inTokyo = { ...planned({ originalStartTime: { dateTime: "2026-11-10T17:45:00" } }), start: { ...time(9), timeZone: "Asia/Tokyo" } };
+    const inUtc = { ...planned({ originalStartTime: { dateTime: "2026-11-10T08:45:00Z" } }), start: { ...time(9), timeZone: "UTC" } };
+    const after = withWritten({ [MINE]: [event(MINE, inTokyo)], [WORK]: [event(WORK, inUtc)] }, { calendarId: MINE, raw: { ...inTokyo, start: { ...time(15), timeZone: "Asia/Tokyo" }, end: time(16) } });
+    expect(mergeSharedMeetings([...after[MINE], ...after[WORK]], new Set())).toHaveLength(1);
   });
 
   it("keeps the guests Google left out of the answer", () => {

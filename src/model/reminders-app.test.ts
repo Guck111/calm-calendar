@@ -92,6 +92,50 @@ describe("schedule sent to the app", () => {
     expect(await keysAt(0, team)).toEqual([ofMain]);
   });
 
+  it("an event moved to another calendar, and the days of a moved series, keep their reminder; one with a similar id has its own", async () => {
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    const scope = fork();
+    const [HOME, TEAM] = ["me@x\u0000me@x", "me@x\u0000team@x"];
+    const of = (calendarId: string, id: string) => ev(30, { key: `${calendarId}\u0000${id}`, id, calendarId, iCalUID: `moved ${id}` });
+    const keysOf = async (...events: CalendarEvent[]): Promise<string[]> => {
+      await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
+      const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
+      return items.filter((i) => !i.alert).map((i) => i.key);
+    };
+    const ids = ["m", "m_20261104T113000Z", "m2"];
+    const before = await keysOf(...ids.map((id) => of(HOME, id)));
+    await allSettled(eventsChanged, { scope, params: written({ calendarId: TEAM, from: HOME, raw: { id: "m" } }) });
+    const [event, day, other] = await keysOf(...ids.map((id) => of(TEAM, id)));
+    expect([event, day]).toEqual(before.slice(0, 2));
+    expect(other).not.toBe(before[2]);
+    // a new copy in the calendar it left is reminded of for itself
+    expect(new Set(await keysOf(of(TEAM, "m"), of(HOME, "m"))).size).toBe(2);
+  });
+
+  it("the schedule sent with the move itself already has the reminder the event had", async () => {
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    const [HOME, TEAM] = ["me@x\u0000me@x", "me@x\u0000team@x"];
+    const time = (minutes: number) => ({ dateTime: new Date(now.getTime() + minutes * 60_000).toISOString() });
+    const raw = { id: "sent", iCalUID: "sent@g", summary: "Call", start: time(30), end: time(90), reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } };
+    const event = ev(30, { key: `${HOME}\u0000sent`, id: "sent", calendarId: HOME, iCalUID: "sent@g", reminders: [10] });
+    let isRead = false;
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [HOME, TEAM].map((id) => ({ id, googleId: id.split("\u0000")[1], account: "me@x", selected: true, defaultReminders: [] }) as unknown as Calendar), failed: [], lost: [] })],
+      [loadReminderEventsFx, () => (isRead ? new Promise(() => {}) : { byCalendar: { [HOME]: [event], [TEAM]: [] }, failed: [] })], [copiesLagFx, () => new Promise(() => {})],
+    ] });
+    const settle = () => new Promise((done) => setTimeout(done));
+    void allSettled(fetchStatusFx, { scope });
+    await settle();
+    isRead = true;
+    const sent = () => (vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string }[] }).items.map((i) => i.key);
+    const before = sent();
+    expect(before).toHaveLength(2);
+    void allSettled(eventsChanged, { scope, params: written({ calendarId: TEAM, from: HOME, raw }) });
+    await settle();
+    expect(sent()).toEqual(before);
+  });
+
   it("loads events of two days around now, by calendar, naming those that failed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);

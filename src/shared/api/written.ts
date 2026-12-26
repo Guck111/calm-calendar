@@ -3,6 +3,7 @@
 import { sameCalendar } from "./ref";
 import { toCalendarEvent } from "./google-events";
 import type { TouchedCalendars, WrittenEvent } from "./event-requests";
+import { inItsZone } from "./event-time";
 import { areOneMeeting } from "@/shared/lib/shared-meetings";
 import { isOlder, staying, type EventsChanged } from "./changes";
 import { guestsAfter } from "./guest-lists";
@@ -77,13 +78,13 @@ export const withWritten = (known: EventsByCalendar, written: WrittenEvent, show
   };
   const now = eventIn(calendarId);
   const isCopy = (e: CalendarEvent) => old !== undefined && areOneMeeting(e, old);
-  const wentAlong = (e: CalendarEvent, id: string, start: Date) =>
-    shown[id]?.some((s) => s.id === e.id && s.iCalUID !== undefined && s.iCalUID === raw.iCalUID && s.start.getTime() === start.getTime());
+  // it was given the day of the changed event too, so another day at that time is not taken for it
+  const wentAlong = (e: CalendarEvent, id: string, now: CalendarEvent) => shown[id]?.some((s) => s.id === e.id && areOneMeeting(s, now));
   return inEach(known, (events, id) => {
     const isHere = sameCalendar(id, calendarId);
     const others = events
       .filter((e) => (isHere || sameCalendar(id, from) ? e.id !== raw.id && !isDay(e) : isCopy(e) || !(old && isDay(old) && old.iCalUID !== undefined && e.iCalUID === old.iCalUID)))
-      .map((e) => (now && (isCopy(e) || wentAlong(e, id, now.start)) ? { ...e, start: now.start, end: now.end, allDay: now.allDay, originalStart: now.originalStart } : e));
+      .map((e) => (now && (isCopy(e) || wentAlong(e, id, now)) ? { ...e, start: now.start, end: now.end, allDay: now.allDay, originalStart: inItsZone(now.originalStart, now.timeZone) } : e));
     const own = events.find((e) => e.id === raw.id);
     if (isHere && own && isOlder(raw, own)) return [...others, own];
     const event = id === calendarId ? now : isHere && eventIn(id, { reminders: own?.reminders ?? "default", emailReminders: own?.emailReminders });

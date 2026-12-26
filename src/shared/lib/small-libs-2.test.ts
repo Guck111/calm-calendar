@@ -60,12 +60,6 @@ describe("one meeting in several accounts", () => {
     expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn])).toEqual([["m", undefined], ["w", undefined]]);
   });
 
-  it("a copy that does not name its day is of the day with its id, and only that one", () => {
-    const planned = { originalStart: { dateTime: "2026-11-05T08:00:00Z" } };
-    const events = [ev("x", "third", "primary", at(5, 9), "s"), { ...ev("m", "me", "primary", at(5, 9), "s"), ...planned }, { ...ev("w", "work", "primary", at(5, 9), "s"), id: "m" }];
-    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ calendarId }) => calendarId)])).toEqual([["x", undefined], ["m", ["work\u0000primary"]]]);
-  });
-
   it("events without an iCalUID are never merged", () => {
     const events = [ev("a", "me", "primary", at(4, 9)), ev("b", "work", "primary", at(4, 9)), ev("t", "me", "t@group.calendar.google.com", at(4, 9))];
     expect(mergeSharedMeetings(events, new Set())).toEqual(events);

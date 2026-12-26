@@ -214,7 +214,7 @@ describe("without a network after a change", () => {
   });
 
   it.each<[string, Partial<RawEvent>]>([
-    ["by its id", { id: "s_10" }],
+    ["by its planned time", { originalStartTime: time(10, 9) }],
     ["by the zone of the event when it has no offset", { originalStartTime: offsetFree(10, 9, "Pacific/Kiritimati"), start: { ...time(10, 9), timeZone: "Pacific/Kiritimati" } }],
   ])("the day of a copy is told %s", async (_, over) => {
     const day = (id: string, more: Partial<RawEvent>) => raw(id, 10, 9, { recurringEventId: "s", iCalUID: "s@g", ...more });
