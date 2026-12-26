@@ -70,7 +70,7 @@ describe("one meeting in several accounts", () => {
   it("the writable copy stays, other accounts go to alsoIn, a copy in another calendar of the same account stays as is", () => {
     const events = [ev("mine", "me", "primary", at(4, 9), "x"), ev("team", "me", "team", at(4, 9), "x"), ev("work", "work", "primary", at(4, 9), "x")];
     const merged = mergeSharedMeetings(events, new Set(["me\u0000primary"]));
-    expect(merged.map((e) => [e.key, e.alsoIn])).toEqual([["mine", [{ calendarId: "work\u0000primary", id: "work", readOnly: true }]], ["team", undefined]]);
+    expect(merged.map((e) => [e.key, e.alsoIn])).toEqual([["mine", [{ calendarId: "work\u0000primary", id: "work", readOnly: true, notifiesGuests: true }]], ["team", undefined]]);
   });
 
   it("the copy that stays is marked to remind in Do not disturb when a copy that can be edited is, and knows the series of the others", () => {
@@ -84,7 +84,7 @@ describe("one meeting in several accounts", () => {
     expect(plain).not.toHaveProperty("remindInQuiet");
   });
 
-  it("a copy in a calendar its account owns is marked own; a copy of its own meeting with guests tells them when deleted", () => {
+  it("a copy in a calendar its account owns is marked own; a copy of its own meeting tells the guests when deleted, whether it is known to have any or not", () => {
     const anna = { email: "anna@x" };
     const organized = { ...ev("work", "work", "primary", at(4, 9), "x"), attendees: [{ email: "work", self: true }, anna] };
     const invited = { ...ev("home", "home", "primary", at(4, 9), "x"), organizerSelf: false, attendees: [{ email: "home", self: true }, anna] };
@@ -94,9 +94,9 @@ describe("one meeting in several accounts", () => {
     const [kept] = mergeSharedMeetings([ev("mine", "me", "primary", at(4, 9), "x"), organized, invited, alone, foreign], new Set(), own);
     expect(kept.alsoIn?.map(({ id, own, notifiesGuests }) => ({ id, own, notifiesGuests }))).toEqual([
       { id: "work", own: true, notifiesGuests: true },
-      { id: "home", own: true, notifiesGuests: undefined },
-      { id: "solo", own: true, notifiesGuests: undefined },
-      { id: "kate", own: undefined, notifiesGuests: undefined },
+      { id: "home", own: true, notifiesGuests: false },
+      { id: "solo", own: true, notifiesGuests: true },
+      { id: "kate", own: undefined, notifiesGuests: true },
     ]);
   });
 

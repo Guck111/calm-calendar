@@ -9,6 +9,7 @@ import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked
 import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { fromEvent } from "./event-draft";
+import { wholeDeletions } from "./saved-deletions";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
@@ -211,8 +212,7 @@ export const persistDeleteFx = createEffect<Change[], void>((list) => {
     saveJson(STORAGE_KEY, list);
   }
 });
-const saved = readJson<Change[] | null>(STORAGE_KEY, null);
-const journalOnDisk = Array.isArray(saved) ? saved.filter((c) => c?.draft).map((c) => ({ ...c, draft: draftFromJson(c.draft) })) : [];
+const journalOnDisk = wholeDeletions(readJson<unknown>(STORAGE_KEY, null)).map((c) => ({ ...c, draft: draftFromJson(c.draft) }));
 /** deletions not yet confirmed by Google */
 export const $deleteJournal = createStore<Change[]>(journalOnDisk);
 /** deletions from the previous run that still need to be sent: they wait for a sign-in to their account */

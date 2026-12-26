@@ -37,7 +37,7 @@ export type Attendance = "declined" | "possible";
 
 /** the same meeting in a calendar of another account: its own event there, its series for a series occurrence,
  *  whether that calendar can only be read, whether the account owns it (its invitation or its own meeting, so deleting
- *  the meeting deletes this copy too) and whether deleting it emails guests (the account organizes it, with guests) */
+ *  the meeting deletes this copy too) and whether deleting it emails the guests, whoever they are by then */
 export type MeetingCopy = {
   calendarId: string;
   id: string;
@@ -49,7 +49,9 @@ export type MeetingCopy = {
   organizedHere?: true;
   free?: true;
   travelMinutes?: number;
-  notifiesGuests?: true;
+  /** the account organizes the meeting; undefined only in the log of deletions of an older version, which wrote it with the
+   *  guests the app knew of, and left it out for a meeting of someone else too */
+  notifiesGuests?: boolean;
 };
 
 export type CopyAnswer = Pick<MeetingCopy, "calendarId" | "attendance">;
