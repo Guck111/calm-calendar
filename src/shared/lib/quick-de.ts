@@ -38,6 +38,7 @@ export const parseQuickDe = makeEuParser({
     "sonntag|so\\.",
   ],
   on: "am|diesen|kommenden",
+  dateBeforeHour: "um\\s+\\d",
   nextBefore: "n[äa]chste[nrms]?",
   at: "um",
   from: "von|ab",

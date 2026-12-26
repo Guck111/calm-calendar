@@ -47,6 +47,8 @@ export const parseQuickPt = makeEuParser({
     "dom(?:ingo)?",
   ],
   on: "na|no|nesta|neste|esta|este",
+  // «segunda 9 às 11h» is a range
+  dateBeforeHour: "(?!)",
   nextBefore: "pr[óo]xim[oa]",
   nextAfter: "que\\s+vem",
   at: "[àa]s?|desde\\s+[àa]s?",

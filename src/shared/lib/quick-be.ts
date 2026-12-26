@@ -169,5 +169,5 @@ const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]
   return assemble({ title: cleanTitle(cut.text, "у|ў|в|а|з|ад|на|да"), date, time, duration, ...tags }, now);
 };
 
-export const parseQuickBe = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
-  hourAfterDay((phrase, end) => read(phrase, end, now, calendars), input, BARE_HOUR, "а");
+export const parseQuickBe = (input: string, now: Date, calendars: QuickCalendar[], sure?: boolean): QuickResult =>
+  hourAfterDay((phrase, end) => read(phrase, end, now, calendars), input, BARE_HOUR, "а", sure);

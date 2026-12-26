@@ -339,6 +339,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - A phrase copied with U+200B, a space of no width, between its words is read as with spaces; inside a word, a time or a calendar the mark changes nothing. Auto: `src/shared/lib/quick-marks.test.ts`.
 - A dot after a short day, month or unit; the dots of the title stay. Auto: `src/shared/lib/quick-dots.test.ts`.
 - The common forms of a day, an hour, a range and a length in every language, in any order, with a title that has a number, a sum or a word like a month. Auto: `src/shared/lib/quick-grid.test.ts` (a sample); all the phrases, compared with the last release: `npm run test:quick`. Phrases of an independent list: `src/shared/lib/quick-phrases.test.ts`.
+- The hour as people say it, in the eight European languages, and a weekday with its day of the month. Auto: `src/shared/lib/quick-spoken.test.ts` "stays as it was: what the words belong to is not clear", `src/shared/lib/quick-spoken.test.ts` "quick add: a weekday with its day of the month", `src/shared/lib/quick-spoken.test.ts` "quick add: the hour as people say it".
 - A word that only begins like a month, a sum, a distance and a second time stay what they are. Auto: `src/shared/lib/quick-numbers.test.ts`.
 - "21h" in Spanish and Portuguese is a time, "2h" and "curso de 20h" are not. Auto: `src/shared/lib/quick-clock-mark.test.ts`.
 - Length, one hour by default, all-day without a time. Auto: `src/shared/lib/quick-units.test.ts`.
