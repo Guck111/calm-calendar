@@ -592,6 +592,16 @@ describe("deletion log edge cases", () => {
         expect(scope.getState($deleteJournal)).toEqual([]);
       });
 
+      it("the organizer's account does not answer now: another choice of days, or the same copy again, takes the place of the one that waits", async () => {
+        const alone = { ...guest, alsoIn: undefined };
+        const otherDays = await waiting({ ...change(host), scope: "following" }, alone);
+        await otherDays.chosen("this");
+        expect(otherDays.scope.getState($deleteJournal).map((c) => [c.draft.id, c.scope])).toEqual([["guest", "this"]]);
+        const sameCopy = await waiting(change(guest), alone);
+        await sameCopy.chosen("this");
+        expect(ids(sameCopy.scope.getState($deleteJournal))).toEqual(["guest"]);
+      });
+
       it("the organizer's account does not answer now: its deletion still waits, and Undo takes back both", async () => {
         const left = change(host);
         const alone = { ...guest, alsoIn: undefined };

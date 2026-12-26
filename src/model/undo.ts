@@ -335,7 +335,7 @@ const followed = (list: Change[], { was, calendarId }: { was: string; calendarId
 const without = (list: Change[], isGone: (c: Change) => boolean) => (list.some(isGone) ? list.filter((c) => !isGone(c)) : list);
 const withoutKeys = (list: Change[], keys: string[]) => without(list, (c) => keys.includes(keyOf(c)));
 
-const deletionUndone = undone.filterMap((p) => (p.kind === "deleted" ? (p as Deleted).change : undefined));
+const deletionUndone = undone.filterMap((p) => (p as Partial<Deleted>).change);
 $deleteJournal
   .on(deleteStarted, (list, { next }) => {
     const { change } = next as Deleted;
