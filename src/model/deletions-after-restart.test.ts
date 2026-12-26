@@ -159,6 +159,16 @@ describe("the log of deletions on the disk", () => {
     ["of a day with a number for its time", { draft: { ...draft, originalStart: { dateTime: 1, timeZone: "UTC" } }, scope: "following" }],
     ["of a day with a number for its date", { draft: { ...draft, originalStart: { date: 1 } }, scope: "following" }],
     ["of a day with a damaged zone", { draft: { ...draft, originalStart: { ...draft.originalStart, timeZone: 5 } }, scope: "following" }],
+    ["of a day with a text that is no time, but is read as 2001", { draft: { ...draft, originalStart: { dateTime: "1", timeZone: "UTC" } }, scope: "following" }],
+    ["of a day whose time stands after other text", { draft: { ...draft, originalStart: { dateTime: "x2026-11-04T09:00:00Z" } }, scope: "following" }],
+    ["of a day with a date cut short", { draft: { ...draft, originalStart: { date: "2026" } }, scope: "following" }],
+    ["of a day with a time in place of its date", { draft: { ...draft, originalStart: { date: "2026-11-04T09:00:00Z" } }, scope: "following" }],
+    ["of a day with a damaged start of its date", { draft: { ...draft, originalStart: { date: "02026-11-04" } }, scope: "following" }],
+    ["of a day with its date in a list", { draft: { ...draft, originalStart: { date: ["2026-11-04"] } }, scope: "following" }],
+    ["with an empty answer to give back", { draft: { ...draft, answersBack: [{}] }, scope: "following" }],
+    ["with an answer to give back without its series", { draft: { ...draft, answersBack: [{ id: "d", guests: [] }] }, scope: "following" }],
+    ["with an answer to give back without its guests", { draft: { ...draft, answersBack: [{ id: "d", series: [] }] }, scope: "following" }],
+    ["with an answer to give back without its day", { draft: { ...draft, answersBack: [{ guests: [], series: [] }] }, scope: "following" }],
     ["of a day that is no time", { draft: { ...draft, originalStart: "2026-11-04" }, scope: "following" }],
     ["with damaged answers to give back", { draft: { ...draft, answersBack: "false" }, scope: "following" }],
     ["with a damaged answer to give back", { draft: { ...draft, answersBack: [null] }, scope: "following" }],
@@ -173,7 +183,7 @@ describe("the log of deletions on the disk", () => {
   });
 
   it("with every kind of whole entry loses none and says nothing", async () => {
-    const whole = [{ ...draft, guests: [{ email: "a@x" }], answersBack: [], movingTo: CAL }, { ...draft, recurringEventId: undefined, originalStart: undefined }, { ...draft, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d" }] }, { ...draft, guests: [], alsoIn: [] }, { ...draft, alsoIn: [copy, { ...copy, readOnly: true, recurringEventId: "ws", notifiesGuests: true }, { ...copy, notifiesGuests: false }] }];
+    const whole = [{ ...draft, guests: [{ email: "a@x" }], answersBack: [], movingTo: CAL }, { ...draft, recurringEventId: undefined, originalStart: undefined }, { ...draft, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d", guests: [{ email: "a@x" }], series: [] }] }, { ...draft, guests: [], alsoIn: [] }, { ...draft, alsoIn: [copy, { ...copy, readOnly: true, recurringEventId: "ws", notifiesGuests: true }, { ...copy, notifiesGuests: false }] }];
     disk.set(LOG, JSON.stringify(whole.flatMap((d) => ["this", "following"].map((scope) => ({ draft: d, scope })))));
     expect((await start()).waiting()).toHaveLength(10);
     expect(logError).not.toHaveBeenCalled();

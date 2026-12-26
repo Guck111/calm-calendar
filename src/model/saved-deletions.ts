@@ -12,11 +12,15 @@ const has = (checks: Record<string, Check>): Check => (v) =>
 
 const isTrue: Check = (v) => v === true;
 const isCopy = has({ id: isText, calendarId: isText, recurringEventId: orNone(isText), own: orNone(isTrue), readOnly: orNone(isTrue), notifiesGuests: orNone((v) => typeof v === "boolean") });
-/** a number in place of a text would be read as a time of 1970, before the series, and the whole of it would go */
-const isTime = has({ date: orNone(isText), dateTime: orNone(isText), timeZone: orNone(isText) });
+const looksLike = (form: RegExp): Check => (v) => typeof v === "string" && form.test(v);
+/** a damaged time may be read as one of 1970 or 2001, before the series, and the whole of it would go */
+const isTime = has({ date: orNone(looksLike(/^\d{4}-\d\d-\d\d$/)), dateTime: orNone(looksLike(/^\d{4}-\d\d-\d\dT\d\d:\d\d/)), timeZone: orNone(isText) });
+const isGuestList = listOf(has({}));
+/** with any of these the whole series goes */
+const isAnswer = has({ id: isText, guests: isGuestList, series: isGuestList });
 const isDraft = has({
   id: isText, calendarId: isText, originalCalendarId: orNone(isText), movingTo: orNone(isText), recurringEventId: orNone(isText), originalStart: orNone(isTime),
-  guests: orNone(listOf(has({}))), alsoIn: orNone(listOf(isCopy)), answersBack: orNone(listOf(has({}))),
+  guests: orNone(isGuestList), alsoIn: orNone(listOf(isCopy)), answersBack: orNone(listOf(isAnswer)),
 });
 /** What is deleted, how much of its series and who hears of it is told by these fields: an entry with one of them damaged
  *  could delete more than was chosen, or write to the wrong people */
