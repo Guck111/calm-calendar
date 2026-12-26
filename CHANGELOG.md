@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Quick add understands the hour the way you say it**: "tomorrow morning at 9", "half past 7", «завтра в 3 часа дня», «сьогодні ввечері о 8», «morgen früh um 9», «um halb 8», «mañana 3pm», «a las 7 y media», «demain matin à 9h», «às 7 e meia».
 - **"Friday 13 at 8" is Friday the 13th** when one of the next five Fridays is, and «mardi 10 à 15h» and «viernes 13 a las 20» are read the same way. Before, the number was taken for an hour or left in the title.
 - **Calendar subscriptions with many or old repeating events no longer slow the app down**: they are read faster, the weeks turn at once, and the window answers while a large calendar is being read.
+- **A power cut no longer leaves the list of your accounts or the app's settings files empty**: a new file is on the disk before it takes the place of the old one.
 
 ## 0.21.0 — 2026-12-25
 
