@@ -31,7 +31,8 @@ export const parseQuickFr = makeEuParser({
   numericDate: "slash",
   weekdays: ["lun(?:di)?", "mar(?:di)?", "mer(?:credi)?", "jeu(?:di)?", "ven(?:dredi)?", "sam(?:edi)?", "dim(?:anche)?"],
   on: "le|ce",
-  dateBeforeHour: "à\\s+(?:\\d{1,2}(?:\\s*h(?:eures?|\\d{2})?(?![\\p{L}\\d])|:\\d{2})|midi|minuit)",
+  // «jeudi 12 à 14h» may be a range
+  dateBeforeHour: "(?!)",
   nextAfter: "prochain",
   at: "à|a",
   from: "de|entre",

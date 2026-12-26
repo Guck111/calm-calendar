@@ -224,8 +224,11 @@ describe("the copy on screen is still the first one that can be edited", () => {
     const both = (other: string, over: Partial<Calendar>) => [calendar(GUEST), calendar(HOST), { ...calendar(HOST, over), id: calendarRef(HOST, other), googleId: other, primary: false }];
     const copyIn = (place: string) => {
       const answer = googleRequest.getMockImplementation() as (...asked: unknown[]) => Promise<unknown>;
-      googleRequest.mockImplementation(async (account: string, method: string, path: string, ...rest: unknown[]) =>
-        path.includes(encodeURIComponent(place)) ? (method === "GET" ? { items: [{ ...google[HOST][0], organizer: { email: place === TEAM ? TEAM : HOST, self: place === TEAM } }] } : {}) : answer(account, method, path, ...rest));
+      const items = [{ ...google[HOST][0], organizer: { email: place === TEAM ? TEAM : HOST, self: place === TEAM } }];
+      googleRequest.mockImplementation(async (account: string, method: string, path: string, ...rest: unknown[]) => {
+        if (!path.includes(encodeURIComponent(place))) return answer(account, method, path, ...rest);
+        return method === "GET" ? { items } : {};
+      });
     };
 
     it("its own team calendar, which organizes it", async () => {

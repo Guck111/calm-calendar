@@ -15,9 +15,10 @@ describe("quick add: of two readings", () => {
   it.each<[GridLang, string, string, Date, Date]>([
     ["en", "Fri 5 friends", "Friends", at(5), at(6)],
     ["fr", "vendredi 5 amis 9h", "Amis", at(5), at(14)],
-    ["pt", "Sala 5 às 9 sex.", "Sala 5", at(9), at(10)],
+    ["pt", "Sala 5 às 9 sex.", "Sala", at(5), at(9)],
     ["pt", "2 clientes 5 às 9 sex.", "2 clientes", at(5), at(9)],
     ["fr", "ven. cours 2h à 9h", "Cours", at(2), at(9)],
+    ["fr", "ven. garde pendant 12h à 7 heures et demie", "Garde et demie", at(7), at(19)],
     ["ja", "金曜日 英会話 19時 50分", "英会話", at(19, 50), at(20, 50)],
     // at 8:00, or for eight hours
     ["es", "dormir 8 hs viernes", "Dormir", at(8), at(9)],
@@ -103,7 +104,7 @@ describe("quick add: what the second review before 0.21.0 found", () => {
     ["fr", "réunion ven. 13 15h", "Réunion 13", at(15), at(16)],
     ["fr", "ven. 13 ciné 15h", "13 ciné", at(15), at(16)],
     ["pt", "dentista sex. 9 8h", "Dentista 9", at(8), at(9)],
-    ["es", "vie. 13 a las 20 reunión", "Reunión", at(20, 0, 13), at(21, 0, 13)],
+    ["es", "vie. 13 a las 20 reunión", "13 reunión", at(20), at(21)],
     ["pt", "sexta 13 jantar 9 hs", "Jantar", at(13), at(22)],
     ["en", "at 9 lunch fri 13 pizza", "Lunch 13 pizza", at(9), at(10)],
     ["fr", "garde pendant 12h vendredi 9", "Garde", at(9), at(21)],

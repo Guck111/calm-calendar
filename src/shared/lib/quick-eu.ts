@@ -45,7 +45,7 @@ export type EuVocab = {
   on?: string;
   /** article or preposition before a date: «le 12 novembre», «no dia 14 de novembro» */
   onDate: string;
-  /** an hour that shows the number before it to be a day of the month: «mardi 10 à 15h» */
+  /** an hour that shows the number before it to be a day of the month: «Dienstag 10 um 15 Uhr» */
   dateBeforeHour?: string;
   /** "next" before or after a weekday: «el próximo viernes», «vendredi prochain» */
   nextBefore?: string;
@@ -367,7 +367,6 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
     return hour ? read(input.replace(hour, `$1 ${BREAK} ${v.atText} $2`), "", now, calendars).result : first.result;
   };
 
-  // «mardi 10 à 12» may be a range, so the hour after it has its word
   const asDate = (day: Date) => [day.getDate(), day.getMonth() + 1, day.getFullYear()].join(v.numericDate === "slash" ? "/" : ".");
   const WITH_DATE = v.dateBeforeHour && { weekdays: v.weekdays, before: v.on, next: v.nextBefore, number: "(\\d{1,2})\\.?", hour: v.dateBeforeHour, asDate };
 

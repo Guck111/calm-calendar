@@ -330,6 +330,8 @@ describe("lengths and lists out of the ordinary", () => {
     expect(event()).toHaveLength(1);
     expect(event("EXDATE:20261019T000000Z")).toEqual([]);
     expect(event("EXDATE:20261019T010000Z")).toHaveLength(1);
+    const inAuckland = "RDATE;VALUE=PERIOD;TZID=Pacific/Auckland:20261019T050000/P40D";
+    expect(read(ics(vevent("UID:1", "DTSTART:20260901T090000Z", "DTEND:20260901T100000Z", inAuckland, "EXDATE:20261018T160000Z")))).toEqual([]);
   });
 
   it("a very long added period that is over does not take the repeats of its series", () => {

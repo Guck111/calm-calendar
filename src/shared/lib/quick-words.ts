@@ -80,7 +80,7 @@ type WeekdayWithDate = {
   asDate: (day: Date) => string;
 };
 
-/** "Friday 13 at 8", «mardi 10 à 15h», «cita 15h martes 10»: the number after a weekday is its day of the month, when that
+/** "Friday 13 at 8", «Dienstag 10 um 15 Uhr», «cita 15h martes 10»: the number after a weekday is its day of the month, when that
  *  weekday falls on it one of the next five times, no other day is said before it, the number stands right before an hour or ends its part of the phrase, and
  *  the phrase with that date has an hour for the parser. The two are written as one date. "fri 6 friends at 7" and "fri 18 cinema" have no such number */
 // Stryker disable next-line StringLiteral: no word is looked for either way

@@ -41,7 +41,8 @@ export const parseQuickEs = makeEuParser({
     "domingo|dom",
   ],
   on: "el|este",
-  dateBeforeHour: "a\\s+las?\\s+\\d",
+  // «viernes 13 a las 20» may be a range
+  dateBeforeHour: "(?!)",
   nextBefore: "pr[óo]xim[oa]",
   nextAfter: "que\\s+viene",
   at: "(?:a|desde)\\s+las?",
