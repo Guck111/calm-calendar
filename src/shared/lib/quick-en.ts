@@ -210,8 +210,9 @@ const read = (phrase: string, end: string, now: Date, calendars: QuickCalendar[]
   return assemble({ title, date: date?.date ?? null, time, duration, ...tags }, now);
 };
 
-/** «monday 9 at 5 Elm Street»: the number after "at" is of a house */
-const NO_STREET = "(?!\\d* \\p{L}+ (?:street|st|avenue|ave|road|rd|lane|drive|boulevard|blvd|square)(?!\\p{L}))";
+/** "monday 9 at 5 High Park Road": the number after "at" is of a house. Not "at 7 at St Mary's", "at 8 pm Street party", and
+ *  not the words that are more than streets: "at 7 tennis court" */
+const NO_STREET = "(?!\\d*(?: (?!(?:[ap]m|at|in|on|for|with|the|near|by|to|and) )[\\p{L}'’]+){1,3} (?:street|avenue|ave|road|rd|lane|boulevard|blvd|square|st(?=\\s*(?:,|$)))(?!\\p{L}))";
 
 /** parseText has left one space between two words */
 const WITH_DATE = {

@@ -38,3 +38,17 @@ it.each<[Lang, string, string]>([
   for (const text of texts) parseQuick(text, now, [], lang);
   expect(performance.now() - started).toBeLessThan(4000);
 });
+
+// the forms that look at the phrase around them (quick-spoken.ts)
+it.each<[Lang, string[]]>([
+  ["ru", ["в 9 часов ", "в 5 часов вечера ", "вечером в 8 ", "в 9 врач, "]],
+  ["en", ["half past 7 ", "evening half past 7 ", "monday 9 at 5 High ", "tomorrow evening at 8 "]],
+  ["de", ["halb 8 ", "Abend halb 8 ", "morgen Abend halb 8 "]],
+  ["es", ["de 5pm a 7 ", "5 a 7pm ", "entre las 3 y las 5pm "]],
+  ["fr", ["7h et demie ", "demain soir 7h et demie ", "2h de l'après-midi à 4h de l'après-midi "]],
+])("the hour as people say it in %s, said a thousand times", (lang, forms) => {
+  const started = performance.now();
+  for (const form of forms) parseQuick(form.repeat(1000), now, [], lang);
+  parseQuick(forms.join("").repeat(300), now, [], lang);
+  expect(performance.now() - started).toBeLessThan(4000);
+});
