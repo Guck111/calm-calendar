@@ -82,9 +82,9 @@ function* occurrenceStarts(e: IcsEvent, range: DateRange, durationMs: number, ad
       out.push(time);
     }
   }
-  // a long period that began far from the range may be taken out as well, by the clock of another zone too, where it is another day
-  // Stryker disable next-line ArithmeticOperator: the same three days either way
-  const addedDays = new Set(added.flatMap((t) => [-1, 0, 1].map((day) => dayOf(t) + day)));
+  // a long period that began far from the range may be taken out as well, by the clock of another zone too, where it is up to two days away
+  // Stryker disable next-line ArithmeticOperator: the same days either way
+  const addedDays = new Set(added.flatMap((t) => [-2, -1, 0, 1, 2].map((day) => dayOf(t) + day)));
   const removed = yield* momentSet(e.exdates.filter((t) => near(t) || addedDays.has(dayOf(t))));
   return out.filter((t) => !removed.has(t));
 }

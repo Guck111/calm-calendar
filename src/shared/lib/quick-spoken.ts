@@ -62,7 +62,7 @@ const slavic = ({ at, edges, hours, parts, to }: { at: string; edges: string; ho
     if (/дня/u.test(part)) return moved(phrase, clock, "day", part, rest);
     return /веч/u.test(part) ? moved(phrase, clock, "evening", part, rest) : rest(` ${part}`);
   };
-  const withHours = all(`((?:${edges})\\s+(${HOUR}))\\s+(?:${hours})\\s+(${after})`);
+  const withHours = all(`((?:${edges})\\s+(${HOUR}))\\s+(?:${hours})\\s+(${after})(?!\\s+(?:ч|год|гадз)(?!\\p{L}))`);
   const bareHours = firstOf(`п\\p{L}+\\s+${HOUR}\\s+(?:${hours})|(?:(?:${edges})\\s+${HOUR}|[7-9]|1\\d|2[0-3])\\s+(?:${hours})${R}(?!\\s+(?:${after})${R})`);
   return [
     // «в 3 часа дня», «с 2 часов дня до 5 часов вечера». «С 9 часов до 6 часов вечера» stays as it was: there «9 часов» is a length for the parsers
@@ -159,7 +159,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
     [firstOf(`(?<!/)(${HOUR})(${MINUTES}?)(\\s*[-–—]\\s*)(${HOUR})(${MINUTES}?)\\s*${AM_PM}`), pmRange, "first"],
     [firstOf(`entre\\s+(?:las?\\s+)?${ES_PM}\\s+y\\s+(?:las?\\s+)?${ES_PM}`), (_, h, m, part, endH, endM, endPart) => `de ${clockOf(h, m, part)} a ${clockOf(endH, endM, endPart)}`, "first"],
     // not «de 5pm a 7», «5 a 7pm», «entre las 3 y las 5 pm»: of a range with one mark the other end is not clear
-    [firstOf(`(?<!\\d\\s+(?:a|hasta|y)\\s+(?:las?\\s+)?)(?!(?<=(?<!\\d)\\d{1,2}\\s+)(?:a|hasta)\\s)((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)${ES_PM}(?:(${ES_TO})${ES_PM})?(?!(?:${ES_TO})\\d)`),
+    [firstOf(`(?<!\\d\\s+(?:a|hasta|y)\\s+(?:las?\\s+)?|\\d\\s*[-–—]\\s*)(?!(?<=(?<!\\d)\\d{1,2}\\s+)(?:a|hasta)\\s)((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)${ES_PM}(?:(${ES_TO})${ES_PM})?(?!(?:${ES_TO})\\d)`),
       (_, at, h, m, part, to, endH, endM, endPart) => `${at}${clockOf(h, m, part)}${to ? (at ? to : to.replace(/\slas?/iu, "")) + clockOf(endH, endM, endPart) : ""}`, "first"],
     [all("(las?\\s+[1-5])\\s+y\\s+media\\s+de\\s+la\\s+noche"), "$1:30"],
     halfAlone("tarde|noche|por\\s+la\\s+ma[ñn]ana", "(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)", "$1:30", "de\\s+la\\s+(?:tarde|noche)|por\\s+la\\s+(?:ma[ñn]ana|tarde|noche)(?=\\s+a\\s+las?\\s)"),
@@ -203,11 +203,11 @@ const halfInRange = (half: string, to: string, said: string): RegExp => {
   return new RegExp(`${half}${joined}(?:\\d|half|halb|noon|mid|min)|(?<!\\d)\\d{1,2}${joined}${half}`, "iu");
 };
 const HALF_IN_RANGE: Partial<Record<Lang, RegExp>> = {
-  en: halfInRange("half\\s+past\\s+\\d{1,2}", "to|until|till", "\\s*[ap]\\.?m\\.?|\\s+(?:in\\s+the|at)\\s+(?:morning|afternoon|evening|night)"),
-  de: halfInRange("halb\\s+\\d{1,2}", "bis", "\\s+(?:uhr|(?:morgen|mittag|abend|nacht|vormittag|nachmittag)s|am\\s+(?:morgen|vormittag|nachmittag|abend))"),
-  es: halfInRange("\\d{1,2}\\s+y\\s+media", "(?:a|hasta)(?:\\s+las?)?", "\\s*h|\\s*[ap]\\.?m\\.?|\\s+(?:de|por)\\s+la\\s+(?:ma[ñn]ana|tarde|noche)"),
-  fr: halfInRange("\\d{1,2}\\s*h(?:eures?)?\\s+et\\s+demie", "à", "\\s*h(?:eures?|\\d{2})?|\\s+du\\s+(?:matin|soir)|\\s+de\\s+l['’]apr[èe]s[-\\s]midi"),
-  pt: halfInRange("\\d{1,2}\\s*(?:h|horas?)?\\s+e\\s+meia", "[àa]s?|at[ée](?:\\s+[àa]s?)?", "\\s*h(?:oras?)?|\\s+(?:da|de|[àa]|pela)\\s+(?:manh[ãa]|tarde|noite)"),
+  en: halfInRange("half\\s+past\\s+\\d{1,2}", "to|until|till|through|and", "\\s*[ap]\\.?m\\.?|\\s+(?:in\\s+the|at)\\s+(?:morning|afternoon|evening|night)"),
+  de: halfInRange("halb\\s+\\d{1,2}", "(?:bis|und)(?:\\s+um)?", "\\s+(?:uhr|(?:morgen|mittag|abend|nacht|vormittag|nachmittag)s|am\\s+(?:morgen|vormittag|nachmittag|abend))"),
+  es: halfInRange("\\d{1,2}\\s+y\\s+media", "(?:a|hasta|y)(?:\\s+las?)?", "\\s*h|\\s*[ap]\\.?m\\.?|\\s+(?:de|por)\\s+la\\s+(?:ma[ñn]ana|tarde|noche)"),
+  fr: halfInRange("\\d{1,2}\\s*h(?:eures?)?\\s+et\\s+demie", "(?:jusqu['’])?[àa]|et", "\\s*h(?:eures?|\\d{2})?|\\s+du\\s+(?:matin|soir)|\\s+de\\s+l['’]apr[èe]s[-\\s]midi"),
+  pt: halfInRange("\\d{1,2}\\s*(?:h|horas?)?\\s+e\\s+meia", "[àa]s?|(?:at[ée]|e)(?:\\s+[àa]s?)?", "\\s*h(?:oras?)?|\\s+(?:da|de|[àa]|pela)\\s+(?:manh[ãa]|tarde|noite)"),
 };
 const hasTwoTimes = (phrase: string, lang: Lang): boolean => {
   const times = TIMES[lang];
