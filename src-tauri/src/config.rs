@@ -13,7 +13,7 @@ use crate::oauth::Feature;
 use crate::sound::Sound;
 use crate::tray_mark::Palette;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -93,16 +93,13 @@ pub(crate) fn read_json<T: DeserializeOwned>(dir: &Path, file: &str) -> Option<T
     serde_json::from_str(&std::fs::read_to_string(dir.join(file)).ok()?).ok()
 }
 
-/// Written next to the file and renamed over it: a crash or a power cut in the middle leaves the old file whole. Windows
-/// keeps what is written, and the new name too, in memory for a while: both are on the disk before the answer
+/// Written next to the file and renamed over it: a crash or a power cut in the middle leaves the old file whole
 #[track_caller]
 pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &T) -> Result<()> {
     let unfinished = dir.join(format!("{file}.tmp"));
-    let mut written = std::fs::File::create(&unfinished)?;
-    written.write_all(serde_json::to_string_pretty(value)?.as_bytes())?;
-    written.sync_all()?;
+    std::fs::write(&unfinished, serde_json::to_string_pretty(value)?)?;
     std::fs::rename(&unfinished, dir.join(file))?;
-    Ok(written.sync_all()?)
+    Ok(())
 }
 
 fn build_client<R: Runtime>(app: &AppHandle<R>) -> Option<ClientConfig> {

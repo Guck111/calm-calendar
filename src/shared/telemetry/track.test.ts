@@ -1,19 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ tauri: true, loaded: false, invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tauri: true, invoke: vi.fn() }));
 vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
-  // the page asks for the kept settings once, as it loads (src/shared/api/kept.test.ts): any other request is seen by the tests
-  invoke: (...args: unknown[]) => {
-    if (mocks.loaded || args[0] !== "kept_values") return mocks.invoke(...args);
-    mocks.loaded = true;
-    return Promise.resolve({});
-  },
+  invoke: (...args: unknown[]) => mocks.invoke(...args),
 }));
-const loadAnew = () => {
-  vi.resetModules();
-  mocks.loaded = false;
-};
 vi.mock(import("@/shared/api/invoke"), async (importOriginal) => ({
   ...(await importOriginal()),
   get inTauri() {
@@ -41,7 +32,7 @@ it("distinguishes preview use from account activity and sends no event details",
 });
 
 it.each(["tasks_panel_opened", "task_created", "task_completed"] as const)("counts %s as the first preview action once, separately from a real session", async (action) => {
-  loadAnew();
+  vi.resetModules();
   const { track } = await import("./track");
   const load = () => {
     track("calendar_loaded", {});
@@ -170,11 +161,11 @@ it("in the preview counts its use once and keeps the other events as they are", 
   session.demo = true;
   try {
     mocks.tauri = false;
-    loadAnew();
+    vi.resetModules();
     (await import("./track")).track("event_deleted", {});
     expect(mocks.invoke).not.toHaveBeenCalled();
     mocks.tauri = true;
-    loadAnew();
+    vi.resetModules();
     const { track } = await import("./track");
     track("demo_used", {});
     track("demo_used", {});

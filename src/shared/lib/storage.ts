@@ -1,12 +1,10 @@
 // Small UI settings (view, hidden calendars). Storage may be unavailable — don't crash.
 
-import { isSetting, keepSetting } from "@/shared/api/kept";
 import type { FromJson } from "./json";
-import { readText, removeText, saveText } from "./page-storage";
 
 export const readJson = <T>(key: string, fallback: FromJson<T>): FromJson<T> => {
   try {
-    const raw = readText(key);
+    const raw = localStorage.getItem(key);
     return raw === null ? fallback : (JSON.parse(raw) as FromJson<T>);
   } catch {
     return fallback;
@@ -14,12 +12,22 @@ export const readJson = <T>(key: string, fallback: FromJson<T>): FromJson<T> => 
 };
 
 export const writeJson = (key: string, value: unknown): void => {
-  const write = isSetting(key) ? keepSetting : saveText;
   try {
-    write(key, JSON.stringify(value));
+    saveJson(key, value);
   } catch {
     // no space or storage disabled — the setting just won't be remembered
   }
 };
 
-export const removeJson = removeText;
+/** Write that must not fail silently: throws when there is no space or storage is disabled */
+export const saveJson = (key: string, value: unknown): void => {
+  localStorage.setItem(key, JSON.stringify(value));
+};
+
+export const removeJson = (key: string): void => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // storage disabled — nothing is stored either
+  }
+};

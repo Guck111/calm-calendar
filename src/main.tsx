@@ -17,7 +17,6 @@ import { answerQuit } from "./shared/api/quit";
 import { readFirstRun } from "./shared/api/install";
 import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
 import { followUiSound } from "./model/ui-sound";
-import { deletesTakenOver } from "./model/undo";
 import { keepImeKeys } from "./shared/lib/ime";
 import { catchUnhandled } from "./shared/lib/log";
 import { keepFocus } from "./ui/focus";
@@ -71,7 +70,6 @@ if (!isSmall) void syncLangToRust();
 if (!isSmall) void syncTrayIcon(appearance);
 if (!isSmall) void syncSolidMain(appearance);
 if (!isSmall) dropRemovedFeeds();
-if (!isSmall) deletesTakenOver();
 
 const Window = isWidget ? Widget : isAlert ? AlertWindow : isAgenda ? AgendaWindow : isQuick ? QuickWindow : isSettings ? SettingsWindow : App;
 

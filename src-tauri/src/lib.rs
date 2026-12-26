@@ -11,7 +11,6 @@ mod failure;
 mod feeds;
 mod google;
 mod i18n;
-mod kept;
 mod logging;
 mod oauth;
 mod proxy;
@@ -161,9 +160,6 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, reminders: State<'_, reminders::Reminders>, account: Option<String>) -> Result<()> {
     let left = auth.sign_out(&app, account.as_deref())?;
-    if let Ok(dir) = config::config_dir(&app) {
-        kept::forget_damaged(&dir);
-    }
     if let Some(account) = &account {
         desktop::alerts_changed(&app, reminders.forget_account(account).await);
     }
@@ -730,8 +726,6 @@ pub fn run() {
             demo::demo_read,
             demo::demo_write,
             demo::demo_clear,
-            kept::kept_values,
-            kept::keep_value,
             save_client_config,
             sign_in,
             sign_in_reopen,

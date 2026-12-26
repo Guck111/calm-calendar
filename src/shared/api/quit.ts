@@ -2,7 +2,6 @@
 // that still wait for an earlier one (src-tauri/src/quit.rs)
 import { subscribe } from "./bus";
 import { invoke } from "./invoke";
-import { keptOnDisk } from "./kept";
 import { changesSent } from "./write-queue";
 
 const beforeAnswer: (() => void)[] = [];
@@ -12,5 +11,5 @@ export const onQuit = (send: () => void): void => void beforeAnswer.push(send);
 export const answerQuit = (): (() => void) =>
   subscribe("quit-asked", () => {
     beforeAnswer.forEach((send) => send());
-    void changesSent().then(keptOnDisk).then(() => invoke("quit_ready"));
+    void changesSent().then(() => invoke("quit_ready"));
   });

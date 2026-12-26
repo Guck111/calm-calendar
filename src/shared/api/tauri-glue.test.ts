@@ -6,15 +6,7 @@ const emit = vi.hoisted(() => vi.fn());
 const listen = vi.hoisted(() => vi.fn());
 const openUrl = vi.hoisted(() => vi.fn());
 
-// every page asks for the kept settings once, as it loads (kept.test.ts): any other request is seen by the tests
-const page = vi.hoisted(() => ({ loaded: false }));
-vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (...call: unknown[]) => {
-    if (page.loaded || call[0] !== "kept_values") return invoke(...call);
-    page.loaded = true;
-    return {};
-  },
-}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ emit, listen }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 
@@ -23,7 +15,6 @@ const inBrowser = (win: Record<string, unknown> = {}) => vi.stubGlobal("window",
 
 beforeEach(() => {
   vi.resetModules();
-  page.loaded = false;
   [invoke, emit, listen, openUrl].forEach((f) => f.mockReset());
 });
 afterEach(() => vi.unstubAllGlobals());

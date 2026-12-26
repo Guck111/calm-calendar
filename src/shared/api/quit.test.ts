@@ -133,28 +133,6 @@ describe("a quit", () => {
       expect([sent(), answers()]).toEqual([[request], [["quit_ready"]]]);
     });
 
-    it("waits until the disk knows that Google has deleted the event, or could not be written", async () => {
-      const writes: { done: () => void; fail: () => void }[] = [];
-      mocks.invoke.mockImplementation((command) =>
-        command === "keep_value" ? new Promise((done, fail) => writes.push({ done: () => done(undefined), fail: () => fail(OFFLINE) })) : Promise.resolve(undefined));
-      await remove(lunch);
-      await quit();
-      while (!sent().length) {
-        waiting.splice(0).forEach(({ answer }) => answer());
-        await settle();
-      }
-      waiting.splice(0).forEach(({ answer }) => answer());
-      await settle();
-      expect([writes.length, answers()]).toEqual([2, []]);
-      writes[1].fail();
-      await settle();
-      expect(answers()).toEqual([]);
-      writes[0].done();
-      await settle();
-      expect(answers()).toEqual([["quit_ready"]]);
-      mocks.invoke.mockImplementation(async () => undefined);
-    });
-
     it("leaves an event taken back by Undo in Google", async () => {
       await remove(lunch);
       undoClicked();

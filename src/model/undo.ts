@@ -4,15 +4,15 @@
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
 import { DEMO } from "@/shared/api/demo";
 import { t } from "@/shared/i18n";
-import type { AppError, CalendarEvent, EventDraft } from "@/shared/api/types";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { deletesNotInFile, deletesOfLastRun, writeDeletes, type Change } from "./delete-log";
+import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { fromEvent } from "./event-draft";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
-import { movedTo } from "@/shared/api/google-events";
+import { draftFromJson, movedTo } from "@/shared/api/google-events";
 import { onQuit } from "@/shared/api/quit";
 import { splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
@@ -26,6 +26,8 @@ import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStar
 export const UNDO_MS = 8000;
 /** after the mouse left the bar or focus left it */
 export const UNDO_RESUME_MS = 4000;
+
+type Change = { draft: EventDraft; scope: Scope };
 
 type Pending =
   | { kind: "deleted"; token: number; title: string; change: Change; hidden: Hidden; removed: CalendarEvent[] }
@@ -195,14 +197,26 @@ sample({ clock: deleteFx.fail.filter({ fn: ({ error }) => !overLimit(error) }), 
 
 // --- deletion is not lost ---
 
-export const persistDeleteFx = createEffect(writeDeletes);
-/** the main window has started: deletions an older version left, or the last run could not write, go into the file */
-export const deletesTakenOver = createEvent();
-sample({ clock: deletesTakenOver, filter: () => deletesNotInFile, fn: () => deletesOfLastRun, target: persistDeleteFx });
+// Deletion log on disk: a deletion goes into it as soon as it is chosen and leaves it only when
+// Google has responded. If the app is closed earlier (Quit in the tray waits 5 seconds at most, the end of a Windows
+// session does not wait, and the "this and following" request takes two steps), the deletion goes to Google after the next sign-in to its account
+const STORAGE_KEY = "calm.pendingDeletes";
+export const persistDeleteFx = createEffect<Change[], void>((list) => {
+  try {
+    saveJson(STORAGE_KEY, list);
+  } catch {
+    // No space: drop the old copy and write again. If that fails too, the log is gone from disk: a deletion undone
+    // here must not reach Google on the next start, while a pending one is reported below
+    removeJson(STORAGE_KEY);
+    saveJson(STORAGE_KEY, list);
+  }
+});
+const saved = readJson<Change[]>(STORAGE_KEY, []);
+const journalOnDisk = Array.isArray(saved) ? saved.filter((c) => c?.draft).map((c) => ({ ...c, draft: draftFromJson(c.draft) })) : [];
 /** deletions not yet confirmed by Google */
-export const $deleteJournal = createStore<Change[]>(deletesOfLastRun);
+export const $deleteJournal = createStore<Change[]>(journalOnDisk);
 /** deletions from the previous run that still need to be sent: they wait for a sign-in to their account */
-export const $leftoverDeletes = createStore<Change[]>(deletesOfLastRun);
+export const $leftoverDeletes = createStore<Change[]>(journalOnDisk);
 
 /** accounts a deletion goes to: the event's own and those of the meeting's copies deleted with it */
 const accountsOf = (c: Change) => [
