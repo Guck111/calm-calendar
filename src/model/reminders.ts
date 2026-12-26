@@ -107,7 +107,8 @@ export const remindedOnce = (
     const isFree = (key: string) =>
       !used.has(key) && !holders.some(([copy, by]) => by.key === key && !together.has(copy) && (by.account === e.account || onScreen.has(copy)));
     const before = given.get(copyOf(e))?.key;
-    const key = before && !used.has(before) ? before : isFree(meetingKey(e)) ? meetingKey(e) : e.key;
+    const fresh = isFree(meetingKey(e)) ? meetingKey(e) : e.key;
+    const key = before && !used.has(before) ? before : fresh;
     used.add(key);
     for (const c of [e, ...others]) given.set(copyOf(c), { key, account: c.account, start: c.start.getTime() });
     return key;

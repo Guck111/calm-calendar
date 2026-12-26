@@ -77,7 +77,7 @@ export const withWritten = (known: EventsByCalendar, written: WrittenEvent, show
   };
   const now = eventIn(calendarId);
   const isMeeting = (e: CalendarEvent) => old?.iCalUID !== undefined && e.iCalUID === old.iCalUID;
-  const isCopy = (e: CalendarEvent) => old !== undefined && isMeeting(e) && meetingKey(e) === meetingKey(old);
+  const isCopy = (e: CalendarEvent) => isMeeting(e) && meetingKey(e) === meetingKey(old as CalendarEvent);
   const wentAlong = (e: CalendarEvent, id: string, start: Date) =>
     shown[id]?.some((s) => s.id === e.id && s.iCalUID !== undefined && s.iCalUID === raw.iCalUID && s.start.getTime() === start.getTime());
   return inEach(known, (events, id) => {

@@ -269,6 +269,14 @@ describe("one meeting two accounts were invited to", () => {
       return (...events: CalendarEvent[]) => Object.fromEntries(remindedOnce(events, [...own, cal("team", []), cal("third", [])], given).map((e) => [e.calendarId, e.key]));
     };
 
+    it("the copy that comes to stand for one already reminded of has the same reminder, and so has either alone later", () => {
+      const [mine, work] = [copy("home", "A"), copy("work", "B")];
+      const keys = setup();
+      const { work: first } = keys(work);
+      expect(keys(mine, work)).toEqual({ home: first });
+      expect([keys(mine), keys(work)]).toEqual([{ home: first }, { work: first }]);
+    });
+
     it("an event of no meeting is told by its own key", () => {
       expect(remindedOnce([ev({ key: "a" }), ev({ key: "b" })], own).map((e) => e.key)).toEqual(["a", "b"]);
     });
