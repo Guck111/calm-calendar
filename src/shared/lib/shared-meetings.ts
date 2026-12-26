@@ -4,8 +4,14 @@ import { declinedInAccount, myAttendance, organizedByTeamCalendar } from "@/shar
 import { parseTime } from "@/shared/api/event-time";
 import type { Attendance, CalendarEvent, MeetingCopy } from "@/shared/api/types";
 
-/** series occurrences share an iCalUID, so they are also told apart by start */
-const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
+/** where the day stands in its series; NaN: an event of no series */
+const plannedAt = ({ originalStart, timeZone }: CalendarEvent): number => parseTime(originalStart, timeZone)?.date.getTime() ?? NaN;
+
+/** Copies are one meeting only when this proves it: all days of a series share an iCalUID, and one of them may be moved to
+ *  the time of another, so the day they were planned for is to be the same too. Two events shown for one meeting do no
+ *  harm, a deletion that takes another day does. A series that was moved may be read in one account before the other,
+ *  hence the start */
+export const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${plannedAt(e)}|${e.start.getTime()}`;
 
 const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
   const groups = new Map<string, CalendarEvent[]>();
@@ -15,19 +21,6 @@ const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   return groups;
-};
-
-/** where the day stands in its series; NaN: an event of no series */
-export const plannedAt = ({ originalStart, timeZone }: Pick<CalendarEvent, "originalStart" | "timeZone">): number =>
-  parseTime(originalStart, timeZone)?.date.getTime() ?? NaN;
-
-/** Two days of a series may be at one time, one moved to the time of the other: the copies of each are its own, though
- *  no calendar has both. A guest of one day only may have a copy that names no day: it is of the day the others are of */
-const byDay = (copies: CalendarEvent[]): CalendarEvent[][] => {
-  const days = [...new Set(copies.map(plannedAt))];
-  const oncePerCalendar = new Set(copies.map((c) => c.calendarId)).size === copies.length;
-  if (oncePerCalendar && days.filter((day) => !Number.isNaN(day)).length < 2) return [copies];
-  return days.map((day) => copies.filter((c) => Object.is(plannedAt(c), day)));
 };
 
 /**
@@ -40,7 +33,7 @@ const byDay = (copies: CalendarEvent[]): CalendarEvent[][] => {
  */
 export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own: Set<string>): Map<CalendarEvent, CalendarEvent[]> => {
   const kept = new Map<CalendarEvent, CalendarEvent[]>();
-  for (const copies of [...byMeeting(events).values()].flatMap(byDay)) {
+  for (const copies of byMeeting(events).values()) {
     if (new Set(copies.map((c) => c.account)).size < 2) continue;
     // Google passes on to the guests only what is changed in the copy of the organizer
     const mine = copies.find((c) => own.has(c.calendarId) && writable.has(c.calendarId) && c.organizerSelf);
@@ -84,7 +77,7 @@ const copyOf =
 export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): CalendarEvent[] => {
   const kept = sharedCopies(events, writable, own);
   if (!kept.size && !events.some((e) => e.iCalUID && own.has(e.calendarId))) return events;
-  const copiesOf = new Map([...byMeeting(events).values()].flatMap(byDay).flatMap((copies) => copies.map((e) => [e, copies] as const)));
+  const copiesOf = new Map([...byMeeting(events).values()].flatMap((copies) => copies.map((e) => [e, copies] as const)));
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];

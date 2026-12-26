@@ -268,17 +268,6 @@ describe("one meeting two accounts were invited to", () => {
       const given: Parameters<typeof remindedOnce>[2] = new Map();
       return (...events: CalendarEvent[]) => Object.fromEntries(remindedOnce(events, [...own, cal("team", []), cal("third", [])], given).map((e) => [e.calendarId, e.key]));
     };
-    const planned = { originalStart: { dateTime: "2026-11-04T19:00:00Z" } };
-
-    it("a guest of one day keeps the reminder when the account that has the whole series answers later, and the other way round", () => {
-      const [guest, series] = [copy("work", "B"), copy("home", "A", planned)];
-      for (const [first, then] of [[guest, series], [series, guest]]) {
-        const keys = setup();
-        const [alone] = Object.values(keys(first));
-        expect(keys(series, guest)).toEqual({ home: alone });
-        expect(Object.values(keys(then))).toEqual([alone]);
-      }
-    });
 
     it("an event of no meeting is told by its own key", () => {
       expect(remindedOnce([ev({ key: "a" }), ev({ key: "b" })], own).map((e) => e.key)).toEqual(["a", "b"]);
@@ -301,16 +290,6 @@ describe("one meeting two accounts were invited to", () => {
       const both = keys(mine, work, team);
       expect(both.team).toBe(before);
       expect(both.home).not.toBe(before);
-    });
-
-    it("a copy of another account that is no longer one with it does not take its reminder", () => {
-      const [mine, work] = [copy("home", "A", planned), copy("work", "B", { originalStart: { dateTime: "2026-11-05T19:00:00Z" } })];
-      const guest = copy("third", "C");
-      const keys = setup();
-      const { home } = keys(mine, guest);
-      const apart = keys(guest, mine, work);
-      expect(new Set(Object.values(apart)).size).toBe(3);
-      expect(Object.values(apart)).toContain(home);
     });
   });
 

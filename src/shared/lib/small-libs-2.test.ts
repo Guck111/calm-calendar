@@ -28,17 +28,9 @@ describe("one meeting in several accounts", () => {
     expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
   });
 
-  it("two days of a series at one time are two meetings though each account has only one of them; a copy that names no day is apart from both", () => {
+  it("two days of a series at one time are two meetings though each account has only one of them", () => {
     const [m4, w5] = [["m4", "me", 4], ["w5", "work", 5]].map(([key, account, planned]) => ({ ...ev(String(key), String(account), "primary", at(5, 9), "s"), originalStart: { dateTime: at(Number(planned), 9).toISOString() } }));
-    const shown = (...events: CalendarEvent[]) => mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn]);
-    expect(shown(m4, w5)).toEqual([["m4", undefined], ["w5", undefined]]);
-    expect(shown(m4, w5, ev("x", "third", "primary", at(5, 9), "s"))).toEqual([["m4", undefined], ["w5", undefined], ["x", undefined]]);
-  });
-
-  it("a copy that names no day, next to a day of the series in one calendar, does not stand for the copy of that day", () => {
-    const planned = { originalStart: { dateTime: at(5, 9).toISOString() } };
-    const events = [ev("x", "me", "primary", at(5, 9), "s"), { ...ev("m", "me", "primary", at(5, 9), "s"), ...planned }, { ...ev("w", "work", "primary", at(5, 9), "s"), ...planned }];
-    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["x", undefined], ["m", ["w"]]]);
+    expect(mergeSharedMeetings([m4, w5], new Set()).map((e) => [e.key, e.alsoIn])).toEqual([["m4", undefined], ["w5", undefined]]);
   });
 
   it.each([
@@ -63,9 +55,9 @@ describe("one meeting in several accounts", () => {
     expect(merged.filter((e) => e.calendarId.endsWith(TEAM)).map((e) => [e.key, [...new Set(e.answersInCopies?.map((c) => c.attendance))]])).toEqual([["t4", ["declined"]], ["t5", ["possible"]]]);
   });
 
-  it("a day the other account does not have as one of a series is still the same meeting", () => {
+  it("a copy that does not name its day may be of another one: it is apart, a deletion of the day leaves it", () => {
     const events = [{ ...ev("m", "me", "primary", at(5, 9), "s"), originalStart: { dateTime: "2026-11-05T08:00:00Z" } }, ev("w", "work", "primary", at(5, 9), "s")];
-    expect(mergeSharedMeetings(events, new Set()).map((e) => e.key)).toEqual(["m"]);
+    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn])).toEqual([["m", undefined], ["w", undefined]]);
   });
 
   it("events without an iCalUID are never merged", () => {

@@ -154,6 +154,13 @@ describe("without a network after a change", () => {
     expect(await shown(WORK)).toEqual(["copy 18/15", "other day 11/9", "x 10/9"]);
   });
 
+  it("another day of the series moved to the same time stays there, and so does a copy that does not name its day", async () => {
+    const day = (id: string, planned?: number) => raw(id, 10, 9, { iCalUID: "a@g", recurringEventId: "s", ...(planned ? { originalStartTime: raw("", planned, 9).start } : {}) });
+    const { event, change, shown } = await saved({ [MINE]: [day("a", 10)], [WORK]: [day("copy", 10), day("other day", 12), day("unknown")] });
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: { ...day("a", 10), ...raw("a", 18, 15) } });
+    expect((await shown(WORK)).sort()).toEqual(["copy 18/15", "other day 10/9", "unknown 10/9"]);
+  });
+
   it.each([
     ["the month was read first", [month, weeks[0]], [month, weeks[0]]],
     ["the week was read first", [weeks[0], month], [weeks[0], month]],

@@ -3,11 +3,14 @@
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RawEvent } from "@/shared/api/google-events";
+import { isDeclined, respondToEvent } from "@/shared/api/attendance";
 import { calendarRef } from "@/shared/api/ref";
 import { loadEvents } from "@/shared/api/load";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
+import { withWritten } from "@/shared/api/written";
 import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
 import { deleteClicked, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
+import { buildReminders, remindedOnce } from "./reminders";
 import { undoDismissed, undoTimerFx } from "./undo";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -150,6 +153,55 @@ describe.each(ORDERS)("the organizer is %s the guest in the list of accounts", (
     await allSettled(deleteClicked, { scope });
     await allSettled(undoDismissed, { scope });
     expect(await shown(calendars)).toEqual([]);
+  });
+});
+
+describe.each([
+  ["each account has only one of them", timed(11).start],
+  ["the copy of the guest does not say which day it is", undefined],
+])("two days of a series at one time are not taken for one meeting: %s", (_, planned) => {
+  const calendars = [HOST, GUEST].map((a) => calendar(a, { defaultReminders: [10] }));
+  beforeEach(() => {
+    meet({ ...timed(11), id: "s_10", recurringEventId: "s", originalStartTime: timed(10).start });
+    google[GUEST] = google[GUEST].map((e) => ({ ...e, id: "s_11", originalStartTime: planned }));
+  });
+
+  it("both are shown, and neither names the other account", async () => {
+    expect((await shown(calendars)).map((e) => [e.id, e.alsoIn])).toEqual([["s_10", undefined], ["s_11", undefined]]);
+  });
+
+  it.each([["s_10", HOST, "s_11"], ["s_11", GUEST, "s_10"]])("%s deleted, the other day stays", async (id, account, left) => {
+    const event = (await shown(calendars)).find((e) => e.id === id) as CalendarEvent;
+    const scope = app();
+    await allSettled(eventOpened, { scope, params: event });
+    await allSettled(deleteClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "this" });
+    await allSettled(undoDismissed, { scope });
+    expect(writes().map(([from, method, path]) => [from, method, String(path).split("/").at(-1)])).toEqual([[account, "DELETE", id]]);
+    expect((await shown(calendars)).map((e) => e.id)).toEqual([left]);
+  });
+
+  it("the guest's 'No' is of its own day only", async () => {
+    const guests = (await shown(calendars)).find((e) => e.id === "s_11") as CalendarEvent;
+    await respondToEvent(guests, "declined");
+    expect(writes().map(([from, , path]) => [from, String(path).split("/").at(-1)])).toEqual([[GUEST, "s_11"]]);
+    google[GUEST] = google[GUEST].map((e) => ({ ...e, attendees: [{ email: GUEST, self: true, responseStatus: "declined" }] }));
+    expect((await shown(calendars)).map((e) => [e.id, isDeclined(e)])).toEqual([["s_10", false], ["s_11", true]]);
+  });
+
+  it("moved, it leaves the other day where it is", async () => {
+    const [event] = await shown(calendars);
+    const known = Object.fromEntries(await Promise.all(calendars.map(async (c) => [c.id, await shown([c])] as const)));
+    const raw = { ...google[HOST][0], ...timed(12) };
+    const after = withWritten(known, { calendarId: event.calendarId, raw });
+    expect(Object.values(after).flat().map((e) => [e.id, e.start])).toEqual([["s_10", addDays(event.start, 1)], ["s_11", event.start]]);
+  });
+
+  it("each has its reminder", async () => {
+    const events = await shown(calendars);
+    const reminders = buildReminders(remindedOnce(events, calendars), calendars, addMinutes(events[0].start, -60));
+    expect(new Set(reminders.map((r) => r.key)).size).toBe(2);
+    expect(reminders.map((r) => r.accounts)).toEqual([[HOST], [GUEST]]);
   });
 });
 

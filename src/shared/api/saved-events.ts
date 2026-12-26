@@ -5,7 +5,7 @@ import type { Page } from "./pages";
 import type { RawEvent } from "./google-events";
 import { guestsAfter } from "./guest-lists";
 import { isOlder, placedRaw, staying, type EventsChanged } from "./changes";
-import { eventTimes, inItsZone } from "./event-time";
+import { eventTimes, inItsZone, parseTime } from "./event-time";
 
 /** Google leaves out an event without a length at the very start of a period; one that is there is kept, as the screen
  *  shows it (isIn in load.ts). zone: the time zone of the calendar */
@@ -142,9 +142,11 @@ const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => 
   const isIt = (e: RawEvent) => e.id === raw.id || e.recurringEventId === raw.id;
   const before = saved.filter((s) => s.calendar === from && isIt(s.event));
   const old = before[0]?.event;
-  const [uid, wasSeries, starts] = [old?.iCalUID, old?.recurringEventId === raw.id, before.map((s) => startOf(s.event, s.zone))];
+  // as meetingKey tells it: another day of the series may be at the same time
+  const dayOf = (e: RawEvent, zone?: string) => `${startOf(e, zone)}|${parseTime(e.originalStartTime, zone)?.date.getTime()}`;
+  const [uid, wasSeries, days] = [old?.iCalUID, old?.recurringEventId === raw.id, before.map((s) => dayOf(s.event, s.zone))];
   const isMeeting = (e: RawEvent) => uid !== undefined && e.iCalUID === uid;
-  const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && starts.includes(startOf(e, zone));
+  const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && days.includes(dayOf(e, zone));
   const zone = answers.find((a) => a.calendar === calendar)?.zone;
   const [start, end] = [inItsZone(raw.start, zone), inItsZone(raw.end, raw.start?.timeZone, zone)];
   const comes = { ...raw, start, end, attendees: guestsAfter(raw, old?.attendees) };

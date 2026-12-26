@@ -10,7 +10,7 @@ import { inEach } from "@/shared/api/written";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { eventColor } from "@/shared/lib/colors";
 import { daysBetween, formatTimeRange, toDateKey } from "@/shared/lib/date";
-import { markedInQuiet, plannedAt, sharedCopies } from "@/shared/lib/shared-meetings";
+import { markedInQuiet, meetingKey, sharedCopies } from "@/shared/lib/shared-meetings";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
@@ -107,9 +107,7 @@ export const remindedOnce = (
     const isFree = (key: string) =>
       !used.has(key) && !holders.some(([copy, by]) => by.key === key && !together.has(copy) && (by.account === e.account || onScreen.has(copy)));
     const before = given.get(copyOf(e))?.key;
-    const passedOn = others.flatMap((c) => given.get(copyOf(c))?.key ?? []);
-    const meeting = `${e.iCalUID}\u0000${plannedAt(e)}\u0000${e.start.getTime()}`;
-    const key = before && !used.has(before) ? before : ([...passedOn, meeting].find(isFree) ?? e.key);
+    const key = before && !used.has(before) ? before : isFree(meetingKey(e)) ? meetingKey(e) : e.key;
     used.add(key);
     for (const c of [e, ...others]) given.set(copyOf(c), { key, account: c.account, start: c.start.getTime() });
     return key;
