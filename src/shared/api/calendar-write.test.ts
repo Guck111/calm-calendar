@@ -2249,6 +2249,34 @@ describe("a change of one's own meeting asks Google to email its guests, whoever
     expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", undefined]]);
   });
 
+  type Moved = EventDraft & { id: string };
+  /** the query beside the emails, and the fields sent: never the guests, whom the app may not know */
+  const QUICK: [string, (d: Moved) => Promise<unknown>, object, string[]][] = [
+    ["dragged, moved from Ctrl+K or taken back by Undo", moveEvent, {}, ["end", "start"]],
+    ["given a video call from Ctrl+K", (d) => patchEvent({ ...d, addMeet: true }, ["addMeet"]), { conferenceDataVersion: "1" }, ["conferenceData"]],
+    ["given a color from Ctrl+K", (d) => patchEvent({ ...d, colorId: "5" }, ["colorId"]), {}, ["colorId"]],
+  ];
+  const DAYS: [string, Partial<EventDraft>][] = [
+    ["a single event", {}],
+    ["an all-day event", { allDay: true }],
+    ["a day of a series", { recurringEventId: "s", originalStart: { dateTime: "2026-11-04T01:00:00Z" } }],
+  ];
+  describe.each(QUICK)("%s without the form", (_, change, query, fields) => {
+    const sent = () => requests().map(([method, path, asked, body]) => [method, path, asked, Object.keys(body as object).sort()]);
+
+    it.each(DAYS)("%s: a guest added in Google hears of it though the screen shows none, with no read first", async (_, over) => {
+      onGoogle({ id: "e", attendees: [me, zoe] });
+      await change({ ...draft({ ...over, guests: [] }), id: "e" });
+      expect(sent()).toEqual([["PATCH", `${EVENTS}/e`, { ...query, ...ALL }, fields]]);
+    });
+
+    it("someone else's meeting: no one gets an email", async () => {
+      onGoogle({ id: "e", attendees: [{ email: "bob@x", organizer: true }, { email: ME, self: true }, ann] });
+      await change({ ...draft({ guests: undefined }), id: "e" });
+      expect(sent()).toEqual([["PATCH", `${EVENTS}/e`, Object.keys(query).length ? query : undefined, fields]]);
+    });
+  });
+
   it("'this and following' from the first occurrence: the guests removed from the series get the cancellation", async () => {
     const series = master({ attendees: [me, ann] });
     google(series);

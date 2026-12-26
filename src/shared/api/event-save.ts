@@ -56,7 +56,7 @@ const patchDay = <T>(
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
-        await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft), body);
+        await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft, notifyOfChange(draft)), body);
         return known;
       })));
 };
