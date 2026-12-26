@@ -21,7 +21,7 @@ import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
 import { maybeMoved } from "./moved-meanwhile";
-import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, $hidden, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -349,6 +349,14 @@ $deleteJournal
   .on([savedElsewhere, maybeMoved], followed)
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
+// an earlier deletion of the event, taken back with it, may hide another copy. The deletions of examples are in no log
+sample({
+  clock: deletionUndone,
+  source: { hidden: $hidden, journal: $deleteJournal },
+  fn: ({ hidden, journal }) =>
+    hidden.filter((h) => splitRef(h.calendarId).account !== DEMO && !journal.some((c) => keyOf(c) === h.key)).map(({ key }) => key),
+  target: hidingEnded,
+});
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
 sample({
   clock: persistDeleteFx.fail,

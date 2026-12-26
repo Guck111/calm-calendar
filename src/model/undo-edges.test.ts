@@ -3,6 +3,7 @@ import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope }
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/api/event-save";
 import type { EventsChanged, Moment } from "@/shared/api/changes";
+import { DEMO } from "@/shared/api/demo";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
@@ -640,11 +641,41 @@ describe("deletion log edge cases", () => {
         }
       });
 
+      it("after Undo a deletion Google had refused for a while hides nothing more, and another one that still waits does", async () => {
+        const alone = { ...guest, alsoIn: undefined };
+        const walk = event("walk", 18);
+        const app = await google({ events: [host, lunch, walk], left: [change(alone), change(lunch), change(walk)], answers: [limit, limit, limit, limit] });
+        expect(app.shown()).toEqual(["host"]);
+        await allSettled(deleteRequested, { scope: app.scope, params: request(host) });
+        await allSettled(undoClicked, { scope: app.scope });
+        app.state.events = [alone, lunch, walk];
+        app.state.paused = ["me@example.com", WORK];
+        await app.refresh();
+        expect(app.shown()).toEqual(["guest"]);
+        expect(ids(app.scope.getState($deleteJournal))).toEqual(["lunch", "walk"]);
+      });
+
+      it("Undo of one example does not show another whose deletion is on its way", async () => {
+        const example = (id: string): CalendarEvent => ({ ...event(id, 9), account: DEMO, calendarId: `${DEMO}\u0000demo` });
+        const scope = fork({
+          values: [[$events, [example("yoga"), example("tea")]]],
+          handlers: [[undoTimerFx, () => new Promise<number>(() => {})], [deleteFx, () => new Promise<void>(() => {})], [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [example("yoga"), example("tea")], failed: [], lost: false, id })]],
+        });
+        for (const id of ["yoga", "tea"]) scopeBind(deleteRequested, { scope })(request(example(id)));
+        scopeBind(undoClicked, { scope })();
+        await vi.waitFor(() => expect(scope.getState($events).map((e) => e.id)).toEqual(["tea"]));
+        expect(scope.getState($hidden)).toHaveLength(1);
+      });
+
       it("the organizer's account does not answer now: the same copy again takes the place of the one that waits", async () => {
         const alone = { ...guest, alsoIn: undefined };
         const sameCopy = await waiting(change(guest), alone);
         await sameCopy.chosen("this");
         expect(ids(sameCopy.scope.getState($deleteJournal))).toEqual(["guest"]);
+        await allSettled(undoDismissed, { scope: sameCopy.scope });
+        await sameCopy.refresh();
+        expect(new Set(sameCopy.scopes)).toEqual(new Set(["guest this"]));
+        expect(sameCopy.scope.getState($deleteJournal)).toEqual([]);
       });
 
       it("the organizer's account does not answer now: its deletion still waits, and Undo takes back both", async () => {
@@ -694,10 +725,14 @@ describe("deletion log edge cases", () => {
       });
 
       it("a change of one day does not take back the deletion of all the following", async () => {
-        const { scope } = await google({ events: [onScreen], left: [{ ...change(copies[waits]), scope: "following" }], answers: [offline, offline] });
+        const { scope, scopes, refresh } = await google({ events: [onScreen], left: [{ ...change(copies[waits]), scope: "following" }], answers: [offline, offline] });
+        scopes.length = 0;
         await allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "this" } });
-        expect(ids(scope.getState($deleteJournal))).toEqual([waits]);
+        await refresh();
+        expect(scopes).toEqual([`${waits} following`]);
         await allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "following" } });
+        await refresh();
+        expect(scopes).toHaveLength(1);
         expect(scope.getState($deleteJournal)).toEqual([]);
       });
     });
