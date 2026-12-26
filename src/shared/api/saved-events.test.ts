@@ -13,6 +13,7 @@ import { moveEvent, patchEvent, saveEvent } from "./event-save";
 import { respondToEvent } from "./attendance";
 import { toCalendarEvent, type RawEvent } from "./google-events";
 import { savedEvent } from "./saved-events";
+import { mergeSharedMeetings } from "@/shared/lib/shared-meetings";
 import type { CalendarEvent, Scope } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -154,6 +155,13 @@ describe("without a network after a change", () => {
     expect(await shown(WORK)).toEqual(["copy 18/15", "other day 11/9", "x 10/9"]);
   });
 
+  it("another day of the series moved to the same time stays there, and so does a copy that does not name its day", async () => {
+    const day = (id: string, planned?: number) => raw(id, 10, 9, { iCalUID: "a@g", recurringEventId: "s", ...(planned !== undefined ? { originalStartTime: raw("", planned, 9).start } : {}) });
+    const { event, change, shown } = await saved({ [MINE]: [day("a", 10)], [WORK]: [day("copy", 10), day("other day", 12), day("unknown")] });
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: { ...day("a", 10), ...raw("a", 18, 15) } });
+    expect((await shown(WORK)).sort()).toEqual(["copy 18/15", "other day 10/9", "unknown 10/9"]);
+  });
+
   it.each([
     ["the month was read first", [month, weeks[0]], [month, weeks[0]]],
     ["the week was read first", [weeks[0], month], [weeks[0], month]],
@@ -201,6 +209,27 @@ describe("without a network after a change", () => {
     await change(patch, { PATCH: raw("s", 10, 14) });
     expect(await shown(MINE)).toEqual(["s 10/14"]);
     expect(await shown(WORK)).toEqual(["s_10 10/14"]);
+    const [mine, work] = await Promise.all([MINE, WORK].map((calendar) => listEvents(calendar, month)));
+    expect(mergeSharedMeetings([...mine, ...work], new Set()).map((e) => e.alsoIn?.length)).toEqual([1]);
+  });
+
+  it.each<[string, Partial<RawEvent>]>([
+    ["by its planned time", { originalStartTime: time(10, 9) }],
+    ["by the zone of the event when it has no offset", { originalStartTime: offsetFree(10, 9, "Pacific/Kiritimati"), start: { ...time(10, 9), timeZone: "Pacific/Kiritimati" } }],
+  ])("the day of a copy is told %s", async (_, over) => {
+    const day = (id: string, more: Partial<RawEvent>) => raw(id, 10, 9, { recurringEventId: "s", iCalUID: "s@g", ...more });
+    const mine = day("s_10", { originalStartTime: time(10, 9) });
+    const { event, change, shown } = await saved({ [MINE]: [mine], [WORK]: [day("copy", over)] });
+    await change(() => moveEvent(draftOf(event("s_10"))), { PATCH: { ...mine, start: time(18, 15), end: time(18, 16) } });
+    expect(await shown(WORK)).toEqual([`${over.id ?? "copy"} 18/15`]);
+  });
+
+  it("a cancelled event without a time in both accounts does not keep the copy from going along", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
+    const moved = event("a");
+    amendSaved((key, body) => ({ ...(body as object), items: [{ id: key.startsWith("me@x|") ? "a" : "gone", status: "cancelled", iCalUID: "a@g" }, ...(body as { items: RawEvent[] }).items] }));
+    await change(() => moveEvent(draftOf(moved)), { PATCH: raw("a", 18, 15) });
+    expect([await shown(MINE), await shown(WORK)]).toEqual([["a 18/15"], ["copy 18/15"]]);
   });
 
   it("a series whose rule was removed leaves the other account also on the days that only it has saved", async () => {

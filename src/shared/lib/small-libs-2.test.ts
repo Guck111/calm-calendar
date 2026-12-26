@@ -21,9 +21,50 @@ describe("one meeting in several accounts", () => {
     expect(mergeSharedMeetings(events, new Set()).map((e) => e.key)).toEqual(["m1", "m2"]);
   });
 
+  it("a day moved to the time of another day of its series: each stands for its own copy in the other account", () => {
+    const day = (key: string, account: string, planned: string) => ({ ...ev(key, account, "primary", at(5, 9), "s"), originalStart: { dateTime: planned } });
+    // each calendar gives the time in its own zone
+    const events = [day("m4", "me", "2026-11-04T09:00:00+01:00"), day("m5", "me", "2026-11-05T09:00:00+01:00"), day("w5", "work", "2026-11-05T08:00:00Z"), day("w4", "work", "2026-11-04T08:00:00Z")];
+    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
+  });
+
+  it("two days of a series at one time are two meetings though each account has only one of them", () => {
+    const [m4, w5] = [["m4", "me", 4], ["w5", "work", 5]].map(([key, account, planned]) => ({ ...ev(String(key), String(account), "primary", at(5, 9), "s"), originalStart: { dateTime: at(Number(planned), 9).toISOString() } }));
+    expect(mergeSharedMeetings([m4, w5], new Set()).map((e) => [e.key, e.alsoIn])).toEqual([["m4", undefined], ["w5", undefined]]);
+  });
+
+  it.each([
+    ["the time names its zone", (dateTime: string) => ({ originalStart: { dateTime, timeZone: "Asia/Tokyo" } })],
+    ["the event names it", (dateTime: string) => ({ originalStart: { dateTime }, timeZone: "Asia/Tokyo" })],
+  ])("a day whose planned time comes without an offset is one with its copy in another account: %s", (_, planned) => {
+    const days = [4, 5].flatMap((d) => [
+      { ...ev(`m${d}`, "me", "primary", at(5, 9), "s"), ...planned(`2026-11-0${d}T17:45:00`) },
+      { ...ev(`w${d}`, "work", "primary", at(5, 9), "s"), originalStart: { dateTime: `2026-11-0${d}T08:45:00Z` } },
+    ]);
+    expect(mergeSharedMeetings(days, new Set()).map((e) => [e.key, e.alsoIn?.map(({ id }) => id)])).toEqual([["m4", ["w4"]], ["m5", ["w5"]]]);
+  });
+
+  it("two days of a series at one time in a team calendar each have the answers of their own copies", () => {
+    const TEAM = "t@group.calendar.google.com";
+    const day = (key: string, account: string, calendar: string, planned: number, answer: "declined" | "accepted") => ({
+      ...ev(key, account, calendar, at(5, 9), "s"), originalStart: { dateTime: at(planned, 9).toISOString() },
+      organizerSelf: calendar === TEAM, attendees: [{ email: "me", self: calendar !== TEAM, responseStatus: answer }],
+    });
+    const events = [day("m4", "me", "primary", 4, "declined"), day("m5", "me", "primary", 5, "accepted"), day("t4", "me", TEAM, 4, "declined"), day("t5", "me", TEAM, 5, "accepted")];
+    const merged = mergeSharedMeetings(events, new Set(), new Set(["me\u0000primary"]));
+    expect(merged.filter((e) => e.calendarId.endsWith(TEAM)).map((e) => [e.key, [...new Set(e.answersInCopies?.map((c) => c.attendance))]])).toEqual([["t4", ["declined"]], ["t5", ["possible"]]]);
+  });
+
+  it("a copy that does not name its day may be of another one: it is apart, a deletion of the day leaves it", () => {
+    const events = [{ ...ev("m", "me", "primary", at(5, 9), "s"), originalStart: { dateTime: "2026-11-05T08:00:00Z" } }, ev("w", "work", "primary", at(5, 9), "s")];
+    expect(mergeSharedMeetings(events, new Set()).map((e) => [e.key, e.alsoIn])).toEqual([["m", undefined], ["w", undefined]]);
+  });
+
   it("events without an iCalUID are never merged", () => {
-    const events = [ev("a", "me", "primary", at(4, 9)), ev("b", "work", "primary", at(4, 9))];
+    const events = [ev("a", "me", "primary", at(4, 9)), ev("b", "work", "primary", at(4, 9)), ev("t", "me", "t@group.calendar.google.com", at(4, 9))];
     expect(mergeSharedMeetings(events, new Set())).toEqual(events);
+    const mine = ev("mine", "me", "primary", at(5, 9), "x");
+    expect(mergeSharedMeetings([...events, mine], new Set(), new Set([mine.calendarId]))).toEqual([...events, mine]);
   });
 
   it("the writable copy stays, other accounts go to alsoIn, a copy in another calendar of the same account stays as is", () => {
@@ -82,7 +123,7 @@ describe("one meeting in several accounts", () => {
       const work = asked("work", answer, over);
       const both = new Set([primary("me"), primary("work")]);
       const shown = [[me, work], [work, me]].map((copies) => mergeSharedMeetings(copies, both, both));
-      expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[["me", declined]], [["work", declined]]]);
+      expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[[over.organizerSelf ? "work" : "me", declined]], [["work", declined]]]);
     });
 
     it.each<[Answer, Answer, boolean]>([

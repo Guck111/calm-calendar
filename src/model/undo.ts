@@ -213,7 +213,10 @@ const accountsOf = (c: Change) => [
 type Edit = { key: string; fromHereOn: boolean };
 const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteKey(calendarId, id), fromHereOn: false });
 const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
-const undoneBy = (edit: Edit) => (c: Change) => keyOf(c) === edit.key && (edit.fromHereOn || !spansFollowing(c));
+/** The edit may be of a copy the deletion goes to: which copy of a meeting is on screen changes with the accounts that
+ *  answer, and with the version of the app */
+const goesTo = (c: Change): string[] => [keyOf(c), ...deletedCopies(c.draft).map((copy) => deleteKey(copy.calendarId, copy.id))];
+const undoneBy = (edit: Edit) => (c: Change) => goesTo(c).includes(edit.key) && (edit.fromHereOn || !spansFollowing(c));
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
 const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
   draft.recurringEventId === from.recurringEventId &&
@@ -240,10 +243,11 @@ const retiredRetry = sample({
   clock: confirmedEdit,
   source: { left: $leftoverDeletes, resending: $resending },
   filter: ({ left, resending }, edit) => [...left, ...resending].some(undoneBy(edit)),
-  fn: ({ left, resending }, edit) => ({
-    keys: [edit.key],
-    holder: [...left, ...resending].some((c) => undoneBy(edit)(c) && spansFollowing(c)),
-  }),
+  fn: ({ left, resending }, edit) => {
+    const undone = [...left, ...resending].filter(undoneBy(edit));
+    // Stryker disable next-line MethodExpression: the log has one deletion of an event, so there is one
+    return { keys: undone.map(keyOf), holder: undone.some(spansFollowing) };
+  },
 });
 const retiredHolder = retiredRetry.filter({ fn: ({ holder }) => holder });
 const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} }) => (newSeries ? params.draft : undefined));

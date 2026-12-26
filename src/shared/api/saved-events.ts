@@ -5,7 +5,7 @@ import type { Page } from "./pages";
 import type { RawEvent } from "./google-events";
 import { guestsAfter } from "./guest-lists";
 import { isOlder, placedRaw, staying, type EventsChanged } from "./changes";
-import { eventTimes, inItsZone } from "./event-time";
+import { eventTimes, inItsZone, parseTime } from "./event-time";
 
 /** Google leaves out an event without a length at the very start of a period; one that is there is kept, as the screen
  *  shows it (isIn in load.ts). zone: the time zone of the calendar */
@@ -138,15 +138,19 @@ export const keepInSaved = (change: EventsChanged): void => {
 const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => {
   if (raw.recurrence?.length) return;
   const answers = savedAnswers().map(([key, { body }]) => ({ calendar: key.split("?")[0], body, zone: zoneOf(body) }));
-  const saved = answers.flatMap(({ body, ...at }) => eventsIn(body).map((event) => ({ ...at, event })));
+  // a cancelled event may come without a time: it is no copy of anything
+  const saved = answers.flatMap(({ body, ...at }) => eventsIn(body).filter((e) => e.start).map((event) => ({ ...at, event })));
   const isIt = (e: RawEvent) => e.id === raw.id || e.recurringEventId === raw.id;
   const before = saved.filter((s) => s.calendar === from && isIt(s.event));
   const old = before[0]?.event;
-  const [uid, wasSeries, starts] = [old?.iCalUID, old?.recurringEventId === raw.id, before.map((s) => startOf(s.event, s.zone))];
+  // Stryker disable next-line OptionalChaining: asked only of events with a start
+  const plannedAt = (e: RawEvent, zone?: string) => parseTime(e.originalStartTime, e.start?.timeZone, zone)?.date.getTime();
+  const [uid, wasSeries] = [old?.iCalUID, old?.recurringEventId === raw.id];
   const isMeeting = (e: RawEvent) => uid !== undefined && e.iCalUID === uid;
-  const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && starts.includes(startOf(e, zone));
+  // as areOneMeeting tells it: another day of the series may be at the same time
+  const isCopy = (e: RawEvent, zone?: string) => isMeeting(e) && before.some((s) => startOf(s.event, s.zone) === startOf(e, zone) && plannedAt(s.event, s.zone) === plannedAt(e, zone));
   const zone = answers.find((a) => a.calendar === calendar)?.zone;
-  const [start, end] = [inItsZone(raw.start, zone), inItsZone(raw.end, raw.start?.timeZone, zone)];
+  const [start, end, originalStartTime] = [inItsZone(raw.start, zone), ...[raw.end, raw.originalStartTime].map((t) => inItsZone(t, raw.start?.timeZone, zone))];
   const comes = { ...raw, start, end, attendees: guestsAfter(raw, old?.attendees) };
   amendEvents((other) => {
     if (other === calendar) return { goes: isIt, comes };
@@ -155,6 +159,6 @@ const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => 
     }
     if (isSame(other, from)) return { goes: isIt };
     const copy = saved.find((s) => s.calendar === other && isCopy(s.event, s.zone))?.event;
-    return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start, end } };
+    return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start, end, originalStartTime } };
   });
 };

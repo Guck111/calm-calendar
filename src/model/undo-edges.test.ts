@@ -521,6 +521,22 @@ describe("deletion log edge cases", () => {
       expect(shown()).toEqual(["lunch"]);
     });
 
+    describe.each([["this"], ["following"]] as const)("a deletion (%s) an older version left, chosen in the copy of the guest, and the organizer's copy on screen now", (days) => {
+      const organizers = { ...inWork("copy"), recurringEventId: "s" };
+      const left: Change = { draft: { ...change(dentist).draft, recurringEventId: "s", alsoIn: [{ calendarId: organizers.calendarId, id: organizers.id, recurringEventId: "s", own: true }] }, scope: days };
+      const waiting = async () => google({ events: [organizers], left: [left], answers: [limit, limit, limit] });
+
+      it("a change of that day by hand takes back the deletion of that day, not the one of all the following", async () => {
+        const { state, scope, refresh, sent } = await waiting();
+        await allSettled(saveFx, { scope, params: { draft: { ...change(organizers).draft, title: "Keep" }, scope: "this" } });
+        const tries = sent.length;
+        state.paused = [];
+        await refresh();
+        expect(ids(scope.getState($deleteJournal))).toEqual(days === "this" ? [] : ["dentist"]);
+        if (days === "this") expect(sent).toHaveLength(tries);
+      });
+    });
+
     it("deletions left from before go one after another, the events are not shown meanwhile and are read again once, after the last", async () => {
       const events = [dentist, lunch, event("walk", 18), event("tea", 19)];
       const { state, sent, read, shown } = await google({ events, left: events.slice(0, 3).map(change) });

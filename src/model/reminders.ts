@@ -7,15 +7,16 @@ import { listEvents } from "@/shared/api/calendar";
 import { readFresh } from "@/shared/api/pages";
 import { canWrite } from "@/shared/api/load";
 import { inEach } from "@/shared/api/written";
+import { eventKey } from "@/shared/api/ref";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { eventColor } from "@/shared/lib/colors";
 import { daysBetween, formatTimeRange, toDateKey } from "@/shared/lib/date";
-import { markedInQuiet, sharedCopies } from "@/shared/lib/shared-meetings";
+import { markedInQuiet, meetingKey, sharedCopies } from "@/shared/lib/shared-meetings";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, withoutHidden } from "./events";
+import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -78,23 +79,42 @@ export const buildReminders = (
 const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] =>
   e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
 
+/** by the copy of a meeting: the key it has, the account it is of and when it starts */
+type GivenKeys = Map<string, { key: string; account: string; start: number }>;
+
 /** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
- *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet) */
+ *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet)
+ *  @param given the keys given before: Rust knows by the key what it has shown. A meeting has one key of its own, and the
+ *  copy on screen has it, whichever account it is of. Only one calendar of an account ever has it; another one, shown
+ *  next to it or in its place, is reminded of by the key of its copy */
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
+  given: GivenKeys = new Map(),
 ): RemindedEvent[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   const writable = new Set(calendars.filter(canWrite).map((c) => c.id));
   const own = new Set(calendars.filter((c) => c.owned).map((c) => c.id));
   const kept = sharedCopies(events, writable, own);
   const hidden = new Set([...kept.values()].flat());
-  return events.flatMap((e) => {
-    if (hidden.has(e)) return [];
+  const shown = events.filter((e) => !hidden.has(e));
+  const copyOf = (e: CalendarEvent) => `${e.key}\u0000${e.start.getTime()}`;
+  const onScreen = new Set(events.map(copyOf));
+  const keyOf = (e: CalendarEvent, others: CalendarEvent[]): string => {
+    if (!e.iCalUID) return e.key;
+    const meeting = meetingKey(e);
+    // the copy that stands for the other accounts has the key of the meeting from them
+    const isHeld = ([copy, { key, account }]: [string, { key: string; account: string }]) =>
+      key === meeting && (account === e.account || (!others.length && onScreen.has(copy)));
+    const key = given.get(copyOf(e))?.key ?? ([...given].some(isHeld) ? e.key : meeting);
+    given.set(copyOf(e), { key, account: e.account, start: e.start.getTime() });
+    return key;
+  };
+  return shown.map((e) => {
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
-    return [{ ...e, reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor }];
+    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor };
   });
 };
 
@@ -166,10 +186,28 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
   return { byCalendar, failed };
 });
 
+/** of the meetings still to come, for as long as the account is signed in */
+const givenKeys: GivenKeys = new Map();
+signOutFx.done.watch(({ params: account }) => {
+  for (const [copy, given] of givenKeys) if (!account || given.account === account) givenKeys.delete(copy);
+});
+
+/** an event moved to another calendar, and with a series its days (the id and the date after it), keeps the reminder it had there */
+savedElsewhere.watch(({ was, calendarId, id }) => {
+  for (const [copy, given] of [...givenKeys]) {
+    const rest = copy.slice(was.length);
+    if (!copy.startsWith(was) || !/^(\u0000|_\d)/.test(rest)) continue;
+    givenKeys.delete(copy);
+    givenKeys.set(`${eventKey(calendarId, id)}${rest}`, given);
+  }
+});
+
 /** the schedule goes to Rust as a whole and replaces the previous one */
 export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
   const now = new Date();
-  const once = remindedOnce(events, calendars);
+  // nothing is reminded of after its start, but for the minute buildReminders allows
+  for (const [copy, { start }] of givenKeys) if (start < now.getTime() - 60_000) givenKeys.delete(copy);
+  const once = remindedOnce(events, calendars, givenKeys);
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
   const alerts = buildAlerts(once, calendars, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
@@ -193,6 +231,9 @@ const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =
   accounts.filter((a) => !listed.includes(a.email)).map((a) => a.email),
 );
 
+/** Not the account's own any more: its events may be out of date, so a copy of an account that answers stands for the meeting */
+const asKnownBefore = ({ owned: _, ...calendar }: Calendar): Calendar => calendar;
+
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({
   calendars,
   known: Object.fromEntries(calendars.flatMap((c) => (known[c.id] ? [[c.id, known[c.id]] as const] : []))),
@@ -206,7 +247,7 @@ const loaded = sample({
   // its reminders are not dropped from the schedule
   fn: ({ known, reminded, silent, listed, changes, affected }, { params, result }) => ({
     ...eventsOf(
-      [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id))],
+      [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id)).map(asKnownBefore)],
       changes.reduce((events, change) => change(events), { ...known, ...result.byCalendar }),
     ),
     answered: Object.keys(result.byCalendar).filter((id) => !affected.includes(id)),

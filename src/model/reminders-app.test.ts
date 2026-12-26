@@ -13,7 +13,7 @@ import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsResto
 import { localeChanged } from "./locale";
 import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
-import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
+import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRemindersFx } from "./reminders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("@/shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
@@ -58,6 +58,84 @@ describe("reminder texts and window", () => {
 });
 
 describe("schedule sent to the app", () => {
+  it.each([["ME", ["me@x"]], ["everyone", ["me@x", "work@x"]]])("the reminders kept apart are forgotten with the account that signs out, and only with it: %s", async (who, gone) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const scope = fork({ handlers: [[signOutFx, () => undefined], [fetchStatusFx, () => ({ clientSource: "file", accounts: [] })], [retryFx, () => undefined]] });
+    const [main, team] = ["me@x", "work@x"].map((account) => [`${who} ${account} main`, `${who} ${account} team`].map((c) => ev(30, { key: c, calendarId: c, account, iCalUID: `${who} ${account}` }))).reduce(([a, b], [x, y]) => [[...a, x], [...b, y]], [[], []] as CalendarEvent[][]);
+    const keysOf = async (events: CalendarEvent[]): Promise<string[]> => {
+      await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
+      const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
+      return items.filter((i) => !i.alert).map((i) => i.key);
+    };
+    const before = await keysOf([...main, ...team]);
+    await allSettled(signOutFx, { scope, params: gone.length > 1 ? (undefined as never) : gone[0] });
+    const after = await keysOf(team);
+    // alone from the start, a copy has the key of its meeting
+    expect(after).toEqual(team.map((e, i) => (gone.includes(e.account) ? before[i] : before[i + 2])));
+  });
+
+  it("the reminders kept apart are forgotten a minute after the start: the list does not grow while the app runs", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const scope = fork();
+    const [main, team] = ["main", "team"].map((c) => ev(30, { key: c, calendarId: c, iCalUID: "passed" }));
+    const keysAt = async (minutes: number, ...events: CalendarEvent[]): Promise<string[]> => {
+      vi.setSystemTime(now.getTime() + minutes * 60_000);
+      await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
+      const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
+      return items.filter((i) => !i.alert).map((i) => i.key);
+    };
+    const [ofMain, ofTeam] = await keysAt(0, main, team);
+    expect(await keysAt(31, team)).toEqual([ofTeam]);
+    await keysAt(31.1);
+    // the clock goes back only to see what is kept: alone from the start, a copy has the key of its meeting
+    expect(await keysAt(0, team)).toEqual([ofMain]);
+  });
+
+  it("an event moved to another calendar, and the days of a moved series, keep their reminder; one with a similar id has its own", async () => {
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    const scope = fork();
+    const [HOME, TEAM] = ["me@x\u0000me@x", "me@x\u0000team@x"];
+    const of = (calendarId: string, id: string) => ev(30, { key: `${calendarId}\u0000${id}`, id, calendarId, iCalUID: `moved ${id}` });
+    const keysOf = async (...events: CalendarEvent[]): Promise<string[]> => {
+      await allSettled(sendRemindersFx, { scope, params: { events, calendars: [] } });
+      const { items } = vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string; alert?: boolean }[] };
+      return items.filter((i) => !i.alert).map((i) => i.key);
+    };
+    const ids = ["m", "m_20261104T113000Z", "m2", "m_R20261104T113000_20261104T113000Z"];
+    const before = await keysOf(...ids.map((id) => of(HOME, id)));
+    await allSettled(eventsChanged, { scope, params: written({ calendarId: TEAM, from: HOME, raw: { id: "m" } }) });
+    const [event, day, ...others] = await keysOf(...ids.map((id) => of(TEAM, id)));
+    expect([event, day]).toEqual(before.slice(0, 2));
+    others.forEach((key, i) => expect(key).not.toBe(before[i + 2]));
+    // a new copy in the calendar it left is reminded of for itself
+    expect(new Set(await keysOf(of(TEAM, "m"), of(HOME, "m"))).size).toBe(2);
+  });
+
+  it("the schedule sent with the move itself already has the reminder the event had", async () => {
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    const [HOME, TEAM] = ["me@x\u0000me@x", "me@x\u0000team@x"];
+    const time = (minutes: number) => ({ dateTime: new Date(now.getTime() + minutes * 60_000).toISOString() });
+    const raw = { id: "sent", iCalUID: "sent@g", summary: "Call", start: time(30), end: time(90), reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } };
+    const event = ev(30, { key: `${HOME}\u0000sent`, id: "sent", calendarId: HOME, iCalUID: "sent@g", reminders: [10] });
+    let isRead = false;
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [HOME, TEAM].map((id) => ({ id, googleId: id.split("\u0000")[1], account: "me@x", selected: true, defaultReminders: [] }) as unknown as Calendar), failed: [], lost: [] })],
+      [loadReminderEventsFx, () => (isRead ? new Promise(() => {}) : { byCalendar: { [HOME]: [event], [TEAM]: [] }, failed: [] })], [copiesLagFx, () => new Promise(() => {})],
+    ] });
+    const settle = () => new Promise((done) => setTimeout(done));
+    void allSettled(fetchStatusFx, { scope });
+    await settle();
+    isRead = true;
+    const sent = () => (vi.mocked(invoke).mock.lastCall?.[1] as { items: { key: string }[] }).items.map((i) => i.key);
+    const before = sent();
+    expect(before).toHaveLength(2);
+    void allSettled(eventsChanged, { scope, params: written({ calendarId: TEAM, from: HOME, raw }) });
+    await settle();
+    expect(sent()).toEqual(before);
+  });
+
   it("loads events of two days around now, by calendar, naming those that failed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
@@ -101,20 +179,20 @@ describe("schedule sent to the app", () => {
     const events = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", ...inWork, iCalUID: "m" }), ev(60, { key: "c", ...inWork })];
     const calendars = [{ ...cal, accessRole: "owner" }, { ...cal, id: "d", accessRole: "owner" }] as Calendar[];
     await allSettled(sendRemindersFx, { scope: fork(), params: { events, calendars } });
-    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { key: string; accounts: string[] }[] };
-    expect([...new Set(items.map((i) => `${i.key.split("\u0000")[0]}: ${i.accounts}`))].sort()).toEqual(["a: me@x,work@x", "c: work@x"]);
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { start: number; accounts: string[] }[] };
+    expect([...new Set(items.map((i) => `${i.start}: ${i.accounts}`))].sort()).toEqual([`${+events[0].start}: me@x,work@x`, `${+events[2].start}: work@x`]);
   });
 
   it("a meeting two accounts were invited to goes to Rust once, as the copy the calendar shows", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
-    const copies = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", calendarId: "d", account: "you@x", iCalUID: "m" })];
+    const copies = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", calendarId: "d", account: "you@x", title: "Editable", iCalUID: "m" })];
     const calendars = [{ ...cal, accessRole: "reader" }, { ...cal, id: "d", accessRole: "owner" }] as Calendar[];
     await allSettled(sendRemindersFx, { scope: fork(), params: { events: copies, calendars } });
-    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { key: string; alert?: boolean }[] };
-    expect(items.map((i) => [i.key.split("\u0000")[0], Boolean(i.alert)])).toEqual([
-      ["b", false],
-      ["b", true],
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { title: string; alert?: boolean }[] };
+    expect(items.map((i) => [i.title, Boolean(i.alert)])).toEqual([
+      ["Editable", false],
+      ["Editable", true],
     ]);
   });
 
@@ -409,6 +487,21 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([ME]);
     await refresh();
     expect(sent()).toEqual([ME]);
+  });
+
+  it("a meeting organized by an account whose sign-in expired is reminded of as the account that answers has it", async () => {
+    const { state, scope, send, refresh } = await twoAccounts();
+    state.calendars = [ME, WORK].map((a) => of(a, { owned: true, accessRole: "owner", defaultReminders: [] }));
+    const meeting = (account: string, title: string) => ev(30, { calendarId: account, account, title, iCalUID: "m", organizerSelf: account === WORK, key: account });
+    state.events = { [ME]: meeting(ME, "Call"), [WORK]: meeting(WORK, "Call") };
+    await refresh();
+    state.expired = [WORK];
+    state.events = { ...state.events, [ME]: meeting(ME, "Call, another link") };
+    await allSettled(fetchStatusFx, { scope });
+    await refresh();
+    const { events, calendars } = send.mock.lastCall?.[0] as { events: CalendarEvent[]; calendars: Calendar[] };
+    expect(events).toHaveLength(2);
+    expect(remindedOnce(events, calendars).map((e) => [e.title, e.remindedFor])).toEqual([["Call, another link", [ME, WORK]]]);
   });
 
   it.each(["expired", "refused", "busy"] as const)("signing out of one account leaves the reminders of another that does not answer now (%s)", async (how) => {

@@ -1,10 +1,24 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
 import { declinedInAccount, myAttendance, organizedByTeamCalendar } from "@/shared/api/attendance";
+import { parseTime } from "@/shared/api/event-time";
 import type { Attendance, CalendarEvent, MeetingCopy } from "@/shared/api/types";
 
-/** series occurrences share an iCalUID, so they are also told apart by start */
-const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
+/** where the day stands in its series; NaN: an event of no series */
+const plannedAt = ({ originalStart, timeZone }: CalendarEvent): number => parseTime(originalStart, timeZone)?.date.getTime() ?? NaN;
+
+/** Two days of a series at one time. At different times they may be one day of a series that was moved, read in one account
+ *  before the other */
+export const areTwoDays = (a: CalendarEvent, b: CalendarEvent): boolean =>
+  a.start.getTime() === b.start.getTime() && Math.abs(plannedAt(a) - plannedAt(b)) > 0;
+
+/** Copies are one meeting only when this proves it: all days of a series share an iCalUID, and one of them may be moved to
+ *  the time of another, so the day they were planned for is to be the same too. Two events shown for one meeting do no
+ *  harm, a deletion that takes another day does. A series that was moved may be read in one account before the other,
+ *  hence the start */
+export const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${plannedAt(e)}|${e.start.getTime()}`;
+
+export const areOneMeeting = (a: CalendarEvent, b: CalendarEvent): boolean => a.iCalUID !== undefined && meetingKey(a) === meetingKey(b);
 
 const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
   const groups = new Map<string, CalendarEvent[]>();
@@ -18,6 +32,7 @@ const byMeeting = (events: CalendarEvent[]): Map<string, CalendarEvent[]> => {
 
 /**
  * Meetings in calendars of two or more accounts: the copy that stays and the copies of other accounts it stands for.
+ * The account that organizes the meeting in a calendar of its own comes before the order of the accounts.
  * Copies in the account of the one that stays (two of its calendars) stay too: Google shows them the same way,
  * and the one in the account's own calendar stands for the others
  * @param events events of all calendars in account order
@@ -27,7 +42,9 @@ export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own
   const kept = new Map<CalendarEvent, CalendarEvent[]>();
   for (const copies of byMeeting(events).values()) {
     if (new Set(copies.map((c) => c.account)).size < 2) continue;
-    const first = copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
+    // Google passes on to the guests only what is changed in the copy of the organizer
+    const mine = copies.find((c) => own.has(c.calendarId) && writable.has(c.calendarId) && c.organizerSelf);
+    const first = mine ?? copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
     const main = copies.find((c) => c.account === first.account && own.has(c.calendarId)) ?? first;
     kept.set(main, copies.filter((c) => c.account !== main.account));
   }
@@ -66,18 +83,17 @@ const copyOf =
  *  a copy there is deleted with it */
 export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): CalendarEvent[] => {
   const kept = sharedCopies(events, writable, own);
-  const mine = new Set(events.filter((e) => e.iCalUID && own.has(e.calendarId)).map(meetingKey));
-  if (!kept.size && !mine.size) return events;
-  const meetings = byMeeting(events);
+  if (!kept.size && !events.some((e) => e.iCalUID && own.has(e.calendarId))) return events;
+  const copiesOf = new Map([...byMeeting(events).values()].flatMap((copies) => copies.map((e) => [e, copies] as const)));
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
     const others = kept.get(e);
     if (!others) {
-      const copies = organizedByTeamCalendar(e) ? meetings.get(meetingKey(e)) : undefined;
-      const answersInCopies = copies?.map((c) => ({ calendarId: c.calendarId, attendance: myAnswer(c, own) }));
+      const copies = copiesOf.get(e);
+      const answersInCopies = !organizedByTeamCalendar(e) ? undefined : copies?.map((c) => ({ calendarId: c.calendarId, attendance: myAnswer(c, own) }));
       const answered = { ...e, ...(answersInCopies ? { answersInCopies } : {}) };
-      const ownCopyOnScreen = mine.has(meetingKey(e)) && (!own.has(e.calendarId) || declinedInAccount(answered));
+      const ownCopyOnScreen = copies?.some((c) => own.has(c.calendarId)) && (!own.has(e.calendarId) || declinedInAccount(answered));
       return [{ ...answered, ...(ownCopyOnScreen ? { ownCopyOnScreen } : {}) }];
     }
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
