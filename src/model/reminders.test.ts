@@ -277,6 +277,35 @@ describe("one meeting two accounts were invited to", () => {
       expect([keys(mine), keys(work)]).toEqual([{ home: first }, { work: first }]);
     });
 
+    it("of two calendars of an account, the one that stands for a copy already reminded of has its reminder, though listed after", () => {
+      const cals = [cal("team", []), { ...cal("home", []), owned: true as const }, cal("work", [])];
+      const given: Parameters<typeof remindedOnce>[2] = new Map();
+      const keys = (...events: CalendarEvent[]) => Object.fromEntries(remindedOnce(events, cals, given).map((e) => [e.calendarId, e.key]));
+      const { work } = keys(copy("work", "B"));
+      const both = keys(copy("team", "A"), copy("home", "A"), copy("work", "B"));
+      expect(both.home).toBe(work);
+      expect(both.team).not.toBe(work);
+    });
+
+    it("whichever calendars are shown one after another, no two copies ever have one reminder but for the account that takes the place of another", () => {
+      const cals = [cal("team", []), { ...cal("home", []), owned: true as const }, cal("third", []), { ...cal("work", []), owned: true as const }];
+      const copies = [copy("team", "A"), copy("home", "A"), copy("third", "A"), copy("work", "B", { organizerSelf: true })];
+      const sets = Array.from({ length: 15 }, (_, i) => copies.filter((_c, bit) => (i + 1) & (1 << bit)));
+      const wrong: string[] = [];
+      for (const first of sets) for (const second of sets) for (const third of sets) {
+        const given: Parameters<typeof remindedOnce>[2] = new Map();
+        const keysOfA = new Map<string, string>();
+        for (const step of [first, second, third]) {
+          const shown = remindedOnce(step, cals, given);
+          const ofA = shown.filter((e) => e.account === "A");
+          const isWrong = new Set(shown.map((e) => e.key)).size < shown.length || ofA.some((e) => (keysOfA.get(e.key) ?? e.calendarId) !== e.calendarId);
+          if (isWrong) wrong.push([first, second, third].map((s) => s.map((e) => e.calendarId).join("+")).join(" > "));
+          ofA.forEach((e) => keysOfA.set(e.key, e.calendarId));
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
     it("an event of no meeting is told by its own key", () => {
       expect(remindedOnce([ev({ key: "a" }), ev({ key: "b" })], own).map((e) => e.key)).toEqual(["a", "b"]);
     });

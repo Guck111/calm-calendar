@@ -83,9 +83,9 @@ type GivenKeys = Map<string, { key: string; account: string; start: number }>;
 
 /** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
  *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet)
- *  @param given the keys given before: Rust knows by the key what it has shown. All copies that are reminded of as one
- *  have one key and keep it, whichever of them stays on screen. Another calendar of the same account has a key of its own,
- *  hidden or not */
+ *  @param given the keys given before: Rust knows by the key what it has shown. A meeting has one key of its own, and the
+ *  copy on screen has it, whichever account it is of. Only one calendar of an account ever has it; another one, shown
+ *  next to it or in its place, is reminded of by the key of its copy */
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
@@ -99,18 +99,14 @@ export const remindedOnce = (
   const shown = events.filter((e) => !hidden.has(e));
   const copyOf = (e: CalendarEvent) => `${e.key}\u0000${e.start.getTime()}`;
   const onScreen = new Set(events.map(copyOf));
-  const holders = [...given];
-  const used = new Set<string>();
   const keyOf = (e: CalendarEvent, others: CalendarEvent[]): string => {
     if (!e.iCalUID) return e.key;
-    const together = new Set([e, ...others].map(copyOf));
-    const isFree = (key: string) =>
-      !used.has(key) && !holders.some(([copy, by]) => by.key === key && !together.has(copy) && (by.account === e.account || onScreen.has(copy)));
-    const before = given.get(copyOf(e))?.key;
-    const fresh = isFree(meetingKey(e)) ? meetingKey(e) : e.key;
-    const key = before && !used.has(before) ? before : fresh;
-    used.add(key);
-    for (const c of [e, ...others]) given.set(copyOf(c), { key, account: c.account, start: c.start.getTime() });
+    const meeting = meetingKey(e);
+    // the copy that stands for the other accounts has the key of the meeting from them
+    const isHeld = ([copy, { key, account }]: [string, { key: string; account: string }]) =>
+      key === meeting && (account === e.account || (!others.length && onScreen.has(copy)));
+    const key = given.get(copyOf(e))?.key ?? ([...given].some(isHeld) ? e.key : meeting);
+    given.set(copyOf(e), { key, account: e.account, start: e.start.getTime() });
     return key;
   };
   return shown.map((e) => {
