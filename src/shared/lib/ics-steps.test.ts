@@ -162,6 +162,14 @@ describe("the work for large and old series", () => {
     for (const start of ["20200101T090000", "20200101T040000", "20200102T023000"]) expect(conversions(start, "FREQ=DAILY;COUNT=2400")).toBeLessThan(200);
   });
 
+  it("series without a time zone do not ask for the zone of the computer one by one", () => {
+    const calendar = ics(...times(200, (i) => vevent(`UID:${i}`, "DTSTART:20261102T090000", "RRULE:FREQ=WEEKLY")));
+    const asked = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions");
+    expect(dates(calendar)).toHaveLength(200 * 5);
+    expect(asked.mock.calls.length).toBeLessThan(20);
+    vi.restoreAllMocks();
+  });
+
   it("a day whose hour was skipped as clocks went forward does not count toward COUNT, whatever day that was", () => {
     for (let day = 1; day <= 28; day++) {
       const forward = `202602${String(day).padStart(2, "0")}T020000`;
