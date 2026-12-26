@@ -231,7 +231,13 @@ const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft
  *  answer, and with the version of the app */
 const goesTo = (c: Change): string[] => [keyOf(c), ...deletedCopies(c.draft).map((copy) => deleteKey(copy.calendarId, copy.id))];
 /** A calendar two accounts have is one calendar: the event may be changed through either */
-const undoneBy = (edit: Edit) => (c: Change) => goesTo(c).some((key) => sameCalendar(key, edit.key)) && (edit.fromHereOn || !spansFollowing(c));
+const reaches = (c: Change, key: string): boolean => goesTo(c).some((copy) => sameCalendar(copy, key));
+const undoneBy = (edit: Edit) => (c: Change) => reaches(c, edit.key) && (edit.fromHereOn || !spansFollowing(c));
+const ofSameEvent = (chosen: Change) => (c: Change) => goesTo(c).some((key) => reaches(chosen, key));
+/** The person decides about the event anew. A deletion that also goes to a copy the new one does not know of still waits:
+ *  the account of that copy may not have answered yet */
+const replacedBy = (chosen: Change) => (c: Change) =>
+  keyOf(c) === keyOf(chosen) || (ofSameEvent(chosen)(c) && (c.scope !== chosen.scope || goesTo(c).every((key) => reaches(chosen, key))));
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
 const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
   draft.recurringEventId === from.recurringEventId &&
@@ -328,12 +334,13 @@ const followed = (list: Change[], { was, calendarId }: { was: string; calendarId
 const withoutKeys = (list: Change[], keys: string[]) =>
   list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
 
+const deletionUndone = undone.filterMap((p) => (p.kind === "deleted" ? (p as Deleted).change : undefined));
 $deleteJournal
   .on(deleteStarted, (list, { next }) => {
     const { change } = next as Deleted;
-    return accountsOf(change).includes(DEMO) ? list : [...withoutKeys(list, [keyOf(change)]), change];
+    return accountsOf(change).includes(DEMO) ? list : [...list.filter((c) => !replacedBy(change)(c)), change];
   })
-  .on(undone, (list, p) => p.kind === "deleted" ? withoutKeys(list, [keyOf((p as Deleted).change)]) : list)
+  .on(deletionUndone, (list, change) => list.filter((c) => !ofSameEvent(change)(c)))
   .on([savedElsewhere, maybeMoved], followed)
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
@@ -349,8 +356,8 @@ persistDeleteFx.failData.watch((e) => logError("saving the deletion log failed",
 // retry only what is still in the log: a deletion that was later undone, replaced by a new one, or that
 // Google has already answered leaves the retry queue
 $leftoverDeletes
-  .on(deleteStarted, (left, { next }) => left.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)))
-  .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
+  .on(deleteStarted, (left, { next }) => left.filter((c) => !replacedBy((next as Deleted).change)(c)))
+  .on(deletionUndone, (left, change) => left.filter((c) => !ofSameEvent(change)(c)))
   .on(settled, (left, keys) => left.filter((c) => !keys.includes(keyOf(c))));
 
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
@@ -365,7 +372,7 @@ const heldBy = (journal: Change[]) => (c: Change) => journal.some((d) => spansFo
 const holdEnded = merge([
   retiredHolder,
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
-  undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
+  deletionUndone.filter({ fn: spansFollowing }),
 ]);
 // One that did not reach Google, or that Google refused for too many requests, goes once Google gives the calendars of
 // its accounts again. A reload of the events alone does not send it: every deletion that fails asks for one

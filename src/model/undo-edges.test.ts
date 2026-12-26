@@ -371,6 +371,7 @@ describe("deletion log edge cases", () => {
 
   describe("refused for too many requests", () => {
     const limit = { kind: "google", status: 403, reason: "rateLimitExceeded", message: "Too many requests" } as const;
+    const offline = { kind: "network", message: "offline" } as const;
     const WORK = "work@example.com";
     const inWork = (id: string): CalendarEvent => ({ ...event(id, 9), key: `${WORK}\u0000primary\u0000${id}`, calendarId: `${WORK}\u0000primary`, account: WORK });
 
@@ -560,6 +561,58 @@ describe("deletion log edge cases", () => {
       expect(sent).not.toContain("later");
       await allSettled(saveFx, { scope, params: { draft: { ...change(team(dentist, WORK)).draft, title: "Keep" }, scope: "following" } });
       expect(sent.at(-1)).toBe("later");
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    describe("a deletion left before, chosen in the guest's copy, and the organizer's copy on screen now", () => {
+      const host = { ...inWork("host"), recurringEventId: "s", alsoIn: [{ calendarId: dentist.calendarId, id: "guest", recurringEventId: "s", own: true as const }] };
+      const guest = { ...event("guest", 9), recurringEventId: "s", alsoIn: [{ calendarId: host.calendarId, id: "host", recurringEventId: "s", own: true as const }] };
+      const waiting = async (left: Change, onScreen: CalendarEvent = host) => {
+        const app = await google({ events: [onScreen], left: [left], answers: [offline, offline] });
+        app.sent.length = 0;
+        return { ...app, chosen: (scope: Scope) => allSettled(deleteRequested, { scope: app.scope, params: { ...request(onScreen), scope } }) };
+      };
+
+      it.each([["this", "this"], ["following", "following"], ["following", "this"], ["this", "following"]] as const)("%s, then %s and Undo: nothing is deleted", async (before, now) => {
+        const { scope, sent, chosen, refresh } = await waiting({ ...change(guest), scope: before });
+        await chosen(now);
+        await allSettled(undoClicked, { scope });
+        await refresh();
+        expect(sent).toEqual([]);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it.each([["following", "this"], ["this", "following"], ["this", "this"]] as const)("%s, then %s: only the later one is sent", async (before, now) => {
+        const { scope, sent, chosen, refresh } = await waiting({ ...change(guest), scope: before });
+        await chosen(now);
+        expect(scope.getState($deleteJournal).map((c) => [c.draft.id, c.scope])).toEqual([["host", now]]);
+        await allSettled(undoDismissed, { scope });
+        await refresh();
+        expect(new Set(sent)).toEqual(new Set(["host"]));
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it("the organizer's account does not answer now: its deletion still waits, and Undo takes back both", async () => {
+        const left = change(host);
+        const alone = { ...guest, alsoIn: undefined };
+        const again = await waiting(left, alone);
+        await again.chosen("this");
+        expect(ids(again.scope.getState($deleteJournal))).toEqual(["host", "guest"]);
+        await allSettled(undoClicked, { scope: again.scope });
+        await again.refresh();
+        expect(again.scope.getState($deleteJournal)).toEqual([]);
+        expect(again.sent).toEqual([]);
+      });
+    });
+
+    it("a second deletion made through the other account that has the calendar, and Undo: nothing is deleted", async () => {
+      const team = (account: string): CalendarEvent => ({ ...dentist, account, calendarId: `${account}\u0000team@group.calendar.google.com` });
+      const { scope, sent, refresh } = await google({ events: [team(WORK)], left: [change(team("me@example.com"))], answers: [offline] });
+      sent.length = 0;
+      await allSettled(deleteRequested, { scope, params: request(team(WORK)) });
+      await allSettled(undoClicked, { scope });
+      await refresh();
+      expect(sent).toEqual([]);
       expect(scope.getState($deleteJournal)).toEqual([]);
     });
 
