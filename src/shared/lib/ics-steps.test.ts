@@ -324,6 +324,14 @@ describe("lengths and lists out of the ordinary", () => {
     expect(event.end > november.start).toBe(true);
   });
 
+  it("an added period from another day is taken out by its moment in another zone", () => {
+    const period = "RDATE;VALUE=PERIOD;TZID=America/New_York:20261018T200000/P40D";
+    const event = (...lines: string[]) => read(ics(vevent("UID:1", "DTSTART:20260901T090000Z", "DTEND:20260901T100000Z", period, ...lines)));
+    expect(event()).toHaveLength(1);
+    expect(event("EXDATE:20261019T000000Z")).toEqual([]);
+    expect(event("EXDATE:20261019T010000Z")).toHaveLength(1);
+  });
+
   it("a very long added period that is over does not take the repeats of its series", () => {
     expect(dates(ics(vevent("UID:1", "DTSTART:20100101T090000Z", "RRULE:FREQ=DAILY", "RDATE;VALUE=PERIOD:20100101T090000Z/P5500D")))).toHaveLength(30);
   });

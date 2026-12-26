@@ -54,7 +54,7 @@ const slavic = ({ at, edges, hours, parts, to }: { at: string; edges: string; ho
   const after = Object.values(parts).join("|");
   const partOf = (said: string) => Object.entries(parts).flatMap(([alone, part]) => (new RegExp(`^(?:${alone})$`, "iu").test(said) ? [part] : []))[0];
   const alone = Object.keys(parts).join("|");
-  const clock = `((?:${at})\\s+(${HOUR}${MINUTES}?))(?:\\s+(?:${hours}))?(?!\\s+(?:${hours})${R})`;
+  const clock = `((?:${at})\\s+(${HOUR}${MINUTES}?))(?:\\s+(?:${hours}))?(?!\\s+(?:${hours})${R}|\\s*(?:ч|год|гадз)(?!\\p{L}))`;
   // the parsers know which hours are of the night
   const withPart = (phrase: string, time: string, clock: string, part: string): string => {
     const rest = (said: string) => time + said;
@@ -122,11 +122,13 @@ const ES_PM = `(1[0-2]|0?[1-9])(${MINUTES}?)\\s*${AM_PM}`;
 /** what joins the two hours of a range: «cita 3pm y 5pm» is none */
 const ES_TO = "\\s+(?:a|hasta)(?:\\s+las?)?\\s+|\\s*[-–—]\\s*";
 /** «de 3 a 5pm» begins in the afternoon too, «de 11 a 1pm» in the morning */
-const pmRange = (_: string, h: string, m: string, to: string, endH: string, endM: string, part: string): string => {
+const pmRange = (form: string, h: string, m: string, to: string, endH: string, endM: string, part: string): string => {
   const [shared, end] = [pm12(h, part), pm12(endH, part)];
   // «de 14 a 4am», «de 00 a 3pm»: the start is of 24 hours already
   // Stryker disable next-line EqualityOperator: 12 is the same in both
   const isOf24 = Number(h) > 12 || Number(h) === 0;
+  // «de 10 a 2am» begins in the evening or in the morning
+  if (!isOf24 && end < Number(h)) return form;
   const start = !isOf24 && minutesOf(shared, m) < minutesOf(end, endM) ? shared : h;
   return `${start}${m}${to}${end}${endM}`;
 };
@@ -161,7 +163,7 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
     [firstOf(`entre\\s+(?:las?\\s+)?${ES_PM}\\s+y\\s+(?:las?\\s+)?${ES_PM}`), (_, h, m, part, endH, endM, endPart) => `de ${clockOf(h, m, part)} a ${clockOf(endH, endM, endPart)}`, "first"],
     // not «de 5pm a 7», «5 a 7pm», «entre las 3 y las 5 pm»: of a range with one mark the other end is not clear
     [firstOf(`(?<!\\d\\s+(?:a|hasta|y)\\s+(?:las?\\s+)?)((?:(?:(?:a|desde|hasta)\\s+)?las?\\s+)?)${ES_PM}(?:(${ES_TO})${ES_PM})?(?!(?:${ES_TO})\\d)`),
-      (_, at, h, m, part, to, endH, endM, endPart) => `${at}${clockOf(h, m, part)}${to ? to + clockOf(endH, endM, endPart) : ""}`, "first"],
+      (_, at, h, m, part, to, endH, endM, endPart) => `${at}${clockOf(h, m, part)}${to ? (at ? to : to.replace(/\s+las?/iu, "")) + clockOf(endH, endM, endPart) : ""}`, "first"],
     [all("(las?\\s+[1-5])\\s+y\\s+media\\s+de\\s+la\\s+noche"), "$1:30"],
     halfAlone("tarde|noche|por\\s+la\\s+ma[ñn]ana", "(las?\\s+(?:1[0-2]|[1-9]))\\s+y\\s+media(?!\\s+hora)", "$1:30", "de\\s+la\\s+(?:tarde|noche)|por\\s+la\\s+(?:ma[ñn]ana|tarde|noche)(?=\\s+a\\s+las?\\s)"),
     [all(`(?<!hoy\\s+)${ES_PART}\\s+(a\\s+las?\\s+(${HOUR}${MINUTES}?)(?:\\s*h)?)(?!\\s*h${R})${NO_RANGE}(?!\\s+(?:a|hasta)\\s)`), (phrase, part, time, clock) => romancePart(phrase, clock, part, `de la ${part}`, (said) => time + said), "alone"],
@@ -198,9 +200,23 @@ const TIMES: Partial<Record<Lang, RegExp>> = {
   de: timesOf(`(?:(?:um|von|ab|gegen)\\s+)?(?:halb\\s+\\d{1,2}|${HOUR}(?:[:.][0-5]\\d)?(?=\\s+uhr)|${HOUR}:[0-5]\\d)(?:\\s+uhr)?|(?:um|von|ab)\\s+${HOUR}`, "bis"),
   fr: timesOf(`(?:à|entre)\\s+${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?|${HOUR}:[0-5]\\d`, "à"),
 };
+/** «réunion 1h et demie à 14h»: a length, and the hour after it */
+const FR_LENGTH = firstOf(`(?<!(?:à|de|entre)\\s+)[1-6]\\s*h(?:eures?)?\\s+et\\s+demie(?=.*\\sà\\s+${HOUR}\\s*[h:])`);
+/** a range with a half at one end or both, and the words of the half */
+const HALF_RANGES: Partial<Record<Lang, [range: RegExp, half: RegExp]>> = {
+  en: [firstOf(`(half\\s+past\\s+)?(\\d{1,2})${MINUTES}?\\s*(?:to|until|till|[-–—])\\s*(half\\s+past\\s+)?(\\d{1,2})(?!\\s*[ap]\\.?m)`), /half/iu],
+  de: [firstOf(`(halb\\s+)?(\\d{1,2})${MINUTES}?(?:\\s+uhr)?\\s*(?:bis|[-–—])\\s*(halb\\s+)?(\\d{1,2})`), /halb/iu],
+};
+/** "half past 12 to half past 1", «von 8 bis halb 2»: over noon, and with no part of the day the parsers would end it the next day */
+const isOverNoon = (phrase: string, ranges: [range: RegExp, half: RegExp] | undefined): boolean => {
+  const found = ranges?.[0].exec(phrase);
+  if (!found || !ranges?.[1].test(found[0])) return false;
+  const [start, end] = [found.slice(1, 3), found.slice(3, 5)].map(([half, hour]) => (/halb/iu.test(half ?? "") ? beforeHalf(hour) : Number(hour)));
+  return end < start && start <= 12;
+};
 const hasTwoTimes = (phrase: string, lang: Lang): boolean => {
   const times = TIMES[lang];
-  return times !== undefined && Array.from(phrase.matchAll(times)).length > 1;
+  return times !== undefined && (Array.from(phrase.matchAll(times)).length > 1 || (lang === "fr" ? FR_LENGTH.test(phrase) : isOverNoon(phrase, HALF_RANGES[lang])));
 };
 
 /** hasHour: whether the parser itself finds an hour in a phrase */

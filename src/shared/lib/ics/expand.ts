@@ -82,8 +82,8 @@ function* occurrenceStarts(e: IcsEvent, range: DateRange, durationMs: number, ad
       out.push(time);
     }
   }
-  // a long period that began far from the range may be taken out as well
-  const addedDays = new Set(added.map(dayOf));
+  // a long period that began far from the range may be taken out as well, by the clock of another zone too, where it is another day
+  const addedDays = new Set(added.flatMap((t) => [-1, 0, 1].map((day) => dayOf(t) + day)));
   const removed = yield* momentSet(e.exdates.filter((t) => near(t) || addedDays.has(dayOf(t))));
   return out.filter((t) => !removed.has(t));
 }
