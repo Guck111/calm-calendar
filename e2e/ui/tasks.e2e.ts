@@ -266,19 +266,39 @@ test("the typed text of an open task is back after the sign-in expired, in field
   await expect(page.locator("aside [data-task-title]:focus")).toHaveText(`${LONG.en}, ${LONG.en}`);
 });
 
-test("the text is back also when the save itself finds the sign-in expired, of a task and of a new one", async ({ page, t }) => {
-  await openTasks(page, t);
-  const mine = list(page, "My Tasks");
-  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
-  await mine.getByRole("textbox", { name: t.tasks.notes }).fill("Ask Anna");
-  await page.evaluate(() => localStorage.setItem("calm.mockExpired", "true"));
-  await mine.getByRole("textbox", { name: t.tasks.add }).fill("Water the plants");
-  await page.keyboard.press("Enter");
-  await expect(mine).toHaveCount(0);
-  await page.evaluate(() => localStorage.setItem("calm.mockExpired", "false"));
-  await page.getByRole("button", { name: t.auth.signIn }).first().click();
-  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Ask Anna");
-  await expect(mine.getByRole("textbox", { name: t.tasks.add })).toHaveValue("Water the plants");
+test.describe("the text is back also when the save itself finds the sign-in expired", () => {
+  const expired = (page: Page, on: boolean) => page.evaluate((v) => localStorage.setItem("calm.mockExpired", JSON.stringify(v)), on);
+  const signInAgain = async (page: Page, t: Dict) => {
+    await expect(list(page, "My Tasks")).toHaveCount(0);
+    await expired(page, false);
+    await page.getByRole("button", { name: t.auth.signIn }).first().click();
+  };
+
+  test("of a task, and what is typed in the line of a new one stays", async ({ page, t }) => {
+    await openTasks(page, t);
+    const mine = list(page, "My Tasks");
+    const [notes, line] = [t.tasks.notes, t.tasks.add].map((name) => mine.getByRole("textbox", { name }));
+    await line.fill("Water the pl");
+    await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+    await notes.fill("Ask Anna");
+    await expired(page, true);
+    // leaving the task saves it
+    await line.focus();
+    await signInAgain(page, t);
+    await expect(notes).toHaveValue("Ask Anna");
+    await expect(line).toHaveValue("Water the pl");
+  });
+
+  test("of a new task", async ({ page, t }) => {
+    await openTasks(page, t);
+    const line = list(page, "My Tasks").getByRole("textbox", { name: t.tasks.add });
+    // typed before: the lists leave the panel with the first refusal, and there is no line to type in
+    await line.fill("Water the plants");
+    await expired(page, true);
+    await line.press("Enter");
+    await signInAgain(page, t);
+    await expect(line).toHaveValue("Water the plants");
+  });
 });
 
 test("a paste longer than Google keeps is cut at the limit, with line breaks too, and the app says so", async ({ page, t }) => {
