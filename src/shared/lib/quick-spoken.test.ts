@@ -309,6 +309,11 @@ es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
     expect(from(new Date(2026, 0, 9, 7), "meeting Friday 13 at 8")).toBe("2026-01-09");
   });
 
+  it("a number of people after an hour is no other hour", () => {
+    for (const [people, one] of [["amigos", "amigos"], ["amigas", "amigas"], ["invitados", "invitados"], ["pax", "pax"], ["clientes", "clientes"], ["niños", "niños"]])
+      expect([people, read("es", `cena sábado 21h 10 ${people}`)]).toEqual([people, `Cena 10 ${one} | 11-07 21:00-22:00`]);
+  });
+
   it("the name of a calendar or a place is not read as a time", () => {
     const calendars = [{ id: "own", name: "grupo-3pm privado" }, { id: "shared", name: "grupo-15:00 compartido" }];
     const draft = (phrase: string, lang: Lang) => {

@@ -103,19 +103,20 @@ const readChangeDays = (zone: string, part: number): Set<number> => {
 const mayBeSkipped = (first: IcsTime, steps: Steps): ((day: number) => boolean) => {
   // these are quick to ask; the first two are always there
   if (!first.time || first.utc || first.customZone) return () => true;
-  // Stryker disable next-line MethodExpression: the letters only have to be of one kind
-  const zone = (first.zone ?? localTimeZone()).toLowerCase();
-  const parts = changeDays.get(zone) ?? new Map<number, Set<number>>();
-  changeDays.set(zone, parts);
-  const read = (part: number): Set<number> => {
+  // most series are never asked: to find the zone of the computer takes longer than their days of a week
+  let zone: string | undefined;
+  return (day) => {
+    // Stryker disable next-line MethodExpression,LogicalOperator: the letters only have to be of one kind; asked again, the zone is the same
+    zone ??= (first.zone ?? localTimeZone()).toLowerCase();
+    const parts = changeDays.get(zone) ?? new Map<number, Set<number>>();
+    changeDays.set(zone, parts);
+    const part = Math.max(partOf(day), FIRST_PART);
+    const known = parts.get(part);
+    if (known) return known.has(day);
     steps.zones = (steps.zones ?? 0) + PART_STEPS;
     const days = readChangeDays(zone, part);
     parts.set(part, days);
-    return days;
-  };
-  return (day) => {
-    const part = Math.max(partOf(day), FIRST_PART);
-    return (parts.get(part) ?? read(part)).has(day);
+    return days.has(day);
   };
 };
 

@@ -331,16 +331,17 @@ sample({ clock: settled, target: hidingEnded });
 const followed = (list: Change[], { was, calendarId }: { was: string; calendarId: string }): Change[] =>
   list.map((c) => (deleteKey(c.draft.movingTo ?? calendarOf(c.draft), c.draft.id as string) === was ? { ...c, draft: { ...c.draft, movingTo: calendarId } } : c));
 
-const withoutKeys = (list: Change[], keys: string[]) =>
-  list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
+/** the same list when there is nothing to leave out: it is not written to the disk again */
+const without = (list: Change[], isGone: (c: Change) => boolean) => (list.some(isGone) ? list.filter((c) => !isGone(c)) : list);
+const withoutKeys = (list: Change[], keys: string[]) => without(list, (c) => keys.includes(keyOf(c)));
 
 const deletionUndone = undone.filterMap((p) => (p.kind === "deleted" ? (p as Deleted).change : undefined));
 $deleteJournal
   .on(deleteStarted, (list, { next }) => {
     const { change } = next as Deleted;
-    return accountsOf(change).includes(DEMO) ? list : [...list.filter((c) => !replacedBy(change)(c)), change];
+    return accountsOf(change).includes(DEMO) ? list : [...without(list, replacedBy(change)), change];
   })
-  .on(deletionUndone, (list, change) => list.filter((c) => !ofSameEvent(change)(c)))
+  .on(deletionUndone, (list, change) => without(list, ofSameEvent(change)))
   .on([savedElsewhere, maybeMoved], followed)
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
@@ -356,8 +357,8 @@ persistDeleteFx.failData.watch((e) => logError("saving the deletion log failed",
 // retry only what is still in the log: a deletion that was later undone, replaced by a new one, or that
 // Google has already answered leaves the retry queue
 $leftoverDeletes
-  .on(deleteStarted, (left, { next }) => left.filter((c) => !replacedBy((next as Deleted).change)(c)))
-  .on(deletionUndone, (left, change) => left.filter((c) => !ofSameEvent(change)(c)))
+  .on(deleteStarted, (left, { next }) => without(left, replacedBy((next as Deleted).change)))
+  .on(deletionUndone, (left, change) => without(left, ofSameEvent(change)))
   .on(settled, (left, keys) => left.filter((c) => !keys.includes(keyOf(c))));
 
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */

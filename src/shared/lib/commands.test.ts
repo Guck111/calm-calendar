@@ -1,6 +1,7 @@
 // Command menu (Ctrl+K): what to offer for the typed text. Tests are in Russian — the default language in tests
 import { describe, expect, it } from "vitest";
 import { buildCommands, commandLabel } from "./commands";
+import { toDateKey } from "./date";
 import { t } from "@/shared/i18n";
 
 const now = new Date(2026, 10, 11, 9, 50);
@@ -17,6 +18,11 @@ describe("command menu", () => {
     expect(first).toEqual({ kind: "date", date: new Date(2026, 10, 12) });
     expect(buildCommands("20 ноября", now)[0]).toEqual({ kind: "date", date: new Date(2026, 10, 20) });
     expect(buildCommands("пт", now)[0]).toEqual({ kind: "date", date: new Date(2026, 10, 13) });
+  });
+
+  it.each([["friday 13 at 8", "2026-11-13"], ["завтра утром в 9", "2026-11-05"]])("«%s»: a day with its hour as people say it is a jump to that day too", (text, day) => {
+    const [first] = buildCommands(text, new Date(2026, 10, 4, 18));
+    expect(first.kind === "date" && toDateKey(first.date)).toBe(day);
   });
 
   it("plain text: create an event and search", () => {

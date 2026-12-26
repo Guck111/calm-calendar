@@ -104,6 +104,13 @@ describe("overlaps between accounts", () => {
       });
     });
 
+    it("accepted in both: counts for the account that organizes it, also when the guest is higher in the list", () => {
+      const hosted = copy("work", "accepted", { organizerSelf: true });
+      const own = { gym: ev("gym", "me", 9, 10), standup: ev("standup", "work", 9, 10) };
+      expect(overlaps([copy("me", "accepted"), hosted, own.standup])).toEqual({});
+      expect(overlaps([copy("me", "accepted"), hosted, own.gym])).toEqual({ "meeting-work": [["gym", "me"]], gym: [["meeting-work", "work"]] });
+    });
+
     it("accepted in both: counts for the account on screen", () => {
       expect(overlaps([copy("me", "accepted"), copy("work", "accepted"), ev("gym", "me", 9, 10)])).toEqual({});
     });
