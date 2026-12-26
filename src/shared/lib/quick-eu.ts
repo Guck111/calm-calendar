@@ -373,7 +373,7 @@ export const makeEuParser = (v: EuVocab): ((input: string, now: Date, calendars:
 
   return (input, now, calendars, sure) => {
     const phrase = input.replace(EVERY, hideDigits);
-    const dated = (text: string) => (WITH_DATE ? weekdayWithDate(text, now, WITH_DATE, (read) => parse(read, now, calendars, true)) : text);
+    const dated = (text: string) => (WITH_DATE ? weekdayWithDate(text, now, WITH_DATE, (read) => parse(read, now, calendars, true), (before) => parseDate(cutter(before, LOOSE), now) !== null) : text);
     const result = parse(outsideTags(phrase, dated), now, calendars, sure);
     return { ...result, title: showDigits(result.title) };
   };

@@ -3,11 +3,12 @@ import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope }
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/api/event-save";
 import type { EventsChanged, Moment } from "@/shared/api/changes";
+import { DEMO } from "@/shared/api/demo";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { deleteFx, deleteRequested, eventMoved, moveFx, saveFx } from "./editor";
+import { deleteFx, deleteRequested, eventMoved, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { fromEvent } from "./event-draft";
 import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, copiesLagFx, eventsChanged, fetchEventsFx, hides, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
@@ -371,12 +372,14 @@ describe("deletion log edge cases", () => {
 
   describe("refused for too many requests", () => {
     const limit = { kind: "google", status: 403, reason: "rateLimitExceeded", message: "Too many requests" } as const;
+    const offline = { kind: "network", message: "offline" } as const;
     const WORK = "work@example.com";
     const inWork = (id: string): CalendarEvent => ({ ...event(id, 9), key: `${WORK}\u0000primary\u0000${id}`, calendarId: `${WORK}\u0000primary`, account: WORK });
 
     const google = async ({ events, left = [], answers = [] }: { events: CalendarEvent[]; left?: Change[]; answers?: (AppError | null)[] }) => {
       const state = { events, accounts: ["me@example.com", WORK], paused: [] as string[], atOnce: 0, most: 0 };
       const sent: string[] = [];
+      const scopes: string[] = [];
       const read = vi.fn(async ({ id }: { id: number }) => ({ events: state.events, failed: [], lost: false, id }));
       const scope = fork({
         values: [[$leftoverDeletes, left], [$deleteJournal, left]],
@@ -392,8 +395,12 @@ describe("deletion log edge cases", () => {
           [undoTimerFx, () => -1],
           [persistDeleteFx, () => undefined],
           [saveFx, async () => undefined],
-          [deleteFx, async ({ draft }: Change) => {
+          [patchFx, async () => undefined],
+          [moveFx, async () => undefined],
+          [rsvpFx, async () => undefined],
+          [deleteFx, async ({ draft, scope: days }: Change) => {
             sent.push(draft.id as string);
+            scopes.push(`${draft.id} ${days}`);
             state.most = Math.max(state.most, ++state.atOnce);
             await new Promise((done) => setTimeout(done));
             state.atOnce--;
@@ -408,7 +415,7 @@ describe("deletion log edge cases", () => {
         await allSettled(deleteRequested, { scope, params: request(e) });
         await allSettled(undoDismissed, { scope });
       };
-      return { state, scope, sent, read, remove, shown: () => ids2(scope), refresh: () => allSettled(refreshRequested, { scope }) };
+      return { state, scope, sent, scopes, read, remove, shown: () => ids2(scope), refresh: () => allSettled(refreshRequested, { scope }) };
     };
     const ids2 = (scope: EffectorScope) => scope.getState($events).map((e) => e.id);
 
@@ -561,6 +568,173 @@ describe("deletion log edge cases", () => {
       await allSettled(saveFx, { scope, params: { draft: { ...change(team(dentist, WORK)).draft, title: "Keep" }, scope: "following" } });
       expect(sent.at(-1)).toBe("later");
       expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    describe("a deletion left before, chosen in the guest's copy, and the organizer's copy on screen now", () => {
+      const host = { ...inWork("host"), recurringEventId: "s", alsoIn: [{ calendarId: dentist.calendarId, id: "guest", recurringEventId: "s", own: true as const }] };
+      const guest = { ...event("guest", 9), recurringEventId: "s", alsoIn: [{ calendarId: host.calendarId, id: "host", recurringEventId: "s", own: true as const }] };
+      const waiting = async (left: Change, onScreen: CalendarEvent = host) => {
+        const app = await google({ events: [onScreen], left: [left], answers: [offline, offline] });
+        app.sent.length = app.scopes.length = 0;
+        return { ...app, chosen: (scope: Scope) => allSettled(deleteRequested, { scope: app.scope, params: { ...request(onScreen), scope } }) };
+      };
+
+      it.each([["this", "this"], ["following", "following"], ["following", "this"], ["this", "following"]] as const)("%s, then %s and Undo: nothing is deleted", async (before, now) => {
+        const { scope, sent, chosen, refresh } = await waiting({ ...change(guest), scope: before });
+        await chosen(now);
+        await allSettled(undoClicked, { scope });
+        await refresh();
+        expect(sent).toEqual([]);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it.each([["following", "this"], ["this", "following"], ["this", "this"]] as const)("%s, then %s: only the later one is sent", async (before, now) => {
+        const { scope, sent, chosen, refresh } = await waiting({ ...change(guest), scope: before });
+        await chosen(now);
+        expect(scope.getState($deleteJournal).map((c) => [c.draft.id, c.scope])).toEqual([["host", now]]);
+        await allSettled(undoDismissed, { scope });
+        await refresh();
+        expect(new Set(sent)).toEqual(new Set(["host"]));
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it.each([["this", "following"], ["following", "this"]] as const)("the organizer's account does not answer now, %s, then %s: its copy goes too, with the days chosen last, and only after the bar", async (before, now) => {
+        const { scope, sent, chosen, refresh, scopes } = await waiting({ ...change(host), scope: before }, { ...guest, alsoIn: undefined });
+        await chosen(now);
+        expect(scope.getState($deleteJournal).map((c) => [c.draft.id, c.scope])).toEqual([["host", now], ["guest", now]]);
+        await refresh();
+        expect(sent).toEqual([]);
+        await allSettled(undoDismissed, { scope });
+        await refresh();
+        expect(new Set(scopes)).toEqual(new Set([`guest ${now}`, `host ${now}`]));
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it("a deletion that has not left the queue yet does not go after Undo, nor after another choice", async () => {
+        for (const end of [undoClicked, undoDismissed]) {
+          const sent: string[] = [];
+          const release: (() => void)[] = [];
+          const left = [change(lunch), { ...change(guest), scope: "following" as const }];
+          const scope = fork({
+            values: [[$leftoverDeletes, left], [$deleteJournal, left], [$events, [host]]],
+            handlers: [
+              [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: ["me@example.com", WORK].map((email) => ({ email, signedIn: true, features: [] })) })],
+              [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [], temporarilyFailed: [] })],
+              [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [host], failed: [], lost: false, id })],
+              [undoTimerFx, () => new Promise<number>(() => {})],
+              [persistDeleteFx, () => undefined],
+              [deleteFx, ({ draft, scope: days }: Change) => new Promise<void>((done) => {
+                sent.push(`${draft.id} ${days}`);
+                if (draft.id === "lunch") release.push(done);
+                else done();
+              })],
+            ],
+          });
+          void scopeBind(fetchStatusFx, { scope })();
+          await vi.waitFor(() => expect(sent).toEqual(["lunch this"]));
+          scopeBind(deleteRequested, { scope })(request(host));
+          scopeBind(end, { scope })();
+          release[0]();
+          await new Promise((done) => setTimeout(done, 20));
+          expect(sent.slice(1)).toEqual(end === undoClicked ? [] : ["host this"]);
+          expect(scope.getState($deleteJournal)).toEqual([]);
+        }
+      });
+
+      it("after Undo a deletion Google had refused for a while hides nothing more, and another one that still waits does", async () => {
+        const alone = { ...guest, alsoIn: undefined };
+        const walk = event("walk", 18);
+        const app = await google({ events: [host, lunch, walk], left: [change(alone), change(lunch), change(walk)], answers: [limit, limit, limit, limit] });
+        expect(app.shown()).toEqual(["host"]);
+        await allSettled(deleteRequested, { scope: app.scope, params: request(host) });
+        await allSettled(undoClicked, { scope: app.scope });
+        app.state.events = [alone, lunch, walk];
+        app.state.paused = ["me@example.com", WORK];
+        await app.refresh();
+        expect(app.shown()).toEqual(["guest"]);
+        expect(ids(app.scope.getState($deleteJournal))).toEqual(["lunch", "walk"]);
+      });
+
+      it("Undo of one example does not show another whose deletion is on its way", async () => {
+        const example = (id: string): CalendarEvent => ({ ...event(id, 9), account: DEMO, calendarId: `${DEMO}\u0000demo` });
+        const scope = fork({
+          values: [[$events, [example("yoga"), example("tea")]]],
+          handlers: [[undoTimerFx, () => new Promise<number>(() => {})], [deleteFx, () => new Promise<void>(() => {})], [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [example("yoga"), example("tea")], failed: [], lost: false, id })]],
+        });
+        for (const id of ["yoga", "tea"]) scopeBind(deleteRequested, { scope })(request(example(id)));
+        scopeBind(undoClicked, { scope })();
+        await vi.waitFor(() => expect(scope.getState($events).map((e) => e.id)).toEqual(["tea"]));
+        expect(scope.getState($hidden)).toHaveLength(1);
+      });
+
+      it("the organizer's account does not answer now: the same copy again takes the place of the one that waits", async () => {
+        const alone = { ...guest, alsoIn: undefined };
+        const sameCopy = await waiting(change(guest), alone);
+        await sameCopy.chosen("this");
+        expect(ids(sameCopy.scope.getState($deleteJournal))).toEqual(["guest"]);
+        await allSettled(undoDismissed, { scope: sameCopy.scope });
+        await sameCopy.refresh();
+        expect(new Set(sameCopy.scopes)).toEqual(new Set(["guest this"]));
+        expect(sameCopy.scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it("the organizer's account does not answer now: its deletion still waits, and Undo takes back both", async () => {
+        const left = change(host);
+        const alone = { ...guest, alsoIn: undefined };
+        const again = await waiting(left, alone);
+        await again.chosen("this");
+        expect(ids(again.scope.getState($deleteJournal))).toEqual(["host", "guest"]);
+        await allSettled(undoClicked, { scope: again.scope });
+        await again.refresh();
+        expect(again.scope.getState($deleteJournal)).toEqual([]);
+        expect(again.sent).toEqual([]);
+      });
+    });
+
+    it("a second deletion made through the other account that has the calendar, and Undo: nothing is deleted", async () => {
+      const team = (account: string): CalendarEvent => ({ ...dentist, account, calendarId: `${account}\u0000team@group.calendar.google.com` });
+      const { scope, sent, refresh } = await google({ events: [team(WORK)], left: [change(team("me@example.com"))], answers: [offline] });
+      sent.length = 0;
+      await allSettled(deleteRequested, { scope, params: request(team(WORK)) });
+      await allSettled(undoClicked, { scope });
+      await refresh();
+      expect(sent).toEqual([]);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    describe.each([["the guest's", "guest", "host"], ["the organizer's", "host", "guest"]])("a deletion of %s copy alone waits, as the other account was silent, and the other copy is on screen now", (_, waits, shown) => {
+      const copies = {
+        guest: { ...event("guest", 9), recurringEventId: "s" },
+        host: { ...inWork("host"), recurringEventId: "s" },
+      } as Record<string, CalendarEvent>;
+      const onScreen = { ...copies[shown], alsoIn: [{ calendarId: copies[waits].calendarId, id: waits, recurringEventId: "s", own: true as const }] };
+      const keep = { draft: { ...change(onScreen).draft, id: shown, title: "Keep" }, patch: { title: "Keep" } };
+
+      it.each([
+        ["a save", (scope: EffectorScope) => allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "this" } })],
+        ["a quick change", (scope: EffectorScope) => allSettled(patchFx, { scope, params: keep })],
+        ["a drag", (scope: EffectorScope) => allSettled(moveFx, { scope, params: { event: onScreen, start: onScreen.start, end: onScreen.end } })],
+        ["an answer", (scope: EffectorScope) => allSettled(rsvpFx, { scope, params: { event: onScreen, status: "accepted" } })],
+      ])("%s of the meeting takes the deletion back", async (_name, act) => {
+        const { scope, sent, refresh } = await google({ events: [onScreen], left: [change(copies[waits])], answers: [offline] });
+        sent.length = 0;
+        await act(scope);
+        await refresh();
+        expect(sent).toEqual([]);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it("a change of one day does not take back the deletion of all the following", async () => {
+        const { scope, scopes, refresh } = await google({ events: [onScreen], left: [{ ...change(copies[waits]), scope: "following" }], answers: [offline, offline] });
+        scopes.length = 0;
+        await allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "this" } });
+        await refresh();
+        expect(scopes).toEqual([`${waits} following`]);
+        await allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "following" } });
+        await refresh();
+        expect(scopes).toHaveLength(1);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
     });
 
     it("a deletion stays when an event with the same id is changed in another calendar", async () => {

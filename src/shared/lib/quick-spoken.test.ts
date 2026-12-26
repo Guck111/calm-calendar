@@ -177,7 +177,7 @@ ru завтра в 4 часа вечера чай => Чай | 11-05 16:00-17:00
 ru завтра в 3 часа вечера чай => Чай | 11-05 15:00-16:00
 ru завтра в 11 часов дня чай => Чай | 11-05 11:00-12:00
 ru завтра вечером в 4 чай => Чай | 11-05 16:00-17:00
-ru завтра к 4 часам вечера отчёт => К 4 вечера отчёт | 11-05
+ru завтра к 4 часам вечера отчёт => К 4 часам вечера отчёт | 11-05
 uk завтра о 4 годині вечора чай => Чай | 11-05 16:00-17:00
 be заўтра а 4 гадзіне вечара чай => Чай | 11-05 16:00-17:00
 en tomorrow half past 4 in the evening tea => Tea | 11-05 16:30-17:30
@@ -294,6 +294,8 @@ fr réunion mardi 10 à midi => Réunion | 11-10 12:00-13:00
 fr GARDE DE 12H VENDREDI 13 => GARDE | 11-06 13:00-01:00
 en sat 5 friends, Friday 13 => Sat friends, 13 | 11-06 05:00-06:00
 fr sam 5 amis, vendredi 13 => Sam amis, 13 | 11-06 05:00-06:00
+en fri 13, mon 9 gym => Fri 13, gym | 11-09 09:00-10:00
+en fri 13, tomorrow 9 gym => Fri 13, gym | 11-05 09:00-10:00
 es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
 `))("a weekday with a number, by the hour the parser itself finds: %s «%s»", (lang, phrase, expected) => {
     expect(read(lang, phrase)).toBe(expected);
@@ -309,6 +311,11 @@ es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
     expect(from(new Date(2026, 0, 9, 7), "meeting Friday 13 at 8")).toBe("2026-01-09");
   });
 
+  it("a number of people after an hour is no other hour", () => {
+    for (const [people, one] of [["amigos", "amigos"], ["amigas", "amigas"], ["invitados", "invitados"], ["pax", "pax"], ["clientes", "clientes"], ["niños", "niños"]])
+      expect([people, read("es", `cena sábado 21h 10 ${people}`)]).toEqual([people, `Cena 10 ${one} | 11-07 21:00-22:00`]);
+  });
+
   it("the name of a calendar or a place is not read as a time", () => {
     const calendars = [{ id: "own", name: "grupo-3pm privado" }, { id: "shared", name: "grupo-15:00 compartido" }];
     const draft = (phrase: string, lang: Lang) => {
@@ -321,4 +328,223 @@ es 16h de estudio viernes 13 => Estudio | 11-06 13:00-05:00
     expect(draft("cita mañana a las 9 de 3 a 5pm @de_3_a_5pm", "es")[1]).toBe("de 3 a 5pm");
     expect(parseQuick("lunch tomorrow at 1 @Friday 13 at 8", GRID_NOW, [], "en").location).toBe("Friday");
   });
+});
+
+describe("quick add: a form that stands in the phrase twice", () => {
+  const DAYS: Partial<Record<Lang, { day: string; hour: string; dated: string[]; words: string[] }>> = {
+    en: { day: "monday", hour: "at 9", dated: ["friday 13", "wed 11", "sun 15"], words: ["about party", "lunch,", "for"] },
+    de: { day: "Montag", hour: "um 9 Uhr", dated: ["Freitag 13", "Mittwoch 11", "So 15"], words: ["für die Party", "Essen,", "für"] },
+    es: { day: "lunes", hour: "a las 9h", dated: ["viernes 13", "el miércoles 11", "dom 15"], words: ["sobre la fiesta", "comida,", "para"] },
+    fr: { day: "lundi", hour: "à 9h", dated: ["vendredi 13", "mercredi 11", "dim 15"], words: ["pour la fête", "repas,", "pour"] },
+    pt: { day: "segunda", hour: "às 9h", dated: ["sexta 13", "quarta 11", "dom 15"], words: ["sobre a festa", "almoço,", "para"] },
+  };
+  it.each(Object.entries(DAYS) as [Lang, NonNullable<(typeof DAYS)[Lang]>][])("%s: the day said first is the day, a later weekday with its number stays in the title", (lang, { day, hour, dated, words }) => {
+    for (const said of [`${day} ${hour}`, `${hour} ${day}`])
+      for (const other of dated)
+        for (const word of words) {
+          const phrase = `call ${said} ${word} ${other}`;
+          expect([phrase, read(lang, phrase).split(" | ")[1]]).toEqual([phrase, "11-09 09:00-10:00"]);
+        }
+  });
+
+  it.each(check(`
+en rehearsal sat 7 at 8, fri 13 at 7 => Rehearsal , fri 13 at 7 | 11-07 08:00-09:00
+en Friday 13 at 8 dinner, monday call => Dinner, monday call | 11-13 08:00-09:00
+en Friday 13 at 7 at St Mary's church concert => St Mary's church concert | 11-13 07:00-08:00
+en friday 13 at 8 pm Street party => Street party | 11-13 20:00-21:00
+en friday 13 at 8 for road trip => Road trip | 11-13 08:00-09:00
+en friday 13 at 7 tennis court => Tennis court | 11-13 07:00-08:00
+`))("%s: «%s»: the first is the day, a later one and a house number stay in the title", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+
+  // the parsers choose one of two hours by how it is written: a form written another way would change their choice
+  it.each(check(`
+en flight 9am fri 6 return sun 8 => Flight 6 return sun 8 | 11-06 09:00-10:00
+en dinner friday 8pm, lunch sun 8 => Dinner , lunch sun 8 | 11-06 20:00-21:00
+en call monday 9 at 5 Elm Street => Call at 5 Elm Street | 11-09 09:00-10:00
+en call monday 9 at 5 High Park Road visit => Call at 5 High Park Road visit | 11-09 09:00-10:00
+en call monday 9 at 5 King's Road => Call at 5 King's Road | 11-09 09:00-10:00
+en call monday 9 at 15 High St => Call at 15 High St | 11-09 09:00-10:00
+de Lernen Montag um 18 Uhr für Mittwoch 11 => Lernen für Mittwoch 11 | 11-09 18:00-19:00
+ru завтра утром в 9 и вечером в 8 таблетки => Утром и вечером в 8 таблетки | 11-05 09:00-10:00
+ru завтра вечером в 7 ужин, вечером в 9 кино => Вечером ужин, вечером в 9 кино | 11-05 07:00-08:00
+ru завтра в 9 утром врач, в 7 утром бег => Утром врач, в 7 утром бег | 11-05 09:00-10:00
+ru завтра в 9 часов утра врач, в 5 часов вечера кино => Утра врач, в 5 часов вечера кино | 11-05
+ru завтра в 7 часов вечера ужин, в субботу утром в 9 рынок => Вечера ужин, в субботу утром рынок | 11-05 09:00-16:00
+ru завтра в 7 часов вечера ужин, в 8 вечером кино => Вечера ужин, вечером кино | 11-05 08:00-15:00
+uk завтра після 4 години дня йога, ввечері о 8 кіно => Після дня йога, ввечері кіно | 11-05 08:00-12:00
+ru завтра в 11 часов дня врач, в 5 часов вечера кино => Дня врач, в 5 часов вечера кино | 11-05
+en gym tomorrow morning at 7 and dinner tomorrow night at 8 => Gym morning at 7 and dinner tomorrow night | 11-05 08:00-09:00
+en call friday morning at 10 and drinks friday night at 9 => Call morning at 10 and drinks friday night | 11-06 09:00-10:00
+ru йога завтра утром в 7 и ужин завтра вечером в 8 => Йога утром в 7 и ужин завтра вечером | 11-05 08:00-09:00
+uk йога завтра вранці о 7 і вечеря завтра ввечері о 8 => Йога вранці о 7 і вечеря завтра ввечері | 11-05 08:00-09:00
+be ёга заўтра раніцай а 7 і вячэра заўтра ўвечары а 8 => Ёга раніцай а 7 і вячэра заўтра ўвечары | 11-05 08:00-09:00
+ru завтра с 9 часов до 6 часов вечера работа => До 6 часов вечера работа | 11-05
+uk завтра з 9 годин до 6 годин вечора робота => До 6 годин вечора робота | 11-05
+be заўтра з 9 гадзін да 6 гадзін вечара праца => Да 6 гадзін вечара праца | 11-05
+ru завтра в 9 часов врач, в 5 часов вечера кино => Врач, в 5 часов вечера кино | 11-05
+ru завтра врач в 9 часов и в 5 часов вечера кино => Врач в и в 5 часов вечера кино | 11-05
+ru завтра встреча в 7 корпусе, в 4 часа дня => Встреча корпусе, в дня | 11-05 07:00-11:00
+ru встреча завтра в 3 кабинете, в 2 часа дня => Встреча кабинете, в дня | 11-05 03:00-05:00
+ru завтра лекция в 12 аудитории, в 2 часа дня => Лекция аудитории, в дня | 11-05 12:00-14:00
+ru завтра в 9 совещание, в 5 часов вечера кино => Совещание, в вечера кино | 11-05 09:00-14:00
+uk завтра лекція о 9 аудиторії, о 2 годині дня => Лекція аудиторії, о 2 годині дня | 11-05 09:00-10:00
+be заўтра а 9 снеданне, а 5 гадзіне вечара кіно => Снеданне, а 5 гадзіне вечара кіно | 11-05 09:00-10:00
+ru завтра в 9 врач, в 5 часов вечера кино => Врач, в вечера кино | 11-05 09:00-14:00
+ru завтра днём в 7 обед, в 5 часов вечера кино => Днём обед, в вечера кино | 11-05 07:00-12:00
+ru завтра в 9-10 врач, в 5 часов вечера кино => Врач, в вечера кино | 11-05 09:00-10:00
+ru завтра в 2 кабинете в 3 часа дня врач => Кабинете в дня врач | 11-05 02:00-05:00
+ru завтра после 9 часов утра звонок => После утра звонок | 11-05
+ru к 9 часам утра завтра врач => К 9 часам утра врач | 11-05
+uk завтра вранці о 9 лікар, ввечері о 7 кіно => Вранці лікар, ввечері о 7 кіно | 11-05 09:00-10:00
+be заўтра раніцай а 9 лекар, увечары а 7 кіно => Раніцай лекар, увечары а 7 кіно | 11-05 09:00-10:00
+en pills tomorrow morning at 8 and tomorrow night at 8 => Pills morning at 8 and tomorrow night | 11-05 08:00-09:00
+de Kino morgen Abend um 7 und Freitag früh um 9 Arzt => Kino Abend und Freitag früh um 9 Arzt | 11-05 07:00-08:00
+de Freitag Abend von halb 8 bis halb 10 Kino => Abend von halb 8 bis halb 10 Kino | 11-06
+de Freitag Abend halb 8 bis 10 Uhr Kino => Abend halb Kino | 11-06 08:00-10:00
+de Freitag Abend halb 8 bis 22:15 Kino => Abend halb Kino | 11-06 08:00-22:15
+de Freitag Abend halb 11 bis 1 Uhr Kino => Abend halb Kino | 11-06 11:00-01:00
+de heute Nachmittag halb 8 bis halb 10 Yoga => Nachmittag halb 8 bis halb 10 Yoga | 11-04
+de Freitag Abend halb 8 bis 12 Party => Abend halb Party | 11-06 08:00-12:00
+de Freitag Abend halb 8 bis 7 Uhr Party => Abend halb Party | 11-06 08:00-07:00
+de morgen Vormittag halb 10 bis 9 Messe => Vormittag halb Messe | 11-05 10:00-09:00
+en tomorrow afternoon from half past 7 to 9 gym => Afternoon from half past gym | 11-05 07:00-09:00
+de Mittwoch Nachmittag halb 3 Uhr bis 4 Uhr Arzt => Nachmittag halb Arzt | 11-04 03:00-04:00
+de Mittwoch Nachmittag halb 3 Uhr bis halb 4 Uhr Arzt => Nachmittag halb bis halb 4 Uhr Arzt | 11-04 03:00-04:00
+de abends Essen morgen halb 8 => Abends Essen halb 8 | 11-05
+en friday evening after half past 7 dinner => Evening after half past 7 dinner | 11-06
+de Freitag Abend halb 1 Bar => Abend halb 1 Bar | 11-06
+de Abend halb 8 Essen morgen => Abend halb 8 Essen | 11-05
+de Abend um halb 8 Essen morgen => Abend um halb 8 Essen | 11-05
+de Abend von halb 8 bis halb 10 Essen morgen => Abend von halb 8 bis halb 10 Essen | 11-05
+en tomorrow evening half past 7 to 10 cinema => Evening half past cinema | 11-05 07:00-10:00
+en tomorrow evening from half past 7 to half past 9 cinema => Evening from half past 7 to half past 9 cinema | 11-05
+en tomorrow night half past 12 bar => Night half past 12 bar | 11-05
+en every evening half past 7 pills => Every evening half past 7 pills | 11-04
+en party evening from half past 7 to half past 9 tomorrow => Party evening from half past 7 to half past 9 | 11-05
+es martes 5 a 7pm futbol => 7pm futbol | 11-10 05:00-06:00
+es lunes de 5pm a 7 clase => 5pm a 7 clase | 11-09
+es cita mañana a las 9, clase 5 a 7pm => Cita , clase 5 a 7pm | 11-05 09:00-10:00
+es reunión mañana a las 10 sala 3 a 5pm => Reunión sala 3 a 5pm | 11-05 10:00-11:00
+es lunes 8 a 10am y 5 a 7pm clase => 10am y 5 a 7pm clase | 11-09 08:00-09:00
+es lunes 5pm a 7 clase => 5pm a 7 clase | 11-09
+es martes de 5pm a 7h clase => 5pm a clase | 11-10
+es lunes de 9am a 5 trabajo => 9am a 5 trabajo | 11-09
+es lunes de 9am a 11:30 trabajo => 9am a trabajo | 11-09 11:30-12:30
+es lunes de 9am a 14 trabajo => 9am a 14 trabajo | 11-09
+es lunes de 10pm a 6 turno => 10pm a 6 turno | 11-09
+es lunes de 8pm a 12 fiesta => 8pm a 12 fiesta | 11-09
+es lunes de 9am a 9 turno => 9am a 9 turno | 11-09
+es lunes de 5pm a 5 turno => 5pm a 5 turno | 11-09
+es lunes de 3pm a 14 turno => 3pm a 14 turno | 11-09
+es cita a las 9 mañana entre las 3 y las 5pm => Cita entre las 3 y las 5pm | 11-05 09:00-10:00
+es lunes de 10am a 12 turno => 10am a 12 turno | 11-09
+es reunión mañana entre las 3 y las 5 pm => Reunión entre las 3 y las 5 pm | 11-05
+fr demain de 2h de l'après-midi à 4h de l'après-midi atelier => De l'après- à 4h de l'après-midi atelier | 11-05 12:00-14:00
+fr demain de 2h30 de l'après-midi à 4h de l'après-midi atelier => De l'après- à 4h de l'après-midi atelier | 11-05 12:00-14:30
+en call saturday at 9 about party friday 13 => Call saturday about party 13 | 11-06 09:00-10:00
+de Anruf Samstag um 9 Uhr wegen Party Freitag 13 => Anruf Samstag wegen Party 13 | 11-06 09:00-10:00
+en pills tomorrow morning at 8 and tomorrow night at 9 => Pills morning at 8 and tomorrow night | 11-05 09:00-10:00
+en gym tomorrow morning at 9 and friday evening half past 7 call => Gym morning and friday evening half past 7 call | 11-05 09:00-10:00
+ru завтра в 7 часов вечера кино, в 9 часов утра врач => Вечера кино, в 9 часов утра врач | 11-05
+ru завтра в 9 утра врач, в 11 часов дня обед => Врач, в дня обед | 11-05 09:00-20:00
+es mañana a las 9 cita y de 3pm a 5 clase => Cita y de 3pm a 5 clase | 11-05 09:00-10:00
+fr demain réunion à 9h, de 2h de l'après-midi à 4h de l'après-midi atelier => Réunion à , de 2h de l'après- à 4h de l'après-midi atelier | 11-05 12:00-21:00
+ru завтра встреча в 2 кабинете, в 5 часов вечера => Встреча кабинете, в вечера | 11-05 02:00-07:00
+ru завтра утром в 2 поликлинике, приём в 5 часов вечера => Утром поликлинике, приём в вечера | 11-05 02:00-07:00
+en tomorrow morning half past 7 to 7:45 breakfast => Morning half past breakfast | 11-05 07:00-07:45
+en tomorrow evening half past 7 to 19:45 call => Evening half past call | 11-05 07:00-19:45
+en tomorrow morning from half past 7 to 8pm shift => Morning from half past shift | 11-05 19:00-20:00
+en tomorrow evening half past 7 to 8.45 dinner => Evening half past 7 to 8.45 dinner | 11-05
+en meet monday 9 at 5 West Elm Street => Meet at 5 West Elm Street | 11-09 09:00-10:00
+en call monday 9 at 15 King's Road => Call at 15 King's Road | 11-09 09:00-10:00
+en call friday 13 at 8 north main street => Call at 8 north main street | 11-06 13:00-14:00
+es mañana de 3pm a las 5 clase => 3pm clase | 11-05 05:00-06:00
+es mañana de 9am a las 5 trabajo => 9am trabajo | 11-05 05:00-06:00
+fr demain de 2 heures de l'après-midi à 4 heures de l'après-midi atelier => De l'après- à 4 heures de l'après-midi atelier | 11-05 12:00-14:00
+uk завтра після 9 години ранку до 6 години вечора => Після ранку до 6 години вечора | 11-05
+be заўтра пасля 9 гадзін раніцы да 6 гадзін вечара => Пасля раніцы да 6 гадзін вечара | 11-05
+de Essen halb 8 am Freitagabend => Essen halb 8 am Freitagabend | 11-04
+de Essen heute abends halb 8 => Essen abends halb 8 | 11-04
+en call half past 2 tomorrow afternoon => Call half past 2 afternoon | 11-05
+en call monday 9 at 12 Baker St #work => Call at 12 Baker St | 11-09 09:00-10:00
+en call monday 9 at 12 Baker St. visit => Call at 12 Baker St. visit | 11-09 09:00-10:00
+en dinner half past 7 friday evening => Dinner half past 7 evening | 11-06
+en half past 7 this evening call => Half past 7 this evening call | 11-04
+es cena mañana por la noche sobre las 7 y media => Cena por la noche sobre las 7 y media | 11-05
+es cena viernes noche sobre las 9 y media => Cena noche sobre las 9 y media | 11-06
+pt jantar amanhã à noite por volta das 7 e meia => Jantar à noite por volta das 7 e meia | 11-05
+ru завтра 9 часов врач, в 5 часов вечера кино => Врач, в 5 часов вечера кино | 11-05
+ru завтра после 4 часов вечера отчёт => После вечера отчёт | 11-05
+ru завтра после 9 часов утра до 6 часов вечера => После утра до 6 часов вечера | 11-05
+es cita a las 9 mañana 3-5pm clase => Cita 3-5pm clase | 11-05 09:00-10:00
+es cita mañana a las 9, clase de 3 a 5pm => Cita , clase de 3 a 5pm | 11-05 09:00-10:00
+be заўтра а 9 гадзін раніцы лекар, а 7 гадзін вечара кіно => Раніцы лекар, а 7 гадзін вечара кіно | 11-05
+be заўтра 9 гадзін раніцы лекар, а 7 гадзін вечара кіно => Раніцы лекар, а 7 гадзін вечара кіно | 11-05
+de Kurs morgen um 9 Uhr, Yoga halb 8 => Kurs , Yoga halb 8 | 11-05 09:00-10:00
+fr cours demain à 9h et yoga à 7h et demie => Cours et yoga à et demie | 11-05 09:00-16:00
+ru завтра кабинет в 2 утром приём 10.30 => Кабинет в 2 утром приём | 11-05 10:30-11:30
+en tomorrow morning at 5 Guys 7.30pm => Morning at 5 Guys | 11-05 19:30-20:30
+de morgen Abend um 5 Freunde 7 abends => Abend Freunde 7 abends | 11-05 05:00-06:00
+de morgen Abend um 5 Freunde 19-21 Uhr => Abend um 5 Freunde | 11-05 19:00-21:00
+ru завтра работа до 6 часов вечера с 9 часов утра => Работа до вечера с 9 часов утра | 11-05
+uk завтра робота до 6 години вечора з 9 години ранку => Робота до вечора з 9 години ранку | 11-05
+be заўтра праца да 6 гадзін вечара з 9 гадзін раніцы => Праца да вечара з 9 гадзін раніцы | 11-05
+de Arbeit morgen bis halb 6 von 9 => Arbeit bis halb 6 von 9 | 11-05
+ru завтра в 3 часа дня в 2 поликлинике врач => Дня поликлинике врач | 11-05 02:00-05:00
+en tomorrow evening at half past 7 at 21 Club => Evening at half past 7 Club | 11-05 21:00-22:00
+en half past 7 at 5 Elm Street tomorrow => Half past 7 Elm Street | 11-05 05:00-06:00
+`))("%s: «%s»: with two hours, or a part of the day that is not beside its hour, it is read as in 0.21.0", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
+});
+
+describe("quick add: a part of the day beside its hour", () => {
+  it.each(check(`
+ru завтра с 11 часов дня до 5 часов вечера склад => Склад | 11-05 11:00-17:00
+es clase mañana por la tarde a las 4 y mañana por la noche a las 9 => Clase y mañana a las 9 de la noche | 11-05 16:00-17:00
+pt aula amanhã à tarde às 4 e sexta à noite às 9 => Aula e sexta às 9 da noite | 11-05 16:00-17:00
+de Freitag Abend halb 8 Essen => Essen | 11-06 19:30-20:30
+de morgen Nachmittag halb 3 Arzt => Arzt | 11-05 14:30-15:30
+de morgen Nachmittag halb 1 Arzt => Arzt | 11-05 12:30-13:30
+de morgen früh halb 8 Yoga => Yoga | 11-05 07:30-08:30
+de heute Abend halb 8 Essen => Essen | 11-04 19:30-20:30
+de heute Nachmittag halb 8 Essen => Essen | 11-04 19:30-20:30
+de Freitagabend halb 8 Essen => Essen | 11-06 19:30-20:30
+de Essen Freitagnachmittag halb 3 => Essen | 11-06 14:30-15:30
+de Essen morgen Abend gegen halb 8 => Essen | 11-05 19:30-20:30
+de Freitag Nacht halb 11 Party => Party | 11-06 22:30-23:30
+de Montag Mittag halb 2 Essen => Essen | 11-09 13:30-14:30
+de Montag Vormittag halb 10 Essen => Essen | 11-09 09:30-10:30
+de Freitag abends halb 8 Essen => Essen | 11-06 19:30-20:30
+de Freitag nachmittags halb 3 Essen => Essen | 11-06 14:30-15:30
+de heute Abend Essen halb 8 => Essen | 11-04 19:30-20:30
+en friday evening around half past 7 dinner => Dinner | 11-06 19:30-20:30
+en friday evening, half past 7 dinner => Dinner | 11-06 19:30-20:30
+fr demain matin 7h et demie yoga et dîner à 21h => Matin yoga et dîner | 11-05 07:30-08:30
+en tomorrow evening half past 7 cinema => Cinema | 11-05 19:30-20:30
+en friday night half past 8 dinner => Dinner | 11-06 20:30-21:30
+en this morning half past 7 run => Run | 11-04 07:30-08:30
+en tomorrow morning half past 7 run => Run | 11-05 07:30-08:30
+en this evening half past 7 cinema => Cinema | 11-04 19:30-20:30
+en tomorrow evening at half past 7 cinema => Cinema | 11-05 19:30-20:30
+en tomorrow morning half past 7 pm cinema => Morning cinema | 11-05 19:30-20:30
+en tomorrow evening half past 7 in the evening cinema => Evening cinema | 11-05 19:30-20:30
+en tomorrow evening half past 7 in the office => The office | 11-05 19:30-20:30
+fr demain soir 7h et demie dîner => Dîner | 11-05 19:30-20:30
+fr demain matin 7 heures et demie yoga => Yoga | 11-05 07:30-08:30
+es mañana 9am cita, clase 5 a 7pm => Cita, clase 5 a 7pm | 11-05 09:00-10:00
+es reunión mañana de las 3 a las 5pm => Reunión | 11-05 15:00-17:00
+es cena viernes 6 a las 8pm => Cena | 11-06 20:00-21:00
+de morgen früh halb 8 bis 7:45 Yoga => Früh Yoga | 11-05 07:30-07:45
+fr demain à 2 heures de l'après-midi atelier => Atelier | 11-05 14:00-15:00
+de Essen morgen halb 3 Uhr nachmittags => Essen | 11-05 14:30-15:30
+de Essen morgen halb 8 abends => Essen | 11-05 19:30-20:30
+en dinner tomorrow half past 7 in the evening => Dinner | 11-05 19:30-20:30
+es cena mañana a las 7 y media de la tarde => Cena | 11-05 19:30-20:30
+pt jantar amanhã às 7 e meia da noite => Jantar | 11-05 19:30-20:30
+ru завтра смена 2 часа в 5 часов вечера => Смена | 11-05 17:00-19:00
+de Freitag Vormittag halb 9 Kurs => Kurs | 11-06 08:30-09:30
+fr cours demain de 7:30 à 9h et demie => Cours | 11-05 07:30-09:30
+fr cours demain de 14h à 15h et demie => Cours | 11-05 14:00-15:30
+de Kurs morgen von halb 8 bis 9 Uhr => Kurs | 11-05 07:30-09:00
+en work tomorrow half past 9 - half past 10 => Work | 11-05 09:30-10:30
+`))("%s: «%s»", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });

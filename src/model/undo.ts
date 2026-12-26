@@ -21,7 +21,7 @@ import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
 import { maybeMoved } from "./moved-meanwhile";
-import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, $hidden, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -224,14 +224,23 @@ const accountsOf = (c: Change) => [
   ...deletedCopies(c.draft).map((copy) => splitRef(copy.calendarId).account),
 ];
 
-type Edit = { key: string; fromHereOn: boolean };
-const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteKey(calendarId, id), fromHereOn: false });
 const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
 /** The edit may be of a copy the deletion goes to: which copy of a meeting is on screen changes with the accounts that
  *  answer, and with the version of the app */
 const goesTo = (c: Change): string[] => [keyOf(c), ...deletedCopies(c.draft).map((copy) => deleteKey(copy.calendarId, copy.id))];
 /** A calendar two accounts have is one calendar: the event may be changed through either */
-const undoneBy = (edit: Edit) => (c: Change) => goesTo(c).some((key) => sameCalendar(key, edit.key)) && (edit.fromHereOn || !spansFollowing(c));
+const reaches = (c: Change, key: string): boolean => goesTo(c).some((copy) => sameCalendar(copy, key));
+const ofSameEvent = (chosen: Change) => (c: Change) => goesTo(c).some((key) => reaches(chosen, key));
+const undoneBy = (edit: Change) => (c: Change) => ofSameEvent(edit)(c) && (spansFollowing(edit) || !spansFollowing(c));
+/** The person decides about the event anew. A deletion that also goes to a copy the new one does not know of, as the account
+ *  of that copy has not answered yet, still waits, for the days chosen now */
+const decidedAnew = (list: Change[], chosen: Change): Change[] => [
+  ...list.flatMap((c) => {
+    if (!ofSameEvent(chosen)(c)) return [c];
+    return keyOf(c) === keyOf(chosen) || goesTo(c).every((key) => reaches(chosen, key)) ? [] : [{ ...c, scope: chosen.scope }];
+  }),
+  chosen,
+];
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
 const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
   draft.recurringEventId === from.recurringEventId &&
@@ -243,13 +252,14 @@ const confirmedEdit = sample({
   clock: [
     saveFx.done.filterMap(({ params }) =>
       params.draft.id && !sendsNothing(params.draft, params.scope)
-        ? { key: keyOf(params), fromHereOn: spansFollowing(params) }
+        ? { draft: params.draft, scope: params.scope }
         : undefined,
     ),
-    patchFx.done.map(({ params: { draft } }) => occurrenceEdit(draft.originalCalendarId ?? draft.calendarId, draft.id)),
+    patchFx.done.map(({ params: { draft } }) => ({ draft, scope: "this" as const })),
     sample({
       clock: [moveFx.done, restoreMoveFx.done, rsvpFx.done],
-      fn: ({ params: { event } }) => occurrenceEdit(event.calendarId, event.id),
+      // Stryker disable next-line StringLiteral: every scope but "following" is one day
+      fn: ({ params: { event } }): Change => ({ draft: fromEvent(event), scope: "this" }),
     }),
   ],
 });
@@ -325,18 +335,28 @@ sample({ clock: settled, target: hidingEnded });
 const followed = (list: Change[], { was, calendarId }: { was: string; calendarId: string }): Change[] =>
   list.map((c) => (deleteKey(c.draft.movingTo ?? calendarOf(c.draft), c.draft.id as string) === was ? { ...c, draft: { ...c.draft, movingTo: calendarId } } : c));
 
-const withoutKeys = (list: Change[], keys: string[]) =>
-  list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
+/** the same list when there is nothing to leave out: it is not written to the disk again */
+const without = (list: Change[], isGone: (c: Change) => boolean) => (list.some(isGone) ? list.filter((c) => !isGone(c)) : list);
+const withoutKeys = (list: Change[], keys: string[]) => without(list, (c) => keys.includes(keyOf(c)));
 
+const deletionUndone = undone.filterMap((p) => (p as Partial<Deleted>).change);
 $deleteJournal
   .on(deleteStarted, (list, { next }) => {
     const { change } = next as Deleted;
-    return accountsOf(change).includes(DEMO) ? list : [...withoutKeys(list, [keyOf(change)]), change];
+    return accountsOf(change).includes(DEMO) ? list : decidedAnew(list, change);
   })
-  .on(undone, (list, p) => p.kind === "deleted" ? withoutKeys(list, [keyOf((p as Deleted).change)]) : list)
+  .on(deletionUndone, (list, change) => without(list, ofSameEvent(change)))
   .on([savedElsewhere, maybeMoved], followed)
   .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
+// an earlier deletion of the event, taken back with it, may hide another copy. The deletions of examples are in no log
+sample({
+  clock: deletionUndone,
+  source: { hidden: $hidden, journal: $deleteJournal },
+  fn: ({ hidden, journal }) =>
+    hidden.filter((h) => splitRef(h.calendarId).account !== DEMO && !journal.some((c) => keyOf(c) === h.key)).map(({ key }) => key),
+  target: hidingEnded,
+});
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
 sample({
   clock: persistDeleteFx.fail,
@@ -349,9 +369,21 @@ persistDeleteFx.failData.watch((e) => logError("saving the deletion log failed",
 // retry only what is still in the log: a deletion that was later undone, replaced by a new one, or that
 // Google has already answered leaves the retry queue
 $leftoverDeletes
-  .on(deleteStarted, (left, { next }) => left.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)))
-  .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
+  .on(deleteStarted, (left, { next }) => without(left, ofSameEvent((next as Deleted).change)))
+  .on(deletionUndone, (left, change) => without(left, ofSameEvent(change)))
   .on(settled, (left, keys) => left.filter((c) => !keys.includes(keyOf(c))));
+
+/** the other deletion of the event, to a copy the one of the bar does not know of: it goes only once "Undo" is over */
+const stillWaits = sample({
+  clock: committed,
+  source: $deleteJournal,
+  filter: (_, p) => p?.kind === "deleted",
+  fn: (journal, p) => {
+    const { change } = p as Deleted;
+    return journal.filter((c) => ofSameEvent(change)(c) && keyOf(c) !== keyOf(change));
+  },
+}).filter({ fn: (others) => others.length > 0 });
+$leftoverDeletes.on(stillWaits, (left, others) => [...left, ...others]);
 
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
 const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
@@ -363,9 +395,10 @@ const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
 // would answer "not signed in" again, and each status check that follows would resend it again
 const heldBy = (journal: Change[]) => (c: Change) => journal.some((d) => spansFollowing(d) && laterInSeries(d.draft)(c));
 const holdEnded = merge([
+  stillWaits,
   retiredHolder,
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
-  undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
+  deletionUndone.filter({ fn: spansFollowing }),
 ]);
 // One that did not reach Google, or that Google refused for too many requests, goes once Google gives the calendars of
 // its accounts again. A reload of the events alone does not send it: every deletion that fails asks for one
@@ -395,6 +428,9 @@ const refusedByLimit = sample({
 });
 $resending
   .on(leftoverDue, (list, due) => [...list, ...due])
+  // the one on its way to Google cannot be stopped, the ones behind it can
+  .on(deleteStarted, (list, { next }) => without(list, ofSameEvent((next as Deleted).change)))
+  .on(deletionUndone, (list, change) => without(list, ofSameEvent(change)))
   .on(settled, withoutKeys)
   .on(refusedByLimit, (list, waiting) => withoutKeys(list, waiting.map(keyOf)))
   .on(deleteFx.finally, (list, { params }) => withoutKeys(list, [keyOf(params)]));
