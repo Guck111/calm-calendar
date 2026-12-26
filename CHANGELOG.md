@@ -7,7 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **A meeting between two of your own accounts no longer splits in two** when you move it: the new time goes to the account that organizes it, and Google passes it on to the other one.
-- **A guest you added in Google Calendar gets the email about a new time** of a meeting you organize also when you drag it or move it from Ctrl+K before the app has seen that guest.
+- **A guest you added in Google Calendar gets the email about a new time** of a meeting you organize also when you drag it or move it from Ctrl+K before the app has seen that guest. The same goes for the email about a cancellation when you delete the meeting.
 - **Quick add understands the hour the way you say it**: "tomorrow morning at 9", "half past 7", «завтра в 3 часа дня», «сьогодні ввечері о 8», «morgen früh um 9», «um halb 8», «mañana 3pm», «a las 7 y media», «demain matin à 9h», «às 7 e meia».
 - **"Friday 13 at 8" is Friday the 13th** when one of the next five Fridays is, and «mardi 10 à 15h» and «viernes 13 a las 20» are read the same way. Before, the number was taken for an hour or left in the title.
 - **Calendar subscriptions with many or old repeating events no longer slow the app down**: they are read faster, the weeks turn at once, and the window answers while a large calendar is being read.

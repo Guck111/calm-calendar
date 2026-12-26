@@ -45,20 +45,20 @@ describe("events of several calendars", () => {
           : [ev("own copy", "own", "b@x", { iCalUID: "meeting" }), ev("alone", "own", "b@x")],
       );
       const loaded = await loadEvents([cal("guest", "a@x", { accessRole: "reader" }), cal("own", "b@x", { accessRole })], range);
-      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: [{ calendarId: "guest", id: "guest copy", readOnly: true }] }), ev("alone", "own", "b@x")]);
+      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: [{ calendarId: "guest", id: "guest copy", readOnly: true, notifiesGuests: true }] }), ev("alone", "own", "b@x")]);
     },
   );
 
   it("mark the copy in a calendar its account owns", async () => {
     events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "shown" ? "a@x" : "b@x", { iCalUID: "meeting" })]);
     const loaded = await loadEvents([cal("shown", "a@x"), cal("own", "b@x", { owned: true })], range);
-    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true, attendance: "possible" }]);
+    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true, attendance: "possible", notifiesGuests: true }]);
   });
 
   it("don't take a colleague's calendar I can write to for mine", async () => {
     events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "mine" ? "a@x" : "b@x", { iCalUID: "meeting" })]);
     const loaded = await loadEvents([cal("mine", "a@x", { owned: true }), cal("kate", "b@x", { accessRole: "writer" })], range);
-    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "kate", id: "kate copy" }]);
+    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "kate", id: "kate copy", notifiesGuests: true }]);
   });
 
   it("leave out the copy of a calendar that did not answer: deleting the meeting does not reach it", async () => {

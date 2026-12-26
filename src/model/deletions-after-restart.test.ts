@@ -38,7 +38,7 @@ const writes = () =>
   googleRequest.mock.calls.filter(([, method]) => method !== "GET").map(([, method, path, , body]) => [method, path.split("/").at(-1), body]);
 
 /** the app started anew: only what is on the disk is left of the previous run */
-const start = async () => {
+const start = async (emails: string[] = [ME]) => {
   vi.resetModules();
   const [undo, editor, events, auth, calendars, google] = await Promise.all([
     import("./undo"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
@@ -46,7 +46,7 @@ const start = async () => {
   const scope = fork({
     handlers: [
       [undo.undoTimerFx, () => -1],
-      [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: ME, signedIn: true, features: [] }] })],
+      [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) })],
       [calendars.fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
       [events.fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
     ],
@@ -120,12 +120,100 @@ describe("the log of deletions on the disk", () => {
     expect(app.waiting()).toEqual([]);
   });
 
-  it("loses only an entry that is no deletion", async () => {
-    disk.set(LOG, JSON.stringify([null, { scope: "this" }, { draft, scope: "following" }]));
+  it("written by 0.21.0 tells the guests of one's own meetings, whoever they are by now, in both accounts", async () => {
+    const [work, other] = ["work@example.com\u0000primary", "other@example.com\u0000primary"];
+    const copies = [{ calendarId: work, id: "w", own: true }, { calendarId: other, id: "o", own: true }];
+    const alone = { ...draft, id: "e", recurringEventId: undefined, originalStart: undefined };
+    disk.set(LOG, JSON.stringify([{ draft: { ...alone, guests: [] }, scope: "this" }, { draft: { ...alone, id: "f", alsoIn: copies }, scope: "this" }]));
+    const organizer = { email: "work@example.com" };
+    googleRequest.mockImplementation(online({ w: { id: "w", ...timed(4), organizer: { ...organizer, self: true } }, o: { id: "o", ...timed(4), organizer } }));
+    const app = await start([ME, "work@example.com", "other@example.com"]);
+    await app.signIn();
+    const emails = googleRequest.mock.calls.filter(([, method]) => method === "DELETE").map(([, , path, query]) => [path.split("/").at(-1), query?.sendUpdates]);
+    expect(emails.sort()).toEqual([["e", "all"], ["f", undefined], ["o", undefined], ["w", "all"]]);
+    expect(onDisk()).toEqual([]);
+  });
+
+  const copy = { calendarId: "work@example.com\u0000primary", id: "w", own: true };
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["without an event", { scope: "this" }],
+    ["without how much of the series goes", { draft }],
+    ["with a damaged word for it", { draft, scope: null }],
+    ["with an unknown word for it", { draft, scope: "all" }],
+    ["of an event without an id", { draft: { ...draft, id: undefined }, scope: "this" }],
+    ["of an event with an empty id", { draft: { ...draft, id: "" }, scope: "this" }],
+    ["of an event without a calendar", { draft: { ...draft, calendarId: 5 }, scope: "this" }],
+    ["of an event with an empty calendar", { draft: { ...draft, calendarId: "" }, scope: "this" }],
+    ["with damaged guests", { draft: { ...draft, guests: null }, scope: "this" }],
+    ["with a damaged guest", { draft: { ...draft, guests: [null] }, scope: "this" }],
+    ["with damaged copies", { draft: { ...draft, alsoIn: {} }, scope: "this" }],
+    ["with an empty copy", { draft: { ...draft, alsoIn: [null] }, scope: "this" }],
+    ["with a copy that says in a text whether to write to the guests", { draft: { ...draft, alsoIn: [{ ...copy, notifiesGuests: "false" }] }, scope: "this" }],
+    ["with a copy that says in a text whose calendar it is in", { draft: { ...draft, alsoIn: [{ ...copy, own: "false" }] }, scope: "this" }],
+    ["with a copy that says in a text whether it can be changed", { draft: { ...draft, alsoIn: [{ ...copy, readOnly: "false" }] }, scope: "this" }],
+    ["with a copy of a damaged series", { draft: { ...draft, alsoIn: [{ ...copy, recurringEventId: 5 }] }, scope: "this" }],
+    ["of a damaged series", { draft: { ...draft, recurringEventId: 5 }, scope: "this" }],
+    ["in a damaged calendar before", { draft: { ...draft, originalCalendarId: 5 }, scope: "this" }],
+    ["moving to a damaged calendar", { draft: { ...draft, movingTo: 5 }, scope: "this" }],
+    ["of a day with a number for its time", { draft: { ...draft, originalStart: { dateTime: 1, timeZone: "UTC" } }, scope: "following" }],
+    ["of a day with a number for its date", { draft: { ...draft, originalStart: { date: 1 } }, scope: "following" }],
+    ["of a day with a damaged zone", { draft: { ...draft, originalStart: { ...draft.originalStart, timeZone: 5 } }, scope: "following" }],
+    ["of a day with a text that is no time, but is read as 2001", { draft: { ...draft, originalStart: { dateTime: "1", timeZone: "UTC" } }, scope: "following" }],
+    ["of a day whose time stands after other text", { draft: { ...draft, originalStart: { dateTime: "x2026-11-04T09:00:00Z" } }, scope: "following" }],
+    ["of a day with a date cut short", { draft: { ...draft, originalStart: { date: "2026" } }, scope: "following" }],
+    ["of a day with a time in place of its date", { draft: { ...draft, originalStart: { date: "2026-11-04T09:00:00Z" } }, scope: "following" }],
+    ["of a day with a damaged start of its date", { draft: { ...draft, originalStart: { date: "02026-11-04" } }, scope: "following" }],
+    ["of a day with its date in a list", { draft: { ...draft, originalStart: { date: ["2026-11-04"] } }, scope: "following" }],
+    ["with times that cannot be read at all", { draft: { ...draft, originalTimes: { zone: "UTC", start: { toString: null }, end: "2026-11-04T10:00:00.000Z" } }, scope: "following" }],
+    ["with a damaged end", { draft: { ...draft, originalTimes: { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: { toString: null } } }, scope: "following" }],
+    ["with a start that is read as 1970", { draft: { ...draft, originalTimes: { zone: "UTC", start: null, end: "2026-11-04T10:00:00.000Z" } }, scope: "following" }],
+    ["with times in a damaged zone", { draft: { ...draft, originalTimes: { zone: 5, start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" } }, scope: "following" }],
+    ["of a day that is in no month", { draft: { ...draft, originalStart: { date: "2026-11-00" } }, scope: "following" }],
+    ["of a day whose time is in no month", { draft: { ...draft, originalStart: { dateTime: "2026-11-00T09:00:00", timeZone: "UTC" } }, scope: "following" }],
+    ["of a day that February does not have", { draft: { ...draft, originalStart: { dateTime: "2026-02-30T09:00:00Z" } }, scope: "following" }],
+    ["of a day at an hour no clock shows", { draft: { ...draft, originalStart: { dateTime: "2026-11-04T25:00:00Z" } }, scope: "following" }],
+    ["of a day with a time cut to its date", { draft: { ...draft, originalStart: { dateTime: "2026-11-04", timeZone: "UTC" } }, scope: "following" }],
+    ["with a number for the repeats of its series", { draft: { ...draft, originalRecurrence: 5 }, scope: "following" }],
+    ["with a damaged line of its repeats", { draft: { ...draft, originalRecurrence: [5] }, scope: "following" }],
+    ["with a number for its zone", { draft: { ...draft, timeZone: 5 }, scope: "following" }],
+    ["without its first day in the form", { draft: { ...draft, startDate: undefined }, scope: "following" }],
+    ["with a number for its hour in the form", { draft: { ...draft, startTime: 9 }, scope: "following" }],
+    ["with an empty answer to give back", { draft: { ...draft, answersBack: [{}] }, scope: "following" }],
+    ["with an answer to give back without its series", { draft: { ...draft, answersBack: [{ id: "d", guests: [] }] }, scope: "following" }],
+    ["with an answer to give back without its guests", { draft: { ...draft, answersBack: [{ id: "d", series: [] }] }, scope: "following" }],
+    ["with an answer to give back without its day", { draft: { ...draft, answersBack: [{ guests: [], series: [] }] }, scope: "following" }],
+    ["of a day that is no time", { draft: { ...draft, originalStart: "2026-11-04" }, scope: "following" }],
+    ["with damaged answers to give back", { draft: { ...draft, answersBack: "false" }, scope: "following" }],
+    ["with a damaged answer to give back", { draft: { ...draft, answersBack: [null] }, scope: "following" }],
+    ["with a copy that says nothing of it", { draft: { ...draft, alsoIn: [copy, { ...copy, notifiesGuests: null }] }, scope: "this" }],
+  ])("loses only an entry that is no deletion: %s", async (_, damaged) => {
+    disk.set(LOG, JSON.stringify([damaged, { draft, scope: "following" }]));
     googleRequest.mockImplementation(online({ s: series }));
     const app = await start();
     await app.signIn();
     expect(writes()).toEqual(trimmed);
+    expect(logError.mock.calls).toEqual([["a waiting deletion is damaged and is not sent"]]);
+  });
+
+  const guest = { email: "a@x" };
+  it.each<[string, object, unknown, unknown]>([
+    ["with guests, times and a new calendar", { guests: [guest], movingTo: CAL, originalTimes: { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" }, originalRecurrence: series.recurrence }, [["DELETE", draft.id, "all"]], [["PATCH", "s", "all"]]],
+    ["of a single event", { recurringEventId: undefined, originalStart: undefined, originalRecurrence: [] }, [["DELETE", draft.id, undefined]], [["DELETE", draft.id, undefined]]],
+    ["of a series taken back whole, all-day, with an answer to give back", { allDay: true, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d", guests: [guest], series: [] }] }, [["DELETE", draft.id, undefined]], [["DELETE", "s", undefined]]],
+    ["without guests and copies", { guests: [], alsoIn: [] }, [["DELETE", draft.id, "all"]], [["PATCH", "s", "all"]]],
+    ["with copies in other accounts", { alsoIn: [{ ...copy, recurringEventId: "ws", notifiesGuests: true }, { ...copy, id: "x", readOnly: true, notifiesGuests: false }] }, [["DELETE", draft.id, undefined], ["DELETE", "w", "all"], ["DELETE", "x", undefined]], [["DELETE", "x", undefined], ["PATCH", "s", undefined], ["PATCH", "ws", "all"]]],
+  ])("a whole entry %s is sent, and nothing is said", async (_, fields, day, following) => {
+    for (const [scope, sent] of [["this", day], ["following", following]]) {
+      disk.set(LOG, JSON.stringify([{ draft: { ...draft, ...fields }, scope }]));
+      googleRequest.mockReset().mockImplementation(online({ s: series, ws: { ...series, id: "ws" } }));
+      const app = await start([ME, "work@example.com"]);
+      await app.signIn();
+      const requests = googleRequest.mock.calls.filter(([, method]) => method !== "GET");
+      expect(requests.map(([, method, path, query]) => [method, path.split("/").at(-1), query?.sendUpdates]).sort()).toEqual(sent);
+      expect([app.waiting(), app.error()]).toEqual([[], null]);
+    }
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it("that is no list counts as empty", async () => {

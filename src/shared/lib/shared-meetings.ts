@@ -62,7 +62,7 @@ const myAnswer = (e: CalendarEvent, own: Set<string>): Attendance | undefined =>
 const copyOf =
   (writable: Set<string>, own: Set<string>) =>
   (copy: CalendarEvent): MeetingCopy => {
-    const { calendarId, id, recurringEventId, organizerSelf, attendees, free, travelMinutes } = copy;
+    const { calendarId, id, recurringEventId, organizerSelf, free, travelMinutes } = copy;
     const attendance = myAnswer(copy, own);
     return {
       calendarId,
@@ -74,7 +74,7 @@ const copyOf =
       ...(organizedByTeamCalendar(copy) ? { organizedHere: true } : {}),
       ...(free ? { free } : {}),
       ...(travelMinutes ? { travelMinutes } : {}),
-      ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
+      notifiesGuests: organizerSelf !== false,
     };
   };
 

@@ -101,7 +101,7 @@ describe("one meeting in two accounts", () => {
     ];
     const merged = mergeSharedMeetings(events, new Set([calId("work")]));
     expect(merged.map((e) => e.key)).toEqual(["work-copy", "other"]);
-    expect(merged[0].alsoIn).toEqual([{ calendarId: calId("me"), id: "me-copy", readOnly: true }]);
+    expect(merged[0].alsoIn).toEqual([{ calendarId: calId("me"), id: "me-copy", readOnly: true, notifiesGuests: true }]);
   });
 
   it("series occurrences and copies in one account are not merged", () => {

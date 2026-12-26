@@ -6,8 +6,8 @@ import { isRemoved } from "./active-account";
 import { toAppError, triedAgainLater } from "./bridge";
 import { fromOf, inOneMessage, type Write } from "./changes";
 import type { Send } from "./create-once";
-import { alreadyGone, api, currentCalendar, deletedBefore, notify, one } from "./event-requests";
-import { draftInstant, type FullEvent, instant } from "./google-events";
+import { alreadyGone, api, currentCalendar, deletedBefore, notifyOfChange, one } from "./event-requests";
+import { draftInstant, type FullEvent, instant, organizesIt } from "./google-events";
 import { copyDraft, deletedCopies } from "./meeting-copies";
 import { eventKey, splitRef } from "./ref";
 import { sameLines, seriesZone, splitPoint, trimBefore } from "./series/plan";
@@ -18,7 +18,27 @@ import { afterEarlierWritesOf, cutInQueue, splitInQueue } from "./write-queue";
 const deleteEvent = (send: Send, calendarId: string, eventId: string, query?: Record<string, string>): Promise<undefined> =>
   send(calendarId, "DELETE", one(eventId), query).then(() => undefined);
 
-type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?: string };
+/** isOwn: the account organizes the meeting; undefined when only Google can tell */
+type DeletedCopy = { draft: EventDraft; isOwn: boolean | undefined; account?: string };
+
+/** The event as Google has it; undefined: it is gone, or this account does not see it. An empty answer tells neither: the
+ *  deletion stays in the log and is tried again */
+const eventIfSeen = async (calendarId: string, id: string): Promise<FullEvent | undefined> => {
+  const event: FullEvent | null | undefined = await seriesIfSeen(calendarId, id);
+  if (event !== undefined && !event?.id) {
+    logError("Google did not tell what the event to delete is");
+    throw { kind: "other", internal: true, message: t.errors.network } satisfies AppError;
+  }
+  return event;
+};
+
+/** The guests the meeting has by then get the email, the ones the app has not seen too, and no one when there are none
+ *  https://developers.google.com/workspace/calendar/api/v3/reference/events/delete (sendUpdates)
+ *  @param master the series, if Google gives it: it does not tell the organizer of a day it has cancelled */
+const toGuests = async (calendarId: string, draft: EventDraft, isOwn: boolean | undefined, master?: FullEvent): Promise<Record<string, string> | undefined> => {
+  const event = isOwn === undefined ? (master ?? (await eventIfSeen(calendarId, draft.id as string))) : undefined;
+  return (isOwn ?? (event && organizesIt(event))) ? { sendUpdates: "all" } : undefined;
+};
 
 /** Delete an occurrence: only it or it and all following (from the first: the whole series).
  *  A meeting of several accounts is deleted in every copy in their own calendars, so no copy shows it again: the
@@ -34,14 +54,14 @@ export const deleteOccurrence = (draft: EventDraft, scope: Scope): Promise<Delet
 const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> => {
   const copies = deletedCopies(draft);
   const targets: DeletedCopy[] = [
-    { draft, query: notify(draft) },
+    { draft, isOwn: notifyOfChange(draft) !== undefined },
     ...copies.map((c) => ({
       draft: copyDraft(draft, c),
-      query: c.notifiesGuests ? { sendUpdates: "all" } : undefined,
+      isOwn: c.notifiesGuests,
       account: splitRef(c.calendarId).account,
     })),
   ];
-  const attempts = targets.map((c) => deleteCopy(write, c.draft, scope, c.query));
+  const attempts = targets.map((c) => deleteCopy(write, c, scope));
   const settled = await Promise.allSettled(attempts);
   const failed = targets.flatMap(({ account, draft }, i) => {
     const result = settled[i];
@@ -64,19 +84,19 @@ const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): 
  *  again. deleteOccurrence throws the event's own error before a copy's unless the copy's will be tried again */
 export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
-const deleteCopy = (write: Write, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> =>
-  afterEarlierWritesOf(draft, () => deleteNow(write, draft, scope, query));
+const deleteCopy = (write: Write, copy: DeletedCopy, scope: Scope): Promise<DeleteResult | undefined> =>
+  afterEarlierWritesOf(copy.draft, () => deleteNow(write, copy, scope));
 
-const deleteNow = async (write: Write, draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> => {
+const deleteNow = async (write: Write, { draft, isOwn }: DeletedCopy, scope: Scope): Promise<DeleteResult | undefined> => {
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
-  if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, query);
+  if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, await toGuests(calendarId, draft, isOwn));
   // told also when Google had nothing left to delete, or has the day by another id now
   const deleted = scope === "following"
     ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
     : { calendarId, id: draft.id as string };
   try {
-    const result = await deleteInSeries(write.send, calendarId, seriesId, draft, scope, query);
+    const result = await deleteInSeries(write.send, calendarId, seriesId, { draft, isOwn }, scope);
     write.goes(deleted);
     return result;
   } finally {
@@ -104,9 +124,10 @@ const changedSinceChosen = (draft: EventDraft, master: FullEvent): DeleteResult 
   draft.originalRecurrence && !sameLines(draft.originalRecurrence, master.recurrence ?? []) ? { seriesChanged: true } : undefined;
 
 const deleteInSeries = async (
-  send: Send, calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
+  send: Send, calendarId: string, seriesId: string, { draft, isOwn }: DeletedCopy, scope: Scope,
 ): Promise<DeleteResult | undefined> => {
-  const master = await seriesIfSeen(calendarId, seriesId);
+  const master = await eventIfSeen(calendarId, seriesId);
+  const query = await toGuests(calendarId, draft, isOwn, master);
   if (!master) return deleteEvent(send, calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
   const by = (queue: Map<string, number>) => (at: Date) => (queue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();

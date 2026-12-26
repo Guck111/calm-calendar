@@ -172,7 +172,7 @@ export const applyChange = (draft: EventDraft, patch: Partial<EventDraft>): Even
 };
 
 /** "2026-02-30" is not a date: Date would quietly turn it into March 2. A day that does not exist always lands in another month */
-const validDate = (key: string): boolean => {
+export const validDate = (key: string): boolean => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!m) return false;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));

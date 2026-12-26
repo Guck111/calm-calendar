@@ -537,6 +537,42 @@ describe("deletion log edge cases", () => {
       });
     });
 
+    it.each([
+      ["this", "the event itself", {}],
+      ["following", "its series from here on", { recurringEventId: "s" }],
+    ] as const)("a deletion (%s) chosen in a calendar both accounts have is taken back by a change of %s made in the other one", async (scopeOf, _, series) => {
+      const team = (e: CalendarEvent, account: string): CalendarEvent => ({ ...e, ...series, account, calendarId: `${account}\u0000team@group.calendar.google.com` });
+      const [chosen, seenByWork] = ["me@example.com", WORK].map((account) => team(dentist, account));
+      const { state, scope, refresh, sent } = await google({ events: [seenByWork], left: [{ ...change(chosen), scope: scopeOf }], answers: [limit] });
+      await allSettled(saveFx, { scope, params: { draft: { ...change(seenByWork).draft, title: "Keep" }, scope: scopeOf } });
+      const tries = sent.length;
+      await refresh();
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(sent).toHaveLength(tries);
+      expect(state.events).toEqual([seenByWork]);
+    });
+
+    it("a change of a series from here on takes back its deletions chosen in both accounts, and a later one that waited for them goes at once", async () => {
+      const team = (e: CalendarEvent, account: string): CalendarEvent => ({ ...e, recurringEventId: "s", account, calendarId: `${account}\u0000team@group.calendar.google.com` });
+      const later = { ...team(dentist, WORK), id: "later", start: new Date(2026, 10, 18, 16), end: new Date(2026, 10, 18, 17) };
+      const left: Change[] = [change(team(dentist, "me@example.com")), { ...change(team(dentist, WORK)), scope: "following" }, change(later)];
+      const { scope, sent } = await google({ events: [team(dentist, WORK)], left, answers: [limit, limit] });
+      expect(sent).not.toContain("later");
+      await allSettled(saveFx, { scope, params: { draft: { ...change(team(dentist, WORK)).draft, title: "Keep" }, scope: "following" } });
+      expect(sent.at(-1)).toBe("later");
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    it("a deletion stays when an event with the same id is changed in another calendar", async () => {
+      const invitation = { ...inWork("dentist"), calendarId: `${WORK}\u0000work@group.calendar.google.com` };
+      const { scope, sent, refresh } = await google({ events: [invitation], left: [change(dentist)], answers: [limit] });
+      expect(sent).toEqual(["dentist"]);
+      await allSettled(saveFx, { scope, params: { draft: { ...change(invitation).draft, title: "Keep" }, scope: "this" } });
+      expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
+      await refresh();
+      expect(sent).toEqual(["dentist", "dentist"]);
+    });
+
     it("deletions left from before go one after another, the events are not shown meanwhile and are read again once, after the last", async () => {
       const events = [dentist, lunch, event("walk", 18), event("tea", 19)];
       const { state, sent, read, shown } = await google({ events, left: events.slice(0, 3).map(change) });

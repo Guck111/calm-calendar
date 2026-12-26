@@ -676,7 +676,7 @@ describe("a move to another calendar when an answer is lost", () => {
     faults = [[MOVE, fault]];
     const next = await left(renamed());
     log = [];
-    await deleteOccurrence({ ...next, alsoIn: [{ calendarId: ELSEWHERE, id: "copy", own: true }] as EventDraft["alsoIn"] }, "this");
+    await deleteOccurrence({ ...next, alsoIn: [{ calendarId: ELSEWHERE, id: "copy", own: true, notifiesGuests: false }] as EventDraft["alsoIn"] }, "this");
     expect([...log].sort()).toEqual([`DELETE ${from}`, "DELETE office", "GET sport"].sort());
     expect([titles("home"), titles("sport"), titles("office")]).toEqual([[], [], []]);
   });
