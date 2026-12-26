@@ -132,12 +132,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar now speaks Korean: the menus, the dates and quick add.
-> - The whole app works without a mouse. Tab stays inside the window you opened, and when you close it you are back where you were. Screen readers say more: full dates, what is loading, “Saved” and every error.
-> - What you type in a task is no longer lost when your Google sign-in expires.
-> - When you quit from the tray, your last changes still go to Google.
-> - Quick add reads short days with a dot, such as “Mon. 7pm dinner”, and “Sat 10 km run” is no longer an event at 10 o’clock.
-> - You hear about updates sooner: the app looks for them every four hours, not once a day, and offers a found one again after a restart.
+> - Calendar subscriptions with many or old repeating events no longer slow the app down, and the weeks turn at once.
+> - A meeting between two of your own accounts no longer splits in two when you move it, if the organizer's calendar is shown in the app.
+> - A guest you added in Google Calendar gets the email about a new time or a cancellation, even when you have only just added them there.
+> - A power cut no longer empties the list of your accounts or the settings files of the app.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -243,12 +241,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar теперь говорит и по-корейски: меню, даты и быстрое создание.
-> - Всё приложение работает без мыши. Tab остаётся внутри открытого окна, а когда вы его закроете, вы вернётесь туда, где были. Программы чтения с экрана озвучивают больше: полные даты, загрузку, «Сохранено» и все ошибки.
-> - Текст, который вы вводите в задаче, больше не пропадает, если истёк вход в Google.
-> - При выходе через трей ваши последние изменения успевают уйти в Google.
-> - Быстрое создание понимает дни с точкой: «пн. 19 кино» станет событием в 19:00. А «сб 10 км пробежка» больше не превращается в событие на 10 часов.
-> - Об обновлениях вы узнаете раньше: приложение ищет их каждые четыре часа, а не раз в сутки, и снова предлагает найденное после перезапуска.
+> - Подписки на календари, где много повторяющихся событий или они тянутся годами, больше не тормозят приложение. Недели листаются сразу.
+> - Встреча между двумя вашими аккаунтами больше не распадается на две, когда вы её переносите. Для этого календарь организатора должен быть показан в приложении.
+> - Гость, которого вы добавили в Google Календаре, получит письмо о переносе или отмене встречи, даже если вы добавили его только что.
+> - После отключения электричества список аккаунтов и файлы настроек больше не оказываются пустыми.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -354,12 +350,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar тепер говорить і корейською: меню, дати та швидке створення.
-> - Увесь застосунок працює без миші. Tab залишається всередині відкритого вікна, а коли ви його закриєте, ви повернетеся туди, де були. Програми читання з екрана озвучують більше: повні дати, завантаження, «Збережено» та всі помилки.
-> - Текст, який ви вводите в завданні, більше не зникає, якщо сеанс Google завершився.
-> - Під час виходу через трей ваші останні зміни встигають потрапити до Google.
-> - Швидке створення розуміє дні з крапкою: «пн. 19 кіно» стане подією о 19:00. А «сб 10 км пробіжка» більше не перетворюється на подію о 10-й годині.
-> - Про оновлення ви дізнаєтеся раніше: застосунок шукає їх кожні чотири години, а не раз на добу, і знову пропонує знайдене після перезапуску.
+> - Підписки на календарі, де багато повторюваних подій або вони тягнуться роками, більше не гальмують застосунок. Тижні гортаються одразу.
+> - Зустріч між двома вашими обліковими записами більше не розпадається на дві, коли ви її переносите. Для цього календар організатора має бути показаний у застосунку.
+> - Гість, якого ви додали в Google Календарі, отримає лист про перенесення або скасування зустрічі, навіть якщо ви додали його щойно.
+> - Після вимкнення електрики список облікових записів і файли налаштувань більше не стають порожніми.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -465,12 +459,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar цяпер гаворыць і па-карэйску: меню, даты і хуткае стварэнне.
-> - Уся праграма працуе без мышы. Tab застаецца ўнутры адкрытага акна, а калі вы яго закрыеце, вы вернецеся туды, дзе былі. Праграмы чытання з экрана агучваюць больш: поўныя даты, загрузку, «Захавана» і ўсе памылкі.
-> - Тэкст, які вы ўводзіце ў задачы, больш не знікае, калі сеанс Google скончыўся.
-> - Пры выхадзе праз трэй вашы апошнія змены паспяваюць трапіць у Google.
-> - Хуткае стварэнне разумее дні з кропкай: «пн. 19 кіно» стане падзеяй а 19:00. А «сб 10 км прабежка» больш не ператвараецца ў падзею на 10 гадзін.
-> - Пра абнаўленні вы даведаецеся раней: праграма шукае іх кожныя чатыры гадзіны, а не раз на суткі, і зноў прапануе знойдзенае пасля перазапуску.
+> - Падпіскі на календары, дзе шмат паўторных падзей або яны цягнуцца гадамі, больш не тармозяць праграму. Тыдні гартаюцца адразу.
+> - Сустрэча паміж двума вашымі ўліковымі запісамі больш не распадаецца на дзве, калі вы яе пераносіце. Для гэтага каляндар арганізатара павінен быць паказаны ў праграме.
+> - Госць, якога вы дадалі ў Google Календары, атрымае ліст пра перанос або адмену сустрэчы, нават калі вы дадалі яго толькі што.
+> - Пасля адключэння электрычнасці спіс уліковых запісаў і файлы налад больш не аказваюцца пустымі.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -576,12 +568,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar ya habla coreano: los menús, las fechas y la creación rápida.
-> - Toda la aplicación funciona sin ratón. Tab se queda dentro de la ventana abierta y, al cerrarla, vuelves a donde estabas. Los lectores de pantalla dicen más: las fechas completas, lo que se está cargando, «Guardado» y todos los errores.
-> - Lo que escribes en una tarea ya no se pierde si caduca la sesión de Google.
-> - Al salir desde la bandeja, tus últimos cambios llegan a Google.
-> - La creación rápida entiende «mañana 21h cena» y crea el evento a las 21:00. Antes salía como evento de todo el día.
-> - Te enteras antes de las actualizaciones: la aplicación las busca cada cuatro horas, no una vez al día, y vuelve a ofrecer la que encontró después de reiniciar.
+> - Las suscripciones a calendarios con muchos eventos periódicos, o muy antiguos, ya no ralentizan la aplicación, y al cambiar de semana los eventos aparecen al instante.
+> - Una reunión entre dos de tus cuentas ya no se divide en dos al moverla, si el calendario del organizador se muestra en la aplicación.
+> - Un invitado que añadiste en Google Calendar recibe el correo sobre la nueva hora o la cancelación, aunque lo acabes de añadir.
+> - Un corte de luz ya no deja vacíos la lista de tus cuentas ni los archivos de ajustes de la aplicación.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -687,12 +677,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar parle désormais coréen : les menus, les dates et l’ajout rapide.
-> - Toute l’application s’utilise sans souris. Tab reste dans la fenêtre ouverte et, quand vous la fermez, vous revenez là où vous étiez. Les lecteurs d’écran en disent plus : les dates complètes, le chargement, « Enregistré » et toutes les erreurs.
-> - Ce que vous écrivez dans une tâche n’est plus perdu si la session Google expire.
-> - Quand vous quittez depuis la zone de notification, vos dernières modifications sont bien envoyées à Google.
-> - L’ajout rapide comprend les jours abrégés avec un point : « lun. 19h dîner » ne laisse plus de point dans le titre.
-> - Vous êtes prévenu plus tôt des mises à jour : l’application les cherche toutes les quatre heures, et non une fois par jour, et propose de nouveau celle qu’elle a trouvée après un redémarrage.
+> - Les abonnements à des agendas aux événements périodiques nombreux ou anciens ne ralentissent plus l’application, et les semaines défilent aussitôt.
+> - Une réunion entre deux de vos comptes ne se dédouble plus quand vous la déplacez, si l’agenda de l’organisateur est affiché dans l’application.
+> - Un invité ajouté dans Google Agenda reçoit l’e-mail annonçant le nouvel horaire ou l’annulation, même si vous venez de l’ajouter.
+> - Une coupure de courant ne vide plus la liste de vos comptes ni les fichiers de paramètres de l’application.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -798,12 +786,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - O Calm Calendar agora fala coreano: os menus, as datas e a criação rápida.
-> - O aplicativo inteiro funciona sem mouse. O Tab fica dentro da janela aberta e, ao fechá-la, você volta para onde estava. Os leitores de tela dizem mais: datas completas, o que está carregando, “Salvo” e todos os erros.
-> - O que você digita em uma tarefa não se perde mais quando a sessão do Google expira.
-> - Ao sair pela bandeja, suas últimas alterações chegam ao Google.
-> - A criação rápida entende “amanhã 21hs jantar” e cria o evento às 21:00. Antes, ele virava um evento de dia inteiro.
-> - Você fica sabendo antes das atualizações: o aplicativo procura a cada quatro horas, não uma vez por dia, e oferece de novo a que encontrou depois de reiniciar.
+> - Assinaturas de agendas com muitos eventos recorrentes, ou muito antigos, não deixam mais o aplicativo lento, e as semanas mudam na hora.
+> - Uma reunião entre duas das suas contas não se divide mais em duas quando você a move, desde que a agenda do organizador esteja visível no aplicativo.
+> - Um convidado que você adicionou no Google Agenda recebe o e-mail sobre o novo horário ou o cancelamento, mesmo que você tenha acabado de adicioná-lo.
+> - Uma queda de energia não deixa mais vazios a lista das suas contas nem os arquivos de configurações do aplicativo.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -909,12 +895,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar spricht jetzt Koreanisch: Menüs, Datumsangaben und die Schnelleingabe.
-> - Die ganze App lässt sich ohne Maus bedienen. Tab bleibt im geöffneten Fenster, und wenn du es schließt, bist du wieder dort, wo du warst. Screenreader sagen mehr an: das volle Datum, was gerade lädt, „Gespeichert“ und jeden Fehler.
-> - Was du in eine Aufgabe schreibst, geht nicht mehr verloren, wenn die Google-Anmeldung abläuft.
-> - Wenn du die App über den Infobereich beendest, gehen deine letzten Änderungen noch an Google.
-> - In der Schnelleingabe wird aus „Sa 10 km Lauf“ kein Termin um 10 Uhr mehr: Die 10 km bleiben im Titel.
-> - Du erfährst früher von Updates: Die App sucht alle vier Stunden statt einmal am Tag und bietet ein gefundenes Update nach einem Neustart wieder an.
+> - Kalender-Abos mit vielen oder alten Serienterminen bremsen die App nicht mehr, und das Blättern durch die Wochen geht sofort.
+> - Ein Termin zwischen zwei deiner eigenen Konten zerfällt beim Verschieben nicht mehr in zwei, wenn der Kalender des Organisators in der App eingeblendet ist.
+> - Ein Gast, den du in Google Kalender hinzugefügt hast, bekommt die E-Mail über die neue Zeit oder die Absage, auch wenn du ihn gerade erst hinzugefügt hast.
+> - Nach einem Stromausfall sind die Liste deiner Konten und die Einstellungsdateien der App nicht mehr leer.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1020,12 +1004,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar が韓国語に対応しました。メニュー、日付、クイック追加を韓国語で使えます。
-> - アプリ全体をマウスなしで操作できます。Tab キーは開いたウィンドウの中だけを移動し、閉じると元の場所に戻ります。スクリーン リーダーは、日付、読み込み中の内容、「保存しました」、すべてのエラーを読み上げます。
-> - Google のログインの有効期限が切れても、タスクに入力した文字が消えなくなりました。
-> - トレイから終了しても、直前の変更が Google に送られます。
-> - コピーした文に目に見えない文字が含まれていても、クイック追加で正しく読み取れるようになりました。
-> - 更新を早くお知らせします。確認は 1 日 1 回から 4 時間ごとになり、見つかった更新は再起動後も改めて案内されます。
+> - 繰り返しの予定が多いカレンダーや、古くから続くカレンダーを購読していても、アプリが遅くならなくなりました。週の切り替えもすぐに終わります。
+> - 自分の 2 つのアカウント間の会議を移動しても、2 つに分かれなくなりました。主催者のカレンダーがアプリに表示されている必要があります。
+> - Google カレンダーで追加したゲストには、追加した直後でも、時間の変更やキャンセルのメールが届きます。
+> - 停電が起きても、アカウントの一覧やアプリの設定ファイルが空にならなくなりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1131,11 +1113,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 이제 Calm Calendar를 한국어로 사용할 수 있습니다. 메뉴와 날짜는 물론, “내일 오후 7시 저녁 식사”처럼 한국어로 입력하는 빠른 추가도 지원합니다.
-> - 앱 전체를 마우스 없이 사용할 수 있습니다. Tab 키는 열린 창 안에서만 이동하고, 창을 닫으면 원래 있던 곳으로 돌아갑니다. 스크린 리더는 전체 날짜, 불러오는 중인 내용, 저장 여부와 모든 오류를 읽어 줍니다.
-> - Google 로그인이 만료되어도 할 일에 입력하던 내용이 사라지지 않습니다.
-> - 트레이에서 앱을 종료해도 마지막 변경 사항이 Google로 전송됩니다.
-> - 업데이트를 더 빨리 알려 드립니다. 하루 한 번이 아니라 4시간마다 확인하고, 찾은 업데이트는 앱을 다시 시작한 뒤에도 다시 안내합니다.
+> - 반복 일정이 많거나 오래된 캘린더를 구독해도 앱이 느려지지 않고, 주간 화면이 바로 넘어갑니다.
+> - 내 두 계정 사이의 회의를 옮겨도 더 이상 둘로 나뉘지 않습니다. 주최자의 캘린더가 앱에 표시되어 있어야 합니다.
+> - Google 캘린더에서 추가한 참석자는 방금 추가했더라도 시간 변경이나 취소 이메일을 받습니다.
+> - 정전이 되어도 계정 목록과 앱의 설정 파일이 비워지지 않습니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1241,12 +1222,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar 现已支持韩语：菜单、日期和快速添加。
-> - 整个应用无需鼠标即可使用。Tab 键只在打开的窗口内移动，关闭窗口后会回到原来的位置。屏幕阅读器会读出更多内容：完整日期、正在加载的内容、“已保存”以及所有错误。
-> - Google 登录过期时，你在任务中输入的文字不再丢失。
-> - 从托盘退出时，你最后的更改仍会发送到 Google。
-> - 从网页或消息中复制的句子即使带有看不见的字符，快速添加也能正确识别。
-> - 更早得知更新：应用每四小时检查一次，而不是每天一次；找到的更新在重启后会再次提示。
+> - 订阅的日历即使包含大量或年代久远的重复活动，也不再拖慢应用，翻看各周立即显示。
+> - 你自己的两个账号之间的会议，移动后不再分成两个，前提是组织者的日历在应用中处于显示状态。
+> - 你在 Google 日历中添加的邀请对象，即使刚刚添加，也会收到时间变更或取消的邮件。
+> - 断电后，账号列表和应用的设置文件不再变成空白。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1352,12 +1331,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar अब कोरियाई भाषा में भी है: मेन्यू, तारीखें और झटपट जोड़ें।
-> - पूरा ऐप बिना माउस के चलता है। Tab खुली हुई विंडो के अंदर ही रहता है और उसे बंद करने पर आप वहीं लौटते हैं जहाँ थे। स्क्रीन रीडर अब ज़्यादा बताते हैं: पूरी तारीख, क्या लोड हो रहा है, “सहेजा गया” और हर गड़बड़ी।
-> - Google साइन-इन की अवधि खत्म होने पर भी टास्क में लिखा हुआ टेक्स्ट अब नहीं मिटता।
-> - ट्रे से बाहर निकलने पर भी आपके आखिरी बदलाव Google तक पहुँचते हैं।
-> - झटपट जोड़ें अब “कल शाम 7.30 बजे डिनर” को सही समझता है और इवेंट 7:30 पर बनाता है। पहले वह 7:00 पर बनता था।
-> - अपडेट की जानकारी अब जल्दी मिलती है: ऐप दिन में एक बार के बजाय हर चार घंटे में जाँच करता है और मिला हुआ अपडेट रीस्टार्ट के बाद फिर दिखाता है।
+> - बहुत सारे या पुराने दोहराए जाने वाले इवेंट वाले कैलेंडर की सदस्यता अब ऐप को धीमा नहीं करती, और हफ़्ते तुरंत बदलते हैं।
+> - आपके अपने दो खातों के बीच की मीटिंग अब समय बदलने पर दो हिस्सों में नहीं बँटती। इसके लिए आयोजक का कैलेंडर ऐप में दिखना चाहिए।
+> - Google Calendar में जोड़े गए मेहमान को नए समय या रद्द होने का ईमेल मिलता है, भले ही आपने उसे अभी-अभी जोड़ा हो।
+> - बिजली जाने पर आपके खातों की सूची और ऐप की सेटिंग वाली फ़ाइलें अब खाली नहीं होतीं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1463,12 +1440,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - يدعم Calm Calendar الآن اللغة الكورية: القوائم والتواريخ والإضافة السريعة.
-> - يعمل التطبيق كله من دون فأرة. يبقى مفتاح Tab داخل النافذة المفتوحة، وعند إغلاقها تعود إلى حيث كنت. وتقرأ برامج قراءة الشاشة المزيد: التاريخ الكامل وما يجري تحميله و«تم الحفظ» وكل خطأ.
-> - لم يعد النص الذي تكتبه في مهمة يضيع عند انتهاء صلاحية تسجيل الدخول إلى Google.
-> - عند الخروج من علبة النظام تصل تغييراتك الأخيرة إلى Google.
-> - في الإضافة السريعة لم تعد عبارة «السبت 10 كم جري» حدثًا في الساعة 10، بل تبقى المسافة في العنوان.
-> - تعرف بالتحديثات في وقت أبكر: يبحث التطبيق عنها كل أربع ساعات بدلًا من مرة في اليوم، ويعرض التحديث الذي وجده من جديد بعد إعادة التشغيل.
+> - لم تعد الاشتراكات في التقويمات ذات الأحداث المتكررة الكثيرة أو القديمة تبطئ التطبيق، وتنتقل الأسابيع فورًا.
+> - لم يعد الاجتماع بين حسابين من حساباتك ينقسم إلى اثنين عند نقله، ما دام تقويم المنظِّم ظاهرًا في التطبيق.
+> - يصل إلى المدعو الذي أضفته في تقويم Google بريد بالموعد الجديد أو بالإلغاء، حتى لو أضفته للتو.
+> - لم يعد انقطاع الكهرباء يترك قائمة حساباتك أو ملفات إعدادات التطبيق فارغة.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1574,12 +1549,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calm Calendar এখন কোরীয় ভাষাতেও: মেনু, তারিখ আর দ্রুত যোগ।
-> - পুরো অ্যাপ মাউস ছাড়াই চলে। Tab খোলা উইন্ডোর ভেতরেই থাকে, আর সেটি বন্ধ করলে আপনি আগের জায়গায় ফিরে যান। স্ক্রিন রিডার এখন আরও বেশি জানায়: পুরো তারিখ, কী লোড হচ্ছে, “সংরক্ষিত হয়েছে” এবং প্রতিটি ত্রুটি।
-> - Google সাইন ইনের মেয়াদ শেষ হলেও টাস্কে লেখা টেক্সট আর হারায় না।
-> - ট্রে থেকে প্রস্থান করলেও আপনার শেষ পরিবর্তনগুলো Google-এ পৌঁছে যায়।
-> - দ্রুত যোগ এখন “কাল সন্ধ্যা 7.30টায় ডিনার” ঠিকমতো বোঝে এবং ইভেন্ট তৈরি করে 7:30-এ। আগে সেটি হতো 7:00-এ।
-> - আপডেটের খবর এখন আগে পাবেন: অ্যাপটি দিনে একবারের বদলে প্রতি চার ঘণ্টায় খোঁজ নেয় এবং পাওয়া আপডেট রিস্টার্টের পরে আবার দেখায়।
+> - অনেক বা পুরোনো পুনরাবৃত্ত ইভেন্টের ক্যালেন্ডারে সাবস্ক্রিপশন থাকলেও অ্যাপ আর ধীর হয় না, আর সপ্তাহ বদলায় সঙ্গে সঙ্গে।
+> - আপনার নিজের দুটি অ্যাকাউন্টের মধ্যের মিটিং সরালে সেটি আর দুই ভাগ হয় না। এর জন্য আয়োজকের ক্যালেন্ডার অ্যাপে দেখানো থাকতে হবে।
+> - Google Calendar-এ যে অতিথিকে যোগ করেছেন, তিনি নতুন সময় বা বাতিলের ইমেল পান, এইমাত্র যোগ করলেও।
+> - বিদ্যুৎ চলে গেলে আপনার অ্যাকাউন্টের তালিকা ও অ্যাপের সেটিংসের ফাইল আর ফাঁকা হয়ে যায় না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
