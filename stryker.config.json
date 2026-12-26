@@ -70,6 +70,7 @@
     "!src/shared/api/types.ts"
   ],
   "ignoreStatic": false,
+  "dryRunTimeoutMinutes": 10,
   "reporters": ["clear-text", "progress", "html", "json"],
   "htmlReporter": { "fileName": "reports/mutation/index.html" },
   "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
