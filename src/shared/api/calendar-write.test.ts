@@ -1804,7 +1804,9 @@ describe("deleting a meeting two accounts are invited to", () => {
       googleRequest.mockImplementation(async (account: string, method: string) => (account === WORK && method === "GET" ? answer : {}));
       const old = { ...copy, recurringEventId: undefined, notifiesGuests: undefined };
       const error = await deleteOccurrence(draft({ id: "e", alsoIn: [old] }), "this").catch((e: unknown) => e);
-      expect(error).toEqual({ kind: "other", internal: true, message: "Google did not tell what the event is", account: WORK });
+      expect(error).toEqual({ kind: "other", internal: true, message: t.errors.network, account: WORK });
+      expect(logError.mock.calls).toEqual([["Google did not tell what the event to delete is"]]);
+      logError.mockReset();
       expect(triedAgainLater(error as AppError)).toBe(true);
       expect(changes()).toEqual([[ME, "DELETE", undefined]]);
     });

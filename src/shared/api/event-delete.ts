@@ -25,7 +25,10 @@ type DeletedCopy = { draft: EventDraft; isOwn: boolean | undefined; account?: st
  *  deletion stays in the log and is tried again */
 const eventIfSeen = async (calendarId: string, id: string): Promise<FullEvent | undefined> => {
   const event: FullEvent | null | undefined = await seriesIfSeen(calendarId, id);
-  if (event !== undefined && !event?.id) throw { kind: "other", internal: true, message: "Google did not tell what the event is" } satisfies AppError;
+  if (event !== undefined && !event?.id) {
+    logError("Google did not tell what the event to delete is");
+    throw { kind: "other", internal: true, message: t.errors.network } satisfies AppError;
+  }
   return event;
 };
 
