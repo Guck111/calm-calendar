@@ -486,6 +486,13 @@ ru завтра кабинет в 2 утром приём 10.30 => Кабине�
 en tomorrow morning at 5 Guys 7.30pm => Morning at 5 Guys | 11-05 19:30-20:30
 de morgen Abend um 5 Freunde 7 abends => Abend Freunde 7 abends | 11-05 05:00-06:00
 de morgen Abend um 5 Freunde 19-21 Uhr => Abend um 5 Freunde | 11-05 19:00-21:00
+ru завтра работа до 6 часов вечера с 9 часов утра => Работа до вечера с 9 часов утра | 11-05
+uk завтра робота до 6 години вечора з 9 години ранку => Робота до вечора з 9 години ранку | 11-05
+be заўтра праца да 6 гадзін вечара з 9 гадзін раніцы => Праца да вечара з 9 гадзін раніцы | 11-05
+de Arbeit morgen bis halb 6 von 9 => Arbeit bis halb 6 von 9 | 11-05
+ru завтра в 3 часа дня в 2 поликлинике врач => Дня поликлинике врач | 11-05 02:00-05:00
+en tomorrow evening at half past 7 at 21 Club => Evening at half past 7 Club | 11-05 21:00-22:00
+en half past 7 at 5 Elm Street tomorrow => Half past 7 Elm Street | 11-05 05:00-06:00
 `))("%s: «%s»: with two hours, or a part of the day that is not beside its hour, it is read as in 0.21.0", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });
 
@@ -538,5 +545,6 @@ de Freitag Vormittag halb 9 Kurs => Kurs | 11-06 08:30-09:30
 fr cours demain de 7:30 à 9h et demie => Cours | 11-05 07:30-09:30
 fr cours demain de 14h à 15h et demie => Cours | 11-05 14:00-15:30
 de Kurs morgen von halb 8 bis 9 Uhr => Kurs | 11-05 07:30-09:00
+en work tomorrow half past 9 - half past 10 => Work | 11-05 09:30-10:30
 `))("%s: «%s»", (lang, phrase, answer) => expect(read(lang, phrase)).toBe(answer));
 });

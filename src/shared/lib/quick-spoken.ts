@@ -186,17 +186,17 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
 
 /** An hour, or a range of them: a phrase with two is left as it was said, as it was read before these rules. Which of the two
  *  is the hour is for the parser to find, and a form written another way would only change its choice */
-const timesOf = (times: string, to?: string): RegExp => all(`(?:${times})(?:(?:\\s+${to ? `(?:(?:${to})\\s+)?` : ""}|\\s*[-–—]\\s*)(?:${times}))?`);
+const timesOf = (times: string, to: string): RegExp => all(`(?:${times})(?:(?:\\s+(?:(?:${to})\\s+|(?=(?:${to})\\s))|\\s*[-–—]\\s*)(?:${times}))?`);
 /** sure: the parts of the day that make a number an hour with no other word: «3 дня» are three days */
 const slavicTimes = (edges: string, hours: string, sure: string): RegExp =>
-  timesOf(`${HOUR}${MINUTES}?\\s+(?:(?:${hours})\\s+дня|(?:(?:${hours})\\s+)?(?:${sure}))|(?:${edges})\\s+${HOUR}${MINUTES}?(?:\\s+(?:${hours}))?(?:\\s+(?:дня|${sure}))?|${HOUR}:[0-5]\\d`);
+  timesOf(`${HOUR}${MINUTES}?\\s+(?:(?:${hours})\\s+дня|(?:(?:${hours})\\s+)?(?:${sure}))|(?:${edges})\\s+${HOUR}${MINUTES}?(?:\\s+(?:${hours}))?(?:\\s+(?:дня|${sure}))?|${HOUR}:[0-5]\\d`, "до|да");
 const TIMES: Partial<Record<Lang, RegExp>> = {
   ru: slavicTimes("в|к|с|до|после", "час(?:а|ов|у|ам)?", "утра|вечера|ночи"),
   uk: slavicTimes("об?|з|із|від|до|після", "годин[иіау]?", "ранку|вечора|ночі"),
   be: slavicTimes("а|[уўв]|з|ад|да|пасля", "гадзін[еыау]?", "раніцы|вечара|ночы"),
   en: timesOf(`(?:(?:at|from|around|about|by|after|before|until|till)\\s+)?(?:half\\s+past\\s+\\d{1,2}|${HOUR}:[0-5]\\d|${HOUR}(?=\\s*[ap]\\.?m(?!\\p{L})))(?:\\s*[ap]\\.?m\\.?)?|(?:at|from)\\s+${HOUR}|noon|midnight`, "to|until|till"),
   de: timesOf(`(?:(?:um|von|ab|gegen)\\s+)?(?:halb\\s+\\d{1,2}|${HOUR}(?:[:.][0-5]\\d)?(?=\\s+uhr)|${HOUR}:[0-5]\\d)(?:\\s+uhr)?|(?:um|von|ab)\\s+${HOUR}`, "bis"),
-  fr: timesOf(`(?:à|entre)\\s+${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?|${HOUR}:[0-5]\\d`),
+  fr: timesOf(`(?:à|entre)\\s+${HOUR}\\s*h(?:eures?|\\d{2})?(?:\\s+et\\s+demie)?|${HOUR}:[0-5]\\d`, "à"),
 };
 const hasTwoTimes = (phrase: string, lang: Lang): boolean => {
   const times = TIMES[lang];
