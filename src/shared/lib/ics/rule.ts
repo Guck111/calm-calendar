@@ -75,8 +75,8 @@ const untilTime = (until: IcsTime, first: IcsTime): IcsTime => {
 const isThere = (time: IcsTime): boolean =>
   !time.time || wallStamp(timeAt(time, toInstant(time))) === wallStamp(time);
 
-/** the shortest change of a clock and back took a week: Brazil, October 2000 */
-const BLOCK_DAYS = 6;
+/** the shortest change of a clock and back takes an hour less than a week: Gaza, October 2040 */
+const BLOCK_DAYS = 5;
 const BLOCKS = 60;
 const partOf = (day: number): number => Math.floor(day / (BLOCKS * BLOCK_DAYS));
 /** before the first zones by law every place had one time of its own */

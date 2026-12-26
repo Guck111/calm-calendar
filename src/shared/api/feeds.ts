@@ -78,13 +78,15 @@ export const downloadFeed = async (url: string): Promise<IcsCalendar> => {
 // Stryker disable next-line StringLiteral: any other text in place of a stamp is the same in both files
 const withoutStamps = (text: string): string => text.replace(/^DTSTAMP[;:].*/gim, "");
 
+/** An answer to a download asked before the last "Refresh", a failure too, is asked for again */
+const freshSince = (number: number): number => (number > askedBefore ? Date.now() : -Infinity);
+
 /** The same file again keeps its days laid out */
-const keepInMemory = ({ id, url }: Feed, text: string, number: number): Loaded => {
+const keepInMemory = ({ id, url }: Feed, text: string, number: number, at: number): Loaded => {
   const known = memory.get(id);
   // a later download was answered first
   if (known && Math.max(known.asked, number) !== number) return known;
-  const isSaved = number === 0;
-  const place = { url, asked: number, at: isSaved || number > askedBefore ? Date.now() : -Infinity };
+  const place = { url, asked: number, at };
   const content = withoutStamps(text);
   if (known?.content === content) return Object.assign(known, place);
   const cal = parseIcs(text);
@@ -98,7 +100,7 @@ const download = async (feed: Feed): Promise<Loaded> => {
   try {
     const text = await fetchFeed(feed.url);
     if (!isCalendarText(text)) throw { kind: "other", message: t.settings.feedNotIcs };
-    const loaded = keepInMemory(feed, text, number);
+    const loaded = keepInMemory(feed, text, number, freshSince(number));
     try {
       if (loaded.asked === number && text.length <= SAVE_LIMIT && isSubscribed(feed.id)) localStorage.setItem(savedKey(feed.id), text);
     } catch {
@@ -108,11 +110,11 @@ const download = async (feed: Feed): Promise<Loaded> => {
   } catch (e) {
     // what is in memory is later than what is saved: a file that has grown too large for the storage is only there
     const known = memory.get(feed.id);
-    if (known) return Object.assign(known, { at: Date.now() });
+    if (known) return Object.assign(known, { at: Math.max(known.at, freshSince(number)) });
     const saved = readText(savedKey(feed.id));
     if (saved === null) throw e;
     // any answer still on its way is later than the saved one
-    return keepInMemory(feed, saved, 0);
+    return keepInMemory(feed, saved, 0, freshSince(number));
   }
 };
 

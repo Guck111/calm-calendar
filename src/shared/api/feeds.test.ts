@@ -199,6 +199,37 @@ describe("subscription events", () => {
     expect(fetchFeed).toHaveBeenCalledTimes(3);
   });
 
+  it.each(["in memory", "saved"])("a download that fails after Refresh was pressed does not keep the refresh from asking: the file is %s", async (kept) => {
+    const old = ics(vevent("old", "Старое", 4));
+    if (kept === "saved") stored.set(SAVED, old);
+    else {
+      fetchFeed.mockResolvedValueOnce(old);
+      await titles();
+      forgetFeeds();
+    }
+    let fail = (_: unknown) => {};
+    fetchFeed.mockImplementationOnce(() => new Promise<string>((_, no) => (fail = no)));
+    const before = titles();
+    forgetFeeds();
+    fail(offline);
+    expect(await before).toEqual(["Старое"]);
+    fetchFeed.mockResolvedValue(YOGA);
+    expect(await titles()).toEqual(["Йога", "Матч"]);
+  });
+
+  it("an earlier download that fails after the refresh was answered does not make it ask again", async () => {
+    let fail = (_: unknown) => {};
+    fetchFeed.mockImplementationOnce(() => new Promise<string>((_, no) => (fail = no)));
+    const before = titles();
+    forgetFeeds();
+    fetchFeed.mockResolvedValue(YOGA);
+    await titles();
+    fail(offline);
+    expect(await before).toEqual(["Йога", "Матч"]);
+    await titles();
+    expect(fetchFeed).toHaveBeenCalledTimes(2);
+  });
+
   it("the end of an earlier download leaves the one of the refresh to all who ask", async () => {
     const answers: ((text: string) => void)[] = [];
     fetchFeed.mockImplementation(() => new Promise<string>((done) => answers.push(done)));

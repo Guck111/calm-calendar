@@ -110,6 +110,12 @@ describe("the work for large and old series", () => {
     }
   });
 
+  it("a clock that goes forward and back within a week skips a night hour too: Gaza in 2040", () => {
+    const text = ics(vevent("UID:night", "DTSTART;TZID=Asia/Gaza:20401001T023000", "RRULE:FREQ=DAILY;COUNT=40"));
+    const lastFrom = (from: string) => dates(text, { start: new Date(from), end: new Date("2040-12-31T00:00:00Z") }).at(-1);
+    expect(lastFrom("2040-11-05T00:00:00Z")).toBe(lastFrom("2040-09-30T00:00:00Z"));
+  });
+
   it.each(["DAILY;COUNT=600000", "DAILY;COUNT=9999999", "WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=600000", "DAILY;BYMONTH=2;BYMONTHDAY=30"])(
     "a thousand old series FREQ=%s together stop at the limit of their file",
     (rule) => {
