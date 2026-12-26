@@ -15,7 +15,7 @@ import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
 import { draftFromJson, movedTo } from "@/shared/api/google-events";
 import { onQuit } from "@/shared/api/quit";
-import { splitRef } from "@/shared/api/ref";
+import { sameCalendar, splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
@@ -230,7 +230,8 @@ const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft
 /** The edit may be of a copy the deletion goes to: which copy of a meeting is on screen changes with the accounts that
  *  answer, and with the version of the app */
 const goesTo = (c: Change): string[] => [keyOf(c), ...deletedCopies(c.draft).map((copy) => deleteKey(copy.calendarId, copy.id))];
-const undoneBy = (edit: Edit) => (c: Change) => goesTo(c).includes(edit.key) && (edit.fromHereOn || !spansFollowing(c));
+/** A calendar two accounts have is one calendar: the event may be changed through either */
+const undoneBy = (edit: Edit) => (c: Change) => goesTo(c).some((key) => sameCalendar(key, edit.key)) && (edit.fromHereOn || !spansFollowing(c));
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
 const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
   draft.recurringEventId === from.recurringEventId &&
@@ -259,7 +260,6 @@ const retiredRetry = sample({
   filter: ({ left, resending }, edit) => [...left, ...resending].some(undoneBy(edit)),
   fn: ({ left, resending }, edit) => {
     const undone = [...left, ...resending].filter(undoneBy(edit));
-    // Stryker disable next-line MethodExpression: the log has one deletion of an event, so there is one
     return { keys: undone.map(keyOf), holder: undone.some(spansFollowing) };
   },
 });
