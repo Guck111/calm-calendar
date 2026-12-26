@@ -378,6 +378,7 @@ describe("deletion log edge cases", () => {
     const google = async ({ events, left = [], answers = [] }: { events: CalendarEvent[]; left?: Change[]; answers?: (AppError | null)[] }) => {
       const state = { events, accounts: ["me@example.com", WORK], paused: [] as string[], atOnce: 0, most: 0 };
       const sent: string[] = [];
+      const scopes: string[] = [];
       const read = vi.fn(async ({ id }: { id: number }) => ({ events: state.events, failed: [], lost: false, id }));
       const scope = fork({
         values: [[$leftoverDeletes, left], [$deleteJournal, left]],
@@ -393,8 +394,9 @@ describe("deletion log edge cases", () => {
           [undoTimerFx, () => -1],
           [persistDeleteFx, () => undefined],
           [saveFx, async () => undefined],
-          [deleteFx, async ({ draft }: Change) => {
+          [deleteFx, async ({ draft, scope: days }: Change) => {
             sent.push(draft.id as string);
+            scopes.push(`${draft.id} ${days}`);
             state.most = Math.max(state.most, ++state.atOnce);
             await new Promise((done) => setTimeout(done));
             state.atOnce--;
@@ -409,7 +411,7 @@ describe("deletion log edge cases", () => {
         await allSettled(deleteRequested, { scope, params: request(e) });
         await allSettled(undoDismissed, { scope });
       };
-      return { state, scope, sent, read, remove, shown: () => ids2(scope), refresh: () => allSettled(refreshRequested, { scope }) };
+      return { state, scope, sent, scopes, read, remove, shown: () => ids2(scope), refresh: () => allSettled(refreshRequested, { scope }) };
     };
     const ids2 = (scope: EffectorScope) => scope.getState($events).map((e) => e.id);
 
@@ -569,7 +571,7 @@ describe("deletion log edge cases", () => {
       const guest = { ...event("guest", 9), recurringEventId: "s", alsoIn: [{ calendarId: host.calendarId, id: "host", recurringEventId: "s", own: true as const }] };
       const waiting = async (left: Change, onScreen: CalendarEvent = host) => {
         const app = await google({ events: [onScreen], left: [left], answers: [offline, offline] });
-        app.sent.length = 0;
+        app.sent.length = app.scopes.length = 0;
         return { ...app, chosen: (scope: Scope) => allSettled(deleteRequested, { scope: app.scope, params: { ...request(onScreen), scope } }) };
       };
 
@@ -592,11 +594,61 @@ describe("deletion log edge cases", () => {
         expect(scope.getState($deleteJournal)).toEqual([]);
       });
 
-      it("the organizer's account does not answer now: another choice of days, or the same copy again, takes the place of the one that waits", async () => {
+      it.each([["this", "following"], ["following", "this"]] as const)("the organizer's account does not answer now, %s, then %s: its copy goes too, with the days chosen last, and only after the bar", async (before, now) => {
+        const { scope, sent, chosen, refresh, scopes } = await waiting({ ...change(host), scope: before }, { ...guest, alsoIn: undefined });
+        await chosen(now);
+        expect(scope.getState($deleteJournal).map((c) => [c.draft.id, c.scope])).toEqual([["host", now], ["guest", now]]);
+        await refresh();
+        expect(sent).toEqual([]);
+        await allSettled(undoDismissed, { scope });
+        await refresh();
+        expect(new Set(scopes)).toEqual(new Set([`guest ${now}`, `host ${now}`]));
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it("a deletion that has not left the queue yet does not go after Undo, nor after another choice", async () => {
+        for (const end of [undoClicked, undoDismissed]) {
+          const sent: string[] = [];
+          const release: (() => void)[] = [];
+          const left = [change(lunch), { ...change(guest), scope: "following" as const }];
+          const scope = fork({
+            values: [[$leftoverDeletes, left], [$deleteJournal, left], [$events, [host]]],
+            handlers: [
+              [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: ["me@example.com", WORK].map((email) => ({ email, signedIn: true, features: [] })) })],
+              [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [], temporarilyFailed: [] })],
+              [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [host], failed: [], lost: false, id })],
+              [undoTimerFx, () => new Promise<number>(() => {})],
+              [persistDeleteFx, () => undefined],
+              [deleteFx, ({ draft, scope: days }: Change) => new Promise<void>((done) => {
+                sent.push(`${draft.id} ${days}`);
+                if (draft.id === "lunch") release.push(done);
+                else done();
+              })],
+            ],
+          });
+          void scopeBind(fetchStatusFx, { scope })();
+          await vi.waitFor(() => expect(sent).toEqual(["lunch this"]));
+          scopeBind(deleteRequested, { scope })(request(host));
+          scopeBind(end, { scope })();
+          release[0]();
+          await new Promise((done) => setTimeout(done, 20));
+          expect(sent.slice(1)).toEqual(end === undoClicked ? [] : ["host this"]);
+          expect(scope.getState($deleteJournal)).toEqual([]);
+        }
+      });
+
+      it("after Undo nothing of the first deletion hides the other copy, also when that copy comes on screen alone", async () => {
+        const app = await google({ events: [host], left: [change({ ...guest, alsoIn: undefined })], answers: [limit] });
+        expect(app.shown()).toEqual(["host"]);
+        await allSettled(deleteRequested, { scope: app.scope, params: request(host) });
+        await allSettled(undoClicked, { scope: app.scope });
+        app.state.events = [{ ...guest, alsoIn: undefined }];
+        await app.refresh();
+        expect(app.shown()).toEqual(["guest"]);
+      });
+
+      it("the organizer's account does not answer now: the same copy again takes the place of the one that waits", async () => {
         const alone = { ...guest, alsoIn: undefined };
-        const otherDays = await waiting({ ...change(host), scope: "following" }, alone);
-        await otherDays.chosen("this");
-        expect(otherDays.scope.getState($deleteJournal).map((c) => [c.draft.id, c.scope])).toEqual([["guest", "this"]]);
         const sameCopy = await waiting(change(guest), alone);
         await sameCopy.chosen("this");
         expect(ids(sameCopy.scope.getState($deleteJournal))).toEqual(["guest"]);
