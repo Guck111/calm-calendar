@@ -224,16 +224,14 @@ const accountsOf = (c: Change) => [
   ...deletedCopies(c.draft).map((copy) => splitRef(copy.calendarId).account),
 ];
 
-type Edit = { key: string; fromHereOn: boolean };
-const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteKey(calendarId, id), fromHereOn: false });
 const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
 /** The edit may be of a copy the deletion goes to: which copy of a meeting is on screen changes with the accounts that
  *  answer, and with the version of the app */
 const goesTo = (c: Change): string[] => [keyOf(c), ...deletedCopies(c.draft).map((copy) => deleteKey(copy.calendarId, copy.id))];
 /** A calendar two accounts have is one calendar: the event may be changed through either */
 const reaches = (c: Change, key: string): boolean => goesTo(c).some((copy) => sameCalendar(copy, key));
-const undoneBy = (edit: Edit) => (c: Change) => reaches(c, edit.key) && (edit.fromHereOn || !spansFollowing(c));
 const ofSameEvent = (chosen: Change) => (c: Change) => goesTo(c).some((key) => reaches(chosen, key));
+const undoneBy = (edit: Change) => (c: Change) => ofSameEvent(edit)(c) && (spansFollowing(edit) || !spansFollowing(c));
 /** The person decides about the event anew. A deletion that also goes to a copy the new one does not know of, as the account
  *  of that copy has not answered yet, still waits, for the days chosen now */
 const decidedAnew = (list: Change[], chosen: Change): Change[] => [
@@ -254,13 +252,13 @@ const confirmedEdit = sample({
   clock: [
     saveFx.done.filterMap(({ params }) =>
       params.draft.id && !sendsNothing(params.draft, params.scope)
-        ? { key: keyOf(params), fromHereOn: spansFollowing(params) }
+        ? { draft: params.draft, scope: params.scope }
         : undefined,
     ),
-    patchFx.done.map(({ params: { draft } }) => occurrenceEdit(draft.originalCalendarId ?? draft.calendarId, draft.id)),
+    patchFx.done.map(({ params: { draft } }) => ({ draft, scope: "this" as const })),
     sample({
       clock: [moveFx.done, restoreMoveFx.done, rsvpFx.done],
-      fn: ({ params: { event } }) => occurrenceEdit(event.calendarId, event.id),
+      fn: ({ params: { event } }): Change => ({ draft: fromEvent(event), scope: "this" }),
     }),
   ],
 });

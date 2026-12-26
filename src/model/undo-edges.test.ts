@@ -7,7 +7,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/ty
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
-import { deleteFx, deleteRequested, eventMoved, moveFx, saveFx } from "./editor";
+import { deleteFx, deleteRequested, eventMoved, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { fromEvent } from "./event-draft";
 import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, copiesLagFx, eventsChanged, fetchEventsFx, hides, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
@@ -394,6 +394,9 @@ describe("deletion log edge cases", () => {
           [undoTimerFx, () => -1],
           [persistDeleteFx, () => undefined],
           [saveFx, async () => undefined],
+          [patchFx, async () => undefined],
+          [moveFx, async () => undefined],
+          [rsvpFx, async () => undefined],
           [deleteFx, async ({ draft, scope: days }: Change) => {
             sent.push(draft.id as string);
             scopes.push(`${draft.id} ${days}`);
@@ -676,6 +679,37 @@ describe("deletion log edge cases", () => {
       await refresh();
       expect(sent).toEqual([]);
       expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    describe.each([["the guest's", "guest", "host"], ["the organizer's", "host", "guest"]])("a deletion of %s copy alone waits, as the other account was silent, and the other copy is on screen now", (_, waits, shown) => {
+      const copies = {
+        guest: { ...event("guest", 9), recurringEventId: "s" },
+        host: { ...inWork("host"), recurringEventId: "s" },
+      } as Record<string, CalendarEvent>;
+      const onScreen = { ...copies[shown], alsoIn: [{ calendarId: copies[waits].calendarId, id: waits, recurringEventId: "s", own: true as const }] };
+      const keep = { draft: { ...change(onScreen).draft, id: shown, title: "Keep" }, patch: { title: "Keep" } };
+
+      it.each([
+        ["a save", (scope: EffectorScope) => allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "this" } })],
+        ["a quick change", (scope: EffectorScope) => allSettled(patchFx, { scope, params: keep })],
+        ["a drag", (scope: EffectorScope) => allSettled(moveFx, { scope, params: { event: onScreen, start: onScreen.start, end: onScreen.end } })],
+        ["an answer", (scope: EffectorScope) => allSettled(rsvpFx, { scope, params: { event: onScreen, status: "accepted" } })],
+      ])("%s of the meeting takes the deletion back", async (_name, act) => {
+        const { scope, sent, refresh } = await google({ events: [onScreen], left: [change(copies[waits])], answers: [offline] });
+        sent.length = 0;
+        await act(scope);
+        await refresh();
+        expect(sent).toEqual([]);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
+
+      it("a change of one day does not take back the deletion of all the following", async () => {
+        const { scope } = await google({ events: [onScreen], left: [{ ...change(copies[waits]), scope: "following" }], answers: [offline, offline] });
+        await allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "this" } });
+        expect(ids(scope.getState($deleteJournal))).toEqual([waits]);
+        await allSettled(saveFx, { scope, params: { draft: keep.draft, scope: "following" } });
+        expect(scope.getState($deleteJournal)).toEqual([]);
+      });
     });
 
     it("a deletion stays when an event with the same id is changed in another calendar", async () => {
