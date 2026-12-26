@@ -174,6 +174,9 @@ describe("the log of deletions on the disk", () => {
     ["of a day that February does not have", { draft: { ...draft, originalStart: { dateTime: "2026-02-30T09:00:00Z" } }, scope: "following" }],
     ["of a day at an hour no clock shows", { draft: { ...draft, originalStart: { dateTime: "2026-11-04T25:00:00Z" } }, scope: "following" }],
     ["of a day with a time cut to its date", { draft: { ...draft, originalStart: { dateTime: "2026-11-04", timeZone: "UTC" } }, scope: "following" }],
+    ["with a number for the repeats of its series", { draft: { ...draft, originalRecurrence: 5 }, scope: "following" }],
+    ["with a damaged line of its repeats", { draft: { ...draft, originalRecurrence: [5] }, scope: "following" }],
+    ["with a number for its zone", { draft: { ...draft, timeZone: 5 }, scope: "following" }],
     ["without its first day in the form", { draft: { ...draft, startDate: undefined }, scope: "following" }],
     ["with a number for its hour in the form", { draft: { ...draft, startTime: 9 }, scope: "following" }],
     ["with an empty answer to give back", { draft: { ...draft, answersBack: [{}] }, scope: "following" }],
@@ -193,10 +196,23 @@ describe("the log of deletions on the disk", () => {
     expect(logError.mock.calls).toEqual([["a waiting deletion is damaged and is not sent"]]);
   });
 
-  it("with every kind of whole entry loses none and says nothing", async () => {
-    const whole = [{ ...draft, guests: [{ email: "a@x" }], answersBack: [], movingTo: CAL, originalTimes: { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" } }, { ...draft, recurringEventId: undefined, originalStart: undefined }, { ...draft, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d", guests: [{ email: "a@x" }], series: [] }] }, { ...draft, guests: [], alsoIn: [] }, { ...draft, alsoIn: [copy, { ...copy, readOnly: true, recurringEventId: "ws", notifiesGuests: true }, { ...copy, notifiesGuests: false }] }];
-    disk.set(LOG, JSON.stringify(whole.flatMap((d) => ["this", "following"].map((scope) => ({ draft: d, scope })))));
-    expect((await start()).waiting()).toHaveLength(10);
+  const guest = { email: "a@x" };
+  it.each<[string, object, unknown, unknown]>([
+    ["with guests, times and a new calendar", { guests: [guest], movingTo: CAL, originalTimes: { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" }, originalRecurrence: series.recurrence }, [["DELETE", draft.id, "all"]], [["PATCH", "s", "all"]]],
+    ["of a single event", { recurringEventId: undefined, originalStart: undefined, originalRecurrence: [] }, [["DELETE", draft.id, undefined]], [["DELETE", draft.id, undefined]]],
+    ["of a series taken back whole, all-day, with an answer to give back", { allDay: true, originalStart: { date: "2026-11-04" }, answersBack: [{ id: "d", guests: [guest], series: [] }] }, [["DELETE", draft.id, undefined]], [["DELETE", "s", undefined]]],
+    ["without guests and copies", { guests: [], alsoIn: [] }, [["DELETE", draft.id, "all"]], [["PATCH", "s", "all"]]],
+    ["with copies in other accounts", { alsoIn: [{ ...copy, recurringEventId: "ws", notifiesGuests: true }, { ...copy, id: "x", readOnly: true, notifiesGuests: false }] }, [["DELETE", draft.id, undefined], ["DELETE", "w", "all"], ["DELETE", "x", undefined]], [["DELETE", "x", undefined], ["PATCH", "s", undefined], ["PATCH", "ws", "all"]]],
+  ])("a whole entry %s is sent, and nothing is said", async (_, fields, day, following) => {
+    for (const [scope, sent] of [["this", day], ["following", following]]) {
+      disk.set(LOG, JSON.stringify([{ draft: { ...draft, ...fields }, scope }]));
+      googleRequest.mockReset().mockImplementation(online({ s: series, ws: { ...series, id: "ws" } }));
+      const app = await start([ME, "work@example.com"]);
+      await app.signIn();
+      const requests = googleRequest.mock.calls.filter(([, method]) => method !== "GET");
+      expect(requests.map(([, method, path, query]) => [method, path.split("/").at(-1), query?.sendUpdates]).sort()).toEqual(sent);
+      expect([app.waiting(), app.error()]).toEqual([[], null]);
+    }
     expect(logError).not.toHaveBeenCalled();
   });
 

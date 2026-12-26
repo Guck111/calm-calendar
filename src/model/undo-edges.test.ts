@@ -565,9 +565,12 @@ describe("deletion log edge cases", () => {
 
     it("a deletion stays when an event with the same id is changed in another calendar", async () => {
       const invitation = { ...inWork("dentist"), calendarId: `${WORK}\u0000work@group.calendar.google.com` };
-      const { scope } = await google({ events: [invitation], left: [change(dentist)], answers: [limit, limit] });
+      const { scope, sent, refresh } = await google({ events: [invitation], left: [change(dentist)], answers: [limit] });
+      expect(sent).toEqual(["dentist"]);
       await allSettled(saveFx, { scope, params: { draft: { ...change(invitation).draft, title: "Keep" }, scope: "this" } });
       expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
+      await refresh();
+      expect(sent).toEqual(["dentist", "dentist"]);
     });
 
     it("deletions left from before go one after another, the events are not shown meanwhile and are read again once, after the last", async () => {

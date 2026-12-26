@@ -23,7 +23,8 @@ const isGuestList = listOf(has({}));
 const isAnswer = has({ id: isText, guests: isGuestList, series: isGuestList });
 const isDraft = has({
   id: isText, calendarId: isText, originalCalendarId: orNone(isText), movingTo: orNone(isText), recurringEventId: orNone(isText), originalStart: orNone(isTime),
-  startDate: isString, startTime: isString, originalTimes: orNone(has({ zone: isText, start: isMoment, end: isMoment })),
+  startDate: isString, startTime: isString, timeZone: orNone(isString), originalRecurrence: orNone(listOf(isString)),
+  originalTimes: orNone(has({ zone: isText, start: isMoment, end: isMoment })),
   guests: orNone(isGuestList), alsoIn: orNone(listOf(isCopy)), answersBack: orNone(listOf(isAnswer)),
 });
 /** What is deleted, how much of its series and who hears of it is told by these fields: an entry with one of them damaged
