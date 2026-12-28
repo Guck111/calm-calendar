@@ -48,6 +48,9 @@ e2e/.drivers
 # types of the CSS modules: scripts/css-types.mjs
 .css-types
 
+# npm run coverage
+coverage
+
 # Mutation testing: StrykerJS reports and temp sandboxes, cargo-mutants output
 reports
 .stryker-tmp

@@ -15,6 +15,7 @@ on:
       - "scripts/shard-results.mjs"
       - "scripts/mutation-plan.mjs"
       - "scripts/mutation-score.mjs"
+      - "scripts/badges.mjs"
       - "scripts/mutants-in-diff.mjs"
       - "scripts/allowed-mutants.mjs"
       - "scripts/forget-stale-results.mjs"
@@ -196,7 +197,16 @@ jobs:
         run: test "$TS_SHARDS" = success || { test "$TS_SHARDS" = skipped && test "$APP" = false; }
 
       - if: needs.ts-shard.result == 'success'
-        run: node scripts/mutation-score.mjs reports
+        run: node scripts/mutation-score.mjs reports mutation.json
+
+      # the number of the README badge, which pages.yml puts on the website
+      - if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && hashFiles('mutation.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: badge-mutation
+          path: mutation.json
+          retention-days: 90
+          overwrite: true
 
       - name: No surviving mutant in the changed lines
         if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.ts-shard.result == 'success' }}

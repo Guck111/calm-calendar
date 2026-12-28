@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### Changed
+
+- **The privacy policy no longer promises that uninstalling the Microsoft Store version removes everything**: Windows usually deletes the app's data with it, but some may stay, for example if you had the version from GitHub before. The policy names the two folders to delete by hand once every version is uninstalled, and says to send us the install number before that if you want your statistics deleted. Nothing changed in the app.
+
 ### Fixed
 
 - **A window that crashed comes back by itself**: when the part of Windows that draws the app's windows fails (Microsoft Edge WebView2), the window opens again where it was, usually within seconds, and a hidden one stays hidden. Before, the calendar stayed empty until you quit the app and started it again, and nothing was refreshed or reminded of anew. Reminders already planned stay, and a deletion on its way to Google is not sent twice. What was typed in an open form is lost. If a window keeps crashing, the app stops after three times in ten minutes and says so; opening the window tries again.
