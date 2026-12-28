@@ -6,16 +6,11 @@ import { isRtl, t } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO, INTRO_KEY } from "@/shared/api/demo";
-import { splitRef } from "@/shared/api/ref";
-import { draftFromJson } from "@/shared/api/google-events";
 import type { EventsChanged } from "@/shared/api/changes";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { track } from "@/shared/telemetry";
 import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "@/model/auth";
-import { draftOpened } from "@/model/editor";
 import { quickFocusRequested } from "@/model/quick";
-import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
-import { openTaskRequested, taskOpened } from "@/model/tasks";
 import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
 import { tasksShareAsked } from "@/model/tasks-shared";
 import type { Task } from "@/shared/api/tasks";
@@ -26,7 +21,6 @@ import type { ScheduleAsked } from "@/shared/api/schedule";
 import { invoke } from "@/shared/api/invoke";
 import "@/model/look";
 import "@/model/tasks-telemetry";
-import type { EventDraft } from "@/shared/api/types";
 import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
 import { retryClicked } from "@/model/sync";
 import { followDisplay } from "@/model/display";
@@ -43,6 +37,7 @@ import {
 import { AuthScreen } from "@/ui/AuthScreen";
 import { eventElement } from "@/ui/eventElement";
 import { useEventKeys } from "./useEventKeys";
+import { useRequests } from "./useRequests";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { EventEditor } from "@/ui/EventEditor";
 import { CommandMenu } from "@/ui/CommandMenu";
@@ -63,7 +58,6 @@ import { Told } from "@/ui/Told";
 import { Toolbar } from "@/ui/Toolbar";
 import { isTyping } from "@/ui/isTyping";
 import { isCovered, useLayer } from "@/ui/layers";
-import { openTaskIsValid } from "@/ui/openTaskIsValid";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
@@ -76,35 +70,19 @@ const $ready = combine($signedIn, $demo, (signedIn, demo) => signedIn || demo);
 const Background = () => {
   const [signedIn, demo] = useUnit([$ready, $demo]);
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
-  const [openDay, openDraft, reload, reread, touched, written] = useUnit([dayOpened, draftOpened, reloadRequested, rereadRequested, calendarsTouched, eventsChanged]);
-  const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
-    taskSavedElsewhere,
-    tasksShareAsked,
-    taskOpened,
-    tasksPanelRequested,
-    openTaskRequested,
-  ]);
+  const [openDay, reload, reread, touched, written] = useUnit([dayOpened, reloadRequested, rereadRequested, calendarsTouched, eventsChanged]);
+  const [savedElsewhere, shareTasks] = useUnit([taskSavedElsewhere, tasksShareAsked]);
   const [showWindows, shareSchedule] = useUnit([windowsShown, scheduleAsked]);
   const recheck = useUnit(sessionLost);
-  const revealSignIn = useUnit(signInPanelRequested);
   const [syncTasks, windowShown] = useUnit([tasksSyncDue, tasksWindowShown]);
 
   useEffect(() => start(), [start]);
+  useRequests(signedIn, demo);
 
-  // widget asks to open a specific day
   useEffect(() => {
     const fromQuery = new URLSearchParams(window.location.search).get("date");
     if (fromQuery) openDay(fromDateKey(fromQuery));
     const offAuth = subscribe<{ expired?: boolean }>("auth-changed", (payload) => { if (payload?.expired) recheck(); });
-    const offSignIn = demo ? subscribe("open-sign-in", () => revealSignIn()) : undefined;
-    const offDate = subscribe<{ date: string }>("open-date", ({ date }) => openDay(fromDateKey(date)));
-    // Ctrl+Enter in the widget input: open the form with filled fields
-    const offDraft = subscribe<EventDraft>("open-draft", (sent) => {
-      const draft = draftFromJson(sent);
-      if ((splitRef(draft.calendarId).account === DEMO) !== demo) return;
-      openDay(fromDateKey(draft.startDate));
-      openDraft(draft);
-    });
     // an event was created from the widget or quick add, or the settings that change what is loaded
     const offChanged = subscribe<{ calendarId?: string }>("events-changed", (p) => {
       if (!p?.calendarId) return reload();
@@ -118,18 +96,14 @@ const Background = () => {
     });
     const offAsked = subscribe<ScheduleAsked>("events-asked", shareSchedule);
     const offRefresh = subscribe("refresh-asked", () => refresh());
-    // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
+    // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks
     const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && (p.task.account === DEMO) === demo && savedElsewhere(p.task));
     const offShare = subscribe("tasks-asked", () => shareTasks());
-    const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()));
     // second time zone, week numbers, holidays changed in the settings window
     const offDisplay = followDisplay();
     return () => {
       offDisplay();
       offAuth();
-      offSignIn?.();
-      offDate();
-      offDraft();
       offChanged();
       offWritten();
       offShown();
@@ -137,9 +111,8 @@ const Background = () => {
       offRefresh();
       offTasks();
       offShare();
-      offOpenTasks();
     };
-  }, [openDay, openDraft, reload, refresh, reread, touched, written, showWindows, shareSchedule, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
+  }, [openDay, reload, refresh, reread, touched, written, showWindows, shareSchedule, savedElsewhere, shareTasks, demo, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag

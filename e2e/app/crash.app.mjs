@@ -1,0 +1,64 @@
+// The real app: its pages die, one or all of them with the engine, and the app brings them back by itself.
+import { after, before, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { crashPage, engineProcess, shownWindows, waitForPages } from "./crash.mjs";
+import { DEBUG_PORT, readLog, resetAppData, startApp } from "./driver.mjs";
+import { waitFor } from "./start.mjs";
+
+const WINDOWS = ["main", "widget", "alert"];
+const MESSAGE_BOX = "#32770";
+
+let app;
+let pages;
+
+before(async () => {
+  resetAppData({ widget: true });
+  app = await startApp({ CALM_DEMO_ALERT: "1" });
+  await app.browser.deleteSession();
+});
+
+after(async () => {
+  await app?.stop();
+});
+
+beforeEach(async () => {
+  pages = await waitForPages(DEBUG_PORT, WINDOWS);
+  await Promise.all(WINDOWS.map((kind) => pages[kind].evaluate("window.before = true")));
+});
+
+const hasEvents = (main) => main.waitFor("document.querySelector('main')?.innerText.includes('Team standup')");
+
+test("a page that crashed comes back with the calendar, its window and the other pages stay as they were", async () => {
+  const windows = await shownWindows(app.pid);
+  await crashPage(pages.main);
+  const { main, widget } = await waitForPages(DEBUG_PORT, ["main"], "before");
+  await hasEvents(main);
+  assert.equal(await widget.evaluate("window.before"), true);
+  assert.deepEqual(await shownWindows(app.pid), windows);
+  assert.match(readLog(), /page of main: Page kind 1 .*-> Reload/);
+});
+
+test("with the engine gone every window comes back where it was, the open reminder too, and the app goes on", async () => {
+  const windows = await shownWindows(app.pid);
+  const engine = await engineProcess(app.pid);
+  process.kill(engine);
+  const { main, alert } = await waitForPages(DEBUG_PORT, WINDOWS, "before");
+  await hasEvents(main);
+  await alert.waitFor("document.querySelector('h1')?.innerText === 'Design sync'");
+  assert.notEqual(await engineProcess(app.pid), engine);
+  assert.equal(app.exited(), null);
+  assert.deepEqual(await shownWindows(app.pid), windows);
+});
+
+test("a page that keeps crashing is given up, and the app says so over its window", async () => {
+  // the engine is a new one: the crash of the first test does not count
+  for (let falls = 0; falls < 3; falls++) {
+    const { widget } = await waitForPages(DEBUG_PORT, ["widget"], falls ? "before" : undefined);
+    await widget.evaluate("window.before = true");
+    await crashPage(widget);
+  }
+  const { widget } = await waitForPages(DEBUG_PORT, ["widget"], "before");
+  await crashPage(widget);
+  await waitFor(async () => (await shownWindows(app.pid)).some(({ kind }) => kind === MESSAGE_BOX), "no message of Windows");
+  assert.match(readLog(), /page of widget: Page kind 1 .*-> GiveUp/);
+});

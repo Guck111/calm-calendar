@@ -182,15 +182,21 @@ impl Reminders {
 
     /// The whole new schedule from the UI. With notifications off only prominent reminders remain:
     /// they have their own setting, checked at show time.
+    /// unread — accounts the window has not read since its page started: a page brought back after a crash without a
+    /// network knows nothing of them, and what was scheduled for them stays.
     /// notifications — the setting as it is once the schedule is free: it may have changed while this waited
-    pub async fn schedule(&self, items: Vec<Reminder>, notifications: impl FnOnce() -> bool) {
+    pub async fn schedule(&self, items: Vec<Reminder>, unread: &[String], notifications: impl FnOnce() -> bool) {
         let preview = self.preview.read().await;
         if *preview {
             return;
         }
         let mut scheduled = self.items.lock().await;
         let notifications = notifications();
-        *scheduled = items.into_iter().filter(|r| notifications || r.alert).collect();
+        let known: HashSet<String> = items.iter().map(|r| r.key.clone()).collect();
+        let is_unread = |r: &Reminder| !r.accounts.is_empty() && r.accounts.iter().all(|a| unread.contains(a));
+        scheduled.retain(|r| is_unread(r) && !known.contains(&r.key));
+        scheduled.extend(items);
+        scheduled.retain(|r| notifications || r.alert);
         self.changed.notify_one();
     }
 
@@ -439,7 +445,7 @@ mod tests {
 
     impl Reminders {
         async fn replace(&self, items: Vec<Reminder>) {
-            self.schedule(items, || true).await;
+            self.schedule(items, &[], || true).await;
         }
     }
 
@@ -459,6 +465,19 @@ mod tests {
         assert!(state.take_due(now, AlertMode::All, false, true).await.alerted);
         state.snooze("sleep", 1).await;
         state
+    }
+
+    #[tokio::test]
+    async fn a_page_brought_back_without_a_network_keeps_the_reminders_of_the_accounts_it_has_not_read() {
+        let of = |key: &str, accounts: &[&str]| Reminder { accounts: accounts.iter().map(ToString::to_string).collect(), ..r(key, now_ms() + MIN) };
+        let state = Reminders::default();
+        state.replace(vec![of("mine", &["me"]), of("moved", &["me"]), of("shared", &["me", "work"]), of("gone at work", &["work"]), r("of no account", now_ms() + MIN)]).await;
+        let moved = Reminder { title: "new title".into(), ..of("moved", &["me"]) };
+        state.schedule(vec![of("work", &["work"]), moved], &["me".to_owned()], || true).await;
+        let left: Vec<_> = state.items.lock().await.iter().map(|r| (r.key.clone(), r.title == "new title")).collect();
+        assert_eq!(left, [("mine".to_owned(), false), ("work".to_owned(), false), ("moved".to_owned(), true)]);
+        state.schedule(vec![], &["me".to_owned()], || false).await;
+        assert!(state.items.lock().await.is_empty());
     }
 
     #[tokio::test]
@@ -1012,7 +1031,7 @@ mod tests {
     async fn with_notifications_off_a_quiet_windows_drops_the_alert_instead_of_notifying() {
         let state = Reminders::default();
         let marked = Reminder { remind_in_quiet: true, ..alert("marked", 0) };
-        state.schedule(vec![alert("call", 0), marked], || false).await;
+        state.schedule(vec![alert("call", 0), marked], &[], || false).await;
         let pass = state.take_due(0, AlertMode::All, true, false).await;
         assert!(pass.notifications.is_empty());
         assert_eq!(open_keys(&state).await, ["marked"]);
@@ -1051,7 +1070,7 @@ mod tests {
         let state = Reminders::default();
         let on = AtomicBool::new(true);
         let busy = state.items.lock().await;
-        tokio::join!(state.schedule(vec![r("plain", MIN), alert("call", MIN)], || on.load(SeqCst)), async {
+        tokio::join!(state.schedule(vec![r("plain", MIN), alert("call", MIN)], &[], || on.load(SeqCst)), async {
             on.store(false, SeqCst);
             drop(busy);
         });
@@ -1095,9 +1114,9 @@ mod tests {
     #[tokio::test]
     async fn with_notifications_off_only_prominent_reminders_are_scheduled() {
         let state = Reminders::default();
-        state.schedule(vec![r("plain", MIN), alert("call", MIN)], || false).await;
+        state.schedule(vec![r("plain", MIN), alert("call", MIN)], &[], || false).await;
         assert_eq!(keys(&state.items.lock().await), ["call"]);
-        state.schedule(vec![r("plain", MIN), alert("call", MIN)], || true).await;
+        state.schedule(vec![r("plain", MIN), alert("call", MIN)], &[], || true).await;
         assert_eq!(keys(&state.items.lock().await), ["plain", "call"]);
     }
 

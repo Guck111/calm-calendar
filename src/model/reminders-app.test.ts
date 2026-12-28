@@ -156,6 +156,7 @@ describe("schedule sent to the app", () => {
     expect(value).toBe(1);
     const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
     expect(vi.mocked(invoke).mock.calls[0][0]).toBe("schedule_reminders");
+    expect(vi.mocked(invoke).mock.calls[0][1]).toMatchObject({ unread: [] });
     const [reminder] = buildReminders([meeting], [cal], now);
     expect(items).toEqual([
       expect.objectContaining({
@@ -629,12 +630,35 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([WORK]);
   });
 
+  it("a page that started without a network, as after a crash, names the accounts it has not read, until they answer", async () => {
+    const send = vi.fn(async (_: { events: CalendarEvent[]; unread?: string[] }) => 1);
+    let failed = [ME];
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [ME, WORK, HOME].map((email) => ({ email, signedIn: true, features: [] })) })],
+      [fetchCalendarsFx, async () => ({ calendars: [of(ME), of(WORK)], failed: [HOME], lost: [], temporarilyFailed: [HOME] })],
+      [retryFx, async () => {}],
+      [loadReminderEventsFx, async () => ({ byCalendar: Object.fromEntries([ME, WORK].filter((id) => !failed.includes(id)).map((id) => [id, [meetings[id]]])), failed })],
+      [sendRemindersFx, send],
+    ] });
+    await allSettled(fetchStatusFx, { scope });
+    const last = () => ({ events: send.mock.lastCall?.[0].events.map((e) => e.account), unread: send.mock.lastCall?.[0].unread });
+    expect(last()).toEqual({ events: [WORK], unread: [ME, HOME] });
+    await allSettled(localeChanged, { scope });
+    expect(last()).toEqual({ events: [WORK], unread: [ME, HOME] });
+    failed = [];
+    await allSettled(refreshRequested, { scope });
+    expect(last()).toEqual({ events: [ME, WORK], unread: [HOME] });
+    failed = [ME];
+    await allSettled(refreshRequested, { scope });
+    expect(last()).toEqual({ events: [ME, WORK], unread: [HOME] });
+  });
+
   it("signing out of all accounts leaves nothing to remind of, also after a change of the language", async () => {
     const { scope, send } = await twoAccounts();
     send.mockClear();
     await allSettled(signOutFx, { scope, params: undefined as never });
     expect(send).toHaveBeenCalled();
-    for (const [schedule] of send.mock.calls) expect(schedule).toEqual({ events: [], calendars: [] });
+    for (const [schedule] of send.mock.calls) expect(schedule).toEqual({ events: [], calendars: [], unread: [] });
     send.mockClear();
     await allSettled(localeChanged, { scope });
     expect(send).not.toHaveBeenCalled();

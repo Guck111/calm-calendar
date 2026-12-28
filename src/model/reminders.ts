@@ -1,7 +1,7 @@
 // Reminder schedule: events two days ahead → show times → Rust.
 import { invoke } from "@/shared/api/invoke";
 import { t } from "@/shared/i18n";
-import { combine, createEffect, createStore, merge, sample } from "effector";
+import { combine, createEffect, createStore, merge, sample, type StoreValue } from "effector";
 import { inTauri } from "@/shared/api/bus";
 import { listEvents } from "@/shared/api/calendar";
 import { readFresh } from "@/shared/api/pages";
@@ -16,7 +16,7 @@ import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden } from "./events";
+import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden, type Hidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -202,8 +202,11 @@ savedElsewhere.watch(({ was, calendarId, id }) => {
   }
 });
 
-/** the schedule goes to Rust as a whole and replaces the previous one */
-export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
+/** unread: accounts with calendars that have not answered since the page started. Rust keeps what it has for them: a page
+ *  brought back after a crash may have no network */
+type Schedule = { events: CalendarEvent[]; calendars: Calendar[]; unread?: string[] };
+/** the schedule goes to Rust as a whole and replaces the previous one but for the accounts not read */
+export const sendRemindersFx = createEffect(async ({ events, calendars, unread = [] }: Schedule) => {
   const now = new Date();
   // nothing is reminded of after its start, but for the minute buildReminders allows
   for (const [copy, { start }] of givenKeys) if (start < now.getTime() - 60_000) givenKeys.delete(copy);
@@ -211,7 +214,7 @@ export const sendRemindersFx = createEffect(async ({ events, calendars }: { even
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
   const alerts = buildAlerts(once, calendars, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
-  if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts] });
+  if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts], unread });
   return items.length;
 });
 
@@ -233,6 +236,12 @@ const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =
 
 /** Not the account's own any more: its events may be out of date, so a copy of an account that answers stands for the meeting */
 const asKnownBefore = ({ owned: _, ...calendar }: Calendar): Calendar => calendar;
+
+const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, silent: $silentAccounts }, ({ calendars, known, silent }) => {
+  const unread = calendars.filter((c) => !known[c.id]).map((c) => c.account);
+  const neverListed = silent.filter((account) => !calendars.some((c) => c.account === account));
+  return { calendars, known, unread: [...new Set([...unread, ...neverListed])] };
+});
 
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({
   calendars,
@@ -275,20 +284,24 @@ $reminderEvents
   .on(daysKept, inEach);
 $remindedCalendars.on(changed, (_, r) => r.calendars);
 
+const scheduleOf = ({ reminded: { calendars, known, unread }, hidden }: { reminded: StoreValue<typeof $reminded>; hidden: Hidden[] }) => ({
+  calendars, unread, events: withoutHidden(Object.values(known).flat(), hidden),
+});
+
 // an event whose deletion still waits for Google is not on screen: no reminder of it either
 sample({
   clock: changed,
-  source: $hidden,
-  fn: (hidden, { calendars, known }) => ({ calendars, events: withoutHidden(Object.values(known).flat(), hidden) }),
+  source: { reminded: $reminded, hidden: $hidden },
+  fn: scheduleOf,
   target: sendRemindersFx,
 });
 
 // Rust keeps the texts ready to show; "Undo" of a deletion brings the reminder back
 sample({
   clock: [localeChanged, $hidden.updates],
-  source: { calendars: $remindedCalendars, known: $reminderEvents, hidden: $hidden },
-  filter: ({ known }) => Object.keys(known).length > 0,
-  fn: ({ calendars, known, hidden }) => ({ calendars, events: withoutHidden(Object.values(known).flat(), hidden) }),
+  source: { reminded: $reminded, hidden: $hidden },
+  filter: ({ reminded }) => Object.keys(reminded.known).length > 0,
+  fn: scheduleOf,
   target: sendRemindersFx,
 });
 

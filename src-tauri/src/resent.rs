@@ -1,0 +1,213 @@
+//! A deletion on its way to Google when the page that sent it dies. The answer has no one to hear it, and the page that
+//! comes back sends the deletion again from its log on the disk: it gets the answer of the first request instead, so
+//! Google is asked, and the guests are written to, once
+
+use crate::error::Result;
+use serde_json::Value;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::watch;
+
+/// The page that comes back asks within seconds, the time without a network aside
+const KEPT_FOR: Duration = Duration::from_secs(2 * 60);
+
+#[derive(Clone, PartialEq)]
+pub struct Request {
+    pub account: String,
+    pub method: String,
+    pub path: String,
+    pub body: Option<Value>,
+}
+
+impl Request {
+    fn deletes(&self) -> bool {
+        self.method.eq_ignore_ascii_case("DELETE")
+    }
+
+    /// "This and following" ends a series by its rule
+    fn cuts_series(&self) -> bool {
+        let only_rule = |body: &Value| body.as_object().is_some_and(|fields| fields.len() == 1 && fields.contains_key("recurrence"));
+        self.method.eq_ignore_ascii_case("PATCH") && self.body.as_ref().is_some_and(only_rule)
+    }
+}
+
+struct Sent {
+    window: String,
+    request: Request,
+    page_gone: bool,
+    answer: watch::Receiver<Option<Value>>,
+    answered_at: Option<Instant>,
+}
+
+#[derive(Default)]
+pub struct Unheard(Mutex<Vec<Arc<Mutex<Sent>>>>);
+
+impl Unheard {
+    pub async fn once(&self, window: &str, request: Request, send: impl Future<Output = Result<Value>>) -> Result<Value> {
+        if !request.deletes() && !request.cuts_series() {
+            return send.await;
+        }
+        if let Some(answer) = self.first_answer(&request).await {
+            return Ok(answer);
+        }
+        let (tell, answer) = watch::channel(None);
+        let sent = Arc::new(Mutex::new(Sent { window: window.to_owned(), request, page_gone: false, answer, answered_at: None }));
+        self.0.lock().unwrap().push(sent.clone());
+        let result = send.await;
+        let kept = {
+            let mut sent = sent.lock().unwrap();
+            sent.answered_at = Some(Instant::now());
+            sent.page_gone && sent.request.deletes() && result.is_ok()
+        };
+        if !kept {
+            self.remove(&sent);
+        }
+        if let Ok(answer) = &result {
+            tell.send_replace(Some(answer.clone()));
+        }
+        result
+    }
+
+    /// None: nothing like it was sent by a page now gone, or it did not go through
+    async fn first_answer(&self, request: &Request) -> Option<Value> {
+        let first = {
+            let mut all = self.0.lock().unwrap();
+            all.retain(|sent| sent.lock().unwrap().answered_at.is_none_or(|at| at.elapsed() < KEPT_FOR));
+            all.iter().find(|sent| { let sent = sent.lock().unwrap(); sent.page_gone && sent.request == *request }).cloned()
+        }?;
+        let mut answer = first.lock().unwrap().answer.clone();
+        let heard = answer.wait_for(Option::is_some).await.ok().and_then(|answer| answer.clone());
+        self.remove(&first);
+        heard
+    }
+
+    fn remove(&self, sent: &Arc<Mutex<Sent>>) {
+        self.0.lock().unwrap().retain(|other| !Arc::ptr_eq(other, sent));
+    }
+
+    pub fn page_gone(&self, window: &str) {
+        for sent in self.0.lock().unwrap().iter() {
+            let mut sent = sent.lock().unwrap();
+            sent.page_gone |= sent.window == window;
+        }
+    }
+
+    /// Signed out of the account, or of all: an answer still to come is not kept either
+    pub fn forget(&self, account: Option<&str>) {
+        self.0.lock().unwrap().retain_mut(|sent| {
+            let mut sent = sent.lock().unwrap();
+            let stays = account.is_some_and(|account| !sent.request.account.eq_ignore_ascii_case(account));
+            sent.page_gone &= stays;
+            stays
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::Error;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn delete(path: &str) -> Request {
+        Request { account: "me@gmail.com".into(), method: "DELETE".into(), path: path.into(), body: None }
+    }
+
+    fn cut(until: &str) -> Request {
+        Request { method: "PATCH".into(), body: Some(json!({ "recurrence": [until] })), ..delete("/series") }
+    }
+
+    #[derive(Default)]
+    struct Google {
+        asked: AtomicUsize,
+        unheard: Unheard,
+    }
+
+    impl Google {
+        async fn answers(&self, window: &str, request: Request, after: u64, answer: Result<Value>) -> Result<Value> {
+            self.unheard
+                .once(window, request, async {
+                    self.asked.fetch_add(1, Ordering::SeqCst);
+                    tokio::time::sleep(Duration::from_millis(after)).await;
+                    answer
+                })
+                .await
+        }
+
+        fn asked(&self) -> usize {
+            self.asked.load(Ordering::SeqCst)
+        }
+
+        fn kept(&self) -> usize {
+            self.unheard.0.lock().unwrap().len()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_deletion_sent_again_by_the_page_that_came_back_gets_the_first_answer_and_google_is_asked_once() {
+        for request in [delete("/event"), cut("UNTIL=1")] {
+            let google = Google::default();
+            let (_, again) = tokio::join!(google.answers("main", request.clone(), 60, Ok(json!("first"))), async {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                google.unheard.page_gone("main");
+                google.answers("main", request.clone(), 0, Ok(json!("second"))).await
+            });
+            assert_eq!((again.unwrap(), google.asked(), google.kept()), (json!("first"), 1, 0));
+        }
+    }
+
+    #[tokio::test]
+    async fn the_answer_that_came_before_the_page_was_back_waits_for_it_once() {
+        let google = Google::default();
+        tokio::join!(google.answers("main", delete("/event"), 20, Ok(json!("first"))), async { tokio::task::yield_now().await; google.unheard.page_gone("main") }).0.unwrap();
+        assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("first"));
+        assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("second"));
+        assert_eq!((google.asked(), google.kept()), (2, 0));
+    }
+
+    #[tokio::test]
+    async fn a_first_request_that_did_not_go_through_is_sent_again() {
+        let google = Google::default();
+        let (_, again) = tokio::join!(google.answers("main", delete("/event"), 40, Err(Error::Timeout)), async {
+            tokio::task::yield_now().await;
+            google.unheard.page_gone("main");
+            google.answers("main", delete("/event"), 0, Ok(json!("second"))).await
+        });
+        assert_eq!((again.unwrap(), google.asked(), google.kept()), (json!("second"), 2, 0));
+    }
+
+    #[tokio::test]
+    async fn only_the_same_deletion_of_a_page_now_gone_is_answered_that_way() {
+        let google = Google::default();
+        let other_account = Request { account: "work@gmail.com".into(), ..delete("/event") };
+        let edit = Request { method: "PATCH".into(), body: Some(json!({ "colorId": "3" })), ..delete("/event") };
+        tokio::join!(google.answers("main", delete("/event"), 30, Ok(json!("first"))), google.answers("main", edit.clone(), 30, Ok(json!("first"))), async {
+            tokio::task::yield_now().await;
+            google.unheard.page_gone("widget");
+            assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("page alive"))).await.unwrap(), json!("page alive"));
+            google.unheard.page_gone("main");
+            for request in [delete("/other"), other_account, cut("UNTIL=1"), edit.clone()] {
+                assert_eq!(google.answers("main", request, 0, Ok(json!("own"))).await.unwrap(), json!("own"));
+            }
+        })
+        .0
+        .unwrap();
+        assert_eq!(google.kept(), 1);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_kept_of_an_account_signed_out_also_when_the_answer_comes_later() {
+        for account in [Some("ME@gmail.com"), None] {
+            let google = Google::default();
+            tokio::join!(google.answers("main", delete("/event"), 20, Ok(json!("first"))), async {
+                tokio::task::yield_now().await;
+                google.unheard.page_gone("main");
+                google.unheard.forget(Some("work@gmail.com"));
+                assert_eq!(google.kept(), 1);
+                google.unheard.forget(account);
+            }).0.unwrap();
+            assert_eq!(google.kept(), 0);
+        }
+    }
+}
