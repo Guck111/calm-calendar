@@ -343,6 +343,12 @@ describe("a day deleted from a series stays deleted when the whole series is mov
     expect(shown("2026-11-02", "2026-11-30")).toEqual(november([2, 3, 5, 10, 12], "08:30"));
   });
 
+  it.each([3, 10, 17])("five Tuesdays and Thursdays started on a Monday are as many after a split at the %ith", async (n) => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=5"] });
+    await save({ title: "Diving" }, opened(`2026-11-${String(n).padStart(2, "0")}`));
+    expect(shown("2026-11-02", "2026-11-30")).toEqual(november([2, 3, 5, 10, 12, 17], "08:00"));
+  });
+
   describe("a split counts a day left out once", () => {
     const counted = `${WEEKDAYS};COUNT=10`;
 

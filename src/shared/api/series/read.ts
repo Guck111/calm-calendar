@@ -8,8 +8,9 @@ import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
 import { afterEarlierWrites, changesOf, earlierWritesDone, type Split } from "@/shared/api/write-queue";
 import { addDays } from "@/shared/lib/date";
-import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
+import { countBeyondRule, daysInCount, isEndedByCount, parseRecurrence, rdateInstants } from "@/shared/lib/rrule";
 import { leftOutOf } from "./left-out";
+import { wallInstant } from "@/shared/api/event-time";
 
 /** series recurrence rule and when the series starts: both are stored on the master event, occurrences don't have them */
 export type SeriesInfo = { recurrence: string[]; start: EventTime | null };
@@ -53,11 +54,14 @@ export const ruleOccurrences = async (calendarId: string, master: FullEvent, zon
 };
 
 /** How many occurrences the rule had before a day. The days it leaves out (EXDATE) count in COUNT too, and Google gives no
- *  occurrence there, unless the day was deleted as well
+ *  occurrence there, unless the day was deleted as well. A first day the rule does not have does not count
  *  @param starts from ruleOccurrences */
 export const countBeforeDay = (starts: Date[], master: FullEvent, zone: string, day: Date): number => {
   const leftOut = leftOutOf(master, zone).ofRule.map((at) => Number(instant(at, zone)));
-  return [...new Set([...starts.map(Number), ...leftOut])].filter((at) => at < day.getTime()).length;
+  const start = wallInstant(master.start, zone) as Date;
+  const { rule } = parseRecurrence(master.recurrence as string[], start, zone);
+  const notCounted = rule && isEndedByCount(rule) ? daysInCount(rule, start) - rule.end.count : 0;
+  return [...new Set([...starts.map(Number), ...leftOut])].filter((at) => at < day.getTime()).length - notCounted;
 };
 
 /** a rule Google gives no occurrence of, every day of it excluded, ends before any day */

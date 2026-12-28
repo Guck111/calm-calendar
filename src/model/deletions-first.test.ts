@@ -103,6 +103,13 @@ describe("a save of a series with deletions of its days that still wait", () => 
     expect(sent).toEqual(["delete s_12", "save s_10"]);
   });
 
+  it.each(["this", "following"] as const)("the same in a calendar two accounts have, deleted in one and saved in the other: %s", async (by) => {
+    const [a, b] = ["a@x", "b@x"].map((account) => ({ originalCalendarId: calendarRef(account, "team") }));
+    const { save } = app([{ draft: day(10, a), scope: by }, only(day(12, a))]);
+    await save(day(by === "this" ? 10 : 11, b));
+    expect(sent).toEqual(["delete s_12", `save s_${by === "this" ? 10 : 11}`]);
+  });
+
   it("leaves them be when nothing was changed in the form", async () => {
     const { bodyBaseline } = await import("@/shared/api/google-events");
     const { save } = app([only(day(12))]);
