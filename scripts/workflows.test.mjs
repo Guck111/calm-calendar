@@ -106,6 +106,23 @@ describe("live checks Google's limits left not checked", () => {
   });
 });
 
+describe("the numbers of the README badges", () => {
+  const { jobs, on } = parseDocument(readFileSync(join(GITHUB, "workflows/pages.yml"), "utf8")).toJS();
+
+  it("are counted from main with read access only, and their failure does not hold the site back", () => {
+    expect(on.workflow_run).toEqual({ workflows: ["mutation"], types: ["completed"], branches: ["main"] });
+    expect(jobs.coverage.permissions).toEqual({ contents: "read" });
+    expect(jobs.build.permissions).toEqual({ contents: "read", actions: "read", pages: "read" });
+    expect([jobs.build.needs, jobs.build.if, jobs.deploy.if]).toEqual(["coverage", "${{ !cancelled() }}", "${{ !cancelled() && needs.build.result == 'success' }}"]);
+  });
+
+  it("take the mutation score only from a run of main", () => {
+    const { steps } = parseDocument(readFileSync(join(GITHUB, "workflows/mutation.yml"), "utf8")).toJS().jobs.ts;
+    const upload = steps.find((step) => step.with?.name === "badge-mutation");
+    expect(upload.if).toContain("github.ref == 'refs/heads/main'");
+  });
+});
+
 describe("the release", () => {
   it("runs the Rust tests of the tagged commit before it builds the installers", () => {
     const steps = parseDocument(readFileSync(join(GITHUB, "workflows/release.yml"), "utf8")).toJS().jobs.build.steps;

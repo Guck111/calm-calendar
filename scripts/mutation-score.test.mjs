@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,16 +12,18 @@ const report = (...statuses) => ({ files: { "src/a.ts": mutants(...statuses) } }
 const own = (shard, ...statuses) => ({ files: { [SHARDS[shard][0]]: mutants(...statuses) } });
 const others = (from) => SHARDS.slice(from).map((_, i) => own(from + i));
 
-const run = (reportsByFolder) => {
+const run = (reportsByFolder, withBadge = false) => {
   const folder = mkdtempSync(join(tmpdir(), "mutation-score-"));
   for (const [name, shardReport] of reportsByFolder) {
     mkdirSync(join(folder, name));
     writeFileSync(join(folder, name, "mutation.json"), JSON.stringify(shardReport));
   }
   const script = fileURLToPath(new URL("./mutation-score.mjs", import.meta.url));
-  const { status, stdout, stderr } = spawnSync(process.execPath, [script, folder], { encoding: "utf8" });
+  const file = join(folder, "badge.json");
+  const { status, stdout, stderr } = spawnSync(process.execPath, [script, folder, ...(withBadge ? [file] : [])], { encoding: "utf8" });
+  const badge = withBadge ? JSON.parse(readFileSync(file, "utf8")) : null;
   rmSync(folder, { recursive: true });
-  return { status, stdout, stderr };
+  return { status, stdout, stderr, badge };
 };
 
 const check = (...reports) => run(reports.map((shardReport, shard) => [`stryker-report-${shard}-of-${SHARDS.length}`, shardReport]));
@@ -56,6 +58,15 @@ describe("mutation score", () => {
     const reports = [0, 1, 2].map((shard) => [`stryker-report-${shard}-of-3`, { files: { ...own(shard, "Killed").files, ...own(shard + 3, "Survived").files } }]);
 
     expect(run(reports).stdout).toContain("Overall mutation score 50.00");
+  });
+
+  it("writes the badge of the score, of a score under the threshold too", () => {
+    const reports = [own(0, "Killed", "Survived"), ...others(1)].map((shardReport, shard) => [`stryker-report-${shard}-of-${SHARDS.length}`, shardReport]);
+
+    const { status, badge } = run(reports, true);
+
+    expect(status).toBe(1);
+    expect(badge).toMatchObject({ label: "mutation score", message: "50.0%" });
   });
 
   it("fails without a report of every shard", () => {

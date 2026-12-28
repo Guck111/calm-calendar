@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeBadge } from "./badges.mjs";
 import { isInShard } from "./stryker-shard.mjs";
 
 const DETECTED = ["Killed", "Timeout"];
@@ -43,5 +44,7 @@ if (process.argv[1]?.endsWith("mutation-score.mjs")) {
   const breaking = JSON.parse(readFileSync(new URL("../stryker.config.json", import.meta.url), "utf8")).thresholds.break;
   const score = mutationScore(reports);
   console.log(`Overall mutation score ${score.toFixed(2)}, break threshold ${breaking}`);
+  // written before the check below: the badge shows a score under the threshold too
+  if (process.argv[3]) writeBadge(process.argv[3], "mutation score", score);
   if (!(score >= breaking)) process.exit(1);
 }

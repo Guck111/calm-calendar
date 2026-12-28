@@ -4,6 +4,8 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Guck111/calm-calendar?label=download&color=4f7cff)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![Checks on main](https://github.com/Guck111/calm-calendar/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Guck111/calm-calendar/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![Line coverage of the unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fcalmcalendar.co.uk%2Fbadges%2Fcoverage.json)](#what-the-two-percentages-mean)
+[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fcalmcalendar.co.uk%2Fbadges%2Fmutation.json)](#what-the-two-percentages-mean)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE)
 
@@ -148,6 +150,7 @@ To build without a tag: Actions → release → Run workflow. The signed install
 ```powershell
 npm run check:push     # before a push: types, lint, knip, unit and interface tests, analytics, other time zones, mutants
 npm test               # dates, event layout, quick add parser, reminders, forms
+npm run coverage       # the unit tests of src/ with their line coverage, in coverage/
 npm run test:zones     # the tests of the change in UTC and in the time zones of CI
 npm run typecheck      # types; first writes the classes of the CSS modules to .css-types/ (scripts/css-types.mjs), as npm ci does
 npx tsc -p e2e         # types of the end-to-end tests
@@ -172,6 +175,13 @@ Component tests (`src/ui/*.test.tsx`) render single React components in jsdom wi
 `npm run check:push` runs types (the app, `e2e/`, `promo/`, `analytics/`), lint, knip, unit tests of the app and of `analytics/` (install it first: `npm ci --prefix analytics`), interface tests, `test:zones` and `test:mutation:changed`, goes on after a failure and names every failed part. It opens no windows and leaves no files behind. Rust is not in it.
 
 `npm run test:zones` runs the test files changed since `origin/main`, uncommitted and new ones too, and those that import a changed file, directly or through other files, in UTC and in the zones of the `time-zones` job of `ci.yml`. `-- --since <commit>` compares with another commit. The tests in `analytics/` are not in it.
+
+#### What the two percentages mean
+
+- **Line coverage**: the share of the lines of the app's TypeScript that run during the unit tests (`npm run coverage`). The interface tests, the Rust code and the statistics service are not counted. A line that runs is not yet a line that is checked, hence the second number.
+- **Mutation score**: the share of small bugs planted in the TypeScript code that the unit tests notice ([Mutation tests](#mutation-tests)). A pull request is not merged under 87%.
+
+Both are counted from `main` by the workflows, nobody types them in.
 
 #### Interface tests (Playwright)
 
