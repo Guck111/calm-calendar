@@ -114,7 +114,8 @@ export const withChosenRecurrence = (d: EventDraft): EventDraft => {
   return isShown(rule) || isShown(withWeekStart(rule)) ? untouched : { ...d, recurrenceChosen: true };
 };
 
-const countOf = (lines: string[]): number => Number(/COUNT=(\d+)/i.exec(ruleLines(lines)[0])?.[1]);
+/** of lines that have one, see hasCount */
+const countOf = (lines: string[]): number => Number((/COUNT=(\d+)/i.exec(ruleLines(lines)[0]) as RegExpExecArray)[1]);
 
 /** From a date added after the last day of a rule ended by a count only the added dates are left. They stay with a rule of
  *  the first day alone; with no date after it nothing repeats */
@@ -307,7 +308,8 @@ const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, re
     if (isAddedDate(original)) return original;
     const day = wallInstant(original, zone) as Date;
     const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
-    if (place === null) return original;
+    // Stryker disable next-line ConditionalExpression: no place is no index of the occurrences either, so none comes back
+    if (place === null) return null;
     const onItsDate = rules?.keepsDays && place !== 0;
     const at = !rules ? addCalendarDays(day, daysBetween(from, to)) : onItsDate ? occurrenceOn(rules.next, to, day) : nthOccurrence(rules.next, to, place as number);
     if (!at) return null;

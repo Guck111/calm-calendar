@@ -108,7 +108,7 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const from = split ?? (needsEveryDay(draft, master, zone) ? NO_OCCURRENCE : undefined);
-  const days = from && !draft.splitSeries ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
+  const days = from && !draft.splitSeries ? await changedDaysFrom(calendarId, master, from, zone) : [];
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? countBeforeDay(starts as Date[], master, zone, split as Date) : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
@@ -191,7 +191,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
     leaveOut(calendarId, into);
     // an occurrence shown twice is seen, a lost one is not: the new series stays
-    throw withProgress(e, { creation: created.creation, splitSeries: withDeletedDays(master, days ?? [], zone) }, t.errors.seriesNotConfirmed);
+    throw withProgress(e, { creation: created.creation, splitSeries: withDeletedDays(master, days, zone) }, t.errors.seriesNotConfirmed);
   }
   return splitDone();
 };

@@ -36,6 +36,7 @@ export const daysOfRule = (series: Pick<RawEvent, "start" | "recurrence">, zone:
 
 /** Whether a day is a date added to the series (RDATE) and none of its rule */
 export const addedDatesOf = (master: Pick<RawEvent, "start" | "recurrence">, zone: string) => {
+  // Stryker disable next-line ArrayDeclaration: a line that is no recurrence adds no date, like no lines
   const added = new Set(rdateInstants(master.recurrence ?? [], zone).map(Number));
   const isOfRule = daysOfRule(master, zone);
   return (day: EventTime): boolean => added.has(Number(instant(day, zone))) && !isOfRule(day, false);

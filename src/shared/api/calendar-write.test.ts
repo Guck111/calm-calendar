@@ -793,8 +793,8 @@ describe("'this and following'", () => {
       ]);
     });
 
-    it("a date added to the series keeps its own date in the new series, wherever the start moves", async () => {
-      const series = master({ iCalUID: UID, summary: "Meeting", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE", "RDATE:20261120T000000Z"] });
+    it.each(["", ";BYSETPOS=1"])("a date added to the series (BYDAY=WE%s) keeps its own date in the new series, wherever the start moves", async (more) => {
+      const series = master({ iCalUID: UID, summary: "Meeting", recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=WE${more}`, "RDATE:20261120T000000Z"] });
       const created = googleWith(series, [changedDay("2026-11-20", { location: "Room 5" })], ["2026-11-12", "2026-11-19", "2026-11-20", "2026-11-26"].map((day) => slot(day).start));
       const d = occurrence(series, "2026-11-11");
       await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: "2026-11-12", endDate: "2026-11-12" }, "following");
