@@ -11,10 +11,11 @@ const BESIDE = [
   ["knip", "test:analytics"],
 ];
 
-const npm = (command, env) =>
+/** In the console of this process, so that Ctrl+C reaches the part; without an input, or cmd would ask whether to end */
+export const npm = (command, env, start = spawn) =>
   new Promise((resolve) => {
     let output = "";
-    const child = spawn(`npm run ${command}`, { shell: true, env, windowsHide: true });
+    const child = start(`npm run ${command}`, { shell: true, env, stdio: ["ignore", "pipe", "pipe"] });
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding("utf8").on("data", (text) => (output += text));
     child.on("close", (status) => resolve({ status, output }));
   });
@@ -50,19 +51,18 @@ export async function checkPush(run = npm) {
   // on a port of its own, so that no dev server of another checkout is tested (playwright.config.ts)
   const results = mkdtempSync(join(tmpdir(), "check-push-"));
   const remove = () => rmSync(results, { recursive: true, force: true, maxRetries: 5 });
-  // Ctrl+C ends the process without running `finally`
-  const stopped = () => {
-    remove();
-    process.exit(130);
-  };
-  process.once("SIGINT", stopped);
+  // Ctrl+C must not end this process before the interface tests, which still write their files
+  let interrupted = false;
+  const interrupt = () => (interrupted = true);
+  process.on("SIGINT", interrupt);
   try {
     // the list reporter: the HTML one of CI writes into the project
     await part(`test:ui -- --reporter=list --output="${results}"`, { ...process.env, UI_PORT: String(await freePort()) });
   } finally {
-    process.removeListener("SIGINT", stopped);
+    process.removeListener("SIGINT", interrupt);
     remove();
   }
+  if (interrupted) return process.exit(130);
   // passes at once when src has no changed line
   await part("test:mutation:changed");
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkPush } from "./check-push.mjs";
+import { checkPush, npm as npmRun } from "./check-push.mjs";
 
 const HEAVY = ["test:ui", "test:mutation:changed"];
 const CODE = ["typecheck", "typecheck:e2e", "typecheck:promo", "typecheck:analytics", "lint", "knip"];
@@ -92,21 +92,40 @@ describe("the check before a push", () => {
     expect(calls.find(({ name }) => name === "test:ui").command).toContain("--reporter=list");
   });
 
-  it("takes the files of the interface tests away when stopped by Ctrl+C", async () => {
-    const exit = vi.spyOn(process, "exit").mockImplementation(() => {});
+  it("on Ctrl+C takes the files away only when the interface tests have ended, as they still write, and stops there", async () => {
+    let left;
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => (left = existsSync(outputFolder(stopped))));
     const before = process.listeners("SIGINT");
     const stopped = npm();
-    let left;
+    let kept;
     stopped.duringInterfaceTests((folder) => {
       for (const listener of process.listeners("SIGINT")) if (!before.includes(listener)) listener("SIGINT");
-      left = existsSync(folder);
+      kept = existsSync(folder);
+      writeFileSync(join(folder, "trace of the stopped run.zip"), "");
     });
 
     await checkPush(stopped.run);
 
-    expect(left).toBe(false);
+    expect(kept).toBe(true);
     expect(exit).toHaveBeenCalledWith(130);
+    expect(left).toBe(false);
+    expect(stopped.calls.map(({ name }) => name)).not.toContain("test:mutation:changed");
     expect(process.listeners("SIGINT")).toEqual(before);
+  });
+
+  it("starts each part so that Ctrl+C reaches it and no question of cmd waits for an answer", async () => {
+    let started;
+    const spawn = (command, options) => {
+      started = { command, options };
+      const stream = { setEncoding: () => stream, on: () => stream };
+      return { stdout: stream, stderr: stream, on: (_, close) => close(3) };
+    };
+
+    expect(await npmRun("lint", {}, spawn)).toEqual({ status: 3, output: "" });
+    expect(started.command).toBe("npm run lint");
+    expect(started.options.stdio).toEqual(["ignore", "pipe", "pipe"]);
+    // a hidden console of its own would not get Ctrl+C
+    expect(started.options.windowsHide).toBeFalsy();
   });
 });
 
