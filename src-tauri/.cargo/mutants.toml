@@ -25,7 +25,10 @@ exclude_re = [
   '^src/autostart\.rs:.*(replace|in) (setup|set_enabled|failed|launched_at_startup|<impl Way for (StartupTask|RunKey)>::(is_on|turn)|run_key::registered|packaged::(off_ui_thread|task|is_on|answer|is_enabled|set_enabled|launched_at_startup))( |$)',
   '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|newer_version|install_update|open_page|dialog::.*)( |$)',
   # the main window of the running app, whose visibility the restart registration follows
-  '^src/restart\.rs:.*(replace|in) after_update( |$)',
+  '^src/restart\.rs:.*(replace|in) (after_update|follow_main_window)( |$)',
+  # the windows of the running app and the processes of its WebView2: e2e/app/crash.app.mjs
+  '^src/pages\.rs:.*(replace|in) (Pages::.*|plugin|watch|described|failed|count|page_gone|opened|carry_out|reload|rebuild|make_anew|end_windows|put_back|tell)( |$)',
+  '^src/place\.rs:.*(replace|in) (Handle::hwnd|handle_of|take|foreground_now|Place::.*|Places::.*)( |$)',
   '^src/telemetry/mod\.rs:.*(replace|in) (now_ms|os_version|work|panicked|setup|flush|<impl Host for AppHandle>::.*)( |$)',
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
   # the Windows clipboard
