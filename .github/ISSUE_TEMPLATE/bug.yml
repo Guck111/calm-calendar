@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in the app does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please do not attach calendar data, logs, sign-in links or subscription URLs. Use made-up event names in examples and screenshots.
+        Security problems go by email: see [SECURITY.md](https://github.com/Guck111/calm-calendar/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in Settings, at the bottom of the list of sections.
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Where the app came from
+      options:
+        - Microsoft Store
+        - Installer from GitHub
+        - Built from the source
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the week view
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true
