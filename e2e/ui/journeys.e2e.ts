@@ -176,7 +176,7 @@ test.describe("a meeting between two accounts of the person", () => {
     await expect(eventBlock(again, "Spanish class")).toBeVisible();
     await expect(eventBlock(again, "Budget with myself")).toHaveCount(0);
     expect(await starts(desktop)).toEqual([[], []]);
-    expect(emails(desktop).filter(([, , sendUpdates]) => sendUpdates === "all")).toEqual([["PATCH", "work", "all"], ["DELETE", "work", "all"]]);
+    expect(emails(desktop)).toEqual([["PATCH", "work", "all"], ["DELETE", "work", "all"], ["DELETE", ME, undefined]]);
   });
 
   test("deleted without a network, brought back with Undo, then Quit: both keep it and nobody gets an email", async ({ desktop, t }) => {
@@ -252,6 +252,10 @@ test.describe("a series", () => {
     expect(await swimsInGoogle(desktop)).toEqual([
       "9 08:00 Swimming", "10 08:00 Swimming", "11 08:30 Swimming", "12 08:30 Swimming with Ola", "13 08:30 Swimming",
       ...[16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`),
+    ]);
+    // the app makes up the id of the new series
+    expect(desktop.writes().map((write) => write.replace(/[0-9a-f]{32}/, "made"))).toEqual([
+      "PATCH swim_20261112T070000Z", "POST new", "PATCH made_20261112T073000Z", "PATCH swim",
     ]);
     await again.getByRole("button", { name: t.toolbar.forward }).click();
     await expect(await blockOn(again, "Swimming", 16)).toHaveAttribute("title", /^08:30–09:00 /);

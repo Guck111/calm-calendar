@@ -14,6 +14,8 @@ type Request = { account: string; method: string; path: string; query?: [string,
 type Answer = { value?: unknown; error?: unknown };
 type Listener = { page: Page; event: string; handler: number };
 
+/** what Playwright says of a page that was reloaded while it was asked */
+const RELOADED = "Execution context was destroyed";
 const NO_NETWORK = { kind: "network", message: "test: no network" };
 /** how long the app waits for its pages at Quit: SEND_LIMIT in src-tauri/src/quit.rs */
 const QUIT_LIMIT = 5000;
@@ -37,7 +39,10 @@ const RUST: Record<string, unknown> = {
   "plugin:window|outer_size": { width: 380, height: 560 },
   "plugin:window|inner_size": { width: 380, height: 560 },
 };
-const DONE_BY_RUST = /^(set_|log_message|track|schedule_reminders|hide_|open_main|open_settings|plugin:window\|)/;
+const DONE_BY_RUST = new Set([
+  "hide_quick", "log_message", "schedule_reminders", "set_language", "set_solid_main", "set_tray_icon", "track",
+  "plugin:window|current_monitor", "plugin:window|set_size", "plugin:window|set_theme",
+]);
 /** answered by the mock; which accounts there are and whether they are signed in the computer knows without a network */
 const MOCKED = new Set(["auth_status", "sign_in", "sign_in_cancel", "sign_out", "fetch_feed"]);
 const NEEDS_NETWORK = new Set(["sign_in", "fetch_feed"]);
@@ -191,7 +196,7 @@ export class Desktop {
     if (command === "google_request") return this.request(args as unknown as Request);
     if (MOCKED.has(command)) return this.offline && NEEDS_NETWORK.has(command) ? { error: NO_NETWORK } : this.ask(command, args);
     if (command in RUST) return { value: RUST[command] };
-    if (DONE_BY_RUST.test(command)) return { value: null };
+    if (DONE_BY_RUST.has(command)) return { value: null };
     this.problems.push(`no answer for the command ${command}`);
     return { error: `test: no answer for the command ${command}` };
   }
@@ -203,17 +208,16 @@ export class Desktop {
   }
 
   private async emit(event: string, payload?: unknown): Promise<Answer> {
-    for (const { page, handler } of this.listeners.filter((l) => l.event === event)) {
-      await page
+    // told in order; one that takes its time does not hold back the others
+    await Promise.all(this.listeners.filter((l) => l.event === event).map(({ page, handler }) =>
+      page
         .evaluate(([id, data]) => {
-          const { runCallback } = (window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } }).__TAURI_INTERNALS__;
-          runCallback(id, data);
+          const { runCallback } = (window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => unknown } }).__TAURI_INTERNALS__;
+          return runCallback(id, data);
         }, [handler, { event, id: handler, payload }] as const)
         .catch((e: unknown) => {
-          const isGone = page.isClosed() || /closed|destroyed|navigat/i.test(String(e));
-          if (!isGone) this.problems.push(`a window failed on ${event}: ${String(e)}`);
-        });
-    }
+          if (!page.isClosed() && !String(e).includes(RELOADED)) this.problems.push(`a window failed on ${event}: ${String(e)}`);
+        })));
     return {};
   }
 
@@ -238,10 +242,10 @@ export class Desktop {
   }
 
   private async askGoogle(r: Request): Promise<Answer> {
+    this.taken.push(r);
     const answer = await this.ask("google_request", r);
     // with an expired sign-in Rust has no token to go to Google with
-    if ((answer.error as { kind?: string } | undefined)?.kind === "not_signed_in") return answer;
-    this.taken.push(r);
+    if ((answer.error as { kind?: string } | undefined)?.kind === "not_signed_in") this.taken.splice(this.taken.indexOf(r), 1);
     if (answer.error) return answer;
     if (isWrite(r)) await this.tellGuests(r, answer.value as GoogleEvent | null);
     return this.answerLost(r) ? { error: NO_NETWORK } : answer;
