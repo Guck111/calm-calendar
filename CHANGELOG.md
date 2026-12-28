@@ -14,7 +14,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **The desktop widget gets its events also when the windows were slow to open**: since 0.20.8 it could stay on "Loading…" then until the app was started again. The widget, the tray agenda and quick add now ask again by themselves when they are left waiting.
 - **Settings, quick add, the tray agenda and the reminder window are tried again** when Windows refuses to open them the first time on a busy computer.
 - **A day you deleted from a series stays deleted when you change the whole series**: after you gave a series another time, day, time zone or repeat, Google brought the deleted days back, without a word. Now they stay deleted, the ones deleted on your phone too, and your guests get no extra email about them.
-- **"This and following events" from the middle of a series loses no meeting**: a deleted day could take a meeting you had not deleted along, or come back as a second meeting at another time, and a series with many deleted days took long to save. If the day was deleted together with the following ones while you were saving it, the app says so instead of closing the form as if it was saved.
+- **"This and following events" from the middle of a series no longer loses a meeting**: after days had been deleted from the series, a meeting nobody deleted could go missing or a deleted one could come back. A series with many deleted days is also saved faster. If the event was deleted with the following ones while you were saving it, the app now says so; before, the form closed as if it was saved.
 
 ## 0.21.2 — 2026-12-28
 

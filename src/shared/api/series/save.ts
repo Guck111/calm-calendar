@@ -94,10 +94,9 @@ const needsEveryDay = (draft: EventDraft, master: FullEvent, zone: string): bool
   return "attendees" in edited || ("start" in edited && isMovedFrom(master.start, draft, zone)) || recurrenceEdited(draft);
 };
 
-/** true when a new series was started: from the first occurrence the whole series is changed instead */
-export const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
-  const { send, goes, split: tellSplit, leaveOut } = write;
-  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+/** what a save reads of the series right before it
+ *  @returns days: the ones changed or deleted one by one, those the plan needs; none for a split saved again, which has carried them */
+const readSeries = async (draft: EventDraft, calendarId: string) => {
   // Stryker disable next-line StringLiteral: the only caller comes here with the id of the series
   const read = await getEvent(calendarId, draft.recurringEventId ?? "");
   const master = draft.splitSeries ? { ...read, recurrence: draft.splitSeries } : read;
@@ -108,14 +107,21 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
-  const carriedBefore = Boolean(draft.splitSeries);
   const from = split ?? (needsEveryDay(draft, master, zone) ? NO_OCCURRENCE : undefined);
-  const days = from && !carriedBefore ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
+  const days = from && !draft.splitSeries ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? countBeforeDay(starts as Date[], master, zone, split as Date) : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   // a deletion of this day and the later ones, sent before the save, has cut the series
   if (split && noOccurrenceFrom(master, split, zone, last)) throw { kind: "series_changed", message: t.errors.dayNotInSeries } satisfies AppError;
+  return { master, zone, split, days, countBefore, last };
+};
+
+/** true when a new series was started: from the first occurrence the whole series is changed instead */
+export const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
+  const { send, goes, split: tellSplit, leaveOut } = write;
+  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
     await changeWhole(send, calendarId, draft, master, plan);

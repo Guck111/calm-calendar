@@ -672,7 +672,10 @@ describe("random series with days added and deleted", () => {
     const lines = [rule, ...(added.length ? [`RDATE;TZID=${WARSAW}:${added.map(stamp)}`] : [])];
     put({ ...times, recurrence: lines });
     const [excluded, deleted, live]: string[][] = [[], [], []];
-    for (const day of everything()) (below(5) || day.startsWith(start) || day > "2026-12-01" ? live : below(2) ? excluded : deleted).push(day);
+    for (const day of everything()) {
+      const isKept = below(5) || day.startsWith(start) || day > "2026-12-01";
+      (isKept ? live : pick([excluded, deleted])).push(day);
+    }
     if (excluded.length) put({ ...times, recurrence: [...lines, `EXDATE;TZID=${WARSAW}:${excluded.map(stamp)}`] });
     for (const day of deleted) ask("DELETE", `/${daysOf().find((e) => dayOf(e) === day)?.id}`);
     expect(everything()).toEqual(live);
