@@ -39,6 +39,8 @@ A repository secret with the same name stays available to every workflow until i
    gh attestation verify $file --repo Guck111/calm-calendar --source-ref "refs/tags/$tag" --predicate-type https://spdx.dev/Document/v2.3
    ```
 
+   The release also carries `calm-calendar.intoto.jsonl`, the signed provenance of its installers, `latest.json` and the inventory, written by the `attest` job. With it the first command needs no record from GitHub: add `--bundle calm-calendar.intoto.jsonl`. The inventory attestation of the second command is not in the file.
+
 4. Review the draft, test both upgrade paths and confirm settings and sign-in survive. Publish by hand. Microsoft Store submission remains separate.
 
 ## If something goes wrong

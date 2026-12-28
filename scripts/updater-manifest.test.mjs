@@ -98,7 +98,9 @@ describe("who in the release workflow holds the updater key and the right to pub
     expect(jobs.attest).toContain("name: calm-calendar-windows");
     expect(jobs.attest).toContain("name: calm-calendar-sbom");
     expect(jobs.attest).toContain("sbom-path: calm-calendar.spdx.json");
-    expect(jobs.attest).not.toMatch(/checkout|secrets\.|run: /);
+    expect(jobs.attest).not.toMatch(/checkout|secrets\./);
+    // the job holds the identity that signs attestations, so all it runs is one copy
+    expect(parsed.jobs.attest.steps.filter((step) => step.run).map((step) => step.run)).toEqual(['cp "$BUNDLE" calm-calendar.intoto.jsonl']);
     for (const permission of ["id-token: write", "attestations: write"]) {
       expect(Object.keys(jobs).filter((key) => jobs[key].includes(permission))).toEqual(["attest"]);
     }
@@ -107,6 +109,20 @@ describe("who in the release workflow holds the updater key and the right to pub
     for (const step of attestations) expect(step).toContain("env.INSTALLERS");
     expect(attestations[0]).toContain("latest.json");
     expect(attestations[0]).not.toContain("sbom-path:");
+  });
+
+  it("puts the provenance of the installers beside them, under the name OpenSSF Scorecard looks for", () => {
+    const { steps: attest } = parsed.jobs.attest;
+    const [provenance] = attest.filter((step) => step.uses?.startsWith("actions/attest@"));
+    const [copy] = attest.filter((step) => step.run);
+    expect(copy.env).toEqual({ BUNDLE: `\${{ steps.${provenance.id}.outputs.bundle-path }}` });
+    expect(attest.indexOf(copy)).toBeGreaterThan(attest.findIndex((step) => step.with?.["sbom-path"]));
+    const upload = attest.find((step) => step.with?.name === "calm-calendar-provenance");
+    expect(upload.with).toMatchObject({ path: "calm-calendar.intoto.jsonl", "if-no-files-found": "error" });
+    expect(attest.indexOf(upload)).toBeGreaterThan(attest.indexOf(copy));
+    expect(parsed.jobs.publish.steps.map((step) => step.with?.name)).toContain("calm-calendar-provenance");
+    const [release] = parsed.jobs.publish.steps.filter((step) => step.uses?.startsWith("softprops/action-gh-release@"));
+    expect(release.with.files.split("\n").map((line) => line.trim())).toContain("calm-calendar.intoto.jsonl");
   });
 
   it("the key reaches only the step that signs, in a job that runs no code of the repository or its dependencies", () => {
@@ -190,14 +206,21 @@ describe("files that pass between the jobs of the release workflow", () => {
   it("the release gets every file it lists from the artifacts its job downloads", () => {
     const [release] = jobs.publish.steps.filter((step) => step.uses?.startsWith("softprops/action-gh-release@"));
     expect(release.with.fail_on_unmatched_files).toBe(true);
-    expect(lines(release.with.files).filter((file) => !received("publish").includes(file))).toEqual([]);
-    expect(received("publish")).toContain(release.with.body_path);
+    // only what is downloaded by the time the release is made
+    const available = received("publish", upTo(jobs.publish.steps, jobs.publish.steps.indexOf(release)));
+    expect(lines(release.with.files).filter((file) => !available.includes(file))).toEqual([]);
+    expect(available).toContain(release.with.body_path);
   });
 
   it("the attestations name the files the attest job downloads", () => {
     const named = stepsOf("attest", "attest").flatMap((step) => [...lines(step.with["subject-path"]), ...(step.with["sbom-path"] ? [step.with["sbom-path"]] : [])]);
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((file) => !received("attest").includes(file))).toEqual([]);
+  });
+
+  it("the provenance covers the installers, the update manifest and the inventory", () => {
+    const [provenance] = stepsOf("attest", "attest");
+    expect(lines(provenance.with["subject-path"]).sort()).toEqual([...lines(env.INSTALLERS), MANIFEST, "calm-calendar.spdx.json"].sort());
   });
 
   it("signing finds the unsigned installers where the build left them", () => {
