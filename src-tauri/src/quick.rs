@@ -92,16 +92,9 @@ pub fn show(app: &AppHandle) {
     let w = match app.get_webview_window(QUICK) {
         Some(w) => w,
         None => {
-            match window(app).build() {
-                Ok(w) => {
-                    desktop::round_corners(&w);
-                    w
-                }
-                Err(e) => {
-                    log::error!("quick add window: {e}");
-                    return;
-                }
-            }
+            let Some(w) = desktop::make(app, QUICK, || window(app).build()) else { return };
+            desktop::round_corners(&w);
+            w
         }
     };
     if let Some(pos) = position(app) {

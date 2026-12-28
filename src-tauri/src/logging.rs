@@ -82,6 +82,20 @@ pub fn update_check(answer: &str) {
     log::info!(target: "diagnostic", diagnostic = answer.as_str(); "{answer}");
 }
 
+/// A window Windows or WebView2 refused, with the reason in codes
+pub fn window_not_made(window: &str, e: &tauri::Error) {
+    let diagnostic = format!("{} window not made: {}", crate::telemetry::window_label(window), names_and_code(&format!("{e:?}")));
+    log::error!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{diagnostic}: {e}");
+}
+
+/// The names of an error in our and the library's code and the code of Windows, without any text: that may have a path
+/// with the name of the person
+fn names_and_code(error: &str) -> String {
+    let names = error.split(|c: char| !c.is_ascii_alphanumeric() && c != '(').next().unwrap_or_default().trim_end_matches('(').replace('(', " ");
+    let code = error.match_indices("0x").map(|(at, _)| &error[at + 2..]).find_map(|rest| rest.get(..8).filter(|code| code.chars().all(|c| c.is_ascii_hexdigit())));
+    code.map_or(names.clone(), |code| format!("{names} 0x{code}"))
+}
+
 /// WebView2 lost the page of a window: codes only
 pub fn page_failed(window: &str, what: &str) {
     page_line(format!("page of {}: {what}", crate::telemetry::window_label(window)));
@@ -236,6 +250,17 @@ mod tests {
         let (_, _, logger) = builder(release, [Target::new(TargetKind::Dispatch(target))]).split(app.handle()).unwrap();
         write(logger.as_ref());
         lines.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_window_that_was_not_made_is_logged_by_names_and_a_code_without_the_text() {
+        let refused = r#"Runtime(CreateWebview(WebView2Error(WindowsError(Error { code: HRESULT(0x8007139F), message: "C:\Users\Anna" }))))"#;
+        assert_eq!(names_and_code(refused), "Runtime CreateWebview WebView2Error WindowsError Error 0x8007139F");
+        assert_eq!(names_and_code(r#"Io("C:\Users\Anna 0xZZ")"#), "Io");
+        assert_eq!(names_and_code("WindowNotFound"), "WindowNotFound");
+        capture();
+        window_not_made("settings", &tauri::Error::WindowLabelAlreadyExists("private".into()));
+        assert_eq!(release_lines("settings window not made"), ["ERROR settings window not made: WindowLabelAlreadyExists"]);
     }
 
     #[test]

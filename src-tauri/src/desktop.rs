@@ -320,6 +320,28 @@ pub fn round_corners<R: Runtime>(w: &WebviewWindow<R>) {
 #[cfg(not(windows))]
 pub fn round_corners<R: Runtime>(_w: &WebviewWindow<R>) {}
 
+/// Windows may refuse a window on a busy computer, and a second click may ask for it while the first is still making it
+const SECOND_TRY_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// The window, made at the first try or the second, or the one that is there by then
+pub fn make<R: Runtime>(app: &AppHandle<R>, label: &str, build: impl Fn() -> tauri::Result<WebviewWindow<R>>) -> Option<WebviewWindow<R>> {
+    let once = || {
+        let e = match build() {
+            Ok(made) => return Some(made),
+            Err(e) => e,
+        };
+        let there = window(app, label);
+        if there.is_none() {
+            crate::logging::window_not_made(label, &e);
+        }
+        there
+    };
+    once().or_else(|| {
+        std::thread::sleep(SECOND_TRY_AFTER);
+        once()
+    })
+}
+
 pub fn alert_window(app: &AppHandle) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
     WebviewWindowBuilder::new(app, ALERT, tauri::WebviewUrl::App("index.html?window=alert".into()))
         .title(app_title(app))
@@ -341,12 +363,9 @@ pub fn show_alert(app: &AppHandle) {
         page_opened(app, ALERT);
         return;
     }
-    match alert_window(app).build() {
-        Ok(w) => {
-            round_corners(&w);
-            let _ = w.set_focus();
-        }
-        Err(e) => log::error!("alert window: {e}"),
+    if let Some(w) = make(app, ALERT, || alert_window(app).build()) {
+        round_corners(&w);
+        let _ = w.set_focus();
     }
 }
 
@@ -429,16 +448,9 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let w = match window(app, AGENDA) {
         Some(w) => w,
         None => {
-            match agenda_window(app).build() {
-                Ok(w) => {
-                    round_corners(&w);
-                    w
-                }
-                Err(e) => {
-                    log::error!("agenda window: {e}");
-                    return;
-                }
-            }
+            let Some(w) = make(app, AGENDA, || agenda_window(app).build()) else { return };
+            round_corners(&w);
+            w
         }
     };
     if w.is_visible().unwrap_or(false) {
@@ -732,6 +744,26 @@ mod tests {
         assert_eq!(comes(), (true, false));
         build(AGENDA);
         assert_eq!(comes(), (true, true));
+    }
+
+    #[test]
+    fn a_window_refused_once_is_made_at_the_second_try_and_one_made_meanwhile_is_taken() {
+        crate::test_log::capture();
+        let app = tauri::test::mock_app();
+        let build = || WebviewWindowBuilder::new(&app, ALERT, Default::default()).build();
+        let tries = std::cell::Cell::new(0);
+        let refused = |times: u32| {
+            tries.set(tries.get() + 1);
+            if tries.get() <= times { Err(tauri::Error::WindowNotFound) } else { build() }
+        };
+        assert!(make(app.handle(), ALERT, || refused(9)).is_none());
+        assert_eq!(tries.replace(0), 2);
+        assert_eq!(crate::test_log::release_lines("alert window not made").len(), 2);
+        assert_eq!(make(app.handle(), ALERT, || refused(1)).unwrap().label(), ALERT);
+        assert_eq!(tries.get(), 2);
+        // the second click: the label is taken
+        assert_eq!(make(app.handle(), ALERT, build).unwrap().label(), ALERT);
+        assert_eq!(crate::test_log::release_lines("alert window not made").len(), 3);
     }
 
     #[test]

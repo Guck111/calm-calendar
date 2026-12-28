@@ -28,19 +28,15 @@ pub fn show(app: &AppHandle, section: Option<&str>) {
         desktop::page_opened(app, SETTINGS);
         return;
     }
-    match window(app, section).and_then(|builder| builder.build()) {
-        Ok(w) => {
-            desktop::round_corners(&w);
-            if let Some(pos) = app.get_webview_window(desktop::MAIN).and_then(|m| centered(&m, &w)) {
-                let _ = w.set_position(pos);
-            } else {
-                let _ = w.center();
-            }
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
-        Err(e) => log::error!("settings window: {e}"),
+    let Some(w) = desktop::make(app, SETTINGS, || window(app, section)?.build()) else { return };
+    desktop::round_corners(&w);
+    if let Some(pos) = app.get_webview_window(desktop::MAIN).and_then(|m| centered(&m, &w)) {
+        let _ = w.set_position(pos);
+    } else {
+        let _ = w.center();
     }
+    let _ = w.show();
+    let _ = w.set_focus();
 }
 
 pub fn window<'a>(app: &'a AppHandle, section: Option<&str>) -> tauri::Result<WebviewWindowBuilder<'a, Wry, AppHandle>> {
