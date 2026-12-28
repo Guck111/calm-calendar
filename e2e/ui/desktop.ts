@@ -18,7 +18,7 @@ const NO_NETWORK = { kind: "network", message: "test: no network" };
 /** how long the app waits for its pages at Quit: SEND_LIMIT in src-tauri/src/quit.rs */
 const QUIT_LIMIT = 5000;
 
-/** What Rust answers when nothing special happens. A command that is not here fails the call: the test has to know of it */
+/** What Rust answers when nothing special happens. A command that is not here fails the test: it has to be added */
 const RUST: Record<string, unknown> = {
   windows_languages: ["en-GB"],
   first_run: false,
@@ -74,8 +74,10 @@ export class Desktop {
   private listeners: Listener[] = [];
   private quitting?: { waitsFor: Set<Page>; settled: () => void };
   private held: { fits: (r: Request) => boolean; until: Promise<void> }[] = [];
-  /** every request Google took, in the order it took them */
+  /** every request that reached Google, one it refused too, in the order they came */
   readonly taken: Request[] = [];
+  /** what no journey may bring: the test fails at its end */
+  readonly problems: string[] = [];
   /** no network: nothing reaches Google */
   offline = false;
   /** Google does what these requests ask for, and the network goes before its answer comes */
@@ -101,7 +103,8 @@ export class Desktop {
     const answered = new Promise<void>((done) => (settled = done));
     this.quitting = { waitsFor: new Set(this.windows), settled };
     await this.emit("quit-asked");
-    await Promise.race([answered, new Promise((done) => setTimeout(done, QUIT_LIMIT))]);
+    const inTime = await Promise.race([answered.then(() => true), new Promise((done) => setTimeout(done, QUIT_LIMIT))]);
+    if (!inTime) this.problems.push("a window did not answer Quit in time");
     this.quitting = undefined;
     await this.end();
   }
@@ -125,13 +128,16 @@ export class Desktop {
     };
   }
 
-  /** the changes Google took, as "DELETE p1"; with the calendar when it matters use `taken` */
+  /** how many requests are held now */
+  waiting = 0;
+
+  /** the changes Google was asked for, as "DELETE p1"; with the calendar when it matters use `taken` */
   writes(): string[] {
     return this.changes().map((r) => `${r.method} ${eventIdOf(r) || "new"}`);
   }
 
   changes(): Request[] {
-    return this.taken.filter((r) => r.method !== "GET");
+    return this.taken.filter(isWrite);
   }
 
   /** what Google has in a calendar in the two weeks from Monday 9 November */
@@ -156,11 +162,11 @@ export class Desktop {
     await this.google.evaluate(() => localStorage.setItem("calm.mockExpired", "true"));
   }
 
-  /** Google is asked nothing for a second: what the app would send by itself has been sent */
+  /** Nothing is on its way to Google and nothing new comes, held requests aside: what the app would send by itself has been sent */
   async quiet(): Promise<void> {
-    for (let before = -1; before !== this.asked; ) {
+    for (let before = -1; before !== this.asked || this.onTheWay > 0; ) {
       before = this.asked;
-      await new Promise((done) => setTimeout(done, 1000));
+      await new Promise((done) => setTimeout(done, 500));
     }
   }
 
@@ -186,6 +192,7 @@ export class Desktop {
     if (MOCKED.has(command)) return this.offline && NEEDS_NETWORK.has(command) ? { error: NO_NETWORK } : this.ask(command, args);
     if (command in RUST) return { value: RUST[command] };
     if (DONE_BY_RUST.test(command)) return { value: null };
+    this.problems.push(`no answer for the command ${command}`);
     return { error: `test: no answer for the command ${command}` };
   }
 
@@ -202,22 +209,41 @@ export class Desktop {
           const { runCallback } = (window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } }).__TAURI_INTERNALS__;
           runCallback(id, data);
         }, [handler, { event, id: handler, payload }] as const)
-        // the window was closed or reloaded meanwhile
-        .catch(() => {});
+        .catch((e: unknown) => {
+          const isGone = page.isClosed() || /closed|destroyed|navigat/i.test(String(e));
+          if (!isGone) this.problems.push(`a window failed on ${event}: ${String(e)}`);
+        });
     }
     return {};
   }
 
   private asked = 0;
+  private onTheWay = 0;
 
   private async request(r: Request): Promise<Answer> {
     this.asked += 1;
     if (this.offline) return { error: NO_NETWORK };
-    await Promise.all(this.held.filter((h) => h.fits(r)).map((h) => h.until));
+    const holds = this.held.filter((h) => h.fits(r)).map((h) => h.until);
+    if (holds.length) {
+      this.waiting += 1;
+      await Promise.all(holds);
+      this.waiting -= 1;
+    }
+    this.onTheWay += 1;
+    try {
+      return await this.askGoogle(r);
+    } finally {
+      this.onTheWay -= 1;
+    }
+  }
+
+  private async askGoogle(r: Request): Promise<Answer> {
     const answer = await this.ask("google_request", r);
-    if (answer.error) return answer;
+    // with an expired sign-in Rust has no token to go to Google with
+    if ((answer.error as { kind?: string } | undefined)?.kind === "not_signed_in") return answer;
     this.taken.push(r);
-    if (r.method !== "GET") await this.tellGuests(r, answer.value as GoogleEvent | null);
+    if (answer.error) return answer;
+    if (isWrite(r)) await this.tellGuests(r, answer.value as GoogleEvent | null);
     return this.answerLost(r) ? { error: NO_NETWORK } : answer;
   }
 
@@ -286,6 +312,7 @@ export const test = base.extend<{ desktop: Desktop }>({
       return page;
     });
     await use(windows.desktop);
+    expect(windows.desktop.problems).toEqual([]);
   },
 });
 

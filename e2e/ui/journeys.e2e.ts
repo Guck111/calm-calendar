@@ -34,6 +34,9 @@ const restart = async (desktop: Desktop): Promise<Page> => {
   return desktop.open();
 };
 
+// a journey starts the app up to four times
+test.describe.configure({ timeout: 90_000 });
+
 test.describe("an event deleted", () => {
   test("right after it was moved, then Quit: it is gone, and nothing else is", async ({ desktop, t }) => {
     const main = await desktop.open();
@@ -101,6 +104,8 @@ test.describe("an event deleted", () => {
     // the person is quicker than the app, which asks for the calendars first and sends what waits after that
     const answer = desktop.hold((r) => r.path.endsWith("/calendarList"));
     desktop.offline = false;
+    await main.getByRole("button", { name: t.toolbar.refresh }).click();
+    await expect.poll(() => desktop.waiting).toBeGreaterThan(0);
     await moveByCommand(main, t, "Dentist", t.commands.hourLater);
     await expect.poll(() => desktop.writes()).toEqual(["PATCH p1"]);
     await expect(undoLine(main)).toContainText(t.editor.undoMoved("Dentist"));
@@ -164,6 +169,8 @@ test.describe("a meeting between two accounts of the person", () => {
     await expect(main.locator("main button[title]").filter({ hasText: "Budget with myself" })).toHaveCount(1);
     await pressDelete(main, t, "Budget with myself");
     await desktop.quit();
+    // sent by Quit, not by the next start
+    expect(await starts(desktop)).toEqual([[], []]);
 
     const again = await desktop.open();
     await expect(eventBlock(again, "Spanish class")).toBeVisible();
@@ -201,8 +208,18 @@ test.describe("a series", () => {
       end: { dateTime: "2026-11-02T08:30:00+01:00", timeZone: "Europe/Warsaw" },
     }));
 
+  /** the days it is on screen, a day twice if it is there twice */
   const swims = async (page: Page) =>
-    Object.entries(await blocksByDay(page)).filter(([, titles]) => titles.includes("Swimming")).map(([day]) => day);
+    Object.entries(await blocksByDay(page)).flatMap(([day, titles]) => titles.filter((title) => title === "Swimming").map(() => day));
+  /** the days in Google from 9 to 20 November, as "12 08:00 Swimming" */
+  const swimsInGoogle = async (desktop: Desktop) =>
+    (await desktop.events(ME))
+      .filter(({ summary }) => summary?.startsWith("Swimming"))
+      .map(({ start, summary }) => {
+        // Warsaw is an hour ahead of UTC in November
+        const local = new Date(Date.parse(start.dateTime as string) + 3_600_000).toISOString();
+        return `${Number(local.slice(8, 10))} ${local.slice(11, 16)} ${summary}`;
+      });
   const choose = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true }).click();
   const deleteDay = async (page: Page, t: Dict, day: number, scope: string) => {
     await (await blockOn(page, "Swimming", day)).click();
@@ -232,6 +249,10 @@ test.describe("a series", () => {
     await expect(await blockOn(again, "Swimming", 11)).toHaveAttribute("title", /^08:30–09:00 /);
     await expect(await blockOn(again, "Swimming with Ola", 12)).toHaveAttribute("title", /^08:30–09:00 /);
     expect(await swims(again)).toEqual(["9", "10", "11", "13"]);
+    expect(await swimsInGoogle(desktop)).toEqual([
+      "9 08:00 Swimming", "10 08:00 Swimming", "11 08:30 Swimming", "12 08:30 Swimming with Ola", "13 08:30 Swimming",
+      ...[16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`),
+    ]);
     await again.getByRole("button", { name: t.toolbar.forward }).click();
     await expect(await blockOn(again, "Swimming", 16)).toHaveAttribute("title", /^08:30–09:00 /);
   });
@@ -247,6 +268,7 @@ test.describe("a series", () => {
     await again.getByRole("button", { name: t.toolbar.forward }).click();
     await blockOn(again, "Swimming", 16);
     await expect.poll(() => swims(again)).toEqual(["16", "17", "18", "19", "20"]);
+    expect(await swimsInGoogle(desktop)).toEqual([9, 10, 11, 13, 16, 17, 18, 19, 20].map((day) => `${day} 08:00 Swimming`));
   });
 });
 
@@ -319,6 +341,7 @@ test.describe("a new event", () => {
     await pressDelete(main, t, "Call the plumber");
     await expect(inWidget(widget, "Call the plumber")).toHaveCount(0);
     await desktop.quit();
+    expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "DELETE"]);
 
     const again = await desktop.open();
     const widgetAgain = await desktop.open("widget");
