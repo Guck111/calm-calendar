@@ -1,0 +1,294 @@
+// Whole journeys of a deletion that meets something else on its way: a change by a colleague, another deletion, a sign-out,
+// Google that does not answer. Each ends after a new start with what Google has, what it was asked for and what is on screen.
+// They say nothing of what is on screen before Google has taken the deletion, but for the pause, where it stays hidden.
+import type { Page } from "@playwright/test";
+import { type Desktop, expect, ME, test, WORK } from "./desktop";
+import { blockOn, dialog, eventBlock, undoLine } from "./fixtures";
+import { at, choose, closeUndo, deleteDay, type Dict, emails, moveByCommand, pressDelete, putSwimming, restart, starts, swims, swimsInGoogle, undo } from "./journey-steps";
+
+// a journey starts the app up to four times
+test.describe.configure({ timeout: 90_000 });
+
+const refresh = (page: Page, t: Dict) => page.getByRole("button", { name: t.toolbar.refresh }).click();
+
+const signOut = async (page: Page, t: Dict, account: string) => {
+  await page.getByTitle(t.accounts.signOutTitle(account)).click();
+  await page.getByRole("button", { name: t.accounts.confirmSignOut }).click();
+};
+
+test.describe("an event deleted", () => {
+  const ANNA = { email: "anna@example.com", responseStatus: "accepted" };
+  const ORGANIZER = { email: ME, self: true, organizer: true, responseStatus: "accepted" };
+  const putReview = (desktop: Desktop, more = {}) =>
+    desktop.put(ME, { id: "review", summary: "Budget review", start: { dateTime: at(10) }, end: { dateTime: at(11) }, organizer: { email: ME, self: true }, ...more });
+
+  test("without a network while a colleague moves it to another day: it is gone once there is one, with one email", async ({ desktop, t }) => {
+    await putReview(desktop, { attendees: [ORGANIZER, ANNA] });
+    const main = await desktop.open();
+    desktop.offline = true;
+    await pressDelete(main, t, "Budget review");
+    await closeUndo(main, t);
+    await desktop.change(ME, "review", { start: { dateTime: "2026-11-13T13:00:00.000Z" }, end: { dateTime: "2026-11-13T14:00:00.000Z" } });
+    desktop.offline = false;
+    await refresh(main, t);
+    await expect.poll(() => desktop.writes()).toEqual(["DELETE review"]);
+    await expect(eventBlock(main, "Budget review")).toHaveCount(0);
+
+    const again = await restart(desktop);
+    await expect(eventBlock(again, "Spanish class")).toBeVisible();
+    await expect(eventBlock(again, "Budget review")).toHaveCount(0);
+    expect(await desktop.titles(ME)).not.toContain("Budget review");
+    expect(emails(desktop, "review")).toEqual([["DELETE", ME, "all"]]);
+    expect(desktop.writes()).toEqual(["DELETE review"]);
+  });
+
+  test("after a move, with a guest added in Google meanwhile, then Quit: it is gone, and the guest gets an email of each", async ({ desktop, t }) => {
+    await putReview(desktop);
+    const main = await desktop.open();
+    await desktop.change(ME, "review", { attendees: [ORGANIZER, ANNA] });
+    await moveByCommand(main, t, "Budget review", t.commands.hourLater);
+    await expect(undoLine(main)).toContainText(t.editor.undoMoved("Budget review"));
+    expect((await desktop.events(ME)).find((e) => e.id === "review")).toMatchObject({ attendees: [ORGANIZER, ANNA] });
+    await pressDelete(main, t, "Budget review");
+    await desktop.quit();
+    // sent by then, not by the next start
+    const both = [["PATCH", ME, "all"], ["DELETE", ME, "all"]];
+    expect(emails(desktop, "review")).toEqual(both);
+    const again = await desktop.open();
+    await expect(eventBlock(again, "Spanish class")).toBeVisible();
+    await expect(eventBlock(again, "Budget review")).toHaveCount(0);
+    expect(await desktop.titles(ME)).not.toContain("Budget review");
+    expect(emails(desktop, "review")).toEqual(both);
+  });
+
+  for (const network of [true, false]) {
+    test(`right after it was saved to another calendar, ${network ? "" : "without a network, "}then Quit: neither calendar has it`, async ({ desktop, t }) => {
+      const main = await desktop.open();
+      const before = await desktop.titles(ME);
+      await eventBlock(main, "Dentist").click();
+      await dialog(main).getByRole("button", { name: t.editor.edit }).click();
+      await dialog(main).getByRole("combobox", { name: t.common.calendar }).selectOption({ label: "Fitness" });
+      await choose(main, t.common.save);
+      await expect(dialog(main)).toBeHidden();
+      if (!network) {
+        // the calendars are read again after the save
+        await desktop.quiet();
+        desktop.offline = true;
+      }
+      await pressDelete(main, t, "Dentist");
+      await desktop.quit();
+      expect(desktop.writes()).toEqual(network ? ["POST p1", "DELETE p1"] : ["POST p1"]);
+
+      desktop.offline = false;
+      const again = await desktop.open();
+      await expect.poll(() => desktop.writes()).toEqual(["POST p1", "DELETE p1"]);
+      await expect(eventBlock(again, "Spanish class")).toBeVisible();
+      await expect(eventBlock(again, "Dentist")).toHaveCount(0);
+      expect(await desktop.titles(ME)).toEqual(before.filter((title) => title !== "Dentist"));
+      expect(await desktop.titles("fitness")).not.toContain("Dentist");
+      expect(desktop.writes(desktop.accepted())).toEqual(["POST p1", "DELETE p1"]);
+    });
+  }
+
+  test("then the account signed out and in again: it does not come back", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    await pressDelete(main, t, "Dentist");
+    await signOut(main, t, ME);
+    await expect(eventBlock(main, "Spanish class")).toHaveCount(0);
+    expect(desktop.writes()).toEqual(["DELETE p1"]);
+    await main.getByRole("button", { name: t.accounts.add }).click();
+    await expect(eventBlock(main, "Spanish class")).toBeVisible();
+    await expect(eventBlock(main, "Dentist")).toHaveCount(0);
+
+    const again = await restart(desktop);
+    await expect(eventBlock(again, "Spanish class")).toBeVisible();
+    await expect(eventBlock(again, "Dentist")).toHaveCount(0);
+    expect(desktop.writes()).toEqual(["DELETE p1"]);
+  });
+
+  for (const network of [true, false]) {
+    test(`after another one, ${network ? "" : "without a network, "}and only the second taken back, then Quit: the first is gone, the second stays`, async ({ desktop, t }) => {
+      const main = await desktop.open();
+      const before = await desktop.titles(ME);
+      desktop.offline = !network;
+      await pressDelete(main, t, "Dentist");
+      await pressDelete(main, t, "Spanish class");
+      await expect(undoLine(main)).toContainText(t.editor.undoDeleted("Spanish class"));
+      await undo(main, t);
+      await desktop.quit();
+      expect(desktop.writes()).toEqual(network ? ["DELETE p1"] : []);
+
+      desktop.offline = false;
+      const again = await desktop.open();
+      await expect.poll(() => desktop.writes()).toEqual(["DELETE p1"]);
+      await expect(eventBlock(again, "Spanish class")).toBeVisible();
+      await expect(eventBlock(again, "Dentist")).toHaveCount(0);
+      expect(await desktop.titles(ME)).toEqual(before.filter((title) => title !== "Dentist"));
+      expect(desktop.writes()).toEqual(["DELETE p1"]);
+    });
+  }
+
+  test("while Google refuses too many requests, then Quit: it stays off the screen and goes once the pause is over", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.limited.add(ME);
+    await pressDelete(main, t, "Dentist");
+    await closeUndo(main, t);
+    await expect.poll(() => desktop.writes()).toEqual(["DELETE p1"]);
+    await desktop.quiet();
+    await expect(eventBlock(main, "Dentist")).toHaveCount(0);
+    const paused = await restart(desktop);
+    await expect(eventBlock(paused, "Team standup")).toBeVisible();
+    await expect(eventBlock(paused, "Dentist")).toHaveCount(0);
+    expect(await desktop.titles(ME)).toContain("Dentist");
+    // at most one more try at the start, not one after another
+    expect(desktop.writes().length).toBeLessThanOrEqual(2);
+
+    desktop.limited.clear();
+    await expect.poll(() => desktop.writes(desktop.accepted())).toEqual(["DELETE p1"]);
+    const again = await restart(desktop);
+    await expect(eventBlock(again, "Spanish class")).toBeVisible();
+    await expect(eventBlock(again, "Dentist")).toHaveCount(0);
+    expect(await desktop.titles(ME)).not.toContain("Dentist");
+    expect(desktop.writes(desktop.accepted())).toEqual(["DELETE p1"]);
+  });
+});
+
+test.describe("a meeting between two accounts of the person, deleted", () => {
+  test.beforeEach(({ desktop }) => desktop.putSharedMeeting("shared1", "Budget with myself", at(10), at(11)));
+
+  for (const [silent, whose] of [[WORK, "the organizer's"], [ME, "the guest's"]]) {
+    test(`while ${whose} account is silent, then Quit: it leaves both once that one answers, with one email`, async ({ desktop, t }) => {
+      const main = await desktop.open();
+      desktop.silent.add(silent);
+      await pressDelete(main, t, "Budget with myself");
+      await closeUndo(main, t);
+      await desktop.quiet();
+      await restart(desktop);
+      await desktop.quit();
+      expect(desktop.changes().some((r) => r.account === silent && r.refused)).toBe(true);
+
+      desktop.silent.clear();
+      const again = await desktop.open();
+      await expect.poll(() => starts(desktop, "shared1")).toEqual([[], []]);
+      await expect(eventBlock(again, "Spanish class")).toBeVisible();
+      await expect(eventBlock(again, "Budget with myself")).toHaveCount(0);
+      const later = await restart(desktop);
+      await expect(eventBlock(later, "Spanish class")).toBeVisible();
+      await expect(eventBlock(later, "Budget with myself")).toHaveCount(0);
+      expect(await starts(desktop, "shared1")).toEqual([[], []]);
+      expect(emails(desktop, "shared1", desktop.accepted()).filter(([, , to]) => to)).toEqual([["DELETE", "work", "all"]]);
+    });
+  }
+});
+
+test.describe("a series", () => {
+  test.beforeEach(({ desktop }) => putSwimming(desktop));
+
+  const EIGHT = (days: number[]) => days.map((day) => `${day} 08:00 Swimming`);
+
+  /** the series on both weeks after a new start */
+  const expectDays = async (page: Page, t: Dict, thisWeek: number[], next: number[]) => {
+    await expect(eventBlock(page, "Spanish class")).toBeVisible();
+    await expect.poll(() => swims(page)).toEqual(thisWeek.map(String));
+    await page.getByRole("button", { name: t.toolbar.forward }).click();
+    await expect(eventBlock(page, "Team standup")).toBeVisible();
+    await expect.poll(() => swims(page)).toEqual(next.map(String));
+  };
+
+  test("one day deleted without a network while a colleague moves it: only that day is gone once there is one", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await deleteDay(main, t, 12, t.scope.this);
+    await closeUndo(main, t);
+    const day = "swim_20261112T070000Z";
+    await desktop.change(ME, day, { start: { dateTime: "2026-11-13T13:00:00.000Z" }, end: { dateTime: "2026-11-13T13:30:00.000Z" } });
+    desktop.offline = false;
+    await refresh(main, t);
+    await expect.poll(() => desktop.writes()).toEqual([`DELETE ${day}`]);
+
+    const again = await restart(desktop);
+    await expectDays(again, t, [9, 10, 11, 13], [16, 17, 18, 19, 20]);
+    expect(await swimsInGoogle(desktop)).toEqual(EIGHT([9, 10, 11, 13, 16, 17, 18, 19, 20]));
+    expect(desktop.writes()).toEqual([`DELETE ${day}`]);
+  });
+
+  test("this and following deleted without a network while a colleague moves one of those days: all of them are gone once there is one", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await deleteDay(main, t, 11, t.scope.following);
+    await closeUndo(main, t);
+    await desktop.change(ME, "swim_20261118T070000Z", { start: { dateTime: "2026-11-19T13:00:00.000Z" }, end: { dateTime: "2026-11-19T13:30:00.000Z" } });
+    desktop.offline = false;
+    await refresh(main, t);
+    await expect.poll(() => desktop.writes()).toEqual(["PATCH swim"]);
+
+    const again = await restart(desktop);
+    await expectDays(again, t, [9, 10], []);
+    expect(await swimsInGoogle(desktop)).toEqual(EIGHT([9, 10]));
+    expect(desktop.writes()).toEqual(["PATCH swim"]);
+  });
+
+  test("one day deleted without a network, then this and following deleted from an earlier one, then Quit: the days before stay", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await deleteDay(main, t, 13, t.scope.this);
+    await closeUndo(main, t);
+    await deleteDay(main, t, 11, t.scope.following);
+    await desktop.quit();
+    expect(desktop.writes()).toEqual([]);
+
+    desktop.offline = false;
+    const online = await desktop.open();
+    await expect.poll(() => swimsInGoogle(desktop)).toEqual(EIGHT([9, 10]));
+    await expect.poll(() => swims(online)).toEqual(["9", "10"]);
+    const again = await restart(desktop);
+    await expectDays(again, t, [9, 10], []);
+    expect(await swimsInGoogle(desktop)).toEqual(EIGHT([9, 10]));
+    // the deletion of the one day may go first, but nothing goes twice or after the cut
+    expect(["PATCH swim", "DELETE swim_20261113T070000Z,PATCH swim"]).toContain(desktop.writes().join());
+  });
+
+  test("one day deleted without a network, then this and following moved from an earlier one: that day stays deleted", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await deleteDay(main, t, 13, t.scope.this);
+    await closeUndo(main, t);
+    desktop.offline = false;
+    const online = await restart(desktop);
+    await expect.poll(() => desktop.writes()).toEqual(["DELETE swim_20261113T070000Z"]);
+    await (await blockOn(online, "Swimming", 11)).click();
+    await choose(online, t.editor.edit);
+    await dialog(online).getByLabel(t.editor.startTime).fill("08:30");
+    await dialog(online).getByLabel(t.editor.endTime).fill("09:00");
+    await choose(online, t.common.save);
+    await choose(online, t.scope.following);
+    await expect(dialog(online)).toBeHidden();
+
+    const again = await restart(desktop);
+    await expectDays(again, t, [9, 10, 11, 12], [16, 17, 18, 19, 20]);
+    expect(await swimsInGoogle(desktop)).toEqual([...EIGHT([9, 10]), ...[11, 12, 16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`)]);
+  });
+
+  test("one day deleted, then the whole series moved to another time: every other day is there once, at the new time", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    await deleteDay(main, t, 12, t.scope.this);
+    await closeUndo(main, t);
+    await expect.poll(() => desktop.writes()).toEqual(["DELETE swim_20261112T070000Z"]);
+    await main.getByRole("button", { name: t.toolbar.back }).click();
+    // the series starts here: "this and following" is the whole of it
+    await (await blockOn(main, "Swimming", 2)).click();
+    await choose(main, t.editor.edit);
+    await dialog(main).getByLabel(t.editor.startTime).fill("08:30");
+    await dialog(main).getByLabel(t.editor.endTime).fill("09:00");
+    await choose(main, t.common.save);
+    await choose(main, t.scope.following);
+    await expect(dialog(main)).toBeHidden();
+
+    const again = await restart(desktop);
+    await expect(await blockOn(again, "Swimming", 11)).toHaveAttribute("title", /^08:30–09:00 /);
+    // of the 12th nothing is said: Google brings it back with the new time
+    const others = [9, 10, 11, 13, 16, 17, 18, 19, 20];
+    expect((await swimsInGoogle(desktop)).filter((day) => !day.startsWith("12 "))).toEqual(others.map((day) => `${day} 08:30 Swimming`));
+    expect((await swims(again)).filter((day) => day !== "12")).toEqual(["9", "10", "11", "13"]);
+  });
+});
