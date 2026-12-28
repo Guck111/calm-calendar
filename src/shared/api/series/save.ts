@@ -11,8 +11,8 @@ import { notInGoogle } from "@/shared/api/repeated-save";
 import type { Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { type CarriedDay, type FollowingPlan, hasCount, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
-import { changedDaysFrom, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
+import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
+import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
 
@@ -90,6 +90,12 @@ const changeWhole = async (send: Send, calendarId: string, draft: EventDraft, ma
   await giveAnswersBack(send, calendarId, draft, plan.days, seriesSaved(draft, plan.patch));
 };
 
+/** a change of the whole series after which Google gives its days other guests' answers, or forgets which ones were deleted */
+const needsEveryDay = (draft: EventDraft, master: FullEvent, zone: string): boolean => {
+  const edited = changedFields(draftToBody(draft), draft.baseline);
+  return "attendees" in edited || ("start" in edited && isMovedFrom(master.start, draft, zone)) || recurrenceEdited(draft);
+};
+
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 export const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
   const { send, goes, split: tellSplit, leaveOut } = write;
@@ -105,11 +111,10 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
-  const guestsEdited = "attendees" in changedFields(draftToBody(draft), draft.baseline);
-  const from = split ?? (guestsEdited ? NO_OCCURRENCE : undefined);
+  const from = split ?? (needsEveryDay(draft, master, zone) ? NO_OCCURRENCE : undefined);
   const days = from && !carriedBefore ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
-  const countBefore = needCount ? (starts as Date[]).filter((at) => at < (split as Date)).length : 0;
+  const countBefore = needCount ? countBeforeDay(starts as Date[], master, zone, split as Date) : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {

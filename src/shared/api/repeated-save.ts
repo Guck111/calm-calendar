@@ -1,7 +1,8 @@
 // A save repeated after a lost answer: what Google already has is not sent again.
-import { type FullEvent, instant } from "./google-events";
+import { type FullEvent, sameTime } from "./google-events";
 import { addressOf } from "./guest-lists";
 import { sameLines } from "./series/plan";
+import { excludedTimes, withoutExcluded } from "@/shared/lib/rrule";
 import type { Attendee, EventTime } from "./types";
 
 /** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
@@ -10,14 +11,13 @@ const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
   return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
 };
 
-const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
-  sent.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
-
-/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order */
-const sameRecurrence = (sent: string[], now: string[]): boolean => {
+/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order; the days taken
+ *  out are compared by their time, however it is written */
+const sameRecurrence = (sent: string[], now: string[], zone?: string): boolean => {
   const values = (part: string) => part.split(/[=,]/).sort().join();
   const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
-  return sameLines(parts(sent), parts(now));
+  const excluded = (lines: string[]) => [...new Set(excludedTimes(lines, zone).map((day) => Object.values(day).join()))].sort();
+  return sameLines(parts(withoutExcluded(sent)), parts(withoutExcluded(now))) && sameLines(excluded(sent), excluded(now));
 };
 
 /** Google leaves out what is empty, adds fields of its own and keeps a list, of reminders or files, in its own order */
@@ -37,7 +37,7 @@ export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent,
   const { start, end } = patch as unknown as { start: EventTime; end: EventTime };
   const has = (k: string, v: unknown): boolean => {
     if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
-    if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? []);
+    if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? [], event.start?.timeZone);
     if (k === "start" || k === "end") return sameTime(start, event.start) && sameTime(end, event.end);
     if (k === "conferenceData") return Boolean(event.conferenceData);
     return holds(event[k], v);

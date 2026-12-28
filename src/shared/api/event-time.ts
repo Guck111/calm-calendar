@@ -29,6 +29,13 @@ export const parseTime = (t: EventTime | undefined, ...zones: (string | undefine
   return null;
 };
 
+/** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
+export const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
+  const date = parseTime(time, zone)?.date ?? null;
+  // Stryker disable next-line OptionalChaining: there is a date only when there is a time it was read from
+  return date && time?.dateTime ? wallClock(date, zone) : date;
+};
+
 /** calendarZone: the calendar's time zone, an event without its own is in it. An all-day event is on the same dates in
  *  any zone. null: a cancelled event may come without a time */
 export const eventTimes = (

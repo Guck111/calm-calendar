@@ -254,22 +254,25 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     ]);
   });
 
-  it("a split of an example's series takes off the Deleted bar of a later day at once and says that the day is back", async () => {
+  it("a split of an example's series takes off the Deleted bar of a later day deleted meanwhile and says that the day is back", async () => {
     const DEMO_CAL = "demo\u0000sample";
     const inDemo = (d: EventDraft): EventDraft => ({ ...d, calendarId: DEMO_CAL, originalCalendarId: DEMO_CAL });
     const deleted = vi.fn();
+    let split: () => void = () => undefined;
     const scope = fork({ values: [[$events, []]], handlers: [
-      [deleteFx, deleted], [saveFx, async () => ({ newSeries: true })], [undoTimerFx, () => new Promise(() => {})], [persistDeleteFx, () => undefined],
+      [deleteFx, deleted], [saveFx, () => new Promise((done) => { split = () => done({ newSeries: true }); })], [undoTimerFx, () => new Promise(() => {})], [persistDeleteFx, () => undefined],
     ] });
     const remove = (day: number) => void allSettled(deleteRequested, { scope, params: { draft: inDemo(yoga(day)), scope: "this", event: { ...dentist, calendarId: DEMO_CAL } } });
+    void allSettled(saveFx, { scope, params: { draft: inDemo(yoga(10)), scope: "following" } });
     remove(20);
     expect(scope.getState($undo)?.kind).toBe("deleted");
-    void allSettled(saveFx, { scope, params: { draft: inDemo(yoga(10)), scope: "following" } });
+    split();
     await vi.waitFor(() => expect(scope.getState($undo)).toBeNull());
     expect(scope.getState($actionError)).toBe(t.errors.occurrenceDeleteDroppedBySplit(draft.title));
-    remove(5);
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     void allSettled(saveFx, { scope, params: { draft: inDemo(yoga(10)), scope: "following" } });
+    remove(5);
+    split();
     await new Promise((done) => setTimeout(done));
     expect(scope.getState($undo)?.kind).toBe("deleted");
     expect(deleted).not.toHaveBeenCalled();

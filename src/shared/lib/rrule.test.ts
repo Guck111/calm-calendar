@@ -4,6 +4,7 @@ import {
   buildRecurrence,
   countBeyondRule,
   describeRule,
+  excludedTimes,
   followStart,
   formatRule,
   nthOccurrence,
@@ -245,8 +246,9 @@ describe("the place of an occurrence", () => {
     expect(keys([0, 1, 2, 3].map((n) => nthOccurrence(weekly, tuesday, n) as Date))).toEqual(["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"]);
     expect(nthOccurrence(weekly, tuesday, 3)?.getHours()).toBe(9);
     const twice = { ...weekly, end: { kind: "count", count: 2 } } satisfies Rule;
-    expect(nthOccurrence(twice, tuesday, 1)).toEqual(new Date(2026, 10, 11, 9, 0));
-    expect(nthOccurrence(twice, tuesday, 2)).toBeNull();
+    // the rule has no Tuesday: Google shows that first day and does not count it
+    expect(nthOccurrence(twice, tuesday, 2)).toEqual(new Date(2026, 10, 16, 9, 0));
+    expect(nthOccurrence(twice, tuesday, 3)).toBeNull();
   });
 });
 
@@ -274,4 +276,20 @@ describe("rule description", () => {
     expect(plain(describeRule(presetRule("yearly", wed), wed))).toBe("Annually, on 4 November");
     expect(describeRule(rule(["RRULE:FREQ=DAILY;INTERVAL=3;COUNT=1"]), wed)).toBe("Every 3 days, once");
   });
+});
+
+describe("days left out of a series", () => {
+  it("are read in any case, zone and form; what is no date is passed over", () => {
+    expect(excludedTimes(["RRULE:FREQ=DAILY", "exdate;tzid=Asia/Tokyo:20261104T090000,20261105T000000Z", "EXDATE;VALUE=DATE:20261106,soon"])).toEqual([
+      { dateTime: "2026-11-04T00:00:00.000Z" }, { dateTime: "2026-11-05T00:00:00.000Z" }, { date: "2026-11-06" },
+    ]);
+  });
+});
+
+it("a series ended by a count and started off its rule ends after the days of the rule alone", () => {
+  // Monday 2 November, then Tuesdays and Thursdays: 3, 5, 10
+  const monday = new Date(2026, 10, 2, 9);
+  const lines = ["RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=3"];
+  expect(truncateBefore(lines, new Date(2026, 10, 10, 9), false, undefined, monday)).not.toEqual(lines);
+  expect(truncateBefore(lines, new Date(2026, 10, 12, 9), false, undefined, monday)).toEqual(lines);
 });

@@ -1,16 +1,16 @@
 // "Undo" after move and delete. A move is already saved in Google: undo saves the previous time.
 // A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
 // the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
-import { createEffect, createEvent, createStore, merge, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { DEMO } from "@/shared/api/demo";
 import { t } from "@/shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
-import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, hiddenFor, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
+import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, hiddenFor, moveFx, patchFx, rsvpFx, saveFx, saveOver } from "./editor";
 import { fromEvent } from "./event-draft";
 import { wholeDeletions } from "./saved-deletions";
-import { deletedCopies } from "@/shared/api/meeting-copies";
+import { copyDraft, deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
 import { moveEvent, sendsNothing } from "@/shared/api/event-save";
 import { draftFromJson, movedTo } from "@/shared/api/google-events";
@@ -242,11 +242,28 @@ const decidedAnew = (list: Change[], chosen: Change): Change[] => [
   chosen,
 ];
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
+/** the event and the copies of the meeting deleted with it, each in its calendar and series */
+const targetsOf = ({ draft }: Change): EventDraft[] => [draft, ...deletedCopies(draft).map((copy) => copyDraft(draft, copy))];
+export const deletesFrom = (deletion: Change, series: EventDraft): boolean =>
+  targetsOf(deletion).some((d) => d.recurringEventId === series.recurringEventId && sameCalendar(calendarOf(d), calendarOf(series)));
 const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
   draft.recurringEventId === from.recurringEventId &&
-  calendarOf(draft) === calendarOf(from) &&
+  sameCalendar(calendarOf(draft), calendarOf(from)) &&
   laterOccurrence(draft, from.originalStart ?? null);
+/** the deletion would take the event the person changes: the change is the newer choice, and takes the deletion back */
+export const takesAlong = (deletion: Change, changed: EventDraft): boolean =>
+  ofSameEvent({ ...deletion, draft: changed })(deletion) || (spansFollowing(deletion) && targetsOf(deletion).some((d) => isLaterInSeries(changed, d)));
 const laterInSeries = (from: EventDraft) => (c: Change) => isLaterInSeries(c.draft, from);
+
+/** The save on its way and the ones of the same form that failed before it: the form is still open and can send them again,
+ *  for other days too */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the save of no event
+const $edits = createStore<Change[]>([]).on(saveFx, (list, { draft, scope }) => [...list, { draft, scope }]);
+const editsOver = sample({ clock: [saveFx.done.map(() => undefined), saveOver], source: $edits });
+$edits.reset(editsOver);
+/** Such a save takes the deletion back, or needs the day the deletion takes: the deletion waits until the save is over */
+const isHeldBy = (edit: Change) => (c: Change) => undoneBy(edit)(c) || (spansFollowing(edit) && takesAlong(c, edit.draft));
+const notHeldBy = (edits: Change[]) => (c: Change) => !edits.some((edit) => isHeldBy(edit)(c));
 
 const confirmedEdit = sample({
   clock: [
@@ -320,6 +337,11 @@ const barRetired = sample({
   filter: (p, retired) => p?.kind === "deleted" && retired.some((c) => keyOf(c) === keyOf(p.change)),
 });
 $pending.reset(barRetired);
+
+/** the deletions Google has not taken yet: those of the log and the one of the bar */
+export const $waitingDeletions = combine($deleteJournal, $pending, (journal, pending) => [...journal, ...exampleOf(pending)]);
+// a save of its series has sent the deletion of the bar: there is nothing to undo any more
+$pending.on(deleteFx, (p, { draft }) => (p?.kind === "deleted" && p.change.draft === draft ? null : p));
 
 /** Google gave a final answer or the person chose to keep the event. An error of the app itself is no answer. */
 const settled = merge([
@@ -399,6 +421,7 @@ const holdEnded = merge([
   retiredHolder,
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
   deletionUndone.filter({ fn: spansFollowing }),
+  sample({ clock: editsOver, source: $leftoverDeletes, filter: (left, edits) => !left.every(notHeldBy(edits)) }),
 ]);
 // One that did not reach Google, or that Google refused for too many requests, goes once Google gives the calendars of
 // its accounts again. A reload of the events alone does not send it: every deletion that fails asks for one
@@ -409,9 +432,10 @@ const $sentOnceAnswered = createStore<string[]>([]).on(deleteFx.fail, (keys, { p
 });
 const leftoverDue = sample({
   clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => undefined), accountsAnswered],
-  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $sentOnceAnswered },
-  fn: ({ left, journal, accounts, active, failed }, answered) =>
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $sentOnceAnswered, edits: $edits },
+  fn: ({ left, journal, accounts, active, failed, edits }, answered) =>
     left
+      .filter(notHeldBy(edits))
       .filter((c) => !answered || failed.includes(keyOf(c)))
       // as the log has it: an event saved to another calendar since is looked for there
       .flatMap((c) => journal.filter((j) => keyOf(j) === keyOf(c) && !heldBy(journal)(j)))
@@ -440,11 +464,10 @@ sample({ clock: leftoverDue, fn: (due) => due.map(hiddenFor), target: eventsHidd
 
 const $resend = createStore<Change | null>(null).on(deleteFx.finally, (sent, { params }) => (params.resent ? null : sent));
 const nextResend = sample({
-  clock: [$resending, $resend],
-  source: { list: $resending, sent: $resend },
-  filter: ({ list, sent }) => !sent && list.length > 0,
-  fn: ({ list }) => list[0],
-});
+  clock: [$resending, $resend, $edits],
+  source: { list: $resending, sent: $resend, edits: $edits },
+  fn: ({ list, sent, edits }) => (sent ? undefined : list.find(notHeldBy(edits))),
+}).filterMap((next) => next);
 $resend.on(nextResend, (_, c) => c);
 sample({ clock: nextResend, fn: (c) => ({ ...c, resent: true as const }), target: deleteFx });
 const allResent = sample({

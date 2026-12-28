@@ -109,8 +109,8 @@ describe("'this and following'", () => {
       attendees: master.attendees,
       conferenceData: master.conferenceData,
       start: { dateTime: at(11, 13) },
-      // 7 of 20 occurrences have passed — 13 remain; EXDATE is kept
-      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=13", "EXDATE:20261104T110000Z"],
+      // 7 of 20 occurrences have passed — 13 remain; the day left out before them stays with the old series
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=13"],
     });
     expect(plan.create).not.toHaveProperty("etag");
     expect(plan.create).not.toHaveProperty("iCalUID");

@@ -46,10 +46,21 @@ const toGuests = async (calendarId: string, draft: EventDraft, isOwn: boolean | 
  *  copy Google has already removed, or a copy in an account signed out meanwhile, counts as deleted, so a retry whose
  *  first answer was lost ends well and still reaches the rest; a copy that fails does not stop the others. Of several
  *  failures the one worth trying again comes back, so the deletion stays in the log */
-export type DeleteResult = { seriesChanged?: true };
+export type DeleteResult = { seriesChanged?: true; joined?: true };
 
-export const deleteOccurrence = (draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> =>
-  inOneMessage(api, (write) => deleteEverywhere(write, draft, scope));
+const onTheirWay = new Map<string, Promise<DeleteResult | undefined>>();
+
+/** A deletion asked for again before Google answered waits for it, and goes only if that one failed
+ *  @returns joined: Google has it from the one before, which tells what was done */
+export const deleteOccurrence = (draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> => {
+  const events = [draft, ...deletedCopies(draft)].map(({ calendarId, id }) => eventKey(calendarId, id as string));
+  const key = JSON.stringify([scope, ...events]);
+  const first = onTheirWay.get(key);
+  if (first) return first.then(() => ({ joined: true }), () => deleteOccurrence(draft, scope));
+  const sent = inOneMessage(api, (write) => deleteEverywhere(write, draft, scope)).finally(() => onTheirWay.delete(key));
+  onTheirWay.set(key, sent);
+  return sent;
+};
 
 const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> => {
   const copies = deletedCopies(draft);
@@ -72,11 +83,12 @@ const deleteEverywhere = async (write: Write, draft: EventDraft, scope: Scope): 
       return [];
     }
     if (account ? isRemoved(account) : deletedBefore(error)) return [];
-    return [account ? { ...error, account } : error];
+    return [{ calendarId: draft.originalCalendarId ?? draft.calendarId, error: account ? { ...error, account } : error }];
   });
-  const thrown = failed.find(triedAgainLater) ?? failed[0];
-  for (const e of failed) if (e !== thrown && e.kind === "other") logError("delete of a meeting copy failed", e);
-  if (thrown) throw thrown;
+  const errors = failed.map(({ error }) => error);
+  const thrown = errors.find(triedAgainLater) ?? errors[0];
+  for (const e of errors) if (e !== thrown && e.kind === "other") logError("delete of a meeting copy failed", e);
+  if (thrown) throw copies.length ? { ...thrown, notDeletedIn: failed.map(({ calendarId }) => calendarId) } : thrown;
   return attempts[0].catch(() => undefined);
 };
 

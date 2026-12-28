@@ -28,6 +28,9 @@ export type Rule = {
   end: RuleEnd;
 };
 
+type Counted = Rule & { end: { kind: "count"; count: number } };
+export const isEndedByCount = (rule: Rule): rule is Counted => rule.end.kind === "count";
+
 /** Parsed recurrence list from Google: the rule (null — we can't edit it) and other lines (EXDATE, RDATE) */
 export type Recurrence = { rule: Rule | null; extra: string[] };
 
@@ -221,8 +224,9 @@ export const followStart = (rule: Rule, from: Date, to: Date): Rule => {
   return rule;
 };
 
-const rdateLine = (line: string, zone?: string): { header: string; values: { value: string; at: Date | null }[] } | null => {
-  const property = /^(RDATE(?:;[^:]*)?):(.*)/i.exec(line);
+type DateValue = { value: string; at: Date | null; allDay: boolean };
+const dateLine = (name: "RDATE" | "EXDATE", line: string, zone?: string): { header: string; values: DateValue[] } | null => {
+  const property = new RegExp(`^(${name}(?:;[^:]*)?):(.*)`, "i").exec(line);
   if (!property) return null;
   const [, header, values] = property;
   const tzid = /;TZID=(?:"([^"]+)"|([^;]+))/i.exec(header);
@@ -232,7 +236,7 @@ const rdateLine = (line: string, zone?: string): { header: string; values: { val
     header,
     values: values.split(",").map((value) => {
       const time = parseIcsTime(value.split("/")[0].toUpperCase(), params);
-      return { value, at: time ? toInstant(time) : null };
+      return { value, at: time ? toInstant(time) : null, allDay: !time?.time };
     }),
   };
 };
@@ -242,7 +246,7 @@ export const filterRDates = (
   lines: string[], split: Date, part: "before" | "following", zone?: string,
 ): string[] =>
   lines.flatMap((line) => {
-    const rdates = rdateLine(line, zone);
+    const rdates = dateLine("RDATE", line, zone);
     if (!rdates) return [line];
     const kept = rdates.values
       // An unrecognized value is kept on the original series.
@@ -252,7 +256,32 @@ export const filterRDates = (
   });
 
 export const rdateInstants = (lines: string[], zone?: string): Date[] =>
-  lines.flatMap((line) => rdateLine(line, zone)?.values.flatMap(({ at }) => (at ? [at] : [])) ?? []);
+  lines.flatMap((line) => dateLine("RDATE", line, zone)?.values.flatMap(({ at }) => (at ? [at] : [])) ?? []);
+
+/** a day taken out of a series by its rule, not deleted: a date, or a moment for one with a time */
+export type ExcludedTime = { date: string } | { dateTime: string };
+
+export const withoutExcluded = (lines: string[]): string[] => lines.filter((line) => !line.toUpperCase().startsWith("EXDATE"));
+
+/** The days the EXDATE lines take out of the series */
+export const excludedTimes = (lines: string[], zone?: string): ExcludedTime[] =>
+  lines.flatMap((line) => dateLine("EXDATE", line, zone)?.values.flatMap(({ at, allDay }): ExcludedTime[] =>
+    (!at ? [] : [allDay ? { date: toDateKey(at) } : { dateTime: at.toISOString() }])) ?? []);
+
+const wallStamp = (d: Date): string => `${dateStamp(toDateKey(d))}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/** The recurrence with these days taken out, instead of the ones its EXDATE lines took out
+ *  https://developers.google.com/workspace/calendar/api/concepts/events-calendars#recurrence_rule */
+export const withExcluded = (lines: string[], days: ExcludedTime[], zone: string): string[] => {
+  const line = (header: string, values: string[]) => (values.length ? [`${header}:${[...new Set(values)].join(",")}`] : []);
+  // a time in UTC takes no TZID: https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19
+  const [header, stamp] = zone === "UTC" ? ["EXDATE", utcStamp] : [`EXDATE;TZID=${zone}`, (at: Date) => wallStamp(wallClock(at, zone))];
+  return [
+    ...withoutExcluded(lines),
+    ...line("EXDATE;VALUE=DATE", days.flatMap((day) => ("date" in day ? [dateStamp(day.date)] : []))),
+    ...line(header, days.flatMap((day) => ("dateTime" in day ? [stamp(new Date(day.dateTime))] : []))),
+  ];
+};
 
 export const lowerCount = (lines: string[], by: number): string[] =>
   lines.map((line) =>
@@ -276,7 +305,7 @@ const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Dat
   if (!rule) return isCounted(line) && (last ?? split) < split;
   const clock = (d: Date) => seriesClock(d, allDay, zone);
   // Stryker disable next-line ConditionalExpression: a rule with no count has no count to reach
-  return rule.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
+  return isEndedByCount(rule) && occurrences(rule, clock(start), clock(split)).length === daysInCount(rule, clock(start));
 };
 
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".
@@ -321,11 +350,16 @@ const matches = (rule: Rule, start: Date, day: Date): boolean => {
   }
 };
 
+/** How many days a series ended by a count has. Google shows a first day the rule does not have and does not count it
+ *  (checked live) */
+export const daysInCount = (rule: Counted, start: Date): number =>
+  rule.end.count + (matches(rule, start, startOfDay(start)) ? 0 : 1);
+
 /** Occurrence starts before before (exclusive). Needed by sample data and tests */
 export const occurrences = (rule: Rule, start: Date, before: Date, limit = 1000): Date[] => {
   const out: Date[] = [];
   const last = rule.end.kind === "until" ? addDays(fromDateKey(rule.end.date), 1) : before;
-  const max = rule.end.kind === "count" ? rule.end.count : limit;
+  const max = isEndedByCount(rule) ? daysInCount(rule, start) : limit;
   for (let day = startOfDay(start); day < before && day < last && out.length < max; day = addDays(day, 1)) {
     if (day.getTime() !== startOfDay(start).getTime() && !matches(rule, start, day)) continue;
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), start.getHours(), start.getMinutes());

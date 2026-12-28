@@ -209,6 +209,9 @@ export type FullEvent = RawEvent & Record<string, unknown>;
 
 export const instant = (time: EventTime | undefined, zone?: string): Date | null => parseTime(time, zone)?.date ?? null;
 
+export const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
+  sent.date || now?.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
+
 /** Body of a single event save */
 export const eventBody = (draft: EventDraft): Record<string, unknown> => ({
   ...draftToBody(draft),

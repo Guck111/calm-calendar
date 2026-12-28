@@ -119,8 +119,23 @@ describe("series in memory", () => {
     expect(flatten([event])).toEqual([event]);
   });
 
-  it("keeps the first day of a series with dates and no rule", () => {
-    expect(starts(flatten([days("RDATE;VALUE=DATE:20270105", "2027-01-01", "2027-01-02")]))).toEqual(["2027-01-01"]);
+  it("shows the dates added to a series in their order, one on a day of the rule once, in the zone of the series", () => {
+    const series = { id: "z", recurrence: ["RRULE:FREQ=DAILY;COUNT=2", "RDATE:20270101T200000,20270102T090000", "EXDATE:20270101T200000"], start: { dateTime: "2027-01-01T03:30:00.000Z", timeZone: "Asia/Kolkata" }, end: { dateTime: "2027-01-01T04:30:00.000Z" } };
+    expect(starts(flatten([series]))).toEqual(["2027-01-01T03:30:00.000Z", "2027-01-02T03:30:00.000Z"]);
+    expect(starts(flatten([{ ...series, recurrence: series.recurrence.slice(0, 2) }]))).toEqual(["2027-01-01T03:30:00.000Z", "2027-01-01T14:30:00.000Z", "2027-01-02T03:30:00.000Z"]);
+  });
+
+  it.each([["Pacific/Auckland", "2026-12-31T11:15:00.000Z"], ["America/Los_Angeles", "2027-01-01T08:15:00.000Z"], ["America/Los_Angeles", "2027-01-02T07:15:00.000Z"]])("shows the first day of a series in %s from %s, with a rule it cannot lay out, at its own moment", (zone, start) => {
+    expect(starts(flatten([zoned(zone, start, start, "RRULE:FREQ=WEEKLY;BYDAY=MO,TU;BYSETPOS=1")]))).toEqual([start]);
+  });
+
+  it("shows the first day of a series with dates and no rule, and the dates", () => {
+    expect(starts(flatten([days("RDATE;VALUE=DATE:20270105", "2027-01-01", "2027-01-02")]))).toEqual(["2027-01-01", "2027-01-05"]);
+  });
+
+  it("has no day the rule leaves out", () => {
+    const { recurrence, ...rest } = days("RRULE:FREQ=DAILY;COUNT=4", "2027-01-01", "2027-01-02");
+    expect(starts(flatten([{ ...rest, recurrence: [...(recurrence as string[]), "EXDATE;VALUE=DATE:20270102,20270104"] }]))).toEqual(["2027-01-01", "2027-01-03"]);
   });
 
   it("without a limit gives every day, the changed one in its place", () => {

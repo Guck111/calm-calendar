@@ -256,4 +256,6 @@ type AppErrorKind =
 export type AppError = {
   kind: AppErrorKind; message: string; status?: number; reason?: string; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
   splitHere?: true; retryIn?: number; internal?: true;
+  /** a deletion in several calendars: the ones that still have the event */
+  notDeletedIn?: string[];
 };

@@ -80,8 +80,9 @@ export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: 
 export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, CalendarEvent | undefined, AppError>(
   ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
 );
-/** resent: one of the deletions left from before, sent one after another: the events are read again after the last one */
-type Deletion = Change & { resent?: true };
+/** resent: one of the deletions left from before, sent one after another: the events are read again after the last one;
+ *  beforeSave: sent by a save of its series, after which they are read again too */
+type Deletion = Change & { resent?: true; beforeSave?: true };
 export const deleteFx = createEffect<Deletion, DeleteResult | undefined, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
 /** Deletion chosen: the card closes, the event disappears from the screen, and goes to Google
  *  when the "Undo" bar disappears (model/undo.ts) */
@@ -139,14 +140,19 @@ const saveFailedHere = sample({
   fn: (_, e) => e,
 });
 const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
-// the form is already closed: the error goes to the bar above the calendar
-sample({
+const saveFailedAfterForm = sample({
   clock: saveFx.failData,
   source: { session: $editorSession, saving: $savingSession },
   filter: (s) => !sameForm(s),
-  fn: (_, e) => t.errors.changeFailed(e.message),
-  target: actionFailed,
+  fn: (_, e) => e,
 });
+// the form is already closed: the error goes to the bar above the calendar
+sample({ clock: saveFailedAfterForm, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
+/** no save is on the way, and the form that could send the last one again is closed */
+export const saveOver = merge([
+  sample({ clock: $editorSession.updates, source: saveFx.pending, filter: (isSaving) => !isSaving }),
+  saveFailedAfterForm,
+]).map(() => undefined);
 
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
@@ -450,7 +456,7 @@ sample({
   fn: ({ params }) => ({ calendarIds: (params.draft.alsoIn ?? []).map((copy) => copy.calendarId) }),
   target: calendarsTouched,
 });
-const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
+const sentAlone = ({ params, status }: { params: Deletion; status: "done" | "fail" }): boolean => !params.resent && !(params.beforeSave && status === "done");
 sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
 /** a write that failed has changed something before that */
 const $partDone = createStore(false).on(changePutIn, () => true).reset([saveFx, rsvpFx]);
@@ -476,7 +482,7 @@ saveFx.done.watch(({ params }) => {
 });
 moveFx.done.watch(() => track("event_changed", {}));
 patchFx.done.watch(() => track("event_changed", {}));
-deleteFx.done.watch(() => track("event_deleted", {}));
+deleteFx.done.watch(({ result }) => !result?.joined && track("event_deleted", {}));
 deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
 deleteFx.failData
   .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !toldBySplit(e) })

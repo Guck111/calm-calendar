@@ -1794,7 +1794,7 @@ describe("deleting a meeting two accounts are invited to", () => {
 
     it("chosen in an older version, and Google does not tell who organizes the copy: it waits for another try", async () => {
       failing({ [WORK]: offline });
-      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [{ ...copy, notifiesGuests: undefined }] }), "this")).rejects.toEqual({ ...offline, account: WORK });
+      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [{ ...copy, notifiesGuests: undefined }] }), "this")).rejects.toEqual({ ...offline, account: WORK, notDeletedIn: [calendarRef(WORK, "primary")] });
       expect(changes()).toEqual([[ME, "DELETE", undefined]]);
     });
 
@@ -1804,7 +1804,7 @@ describe("deleting a meeting two accounts are invited to", () => {
       googleRequest.mockImplementation(async (account: string, method: string) => (account === WORK && method === "GET" ? answer : {}));
       const old = { ...copy, recurringEventId: undefined, notifiesGuests: undefined };
       const error = await deleteOccurrence(draft({ id: "e", alsoIn: [old] }), "this").catch((e: unknown) => e);
-      expect(error).toEqual({ kind: "other", internal: true, message: t.errors.network, account: WORK });
+      expect(error).toEqual({ kind: "other", internal: true, message: t.errors.network, account: WORK, notDeletedIn: [calendarRef(WORK, "primary")] });
       expect(logError.mock.calls).toEqual([["Google did not tell what the event to delete is"]]);
       logError.mockReset();
       expect(triedAgainLater(error as AppError)).toBe(true);
@@ -1911,7 +1911,7 @@ describe("deleting a meeting two accounts are invited to", () => {
     const known = (...emails: string[]) => setCurrent({ clientSource: "file", accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) });
     try {
       known(ME, WORK);
-      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK });
+      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK, notDeletedIn: [calendarRef(WORK, "primary")] });
       known(ME);
       await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
     } finally {
@@ -1928,20 +1928,34 @@ describe("deleting a meeting two accounts are invited to", () => {
   it("a copy that fails does not stop the others; its error names its account", async () => {
     const home = { calendarId: calendarRef("home@x", "primary"), id: "h1", own: true as const, notifiesGuests: false };
     failing({ [WORK]: offline });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy, home] }), "this")).rejects.toEqual({ ...offline, account: WORK });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy, home] }), "this")).rejects.toEqual({ ...offline, account: WORK, notDeletedIn: [calendarRef(WORK, "primary")] });
     expect(sent()).toContainEqual(["home@x", "DELETE", `${EVENTS}/h1`, undefined]);
     expect(sent()).toContainEqual([ME, "DELETE", `${EVENTS}/e`, undefined]);
   });
 
-  it("of several failures, one that will be tried again comes back, so the deletion stays in the log", async () => {
+  const BOTH = [ME, WORK].map((account) => calendarRef(account, "primary"));
+
+  it("asked for again before Google answered it goes once, and again when the first one failed", async () => {
+    const again = () => Promise.allSettled([deleteOccurrence(draft({ id: "e" }), "this"), deleteOccurrence(draft({ id: "e" }), "this")]);
+    failing({});
+    expect(await again()).toEqual([{ status: "fulfilled", value: undefined }, { status: "fulfilled", value: { joined: true } }]);
+    expect(sent()).toHaveLength(1);
+    await deleteOccurrence(draft({ id: "e" }), "this");
+    expect(sent()).toHaveLength(2);
+    failing({ [ME]: offline });
+    expect(await again()).toEqual([offline, offline].map((reason) => ({ status: "rejected", reason })));
+    expect(sent()).toHaveLength(4);
+  });
+
+  it("of several failures, one that will be tried again comes back, with every calendar that still has the event, so the deletion stays in the log", async () => {
     const refused = { kind: "google", message: "403: Forbidden", status: 403 };
     const expired = { kind: "not_signed_in", message: "expired" };
     failing({ [ME]: refused, [WORK]: offline });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...offline, account: WORK });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...offline, account: WORK, notDeletedIn: BOTH });
     failing({ [ME]: offline, [WORK]: refused });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual(offline);
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...offline, notDeletedIn: BOTH });
     failing({ [ME]: refused, [WORK]: expired });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK, notDeletedIn: BOTH });
     failing({ [ME]: refused, [WORK]: { kind: "google", message: "500", status: 500 } });
     await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toMatchObject({ status: 500 });
   });
@@ -1963,11 +1977,11 @@ describe("deleting a meeting two accounts are invited to", () => {
   it("a failure of the app itself that does not come back is logged", async () => {
     const bug = { kind: "other", message: "bug" };
     failing({ [ME]: offline, [WORK]: bug });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual(offline);
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...offline, notDeletedIn: BOTH });
     expect(logError).toHaveBeenCalledWith("delete of a meeting copy failed", { ...bug, account: WORK });
     logError.mockReset();
     failing({ [ME]: bug, [WORK]: { kind: "google", message: "403", status: 403 } });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual(bug);
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...bug, notDeletedIn: BOTH });
     expect(logError).not.toHaveBeenCalled();
   });
 

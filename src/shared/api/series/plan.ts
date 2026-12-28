@@ -1,6 +1,6 @@
 // "This and following", calculated without a request: where a series splits, what the new one gets, what stays of the old one.
-import { knownZone, parseTime } from "@/shared/api/event-time";
-import { changedFields, draftToBody, draftZone, type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
+import { knownZone, parseTime, wallInstant } from "@/shared/api/event-time";
+import { changedFields, draftToBody, draftZone, type FullEvent, instant, type RawEvent, sameTime } from "@/shared/api/google-events";
 import {
   addressOf,
   type Answer,
@@ -14,11 +14,13 @@ import {
   withoutAnswer,
 } from "@/shared/api/guest-lists";
 import { splitRef } from "@/shared/api/ref";
+import { daysOfRule, isDayOf, type LeftOut, leftOutOf } from "./left-out";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { addCalendarDays, combineDateTime, daysBetween, fromDateKey, toDateKey, toTimeKey } from "@/shared/lib/date";
 import {
   buildRecurrence,
+  type ExcludedTime,
   filterRDates,
   followStart,
   keepsDays,
@@ -27,9 +29,11 @@ import {
   occurrenceOn,
   occurrencePlace,
   parseRecurrence,
+  rdateInstants,
   type Recurrence,
   type Rule,
   truncateBefore,
+  withExcluded,
   withWeekStart,
 } from "@/shared/lib/rrule";
 import { fromZoned, wallClock } from "@/shared/lib/tz";
@@ -38,13 +42,6 @@ import { fromZoned, wallClock } from "@/shared/lib/tz";
  *  for a regular event — its start. "This and following" is counted from it, as when deleting in Google */
 export const occurrenceStart = (e: Pick<CalendarEvent, "start" | "originalStart" | "timeZone">): Date =>
   instant(e.originalStart, e.timeZone) ?? e.start;
-
-/** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
-const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
-  const date = instant(time, zone);
-  // Stryker disable next-line OptionalChaining: there is a date only when there is a time it was read from
-  return date && time?.dateTime ? wallClock(date, zone) : date;
-};
 
 export const readableWallInstant = (time: EventTime | undefined, zone: string): Date | null =>
   Number.isNaN(instant(time, zone)?.getTime()) ? null : wallInstant(time, zone);
@@ -308,6 +305,49 @@ const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, re
   };
 };
 
+/** Where a day deleted from the series is to be missing at the new time. With the rule edited in the form it is missing on
+ *  its date, or where the start took it, unless the old rule had a day there too: that one was not deleted */
+const placesOfDeleted = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], zone: string): PlaceInNew => {
+  if (!recurrenceEdited(draft)) return placesInNew(draft, timed, master, recurrence, zone);
+  const [from, to] = [wallInstant(draft.originalStart, zone) as Date, draftStart(timed)];
+  const oldStart = wallInstant(master.start, zone) as Date;
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
+  const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
+  const next = parseRecurrence(recurrence, to, draftZone(timed)).rule;
+  const at = (day: Date): EventTime => {
+    const date = toDateKey(day);
+    return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };
+  };
+  return (original) => {
+    const day = wallInstant(original, zone) as Date;
+    if (!old || !next || isDayOf(next, to, day)) return at(day);
+    const taken = addCalendarDays(day, daysBetween(from, to));
+    return isDayOf(next, to, taken) && !isDayOf(old, oldStart, taken) ? at(taken) : null;
+  };
+};
+
+export const isMovedFrom = (from: EventTime | undefined, timed: EventDraft, zone: string): boolean =>
+  !sameTime(draftToBody(timed).start, { timeZone: zone, ...from });
+
+/** Google gives a series moved to another time new days and forgets which ones were deleted (checked live). So the rule
+ *  leaves them out in the same request, with the ones it left out before: no guest hears of them again, and nothing is
+ *  half done when the app ends
+ *  @param draft its original start is where the series, or its part from the split on, started */
+const withoutDeleted = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], { ofRule, added }: LeftOut, zone: string): string[] => {
+  if (!ruleLines(recurrence).length) return recurrence;
+  const placeOf = placesOfDeleted(draft, timed, master, recurrence, zone);
+  const { start } = draftToBody(timed);
+  const at = (day: EventTime) => Number(instant(day, zone));
+  const taken = new Set(added.map(at));
+  // what is there whatever was deleted: the meeting saved in the form, and a date added to the series that was not deleted
+  const there = new Set([at(start), ...rdateInstants(recurrence, zone).map(Number).filter((date) => !taken.has(date))]);
+  const places = ofRule.map(placeOf).filter((place) => place !== null);
+  // a date added to the series keeps its time, and now the rule may have a day of its own there
+  const isOfNewRule = daysOfRule({ start, recurrence }, draftZone(timed));
+  const days = [...places, ...added.filter((day) => !isOfNewRule(day, false))].filter((day) => !there.has(at(day)));
+  return withExcluded(recurrence, days as ExcludedTime[], draftZone(timed));
+};
+
 const carriedDays = (
   draft: EventDraft,
   master: FullEvent,
@@ -377,12 +417,20 @@ export const planFollowing = (
   const mine = mineIn(draft.calendarId, master);
   if (!split) {
     const isRescheduled = recurrenceEdited(draft) || "start" in changed;
-    const patch = { ...now, ...(isRescheduled ? { recurrence } : {}) };
+    // after a save whose answer was lost the series may start at the new time already
+    const fromStart = { ...draft, originalStart: master.start };
+    const lines = () => {
+      const deleted = changedDays.flatMap((d) => (d.status === "cancelled" ? [d.originalStartTime as EventTime] : []));
+      return withoutDeleted(fromStart, timed, master, recurrence, leftOutOf(master, zone, deleted), zone);
+    };
+    const patch = { ...now, ...(isRescheduled ? { recurrence: lines() } : {}) };
     const days = answeredOtherDays(changedDays, master, now.attendees);
     return { kind: "series", patch, days, ...(isRescheduled ? { placeOf: (original) => placesInNew(draft, timed, master, recurrence, zone)(original) } : {}) };
   }
   const { start, end } = draftToBody(timed);
-  const body = { ...now, start, end, recurrence };
+  const daysChange = isMovedFrom(draft.originalStart, timed, zone) || recurrenceEdited(draft);
+  const lines = daysChange ? withoutDeleted(draft, timed, master, recurrence, leftOutOf(master, zone, [], split), zone) : recurrence;
+  const body = { ...now, start, end, recurrence: lines };
   // Stryker disable next-line MethodExpression: a field the series lacks would be undefined, which a request leaves out
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
