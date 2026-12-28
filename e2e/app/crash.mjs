@@ -79,6 +79,8 @@ public static class Windows {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static bool Close(long h) { return PostMessage(new IntPtr(h), 0x10, IntPtr.Zero, IntPtr.Zero); }
   public static List<object> Shown(uint app) {
     var found = new List<object>();
     EnumWindows((h, p) => {
@@ -88,7 +90,7 @@ public static class Windows {
       if (r.Right == r.Left) return true;
       var kind = new StringBuilder(99); GetClassName(h, kind, 99);
       var title = new StringBuilder(99); GetWindowText(h, title, 99);
-      found.Add(new { kind = kind.ToString(), title = title.ToString(), left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom });
+      found.Add(new { handle = h.ToInt64(), kind = kind.ToString(), title = title.ToString(), left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom });
       return true;
     }, IntPtr.Zero);
     return found;
@@ -98,4 +100,12 @@ public static class Windows {
 `;
 
 /** The windows of the app on the screen, the highest first */
-export const shownWindows = async (app) => JSON.parse((await powershell(`${LIST_WINDOWS} ConvertTo-Json -Compress @([Windows]::Shown(${app}))`)) || "[]");
+const listWindows = async (app) => JSON.parse((await powershell(`${LIST_WINDOWS} ConvertTo-Json -Compress @([Windows]::Shown(${app}))`)) || "[]");
+
+export const shownWindows = async (app) => (await listWindows(app)).map(({ handle: _, ...window }) => window);
+
+/** The cross of the main window, the widest one: it hides to the tray */
+export const closeMainWindow = async (app) => {
+  const [{ handle }] = (await listWindows(app)).sort((a, b) => b.right - b.left - (a.right - a.left));
+  await powershell(`${LIST_WINDOWS} [Windows]::Close(${handle})`);
+};

@@ -44,10 +44,12 @@ export type Reminder = {
   remindInQuiet?: boolean;
   /** accounts whose calendars have the event: after a sign-out of all of them Rust forgets its snoozed and open reminders */
   accounts: string[];
+  /** calendars of all its copies: Rust keeps the reminder while a new page has not read them */
+  calendars: string[];
 };
 
-/** an event to remind of; remindedFor — the accounts of all its copies */
-type RemindedEvent = CalendarEvent & { remindedFor?: string[] };
+/** an event to remind of; remindedFor, remindedIn — the accounts and the calendars of all its copies */
+type RemindedEvent = CalendarEvent & { remindedFor?: string[]; remindedIn?: string[] };
 
 const before = (minutes: number): string => {
   if (minutes === 0) return t.reminders.startsNow;
@@ -114,7 +116,8 @@ export const remindedOnce = (
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
-    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor };
+    const remindedIn = [e, ...others].map((c) => c.calendarId);
+    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor, remindedIn };
   });
 };
 
@@ -136,6 +139,7 @@ const reminder = (e: RemindedEvent, minutes: number, key: string): Reminder => {
     end: e.end.getTime(),
     day: toDateKey(e.start),
     accounts: e.remindedFor ?? [e.account],
+    calendars: e.remindedIn ?? [e.calendarId],
     ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
     ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };
@@ -202,11 +206,11 @@ savedElsewhere.watch(({ was, calendarId, id }) => {
   }
 });
 
-/** unread: accounts with calendars that have not answered since the page started. Rust keeps what it has for them: a page
- *  brought back after a crash may have no network */
-type Schedule = { events: CalendarEvent[]; calendars: Calendar[]; unread?: string[] };
-/** the schedule goes to Rust as a whole and replaces the previous one but for the accounts not read */
-export const sendRemindersFx = createEffect(async ({ events, calendars, unread = [] }: Schedule) => {
+/** unread: calendars that have not answered since the page started, and accounts that have not said what calendars they
+ *  have. Rust keeps what it has for them: a page brought back after a crash may have no network */
+type Schedule = { events: CalendarEvent[]; calendars: Calendar[]; unread: string[] };
+/** the schedule goes to Rust as a whole and replaces the previous one but for the calendars not read */
+export const sendRemindersFx = createEffect(async ({ events, calendars, unread }: Schedule) => {
   const now = new Date();
   // nothing is reminded of after its start, but for the minute buildReminders allows
   for (const [copy, { start }] of givenKeys) if (start < now.getTime() - 60_000) givenKeys.delete(copy);
@@ -238,9 +242,9 @@ const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =
 const asKnownBefore = ({ owned: _, ...calendar }: Calendar): Calendar => calendar;
 
 const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, silent: $silentAccounts }, ({ calendars, known, silent }) => {
-  const unread = calendars.filter((c) => !known[c.id]).map((c) => c.account);
+  const unread = calendars.filter((c) => !known[c.id]).map((c) => c.id);
   const neverListed = silent.filter((account) => !calendars.some((c) => c.account === account));
-  return { calendars, known, unread: [...new Set([...unread, ...neverListed])] };
+  return { calendars, known, unread: [...unread, ...neverListed] };
 });
 
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({

@@ -3,6 +3,7 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
 import { inTauri, subscribe, type BusEvent } from "@/shared/api/bus";
+import { isRemoved } from "@/shared/api/active-account";
 import { DEMO } from "@/shared/api/demo";
 import { draftFromJson } from "@/shared/api/google-events";
 import { invoke } from "@/shared/api/invoke";
@@ -30,7 +31,8 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
       // Ctrl+Enter in the widget input: open the form with filled fields
       "open-draft": (sent: FromJson<EventDraft>) => {
         const draft = draftFromJson(sent);
-        if ((splitRef(draft.calendarId).account === DEMO) !== demo) return;
+        const { account } = splitRef(draft.calendarId);
+        if ((account === DEMO) !== demo || isRemoved(account)) return;
         openDay(fromDateKey(draft.startDate));
         openDraft(draft);
       },
@@ -39,16 +41,24 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     } as Record<string, (payload: unknown) => void>;
     const requests = Object.entries(show);
     let closed = false;
+    /** what came to the page itself: what Rust held of the same kind is that, or older */
+    const heard = new Set<string>();
     let unheard = requests.length;
     const takeHeld = async () => {
       const held = await invoke<Held[]>("take_held");
-      if (!closed) held.forEach(({ name, payload }) => show[name]?.(payload));
+      if (!closed) held.filter(({ name }) => !heard.has(name)).forEach(({ name, payload }) => show[name]?.(payload));
     };
     // once every listener is there, so that nothing falls between the two
     const listening = () => {
       if (--unheard === 0 && ready && inTauri) void takeHeld();
     };
-    const offs = requests.map(([name, open]) => subscribe(name as BusEvent, open, listening));
+    const offs = requests.map(([name, open]) => {
+      const hear = (payload: unknown) => {
+        heard.add(name);
+        open(payload);
+      };
+      return subscribe(name as BusEvent, hear, listening);
+    });
     return () => {
       closed = true;
       offs.forEach((off) => off());

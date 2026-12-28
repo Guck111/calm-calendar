@@ -56,6 +56,9 @@ pub struct Reminder {
     /// accounts whose calendars have the event: a meeting of two accounts is reminded of once
     #[serde(default)]
     pub accounts: Vec<String>,
+    /// calendars of all copies of the event, each with its account before a zero character (src/shared/api/ref.ts)
+    #[serde(default)]
+    pub calendars: Vec<String>,
     /// snoozed copy: the person asked to be reminded again, the setting is not checked
     #[serde(skip)]
     pub snoozed: bool,
@@ -128,6 +131,10 @@ fn event_of(r: &Reminder) -> &str {
     r.key.rsplit_once('\0').map_or(r.key.as_str(), |(event, _)| event)
 }
 
+fn account_of(calendar: &str) -> Option<&str> {
+    calendar.split_once('\0').map(|(account, _)| account)
+}
+
 /// An alert shown the same way as a reminder of its event due at the same moment says the same: one is enough
 fn without_repeated_alerts(list: Vec<Reminder>) -> Vec<Reminder> {
     let reminded: HashSet<(String, i64)> =
@@ -182,8 +189,9 @@ impl Reminders {
 
     /// The whole new schedule from the UI. With notifications off only prominent reminders remain:
     /// they have their own setting, checked at show time.
-    /// unread — accounts the window has not read since its page started: a page brought back after a crash without a
-    /// network knows nothing of them, and what was scheduled for them stays.
+    /// unread — calendars, or whole accounts, the window has not read since its page started: a page brought back after a
+    /// crash without a network knows nothing of them, and what was scheduled for them stays. Of a meeting with a copy
+    /// that was read, only while that copy still has it at the same time.
     /// notifications — the setting as it is once the schedule is free: it may have changed while this waited
     pub async fn schedule(&self, items: Vec<Reminder>, unread: &[String], notifications: impl FnOnce() -> bool) {
         let preview = self.preview.read().await;
@@ -192,9 +200,13 @@ impl Reminders {
         }
         let mut scheduled = self.items.lock().await;
         let notifications = notifications();
-        let known: HashSet<String> = items.iter().map(|r| r.key.clone()).collect();
-        let is_unread = |r: &Reminder| !r.accounts.is_empty() && r.accounts.iter().all(|a| unread.contains(a));
-        scheduled.retain(|r| is_unread(r) && !known.contains(&r.key));
+        let known: HashSet<&str> = items.iter().map(|r| r.key.as_str()).collect();
+        let events: HashSet<&str> = items.iter().map(event_of).collect();
+        let is_unread = |calendar: &String| unread.iter().any(|u| u == calendar || Some(u.as_str()) == account_of(calendar));
+        scheduled.retain(|r| {
+            let copies = r.calendars.iter().filter(|c| is_unread(c)).count();
+            copies > 0 && !known.contains(r.key.as_str()) && (copies == r.calendars.len() || events.contains(event_of(r)))
+        });
         scheduled.extend(items);
         scheduled.retain(|r| notifications || r.alert);
         self.changed.notify_one();
@@ -217,6 +229,7 @@ impl Reminders {
         let stays = |r: &mut Reminder| {
             let of_accounts = !r.accounts.is_empty();
             r.accounts.retain(|a| !a.eq_ignore_ascii_case(account));
+            r.calendars.retain(|c| account_of(c).is_none_or(|a| !a.eq_ignore_ascii_case(account)));
             !of_accounts || !r.accounts.is_empty()
         };
         self.items.lock().await.retain_mut(stays);
@@ -414,6 +427,7 @@ async fn demo_alert(app: &AppHandle) {
         color: Some("#039be5".into()),
         remind_in_quiet: false,
         accounts: vec![],
+        calendars: vec![],
         snoozed: false,
     };
     app.state::<Reminders>().open.lock().await.push(demo);
@@ -467,17 +481,56 @@ mod tests {
         state
     }
 
-    #[tokio::test]
-    async fn a_page_brought_back_without_a_network_keeps_the_reminders_of_the_accounts_it_has_not_read() {
-        let of = |key: &str, accounts: &[&str]| Reminder { accounts: accounts.iter().map(ToString::to_string).collect(), ..r(key, now_ms() + MIN) };
+    fn in_calendars(key: &str, calendars: &[&str]) -> Reminder {
+        Reminder { calendars: calendars.iter().map(ToString::to_string).collect(), ..r(key, now_ms() + MIN) }
+    }
+
+    async fn left_after(before: Vec<Reminder>, now: Vec<Reminder>, unread: &[&str]) -> Vec<String> {
         let state = Reminders::default();
-        state.replace(vec![of("mine", &["me"]), of("moved", &["me"]), of("shared", &["me", "work"]), of("gone at work", &["work"]), r("of no account", now_ms() + MIN)]).await;
-        let moved = Reminder { title: "new title".into(), ..of("moved", &["me"]) };
-        state.schedule(vec![of("work", &["work"]), moved], &["me".to_owned()], || true).await;
-        let left: Vec<_> = state.items.lock().await.iter().map(|r| (r.key.clone(), r.title == "new title")).collect();
-        assert_eq!(left, [("mine".to_owned(), false), ("work".to_owned(), false), ("moved".to_owned(), true)]);
+        state.replace(before).await;
+        let unread: Vec<_> = unread.iter().map(ToString::to_string).collect();
+        state.schedule(now, &unread, || true).await;
+        state.items.into_inner().into_iter().map(|r| r.key).collect()
+    }
+
+    #[tokio::test]
+    async fn a_page_brought_back_without_a_network_keeps_the_reminders_of_the_calendars_it_has_not_read() {
+        let before = || vec![in_calendars("mine", &["me\0a"]), in_calendars("other", &["me\0b"]), in_calendars("work", &["work\0a"]), r("of no calendar", now_ms() + MIN)];
+        assert_eq!(left_after(before(), vec![], &["me\0a"]).await, ["mine"]);
+        assert_eq!(left_after(before(), vec![], &["me"]).await, ["mine", "other"]);
+        assert_eq!(left_after(before(), vec![in_calendars("mine", &["me\0a"])], &["me\0a"]).await, ["mine"]);
+        assert_eq!(left_after(before(), vec![], &[]).await, [""; 0]);
+        let state = Reminders::default();
+        state.replace(before()).await;
         state.schedule(vec![], &["me".to_owned()], || false).await;
         assert!(state.items.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_calendar_that_never_answers_keeps_no_old_reminder_of_the_others() {
+        let before = vec![in_calendars("moved\x0013:00\x0010", &["me\0a"]), in_calendars("silent\x0013:00\x0010", &["me\0b"])];
+        let now = vec![in_calendars("moved\x0015:00\x0010", &["me\0a"])];
+        assert_eq!(left_after(before, now, &["me\0b"]).await, ["silent\x0013:00\x0010", "moved\x0015:00\x0010"]);
+    }
+
+    #[tokio::test]
+    async fn a_shared_meeting_keeps_the_reminder_of_its_unread_copy_while_the_other_copy_has_it_at_the_same_time() {
+        let both = ["me\0a", "work\0a"];
+        let before = || vec![in_calendars("uid\x0013:00\x0030", &both), in_calendars("uid\x0013:00\x0010", &both)];
+        let same_time = vec![in_calendars("uid\x0013:00\x0010", &["work\0a"])];
+        assert_eq!(left_after(before(), same_time, &["me"]).await, ["uid\x0013:00\x0030", "uid\x0013:00\x0010"]);
+        let moved = vec![in_calendars("uid\x0015:00\x0010", &["work\0a"])];
+        assert_eq!(left_after(before(), moved, &["me"]).await, ["uid\x0015:00\x0010"]);
+        assert_eq!(left_after(before(), vec![], &["me"]).await, [""; 0]);
+    }
+
+    #[tokio::test]
+    async fn after_a_sign_out_of_one_account_a_shared_meeting_is_of_the_other_alone() {
+        let state = Reminders::default();
+        state.replace(vec![of(&["me", "work"], in_calendars("shared", &["me\0a", "work\0a"]))]).await;
+        state.forget_account("WORK").await;
+        state.schedule(vec![], &["me\0a".to_owned()], || true).await;
+        assert_eq!(keys(&state.items.lock().await), ["shared"]);
     }
 
     #[tokio::test]
@@ -610,6 +663,7 @@ mod tests {
             color: None,
             remind_in_quiet: false,
             accounts: vec![],
+            calendars: vec![],
             snoozed: false,
         }
     }

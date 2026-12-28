@@ -1,6 +1,6 @@
 //! What another window, the tray or a notification asks of the main window while its page is not there: the day to open,
-//! the draft to show in the form. The page takes it once it listens. Only for a short time: a day asked for long ago
-//! must not open after a sign-in
+//! the draft to show in the form. The page takes it once it listens. A day asked for long ago must not open after a
+//! sign-in, so it is kept a short time; a draft is what the person typed, and stays until it is shown
 
 use serde::Serialize;
 use std::sync::Mutex;
@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use tauri::{Listener, Manager, Runtime};
 
 const ASKED: [&str; 4] = ["open-date", "open-draft", "open-tasks", "open-sign-in"];
+const DRAFT: &str = "open-draft";
 const KEPT_FOR: Duration = Duration::from_secs(60);
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -44,13 +45,19 @@ impl Held {
     pub fn take(&self, now: Instant) -> Vec<Message> {
         let mut state = self.0.lock().unwrap();
         state.page_listens = true;
-        std::mem::take(&mut state.messages).into_iter().filter(|(_, at)| now.duration_since(*at) < KEPT_FOR).map(|(m, _)| m).collect()
+        std::mem::take(&mut state.messages).into_iter().filter(|(m, at)| m.name == DRAFT || now.duration_since(*at) < KEPT_FOR).map(|(m, _)| m).collect()
     }
 
-    /// A draft may be of the account that signs out
-    pub fn forget(&self) {
-        self.0.lock().unwrap().messages.clear();
+    /// Signed out of the account, or of all: a draft for its calendar goes
+    pub fn forget(&self, account: Option<&str>) {
+        self.0.lock().unwrap().messages.retain(|(m, _)| m.name != DRAFT || account.is_some_and(|account| !is_for(&m.payload, account)));
     }
+}
+
+/// The calendar of a draft has its account before a zero character (src/shared/api/ref.ts)
+fn is_for(draft: &serde_json::Value, account: &str) -> bool {
+    let calendar = draft["calendarId"].as_str().unwrap_or_default();
+    calendar.split_once('\0').is_none_or(|(of, _)| of.eq_ignore_ascii_case(account))
 }
 
 pub fn watch<R: Runtime>(app: &tauri::AppHandle<R>) {
@@ -98,14 +105,27 @@ mod tests {
         held.heard("open-draft", r#"{"title":"first"}"#, now);
         held.heard("open-date", r#"{"date":"2026-12-30"}"#, now);
         held.heard("open-draft", r#"{"title":"second"}"#, now + Duration::from_secs(1));
-        assert_eq!(held.take(now + KEPT_FOR), [message("open-draft", json!({ "title": "second" }))]);
+        held.heard("open-tasks", "{}", now + Duration::from_secs(1));
+        assert_eq!(held.take(now + KEPT_FOR), [message("open-draft", json!({ "title": "second" })), message("open-tasks", json!({}))]);
     }
 
     #[test]
-    fn a_sign_out_forgets_the_draft() {
-        let held = Held::default();
-        held.heard("open-draft", r#"{"title":"private"}"#, Instant::now());
-        held.forget();
-        assert_eq!(held.take(Instant::now()), []);
+    fn a_draft_typed_by_the_person_waits_as_long_as_it_takes() {
+        let (held, now) = (Held::default(), Instant::now());
+        held.heard("open-draft", r#"{"title":"typed"}"#, now);
+        held.heard("open-date", r#"{"date":"2026-12-30"}"#, now);
+        assert_eq!(held.take(now + 60 * KEPT_FOR), [message("open-draft", json!({ "title": "typed" }))]);
+    }
+
+    #[test]
+    fn a_sign_out_forgets_the_draft_of_that_account_alone() {
+        let draft = json!({ "calendarId": "work@gmail.com\u{0}primary" });
+        for (account, kept) in [(Some("WORK@gmail.com"), false), (Some("me@gmail.com"), true), (None, false)] {
+            let held = Held::default();
+            held.heard("open-draft", &draft.to_string(), Instant::now());
+            held.heard("open-tasks", "{}", Instant::now());
+            held.forget(account);
+            assert_eq!(held.take(Instant::now()).len(), 1 + usize::from(kept), "{account:?}");
+        }
     }
 }

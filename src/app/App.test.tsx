@@ -38,7 +38,7 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   tauri: true,
   held: [] as { name: string; payload: unknown }[],
-  invoke: vi.fn(async (command: string): Promise<unknown> => (command === "take_held" ? mocks.held.splice(0) : undefined)),
+  invoke: vi.fn(async (_command: string): Promise<unknown> => undefined),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
@@ -83,6 +83,8 @@ vi.mock("@/ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "KoreanHint", "UpdateCard", "CommandMenu", "Shortcuts"];
 
 beforeEach(() => {
+  mocks.held = [];
+  mocks.invoke.mockImplementation(async (command) => (command === "take_held" ? mocks.held.splice(0) : undefined));
   setLang("en");
   localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -761,6 +763,16 @@ describe("messages from other windows", () => {
       ["draftOpened", expect.objectContaining({ title: "Lunch", calendarId: MINE })],
       ["tasksPanelRequested", undefined],
     ]);
+  });
+
+  it("keeps to the draft that came to it while an older one was on its way from Rust", async () => {
+    let answer = (_: unknown) => {};
+    mocks.invoke.mockImplementation((command) => new Promise((done) => (command === "take_held" ? (answer = done) : done(undefined))));
+    const scope = await signedInApp();
+    show(scope);
+    send("open-draft", { ...DRAFT, title: "newer" });
+    await act(async () => answer([{ name: "open-draft", payload: { ...DRAFT, title: "older" } }]));
+    expect(scope.getState($draft)?.title).toBe("newer");
   });
 
   it("opens nothing it was asked for when it is gone before Rust answers", async () => {

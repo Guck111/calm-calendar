@@ -46,7 +46,8 @@ pub struct Texts {
     signed_in: &'static str,
     sign_in_failed: &'static str,
     webview2_failed: &'static str,
-    page_given_up: &'static str,
+    window_given_up: &'static str,
+    calendar_given_up: &'static str,
 }
 
 impl Lang {
@@ -67,7 +68,8 @@ impl Lang {
                 signed_in: "Done. You can close this tab and go back to the app.",
                 sign_in_failed: "Sign-in failed. Go back to the app and try again.",
                 webview2_failed: "Calm Calendar couldn’t install Microsoft Edge WebView2 Runtime. Check your internet connection and try again.",
-                page_given_up: "The Calm Calendar window has stopped working several times in a row. The calendar is not updated until it opens again.",
+                window_given_up: "The Calm Calendar window has stopped working several times in a row.",
+                calendar_given_up: "The Calm Calendar window has stopped working several times in a row. The calendar is not updated until it opens again.",
             },
             Lang::Ru => Texts {
                 code: "ru",
@@ -84,7 +86,8 @@ impl Lang {
                 signed_in: "Готово. Эту вкладку можно закрыть и вернуться в приложение.",
                 sign_in_failed: "Вход не выполнен. Вернитесь в приложение и попробуйте ещё раз.",
                 webview2_failed: "Не удалось установить Microsoft Edge WebView2 Runtime. Проверьте подключение к интернету и попробуйте ещё раз.",
-                page_given_up: "Окно Calm Calendar несколько раз подряд перестало работать. Пока оно не откроется снова, календарь не обновляется.",
+                window_given_up: "Окно Calm Calendar несколько раз подряд перестало работать.",
+                calendar_given_up: "Окно Calm Calendar несколько раз подряд перестало работать. Пока оно не откроется снова, календарь не обновляется.",
             },
             Lang::Uk => Texts {
                 code: "uk",
@@ -101,7 +104,8 @@ impl Lang {
                 signed_in: "Готово. Цю вкладку можна закрити й повернутися до застосунку.",
                 sign_in_failed: "Не вдалося увійти. Поверніться до застосунку й спробуйте ще раз.",
                 webview2_failed: "Не вдалося встановити Microsoft Edge WebView2 Runtime. Перевірте підключення до інтернету й спробуйте ще раз.",
-                page_given_up: "Вікно Calm Calendar кілька разів поспіль перестало працювати. Доки воно не відкриється знову, календар не оновлюється.",
+                window_given_up: "Вікно Calm Calendar кілька разів поспіль перестало працювати.",
+                calendar_given_up: "Вікно Calm Calendar кілька разів поспіль перестало працювати. Доки воно не відкриється знову, календар не оновлюється.",
             },
             Lang::Be => Texts {
                 code: "be",
@@ -118,7 +122,8 @@ impl Lang {
                 signed_in: "Гатова. Гэтую ўкладку можна закрыць і вярнуцца ў праграму.",
                 sign_in_failed: "Не ўдалося ўвайсці. Вярніцеся ў праграму і паспрабуйце яшчэ раз.",
                 webview2_failed: "Не ўдалося ўсталяваць Microsoft Edge WebView2 Runtime. Праверце злучэнне з інтэрнэтам і паспрабуйце яшчэ раз.",
-                page_given_up: "Акно Calm Calendar некалькі разоў запар перастала працаваць. Пакуль яно не адкрыецца зноў, каляндар не абнаўляецца.",
+                window_given_up: "Акно Calm Calendar некалькі разоў запар перастала працаваць.",
+                calendar_given_up: "Акно Calm Calendar некалькі разоў запар перастала працаваць. Пакуль яно не адкрыецца зноў, каляндар не абнаўляецца.",
             },
             Lang::Es => Texts {
                 code: "es",
@@ -135,7 +140,8 @@ impl Lang {
                 signed_in: "Listo. Puedes cerrar esta pestaña y volver a la aplicación.",
                 sign_in_failed: "No se pudo iniciar sesión. Vuelve a la aplicación e inténtalo de nuevo.",
                 webview2_failed: "No se pudo instalar Microsoft Edge WebView2 Runtime. Comprueba tu conexión a Internet e inténtalo de nuevo.",
-                page_given_up: "La ventana de Calm Calendar ha dejado de funcionar varias veces seguidas. El calendario no se actualiza hasta que vuelva a abrirse.",
+                window_given_up: "La ventana de Calm Calendar ha dejado de funcionar varias veces seguidas.",
+                calendar_given_up: "La ventana de Calm Calendar ha dejado de funcionar varias veces seguidas. El calendario no se actualiza hasta que vuelva a abrirse.",
             },
             Lang::Fr => Texts {
                 code: "fr",
@@ -152,7 +158,8 @@ impl Lang {
                 signed_in: "C’est fait. Vous pouvez fermer cet onglet et revenir à l’application.",
                 sign_in_failed: "La connexion a échoué. Revenez à l’application et réessayez.",
                 webview2_failed: "Impossible d’installer Microsoft Edge WebView2 Runtime. Vérifiez votre connexion Internet et réessayez.",
-                page_given_up: "La fenêtre de Calm Calendar a cessé de fonctionner plusieurs fois de suite. Le calendrier ne se met pas à jour tant qu’elle n’est pas rouverte.",
+                window_given_up: "La fenêtre de Calm Calendar a cessé de fonctionner plusieurs fois de suite.",
+                calendar_given_up: "La fenêtre de Calm Calendar a cessé de fonctionner plusieurs fois de suite. Le calendrier ne se met pas à jour tant qu’elle n’est pas rouverte.",
             },
             Lang::Pt => Texts {
                 code: "pt",
@@ -169,7 +176,8 @@ impl Lang {
                 signed_in: "Pronto. Você pode fechar esta aba e voltar ao aplicativo.",
                 sign_in_failed: "Não foi possível fazer login. Volte ao aplicativo e tente de novo.",
                 webview2_failed: "Não foi possível instalar o Microsoft Edge WebView2 Runtime. Verifique sua conexão com a internet e tente novamente.",
-                page_given_up: "A janela do Calm Calendar parou de funcionar várias vezes seguidas. O calendário não é atualizado até que ela abra novamente.",
+                window_given_up: "A janela do Calm Calendar parou de funcionar várias vezes seguidas.",
+                calendar_given_up: "A janela do Calm Calendar parou de funcionar várias vezes seguidas. O calendário não é atualizado até que ela abra novamente.",
             },
             Lang::De => Texts {
                 code: "de",
@@ -186,7 +194,8 @@ impl Lang {
                 signed_in: "Fertig. Du kannst diesen Tab schließen und zur App zurückkehren.",
                 sign_in_failed: "Anmeldung fehlgeschlagen. Kehre zur App zurück und versuche es erneut.",
                 webview2_failed: "Microsoft Edge WebView2 Runtime konnte nicht installiert werden. Prüfe deine Internetverbindung und versuche es erneut.",
-                page_given_up: "Das Fenster von Calm Calendar hat mehrmals hintereinander nicht mehr funktioniert. Der Kalender wird erst wieder aktualisiert, wenn es sich öffnet.",
+                window_given_up: "Das Fenster von Calm Calendar hat mehrmals hintereinander nicht mehr funktioniert.",
+                calendar_given_up: "Das Fenster von Calm Calendar hat mehrmals hintereinander nicht mehr funktioniert. Der Kalender wird erst wieder aktualisiert, wenn es sich öffnet.",
             },
             Lang::Ja => Texts {
                 code: "ja",
@@ -203,7 +212,8 @@ impl Lang {
                 signed_in: "完了しました。このタブを閉じてアプリに戻ってください。",
                 sign_in_failed: "ログインできませんでした。アプリに戻ってもう一度お試しください。",
                 webview2_failed: "Microsoft Edge WebView2 Runtime をインストールできませんでした。インターネット接続を確認して、もう一度お試しください。",
-                page_given_up: "Calm Calendar のウィンドウが続けて何度も停止しました。もう一度開くまで、カレンダーは更新されません。",
+                window_given_up: "Calm Calendar のウィンドウが続けて何度も停止しました。",
+                calendar_given_up: "Calm Calendar のウィンドウが続けて何度も停止しました。もう一度開くまで、カレンダーは更新されません。",
             },
             Lang::Ko => Texts {
                 code: "ko",
@@ -220,7 +230,8 @@ impl Lang {
                 signed_in: "완료되었습니다. 이 탭을 닫고 앱으로 돌아가세요.",
                 sign_in_failed: "로그인하지 못했습니다. 앱으로 돌아가 다시 시도하세요.",
                 webview2_failed: "Microsoft Edge WebView2 Runtime을 설치하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
-                page_given_up: "Calm Calendar 창이 연달아 여러 번 작동을 멈췄습니다. 창이 다시 열릴 때까지 캘린더가 업데이트되지 않습니다.",
+                window_given_up: "Calm Calendar 창이 연달아 여러 번 작동을 멈췄습니다.",
+                calendar_given_up: "Calm Calendar 창이 연달아 여러 번 작동을 멈췄습니다. 창이 다시 열릴 때까지 캘린더가 업데이트되지 않습니다.",
             },
             Lang::Zh => Texts {
                 code: "zh",
@@ -237,7 +248,8 @@ impl Lang {
                 signed_in: "完成。你可以关闭此标签页并返回应用。",
                 sign_in_failed: "登录失败。请返回应用后重试。",
                 webview2_failed: "无法安装 Microsoft Edge WebView2 Runtime。请检查网络连接，然后重试。",
-                page_given_up: "Calm Calendar 窗口已连续多次停止工作。在窗口重新打开之前，日历不会更新。",
+                window_given_up: "Calm Calendar 窗口已连续多次停止工作。",
+                calendar_given_up: "Calm Calendar 窗口已连续多次停止工作。在窗口重新打开之前，日历不会更新。",
             },
             Lang::Hi => Texts {
                 code: "hi",
@@ -254,7 +266,8 @@ impl Lang {
                 signed_in: "हो गया। यह टैब बंद करके ऐप पर लौटें।",
                 sign_in_failed: "साइन इन नहीं हो सका। ऐप पर लौटकर फिर से कोशिश करें।",
                 webview2_failed: "Microsoft Edge WebView2 Runtime इंस्टॉल नहीं हो सका। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
-                page_given_up: "Calm Calendar की विंडो लगातार कई बार बंद हो गई। जब तक यह फिर से नहीं खुलती, कैलेंडर अपडेट नहीं होगा।",
+                window_given_up: "Calm Calendar की विंडो लगातार कई बार बंद हो गई।",
+                calendar_given_up: "Calm Calendar की विंडो लगातार कई बार बंद हो गई। जब तक यह फिर से नहीं खुलती, कैलेंडर अपडेट नहीं होगा।",
             },
             Lang::Ar => Texts {
                 code: "ar",
@@ -271,7 +284,8 @@ impl Lang {
                 signed_in: "تم. يمكنك إغلاق علامة التبويب هذه والعودة إلى التطبيق.",
                 sign_in_failed: "تعذّر تسجيل الدخول. ارجع إلى التطبيق وحاول مرة أخرى.",
                 webview2_failed: "تعذّر تثبيت Microsoft Edge WebView2 Runtime. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.",
-                page_given_up: "توقفت نافذة Calm Calendar عن العمل عدة مرات متتالية. لن يتم تحديث التقويم حتى تُفتح من جديد.",
+                window_given_up: "توقفت نافذة Calm Calendar عن العمل عدة مرات متتالية.",
+                calendar_given_up: "توقفت نافذة Calm Calendar عن العمل عدة مرات متتالية. لن يتم تحديث التقويم حتى تُفتح من جديد.",
             },
             Lang::Bn => Texts {
                 code: "bn",
@@ -288,7 +302,8 @@ impl Lang {
                 signed_in: "হয়ে গেছে। এই ট্যাবটি বন্ধ করে অ্যাপে ফিরে যান।",
                 sign_in_failed: "সাইন ইন হয়নি। অ্যাপে ফিরে আবার চেষ্টা করুন।",
                 webview2_failed: "Microsoft Edge WebView2 Runtime ইনস্টল করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
-                page_given_up: "Calm Calendar-এর উইন্ডো পরপর কয়েকবার কাজ করা বন্ধ করেছে। এটি আবার না খোলা পর্যন্ত ক্যালেন্ডার আপডেট হবে না।",
+                window_given_up: "Calm Calendar-এর উইন্ডো পরপর কয়েকবার কাজ করা বন্ধ করেছে।",
+                calendar_given_up: "Calm Calendar-এর উইন্ডো পরপর কয়েকবার কাজ করা বন্ধ করেছে। এটি আবার না খোলা পর্যন্ত ক্যালেন্ডার আপডেট হবে না।",
             },
         }
     }
@@ -347,10 +362,16 @@ pub fn current(app: &AppHandle) -> Lang {
         .unwrap_or_else(system_lang)
 }
 
-/// A message over the window, or a notification when it is hidden (pages.rs)
+/// A message over a window whose page keeps falling (pages.rs)
 #[cfg(any(windows, test))]
-pub fn page_given_up(lang: Lang) -> &'static str {
-    lang.texts().page_given_up
+pub fn window_given_up(lang: Lang) -> &'static str {
+    lang.texts().window_given_up
+}
+
+/// The same for the main window, or for all of them; a notification when it is hidden
+#[cfg(any(windows, test))]
+pub fn calendar_given_up(lang: Lang) -> &'static str {
+    lang.texts().calendar_given_up
 }
 
 #[cfg(any(windows, test))]
@@ -412,8 +433,9 @@ mod tests {
 
     #[test]
     fn the_message_about_a_window_given_up_names_the_app_in_every_language() {
-        let texts: Vec<_> = ALL.iter().map(|lang| page_given_up(*lang)).collect();
+        let texts: Vec<_> = ALL.iter().map(|lang| window_given_up(*lang)).collect();
         assert!(texts.iter().all(|text| text.contains("Calm Calendar")));
+        assert!(ALL.iter().all(|lang| calendar_given_up(*lang).strip_prefix(window_given_up(*lang)).is_some_and(|more| more.len() > 20)));
         assert!(texts.iter().enumerate().all(|(i, text)| !texts[..i].contains(text)));
     }
 

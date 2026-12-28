@@ -1,6 +1,7 @@
-//! A deletion on its way to Google when the page that sent it dies. The answer has no one to hear it, and the page that
-//! comes back sends the deletion again from its log on the disk: it gets the answer of the first request instead, so
-//! Google is asked, and the guests are written to, once
+//! A deletion sent to Google shortly before the page that sent it dies. The page may not have taken it off its log on the
+//! disk yet, the answer may still be on its way, and the page that comes back sends the deletion again: it gets the
+//! answer of the first request instead, so Google is asked, and the guests are written to, once. A request without an
+//! answer tells nothing: it is sent again, as without a crash
 
 use crate::error::Result;
 use serde_json::Value;
@@ -8,18 +9,25 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
-/// The page that comes back asks within seconds, the time without a network aside
+/// The page that comes back asks within seconds. Later Google itself answers that the event is gone
 const KEPT_FOR: Duration = Duration::from_secs(2 * 60);
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct Request {
     pub account: String,
     pub method: String,
     pub path: String,
+    pub query: Vec<(String, String)>,
     pub body: Option<Value>,
 }
 
 impl Request {
+    /// Of a deletion only the event matters: whom to write to is read from Google, which tells less of a deleted one
+    fn is_same(&self, other: &Request) -> bool {
+        let query = if self.deletes() { &other.query } else { &self.query };
+        self.account == other.account && self.method == other.method && self.path == other.path && self.body == other.body && *query == other.query
+    }
+
     fn deletes(&self) -> bool {
         self.method.eq_ignore_ascii_case("DELETE")
     }
@@ -58,16 +66,10 @@ impl Unheard {
         let sent = Arc::new(Mutex::new(Sent { window: window.to_owned(), request, page_gone: false, answer, answered_at: None }));
         self.0.lock().unwrap().push(sent.clone());
         let result = send.await;
-        let kept = {
-            let mut sent = sent.lock().unwrap();
-            sent.answered_at = Some(Instant::now());
-            sent.page_gone && sent.request.deletes() && result.is_ok()
-        };
-        if !kept {
-            self.remove(&sent);
-        }
-        if let Ok(answer) = &result {
-            tell.send_replace(Some(answer.clone()));
+        sent.lock().unwrap().answered_at = Some(Instant::now());
+        match &result {
+            Ok(answer) => drop(tell.send_replace(Some(answer.clone()))),
+            Err(_) => self.remove(&sent),
         }
         result
     }
@@ -78,13 +80,11 @@ impl Unheard {
             let mut all = self.0.lock().unwrap();
             let now = Instant::now();
             all.retain(|sent| is_kept(sent.lock().unwrap().answered_at, now));
-            let same = |sent: &Sent| sent.page_gone && sent.request == *request;
+            let same = |sent: &Sent| sent.page_gone && sent.request.is_same(request);
             all.iter().find(|sent| same(&sent.lock().unwrap())).cloned()
         }?;
         let mut answer = first.lock().unwrap().answer.clone();
-        let heard = answer.wait_for(Option::is_some).await.ok().and_then(|answer| answer.clone());
-        self.remove(&first);
-        heard
+        answer.wait_for(Option::is_some).await.ok().and_then(|answer| answer.clone())
     }
 
     fn remove(&self, sent: &Arc<Mutex<Sent>>) {
@@ -117,7 +117,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn delete(path: &str) -> Request {
-        Request { account: "me@gmail.com".into(), method: "DELETE".into(), path: path.into(), body: None }
+        Request { account: "me@gmail.com".into(), method: "DELETE".into(), path: path.into(), query: vec![], body: None }
     }
 
     fn cut(until: &str) -> Request {
@@ -159,17 +159,40 @@ mod tests {
                 google.unheard.page_gone("main");
                 google.answers("main", request.clone(), 0, Ok(json!("second"))).await
             });
-            assert_eq!((again.unwrap(), google.asked(), google.kept()), (json!("first"), 1, 0));
+            assert_eq!((again.unwrap(), google.asked()), (json!("first"), 1));
         }
     }
 
     #[tokio::test]
-    async fn the_answer_that_came_before_the_page_was_back_waits_for_it_once() {
+    async fn a_deletion_google_answered_right_before_the_page_died_is_not_sent_again_by_the_pages_after_it() {
+        for request in [delete("/event"), cut("UNTIL=1")] {
+            let google = Google::default();
+            google.answers("main", request.clone(), 0, Ok(json!("first"))).await.unwrap();
+            for _ in 0..2 {
+                google.unheard.page_gone("main");
+                assert_eq!(google.answers("main", request.clone(), 0, Ok(json!("again"))).await.unwrap(), json!("first"));
+            }
+            assert_eq!(google.asked(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_living_page_that_deletes_the_same_event_twice_asks_google_twice() {
         let google = Google::default();
-        tokio::join!(google.answers("main", delete("/event"), 20, Ok(json!("first"))), async { tokio::task::yield_now().await; google.unheard.page_gone("main") }).0.unwrap();
-        assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("first"));
-        assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("second"));
-        assert_eq!((google.asked(), google.kept()), (2, 0));
+        for answer in ["first", "second"] {
+            assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!(answer))).await.unwrap(), json!(answer));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_deletion_is_the_same_whomever_it_writes_to_and_a_cut_of_a_series_is_not() {
+        let to_all = |request: Request| Request { query: vec![("sendUpdates".into(), "all".into())], ..request };
+        for (request, answer) in [(delete("/event"), "first"), (cut("UNTIL=1"), "again")] {
+            let google = Google::default();
+            google.answers("main", request.clone(), 0, Ok(json!("first"))).await.unwrap();
+            google.unheard.page_gone("main");
+            assert_eq!(google.answers("main", to_all(request), 0, Ok(json!("again"))).await.unwrap(), json!(answer));
+        }
     }
 
     #[test]
@@ -189,14 +212,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_first_request_that_did_not_go_through_is_sent_again() {
+    async fn a_first_request_without_an_answer_is_sent_again() {
         let google = Google::default();
         let (_, again) = tokio::join!(google.answers("main", delete("/event"), 40, Err(Error::Timeout)), async {
             tokio::task::yield_now().await;
             google.unheard.page_gone("main");
             google.answers("main", delete("/event"), 0, Ok(json!("second"))).await
         });
-        assert_eq!((again.unwrap(), google.asked(), google.kept()), (json!("second"), 2, 0));
+        assert_eq!((again.unwrap(), google.asked(), google.kept()), (json!("second"), 2, 1));
     }
 
     #[tokio::test]
@@ -215,7 +238,6 @@ mod tests {
         })
         .0
         .unwrap();
-        assert_eq!(google.kept(), 1);
     }
 
     #[tokio::test]

@@ -87,23 +87,24 @@ impl Place {
     }
 
     /// On the screen without the focus. The window library shows a window only with it, so Windows is asked first, and
-    /// the library, told after, finds the window shown
-    pub fn show(&self, window: &WebviewWindow) {
+    /// the library, told after, finds the window shown.
+    /// gone_to: the program the person went to meanwhile, not to be covered
+    pub fn show(&self, window: &WebviewWindow, gone_to: Option<Handle>) {
         let Some(handle) = handle_of(window) else { return };
         if self.minimized {
             unsafe { ShowWindow(handle.hwnd(), SW_SHOWMINNOACTIVE) };
         } else {
-            self.put_behind(handle, SWP_SHOWWINDOW);
+            self.put_behind(handle, gone_to, SWP_SHOWWINDOW);
         }
         let _ = window.show();
         // a maximized one comes forward when the library maximizes it
         if !self.minimized {
-            self.put_behind(handle, 0);
+            self.put_behind(handle, gone_to, 0);
         }
     }
 
-    fn put_behind(&self, window: Handle, flags: u32) {
-        let front = match self.behind {
+    fn put_behind(&self, window: Handle, gone_to: Option<Handle>, flags: u32) {
+        let front = match gone_to.filter(|h| is_on_top(h.hwnd()) == self.on_top).or(self.behind) {
             Some(h) if unsafe { IsWindow(h.hwnd()) } != 0 => h.hwnd(),
             _ if self.on_top => HWND_TOPMOST,
             _ => HWND_TOP,
@@ -118,10 +119,18 @@ pub fn foreground_now() -> Handle {
 }
 
 impl Places {
+    /// The program the person went to since the old windows are gone
+    pub fn gone_to(&self, app: &AppHandle, after_the_old_ones: Handle) -> Option<Handle> {
+        let now = foreground_now();
+        let own = app.webview_windows().into_values().any(|w| handle_of(&w) == Some(now));
+        (!own && now != after_the_old_ones && now != self.foreground && now != Handle(0)).then_some(now)
+    }
+
     /// The person may have gone to another program while the windows were made: then the focus is left there
     pub fn give_focus_back(&self, app: &AppHandle, after_the_old_ones: Handle) {
         let now = foreground_now();
-        let own = app.webview_windows().into_values().any(|w| handle_of(&w) == Some(now));
+        // a window opened by the person meanwhile keeps the focus
+        let own = self.windows.iter().filter_map(|place| app.get_webview_window(&place.label)).any(|w| handle_of(&w) == Some(now));
         match &self.focused {
             Some(label) if own || now == after_the_old_ones || now == Handle(0) => {
                 if let Some(window) = app.get_webview_window(label) {

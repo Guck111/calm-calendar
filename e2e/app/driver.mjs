@@ -101,6 +101,9 @@ export const startApp = async (env = {}) => {
   return { browser, stop, pid: app.pid, exited: () => exitOf(app) };
 };
 
+/** The person starts the app again while it runs: the start hands over to it and ends */
+export const startAgain = () => new Promise((done) => spawn(APP, [], { stdio: "ignore" }).once("exit", done));
+
 /** Switch to one of the app's windows: "main", "widget", "alert" or "agenda" (the ?window= of its page) */
 export const switchToWindow = async (browser, kind, timeout = 20_000) => {
   const deadline = Date.now() + timeout;

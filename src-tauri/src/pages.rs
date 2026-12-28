@@ -2,7 +2,7 @@
 //! of the main window nothing is read from Google, reminded of anew or sent. What to do is decided in revive.rs.
 //! The app itself is never restarted for it: Rust keeps the reminders and the requests on their way to Google
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -19,7 +19,7 @@ use webview2_windows_core::Interface;
 use windows_sys::Win32::UI::WindowsAndMessaging::{IDRETRY, MB_ICONERROR, MB_RETRYCANCEL, MB_RTLREADING, MessageBoxW};
 
 use crate::desktop::{self, AGENDA, ALERT, MAIN, WIDGET};
-use crate::place::{self, Place, Places};
+use crate::place::{self, Handle, Place, Places};
 use crate::revive::{Failure, Revival, Step};
 use crate::{held, i18n, logging, quick, quit, resent, settings, telemetry};
 
@@ -31,6 +31,8 @@ pub struct Pages {
     revival: Mutex<Revival>,
     /// kept until every window is made: after a failed attempt some of the old ones are gone already
     places: Mutex<Option<Places>>,
+    /// the number of the engine that draws each window
+    engines: Mutex<HashMap<String, u64>>,
     /// windows whose page is on its way back
     reloaded: Mutex<HashSet<String>>,
 }
@@ -69,7 +71,9 @@ fn give_keyboard_back(webview: &Webview) {
 fn watch(webview: Webview) {
     let app = webview.app_handle().clone();
     let label = webview.label().to_owned();
-    let engine_number = app.state::<Pages>().revival.lock().unwrap().engine_number();
+    let pages = app.state::<Pages>();
+    let engine_number = pages.revival.lock().unwrap().made(&label);
+    pages.engines.lock().unwrap().insert(label.clone(), engine_number);
     let watched = webview.with_webview(move |page| {
         let told = ProcessFailedEventHandler::create(Box::new(move |_, args| {
             let (failure, details) = args.map_or((Failure::Helper, String::new()), |args| described(&args));
@@ -95,11 +99,14 @@ fn failure_of(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Failure {
     }
 }
 
-/// The failure, and the codes of WebView2 for the log. A code it does not give is left at 0
+/// The failure, and the codes of WebView2 for the log. A code it does not give is left at 0, a failure without its kind
+/// is no reason to touch a window
 fn described(args: &ICoreWebView2ProcessFailedEventArgs) -> (Failure, String) {
     let (mut kind, mut reason, mut exit_code) = (COREWEBVIEW2_PROCESS_FAILED_KIND::default(), COREWEBVIEW2_PROCESS_FAILED_REASON::default(), 0);
     unsafe {
-        let _ = args.ProcessFailedKind(&mut kind);
+        if let Err(e) = args.ProcessFailedKind(&mut kind) {
+            return (Failure::Helper, format!("no kind {:#x}", e.code().0));
+        }
         if let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
             let _ = more.Reason(&mut reason);
             let _ = more.ExitCode(&mut exit_code);
@@ -178,11 +185,19 @@ fn reload(app: &AppHandle, window: &WebviewWindow) {
     let label = window.label().to_owned();
     let engine_number = app.state::<Pages>().revival.lock().unwrap().engine_number();
     app.state::<Pages>().reloaded.lock().unwrap().insert(label.clone());
-    let _ = window.with_webview(move |page| {
+    let refused = move |why: String| {
+        log::error!("{label}: the page was not reloaded: {why}");
+        app.state::<Pages>().revival.lock().unwrap().reload_refused(&label, engine_number);
+    };
+    let not_asked = refused.clone();
+    let asked = window.with_webview(move |page| {
         if let Err(e) = unsafe { page.controller().CoreWebView2().and_then(|core| core.Reload()) } {
-            failed(&app, &label, engine_number, Failure::Engine, &format!("reload refused {:#x}", e.code().0));
+            refused(e.to_string());
         }
     });
+    if let Err(e) = asked {
+        not_asked(e.to_string());
+    }
 }
 
 fn rebuild(app: &AppHandle) {
@@ -190,17 +205,35 @@ fn rebuild(app: &AppHandle) {
     if let Err(e) = &made {
         log::error!("the windows were not made anew: {e}");
     }
-    let (step, main_asked) = {
+    let quitting = app.state::<quit::Quit>().is_quitting();
+    let (step, asked) = {
         let pages = app.state::<Pages>();
         let mut revival = pages.revival.lock().unwrap();
-        let step = revival.rebuilt(made.is_ok(), Instant::now());
-        (step, step == Step::Nothing && revival.take_main_asked())
+        let step = revival.rebuilt(made.is_ok(), quitting, Instant::now());
+        (step, if step == Step::Nothing && !quitting { revival.take_asked() } else { vec![] })
     };
-    logging::page_failed("engine", &format!("windows made anew: {} -> {step:?}", made.is_ok()));
-    if main_asked {
-        desktop::show_main(app, None);
+    logging::windows_made_anew(&format!("{} -> {step:?}", made.is_ok()));
+    if step == Step::Nothing && !quitting {
+        catch_up(app, &asked);
     }
     carry_out(app, step, None);
+}
+
+/// What was asked while the windows were made: a hotkey, a click at the tray, a reminder that came
+fn catch_up(app: &AppHandle, asked: &[String]) {
+    for window in asked {
+        match window.as_str() {
+            MAIN => desktop::show_main(app, None),
+            quick::QUICK => quick::show(app),
+            settings::SETTINGS => settings::show(app, None),
+            AGENDA => desktop::show_agenda(app),
+            _ => {}
+        }
+    }
+    let reminders = app.state::<crate::reminders::Reminders>();
+    if app.get_webview_window(ALERT).is_none() && !tauri::async_runtime::block_on(reminders.open_alerts()).is_empty() {
+        desktop::show_alert(app);
+    }
 }
 
 fn make_anew(app: &AppHandle) -> tauri::Result<()> {
@@ -216,21 +249,32 @@ fn make_anew(app: &AppHandle) -> tauri::Result<()> {
     })?;
     end_windows(app)?;
     let after_the_old_ones = place::foreground_now();
+    let mut missing = None;
     for place in &places.windows {
         if place.shown || [MAIN, WIDGET].contains(&place.label.as_str()) {
-            put_back(app, place)?;
+            // one that cannot be made does not hold up the others
+            if let Err(e) = put_back(app, place, places.gone_to(app, after_the_old_ones)) {
+                log::error!("{}: not made anew: {e}", place.label);
+                missing = Some(e);
+            }
         }
     }
     let host = app.clone();
     app.run_on_main_thread(move || desktop::dress_windows(&host))?;
     places.give_focus_back(app, after_the_old_ones);
+    if let Some(e) = missing {
+        return Err(e);
+    }
     *kept = None;
     Ok(())
 }
 
-/// The settings before the main window that owns them
+/// The settings before the main window that owns them. A window made since the engine fell has a page and stays
 fn end_windows(app: &AppHandle) -> tauri::Result<()> {
-    let mut windows: Vec<_> = app.webview_windows().into_values().collect();
+    let pages = app.state::<Pages>();
+    let now = pages.revival.lock().unwrap().engine_number();
+    let engines = pages.engines.lock().unwrap().clone();
+    let mut windows: Vec<_> = app.webview_windows().into_values().filter(|w| engines.get(w.label()) != Some(&now)).collect();
     windows.sort_by_key(|w| w.label() == MAIN);
     windows.iter().try_for_each(WebviewWindow::destroy)?;
     let started = Instant::now();
@@ -244,7 +288,7 @@ fn end_windows(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// A hotkey or a reminder may have opened its window meanwhile
-fn put_back(app: &AppHandle, place: &Place) -> tauri::Result<()> {
+fn put_back(app: &AppHandle, place: &Place, gone_to: Option<Handle>) -> tauri::Result<()> {
     let label = place.label.as_str();
     if app.get_webview_window(label).is_some() {
         return Ok(());
@@ -267,8 +311,10 @@ fn put_back(app: &AppHandle, place: &Place) -> tauri::Result<()> {
     if label == ALERT && tauri::async_runtime::block_on(app.state::<crate::reminders::Reminders>().open_alerts()).is_empty() {
         return window.close();
     }
-    if place.shown && !app.state::<quit::Quit>().is_quitting() {
-        place.show(&window);
+    // the widget may have been switched on or off meanwhile
+    let shown = if label == WIDGET { crate::config::load_widget(app).visible } else { place.shown };
+    if shown && !app.state::<quit::Quit>().is_quitting() {
+        place.show(&window, gone_to);
     }
     Ok(())
 }
@@ -276,12 +322,16 @@ fn put_back(app: &AppHandle, place: &Place) -> tauri::Result<()> {
 /// A window on the screen says it with a message over it; the hidden main window, which also stops the reminders of new
 /// events, with a notification. Any other hidden window is tried again when it is opened
 fn tell(app: &AppHandle, window: Option<&str>) {
+    if app.state::<quit::Quit>().is_quitting() {
+        return;
+    }
     let windows = app.webview_windows();
     let concerned = |label: &str| window.is_none_or(|window| window == label);
     let shown = windows.iter().find(|(label, w)| concerned(label) && w.is_visible().unwrap_or(false));
     let lang = i18n::current(app);
+    let told = if concerned(MAIN) { i18n::calendar_given_up(lang) } else { i18n::window_given_up(lang) };
     if let Some((label, shown)) = shown {
-        let text: Vec<u16> = i18n::page_given_up(lang).encode_utf16().chain([0]).collect();
+        let text: Vec<u16> = told.encode_utf16().chain([0]).collect();
         let title: Vec<u16> = desktop::app_title(app).encode_utf16().chain([0]).collect();
         let rtl = if lang.dir() == "rtl" { MB_RTLREADING } else { 0 };
         let owner = shown.hwnd().map_or(std::ptr::null_mut(), |hwnd| hwnd.0 as _);
@@ -291,7 +341,7 @@ fn tell(app: &AppHandle, window: Option<&str>) {
     } else if concerned(MAIN) {
         let host = app.clone();
         let open = move || desktop::show_main(&host, None);
-        if let Err(e) = crate::toast::show(&app.config().identifier, &desktop::app_title(app), i18n::page_given_up(lang), None, false, open) {
+        if let Err(e) = crate::toast::show(&app.config().identifier, &desktop::app_title(app), told, None, false, open) {
             log::warn!("not told that the main window stopped: {e}");
         }
     }

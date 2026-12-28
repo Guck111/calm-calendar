@@ -84,8 +84,14 @@ pub fn update_check(answer: &str) {
 
 /// WebView2 lost the page of a window: codes only
 pub fn page_failed(window: &str, what: &str) {
-    let window = crate::telemetry::window_label(window);
-    let diagnostic = format!("page of {window}: {what}");
+    page_line(format!("page of {}: {what}", crate::telemetry::window_label(window)));
+}
+
+pub fn windows_made_anew(what: &str) {
+    page_line(format!("windows made anew: {what}"));
+}
+
+fn page_line(diagnostic: String) {
     log::warn!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{diagnostic}");
 }
 
@@ -237,6 +243,8 @@ mod tests {
         capture();
         page_failed("widget", "Page kind 1 reason 3 exit code 0x1 -> Reload");
         assert_eq!(release_lines("reason 3 exit"), ["WARN page of widget: Page kind 1 reason 3 exit code 0x1 -> Reload"]);
+        windows_made_anew("true -> Nothing");
+        assert_eq!(release_lines("made anew"), ["WARN windows made anew: true -> Nothing"]);
     }
 
     #[test]

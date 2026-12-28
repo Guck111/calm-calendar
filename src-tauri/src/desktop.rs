@@ -407,6 +407,14 @@ pub fn agenda_window(app: &AppHandle) -> WebviewWindowBuilder<'_, Wry, AppHandle
         .visible(false)
 }
 
+/// Not from a click, so without its place on the screen: at the icon of the main one
+#[cfg(windows)]
+pub fn show_agenda(app: &AppHandle) {
+    if window(app, AGENDA).is_none_or(|w| !w.is_visible().unwrap_or(false)) {
+        toggle_agenda(app, 0.0, 0.0);
+    }
+}
+
 /// Left click on the icon: show the agenda or hide it if it's open
 fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let hidden_at = app.state::<AgendaHidden>().0.lock().ok().and_then(|at| *at);

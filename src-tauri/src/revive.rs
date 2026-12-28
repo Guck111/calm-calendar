@@ -67,14 +67,28 @@ pub struct Revival {
     engine_number: u64,
     rebuilding: bool,
     fell_meanwhile: bool,
-    main_asked: bool,
+    /// windows asked for while they were made anew
+    asked: Vec<String>,
     hung: HashMap<String, Instant>,
 }
 
 impl Revival {
-    /// A page made now belongs to this engine
     pub fn engine_number(&self) -> u64 {
         self.engine_number
+    }
+
+    /// The window has a new page, of the engine whose number this is: what happened to the one before does not count
+    pub fn made(&mut self, window: &str) -> u64 {
+        self.pages.remove(window);
+        self.engine_number
+    }
+
+    /// The page could not be told to reload. If its engine fell, WebView2 tells that too; if not, the window is tried
+    /// again when it is opened, and the other windows stay as they are
+    pub fn reload_refused(&mut self, window: &str, engine_number: u64) {
+        if engine_number == self.engine_number {
+            self.pages.entry(window.to_owned()).or_default().given_up = true;
+        }
     }
 
     /// quitting: nothing is brought back, unless the quit is called off and the window opened
@@ -116,24 +130,29 @@ impl Revival {
         if self.rebuilding { Step::Rebuild } else { Step::GiveUp }
     }
 
-    /// The windows are made anew, or could not be. Fell again: the engine of the new windows is gone already
-    pub fn rebuilt(&mut self, worked: bool, now: Instant) -> Step {
+    /// The windows are made anew, or some could not be: then those are tried again. Fell again: the engine of the new
+    /// windows is gone already, and all of them are of the past
+    pub fn rebuilt(&mut self, worked: bool, quitting: bool, now: Instant) -> Step {
         self.rebuilding = false;
-        if worked {
-            self.pages.clear();
+        let fell = std::mem::take(&mut self.fell_meanwhile);
+        self.engine_number += u64::from(fell);
+        if worked && !fell {
+            return Step::Nothing;
         }
-        if std::mem::take(&mut self.fell_meanwhile) || !worked {
-            self.engine_number += 1;
-            return self.engine_again(now);
+        if quitting {
+            self.engine.given_up = true;
+            return Step::Nothing;
         }
-        Step::Nothing
+        self.engine_again(now)
     }
 
     /// The person opened the window, or agreed to try again: what was given up starts afresh
     pub fn opened(&mut self, window: &str, now: Instant) -> Step {
         let was_rebuilding = self.rebuilding;
         self.rebuilding |= self.engine.afresh(now);
-        self.main_asked |= self.rebuilding && window == crate::desktop::MAIN;
+        if self.rebuilding && !self.asked.iter().any(|w| w == window) {
+            self.asked.push(window.to_owned());
+        }
         if was_rebuilding {
             Step::Nothing
         } else if self.rebuilding {
@@ -145,9 +164,8 @@ impl Revival {
         }
     }
 
-    /// The main window was asked for while it was being made anew
-    pub fn take_main_asked(&mut self) -> bool {
-        std::mem::take(&mut self.main_asked)
+    pub fn take_asked(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.asked)
     }
 
     pub fn is_rebuilding(&self) -> bool {
@@ -251,7 +269,7 @@ mod tests {
         assert!(revival.is_rebuilding());
         assert_eq!(revival.failed(WIDGET, engine, Failure::Engine, false, now), Step::Nothing);
         assert_eq!(revival.failed(WIDGET, engine, Failure::Page, false, now), Step::Nothing);
-        assert_eq!(revival.rebuilt(true, now), Step::Nothing);
+        assert_eq!(revival.rebuilt(true, false, now), Step::Nothing);
         assert!(!revival.is_rebuilding());
         assert_eq!(revival.failed(WIDGET, engine, Failure::Engine, false, now), Step::Nothing);
     }
@@ -262,18 +280,18 @@ mod tests {
         assert_eq!(fall(&mut revival, MAIN, Failure::Engine, now), Step::Rebuild);
         let second = revival.engine_number();
         assert_eq!(revival.failed(MAIN, second, Failure::Engine, false, now), Step::Nothing);
-        assert_eq!(revival.rebuilt(true, now), Step::Rebuild);
+        assert_eq!(revival.rebuilt(true, false, now), Step::Rebuild);
         assert!(revival.is_rebuilding());
         // told late by another window of the second engine
         assert_eq!(revival.failed(WIDGET, second, Failure::Engine, false, now), Step::Nothing);
-        assert_eq!(revival.rebuilt(true, now), Step::Nothing);
+        assert_eq!(revival.rebuilt(true, false, now), Step::Nothing);
     }
 
     #[test]
     fn windows_that_cannot_be_made_are_tried_three_times_and_again_when_one_is_opened() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         assert_eq!(fall(&mut revival, MAIN, Failure::Engine, now), Step::Rebuild);
-        let steps: Vec<_> = (0..3).map(|_| revival.rebuilt(false, now)).collect();
+        let steps: Vec<_> = (0..3).map(|_| revival.rebuilt(false, false, now)).collect();
         assert_eq!(steps, [Step::Rebuild, Step::Rebuild, Step::GiveUp]);
         assert!(revival.is_down(MAIN) && revival.is_down(WIDGET));
         assert_eq!(revival.opened(WIDGET, now), Step::Rebuild);
@@ -282,29 +300,62 @@ mod tests {
     }
 
     #[test]
-    fn the_new_engine_starts_with_no_page_given_up() {
+    fn a_window_with_a_new_page_starts_with_no_falls_and_the_falls_of_the_new_page_count() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         for _ in 0..4 {
             fall(&mut revival, MAIN, Failure::Page, now);
         }
         assert_eq!(fall(&mut revival, WIDGET, Failure::Engine, now), Step::Rebuild);
         assert!(revival.is_down(MAIN));
-        revival.rebuilt(true, now);
+        assert_eq!(revival.made(MAIN), 1);
         assert!(!revival.is_down(MAIN));
+        fall(&mut revival, MAIN, Failure::Page, now);
+        revival.rebuilt(true, false, now);
+        let steps: Vec<_> = (0..3).map(|_| fall(&mut revival, MAIN, Failure::Page, now)).collect();
+        assert_eq!(steps, [Step::Reload, Step::Reload, Step::GiveUp]);
     }
 
     #[test]
-    fn the_main_window_asked_for_while_it_is_made_anew_is_remembered_once() {
+    fn windows_that_were_made_stay_while_the_missing_ones_are_tried_again() {
+        let (mut revival, now) = (Revival::default(), Instant::now());
+        fall(&mut revival, MAIN, Failure::Engine, now);
+        let engine = revival.engine_number();
+        assert_eq!(revival.rebuilt(false, false, now), Step::Rebuild);
+        assert_eq!(revival.engine_number(), engine);
+    }
+
+    #[test]
+    fn a_page_that_cannot_be_reloaded_waits_until_its_window_is_opened_and_the_others_stay() {
+        let (mut revival, now) = (Revival::default(), Instant::now());
+        revival.reload_refused(WIDGET, 0);
+        assert!(revival.is_down(WIDGET) && !revival.is_down(MAIN));
+        assert_eq!(revival.opened(WIDGET, now), Step::Reload);
+        fall(&mut revival, MAIN, Failure::Engine, now);
+        revival.reload_refused(WIDGET, 0);
+        assert!(!revival.is_down(WIDGET));
+    }
+
+    #[test]
+    fn the_windows_asked_for_while_they_are_made_anew_are_remembered_once() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         revival.opened(MAIN, now);
-        assert!(!revival.take_main_asked());
+        assert_eq!(revival.take_asked(), [""; 0]);
         fall(&mut revival, MAIN, Failure::Engine, now);
-        assert_eq!(revival.opened(WIDGET, now), Step::Nothing);
-        assert!(!revival.take_main_asked());
-        assert_eq!(revival.opened(MAIN, now), Step::Nothing);
-        assert_eq!(revival.opened(WIDGET, now), Step::Nothing);
-        assert!(revival.take_main_asked());
-        assert!(!revival.take_main_asked());
+        for window in [WIDGET, MAIN, WIDGET] {
+            assert_eq!(revival.opened(window, now), Step::Nothing);
+        }
+        assert_eq!(revival.take_asked(), [WIDGET, MAIN]);
+        assert_eq!(revival.take_asked(), [""; 0]);
+    }
+
+    #[test]
+    fn a_quit_ends_the_tries_to_make_the_windows() {
+        let (mut revival, now) = (Revival::default(), Instant::now());
+        fall(&mut revival, MAIN, Failure::Engine, now);
+        assert_eq!(revival.rebuilt(false, true, now), Step::Nothing);
+        assert_eq!(revival.opened(MAIN, now), Step::Rebuild);
+        assert_eq!(revival.rebuilt(true, true, now), Step::Nothing);
+        assert!(!revival.is_down(MAIN));
     }
 
     #[test]
@@ -314,7 +365,7 @@ mod tests {
             assert_eq!(revival.failed(MAIN, 0, failure, true, now), Step::Nothing);
             assert!(revival.is_down(MAIN));
             assert_eq!(revival.opened(MAIN, now), step);
-            assert_eq!(revival.take_main_asked(), step == Step::Rebuild);
+            assert_eq!(revival.take_asked().is_empty(), step == Step::Reload);
         }
     }
 

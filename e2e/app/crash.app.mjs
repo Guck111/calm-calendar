@@ -1,8 +1,8 @@
 // The real app: its pages die, one or all of them with the engine, and the app brings them back by itself.
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { crashPage, engineProcess, shownWindows, waitForPages } from "./crash.mjs";
-import { DEBUG_PORT, readLog, resetAppData, startApp } from "./driver.mjs";
+import { closeMainWindow, crashPage, engineProcess, shownWindows, waitForPages } from "./crash.mjs";
+import { DEBUG_PORT, readLog, resetAppData, startAgain, startApp } from "./driver.mjs";
 import { waitFor } from "./start.mjs";
 
 const WINDOWS = ["main", "widget", "alert"];
@@ -10,6 +10,7 @@ const MESSAGE_BOX = "#32770";
 
 let app;
 let pages;
+let alive = WINDOWS;
 
 before(async () => {
   resetAppData({ widget: true });
@@ -28,6 +29,19 @@ beforeEach(async () => {
   pages = await waitForPages(DEBUG_PORT, WINDOWS);
   await Promise.all(WINDOWS.map((kind) => pages[kind].evaluate("window.before = true")));
 });
+
+const isMain = ({ left, right }) => right - left > 700;
+
+/** the fourth time is one too many */
+const crashFourTimes = async (kind) => {
+  let page = pages[kind];
+  for (let falls = 1; falls < 4; falls++) {
+    await crashPage(page);
+    page = (await waitForPages(DEBUG_PORT, [kind], "before"))[kind];
+    await page.evaluate("window.before = true");
+  }
+  await crashPage(page);
+};
 
 const hasEvents = (main) => main.waitFor("document.querySelector('main')?.innerText.includes('Team standup')");
 
@@ -60,14 +74,29 @@ test("with the engine gone every window comes back where it was, the open remind
   assert.deepEqual(await shownWindows(app.pid), windows);
 });
 
+test("the main window hidden in the tray stays hidden when the engine is gone", async () => {
+  await closeMainWindow(app.pid);
+  await waitFor(async () => !(await shownWindows(app.pid)).some(isMain), "the main window did not hide");
+  const windows = await shownWindows(app.pid);
+  process.kill(await engineProcess(app.pid));
+  const { main } = await waitForPages(DEBUG_PORT, WINDOWS, "before");
+  await hasEvents(main);
+  assert.deepEqual(await shownWindows(app.pid), windows);
+});
+
 test("a page that keeps crashing is given up, and the app says so over its window", async () => {
-  for (let falls = 0; falls < 3; falls++) {
-    const { widget } = await waitForPages(DEBUG_PORT, ["widget"], falls ? "before" : undefined);
-    await widget.evaluate("window.before = true");
-    await crashPage(widget);
-  }
-  const { widget } = await waitForPages(DEBUG_PORT, ["widget"], "before");
-  await crashPage(widget);
+  alive = ["main", "alert"];
+  await crashFourTimes("widget");
   await waitFor(async () => (await shownWindows(app.pid)).some(({ kind }) => kind === MESSAGE_BOX), "no message of Windows");
   assert.match(readLog(), /page of widget: Page kind 1 .*-> GiveUp/);
+});
+
+test("a window given up works again when the person starts the app again", async () => {
+  await crashFourTimes("main");
+  await waitFor(() => /page of main: Page kind 1 .*-> GiveUp/.test(readLog()), "the main window was not given up");
+  assert.equal((await shownWindows(app.pid)).some(isMain), false);
+  await startAgain();
+  const { main } = await waitForPages(DEBUG_PORT, ["main"], "before");
+  await hasEvents(main);
+  assert.equal((await shownWindows(app.pid)).some(isMain), true);
 });
