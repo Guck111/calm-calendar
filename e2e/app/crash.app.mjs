@@ -13,8 +13,11 @@ let pages;
 
 before(async () => {
   resetAppData({ widget: true });
-  app = await startApp({ CALM_DEMO_ALERT: "1" });
+  app = await startApp({ CALM_DEMO_ALERT: "1", CALM_DEMO_QUICK: "1" });
   await app.browser.deleteSession();
+  // it opens last and takes the keyboard
+  const { quick } = await waitForPages(DEBUG_PORT, ["quick"]);
+  await quick.waitFor("document.hasFocus()");
 });
 
 after(async () => {
@@ -39,11 +42,10 @@ test("a page that crashed comes back with the calendar, its window and the other
 });
 
 test("the page of the window in front has the keyboard again after a crash", async () => {
-  // the reminder opened last and took the focus
-  await pages.alert.waitFor("document.hasFocus()");
-  await crashPage(pages.alert);
-  const { alert } = await waitForPages(DEBUG_PORT, ["alert"], "before");
-  await alert.waitFor("document.hasFocus()");
+  await pages.quick.evaluate("window.before = true");
+  await crashPage(pages.quick);
+  const { quick } = await waitForPages(DEBUG_PORT, ["quick"], "before");
+  await quick.waitFor("document.hasFocus()");
 });
 
 test("with the engine gone every window comes back where it was, the open reminder too, and the app goes on", async () => {
