@@ -2,7 +2,8 @@
 // and what is changed there reaches the main window.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { readLog, resetAppData, startApp, switchToWindow, useEnglish, waitForText } from "./driver.mjs";
+import { DEBUG_PORT, readLog, resetAppData, startApp, switchToWindow, useEnglish, waitForText } from "./driver.mjs";
+import { fetchTargets } from "./start.mjs";
 
 let app;
 
@@ -16,7 +17,7 @@ after(async () => {
   await app?.stop();
 });
 
-test("the gear opens Settings in a separate window", async () => {
+test("the gear clicked twice opens Settings in one separate window", async () => {
   const { browser } = app;
   await switchToWindow(browser, "main");
   await useEnglish(browser);
@@ -25,11 +26,20 @@ test("the gear opens Settings in a separate window", async () => {
   await browser.execute(() =>
     [...document.querySelectorAll("[role=tab]")].find((el) => el.textContent?.startsWith("Month"))?.click(),
   );
-  await browser.$('button[aria-label="Settings"]').click();
+  await browser.$('button[aria-label="Settings"]').waitForClickable();
+  // the second click comes while Windows still makes the window
+  await browser.execute(() => {
+    const gear = document.querySelector('button[aria-label="Settings"]');
+    gear.click();
+    gear.click();
+  });
   assert.equal(await browser.$("[role=dialog]").isExisting(), false, "no dialog inside the main window");
 
   await switchToWindow(browser, "settings");
   await browser.$('[role=dialog][aria-label="Settings"]').waitForExist({ timeout: 15_000 });
+  const opened = (await fetchTargets(DEBUG_PORT)).filter(({ url }) => url.includes("window=settings"));
+  assert.equal(opened.length, 1);
+  assert.doesNotMatch(readLog(), /settings window not made/);
 });
 
 test("the window has the list of sections, the app version and, under Help, the form and the log folder", async () => {

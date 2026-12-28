@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, Webview, WebviewWindow, Wry};
+use tauri::{AppHandle, Manager, Runtime, Webview, WebviewWindow, Wry};
 use tauri_plugin_window_state::AppHandleExt;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
@@ -26,6 +26,9 @@ use crate::{held, i18n, logging, quick, quit, resent, settings, telemetry};
 /// Windows takes a moment to end the old windows
 const OLD_WINDOWS_GONE: Duration = Duration::from_secs(10);
 
+/// Before the windows are tried again: a second or two is all WebView2 may need
+const BEFORE_NEXT_TRY: Duration = Duration::from_secs(2);
+
 /// WebView2 refuses to reload a page also when its engine has just fallen, and tells of that a moment later
 const ENGINE_FALL_TOLD: Duration = Duration::from_secs(5);
 
@@ -41,8 +44,8 @@ pub struct Pages {
 }
 
 impl Pages {
-    pub fn is_rebuilding(&self) -> bool {
-        self.revival.lock().unwrap().is_rebuilding()
+    pub fn is_rebuilding(&self, window: &str) -> bool {
+        self.revival.lock().unwrap().is_rebuilding(window)
     }
 
     pub fn is_down(&self, window: &str) -> bool {
@@ -153,7 +156,7 @@ fn count(app: &AppHandle, window: &str) {
     telemetry::record(app, telemetry::Fact::WindowFailed { window, kind: "other", frames: "none" });
 }
 
-fn page_gone(app: &AppHandle, window: &str) {
+fn page_gone<R: Runtime>(app: &AppHandle<R>, window: &str) {
     if window == MAIN {
         app.state::<held::Held>().page_gone();
     }
@@ -179,6 +182,14 @@ fn carry_out(app: &AppHandle, step: Step, window: Option<&str>) {
         }
         // not on the main thread: it makes the windows, and shows no other while a message waits for an answer
         Step::Rebuild => drop(std::thread::spawn(move || rebuild(&app))),
+        Step::RebuildLater => drop(std::thread::spawn(move || {
+            std::thread::sleep(BEFORE_NEXT_TRY);
+            if app.state::<quit::Quit>().is_quitting() {
+                app.state::<Pages>().revival.lock().unwrap().rebuilt(false, true, Instant::now());
+            } else {
+                rebuild(&app);
+            }
+        })),
         Step::GiveUp => drop(std::thread::spawn(move || tell(&app, window.as_deref()))),
     }
 }
@@ -216,6 +227,7 @@ fn reload(app: &AppHandle, window: &WebviewWindow) {
 }
 
 fn rebuild(app: &AppHandle) {
+    app.state::<Pages>().revival.lock().unwrap().begin_try();
     let made = make_anew(app);
     if let Err(e) = &made {
         log::error!("the windows were not made anew: {e}");
@@ -254,7 +266,8 @@ fn catch_up(app: &AppHandle, asked: &[String]) {
 fn make_anew(app: &AppHandle) -> tauri::Result<()> {
     let pages = app.state::<Pages>();
     let mut kept = pages.places.lock().unwrap();
-    let places = kept.get_or_insert_with(|| place::take(app));
+    let places = kept.take().map_or_else(|| place::take(app), |before| before.look_again(app));
+    let places = kept.insert(places);
     let host = app.clone();
     // the places of the main window and the widget, for the windows made anew too
     app.run_on_main_thread(move || {
@@ -263,20 +276,26 @@ fn make_anew(app: &AppHandle) -> tauri::Result<()> {
         }
     })?;
     end_windows(app)?;
-    let after_the_old_ones = place::foreground_now();
+    places.old_ones_gone();
     let mut missing = None;
+    let mut back = HashSet::new();
     for place in &places.windows {
         if place.shown || [MAIN, WIDGET].contains(&place.label.as_str()) {
             // one that cannot be made does not hold up the others
-            if let Err(e) = put_back(app, place, places.gone_to(app, after_the_old_ones)) {
-                log::error!("{}: not made anew: {e}", place.label);
-                missing = Some(e);
+            match put_back(app, place, places.gone_to(app)) {
+                Ok(()) => drop(back.insert(place.label.clone())),
+                Err(e) => {
+                    log::error!("{}: not made anew: {e}", place.label);
+                    missing = Some(e);
+                }
             }
         }
     }
+    places.back = back;
     let host = app.clone();
     app.run_on_main_thread(move || desktop::dress_windows(&host))?;
-    places.give_focus_back(app, after_the_old_ones);
+    let opened = pages.revival.lock().unwrap().opened_meanwhile();
+    places.give_focus_back(app, &opened);
     if let Some(e) = missing {
         return Err(e);
     }
@@ -330,41 +349,104 @@ fn put_back(app: &AppHandle, place: &Place, gone_to: Option<Handle>) -> tauri::R
     let shown = if label == WIDGET { crate::config::load_widget(app).visible } else { place.shown };
     if shown && !app.state::<quit::Quit>().is_quitting() {
         place.show(&window, gone_to);
+    } else {
+        place.keep_hidden(&window);
     }
     Ok(())
 }
 
+/// given_up: the window; None: all of them
+fn concerns(given_up: Option<&str>, window: &str) -> bool {
+    given_up.is_none_or(|given_up| given_up == window)
+}
+
+#[derive(Debug, PartialEq)]
+enum Way<'a> {
+    MessageOver(&'a str),
+    Notification,
+    Nothing,
+}
+
 /// A window on the screen says it with a message over it; the hidden main window, which also stops the reminders of new
 /// events, with a notification. Any other hidden window is tried again when it is opened
+fn way_to_tell<'a>(given_up: Option<&str>, on_screen: &[&'a str]) -> Way<'a> {
+    match on_screen.iter().find(|window| concerns(given_up, window)) {
+        Some(window) => Way::MessageOver(window),
+        None if concerns(given_up, MAIN) => Way::Notification,
+        None => Way::Nothing,
+    }
+}
+
 fn tell(app: &AppHandle, window: Option<&str>) {
     if app.state::<quit::Quit>().is_quitting() {
         return;
     }
     let windows = app.webview_windows();
-    let concerned = |label: &str| window.is_none_or(|window| window == label);
-    let shown = windows.iter().find(|(label, w)| concerned(label) && w.is_visible().unwrap_or(false));
+    let on_screen: Vec<&str> = windows.iter().filter(|(_, w)| w.is_visible().unwrap_or(false)).map(|(label, _)| label.as_str()).collect();
     let lang = i18n::current(app);
-    let told = if concerned(MAIN) { i18n::calendar_given_up(lang) } else { i18n::window_given_up(lang) };
-    if let Some((label, shown)) = shown {
-        let text: Vec<u16> = told.encode_utf16().chain([0]).collect();
-        let title: Vec<u16> = desktop::app_title(app).encode_utf16().chain([0]).collect();
-        let rtl = if lang.dir() == "rtl" { MB_RTLREADING } else { 0 };
-        let owner = shown.hwnd().map_or(std::ptr::null_mut(), |hwnd| hwnd.0 as _);
-        if unsafe { MessageBoxW(owner, text.as_ptr(), title.as_ptr(), MB_ICONERROR | MB_RETRYCANCEL | rtl) } == IDRETRY {
-            opened(app, label);
+    let told = if concerns(window, MAIN) { i18n::calendar_given_up(lang) } else { i18n::window_given_up(lang) };
+    match way_to_tell(window, &on_screen) {
+        Way::MessageOver(label) => {
+            let text: Vec<u16> = told.encode_utf16().chain([0]).collect();
+            let title: Vec<u16> = desktop::app_title(app).encode_utf16().chain([0]).collect();
+            let rtl = if lang.dir() == "rtl" { MB_RTLREADING } else { 0 };
+            let owner = windows[label].hwnd().map_or(std::ptr::null_mut(), |hwnd| hwnd.0 as _);
+            if unsafe { MessageBoxW(owner, text.as_ptr(), title.as_ptr(), MB_ICONERROR | MB_RETRYCANCEL | rtl) } == IDRETRY {
+                opened(app, label);
+            }
         }
-    } else if concerned(MAIN) {
-        let host = app.clone();
-        let open = move || desktop::show_main(&host, None);
-        if let Err(e) = crate::toast::show(&app.config().identifier, &desktop::app_title(app), told, None, false, open) {
-            log::warn!("not told that the main window stopped: {e}");
+        Way::Notification => {
+            let host = app.clone();
+            let open = move || desktop::show_main(&host, None);
+            if let Err(e) = crate::toast::show(&app.config().identifier, &desktop::app_title(app), told, None, false, open) {
+                log::warn!("not told that the main window stopped: {e}");
+            }
         }
+        Way::Nothing => {}
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tauri::Emitter;
+
+    #[test]
+    fn the_hidden_main_window_given_up_is_told_of_with_a_notification_and_one_on_the_screen_with_a_message() {
+        assert_eq!(way_to_tell(Some(MAIN), &[WIDGET]), Way::Notification);
+        assert_eq!(way_to_tell(None, &[]), Way::Notification);
+        assert_eq!(way_to_tell(Some(MAIN), &[WIDGET, MAIN]), Way::MessageOver(MAIN));
+        assert_eq!(way_to_tell(None, &[WIDGET]), Way::MessageOver(WIDGET));
+        assert_eq!(way_to_tell(Some(WIDGET), &[MAIN]), Way::Nothing);
+    }
+
+    #[tokio::test]
+    async fn a_page_that_is_gone_leaves_its_deletion_to_the_next_one_and_its_requests_wait() {
+        let app = tauri::test::mock_app();
+        app.manage(held::Held::default());
+        app.manage(resent::Unheard::default());
+        app.manage(quit::Quit::default());
+        held::watch(app.handle());
+        let (held, unheard) = (app.state::<held::Held>(), app.state::<resent::Unheard>());
+        let deleted = async |answer: &str| {
+            let request = resent::Request { account: "me@gmail.com".into(), method: "DELETE".into(), path: "/event".into(), query: vec![], body: None };
+            unheard.once(MAIN, request, async { Ok(answer.into()) }).await.unwrap()
+        };
+        app.state::<quit::Quit>().begin([MAIN.to_owned()].into_iter());
+        held.take(Instant::now());
+        deleted("first").await;
+        page_gone(app.handle(), WIDGET);
+        app.emit("open-tasks", ()).unwrap();
+        assert_eq!(held.take(Instant::now()), []);
+        assert_eq!(deleted("second").await, "second");
+        page_gone(app.handle(), MAIN);
+        app.emit("open-tasks", ()).unwrap();
+        assert_eq!(held.take(Instant::now()).len(), 1);
+        assert_ne!(deleted("third").await, "third");
+        let quit = app.state::<quit::Quit>();
+        let nobody_is_waited_for = quit.may_go(Duration::from_secs(60));
+        assert!(tokio::time::timeout(Duration::from_secs(5), nobody_is_waited_for).await.unwrap());
+    }
 
     #[test]
     fn each_kind_of_webview2_is_taken_for_what_its_documentation_says() {

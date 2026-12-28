@@ -19,7 +19,7 @@ pub struct Quit {
 
 impl Quit {
     /// false: the app is quitting already
-    fn begin(&self, windows: impl Iterator<Item = String>) -> bool {
+    pub(crate) fn begin(&self, windows: impl Iterator<Item = String>) -> bool {
         let mut unanswered = self.unanswered.lock().unwrap();
         let begins = unanswered.is_none();
         if begins {
@@ -47,7 +47,7 @@ impl Quit {
     }
 
     /// Once every window has answered or the time is up. false: called off meanwhile
-    async fn may_go(&self, limit: Duration) -> bool {
+    pub(crate) async fn may_go(&self, limit: Duration) -> bool {
         let settled = || self.unanswered.lock().unwrap().as_ref().is_none_or(HashSet::is_empty);
         let all_answered = async {
             while !settled() {
