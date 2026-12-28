@@ -1,14 +1,14 @@
 name: pages
 
 # App website (site/ folder) on GitHub Pages: home page, privacy policy, terms.
-# Also /badges/*.json, the numbers of the README badges: so a change of the code publishes the site again
+# Also /badges/*.json, the numbers of the README badges, counted elsewhere: nothing here waits for tests
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml", "src/**", "package.json", "package-lock.json", "vite.config.ts", "tsconfig.json", "scripts/badges.mjs"]
-  # a new mutation score
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  # new numbers: the coverage from ci, the mutation score from mutation
   workflow_run:
-    workflows: [mutation]
+    workflows: [ci, mutation]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -17,38 +17,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  # a pull request from the main branch of a fork also completes a run "on main": it must not cancel a publishing
+  group: ${{ github.event.workflow_run.event == 'pull_request' && format('pages-skipped-{0}', github.run_id) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
-  coverage:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-      - run: npm run coverage
-      - run: node scripts/badges.mjs coverage coverage/coverage-summary.json coverage.json
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: badge-coverage
-          path: coverage.json
-          retention-days: 7
-
-  # without the coverage the site is published all the same, and that badge shows no number
   build:
-    needs: coverage
-    if: ${{ !cancelled() }}
+    if: github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -69,22 +44,17 @@ jobs:
             mkdir -p _site/$lang && cp site/$lang/*.html _site/$lang/
           done
 
-      # "pattern", unlike "name", passes when the coverage job made none
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: badge-coverage
-          path: _site/badges
-          merge-multiple: true
-
-      # the newest score a mutation run of main left; without one that badge shows no number
-      - name: Mutation score of the last run on main
+      # the newest numbers main left; without one that badge shows no number
+      - name: Numbers of the README badges
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=badge-mutation&per_page=100" > artifacts.json &&
-            run=$(node scripts/badges.mjs run artifacts.json) && [ -n "$run" ] &&
-            gh run download "$run" -n badge-mutation -D _site/badges ||
-            echo "::warning::No mutation score to publish"
+          for name in coverage mutation; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=badge-$name&per_page=100" > artifacts.json &&
+              run=$(node scripts/badges.mjs run artifacts.json) && [ -n "$run" ] &&
+              gh run download "$run" -n "badge-$name" -D _site/badges ||
+              echo "::warning::No $name number to publish"
+          done
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -93,7 +63,6 @@ jobs:
   # tells Bing and the other IndexNow search engines which pages changed since the last successful run; a manual run sends every page of the sitemap
   indexnow:
     needs: deploy
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -119,7 +88,6 @@ jobs:
   # a separate job: deploy-pages right after the upload can miss the fresh artifact (actions/deploy-pages#451)
   deploy:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
     permissions:
       pages: write
       id-token: write

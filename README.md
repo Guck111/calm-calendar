@@ -179,7 +179,7 @@ Component tests (`src/ui/*.test.tsx`) render single React components in jsdom wi
 #### What the two percentages mean
 
 - **Line coverage**: the share of the lines of the app's TypeScript that run during the unit tests (`npm run coverage`). The interface tests, the Rust code and the statistics service are not counted. A line that runs is not yet a line that is checked, hence the second number.
-- **Mutation score**: the share of small bugs planted in the TypeScript code that the unit tests notice ([Mutation tests](#mutation-tests)). A pull request is not merged under 87%.
+- **Mutation score**: the share of small bugs planted in the app's TypeScript code that the unit tests notice ([Mutation tests](#mutation-tests)). A pull request is not merged when it falls under the minimum in `stryker.config.json`.
 
 Both are counted from `main` by the workflows, nobody types them in.
 
