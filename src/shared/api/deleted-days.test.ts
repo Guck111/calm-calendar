@@ -810,6 +810,21 @@ describe("a deletion of the later days sent before a save of the repeat", () => 
   });
 });
 
+describe("the rule changed on another device while the form with another repeat was open", () => {
+  const CUSTOM = "RRULE:FREQ=WEEKLY;BYDAY=MO,TU;BYSETPOS=";
+  it.each([
+    ["it got an end by a date, the form's part from a later day on gets it too", "2026-11-04", WEEKDAYS, "RRULE:FREQ=DAILY;UNTIL=20261120T225959Z", "RRULE:FREQ=DAILY", "RRULE:FREQ=DAILY;UNTIL=20261120T225959Z"],
+    ["to one the app cannot read: the form's is saved as it is", "2026-11-02", WEEKDAYS, `${CUSTOM}1`, "RRULE:FREQ=DAILY", "RRULE:FREQ=DAILY"],
+    ["from one the app cannot read, and the form's cannot be read either: it is saved as it is", "2026-11-02", `${CUSTOM}1`, "RRULE:FREQ=DAILY;COUNT=5", `${CUSTOM}2`, `${CUSTOM}2`],
+  ])("%s", async (_, day, before, meanwhile, edited, sent) => {
+    put();
+    const form = { ...opened(day), originalRecurrence: [before] };
+    ask("PATCH", "/s", {}, { recurrence: [meanwhile] });
+    await save({ recurrence: [edited], recurrenceChosen: true }, form);
+    expect(writes()[0].body.recurrence).toEqual([sent]);
+  });
+});
+
 describe("random series with days added and deleted", () => {
   type Series = { start: string; rule: string; added: string[]; excluded: string[]; deleted: string[]; live: string[]; ofRule: Set<string>; pick: <T>(list: T[]) => T };
   const stamp = (day: string) => `${day.slice(0, 10).replaceAll("-", "")}T${day.slice(11).replace(":", "")}00`;

@@ -51,7 +51,7 @@ export const asExcluded = (day: EventTime, zone: string): ExcludedTime =>
   (day.date ? { date: day.date } : { dateTime: (instant(day, zone) as Date).toISOString() });
 
 /** the rule gives its days other times than the first day's, or several in one day */
-const hasOwnTimes = (lines: string[]): boolean => lines.some((line) => /^RRULE:(?:.*;)?(?:BYHOUR|BYMINUTE|BYSECOND|FREQ=(?:HOUR|MINUTE|SECOND)LY)/i.test(line));
+const hasOwnTimes = (lines: string[]): boolean => lines.some((line) => /BY(?:HOUR|MINUTE|SECOND)=|=(?:HOUR|MINUTE|SECOND)LY/i.test(line));
 
 /** An EXDATE line at a time the series has no day at takes nothing out: it may be left from an earlier time of the series.
  *  Of a rule the app cannot read only the time of such a day can be told, when all its days have one, while a day Google
