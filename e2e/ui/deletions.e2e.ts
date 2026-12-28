@@ -48,12 +48,17 @@ test.describe("an event deleted", () => {
     await desktop.change(ME, "review", { attendees: [ORGANIZER, ANNA] });
     await moveByCommand(main, t, "Budget review", t.commands.hourLater);
     await expect(undoLine(main)).toContainText(t.editor.undoMoved("Budget review"));
+    expect((await desktop.events(ME)).find((e) => e.id === "review")).toMatchObject({ attendees: [ORGANIZER, ANNA] });
     await pressDelete(main, t, "Budget review");
-    const again = await restart(desktop);
+    await desktop.quit();
+    // sent by then, not by the next start
+    const both = [["PATCH", ME, "all"], ["DELETE", ME, "all"]];
+    expect(emails(desktop, "review")).toEqual(both);
+    const again = await desktop.open();
     await expect(eventBlock(again, "Spanish class")).toBeVisible();
     await expect(eventBlock(again, "Budget review")).toHaveCount(0);
     expect(await desktop.titles(ME)).not.toContain("Budget review");
-    expect(emails(desktop, "review")).toEqual([["PATCH", ME, "all"], ["DELETE", ME, "all"]]);
+    expect(emails(desktop, "review")).toEqual(both);
   });
 
   for (const network of [true, false]) {
@@ -101,22 +106,27 @@ test.describe("an event deleted", () => {
     expect(desktop.writes()).toEqual(["DELETE p1"]);
   });
 
-  test("after another one, and only the second taken back, then Quit: the first is gone, the second stays", async ({ desktop, t }) => {
-    const main = await desktop.open();
-    const before = await desktop.titles(ME);
-    await pressDelete(main, t, "Dentist");
-    await pressDelete(main, t, "Spanish class");
-    await expect(undoLine(main)).toContainText(t.editor.undoDeleted("Spanish class"));
-    await undo(main, t);
-    await desktop.quit();
-    // sent by then, not by the next start
-    expect(desktop.writes()).toEqual(["DELETE p1"]);
-    const again = await desktop.open();
-    await expect(eventBlock(again, "Spanish class")).toBeVisible();
-    await expect(eventBlock(again, "Dentist")).toHaveCount(0);
-    expect(await desktop.titles(ME)).toEqual(before.filter((title) => title !== "Dentist"));
-    expect(desktop.writes()).toEqual(["DELETE p1"]);
-  });
+  for (const network of [true, false]) {
+    test(`after another one, ${network ? "" : "without a network, "}and only the second taken back, then Quit: the first is gone, the second stays`, async ({ desktop, t }) => {
+      const main = await desktop.open();
+      const before = await desktop.titles(ME);
+      desktop.offline = !network;
+      await pressDelete(main, t, "Dentist");
+      await pressDelete(main, t, "Spanish class");
+      await expect(undoLine(main)).toContainText(t.editor.undoDeleted("Spanish class"));
+      await undo(main, t);
+      await desktop.quit();
+      expect(desktop.writes()).toEqual(network ? ["DELETE p1"] : []);
+
+      desktop.offline = false;
+      const again = await desktop.open();
+      await expect.poll(() => desktop.writes()).toEqual(["DELETE p1"]);
+      await expect(eventBlock(again, "Spanish class")).toBeVisible();
+      await expect(eventBlock(again, "Dentist")).toHaveCount(0);
+      expect(await desktop.titles(ME)).toEqual(before.filter((title) => title !== "Dentist"));
+      expect(desktop.writes()).toEqual(["DELETE p1"]);
+    });
+  }
 
   test("while Google refuses too many requests, then Quit: it stays off the screen and goes once the pause is over", async ({ desktop, t }) => {
     const main = await desktop.open();
@@ -234,6 +244,8 @@ test.describe("a series", () => {
     const again = await restart(desktop);
     await expectDays(again, t, [9, 10], []);
     expect(await swimsInGoogle(desktop)).toEqual(EIGHT([9, 10]));
+    // the deletion of the one day may go first, but nothing goes twice or after the cut
+    expect(["PATCH swim", "DELETE swim_20261113T070000Z,PATCH swim"]).toContain(desktop.writes().join());
   });
 
   test("one day deleted without a network, then this and following moved from an earlier one: that day stays deleted", async ({ desktop, t }) => {
@@ -261,6 +273,7 @@ test.describe("a series", () => {
     const main = await desktop.open();
     await deleteDay(main, t, 12, t.scope.this);
     await closeUndo(main, t);
+    await expect.poll(() => desktop.writes()).toEqual(["DELETE swim_20261112T070000Z"]);
     await main.getByRole("button", { name: t.toolbar.back }).click();
     // the series starts here: "this and following" is the whole of it
     await (await blockOn(main, "Swimming", 2)).click();

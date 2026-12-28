@@ -19,7 +19,8 @@ const RELOADED = "Execution context was destroyed";
 const NO_NETWORK = { kind: "network", message: "test: no network" };
 const BUSY = { kind: "google", message: "503: Backend Error" };
 const TOO_MANY = { kind: "google", message: "403: Rate Limit Exceeded", reason: "rateLimitExceeded" };
-/** what Rust says instead of asking for a list while Google wants a pause (src-tauri/src/traffic.rs) */
+/** What a window gets for a read of a calendar while Google wants a pause: Rust does not ask for a list at all, and says the
+ *  same of another read Google refused (for_window in src-tauri/src/google.rs) */
 const PAUSED = { kind: "paused", message: "test: Google asked the app to wait", retryIn: 1000 };
 /** how long the app waits for its pages at Quit: SEND_LIMIT in src-tauri/src/quit.rs */
 const QUIT_LIMIT = 5000;
@@ -93,7 +94,7 @@ export class Desktop {
   answerLost: (r: Request) => boolean = () => false;
   /** accounts Google is busy for: it answers none of their requests */
   readonly silent = new Set<string>();
-  /** accounts Google refuses for too many requests */
+  /** accounts whose requests to the calendars Google refuses for being too many */
   readonly limited = new Set<string>();
 
   constructor(private google: Page, private newPage: () => Promise<Page>) {}
@@ -268,10 +269,10 @@ export class Desktop {
   }
 
   private async askGoogle(r: Request): Promise<Answer> {
-    // a read is held back in Rust, a change goes to Google and is refused
-    if (this.limited.has(r.account) && !isWrite(r)) return { error: PAUSED };
+    const limited = this.limited.has(r.account) && r.path.startsWith("/calendar/v3/");
+    if (limited && !isWrite(r)) return { error: PAUSED };
     this.taken.push(r);
-    const refusal = (this.limited.has(r.account) && TOO_MANY) || (this.silent.has(r.account) && BUSY);
+    const refusal = (limited && TOO_MANY) || (this.silent.has(r.account) && BUSY);
     const answer = refusal ? { error: refusal } : await this.ask("google_request", r);
     if (answer.error) r.refused = true;
     // with an expired sign-in Rust has no token to go to Google with
