@@ -6,6 +6,9 @@ import { defineConfig } from "@playwright/test";
 declare const process: { env: Record<string, string | undefined> };
 
 const CI = Boolean(process.env.CI);
+// npm run check:push gives a free port: a dev server on 1420 may be of another checkout
+const OWN_PORT = process.env.UI_PORT || undefined;
+const URL = `http://localhost:${OWN_PORT ?? 1420}`;
 
 export default defineConfig({
   testDir: "e2e/ui",
@@ -18,7 +21,7 @@ export default defineConfig({
   expect: { timeout: 5_000 },
   reporter: CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: "http://localhost:1420",
+    baseURL: URL,
     channel: "chrome",
     // the mock data and the fixed clock are in this zone; dates and week start follow the app language
     timezoneId: "Europe/Warsaw",
@@ -29,9 +32,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:1420",
-    reuseExistingServer: !CI,
+    command: OWN_PORT ? `npm run dev -- --port ${OWN_PORT}` : "npm run dev",
+    url: URL,
+    reuseExistingServer: !CI && !OWN_PORT,
     timeout: 60_000,
   },
 });
