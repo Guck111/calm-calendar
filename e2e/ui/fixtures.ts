@@ -33,10 +33,11 @@ type Options = {
 
 // Runs before the page's own scripts on every load. Time moves on from NOW, as in scripts/screenshots.mjs.
 // localStorage is seeded only on the first load of a test: a reload keeps what the test changed.
-export const setup = ({ now, storage }: { now: typeof NOW; storage: Record<string, unknown> }) => {
+// startedAt: the real moment that is NOW; without it every load starts at NOW again.
+export const setup = ({ now, storage, startedAt }: { now: typeof NOW; storage: Record<string, unknown>; startedAt?: number }) => {
   const Real = Date;
   const target = new Real(now.year, now.month, now.day, now.hour, now.minute).getTime();
-  const offset = target - Real.now();
+  const offset = target - (startedAt ?? Real.now());
   class FakeDate extends Real {
     constructor(...args: unknown[]) {
       if (args.length) super(...(args as []));
