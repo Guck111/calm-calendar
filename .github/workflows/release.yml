@@ -272,8 +272,8 @@ jobs:
           subject-path: ${{ env.INSTALLERS }}
           sbom-path: calm-calendar.spdx.json
 
-      # the provenance goes to the release as a file too: it can be checked without asking GitHub
-      # (gh attestation verify --bundle), and OpenSSF Scorecard looks for a *.intoto.jsonl beside the installers
+      # the provenance goes to the release as a file too: gh attestation verify --bundle then needs no attestation from
+      # GitHub, and OpenSSF Scorecard looks for a *.intoto.jsonl beside the installers
       - name: Keep the provenance for the release
         env:
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
