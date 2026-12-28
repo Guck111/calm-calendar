@@ -7,7 +7,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 const CI = Boolean(process.env.CI);
 // npm run check:push gives a free port: a dev server on 1420 may be of another checkout
-const OWN_PORT = process.env.UI_PORT;
+const OWN_PORT = process.env.UI_PORT || undefined;
 const URL = `http://localhost:${OWN_PORT ?? 1420}`;
 
 export default defineConfig({

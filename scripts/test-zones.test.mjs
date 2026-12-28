@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { testZones } from "./test-zones.mjs";
+import { testZones, vitest as realRun } from "./test-zones.mjs";
 
 let folder;
 const write = (file, text) => {
@@ -17,6 +17,13 @@ const git = (...args) => {
 const commit = (message) => {
   git("add", "-A");
   git("commit", "-qm", message);
+};
+/** What is written so far is not part of the change */
+const onBase = () => {
+  commit("base");
+  git("switch", "-q", "main");
+  git("merge", "-q", "branch");
+  git("switch", "-q", "branch");
 };
 
 beforeEach(() => {
@@ -76,6 +83,52 @@ describe("the tests of a change in other time zones", () => {
 
     expect(await run.code()).toBe(0);
     expect(run.runs[0].files).toEqual(["src/lib/other.test.ts"]);
+  });
+
+  it("are also those that reach changed code through other modules, a re-export included", async () => {
+    write("src/lib/deep.ts", "1\n");
+    write("src/lib/middle.ts", 'export * from "./deep";\nexport { b } from "./b";');
+    write("src/lib/top.ts", 'import { a } from "./middle";');
+    write("src/lib/top.test.ts", 'import { top } from "./top";');
+    write("src/lib/typed.test.ts", 'export type { A } from "./deep";');
+    onBase();
+    write("src/lib/deep.ts", "2\n");
+    const run = vitest();
+
+    await run.code();
+
+    expect(run.runs[0].files).toEqual(["src/lib/top.test.ts"]);
+  });
+
+  it("are also those that import a changed file as raw text or from the root", async () => {
+    write("src/text.test.ts", 'import text from "./lib/a.ts?raw";');
+    write("src/version.test.ts", 'import config from "@root/src-tauri/conf.json";');
+    write("src-tauri/conf.json", "{}");
+    onBase();
+    write("src-tauri/conf.json", "[]");
+    write("src/lib/a.ts", "2\n");
+    const run = vitest();
+
+    await run.code();
+
+    expect(run.runs[0].files).toEqual(["src/lib/a.test.ts", "src/text.test.ts", "src/version.test.ts"]);
+  });
+
+  it("are those that still import a removed file", async () => {
+    rmSync(join(folder, "src/lib/a.ts"));
+    const run = vitest();
+
+    await run.code();
+
+    expect(run.runs[0].files).toEqual(["src/lib/a.test.ts"]);
+  });
+
+  it("run once and end, not waiting for changes", () => {
+    const spawn = vi.fn(() => ({ status: 3 }));
+
+    expect(realRun(["src/a.test.ts"], {}, spawn)).toBe(3);
+    const [, args] = spawn.mock.calls[0];
+    expect(args.slice(1)).toEqual(["run", "--reporter=dot", "src/a.test.ts"]);
   });
 
   it("fail when one zone fails, name it and still try the others", async () => {

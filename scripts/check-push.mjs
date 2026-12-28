@@ -7,8 +7,8 @@ import { join } from "node:path";
 
 /** Two lanes at a time: more, and tests time out under the load. typecheck goes first, as lint reads what it writes */
 const BESIDE = [
-  ["typecheck", "typecheck:e2e", "lint", "knip"],
-  ["test", "test:zones"],
+  ["typecheck", "typecheck:e2e", "typecheck:promo", "typecheck:analytics", "lint", "knip"],
+  ["test", "test:analytics", "test:zones"],
 ];
 
 const npm = (command, env) =>
@@ -33,6 +33,7 @@ export async function checkPush(run = npm) {
   const part = async (command, env = process.env) => {
     const [name] = command.split(" ");
     const start = Date.now();
+    console.log(`...  ${name}`);
     const { status, output } = await run(command, env);
     console.log(`${status === 0 ? "ok" : "FAILED"}  ${name}  ${Math.round((Date.now() - start) / 1000)} s`);
     if (status === 0) return;
@@ -46,12 +47,21 @@ export async function checkPush(run = npm) {
   await Promise.all(BESIDE.map(lane));
   // on a port of its own, so that no dev server of another checkout is tested (playwright.config.ts)
   const results = mkdtempSync(join(tmpdir(), "check-push-"));
+  const remove = () => rmSync(results, { recursive: true, force: true, maxRetries: 5 });
+  // Ctrl+C ends the process without running `finally`
+  const stopped = () => {
+    remove();
+    process.exit(130);
+  };
+  process.once("SIGINT", stopped);
   try {
-    await part(`test:ui -- --output="${results}"`, { ...process.env, UI_PORT: String(await freePort()) });
+    // the list reporter: the HTML one of CI writes into the project
+    await part(`test:ui -- --reporter=list --output="${results}"`, { ...process.env, UI_PORT: String(await freePort()) });
   } finally {
-    rmSync(results, { recursive: true, force: true });
+    process.removeListener("SIGINT", stopped);
+    remove();
   }
-  // says so itself when src has no changed line
+  // passes at once when src has no changed line
   await part("test:mutation:changed");
 
   console.log(failed.length > 0 ? `\nFailed: ${failed.join(", ")}` : "\nEverything passed");

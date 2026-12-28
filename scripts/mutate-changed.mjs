@@ -10,19 +10,25 @@ import { forgetStaleResults } from "./forget-stale-results.mjs";
 import { describeMutant, mutantsInDiff } from "./mutants-in-diff.mjs";
 import { isMutated, sourceFiles } from "./stryker-shard.mjs";
 
-const IMPORTED = /\bimport(?!\s+type\b)[^"';]*["']((?:\.|@\/)[^"']*)["']/g;
+// an import or a re-export of a file of the repository, unless of its types alone
+const IMPORTED = /\b(?:import(?!\s+type\b)[^"';]*|export\s*(?:\*|\{)[^"';]*\bfrom\s*)["']((?:\.|@\/|@root\/)[^"']*)["']/g;
 
 /** How an import may name a file */
-const moduleOf = (path) => path.replace(/\.tsx?$/, "").replace(/\/index$/, "");
+export const moduleOf = (path) => path.replace(/\?.*$/, "").replace(/\.tsx?$/, "").replace(/\/index$/, "");
+
+const pathOf = (from, path) => {
+  if (path.startsWith("@/")) return `src/${path.slice(2)}`;
+  return path.startsWith("@root/") ? path.slice(6) : posix.join(posix.dirname(from), path);
+};
+
+/** The modules of the repository a file imports */
+export const importsOf = (file, root = ".") =>
+  [...readFileSync(join(root, file), "utf8").matchAll(IMPORTED)].map(([, path]) => moduleOf(pathOf(file, path)));
 
 /** The tests that import one of the files themselves */
-export function nearestTests(files, root = ".", candidates = sourceFiles(root)) {
+export function nearestTests(files, root = ".") {
   const modules = new Set(files.map(moduleOf));
-  return candidates.filter((file) => {
-    if (!/\.test\.(tsx?|mjs)$/.test(file)) return false;
-    const imports = readFileSync(join(root, file), "utf8").matchAll(IMPORTED);
-    return [...imports].some(([, path]) => modules.has(moduleOf(path.startsWith("@/") ? `src/${path.slice(2)}` : posix.join(posix.dirname(file), path))));
-  });
+  return sourceFiles(root).filter((file) => /\.test\.tsx?$/.test(file) && importsOf(file, root).some((imported) => modules.has(imported)));
 }
 
 /** NODE_OPTIONS that put a process and those it starts into a time zone. Set from inside each one, as Node on Windows

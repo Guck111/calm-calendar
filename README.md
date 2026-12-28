@@ -136,7 +136,7 @@ To build without a tag: Actions → release → Run workflow. The signed install
 ### Checks
 
 ```powershell
-npm run check:push     # before a push: app types, lint, knip, unit and interface tests, other time zones, mutants
+npm run check:push     # before a push: types, lint, knip, unit and interface tests, analytics, other time zones, mutants
 npm test               # dates, event layout, quick add parser, reminders, forms
 npm run test:zones     # the tests of the change in UTC and in the time zones of CI
 npm run typecheck      # types; first writes the classes of the CSS modules to .css-types/ (scripts/css-types.mjs), as npm ci does
@@ -159,9 +159,9 @@ Property tests run inside `npm test` and `cargo test`: they feed hundreds of ran
 
 Component tests (`src/ui/*.test.tsx`) render single React components in jsdom with Testing Library and check them the way a person uses them: roles, names, clicks, keys. They are also part of `npm test`; a component with such tests is added to the Stryker `mutate` list. A component that reads the model (the event card and form, the week and month grids) runs in its own effector scope from `src/ui/app-scope.test-utils.tsx`: accounts, calendars and events are what the test gives, nothing comes from the demo data.
 
-`npm run check:push` runs types (the app and `e2e/`), lint, knip, unit tests, interface tests, `test:zones` and `test:mutation:changed`, goes on after a failure and names every failed part. It opens no windows and leaves no files behind. Rust is not in it.
+`npm run check:push` runs types (the app, `e2e/`, `promo/`, `analytics/`), lint, knip, unit tests of the app and of `analytics/` (install it first: `npm ci --prefix analytics`), interface tests, `test:zones` and `test:mutation:changed`, goes on after a failure and names every failed part. It opens no windows and leaves no files behind. Rust is not in it.
 
-`npm run test:zones` runs the test files changed since `origin/main`, uncommitted and new ones too, and those that import a changed file, in UTC and in the zones of the `time-zones` job of `ci.yml`. `-- --since <commit>` compares with another commit. The tests in `analytics/` are not in it.
+`npm run test:zones` runs the test files changed since `origin/main`, uncommitted and new ones too, and those that import a changed file, directly or through other files, in UTC and in the zones of the `time-zones` job of `ci.yml`. `-- --since <commit>` compares with another commit. The tests in `analytics/` are not in it.
 
 #### Interface tests (Playwright)
 

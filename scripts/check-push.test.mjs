@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkPush } from "./check-push.mjs";
 
 const HEAVY = ["test:ui", "test:mutation:changed"];
-const EVERY_PART = ["typecheck", "typecheck:e2e", "lint", "knip", "test", "test:zones", ...HEAVY].sort();
+const CODE = ["typecheck", "typecheck:e2e", "typecheck:promo", "typecheck:analytics", "lint", "knip"];
+const EVERY_PART = [...CODE, "test", "test:analytics", "test:zones", ...HEAVY].sort();
 
 /** npm run, with the given parts failing; each takes a tick, so what runs at the same time overlaps */
 const npm = (...failing) => {
+  let during = () => {};
   const events = [];
   const calls = [];
   const run = async (command, env) => {
@@ -16,11 +18,12 @@ const npm = (...failing) => {
     events.push(`start ${name}`);
     const folder = command.match(/--output="(.+)"/)?.[1];
     if (folder) writeFileSync(join(folder, "trace.zip"), "");
+    if (name === "test:ui") during(folder);
     await new Promise((resolve) => setTimeout(resolve));
     events.push(`end ${name}`);
     return { status: failing.includes(name) ? 1 : 0, output: `output of ${name}` };
   };
-  return { calls, events, run };
+  return { calls, events, run, duringInterfaceTests: (act) => (during = act) };
 };
 const outputFolder = ({ calls }) => calls.find(({ name }) => name === "test:ui").command.match(/--output="(.+)"/)[1];
 const printed = () => console.log.mock.calls.join("\n");
@@ -64,6 +67,8 @@ describe("the check before a push", () => {
     await checkPush(run);
 
     expect(events.indexOf("start test")).toBeLessThan(events.indexOf("end typecheck"));
+    // lint reads the types typecheck writes
+    expect(events.indexOf("end typecheck")).toBeLessThan(events.indexOf("start lint"));
     expect(events.slice(-4)).toEqual(["start test:ui", "end test:ui", "start test:mutation:changed", "end test:mutation:changed"]);
   });
 
@@ -76,6 +81,31 @@ describe("the check before a push", () => {
     expect(Number(env.UI_PORT)).toBeGreaterThan(0);
     expect(env.UI_PORT).not.toBe("1420");
     expect(existsSync(outputFolder(run))).toBe(false);
+  });
+
+  it("writes no HTML report, which would be left in the project when CI is set", async () => {
+    const { calls, run } = npm();
+
+    await checkPush(run);
+
+    expect(calls.find(({ name }) => name === "test:ui").command).toContain("--reporter=list");
+  });
+
+  it("takes the files of the interface tests away when stopped by Ctrl+C", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => {});
+    const before = process.listeners("SIGINT");
+    const stopped = npm();
+    let left;
+    stopped.duringInterfaceTests((folder) => {
+      for (const listener of process.listeners("SIGINT")) if (!before.includes(listener)) listener("SIGINT");
+      left = existsSync(folder);
+    });
+
+    await checkPush(stopped.run);
+
+    expect(left).toBe(false);
+    expect(exit).toHaveBeenCalledWith(130);
+    expect(process.listeners("SIGINT")).toEqual(before);
   });
 });
 
@@ -97,8 +127,8 @@ describe("the interface tests on a port of their own", () => {
     expect(use.baseURL).toBe("http://localhost:5123");
   });
 
-  it("stay on 1420 and reuse the dev server there when no port is given", async () => {
-    const { webServer } = await config(undefined);
+  it.each([undefined, ""])("stay on 1420 and reuse the dev server there when the port is %j", async (port) => {
+    const { webServer } = await config(port);
 
     expect(webServer.reuseExistingServer).toBe(true);
     expect(webServer.url).toBe("http://localhost:1420");
