@@ -131,7 +131,8 @@ describe("a save of a series with deletions of its days that still wait", () => 
         sent.push(`save ${id}`);
         answer = () => (error ? fail(error) : done());
       }));
-      const { scope, save } = app([taking, only(day(25, { id: "o_25", recurringEventId: "other" }))]);
+      const signedOut = calendarRef("old@x", "primary");
+      const { scope, save } = app([only(day(5, { id: "x_5", recurringEventId: "x", calendarId: signedOut })), taking, only(day(25, { id: "o_25", recurringEventId: "other" }))]);
       const saving = save();
       await vi.waitFor(() => expect(sent).toEqual(["save s_10"]));
       const signIn = allSettled(fetchStatusFx, { scope });
@@ -145,7 +146,22 @@ describe("a save of a series with deletions of its days that still wait", () => 
     it("the deletion the save takes back does not go, others do", async () => {
       const scope = await signedInDuringSave();
       expect(sent).toEqual(["save s_10", "delete o_25"]);
-      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($deleteJournal).map(({ draft }) => draft.id)).toEqual(["x_5"]);
+    });
+
+    it("another save that ends meanwhile does not let it go", async () => {
+      const answers: Record<string, () => void> = {};
+      saved.mockImplementation(({ id }: EventDraft) => new Promise<void>((done) => { answers[id as string] = done; }));
+      const { scope, save } = app([taking, only(day(25, { id: "o_25", recurringEventId: "other" }))]);
+      const saving = [save(), save(day(10, { id: "lunch", recurringEventId: undefined }), "this")];
+      await vi.waitFor(() => expect(Object.keys(answers)).toHaveLength(2));
+      answers.lunch();
+      await new Promise((done) => setTimeout(done));
+      const signIn = allSettled(fetchStatusFx, { scope });
+      await vi.waitFor(() => expect(sent).toContain("delete o_25"));
+      answers.s_10();
+      await Promise.all([...saving, signIn]);
+      expect(sent).toEqual(["delete o_25"]);
     });
 
     it("it goes when the save has failed", async () => {

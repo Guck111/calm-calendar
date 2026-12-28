@@ -35,7 +35,7 @@ export const loadSeriesOf = async (day: Day): Promise<SeriesInfo> => {
  *  series (RDATE) does not, unless the rule has that day itself */
 export const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: string): Promise<Date[]> => {
   const isOfRule = daysOfRule(master, zone);
-  const isAllDay = Boolean(master.start?.date);
+  const isAllDay = Boolean((master.start as EventTime).date);
   const dates = rdateInstants(master.recurrence as string[], zone).filter((at) => !isOfRule(isAllDay ? { date: toDateKey(at) } : { dateTime: at.toISOString() }, false));
   const added = new Set(dates.map(Number));
   const starts: Date[] = [];

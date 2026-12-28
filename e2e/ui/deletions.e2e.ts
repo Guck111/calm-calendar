@@ -354,6 +354,26 @@ test.describe("a series", () => {
     });
   }
 
+  test("one day deleted, and while Google takes its time with it the whole series is moved to another time: it is deleted once", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    const answer = desktop.hold((r) => r.method === "DELETE");
+    await deleteDay(main, t, 12, t.scope.this);
+    await closeUndo(main, t);
+    await expect.poll(() => desktop.waiting).toBeGreaterThan(0);
+    await main.getByRole("button", { name: t.toolbar.back }).click();
+    await (await blockOn(main, "Swimming", 2)).click();
+    await choose(main, t.editor.edit);
+    await dialog(main).getByLabel(t.editor.startTime).fill("08:30");
+    await dialog(main).getByLabel(t.editor.endTime).fill("09:00");
+    await choose(main, t.common.save);
+    await choose(main, t.scope.following);
+    answer();
+    await expect(dialog(main)).toBeHidden();
+    await desktop.quiet();
+    expect(desktop.writes()).toEqual(["DELETE swim_20261112T070000Z", "PATCH swim"]);
+    expect(await swimsInGoogle(desktop)).toEqual([9, 10, 11, 13, 16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`));
+  });
+
   test("one day deleted, then the whole series moved to another time: that day stays deleted, the others are there once", async ({ desktop, t }) => {
     const main = await desktop.open();
     await deleteDay(main, t, 12, t.scope.this);

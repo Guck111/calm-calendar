@@ -441,6 +441,13 @@ describe("a day deleted from a series stays deleted when the whole series is mov
       expect(shown("2026-11-11", "2026-11-13")).toEqual(november([11, 12, 13], "08:30"));
     });
 
+    it("deleted, in a rule the form cannot follow: whether it has that day cannot be told, so it stays deleted", async () => {
+      const rule = "RRULE:FREQ=WEEKLY;BYDAY=MO,TU;BYSETPOS=1";
+      put({ recurrence: [rule, `${ADDED}083000`, `${TAKEN_OUT}083000`] });
+      await save(HALF_PAST);
+      expect(writes()[0].body.recurrence).toEqual([rule, `${ADDED}083000`, `${TAKEN_OUT}083000`]);
+    });
+
     it("both at one time, deleted: the day is missing at the old time and at the new one", async () => {
       put({ recurrence: ["RRULE:FREQ=DAILY", `${ADDED}080000`, `${TAKEN_OUT}080000`] });
       await save(HALF_PAST);
