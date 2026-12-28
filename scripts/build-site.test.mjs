@@ -321,6 +321,14 @@ describe("website: privacy policy", () => {
     expect(paragraph).toContain("<code>a***@gmail.com</code>");
   });
 
+  it.each(LANGS)("%s: the install number may stay after an uninstall: its paragraph sends to the folders to delete by hand", (lang) => {
+    const document = new JSDOM(pageOf(lang, "privacy.html")).window.document;
+    const paragraph = document.querySelector("#usage-statistics ~ ul > li");
+    expect(paragraph.querySelector('a[href="#deleting"]')?.textContent).toBe(document.querySelector("#deleting").textContent);
+    const folders = [...document.querySelectorAll("#deleting ~ ul > li")].map((li) => [...li.querySelectorAll("code")].map((code) => code.textContent));
+    expect(folders).toContainEqual(["%APPDATA%\\com.arseni.calmcalendar", "%LOCALAPPDATA%\\com.arseni.calmcalendar"]);
+  });
+
   it.each(LANGS)("%s: the privacy policy takes effect on the date of the English one", (lang) => {
     const effective = (code) => readFileSync(join(SITE, code === "en" ? "" : code, "privacy.html"), "utf8").match(/<p class="doc-meta">[^<]*<time datetime="([\d-]+)"/)[1];
     expect(effective(lang)).toBe(effective("en"));
@@ -335,7 +343,7 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-30", sha256: "f3e3d6f5a784d62224fa944b110f882ec9da2b7d8503287bf75afaa10ddab034" };
+    const POLICY = { date: "2026-12-31", sha256: "279d9a194b38ac535af0f024101a121f44b1cc822e1b56d16a9b66d41d5d5d93" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
