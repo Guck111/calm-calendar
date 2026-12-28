@@ -78,6 +78,10 @@ export const windowsLanguages = (page: Page, languages: string[]) =>
 /** Open the calendar and wait until the mock events are on screen */
 export const openApp = async (page: Page, path = "/") => {
   await page.goto(path);
+  await appReady(page);
+};
+
+export const appReady = async (page: Page) => {
   await expect(page.locator("main header")).toBeVisible();
   // calendars are loaded: their switches are in the sidebar (folded away in a narrow window)
   await expect(page.locator("aside input[type=checkbox]").first()).toBeAttached();

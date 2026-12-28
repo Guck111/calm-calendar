@@ -71,6 +71,8 @@ const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
   const isOffered = ({ kind }: Command): boolean => {
     if (demo && AFTER_SIGN_IN.includes(kind)) return false;
     if (overForm && REPLACE_FORM.includes(kind)) return false;
+    // with no list yet, a calendar named in the line would be lost
+    if (kind === "create" && !writable.length) return false;
     // the search is under the open window, as for "/" and Ctrl+F
     return !covering || kind !== "search";
   };
@@ -122,7 +124,7 @@ const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
         return showWelcome();
       case "create": {
         // like Ctrl+Enter in quick add: the form with the parsed line
-        const draft = quickToDraft(parseQuick(c.text, new Date(), writable), writable[0]?.id ?? "");
+        const draft = quickToDraft(parseQuick(c.text, new Date(), writable), writable[0].id);
         return openDraft({ ...draft, timeZone: localTimeZone(), guests: [], addMeet: false, attachments: [] });
       }
       case "search":

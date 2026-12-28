@@ -3,7 +3,7 @@
 // The pages take the place of the Tauri windows (window.__TAURI_INTERNALS__). Google is the mock of src/shared/api/mock.ts
 // in a page of its own, so a closed or reloaded window forgets nothing there.
 import type { Page } from "@playwright/test";
-import { expect, openApp, setup, test as base } from "./fixtures";
+import { appReady, expect, setup, test as base } from "./fixtures";
 
 export const ME = "me@example.com";
 const WORK = "work@example.com";
@@ -92,11 +92,18 @@ export class Desktop {
 
   // --- the windows ---
 
-  /** @returns once the window has read what it shows and sent what waited from the time before */
-  async open(window?: "widget" | "quick"): Promise<Page> {
+  /** @returns at once, while the window still reads what it shows */
+  async start(window?: "widget" | "quick"): Promise<Page> {
     const page = await this.newPage();
     this.windows.push(page);
-    await (window ? page.goto(`/?window=${window}`) : openApp(page));
+    await page.goto(window ? `/?window=${window}` : "/");
+    return page;
+  }
+
+  /** @returns once the window has read what it shows and sent what waited from the time before */
+  async open(window?: "widget" | "quick"): Promise<Page> {
+    const page = await this.start(window);
+    if (!window) await appReady(page);
     if (window === "widget") await this.tellShown();
     await this.quiet();
     return page;

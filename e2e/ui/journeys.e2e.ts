@@ -302,6 +302,23 @@ test.describe("a new event", () => {
     expect(await made(desktop, "Plan the trip")).toHaveLength(1);
   });
 
+  test("typed right after the start, before the calendars came: it is saved to the calendar the form shows", async ({ desktop, t }) => {
+    const calendarsCome = desktop.hold((r) => r.path.endsWith("/calendarList"));
+    const main = await desktop.start();
+    const form = await typeNew(main, t, "Plan the trip");
+    await form.getByRole("button", { name: t.common.save }).click();
+    await expect(form.getByRole("alert")).toHaveText(t.errors.noWritableCalendar);
+    calendarsCome();
+    await expect(form.getByRole("alert")).toHaveCount(0);
+    await expect(form.getByRole("combobox", { name: t.common.calendar }).locator("option:checked")).toHaveText("Personal");
+    await form.getByRole("button", { name: t.common.save }).click();
+    await expect(form).toBeHidden();
+    const again = await restart(desktop);
+    await expect(eventBlock(again, "Plan the trip")).toBeVisible();
+    expect((await desktop.titles(ME)).filter((title) => title === "Plan the trip")).toHaveLength(1);
+    expect(desktop.writes()).toHaveLength(1);
+  });
+
   test("the network goes before Google's answer to Save: saved again, it is there once", async ({ desktop, t }) => {
     const main = await desktop.open();
     const form = await typeNew(main, t, "Plan the trip");

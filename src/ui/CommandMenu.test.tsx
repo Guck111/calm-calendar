@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $draft, createClicked, draftChanged, editClicked, editorClosed, eventMoved, eventOpened, eventPatched } from "@/model/editor";
+import { fetchCalendarsFx } from "@/model/calendars";
 import { freeSlotsRequested } from "@/model/free";
 import { $query, searchFocusRequested, searchRequested } from "@/model/search";
 import { shortcutsRequested } from "@/model/shortcuts";
@@ -12,7 +13,7 @@ import { welcomeRequested } from "@/model/welcome";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang, t } from "@/shared/i18n";
 import { localTimeZone } from "@/shared/lib/date";
-import { MINE, SHARED, appScope, calendar, event, renderIn } from "./app-scope.test-utils";
+import { ME, MINE, SHARED, appScope, calendar, event, renderIn } from "./app-scope.test-utils";
 import { CommandMenu } from "./CommandMenu";
 import { openLayer } from "./layers";
 import "@/model/tasks-changes";
@@ -308,6 +309,21 @@ describe("running a command", () => {
       addMeet: false,
       attachments: [],
     });
+  });
+
+  it("Create waits for a calendar to write to, as the line may name one", async () => {
+    let calendars: unknown[] = [];
+    const scope = await appScope({ handlers: [[fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })]] });
+    renderIn(scope, <CommandMenu />);
+    ctrlK();
+    type("lunch tomorrow 1pm #shared");
+    const create = t.commands.create("lunch tomorrow 1pm #shared");
+    expect(labels()).not.toContain(create);
+    calendars = [calendar(MINE), calendar(SHARED)];
+    await act(async () => void (await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 2 } })));
+    expect(labels()).toContain(create);
+    press("Enter");
+    expect(scope.getState($draft)).toMatchObject({ calendarId: SHARED, title: "Lunch" });
   });
 
   it("Search looks for the text and moves to the search field", async () => {
