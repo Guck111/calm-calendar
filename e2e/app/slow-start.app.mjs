@@ -18,5 +18,6 @@ after(async () => {
 
 test("the widget has its events though its window was made long after the main one", async () => {
   const { widget } = await waitForPages(DEBUG_PORT, ["main", "widget"]);
-  await widget.waitFor("document.querySelectorAll('ul li').length > 0");
+  // the list with a name is of the tasks: those come another way
+  await widget.waitFor("document.querySelectorAll('ul:not([aria-label]) li').length > 0");
 });
