@@ -634,7 +634,7 @@ describe("a deleted day is a date", () => {
     ["a rule the app cannot read, another first day", { recurrence: ["RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR"] }, "2026-11-11", { startDate: "2026-11-03", endDate: "2026-11-03" }],
     ["someone else's series: a guest may have taken the day off their own calendar", { organizer: { email: "ann@x" } }, "2026-11-12", HALF_PAST],
     ["dates added to the series", { recurrence: ["RRULE:FREQ=DAILY", "RDATE;TZID=Europe/Warsaw:20261112T083000"] }, "2026-11-12", HALF_PAST],
-    ["several times a day", { recurrence: ["RRULE:FREQ=DAILY;BYHOUR=8,12"] }, "2026-11-12", HALF_PAST],
+    ["several times a day", { recurrence: ["RRULE:FREQ=DAILY;BYHOUR=8,12", "EXDATE:soon"] }, "2026-11-12", HALF_PAST],
   ])("%s: where it is now would be a guess, so none is left out and it is named", async (_, series, deleted, change) => {
     put(series);
     const form = opened();
@@ -676,10 +676,30 @@ describe("a deleted day is a date", () => {
     expect(named(outcome)).toEqual(["2026-11-16"]);
   });
 
-  it("days before the new first day cannot be back and are not named", async () => {
-    put({ recurrence: ["RRULE:FREQ=DAILY"] });
-    remove("2026-11-04", "2026-11-12");
-    expect(named(await save({ startDate: "2026-11-06", endDate: "2026-11-06" }))).toEqual(["2026-11-12"]);
+  it.each([
+    ["days up to the new first day are not named: it is there, and none before it", "2026-11-02", "2026-11-06", ["2026-11-12"]],
+    ["days of the old series are not named when the new one starts before them; the day saved, gone meanwhile, is", "2026-11-10", "2026-11-03", ["2026-11-10", "2026-11-12"]],
+  ])("%s", async (_, day, to, back) => {
+    put({ recurrence: ["RRULE:FREQ=DAILY", "EXDATE;TZID=Europe/Warsaw:20261104T080000,20261106T080000"] });
+    const form = opened(day);
+    if (day !== "2026-11-02") remove(day);
+    remove("2026-11-12");
+    expect(named(await save({ startDate: to, endDate: to }, form))).toEqual(back);
+  });
+
+  it("between a time in another zone than the computer's and all day the date stays out", async () => {
+    put({ start: at("2026-11-02", "08:00", "Asia/Tokyo"), end: at("2026-11-02", "08:30", "Asia/Tokyo") });
+    remove("2026-11-12");
+    await save({ allDay: true, timeZone: undefined });
+    expect(lines()[1]).toBe("EXDATE;VALUE=DATE:20261112");
+    await save({ allDay: false, timeZone: "Asia/Tokyo", startTime: "09:00", endTime: "10:00" });
+    expect(writes()[1].body.recurrence[1]).toBe("EXDATE;TZID=Asia/Tokyo:20261112T090000");
+  });
+
+  it("past the end chosen in the form no day is named", async () => {
+    put();
+    remove("2026-11-12");
+    expect(named(await save({ recurrence: ["RRULE:FREQ=DAILY;COUNT=3"], recurrenceChosen: true }))).toEqual([]);
   });
 });
 
@@ -705,6 +725,14 @@ describe("the repeat edited in a form opened before the series got another rule"
     await deleteOccurrence(opened("2026-11-16"), "following");
     await save(HALF_PAST, form);
     expect(shown("2026-11-11", "2026-11-20")).toEqual(november([11, 12, 13], "08:30"));
+  });
+
+  it("the same rule in another order is no change", async () => {
+    put({ recurrence: ["RRULE:FREQ=DAILY", "RDATE;TZID=Europe/Warsaw:20261112T120000"] });
+    const form = opened();
+    events = events.map((e) => ({ ...e, recurrence: [...(e.recurrence as string[])].reverse() }));
+    await save({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", "RDATE;TZID=Europe/Warsaw:20261112T120000"], recurrenceChosen: true }, form);
+    expect(writes()).toHaveLength(1);
   });
 
   it("a repeat saved again after a lost answer finds its own change", async () => {

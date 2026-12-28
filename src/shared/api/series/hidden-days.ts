@@ -4,9 +4,9 @@ import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
 import { daysBetween, toDateKey } from "@/shared/lib/date";
-import { type ExcludedTime, excludedTimes, parseRecurrence, rdateInstants, withExcluded, withoutExcluded } from "@/shared/lib/rrule";
+import { type ExcludedTime, excludedTimes, isRuleDay, parseRecurrence, rdateInstants, withExcluded, withoutExcluded } from "@/shared/lib/rrule";
 import { fromZonedParts, sameZone } from "@/shared/lib/tz";
-import { atTimeOf, isDayOf } from "./left-out";
+import { atTimeOf } from "./left-out";
 
 export type SeriesChange = {
   /** the series as Google has it, and its zone */
@@ -53,15 +53,15 @@ export const withoutDeleted = (
   const isLeftOut = (day: EventTime) => hasSeveralADay(old) || isAtItsTime(day) || added.has(at(day));
   // the meeting saved in the form is there, though another device deleted it meanwhile
   const deleted = [...excludedTimes(old, zone), ...cancelled]
-    .filter((day) => isLeftOut(day) && at(day) > at(from) && daysBetween(to, wallInstant(day, zone) as Date) > 0);
+    .filter((day) => isLeftOut(day) && at(day) >= at(from) && daysBetween(to, wallInstant(day, zone) as Date) > 0);
   const { rule } = parseRecurrence(lines, to, startZone);
   // other days of the repeat may have the meeting on another date: the 2nd of a month is its first Monday
-  const isElsewhere = (day: EventTime) => isEdited && !(rule && isDayOf(rule, to, wallInstant(day, zone) as Date));
+  const isElsewhere = (day: EventTime) => isEdited && !(rule && isRuleDay(rule, to, wallInstant(day, zone) as Date));
 
   if (isSameZone && at(from) === at(start) && Boolean(from.date) === Boolean(start.date)) {
     const others = cancelled.filter((day) => at(day) !== at(start));
     // a form with another repeat has the lines of the series it was opened with
-    const known = isEdited ? [...withoutExcluded(lines), ...old.filter((line) => /^EXDATE/i.test(line))] : lines;
+    const known = isEdited ? [...withoutExcluded(lines), ...old.filter((line) => !withoutExcluded([line]).length)] : lines;
     return isOwn ? { recurrence: withDeleted(known, others, zone), mayBeBack: deleted.filter(isElsewhere) } : { recurrence: known, mayBeBack: others };
   }
   const isOnItsDate = isOwn && isSameZone && daysBetween(first, to) === 0 && !added.size && !hasSeveralADay(old);

@@ -1,18 +1,10 @@
-// The days of a series' rule, and the ones its EXDATE lines leave out.
+// The days the EXDATE lines leave out of a series' rule.
 import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
 import { toDateKey } from "@/shared/lib/date";
-import { daysInCount, excludedTimes, isEndedByCount, isRuleDay, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
+import { excludedTimes, isRuleDay, parseRecurrence, rdateInstants } from "@/shared/lib/rrule";
 import { fromZonedParts } from "@/shared/lib/tz";
-
-/** Whether the rule has a day on this date. The day may be one of another clock, so dates are compared */
-export const isDayOf = (rule: Rule, start: Date, day: Date): boolean => {
-  const [date, first] = [toDateKey(day), toDateKey(start)];
-  if (date < first || (date !== first && !isRuleDay(rule, start, day))) return false;
-  if (isEndedByCount(rule)) return (occurrencePlace(rule, start, start, day) as number) < daysInCount(rule, start);
-  return rule.end.kind !== "until" || date <= rule.end.date;
-};
 
 /** Whether a day is at the time of the series */
 export const atTimeOf = (series: Pick<RawEvent, "start">, zone: string) => {
@@ -34,6 +26,6 @@ export const excludedOfRule = (master: FullEvent, zone: string): EventTime[] => 
   const start = wallInstant(master.start, zone) as Date;
   const { rule } = parseRecurrence(lines, start, zone);
   const added = new Set(rdateInstants(lines, zone).map(Number));
-  return excludedTimes(lines, zone).filter((day) =>
-    !added.has(Number(instant(day, zone))) && atTimeOf(master, zone)(day) && (!rule || isDayOf(rule, start, wallInstant(day, zone) as Date)));
+  const isOfRule = (day: Date) => !rule || (day >= start && isRuleDay(rule, start, day)) || toDateKey(day) === toDateKey(start);
+  return excludedTimes(lines, zone).filter((day) => !added.has(Number(instant(day, zone))) && atTimeOf(master, zone)(day) && isOfRule(wallInstant(day, zone) as Date));
 };

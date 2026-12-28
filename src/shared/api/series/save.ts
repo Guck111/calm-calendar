@@ -121,6 +121,7 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
  *  changed on another device. A save sent again finds its own change */
 const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
   const isSentAgain = Boolean(draft.answersBack ?? draft.splitSeries);
+  // Stryker disable next-line ArrayDeclaration: no lines are the same on both sides either way
   const [opened, now] = [draft.originalRecurrence, master.recurrence].map((lines = []) => withoutExcluded(lines).sort());
   return !isSentAgain && recurrenceEdited(draft) && !sameLines(opened, now);
 };
