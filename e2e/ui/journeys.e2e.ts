@@ -2,37 +2,9 @@
 // is on screen after the start, what Google has and which changes it was asked for: nothing lost, nothing deleted that the
 // person kept, nothing sent twice.
 import type { Page } from "@playwright/test";
-import type { en } from "@/shared/i18n/en";
-import { calendarOf, type Desktop, eventIdOf, expect, isWrite, ME, test } from "./desktop";
-import { blockOn, blocksByDay, command, dialog, eventBlock, undoLine } from "./fixtures";
-
-type Dict = typeof en;
-
-const moveByCommand = async (page: Page, t: Dict, title: string, text: string) => {
-  await eventBlock(page, title).focus();
-  await command(page, t, text);
-};
-
-const pressDelete = async (page: Page, t: Dict, title: string) => {
-  await eventBlock(page, title).click();
-  await dialog(page).getByRole("button", { name: t.editor.delete }).click();
-};
-
-const undo = (page: Page, t: Dict) => undoLine(page).getByRole("button", { name: t.editor.undo }).click();
-const closeUndo = (page: Page, t: Dict) => undoLine(page).getByRole("button", { name: t.common.close }).click();
-
-const rename = async (page: Page, t: Dict, title: string, to: string) => {
-  await eventBlock(page, title).click();
-  await dialog(page).getByRole("button", { name: t.editor.edit }).click();
-  await dialog(page).getByPlaceholder(t.editor.titlePlaceholder).fill(to);
-  await dialog(page).getByRole("button", { name: t.common.save }).click();
-  await expect(dialog(page)).toBeHidden();
-};
-
-const restart = async (desktop: Desktop): Promise<Page> => {
-  await desktop.quit();
-  return desktop.open();
-};
+import { type Desktop, expect, isWrite, ME, test } from "./desktop";
+import { blockOn, dialog, eventBlock, undoLine } from "./fixtures";
+import { at, choose, closeUndo, deleteDay, type Dict, emails, moveByCommand, pressDelete, putSwimming, rename, restart, starts, swims, swimsInGoogle, undo } from "./journey-steps";
 
 // a journey starts the app up to four times
 test.describe.configure({ timeout: 90_000 });
@@ -148,16 +120,6 @@ test.describe("an event deleted", () => {
 });
 
 test.describe("a meeting between two accounts of the person", () => {
-  const at = (hour: number) => `2026-11-12T${hour}:00:00.000Z`;
-  /** where the meeting is in Google, by account */
-  const starts = async (desktop: Desktop) => {
-    const inBoth = await Promise.all([ME, "work"].map((calendar) => desktop.events(calendar)));
-    return inBoth.map((events) => events.filter((e) => e.id === "shared1").map((e) => new Date(e.start.dateTime as string).toISOString()));
-  };
-  const emails = (desktop: Desktop) =>
-    desktop.taken.filter((r) => isWrite(r) && eventIdOf(r) === "shared1")
-      .map((r) => [r.method, calendarOf(r), Object.fromEntries(r.query ?? []).sendUpdates]);
-
   // 11:00 in Warsaw is 10:00 in UTC
   test.beforeEach(({ desktop }) => desktop.putSharedMeeting("shared1", "Budget with myself", at(10), at(11)));
 
@@ -165,18 +127,18 @@ test.describe("a meeting between two accounts of the person", () => {
     const main = await desktop.open();
     await moveByCommand(main, t, "Budget with myself", t.commands.hourLater);
     await expect(undoLine(main)).toContainText(t.editor.undoMoved("Budget with myself"));
-    expect(await starts(desktop)).toEqual([[at(11)], [at(11)]]);
+    expect(await starts(desktop, "shared1")).toEqual([[at(11)], [at(11)]]);
     await expect(main.locator("main button[title]").filter({ hasText: "Budget with myself" })).toHaveCount(1);
     await pressDelete(main, t, "Budget with myself");
     await desktop.quit();
     // sent by Quit, not by the next start
-    expect(await starts(desktop)).toEqual([[], []]);
+    expect(await starts(desktop, "shared1")).toEqual([[], []]);
 
     const again = await desktop.open();
     await expect(eventBlock(again, "Spanish class")).toBeVisible();
     await expect(eventBlock(again, "Budget with myself")).toHaveCount(0);
-    expect(await starts(desktop)).toEqual([[], []]);
-    expect(emails(desktop)).toEqual([["PATCH", "work", "all"], ["DELETE", "work", "all"], ["DELETE", ME, undefined]]);
+    expect(await starts(desktop, "shared1")).toEqual([[], []]);
+    expect(emails(desktop, "shared1")).toEqual([["PATCH", "work", "all"], ["DELETE", "work", "all"], ["DELETE", ME, undefined]]);
   });
 
   test("deleted without a network, brought back with Undo, then Quit: both keep it and nobody gets an email", async ({ desktop, t }) => {
@@ -192,41 +154,13 @@ test.describe("a meeting between two accounts of the person", () => {
     desktop.offline = false;
     const again = await desktop.open();
     await expect(eventBlock(again, "Budget with myself")).toBeVisible();
-    expect(await starts(desktop)).toEqual([[at(10)], [at(10)]]);
+    expect(await starts(desktop, "shared1")).toEqual([[at(10)], [at(10)]]);
     expect(desktop.writes()).toEqual([]);
   });
 });
 
 test.describe("a series", () => {
-  // every weekday 8:00 in Warsaw since 2 November
-  test.beforeEach(({ desktop }) =>
-    desktop.put(ME, {
-      id: "swim",
-      summary: "Swimming",
-      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],
-      start: { dateTime: "2026-11-02T08:00:00+01:00", timeZone: "Europe/Warsaw" },
-      end: { dateTime: "2026-11-02T08:30:00+01:00", timeZone: "Europe/Warsaw" },
-    }));
-
-  /** the days it is on screen, a day twice if it is there twice */
-  const swims = async (page: Page) =>
-    Object.entries(await blocksByDay(page)).flatMap(([day, titles]) => titles.filter((title) => title === "Swimming").map(() => day));
-  /** the days in Google from 9 to 20 November, as "12 08:00 Swimming" */
-  const swimsInGoogle = async (desktop: Desktop) =>
-    (await desktop.events(ME))
-      .filter(({ summary }) => summary?.startsWith("Swimming"))
-      .map(({ start, summary }) => {
-        // Warsaw is an hour ahead of UTC in November
-        const local = new Date(Date.parse(start.dateTime as string) + 3_600_000).toISOString();
-        return `${Number(local.slice(8, 10))} ${local.slice(11, 16)} ${summary}`;
-      });
-  const choose = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true }).click();
-  const deleteDay = async (page: Page, t: Dict, day: number, scope: string) => {
-    await (await blockOn(page, "Swimming", day)).click();
-    await dialog(page).getByRole("button", { name: t.editor.delete }).click();
-    await choose(page, scope);
-    await expect(dialog(page)).toBeHidden();
-  };
+  test.beforeEach(({ desktop }) => putSwimming(desktop));
 
   test("one day renamed, then this and following moved: the days before stay, the renamed one keeps its name", async ({ desktop, t }) => {
     const main = await desktop.open();

@@ -6,17 +6,21 @@ import type { Page } from "@playwright/test";
 import { appReady, expect, setup, test as base } from "./fixtures";
 
 export const ME = "me@example.com";
-const WORK = "work@example.com";
+export const WORK = "work@example.com";
 
 type Json = Record<string, unknown>;
 export type GoogleEvent = Json & { id: string; summary?: string; status?: string; start: { dateTime?: string; date?: string } };
-type Request = { account: string; method: string; path: string; query?: [string, string][]; body?: Json };
+type Request = { account: string; method: string; path: string; query?: [string, string][]; body?: Json; refused?: true };
 type Answer = { value?: unknown; error?: unknown };
 type Listener = { page: Page; event: string; handler: number };
 
 /** what Playwright says of a page that was reloaded while it was asked */
 const RELOADED = "Execution context was destroyed";
 const NO_NETWORK = { kind: "network", message: "test: no network" };
+const BUSY = { kind: "google", message: "503: Backend Error" };
+const TOO_MANY = { kind: "google", message: "403: Rate Limit Exceeded", reason: "rateLimitExceeded" };
+/** what Rust says instead of asking for a list while Google wants a pause (src-tauri/src/traffic.rs) */
+const PAUSED = { kind: "paused", message: "test: Google asked the app to wait", retryIn: 1000 };
 /** how long the app waits for its pages at Quit: SEND_LIMIT in src-tauri/src/quit.rs */
 const QUIT_LIMIT = 5000;
 
@@ -87,6 +91,10 @@ export class Desktop {
   offline = false;
   /** Google does what these requests ask for, and the network goes before its answer comes */
   answerLost: (r: Request) => boolean = () => false;
+  /** accounts Google is busy for: it answers none of their requests */
+  readonly silent = new Set<string>();
+  /** accounts Google refuses for too many requests */
+  readonly limited = new Set<string>();
 
   constructor(private google: Page, private newPage: () => Promise<Page>) {}
 
@@ -144,12 +152,17 @@ export class Desktop {
   waiting = 0;
 
   /** the changes Google was asked for, as "DELETE p1"; with the calendar when it matters use `taken` */
-  writes(): string[] {
-    return this.changes().map((r) => `${r.method} ${eventIdOf(r) || "new"}`);
+  writes(of = this.changes()): string[] {
+    return of.map((r) => `${r.method} ${eventIdOf(r) || "new"}`);
   }
 
   changes(): Request[] {
     return this.taken.filter(isWrite);
+  }
+
+  /** the changes Google made, without those it refused */
+  accepted(): Request[] {
+    return this.changes().filter((r) => !r.refused);
   }
 
   /** what Google has in a calendar in the two weeks from Monday 9 November */
@@ -167,6 +180,12 @@ export class Desktop {
   /** an event made somewhere else, not in this app */
   async put(calendar: string, body: Json): Promise<void> {
     const { error } = await this.ask("google_request", { account: ownerOf(calendar), method: "POST", path: pathOf(calendar), body });
+    expect(error).toBeUndefined();
+  }
+
+  /** a colleague, or the person on another device, changes an event: the app hears of it only by reading */
+  async change(calendar: string, id: string, body: Json): Promise<void> {
+    const { error } = await this.ask("google_request", { account: ownerOf(calendar), method: "PATCH", path: `${pathOf(calendar)}/${id}`, body });
     expect(error).toBeUndefined();
   }
 
@@ -249,8 +268,12 @@ export class Desktop {
   }
 
   private async askGoogle(r: Request): Promise<Answer> {
+    // a read is held back in Rust, a change goes to Google and is refused
+    if (this.limited.has(r.account) && !isWrite(r)) return { error: PAUSED };
     this.taken.push(r);
-    const answer = await this.ask("google_request", r);
+    const refusal = (this.limited.has(r.account) && TOO_MANY) || (this.silent.has(r.account) && BUSY);
+    const answer = refusal ? { error: refusal } : await this.ask("google_request", r);
+    if (answer.error) r.refused = true;
     // with an expired sign-in Rust has no token to go to Google with
     if ((answer.error as { kind?: string } | undefined)?.kind === "not_signed_in") this.taken.splice(this.taken.indexOf(r), 1);
     if (answer.error) return answer;
