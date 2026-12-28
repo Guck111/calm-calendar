@@ -18,7 +18,7 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 
 - Look for an existing helper before writing a new one. New logic goes into a module of its own: a file above the line limit does not grow. A function above the complexity limit is simplified first when it has to be changed.
 - Moving code and changing behavior are separate PRs.
-- A second serious bug in the same place: stop patching, explain which design allows it and propose a change.
+- First the rule in one sentence, then the code: a solution that does not fit into one is too complex. Of two, take the simpler one, even if it covers less. The app does not guess for the person: in doubt it changes nothing and says so. A second serious bug in the same place means that the rule is wrong: stop patching, propose another rule, not one more case.
 
 ## Changing the rules
 
