@@ -11,7 +11,7 @@
 
 **[⬇ Get it from Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=github)** · **[Installer on GitHub](https://github.com/Guck111/calm-calendar/releases/latest)** · **[Website](https://calmcalendar.co.uk)** · **[What's new](CHANGELOG.md)** · **[All features](docs/features.md)** · **[Telegram channel](https://t.me/+hEZ09zPGc-9mZDVi)**
 
-![Calm Calendar week view with Google Calendar events on Windows](site/shots/yellow/week-light.webp)
+![Calm Calendar on Windows: the week view and the desktop widget with Google Calendar events and tasks, in the light and the dark theme](docs/store/screenshot-hero.png)
 
 [How to report a bug or send a change](CONTRIBUTING.md). Please [report security issues privately](SECURITY.md).
 
