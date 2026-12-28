@@ -66,10 +66,17 @@ impl Unheard {
         let sent = Arc::new(Mutex::new(Sent { window: window.to_owned(), request, page_gone: false, answer, answered_at: None }));
         self.0.lock().unwrap().push(sent.clone());
         let result = send.await;
-        sent.lock().unwrap().answered_at = Some(Instant::now());
-        match &result {
-            Ok(answer) => drop(tell.send_replace(Some(answer.clone()))),
-            Err(_) => self.remove(&sent),
+        // a cut of a series answered already may be followed by another rule and then be made anew
+        let kept = {
+            let mut sent = sent.lock().unwrap();
+            sent.answered_at = Some(Instant::now());
+            sent.request.deletes() && result.is_ok()
+        };
+        if !kept {
+            self.remove(&sent);
+        }
+        if let Ok(answer) = &result {
+            tell.send_replace(Some(answer.clone()));
         }
         result
     }
@@ -165,15 +172,24 @@ mod tests {
 
     #[tokio::test]
     async fn a_deletion_google_answered_right_before_the_page_died_is_not_sent_again_by_the_pages_after_it() {
-        for request in [delete("/event"), cut("UNTIL=1")] {
-            let google = Google::default();
-            google.answers("main", request.clone(), 0, Ok(json!("first"))).await.unwrap();
-            for _ in 0..2 {
-                google.unheard.page_gone("main");
-                assert_eq!(google.answers("main", request.clone(), 0, Ok(json!("again"))).await.unwrap(), json!("first"));
-            }
-            assert_eq!(google.asked(), 1);
+        let google = Google::default();
+        google.answers("main", delete("/event"), 0, Ok(json!("first"))).await.unwrap();
+        for _ in 0..2 {
+            google.unheard.page_gone("main");
+            assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("again"))).await.unwrap(), json!("first"));
         }
+        assert_eq!(google.asked(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_rule_of_a_series_set_back_after_a_crash_reaches_google() {
+        let google = Google::default();
+        for rule in ["UNTIL=1", "UNTIL=2"] {
+            google.answers("main", cut(rule), 0, Ok(json!("before"))).await.unwrap();
+        }
+        google.unheard.page_gone("main");
+        assert_eq!(google.answers("main", cut("UNTIL=1"), 0, Ok(json!("after"))).await.unwrap(), json!("after"));
+        assert_eq!(google.asked(), 3);
     }
 
     #[tokio::test]
@@ -189,9 +205,12 @@ mod tests {
         let to_all = |request: Request| Request { query: vec![("sendUpdates".into(), "all".into())], ..request };
         for (request, answer) in [(delete("/event"), "first"), (cut("UNTIL=1"), "again")] {
             let google = Google::default();
-            google.answers("main", request.clone(), 0, Ok(json!("first"))).await.unwrap();
-            google.unheard.page_gone("main");
-            assert_eq!(google.answers("main", to_all(request), 0, Ok(json!("again"))).await.unwrap(), json!(answer));
+            let (_, again) = tokio::join!(google.answers("main", request.clone(), 300, Ok(json!("first"))), async {
+                tokio::task::yield_now().await;
+                google.unheard.page_gone("main");
+                google.answers("main", to_all(request.clone()), 0, Ok(json!("again"))).await
+            });
+            assert_eq!(again.unwrap(), json!(answer));
         }
     }
 
