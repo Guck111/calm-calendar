@@ -14,7 +14,7 @@ import {
   withoutAnswer,
 } from "@/shared/api/guest-lists";
 import { splitRef } from "@/shared/api/ref";
-import { isDayOf, type LeftOut, leftOutOf } from "./left-out";
+import { daysOfRule, isDayOf, type LeftOut, leftOutOf } from "./left-out";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { addCalendarDays, combineDateTime, daysBetween, fromDateKey, toDateKey, toTimeKey } from "@/shared/lib/date";
@@ -29,6 +29,7 @@ import {
   occurrenceOn,
   occurrencePlace,
   parseRecurrence,
+  rdateInstants,
   type Recurrence,
   type Rule,
   truncateBefore,
@@ -335,11 +336,16 @@ export const isMovedFrom = (from: EventTime | undefined, timed: EventDraft, zone
 const withoutDeleted = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], { ofRule, added }: LeftOut, zone: string): string[] => {
   if (!ruleLines(recurrence).length) return recurrence;
   const placeOf = placesOfDeleted(draft, timed, master, recurrence, zone);
-  const start = draftToBody(timed).start;
-  // the meeting saved in the form is there, whatever was deleted meanwhile
-  const places = ofRule.map(placeOf).filter((place) => place !== null && Number(instant(place)) !== Number(instant(start)));
-  // a date added to the series keeps its time
-  return withExcluded(recurrence, [...places, ...added] as ExcludedTime[], draftZone(timed));
+  const { start } = draftToBody(timed);
+  const at = (day: EventTime) => Number(instant(day, zone));
+  const taken = new Set(added.map(at));
+  // what is there whatever was deleted: the meeting saved in the form, and a date added to the series that was not deleted
+  const there = new Set([at(start), ...rdateInstants(recurrence, zone).map(Number).filter((date) => !taken.has(date))]);
+  const places = ofRule.map(placeOf).filter((place) => place !== null);
+  // a date added to the series keeps its time, and now the rule may have a day of its own there
+  const isOfNewRule = daysOfRule({ start, recurrence }, draftZone(timed));
+  const days = [...places, ...added.filter((day) => !isOfNewRule(day, false))].filter((day) => !there.has(at(day)));
+  return withExcluded(recurrence, days as ExcludedTime[], draftZone(timed));
 };
 
 const carriedDays = (
@@ -413,15 +419,17 @@ export const planFollowing = (
     const isRescheduled = recurrenceEdited(draft) || "start" in changed;
     // after a save whose answer was lost the series may start at the new time already
     const fromStart = { ...draft, originalStart: master.start };
-    const deleted = changedDays.flatMap((d) => (d.status === "cancelled" ? [d.originalStartTime as EventTime] : []));
-    const leftOut = leftOutOf(master, zone, deleted);
-    const lines = withoutDeleted(fromStart, timed, master, recurrence, leftOut, zone);
-    const patch = { ...now, ...(isRescheduled ? { recurrence: lines } : {}) };
+    const lines = () => {
+      const deleted = changedDays.flatMap((d) => (d.status === "cancelled" ? [d.originalStartTime as EventTime] : []));
+      return withoutDeleted(fromStart, timed, master, recurrence, leftOutOf(master, zone, deleted), zone);
+    };
+    const patch = { ...now, ...(isRescheduled ? { recurrence: lines() } : {}) };
     const days = answeredOtherDays(changedDays, master, now.attendees);
     return { kind: "series", patch, days, ...(isRescheduled ? { placeOf: (original) => placesInNew(draft, timed, master, recurrence, zone)(original) } : {}) };
   }
   const { start, end } = draftToBody(timed);
-  const lines = isMovedFrom(draft.originalStart, timed, zone) ? withoutDeleted(draft, timed, master, recurrence, leftOutOf(master, zone, [], split), zone) : recurrence;
+  const daysChange = isMovedFrom(draft.originalStart, timed, zone) || recurrenceEdited(draft);
+  const lines = daysChange ? withoutDeleted(draft, timed, master, recurrence, leftOutOf(master, zone, [], split), zone) : recurrence;
   const body = { ...now, start, end, recurrence: lines };
   // Stryker disable next-line MethodExpression: a field the series lacks would be undefined, which a request leaves out
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));

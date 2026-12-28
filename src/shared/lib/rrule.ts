@@ -274,10 +274,12 @@ const wallStamp = (d: Date): string => `${dateStamp(toDateKey(d))}T${pad(d.getHo
  *  https://developers.google.com/workspace/calendar/api/concepts/events-calendars#recurrence_rule */
 export const withExcluded = (lines: string[], days: ExcludedTime[], zone: string): string[] => {
   const line = (header: string, values: string[]) => (values.length ? [`${header}:${[...new Set(values)].join(",")}`] : []);
+  // a time in UTC takes no TZID: https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19
+  const [header, stamp] = zone === "UTC" ? ["EXDATE", utcStamp] : [`EXDATE;TZID=${zone}`, (at: Date) => wallStamp(wallClock(at, zone))];
   return [
     ...withoutExcluded(lines),
     ...line("EXDATE;VALUE=DATE", days.flatMap((day) => ("date" in day ? [dateStamp(day.date)] : []))),
-    ...line(`EXDATE;TZID=${zone}`, days.flatMap((day) => ("dateTime" in day ? [wallStamp(wallClock(new Date(day.dateTime), zone))] : []))),
+    ...line(header, days.flatMap((day) => ("dateTime" in day ? [stamp(new Date(day.dateTime))] : []))),
   ];
 };
 

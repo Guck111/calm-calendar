@@ -1,5 +1,5 @@
 import { addCalendarDays, addDays, fromDateKey, localTimeZone, startOfDay, toDateKey } from "@/shared/lib/date";
-import { excludedTimes, occurrences, parseRecurrence, utcStamp } from "@/shared/lib/rrule";
+import { excludedTimes, occurrences, parseRecurrence, rdateInstants, utcStamp } from "@/shared/lib/rrule";
 import { fromZonedParts, wallClock } from "@/shared/lib/tz";
 
 type Json = Record<string, unknown>;
@@ -75,12 +75,12 @@ const isSeries = (e: Json) => Array.isArray(e.recurrence) && e.recurrence.length
 const expand = (master: Json, before?: Date): Json[] => {
   const start = startOf(master);
   const allDay = Boolean((master.start as Time).date);
-  const { timeZone: zone } = master.start as Time;
+  const zone = (master.start as Time).timeZone ?? undefined;
   const clock = zone ? wallClock(start, zone) : start;
   const lines = master.recurrence as string[];
-  const { rule } = parseRecurrence(lines, clock, zone ?? undefined);
+  const { rule } = parseRecurrence(lines, clock, zone);
   const utcEnd = lines.map((line) => /UNTIL=(\d{8}T\d{6}Z)/i.exec(line)?.[1]).find(Boolean);
-  const excluded = new Set(excludedTimes(lines, zone ?? undefined).map((day) => +time(day)));
+  const excluded = new Set(excludedTimes(lines, zone).map((day) => +time(day)));
   const until = zone && before ? addCalendarDays(wallClock(before, zone), 1) : before;
   const dates = rule
     ? occurrences(rule, zone ? startOfDay(clock) : start, until ?? new Date(start.getFullYear() + 100, 0, 1), before ? Infinity : undefined)
@@ -89,10 +89,12 @@ const expand = (master: Json, before?: Date): Json[] => {
   const duration = endOf(master).getTime() - start.getTime();
   const { recurrence: _, ...rest } = master;
   const t = (d: Date, timeZone = zone) => allDay ? { date: toDateKey(d) } : { dateTime: d.toISOString(), timeZone };
-  return dates.map((day, i) => {
-    const at = zone
-      ? fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), clock.getHours(), clock.getMinutes(), clock.getSeconds(), zone, i ? undefined : +start)
-      : day;
+  const starts = dates.map((day, i) => zone
+    ? fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), clock.getHours(), clock.getMinutes(), clock.getSeconds(), zone, i ? undefined : +start)
+    : day);
+  const all = new Set([...starts, ...rdateInstants(lines, zone)].map(Number));
+  return [...all].sort((a, b) => a - b).map((time) => {
+    const at = new Date(time);
     return {
       ...rest,
       id: `${master.id}_${allDay ? toDateKey(at).replaceAll("-", "") : utcStamp(at)}`,

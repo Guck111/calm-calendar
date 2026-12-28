@@ -13,10 +13,10 @@ const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
 
 /** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order; the days taken
  *  out are compared by their time, however it is written */
-const sameRecurrence = (sent: string[], now: string[]): boolean => {
+const sameRecurrence = (sent: string[], now: string[], zone?: string): boolean => {
   const values = (part: string) => part.split(/[=,]/).sort().join();
   const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
-  const excluded = (lines: string[]) => excludedTimes(lines).map((day) => Object.values(day).join()).sort();
+  const excluded = (lines: string[]) => [...new Set(excludedTimes(lines, zone).map((day) => Object.values(day).join()))].sort();
   return sameLines(parts(withoutExcluded(sent)), parts(withoutExcluded(now))) && sameLines(excluded(sent), excluded(now));
 };
 
@@ -37,7 +37,7 @@ export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent,
   const { start, end } = patch as unknown as { start: EventTime; end: EventTime };
   const has = (k: string, v: unknown): boolean => {
     if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
-    if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? []);
+    if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? [], event.start?.timeZone);
     if (k === "start" || k === "end") return sameTime(start, event.start) && sameTime(end, event.end);
     if (k === "conferenceData") return Boolean(event.conferenceData);
     return holds(event[k], v);

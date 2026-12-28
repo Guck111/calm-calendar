@@ -512,23 +512,25 @@ describe("deletion is not lost", () => {
     it.each([
       ["following", t.errors.deleteDroppedBySplit("Yoga")],
       ["this", t.errors.occurrenceDeleteDroppedBySplit("Yoga")],
-    ] as const)("also drops a %s deletion still waiting for Undo, closes its bar and sends nothing", async (deleted, text) => {
+    ] as const)("also drops a %s deletion chosen during the save, closes its bar and sends nothing", async (deleted, text) => {
       const sent: Change[] = [];
+      let split: () => void = () => undefined;
       const scope = fork({
         values: [[$events, [yoga(2), yoga(4), yoga(5)]]],
         handlers: [
           [deleteFx, (c: Change) => void sent.push(c)],
           [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
-          [saveFx, () => ({ newSeries: true })],
+          [saveFx, () => new Promise((done) => { split = () => done({ newSeries: true }); })],
           [fetchEventsFx, async () => ({ events: [yoga(4)], failed: [], lost: false, id: 0 })],
         ],
       });
-      await allSettled(eventOpened, { scope, params: yoga(4) });
-      await allSettled(deleteClicked, { scope });
-      await allSettled(scopeChosen, { scope, params: deleted });
+      const saving = saveFollowingFrom(scope, 2);
+      const during = scopeBind(deleteRequested, { scope });
+      during({ draft: fromEvent(yoga(4)), event: yoga(4), scope: deleted });
       const token = scope.getState($undo)?.id as number;
-      await saveFollowingFrom(scope, 2);
+      split();
+      await saving;
       expect(scope.getState($deleteJournal)).toEqual([]);
       expect(scope.getState($actionError)).toBe(text);
       expect(scope.getState($undo)).toBeNull();

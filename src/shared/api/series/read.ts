@@ -7,9 +7,9 @@ import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
 import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
 import { afterEarlierWrites, changesOf, earlierWritesDone, type Split } from "@/shared/api/write-queue";
-import { addDays } from "@/shared/lib/date";
+import { addDays, toDateKey } from "@/shared/lib/date";
 import { countBeyondRule, daysInCount, isEndedByCount, parseRecurrence, rdateInstants } from "@/shared/lib/rrule";
-import { leftOutOf } from "./left-out";
+import { daysOfRule, leftOutOf } from "./left-out";
 import { wallInstant } from "@/shared/api/event-time";
 
 /** series recurrence rule and when the series starts: both are stored on the master event, occurrences don't have them */
@@ -31,10 +31,13 @@ export const loadSeriesOf = async (day: Day): Promise<SeriesInfo> => {
   return loadSeries(calendarId, now?.recurringEventId ?? series);
 };
 
-/** Where the occurrences of the series' rule were planned, deleted ones too: they count in COUNT. Dates added to the
- *  series (RDATE) do not */
+/** Where the occurrences of the series' rule were planned, deleted ones too: they count in COUNT. A date added to the
+ *  series (RDATE) does not, unless the rule has that day itself */
 export const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: string): Promise<Date[]> => {
-  const added = new Set(rdateInstants(master.recurrence as string[], zone).map((at) => at.getTime()));
+  const isOfRule = daysOfRule(master, zone);
+  const isAllDay = Boolean(master.start?.date);
+  const dates = rdateInstants(master.recurrence as string[], zone).filter((at) => !isOfRule(isAllDay ? { date: toDateKey(at) } : { dateTime: at.toISOString() }, false));
+  const added = new Set(dates.map(Number));
   const starts: Date[] = [];
   let pageToken: string | undefined;
   do {
@@ -57,11 +60,11 @@ export const ruleOccurrences = async (calendarId: string, master: FullEvent, zon
  *  occurrence there, unless the day was deleted as well. A first day the rule does not have does not count
  *  @param starts from ruleOccurrences */
 export const countBeforeDay = (starts: Date[], master: FullEvent, zone: string, day: Date): number => {
-  const leftOut = leftOutOf(master, zone).ofRule.map((at) => Number(instant(at, zone)));
+  const days = new Set([...starts, ...leftOutOf(master, zone).ofRule.map((at) => instant(at, zone))].map(Number));
   const start = wallInstant(master.start, zone) as Date;
   const { rule } = parseRecurrence(master.recurrence as string[], start, zone);
-  const notCounted = rule && isEndedByCount(rule) ? daysInCount(rule, start) - rule.end.count : 0;
-  return [...new Set([...starts.map(Number), ...leftOut])].filter((at) => at < day.getTime()).length - notCounted;
+  if (rule && isEndedByCount(rule) && daysInCount(rule, start) > rule.end.count) days.delete(Number(instant(master.start, zone)));
+  return [...days].filter((at) => at < day.getTime()).length;
 };
 
 /** a rule Google gives no occurrence of, every day of it excluded, ends before any day */

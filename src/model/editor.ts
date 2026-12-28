@@ -80,8 +80,9 @@ export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: 
 export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, CalendarEvent | undefined, AppError>(
   ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
 );
-/** resent: one of the deletions left from before, sent one after another: the events are read again after the last one */
-type Deletion = Change & { resent?: true };
+/** resent: one of the deletions left from before, sent one after another: the events are read again after the last one;
+ *  beforeSave: sent by a save of its series, after which they are read again too */
+type Deletion = Change & { resent?: true; beforeSave?: true };
 export const deleteFx = createEffect<Deletion, DeleteResult | undefined, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
 /** Deletion chosen: the card closes, the event disappears from the screen, and goes to Google
  *  when the "Undo" bar disappears (model/undo.ts) */
@@ -450,7 +451,7 @@ sample({
   fn: ({ params }) => ({ calendarIds: (params.draft.alsoIn ?? []).map((copy) => copy.calendarId) }),
   target: calendarsTouched,
 });
-const sentAlone = ({ params }: { params: Deletion }): boolean => !params.resent;
+const sentAlone = ({ params, status }: { params: Deletion; status: "done" | "fail" }): boolean => !params.resent && !(params.beforeSave && status === "done");
 sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
 /** a write that failed has changed something before that */
 const $partDone = createStore(false).on(changePutIn, () => true).reset([saveFx, rsvpFx]);
@@ -476,7 +477,7 @@ saveFx.done.watch(({ params }) => {
 });
 moveFx.done.watch(() => track("event_changed", {}));
 patchFx.done.watch(() => track("event_changed", {}));
-deleteFx.done.watch(() => track("event_deleted", {}));
+deleteFx.done.watch(({ result }) => !result?.joined && track("event_deleted", {}));
 deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
 deleteFx.failData
   .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !toldBySplit(e) })

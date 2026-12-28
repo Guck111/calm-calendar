@@ -1,11 +1,14 @@
 // A save of a series and the deletions of its days Google has not taken yet
-import { allSettled, fork } from "effector";
+import { allSettled, createWatch, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, EventDraft, Scope } from "@/shared/api/types";
 import { calendarRef } from "@/shared/api/ref";
+import { fetchStatusFx } from "./auth";
+import { fetchCalendarsFx } from "./calendars";
 import "./deletions-first";
 import { deleteFx, deleteRequested, saveFx } from "./editor";
-import { $deleteJournal, $undo, persistDeleteFx, undoTimerFx } from "./undo";
+import { fetchEventsFx, rereadRequested } from "./events";
+import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
 
 type Change = { draft: EventDraft; scope: Scope };
 const saved = vi.hoisted(() => vi.fn());
@@ -29,7 +32,7 @@ beforeEach(() => {
 
 const app = (journal: Change[], fails: (c: Change) => AppError | undefined = () => undefined) => {
   const scope = fork({
-    values: [[$deleteJournal, journal]],
+    values: [[$deleteJournal, journal], [$leftoverDeletes, journal]],
     handlers: [
       [deleteFx, async (c: Change) => {
         sent.push(`delete ${c.draft.id}`);
@@ -38,6 +41,9 @@ const app = (journal: Change[], fails: (c: Change) => AppError | undefined = () 
       }],
       [undoTimerFx, () => -1],
       [persistDeleteFx, () => undefined],
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+      [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
     ],
   });
   const save = (draft = day(10), by: Scope = "following") => allSettled(saveFx, { scope, params: { draft, scope: by } });
@@ -47,9 +53,22 @@ const only = (draft: EventDraft): Change => ({ draft, scope: "this" });
 
 describe("a save of a series with deletions of its days that still wait", () => {
   it("sends them first, one after another, the one of the later days before those it settles", async () => {
-    const { save } = app([only(day(12)), { draft: day(17), scope: "following" }, only(day(13)), only(day(18))]);
+    const following = [20, 17].map((n): Change => ({ draft: day(n), scope: "following" }));
+    const { save } = app([only(day(12)), ...following, only(day(13)), only(day(18))]);
     await save();
     expect(sent).toEqual(["delete s_17", "delete s_12", "delete s_13", "save s_10"]);
+  });
+
+  it("the events are read again once, after the save; when a deletion fails, after it", async () => {
+    const { scope, save } = app([only(day(12)), only(day(13))]);
+    const reread = vi.fn();
+    createWatch({ unit: rereadRequested, scope, fn: reread });
+    await save();
+    expect(reread).toHaveBeenCalledTimes(1);
+    const other = app([only(day(12))], () => OFFLINE);
+    createWatch({ unit: rereadRequested, scope: other.scope, fn: reread });
+    await other.save();
+    expect(reread).toHaveBeenCalledTimes(2);
   });
 
   it("takes the bar with Undo away with its deletion", async () => {
@@ -76,10 +95,63 @@ describe("a save of a series with deletions of its days that still wait", () => 
     expect(scope.getState($deleteJournal)).toHaveLength(2);
   });
 
-  it("saves when only the copy in another account still waits: the day itself is deleted", async () => {
-    const { save } = app([only(day(12))], () => ({ ...OFFLINE, account: "work@x" }));
+  const WORK = calendarRef("work@x", "work");
+  it.each([
+    ["saves when only the copy in another account still waits: the day itself is deleted", [WORK], true],
+    ["does not save when the day itself is not deleted either", [PRIMARY, WORK], false],
+  ])("%s", async (_, notDeletedIn, saves) => {
+    const { save } = app([only(day(12))], () => ({ ...OFFLINE, account: "work@x", notDeletedIn }));
     await save();
-    expect(sent).toEqual(["delete s_12", "save s_10"]);
+    expect(sent).toEqual(["delete s_12", ...(saves ? ["save s_10"] : [])]);
+  });
+
+  describe("chosen on the copy of another account", () => {
+    const theirs = (n: number): EventDraft => day(n, { id: `w_${n}`, recurringEventId: "w", calendarId: WORK, alsoIn: [{ calendarId: PRIMARY, id: `s_${n}`, recurringEventId: "s", own: true }] });
+
+    it("goes before the save of the series it also goes to, and holds it back when that day is not deleted", async () => {
+      const journal = [only(theirs(12))];
+      await app(journal).save();
+      expect(sent).toEqual(["delete w_12", "save s_10"]);
+      sent = [];
+      await app(journal, () => ({ ...OFFLINE, account: "me@x", notDeletedIn: [PRIMARY] })).save();
+      expect(sent).toEqual(["delete w_12"]);
+    });
+
+    it("is not sent when it would take the day being saved", async () => {
+      await app([{ draft: theirs(11), scope: "following" }]).save(day(12));
+      expect(sent).toEqual(["save s_12"]);
+    });
+  });
+
+  describe("sign-in works again while the save is on its way", () => {
+    const taking: Change = { draft: day(10), scope: "following" };
+    const signedInDuringSave = async (error?: AppError) => {
+      let answer: () => void = () => undefined;
+      saved.mockImplementation(({ id }: EventDraft) => new Promise<void>((done, fail) => {
+        sent.push(`save ${id}`);
+        answer = () => (error ? fail(error) : done());
+      }));
+      const { scope, save } = app([taking, only(day(25, { id: "o_25", recurringEventId: "other" }))]);
+      const saving = save();
+      await vi.waitFor(() => expect(sent).toEqual(["save s_10"]));
+      const signIn = allSettled(fetchStatusFx, { scope });
+      await vi.waitFor(() => expect(sent).toContain("delete o_25"));
+      expect(sent).not.toContain("delete s_10");
+      answer();
+      await Promise.all([saving, signIn]);
+      return scope;
+    };
+
+    it("the deletion the save takes back does not go, others do", async () => {
+      const scope = await signedInDuringSave();
+      expect(sent).toEqual(["save s_10", "delete o_25"]);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    it("it goes when the save has failed", async () => {
+      await signedInDuringSave(OFFLINE);
+      expect(sent).toEqual(["save s_10", "delete o_25", "delete s_10"]);
+    });
   });
 
   it.each([
