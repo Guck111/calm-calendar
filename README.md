@@ -3,7 +3,7 @@
 **A free, ad-free desktop calendar for Windows 10 and 11 that works with your Google Calendar.** Day, week, month and schedule views, a desktop widget, quick add from one line in 14 languages, Google Tasks next to your events, a Join button for Google Meet, Zoom and Teams, reminders as Windows notifications and a tray agenda.
 
 [![Latest release](https://img.shields.io/github/v/release/Guck111/calm-calendar?label=download&color=4f7cff)](https://github.com/Guck111/calm-calendar/releases/latest)
-[![Website](https://img.shields.io/badge/website-calmcalendar.co.uk-2ea44f)](https://calmcalendar.co.uk)
+[![Checks on main](https://github.com/Guck111/calm-calendar/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Guck111/calm-calendar/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE)
 
@@ -11,7 +11,7 @@
 
 ![Calm Calendar week view with Google Calendar events on Windows](site/shots/yellow/week-light.webp)
 
-Please [report security issues privately](SECURITY.md).
+[How to report a bug or send a change](CONTRIBUTING.md). Please [report security issues privately](SECURITY.md).
 
 ## Download and install
 
@@ -25,6 +25,16 @@ Please [report security issues privately](SECURITY.md).
 2. Click "Sign in with Google" — sign-in happens in your browser, no setup needed. The two calendar permissions are required; Tasks, files in Google Drive and guests' availability are optional, each with its own checkbox.
 
 The app is free, has no ads and no account of its own. Your events go straight between your computer and Google and never reach us. The app sends anonymous usage statistics (a random install number, the version, the language, a few events such as "sign-in failed", the codes of failed operations and the place in the code where something failed or crashed; never the text of an error and nothing from your calendar or account), which you can turn off in Settings → Help. Turning them off sends one last message that says so. Details: [privacy policy](https://calmcalendar.co.uk/privacy.html).
+
+### Check where an installer was built
+
+GitHub keeps a signed record that an installer on the releases page was built by this repository's workflow. To check your download, install [GitHub CLI](https://cli.github.com), sign in once with `gh auth login` and run this in the folder of the file, with its real name in place of `X.Y.Z`:
+
+```powershell
+gh attestation verify .\Calm.Calendar_X.Y.Z_x64-setup.exe --repo Guck111/calm-calendar
+```
+
+`Verification succeeded!` means the file is the one the workflow built. How to check the version tag and the list of dependencies too: [release checklist](docs/security-operations.md#each-release).
 
 ## Why Calm Calendar
 
