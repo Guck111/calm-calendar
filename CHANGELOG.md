@@ -8,6 +8,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **The privacy policy no longer promises that uninstalling the Microsoft Store version removes everything**: Windows usually deletes the app's data with it, but some may stay, for example if you had the version from GitHub before. The policy names the two folders to delete by hand once every version is uninstalled, and says to send us the install number before that if you want your statistics deleted. Nothing changed in the app.
 
+### Fixed
+
+- **A day you deleted from a series stays deleted when you change the whole series**: after you gave a series another time, day, time zone or repeat, Google brought the deleted days back, without a word. Now they stay deleted, the ones deleted on your phone too, and your guests get no extra email about them.
+
 ## 0.21.2 — 2026-12-28
 
 ### Fixed

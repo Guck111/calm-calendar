@@ -269,7 +269,7 @@ test.describe("a series", () => {
     expect(await swimsInGoogle(desktop)).toEqual([...EIGHT([9, 10]), ...[11, 12, 16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`)]);
   });
 
-  test("one day deleted, then the whole series moved to another time: every other day is there once, at the new time", async ({ desktop, t }) => {
+  test("one day deleted, then the whole series moved to another time: that day stays deleted, the others are there once", async ({ desktop, t }) => {
     const main = await desktop.open();
     await deleteDay(main, t, 12, t.scope.this);
     await closeUndo(main, t);
@@ -286,9 +286,8 @@ test.describe("a series", () => {
 
     const again = await restart(desktop);
     await expect(await blockOn(again, "Swimming", 11)).toHaveAttribute("title", /^08:30–09:00 /);
-    // of the 12th nothing is said: Google brings it back with the new time
-    const others = [9, 10, 11, 13, 16, 17, 18, 19, 20];
-    expect((await swimsInGoogle(desktop)).filter((day) => !day.startsWith("12 "))).toEqual(others.map((day) => `${day} 08:30 Swimming`));
-    expect((await swims(again)).filter((day) => day !== "12")).toEqual(["9", "10", "11", "13"]);
+    expect(await swimsInGoogle(desktop)).toEqual([9, 10, 11, 13, 16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`));
+    await expectDays(again, t, [9, 10, 11, 13], [16, 17, 18, 19, 20]);
+    expect(desktop.writes()).toEqual(["DELETE swim_20261112T070000Z", "PATCH swim"]);
   });
 });

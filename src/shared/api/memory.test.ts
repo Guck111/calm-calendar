@@ -123,6 +123,11 @@ describe("series in memory", () => {
     expect(starts(flatten([days("RDATE;VALUE=DATE:20270105", "2027-01-01", "2027-01-02")]))).toEqual(["2027-01-01"]);
   });
 
+  it("has no day the rule leaves out", () => {
+    const { recurrence, ...rest } = days("RRULE:FREQ=DAILY;COUNT=4", "2027-01-01", "2027-01-02");
+    expect(starts(flatten([{ ...rest, recurrence: [...(recurrence as string[]), "EXDATE;VALUE=DATE:20270102,20270104"] }]))).toEqual(["2027-01-01", "2027-01-03"]);
+  });
+
   it("without a limit gives every day, the changed one in its place", () => {
     const changed = { id: "a_20270102", recurringEventId: "a", originalStartTime: { date: "2027-01-02" }, start: { date: "2027-02-01" }, end: { date: "2027-02-02" } };
     expect(starts(flatten([days("RRULE:FREQ=DAILY;COUNT=3", "2027-01-01", "2027-01-02"), changed]))).toEqual(["2027-01-01", "2027-02-01", "2027-01-03"]);

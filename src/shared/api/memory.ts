@@ -1,5 +1,5 @@
 import { addCalendarDays, addDays, fromDateKey, localTimeZone, startOfDay, toDateKey } from "@/shared/lib/date";
-import { occurrences, parseRecurrence, utcStamp } from "@/shared/lib/rrule";
+import { excludedTimes, occurrences, parseRecurrence, utcStamp } from "@/shared/lib/rrule";
 import { fromZonedParts, wallClock } from "@/shared/lib/tz";
 
 type Json = Record<string, unknown>;
@@ -80,6 +80,7 @@ const expand = (master: Json, before?: Date): Json[] => {
   const lines = master.recurrence as string[];
   const { rule } = parseRecurrence(lines, clock, zone ?? undefined);
   const utcEnd = lines.map((line) => /UNTIL=(\d{8}T\d{6}Z)/i.exec(line)?.[1]).find(Boolean);
+  const excluded = new Set(excludedTimes(lines, zone ?? undefined).map((day) => +time(day)));
   const until = zone && before ? addCalendarDays(wallClock(before, zone), 1) : before;
   const dates = rule
     ? occurrences(rule, zone ? startOfDay(clock) : start, until ?? new Date(start.getFullYear() + 100, 0, 1), before ? Infinity : undefined)
@@ -100,7 +101,7 @@ const expand = (master: Json, before?: Date): Json[] => {
       start: t(at),
       end: t(allDay ? addDays(at, days) : new Date(at.getTime() + duration), (master.end as Time).timeZone ?? zone),
     };
-  }).filter((e) => !utcEnd || utcStamp(startOf(e)) <= utcEnd);
+  }).filter((e) => (!utcEnd || utcStamp(startOf(e)) <= utcEnd) && !excluded.has(+startOf(e)));
 };
 
 /** calendar events with expanded series, including deleted occurrences */

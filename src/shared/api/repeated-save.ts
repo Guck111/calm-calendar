@@ -1,7 +1,8 @@
 // A save repeated after a lost answer: what Google already has is not sent again.
-import { type FullEvent, instant } from "./google-events";
+import { type FullEvent, sameTime } from "./google-events";
 import { addressOf } from "./guest-lists";
 import { sameLines } from "./series/plan";
+import { excludedTimes, withoutExcluded } from "@/shared/lib/rrule";
 import type { Attendee, EventTime } from "./types";
 
 /** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
@@ -10,14 +11,13 @@ const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
   return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
 };
 
-const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
-  sent.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
-
-/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order */
+/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order; the days taken
+ *  out are compared by their time, however it is written */
 const sameRecurrence = (sent: string[], now: string[]): boolean => {
   const values = (part: string) => part.split(/[=,]/).sort().join();
   const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
-  return sameLines(parts(sent), parts(now));
+  const excluded = (lines: string[]) => excludedTimes(lines).map((day) => Object.values(day).join()).sort();
+  return sameLines(parts(withoutExcluded(sent)), parts(withoutExcluded(now))) && sameLines(excluded(sent), excluded(now));
 };
 
 /** Google leaves out what is empty, adds fields of its own and keeps a list, of reminders or files, in its own order */

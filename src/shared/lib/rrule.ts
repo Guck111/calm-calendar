@@ -221,8 +221,9 @@ export const followStart = (rule: Rule, from: Date, to: Date): Rule => {
   return rule;
 };
 
-const rdateLine = (line: string, zone?: string): { header: string; values: { value: string; at: Date | null }[] } | null => {
-  const property = /^(RDATE(?:;[^:]*)?):(.*)/i.exec(line);
+type DateValue = { value: string; at: Date | null; allDay: boolean };
+const dateLine = (name: "RDATE" | "EXDATE", line: string, zone?: string): { header: string; values: DateValue[] } | null => {
+  const property = new RegExp(`^(${name}(?:;[^:]*)?):(.*)`, "i").exec(line);
   if (!property) return null;
   const [, header, values] = property;
   const tzid = /;TZID=(?:"([^"]+)"|([^;]+))/i.exec(header);
@@ -232,7 +233,7 @@ const rdateLine = (line: string, zone?: string): { header: string; values: { val
     header,
     values: values.split(",").map((value) => {
       const time = parseIcsTime(value.split("/")[0].toUpperCase(), params);
-      return { value, at: time ? toInstant(time) : null };
+      return { value, at: time ? toInstant(time) : null, allDay: !time?.time };
     }),
   };
 };
@@ -242,7 +243,7 @@ export const filterRDates = (
   lines: string[], split: Date, part: "before" | "following", zone?: string,
 ): string[] =>
   lines.flatMap((line) => {
-    const rdates = rdateLine(line, zone);
+    const rdates = dateLine("RDATE", line, zone);
     if (!rdates) return [line];
     const kept = rdates.values
       // An unrecognized value is kept on the original series.
@@ -252,7 +253,30 @@ export const filterRDates = (
   });
 
 export const rdateInstants = (lines: string[], zone?: string): Date[] =>
-  lines.flatMap((line) => rdateLine(line, zone)?.values.flatMap(({ at }) => (at ? [at] : [])) ?? []);
+  lines.flatMap((line) => dateLine("RDATE", line, zone)?.values.flatMap(({ at }) => (at ? [at] : [])) ?? []);
+
+/** a day taken out of a series by its rule, not deleted: a date, or a moment for one with a time */
+export type ExcludedTime = { date: string } | { dateTime: string };
+
+export const withoutExcluded = (lines: string[]): string[] => lines.filter((line) => !line.toUpperCase().startsWith("EXDATE"));
+
+/** The days the EXDATE lines take out of the series */
+export const excludedTimes = (lines: string[], zone?: string): ExcludedTime[] =>
+  lines.flatMap((line) => dateLine("EXDATE", line, zone)?.values.flatMap(({ at, allDay }): ExcludedTime[] =>
+    (!at ? [] : [allDay ? { date: toDateKey(at) } : { dateTime: at.toISOString() }])) ?? []);
+
+const wallStamp = (d: Date): string => `${dateStamp(toDateKey(d))}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/** The recurrence with these days taken out, instead of the ones its EXDATE lines took out
+ *  https://developers.google.com/workspace/calendar/api/concepts/events-calendars#recurrence_rule */
+export const withExcluded = (lines: string[], days: ExcludedTime[], zone: string): string[] => {
+  const line = (header: string, values: string[]) => (values.length ? [`${header}:${[...new Set(values)].join(",")}`] : []);
+  return [
+    ...withoutExcluded(lines),
+    ...line("EXDATE;VALUE=DATE", days.flatMap((day) => ("date" in day ? [dateStamp(day.date)] : []))),
+    ...line(`EXDATE;TZID=${zone}`, days.flatMap((day) => ("dateTime" in day ? [wallStamp(wallClock(new Date(day.dateTime), zone))] : []))),
+  ];
+};
 
 export const lowerCount = (lines: string[], by: number): string[] =>
   lines.map((line) =>

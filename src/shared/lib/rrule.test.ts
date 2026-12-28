@@ -4,6 +4,7 @@ import {
   buildRecurrence,
   countBeyondRule,
   describeRule,
+  excludedTimes,
   followStart,
   formatRule,
   nthOccurrence,
@@ -273,5 +274,13 @@ describe("rule description", () => {
     expect(describeRule(presetRule("monthlyNth", wed), wed)).toBe("Monthly, on the first Wednesday");
     expect(plain(describeRule(presetRule("yearly", wed), wed))).toBe("Annually, on 4 November");
     expect(describeRule(rule(["RRULE:FREQ=DAILY;INTERVAL=3;COUNT=1"]), wed)).toBe("Every 3 days, once");
+  });
+});
+
+describe("days left out of a series", () => {
+  it("are read in any case, zone and form; what is no date is passed over", () => {
+    expect(excludedTimes(["RRULE:FREQ=DAILY", "exdate;tzid=Asia/Tokyo:20261104T090000,20261105T000000Z", "EXDATE;VALUE=DATE:20261106,soon"])).toEqual([
+      { dateTime: "2026-11-04T00:00:00.000Z" }, { dateTime: "2026-11-05T00:00:00.000Z" }, { date: "2026-11-06" },
+    ]);
   });
 });
