@@ -90,7 +90,7 @@ const Background = () => {
     });
     const offWritten = subscribe<EventsChanged>("events-written", written);
     // the events for the widget and the tray agenda are read here, while one of them is on screen
-    const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => askShownWindows());
+    const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => void askShownWindows());
     const offAsked = subscribe<ScheduleAsked>("events-asked", shareSchedule);
     const offRefresh = subscribe("refresh-asked", () => refresh());
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks

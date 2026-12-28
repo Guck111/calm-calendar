@@ -27,6 +27,8 @@ const open = async (list: boolean, accounts = [ME]) => {
   const scope = fork({ handlers: [[fetchStatusFx, async () => status]] as never });
   render(<Provider value={scope}><Small list={list} /></Provider>);
   await wait(0);
+  // once the accounts are read, and not once more for waiting
+  expect(asked()).toBe(1);
   broadcast.mockClear();
   return scope;
 };

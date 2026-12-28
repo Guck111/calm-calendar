@@ -369,6 +369,13 @@ describe("tasks in the tray agenda", () => {
     expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
   });
 
+  it("still without its tasks when it is opened again, it asks for them at once", async () => {
+    await show({ status: withTasks });
+    vi.mocked(broadcast).mockClear();
+    await act(async () => mocks.listeners.get("agenda-shown")?.());
+    expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+  });
+
   it("a change of a task in the calendar window shows here, without reading the events again", async () => {
     const { loads } = await show({ status: withTasks, tasks: [task("Pay rent", "2026-11-11")] });
     const eventReads = loads.mock.calls.length;
