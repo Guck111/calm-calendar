@@ -100,10 +100,10 @@ describe("real request handlers", () => {
 
   it.each([
     ["past ones are not named", [-9, -1], undefined],
-    ["the nearest ahead first", [-1, 8, 3], [3, 8]],
+    ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
     ["today counts, of many the first three are named", [0, 4, 1, 3, 2], [0, 1, 2, undefined]],
   ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
-    const day = (n: number) => addDays(new Date(new Date().setHours(23, 0, 0, 0)), n);
+    const day = (n: number) => addDays(new Date(new Date().setHours(0, 0, 0, 0)), n);
     vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: days.map(day) });
     const scope = fork();
     await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });

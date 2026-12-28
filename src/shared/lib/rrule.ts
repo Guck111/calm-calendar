@@ -350,8 +350,8 @@ const matches = (rule: Rule, start: Date, day: Date): boolean => {
   }
 };
 
-/** Whether the rule has this day, wherever it ends */
-export const isRuleDay = (rule: Rule, start: Date, day: Date): boolean => startOfDay(day) >= startOfDay(start) && matches(rule, start, startOfDay(day));
+/** Whether the rule goes by this day, wherever it starts and ends */
+export const isRuleDay = (rule: Rule, start: Date, day: Date): boolean => matches(rule, start, startOfDay(day));
 
 /** How many days a series ended by a count has. Google shows a first day the rule does not have and does not count it
  *  (checked live) */
@@ -365,7 +365,7 @@ export const occurrences = (rule: Rule, start: Date, before: Date, limit = 1000)
   const max = isEndedByCount(rule) ? daysInCount(rule, start) : limit;
   for (let day = startOfDay(start); day < before && day < last && out.length < max; day = addDays(day, 1)) {
     if (day.getTime() !== startOfDay(start).getTime() && !matches(rule, start, day)) continue;
-    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), start.getHours(), start.getMinutes());
+    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), start.getHours(), start.getMinutes(), start.getSeconds());
     if (at < before) out.push(at);
   }
   return out;

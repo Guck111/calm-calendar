@@ -132,7 +132,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<Sa
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
   // a deletion of this day and the later ones, sent before the save, has cut the series
-  const isCutOff = split && (master.recurrence === undefined || master.recurrence.length === 0 || noOccurrenceFrom(master, split, zone, last));
+  const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
   if (isCutOff) await refuse(send, draft);
   const plan = planFollowing(draft, master, countBefore, days, last);
   const mayBeBack = plan.mayBeBack.length ? { mayBeBack: plan.mayBeBack.map((day) => instant(day, zone) as Date) } : {};

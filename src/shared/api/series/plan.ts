@@ -120,10 +120,14 @@ const countOf = (lines: string[]): number => Number((/COUNT=(\d+)/i.exec(ruleLin
 const withEndNow = (draft: EventDraft, master: RawEvent, zone: string): string[] => {
   const to = draftStart(draft);
   const { rule, extra } = parseRecurrence(draft.recurrence, to, draftZone(draft));
-  const opened = parseRecurrence(draft.originalRecurrence as string[], wallInstant(master.start, zone) ?? to, zone).rule;
-  const now = parseRecurrence(master.recurrence ?? [], wallInstant(master.start, zone) ?? to, zone).rule;
+  const start = wallInstant(master.start, zone) as Date;
+  const opened = parseRecurrence(draft.originalRecurrence as string[], start, zone).rule;
+  // Stryker disable next-line ArrayDeclaration: a line that is no recurrence has no rule, like no lines
+  const now = parseRecurrence(master.recurrence ?? [], start, zone).rule;
   const isUntouched = JSON.stringify(rule?.end) === JSON.stringify(opened?.end);
-  if (!rule || !isUntouched || now?.end.kind !== "until" || JSON.stringify(now.end) === JSON.stringify(rule.end)) return draft.recurrence;
+  // how many repeats are left for the part from a later day on is not counted for a rule changed in the form
+  const isCountOfAll = now?.end.kind === "count" && splitPoint(draft, master, zone) !== null;
+  if (!rule || !now || !isUntouched || isCountOfAll) return draft.recurrence;
   return buildRecurrence({ ...rule, end: now.end }, extra, to, draft.allDay, draftZone(draft));
 };
 
@@ -320,7 +324,7 @@ const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, re
     const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
     // Stryker disable next-line ConditionalExpression: no place is no index of the occurrences either, so none comes back
     if (place === null) return null;
-    const byPlace = ({ next, keepsDays: isOnItsDate }: Rules, n: number) => (isOnItsDate && n !== 0 ? occurrenceOn(next, to, day) : nthOccurrence(next, to, n));
+    const byPlace = ({ next, keepsDays: isOnItsDate }: Rules, n: number) => (isOnItsDate ? occurrenceOn(next, to, day) : nthOccurrence(next, to, n));
     const byRule = () => (rules ? byPlace(rules, place as number) : addCalendarDays(day, daysBetween(from, to)));
     const at = inPeriod === undefined ? byRule() : inPeriod;
     if (!at) return null;
@@ -411,6 +415,7 @@ export const planFollowing = (
   const mine = mineIn(draft.calendarId, master);
   const { start, end } = draftToBody(timed);
   const saveWithoutDeleted = (from: EventTime) => {
+    // Stryker disable next-line ArrayDeclaration: a line that is no recurrence has no rule, like no lines
     const old = { start: master.start as EventTime, recurrence: master.recurrence ?? [], zone };
     const isMoved = "start" in changed && !sameTime(start, { timeZone: zone, ...from });
     // a guest may have taken a day off their own calendar alone: for the others it is there
@@ -418,8 +423,10 @@ export const planFollowing = (
     const cancelled = deletedOf(changedDays);
     const known = withoutDeleted(
       { old, from, next: { start, recurrence, zone: draftZone(timed) }, isEdited: recurrenceEdited(draft) },
+      // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no time of a day
       leftOutOf(master, zone, isOwn ? cancelled : [], split ?? undefined),
-      isMoved ? from : undefined,
+      // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no time of a day
+      isMoved ? [from] : [],
     );
     return isOwn ? known : { ...known, mayBeBack: [...known.mayBeBack, ...cancelled] };
   };

@@ -428,6 +428,7 @@ sample({
 });
 /** days deleted from the series that the save could not keep away for certain: the nearest ones ahead are named */
 const NAMED = 3;
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
 const mayBeBack = saveFx.done.filterMap(({ params: { draft }, result: { mayBeBack: days = [] } = {} }) => {
   const ahead = days.filter((day) => day >= startOfDay(new Date())).sort((a, b) => a.getTime() - b.getTime());
   const dates = ahead.slice(0, NAMED).map((day) => dateFormat({ day: "numeric", month: "long" }).format(day));

@@ -34,7 +34,7 @@ export const dayOfSamePeriod = (next: Rule, from: Date, to: Date, day: Date): Da
 /** A rule with one day in each of its periods moves all its days alike: how many days that can be told for */
 const spanOf = ({ freq, days, interval }: Rule): number => {
   if (freq === "DAILY") return interval;
-  return freq === "WEEKLY" && days.length === 1 ? 7 : 0;
+  return days.length === 1 ? 7 : 0;
 };
 
 /** The day of the new series a deleted day of the old one is now. A living meeting is never hidden, so in any doubt the
@@ -43,7 +43,7 @@ const spanOf = ({ freq, days, interval }: Rule): number => {
  *  - the same date: the old series had no other meeting on it;
  *  - the same month or year of a rule that has one day in it;
  *  - as many days away as the start was moved, less than a period, for a rule with one day in a period */
-const counterpartIn = ({ old, from, next, isEdited }: SeriesChange) => {
+export const counterpartIn = ({ old, from, next, isEdited }: SeriesChange) => {
   const [first, to] = [wallInstant(from, old.zone) as Date, wallInstant(next.start, next.zone) as Date];
   const isAllDay = Boolean(next.start.date);
   const isSameKind = isAllDay === Boolean(from.date);
@@ -64,7 +64,9 @@ const counterpartIn = ({ old, from, next, isEdited }: SeriesChange) => {
     if (inPeriod !== undefined) return inPeriod ? on(inPeriod) : GONE;
     const date = isSameMoment ? (wallInstant(deleted, next.zone) as Date) : day;
     if (isDayOf(rule, to, date)) return on(date);
-    if (isEdited || toDateKey(date) < toDateKey(to) || isRuleDay(rule, to, date)) return GONE;
+    // Stryker disable next-line EqualityOperator: the first day of the new series is a day of it, found above
+    const isBeforeStart = daysBetween(to, date) < 0;
+    if (isEdited || isBeforeStart || isRuleDay(rule, to, date)) return GONE;
     const moved = daysBetween(first, to);
     if (Math.abs(moved) >= spanOf(rule)) return { unsure: "no one day of the new series stands for it" };
     const taken = addCalendarDays(day, moved);
@@ -75,11 +77,11 @@ const counterpartIn = ({ old, from, next, isEdited }: SeriesChange) => {
 /** The recurrence of the new series without the deleted days, and the ones that may come back. Google forgets the
  *  deletions of a series given another time or rule (checked live), and a new series has none. Named in the same request
  *  (EXDATE), they are never there in between, and no guest hears of them. A deleted date added to the series is taken off it
- *  @param movedAway a date added to the series that is given another time by this save */
-export const withoutDeleted = (change: SeriesChange, { ofRule, added }: LeftOut, movedAway?: EventTime): { recurrence: string[]; mayBeBack: EventTime[] } => {
+ *  @param movedAway the old time of the first day, when this save gives it another: it may be a date added to the series */
+export const withoutDeleted = (change: SeriesChange, { all, ofRule }: LeftOut, movedAway: EventTime[]): { recurrence: string[]; mayBeBack: EventTime[] } => {
   const { old, next } = change;
   const at = (day: EventTime) => Number(instant(day, old.zone));
-  const off = new Set([...added, ...(movedAway ? [movedAway] : [])].map(at));
+  const off = new Set([...all, ...movedAway].map(at));
   const lines = keepRDates(next.recurrence, (date) => !off.has(Number(date)), old.zone);
   // what is there whatever was deleted: the meeting saved in the form, and the dates added to the series
   const there = new Set([at(next.start), ...rdateInstants(lines, old.zone).map(Number)]);
