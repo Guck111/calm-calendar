@@ -33,7 +33,7 @@ test("the quick add window has the line, ready to type", async () => {
 
 test("the window was built without errors; a shortcut from the list is registered", async () => {
   const log = readLog();
-  assert.doesNotMatch(log, /quick add window:/);
+  assert.doesNotMatch(log, /window not made/);
   assert.doesNotMatch(log, /every shortcut is taken/);
   // Ctrl+Alt+Space may be taken by another app: then the next free one is saved in the settings.
   // Free: nothing is saved, the settings file may not be there yet

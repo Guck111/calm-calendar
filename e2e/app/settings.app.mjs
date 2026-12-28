@@ -187,5 +187,5 @@ test("Esc closes the Settings window", async () => {
     },
     { timeout: 5_000, timeoutMsg: "the settings window is still open" },
   );
-  assert.doesNotMatch(readLog(), /settings window:/);
+  assert.doesNotMatch(readLog(), /window not made/);
 });

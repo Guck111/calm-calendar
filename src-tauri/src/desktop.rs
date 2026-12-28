@@ -123,9 +123,14 @@ fn shown_windows<R: Runtime>(app: &AppHandle<R>) -> ShownWindows {
     ShownWindows { widget: shown(WIDGET), agenda: shown(AGENDA), number }
 }
 
-/// To the main window: after each change, and when it asks at its start
+/// To the main window: after each change, and when it asks. From a thread of its own: the page's listener is put there
+/// through the queue of the main thread, which stands still while the windows are made, and a message the main thread
+/// sends itself passes that queue by. It would come before the listener and be lost
 pub fn tell_shown<R: Runtime>(app: &AppHandle<R>) {
-    let _ = app.emit_to(MAIN, "windows-shown", shown_windows(app));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _ = app.emit_to(MAIN, "windows-shown", shown_windows(&app));
+    });
 }
 
 /// On the main thread, right after the window library has changed the window there
@@ -315,6 +320,30 @@ pub fn round_corners<R: Runtime>(w: &WebviewWindow<R>) {
 #[cfg(not(windows))]
 pub fn round_corners<R: Runtime>(_w: &WebviewWindow<R>) {}
 
+/// Windows may refuse a window on a busy computer, and a second click may ask for it while the first is still making it
+pub const SECOND_TRY_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
+pub const AT_ONCE: std::time::Duration = std::time::Duration::ZERO;
+
+/// The window, made at the first try or the second, or the one that is there by then. pause: before the second one, none
+/// on the main thread, which every window needs
+pub fn make<R: Runtime>(app: &AppHandle<R>, label: &str, pause: std::time::Duration, build: impl Fn() -> tauri::Result<WebviewWindow<R>>) -> Option<WebviewWindow<R>> {
+    let once = || {
+        let e = match build() {
+            Ok(made) => return Some(made),
+            Err(e) => e,
+        };
+        let there = window(app, label);
+        if there.is_none() {
+            crate::logging::window_not_made(label, &e);
+        }
+        there
+    };
+    once().or_else(|| {
+        std::thread::sleep(pause);
+        once()
+    })
+}
+
 pub fn alert_window(app: &AppHandle) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
     WebviewWindowBuilder::new(app, ALERT, tauri::WebviewUrl::App("index.html?window=alert".into()))
         .title(app_title(app))
@@ -336,12 +365,9 @@ pub fn show_alert(app: &AppHandle) {
         page_opened(app, ALERT);
         return;
     }
-    match alert_window(app).build() {
-        Ok(w) => {
-            round_corners(&w);
-            let _ = w.set_focus();
-        }
-        Err(e) => log::error!("alert window: {e}"),
+    if let Some(w) = make(app, ALERT, SECOND_TRY_AFTER, || alert_window(app).build()) {
+        round_corners(&w);
+        let _ = w.set_focus();
     }
 }
 
@@ -424,16 +450,9 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let w = match window(app, AGENDA) {
         Some(w) => w,
         None => {
-            match agenda_window(app).build() {
-                Ok(w) => {
-                    round_corners(&w);
-                    w
-                }
-                Err(e) => {
-                    log::error!("agenda window: {e}");
-                    return;
-                }
-            }
+            let Some(w) = make(app, AGENDA, AT_ONCE, || agenda_window(app).build()) else { return };
+            round_corners(&w);
+            w
         }
     };
     if w.is_visible().unwrap_or(false) {
@@ -462,9 +481,31 @@ fn title_for(identifier: &str) -> String {
 /// The windows of tauri.conf.json, "create": false there: Tauri would open them before the app's own setup
 fn open_config_windows(app: &AppHandle) -> tauri::Result<()> {
     for config in &app.config().app.windows {
+        #[cfg(all(windows, debug_assertions))]
+        slow_window(&config.label);
         WebviewWindowBuilder::from_config(app, config)?.build()?;
     }
     Ok(())
+}
+
+/// Development build only: `CALM_DEMO_SLOW_WIDGET=3000` makes the window of the widget take so many ms, as on a busy
+/// computer. Messages of Windows go on meanwhile, as while WebView2 is waited for, so the page of the main window loads
+#[cfg(all(windows, debug_assertions))]
+fn slow_window(label: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage};
+    let asked = std::env::var("CALM_DEMO_SLOW_WIDGET").ok().and_then(|ms| ms.parse().ok());
+    let Some(ms) = asked.filter(|_| label == WIDGET) else { return };
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < until {
+        let mut message = MSG::default();
+        while unsafe { PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE) } != 0 {
+            unsafe {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
 }
 
 #[cfg(windows)]
@@ -689,11 +730,14 @@ mod tests {
         let app = tauri::test::mock_app();
         let build = |label: &str| WebviewWindowBuilder::new(&app, label, Default::default()).build().unwrap();
         let (tell, told) = std::sync::mpsc::channel();
-        build(MAIN).listen("windows-shown", move |event| tell.send(event.payload().to_owned()).unwrap());
+        build(MAIN).listen("windows-shown", move |event| tell.send((event.payload().to_owned(), std::thread::current().id())).unwrap());
         let mut last = 0;
         let mut comes = || {
             tell_shown(app.handle());
-            let message: serde_json::Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+            let (message, thread) = told.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+            // the caller's own thread may be the main one, whose messages overtake the listener of the page
+            assert_ne!(thread, std::thread::current().id());
+            let message: serde_json::Value = serde_json::from_str(&message).unwrap();
             let number = message["number"].as_u64().unwrap();
             assert!(number > last);
             last = number;
@@ -705,6 +749,26 @@ mod tests {
         assert_eq!(comes(), (true, false));
         build(AGENDA);
         assert_eq!(comes(), (true, true));
+    }
+
+    #[test]
+    fn a_window_refused_once_is_made_at_the_second_try_and_one_made_meanwhile_is_taken() {
+        crate::test_log::capture();
+        let app = tauri::test::mock_app();
+        let build = || WebviewWindowBuilder::new(&app, ALERT, Default::default()).build();
+        let tries = std::cell::Cell::new(0);
+        let refused = |times: u32| {
+            tries.set(tries.get() + 1);
+            if tries.get() <= times { Err(tauri::Error::WindowNotFound) } else { build() }
+        };
+        assert!(make(app.handle(), ALERT, AT_ONCE, || refused(9)).is_none());
+        assert_eq!(tries.replace(0), 2);
+        assert_eq!(crate::test_log::release_lines("alert window not made").len(), 2);
+        assert_eq!(make(app.handle(), ALERT, AT_ONCE, || refused(1)).unwrap().label(), ALERT);
+        assert_eq!(tries.get(), 2);
+        // the second click: the label is taken
+        assert_eq!(make(app.handle(), ALERT, AT_ONCE, build).unwrap().label(), ALERT);
+        assert_eq!(crate::test_log::release_lines("alert window not made").len(), 3);
     }
 
     #[test]

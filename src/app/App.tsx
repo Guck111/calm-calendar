@@ -1,7 +1,7 @@
 import { combine } from "effector";
 import { useUnit } from "effector-react";
 import { useEffect, useRef, useState } from "react";
-import { inTauri, subscribe } from "@/shared/api/bus";
+import { subscribe } from "@/shared/api/bus";
 import { isRtl, t } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";
 import { titleOf } from "@/shared/lib/title";
@@ -16,9 +16,8 @@ import { tasksShareAsked } from "@/model/tasks-shared";
 import type { Task } from "@/shared/api/tasks";
 import "@/model/reminders";
 import { $savedTitle } from "@/model/saved";
-import { scheduleAsked, windowsShown, type WindowsShown } from "@/model/schedule";
+import { askShownWindowsFx, scheduleAsked, windowsShown, type WindowsShown } from "@/model/schedule";
 import type { ScheduleAsked } from "@/shared/api/schedule";
-import { invoke } from "@/shared/api/invoke";
 import "@/model/look";
 import "@/model/tasks-telemetry";
 import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
@@ -72,7 +71,7 @@ const Background = () => {
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
   const [openDay, reload, reread, touched, written] = useUnit([dayOpened, reloadRequested, rereadRequested, calendarsTouched, eventsChanged]);
   const [savedElsewhere, shareTasks] = useUnit([taskSavedElsewhere, tasksShareAsked]);
-  const [showWindows, shareSchedule] = useUnit([windowsShown, scheduleAsked]);
+  const [showWindows, shareSchedule, askShownWindows] = useUnit([windowsShown, scheduleAsked, askShownWindowsFx]);
   const recheck = useUnit(sessionLost);
   const [syncTasks, windowShown] = useUnit([tasksSyncDue, tasksWindowShown]);
 
@@ -91,9 +90,7 @@ const Background = () => {
     });
     const offWritten = subscribe<EventsChanged>("events-written", written);
     // the events for the widget and the tray agenda are read here, while one of them is on screen
-    const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => {
-      if (inTauri) void invoke("ask_shown_windows");
-    });
+    const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => void askShownWindows());
     const offAsked = subscribe<ScheduleAsked>("events-asked", shareSchedule);
     const offRefresh = subscribe("refresh-asked", () => refresh());
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks
@@ -112,7 +109,7 @@ const Background = () => {
       offTasks();
       offShare();
     };
-  }, [openDay, reload, refresh, reread, touched, written, showWindows, shareSchedule, savedElsewhere, shareTasks, demo, recheck]);
+  }, [openDay, reload, refresh, reread, touched, written, showWindows, shareSchedule, askShownWindows, savedElsewhere, shareTasks, demo, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag
