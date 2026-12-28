@@ -22,6 +22,8 @@ const QUIT_LIMIT = 5000;
 
 /** What Rust answers when nothing special happens. A command that is not here fails the test: it has to be added */
 const RUST: Record<string, unknown> = {
+  // the pages of this desktop listen from their start: nothing is asked of one that is not there
+  take_held: [],
   windows_languages: ["en-GB"],
   first_run: false,
   get_settings: {},
