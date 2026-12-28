@@ -14,7 +14,10 @@ import { type Day, loadSeriesOf, type SeriesInfo } from "@/shared/api/series/rea
 import { keepWindowWhile } from "@/shared/api/session";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
+import { startOfDay } from "@/shared/lib/date";
+import { dateFormat } from "@/shared/lib/date-format";
 import { logError } from "@/shared/lib/log";
+import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
 import { $activeAccounts, sessionLost, signInFx } from "./auth";
 import { accountsListed, $calendarById, $writableCalendars } from "./calendars";
@@ -423,6 +426,14 @@ sample({
   fn: notMarkedText,
   target: actionFailed,
 });
+/** days deleted from the series that the save could not keep away for certain: the nearest ones ahead are named */
+const NAMED = 3;
+const mayBeBack = saveFx.done.filterMap(({ params: { draft }, result: { mayBeBack: days = [] } = {} }) => {
+  const ahead = days.filter((day) => day >= startOfDay(new Date())).sort((a, b) => a.getTime() - b.getTime());
+  const dates = ahead.slice(0, NAMED).map((day) => dateFormat({ day: "numeric", month: "long" }).format(day));
+  return ahead.length ? t.errors.deletedMayBeBack(titleOf(draft), [...dates, ...(ahead.length > NAMED ? ["…"] : [])].join(", ")) : undefined;
+});
+sample({ clock: mayBeBack, target: actionFailed });
 // on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again
 // by itself (model/undo.ts), so nothing failed yet
 export const deleteFailure = (e: AppError): string => {

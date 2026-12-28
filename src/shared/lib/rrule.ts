@@ -350,6 +350,9 @@ const matches = (rule: Rule, start: Date, day: Date): boolean => {
   }
 };
 
+/** Whether the rule has this day, wherever it ends */
+export const isRuleDay = (rule: Rule, start: Date, day: Date): boolean => startOfDay(day) >= startOfDay(start) && matches(rule, start, startOfDay(day));
+
 /** How many days a series ended by a count has. Google shows a first day the rule does not have and does not count it
  *  (checked live) */
 export const daysInCount = (rule: Counted, start: Date): number =>

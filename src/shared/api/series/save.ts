@@ -3,7 +3,7 @@ import { isTransient, toAppError } from "@/shared/api/bridge";
 import { fromOf, type Write } from "@/shared/api/changes";
 import { answerLost, removeCreated, type Send, withProgress } from "@/shared/api/create-once";
 import { createFromDraft } from "@/shared/api/event-create";
-import { alreadyGone, getEvent, invite, notifyOfChange, one } from "@/shared/api/event-requests";
+import { alreadyGone, getEvent, invite, notify, notifyOfChange, one } from "@/shared/api/event-requests";
 import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
@@ -112,20 +112,33 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? countBeforeDay(starts as Date[], master, zone, split as Date) : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
-  // a deletion of this day and the later ones, sent before the save, has cut the series
-  if (split && noOccurrenceFrom(master, split, zone, last)) throw { kind: "series_changed", message: t.errors.dayNotInSeries } satisfies AppError;
   return { master, zone, split, days, countBefore, last };
 };
 
-/** true when a new series was started: from the first occurrence the whole series is changed instead */
-export const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
+const refuse = async (send: Send, draft: EventDraft): Promise<never> => {
+  const error: AppError = { kind: "series_changed", message: t.errors.dayNotInSeries };
+  if (!draft.creation) throw error;
+  // the new series an earlier try may have made is not wanted either
+  await removeCreated(send, draft.creation, notify(draft));
+  throw withProgress(error, { creation: undefined });
+};
+
+/** newSeries: from the first occurrence the whole series is changed instead; mayBeBack: when each day deleted from the
+ *  series that may be in it again was */
+export type SavedFollowing = { newSeries?: true; mayBeBack?: Date[] };
+
+export const saveFollowing = async (write: Write, draft: EventDraft): Promise<SavedFollowing> => {
   const { send, goes, split: tellSplit, leaveOut } = write;
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
+  // a deletion of this day and the later ones, sent before the save, has cut the series
+  const isCutOff = split && (master.recurrence === undefined || master.recurrence.length === 0 || noOccurrenceFrom(master, split, zone, last));
+  if (isCutOff) await refuse(send, draft);
   const plan = planFollowing(draft, master, countBefore, days, last);
+  const mayBeBack = plan.mayBeBack.length ? { mayBeBack: plan.mayBeBack.map((day) => instant(day, zone) as Date) } : {};
   if (plan.kind === "series") {
     await changeWhole(send, calendarId, draft, master, plan);
-    return false;
+    return mayBeBack;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
@@ -142,7 +155,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     seen.set(place.getTime(), day);
     return day;
   };
-  const splitDone = (): true => {
+  const splitDone = (): SavedFollowing => {
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
     if (repeats) {
       tellSplit({ ...old, into });
@@ -158,7 +171,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
       });
     } else goes(old);
     carried.forEach((id) => goes({ calendarId, id }));
-    return true;
+    return { newSeries: true, ...mayBeBack };
   };
   try {
     // an event that does not repeat has no days

@@ -694,8 +694,7 @@ describe("'this and following'", () => {
 
     it.each([
       ["written as all seven weekdays to a zone where it is the next day already", "20:00", ["Asia/Tokyo", "2026-11-11", "05:00"], "2026-11-11T20:00:00.000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU"],
-      ["to a zone where it is the next day already", "20:00", ["Asia/Tokyo", "2026-11-11", "06:00"], "2026-11-11T21:00:00.000Z"],
-      ["to a zone where it is still the day before", "02:00", ["America/New_York", "2026-11-09", "20:00"], "2026-11-11T01:00:00.000Z"],
+      ["to a zone where it is the next day already", "20:00", ["Asia/Tokyo", "2026-11-11", "05:00"], "2026-11-11T20:00:00.000Z"],
       ["to another zone with the date and the clock kept", "20:00", ["Asia/Tokyo", "2026-11-10", "20:00"], "2026-11-11T11:00:00.000Z"],
     ])("every day moved %s: the cancelled second day stays the second one", async (_, time, [timeZone, startDate, startTime], second, rule = "RRULE:FREQ=DAILY") => {
       const at = (date: string) => ({ dateTime: `${date}T${time}:00Z`, timeZone: "UTC" });
@@ -707,17 +706,18 @@ describe("'this and following'", () => {
     });
 
     it.each([
-      ["every day started two days later, the clock kept", "RRULE:FREQ=DAILY", "2026-11-10", ["2026-11-12", "20:00"], "2026-11-13"],
-      ["Wednesdays started a week later", "RRULE:FREQ=WEEKLY;BYDAY=WE", "2026-11-11", ["2026-11-18", "20:00"], "2026-11-25"],
-      ["Mondays, Wednesdays and Fridays from a Monday started on the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", "2026-11-09", ["2026-11-11", "20:00"], "2026-11-13"],
-      ["Mondays, Tuesdays and Thursdays from a Monday kept at the same moment", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH", "2026-11-09", ["2026-11-10", "05:00"], "2026-11-12"],
-    ])("%s in a zone where it is the next day already: the cancelled day stays on its date", async (_, rule, from, [startDate, startTime], cancelledDay) => {
+      ["every day at another time in a zone where it is the next day already", "RRULE:FREQ=DAILY", "2026-11-10", ["2026-11-11", "06:00"], "2026-11-13"],
+      ["every day started two days later in such a zone", "RRULE:FREQ=DAILY", "2026-11-10", ["2026-11-12", "20:00"], "2026-11-13"],
+      ["Wednesdays started a week later in such a zone", "RRULE:FREQ=WEEKLY;BYDAY=WE", "2026-11-11", ["2026-11-18", "20:00"], "2026-11-25"],
+      ["Mondays, Tuesdays and Thursdays at the same moment in such a zone, which has no Friday", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH", "2026-11-09", ["2026-11-10", "05:00"], "2026-11-12"],
+    ])("%s: where the cancelled day is now is not certain, so nothing is hidden, and the save names it", async (_, rule, from, [startDate, startTime], cancelledDay) => {
       const at = (date: string) => ({ dateTime: `${date}T20:00:00Z`, timeZone: "UTC" });
       const series = master({ iCalUID: UID, summary: "Meeting", start: at("2026-11-02"), end: undefined, recurrence: [rule] });
       googleWith(series, [{ ...cancelled(cancelledDay), originalStartTime: at(cancelledDay) }]);
       const d = occurrence(series, from, { startTime: "20:00", endTime: "20:00", originalStart: at(from) });
-      await saveEvent({ ...d, baseline: bodyBaseline(d), timeZone: "Asia/Tokyo", startDate, endDate: startDate, startTime, endTime: startTime }, "following");
-      expect(madeWithout()).toEqual([new Date(`${cancelledDay}T${startTime}:00+09:00`).toISOString()]);
+      const saved = await saveEditedEvent({ ...d, baseline: bodyBaseline(d), timeZone: "Asia/Tokyo", startDate, endDate: startDate, startTime, endTime: startTime }, "following");
+      expect(madeWithout()).toEqual([]);
+      expect(saved).toEqual({ newSeries: true, mayBeBack: [new Date(at(cancelledDay).dateTime)] });
     });
 
     it("a moved day of a rule that keeps its days moves the occurrence on its own date", async () => {
@@ -816,7 +816,7 @@ describe("'this and following'", () => {
     });
 
     it.each([
-      ["a rule the form cannot edit a cancelled day moves as many days as the start", ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1"], {}, "2026-11-26"],
+      ["a rule the form cannot edit a cancelled day stays out at its old time, where no other meeting was", ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1"], {}, "2026-11-25"],
       ["a rule edited in the form a cancelled day stays on its date, which the new rule has", ["RRULE:FREQ=WEEKLY;BYDAY=WE"], { recurrence: ["RRULE:FREQ=DAILY"] }, "2026-11-25"],
     ])("with %s", async (_, recurrence, edited, leftOut) => {
       const series = master({ iCalUID: UID, summary: "Meeting", recurrence });

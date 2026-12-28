@@ -7,6 +7,8 @@ import { saveEditedEvent } from "@/shared/api/event-save";
 import { loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
 import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
+import { addDays } from "@/shared/lib/date";
+import { dateFormat } from "@/shared/lib/date-format";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
@@ -94,6 +96,19 @@ describe("real request handlers", () => {
     expect(vi.mocked(deleteOccurrence)).toHaveBeenCalledWith(base, "following");
     expect(vi.mocked(respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
     expect(vi.mocked(loadSeriesOf)).toHaveBeenCalledWith(occurrence);
+  });
+
+  it.each([
+    ["past ones are not named", [-9, -1], undefined],
+    ["the nearest ahead first", [-1, 8, 3], [3, 8]],
+    ["today counts, of many the first three are named", [0, 4, 1, 3, 2], [0, 1, 2, undefined]],
+  ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
+    const day = (n: number) => addDays(new Date(new Date().setHours(23, 0, 0, 0)), n);
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: days.map(day) });
+    const scope = fork();
+    await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    const dates = named?.map((n) => (n === undefined ? "…" : dateFormat({ day: "numeric", month: "long" }).format(day(n)))).join(", ");
+    expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates) : null);
   });
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {

@@ -72,6 +72,8 @@ export const ja: Dict = {
     answersNotBack: "繰り返しの予定は変更されましたが、一部の日へのゲストの返答を元に戻せませんでした。もう一度保存すると元に戻ります",
     seriesNotTakenBack: "新しい繰り返しの予定を削除できませんでした。この日以降の予定が二重に表示されることがあります",
     dayNotInSeries: "この日はもう繰り返しの予定に含まれていません。以降の予定と一緒に削除されたか、繰り返しの予定が変更されました。何も保存されていません",
+    deletedMayBeBack: (title: string, dates: string) =>
+      `「${title}」から削除した日が戻っている可能性があります: ${dates}。ご確認ください`,
     deleteNotSaved: "削除をディスクに保存できませんでした。Google に届くまでアプリを閉じないでください",
     deleteDroppedBySplit: (title: string) =>
       `「${title}」とそれ以降の予定は削除されませんでした。この日またはそれより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,

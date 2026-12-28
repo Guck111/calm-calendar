@@ -1,6 +1,6 @@
 // "This and following", calculated without a request: where a series splits, what the new one gets, what stays of the old one.
 import { knownZone, parseTime, wallInstant } from "@/shared/api/event-time";
-import { changedFields, draftToBody, draftZone, type FullEvent, instant, type RawEvent, sameTime } from "@/shared/api/google-events";
+import { changedFields, draftToBody, draftZone, type FullEvent, instant, organizesIt, type RawEvent, sameTime } from "@/shared/api/google-events";
 import {
   addressOf,
   type Answer,
@@ -14,24 +14,22 @@ import {
   withoutAnswer,
 } from "@/shared/api/guest-lists";
 import { splitRef } from "@/shared/api/ref";
-import { addedDatesOf, asExcluded, daysOfRule, isDayOf, type LeftOut, leftOutOf } from "./left-out";
+import { dayOfSamePeriod, withoutDeleted } from "./hidden-days";
+import { addedDatesOf, asExcluded, leftOutOf } from "./left-out";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { addCalendarDays, combineDateTime, daysBetween, fromDateKey, toDateKey, toTimeKey } from "@/shared/lib/date";
 import {
   buildRecurrence,
-  type ExcludedTime,
   excludedTimes,
   filterRDates,
   followStart,
-  keepRDates,
   keepsDays,
   lowerCount,
   nthOccurrence,
   occurrenceOn,
   occurrencePlace,
   parseRecurrence,
-  rdateInstants,
   type Recurrence,
   type Rule,
   truncateBefore,
@@ -117,23 +115,31 @@ export const withChosenRecurrence = (d: EventDraft): EventDraft => {
 /** of lines that have one, see hasCount */
 const countOf = (lines: string[]): number => Number((/COUNT=(\d+)/i.exec(ruleLines(lines)[0]) as RegExpExecArray)[1]);
 
-/** From a date added after the last day of a rule ended by a count only the added dates are left. They stay with a rule of
- *  the first day alone; with no date after it nothing repeats */
-const withoutRule = (lines: string[], split: Date, zone: string): string[] =>
-  rdateInstants(lines, zone).some((date) => date > split) ? ["RRULE:FREQ=DAILY;COUNT=1", ...lines.filter((line) => !ruleLines([line]).length)] : [];
+/** The end of a series the person chose meanwhile, as by deleting "This and following", stays when the form did not touch
+ *  the end: the form was filled in before it */
+const withEndNow = (draft: EventDraft, master: RawEvent, zone: string): string[] => {
+  const to = draftStart(draft);
+  const { rule, extra } = parseRecurrence(draft.recurrence, to, draftZone(draft));
+  const opened = parseRecurrence(draft.originalRecurrence as string[], wallInstant(master.start, zone) ?? to, zone).rule;
+  const now = parseRecurrence(master.recurrence ?? [], wallInstant(master.start, zone) ?? to, zone).rule;
+  const isUntouched = JSON.stringify(rule?.end) === JSON.stringify(opened?.end);
+  if (!rule || !isUntouched || now?.end.kind !== "until" || JSON.stringify(now.end) === JSON.stringify(rule.end)) return draft.recurrence;
+  return buildRecurrence({ ...rule, end: now.end }, extra, to, draft.allDay, draftZone(draft));
+};
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
  *  ("every Wednesday" → "every Thursday"), and the occurrence count is reduced by those already passed */
 export const followingRecurrence = (draft: EventDraft, master: RawEvent, countBefore: number): string[] => {
   const original = master.recurrence ?? [];
-  if (recurrenceEdited(draft)) return draft.recurrence;
   const zone = draftZone(draft);
   const originalZone = seriesZone(draft, master);
+  if (recurrenceEdited(draft)) return withEndNow(draft, master, originalZone);
   // a save that changed the whole series may have moved its first day, the opened one
   const from = wallInstant(draft.answersBack ? master.start : draft.originalStart, originalZone) ?? draftStart(draft);
   const to = draftStart(draft);
   const { rule, extra } = parseRecurrence(original, from, originalZone);
-  if (hasCount(original) && countOf(original) <= countBefore) return withoutRule(original, instant(draft.originalStart, originalZone) as Date, originalZone);
+  // from a date added after the last day of a rule ended by a count only the added dates are left
+  if (hasCount(original) && countOf(original) <= countBefore) return ["RRULE:FREQ=DAILY;COUNT=1", ...extra];
   if (!rule) return lowerCount(original, countBefore);
   let next = followStart(rule, from, to);
   if (next.end.kind === "count") next = { ...next, end: { kind: "count", count: next.end.count - countBefore } };
@@ -160,11 +166,12 @@ const COPIED = [
   "extendedProperties",
 ];
 
+/** mayBeBack: days deleted from the series that may be in it again */
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series; placeOf: only when its days move */
-  | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[]; placeOf?: PlaceInNew }
+  | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[]; placeOf?: PlaceInNew; mayBeBack: EventTime[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
-  | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[]; placeOf: PlaceInNew };
+  | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[]; placeOf: PlaceInNew; mayBeBack: EventTime[] };
 
 /** where a day of the old series is in the new one, by its place in the old; null: the new one has no such day */
 type PlaceInNew = (original: EventTime) => EventTime | null;
@@ -304,65 +311,26 @@ const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, re
   const to = draftStart(timed);
   const rules = seriesRules(timed, master, recurrence, to, zone);
   const isAddedDate = addedDatesOf(master, zone);
+  const { start } = draftToBody(timed);
   return (original) => {
+    if (Number(instant(original, zone)) === Number(instant(draft.originalStart, zone))) return start;
     if (isAddedDate(original)) return original;
     const day = wallInstant(original, zone) as Date;
+    const inPeriod = rules && dayOfSamePeriod(rules.next, from, to, day);
     const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
     // Stryker disable next-line ConditionalExpression: no place is no index of the occurrences either, so none comes back
     if (place === null) return null;
-    const onItsDate = rules?.keepsDays && place !== 0;
-    const at = !rules ? addCalendarDays(day, daysBetween(from, to)) : onItsDate ? occurrenceOn(rules.next, to, day) : nthOccurrence(rules.next, to, place as number);
+    const byPlace = ({ next, keepsDays: isOnItsDate }: Rules, n: number) => (isOnItsDate && n !== 0 ? occurrenceOn(next, to, day) : nthOccurrence(next, to, n));
+    const byRule = () => (rules ? byPlace(rules, place as number) : addCalendarDays(day, daysBetween(from, to)));
+    const at = inPeriod === undefined ? byRule() : inPeriod;
     if (!at) return null;
     const date = toDateKey(at);
     return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };
   };
 };
 
-/** Where a day deleted from the series is to be missing at the new time. With the rule edited in the form it is missing on
- *  its date, or where the start took it, unless the old rule had a day there too: that one was not deleted */
-const placesOfDeleted = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], zone: string): PlaceInNew => {
-  if (!recurrenceEdited(draft)) return placesInNew(draft, timed, master, recurrence, zone);
-  const [from, to] = [wallInstant(draft.originalStart, zone) as Date, draftStart(timed)];
-  const oldStart = wallInstant(master.start, zone) as Date;
-  // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
-  const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
-  const next = parseRecurrence(recurrence, to, draftZone(timed)).rule;
-  const at = (day: Date): EventTime => {
-    const date = toDateKey(day);
-    return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };
-  };
-  return (original) => {
-    const day = wallInstant(original, zone) as Date;
-    if (!old || !next || isDayOf(next, to, day)) return at(day);
-    const taken = addCalendarDays(day, daysBetween(from, to));
-    return isDayOf(next, to, taken) && !isDayOf(old, oldStart, taken) ? at(taken) : null;
-  };
-};
-
 export const isMovedFrom = (from: EventTime | undefined, timed: EventDraft, zone: string): boolean =>
   !sameTime(draftToBody(timed).start, { timeZone: zone, ...from });
-
-/** Google gives a series moved to another time new days and forgets which ones were deleted (checked live), and a new
- *  series has none deleted. So the rule leaves them out in the same request, with the ones it left out before: no guest
- *  hears of them again, and nothing is half done when the app ends
- *  @param draft its original start is where the series, or its part from the split on, started */
-const withoutDeleted = (draft: EventDraft, timed: EventDraft, master: FullEvent, lines: string[], { ofRule, added }: LeftOut, zone: string): string[] => {
-  if (!ruleLines(lines).length) return lines;
-  const { start } = draftToBody(timed);
-  const at = (day: EventTime) => Number(instant(day, zone));
-  // the first day may be a date added to the series: moved, it is not at its old time any more
-  const isMoved = isMovedFrom(draft.originalStart, timed, zone);
-  const recurrence = keepRDates(lines, (date) => !isMoved || Number(date) !== at(draft.originalStart as EventTime), zone);
-  const placeOf = placesOfDeleted(draft, timed, master, recurrence, zone);
-  const taken = new Set(added.map(at));
-  // what is there whatever was deleted: the meeting saved in the form, and a date added to the series that was not deleted
-  const there = new Set([at(start), ...rdateInstants(recurrence, zone).map(Number).filter((date) => !taken.has(date))]);
-  const places = ofRule.map(placeOf).filter((place) => place !== null);
-  // a date added to the series keeps its time, and now the rule may have a day of its own there
-  const isOfNewRule = daysOfRule({ start, recurrence }, draftZone(timed));
-  const days = [...places, ...added.filter((day) => !isOfNewRule(day, false))].filter((day) => !there.has(at(day)));
-  return withExcluded(recurrence, days as ExcludedTime[], draftZone(timed));
-};
 
 const deletedOf = (days: FullEvent[]): EventTime[] => days.flatMap((d) => (d.status === "cancelled" ? [d.originalStartTime as EventTime] : []));
 
@@ -441,17 +409,28 @@ export const planFollowing = (
   const answers = new Map([...newToSeries(master, openedGuests(draft)), ...answersOf(master.attendees ?? [])]);
   const now = guestsNowIn(draft, changed, master.attendees, answers);
   const mine = mineIn(draft.calendarId, master);
-  if (!split) {
-    const isRescheduled = recurrenceEdited(draft) || "start" in changed;
-    // after a save whose answer was lost the series may start at the new time already
-    const fromStart = { ...draft, originalStart: master.start };
-    const lines = () => withoutDeleted(fromStart, timed, master, recurrence, leftOutOf(master, zone, deletedOf(changedDays)), zone);
-    const patch = { ...now, ...(isRescheduled ? { recurrence: lines() } : {}) };
-    const days = answeredOtherDays(changedDays, master, now.attendees);
-    return { kind: "series", patch, days, ...(isRescheduled ? { placeOf: (original) => placesInNew(draft, timed, master, recurrence, zone)(original) } : {}) };
-  }
   const { start, end } = draftToBody(timed);
-  const lines = withoutDeleted(draft, timed, master, recurrence, leftOutOf(master, zone, deletedOf(changedDays), split), zone);
+  const saveWithoutDeleted = (from: EventTime) => {
+    const old = { start: master.start as EventTime, recurrence: master.recurrence ?? [], zone };
+    const isMoved = "start" in changed && !sameTime(start, { timeZone: zone, ...from });
+    // a guest may have taken a day off their own calendar alone: for the others it is there
+    const isOwn = organizesIt(master);
+    const cancelled = deletedOf(changedDays);
+    const known = withoutDeleted(
+      { old, from, next: { start, recurrence, zone: draftZone(timed) }, isEdited: recurrenceEdited(draft) },
+      leftOutOf(master, zone, isOwn ? cancelled : [], split ?? undefined),
+      isMoved ? from : undefined,
+    );
+    return isOwn ? known : { ...known, mayBeBack: [...known.mayBeBack, ...cancelled] };
+  };
+  if (!split) {
+    const days = answeredOtherDays(changedDays, master, now.attendees);
+    if (!recurrenceEdited(draft) && !("start" in changed)) return { kind: "series", patch: now, days, mayBeBack: [] };
+    // after a save whose answer was lost the series may start at the new time already
+    const { recurrence: lines, mayBeBack } = saveWithoutDeleted(master.start as EventTime);
+    return { kind: "series", patch: { ...now, recurrence: lines }, days, mayBeBack, placeOf: (original) => placesInNew(draft, timed, master, recurrence, zone)(original) };
+  }
+  const { recurrence: lines, mayBeBack } = saveWithoutDeleted(draft.originalStart as EventTime);
   const body = { ...now, start, end, recurrence: lines };
   // Stryker disable next-line MethodExpression: a field the series lacks would be undefined, which a request leaves out
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
@@ -478,6 +457,7 @@ export const planFollowing = (
     truncate: { recurrence: trimBefore(master, split, zone, last) },
     days: carriedDays(draft, master, changed, changedDays, split, zone, placeOf, guests),
     placeOf,
+    mayBeBack,
   };
 };
 

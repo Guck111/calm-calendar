@@ -82,6 +82,8 @@ export const es: Dict = {
     answersNotBack: "La serie se modificó, pero no se restauraron las respuestas de los invitados a algunos días: al guardar de nuevo se restaurarán",
     seriesNotTakenBack: "No se pudo quitar la serie nueva: a partir de este día, los eventos pueden aparecer dos veces",
     dayNotInSeries: "Este día ya no está en la serie: se eliminó junto con los siguientes o la serie cambió. No se guardó nada",
+    deletedMayBeBack: (title: string, dates: string) =>
+      `Es posible que hayan vuelto días que eliminaste de «${title}»: ${dates}. Compruébalos`,
     deleteNotSaved: "No se pudo guardar la eliminación en el disco. No cierres la app hasta que llegue a Google",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» y los eventos siguientes no se eliminaron: la serie se cambió desde este día o uno anterior. Vuelve a eliminarlos`,
