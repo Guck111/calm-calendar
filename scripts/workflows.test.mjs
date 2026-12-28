@@ -106,6 +106,13 @@ describe("live checks Google's limits left not checked", () => {
   });
 });
 
+describe("the actions of other people", () => {
+  it.each(FILES)("%s pins each one by its full commit, with the version in a comment", (file) => {
+    const uses = readFileSync(join(GITHUB, file), "utf8").split("\n").filter((line) => /^\s*(- )?uses:/.test(line));
+    expect(uses.filter((line) => !/uses: (\.\/|[\w./-]+@[0-9a-f]{40} # \S+)/.test(line))).toEqual([]);
+  });
+});
+
 describe("the numbers of the README badges", () => {
   const workflow = (name) => parseDocument(readFileSync(join(GITHUB, `workflows/${name}`), "utf8")).toJS();
   const pages = workflow("pages.yml");

@@ -1,6 +1,13 @@
 # Reporting a security issue
 
-Email [support@calmcalendar.co.uk](mailto:support@calmcalendar.co.uk) privately. Please keep sensitive reports out of public issues, discussions and pull requests.
+Report it privately, in either of two ways:
+
+- [GitHub's private report form](https://github.com/Guck111/calm-calendar/security/advisories/new) (needs a GitHub account);
+- an email to [support@calmcalendar.co.uk](mailto:support@calmcalendar.co.uk).
+
+Please keep sensitive reports out of public issues, discussions and pull requests.
+
+You will get an answer within 7 days. That is the time for an answer, not for a fix: how long a fix takes depends on the problem.
 
 Include the app version, installation channel (Microsoft Store or GitHub), Windows version, affected feature and a description of the impact. Use fictional calendar data. Omit credentials, sign-in links, calendar subscription URLs, personal data and full logs.
 
