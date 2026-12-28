@@ -132,10 +132,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Calendar subscriptions with many or old repeating events no longer slow the app down, and the weeks turn at once.
-> - A meeting between two of your own accounts no longer splits in two when you move it, if the organizer's calendar is shown in the app.
-> - A guest you added in Google Calendar gets the email about a new time or a cancellation, even when you have only just added them there.
-> - A power cut no longer empties the list of your accounts or the settings files of the app.
+> - An event you start adding right after the app opens can now be saved.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -241,10 +238,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Подписки на календари, где много повторяющихся событий или они тянутся годами, больше не тормозят приложение. Недели листаются сразу.
-> - Встреча между двумя вашими аккаунтами больше не распадается на две, когда вы её переносите. Для этого календарь организатора должен быть показан в приложении.
-> - Гость, которого вы добавили в Google Календаре, получит письмо о переносе или отмене встречи, даже если вы добавили его только что.
-> - После отключения электричества список аккаунтов и файлы настроек больше не оказываются пустыми.
+> - Событие, которое вы начали добавлять сразу после запуска приложения, теперь сохраняется.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -350,10 +344,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Підписки на календарі, де багато повторюваних подій або вони тягнуться роками, більше не гальмують застосунок. Тижні гортаються одразу.
-> - Зустріч між двома вашими обліковими записами більше не розпадається на дві, коли ви її переносите. Для цього календар організатора має бути показаний у застосунку.
-> - Гість, якого ви додали в Google Календарі, отримає лист про перенесення або скасування зустрічі, навіть якщо ви додали його щойно.
-> - Після вимкнення електрики список облікових записів і файли налаштувань більше не стають порожніми.
+> - Подія, яку ви почали додавати одразу після запуску застосунку, тепер зберігається.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -459,10 +450,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Падпіскі на календары, дзе шмат паўторных падзей або яны цягнуцца гадамі, больш не тармозяць праграму. Тыдні гартаюцца адразу.
-> - Сустрэча паміж двума вашымі ўліковымі запісамі больш не распадаецца на дзве, калі вы яе пераносіце. Для гэтага каляндар арганізатара павінен быць паказаны ў праграме.
-> - Госць, якога вы дадалі ў Google Календары, атрымае ліст пра перанос або адмену сустрэчы, нават калі вы дадалі яго толькі што.
-> - Пасля адключэння электрычнасці спіс уліковых запісаў і файлы налад больш не аказваюцца пустымі.
+> - Падзея, якую вы пачалі дадаваць адразу пасля запуску праграмы, цяпер захоўваецца.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -568,10 +556,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Las suscripciones a calendarios con muchos eventos periódicos, o muy antiguos, ya no ralentizan la aplicación, y al cambiar de semana los eventos aparecen al instante.
-> - Una reunión entre dos de tus cuentas ya no se divide en dos al moverla, si el calendario del organizador se muestra en la aplicación.
-> - Un invitado que añadiste en Google Calendar recibe el correo sobre la nueva hora o la cancelación, aunque lo acabes de añadir.
-> - Un corte de luz ya no deja vacíos la lista de tus cuentas ni los archivos de ajustes de la aplicación.
+> - Un evento que empiezas a añadir justo después de abrir la aplicación ya se puede guardar.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -677,10 +662,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Les abonnements à des agendas aux événements périodiques nombreux ou anciens ne ralentissent plus l’application, et les semaines défilent aussitôt.
-> - Une réunion entre deux de vos comptes ne se dédouble plus quand vous la déplacez, si l’agenda de l’organisateur est affiché dans l’application.
-> - Un invité ajouté dans Google Agenda reçoit l’e-mail annonçant le nouvel horaire ou l’annulation, même si vous venez de l’ajouter.
-> - Une coupure de courant ne vide plus la liste de vos comptes ni les fichiers de paramètres de l’application.
+> - Un événement que vous commencez à ajouter juste après l’ouverture de l’application peut maintenant être enregistré.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -786,10 +768,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Assinaturas de agendas com muitos eventos recorrentes, ou muito antigos, não deixam mais o aplicativo lento, e as semanas mudam na hora.
-> - Uma reunião entre duas das suas contas não se divide mais em duas quando você a move, desde que a agenda do organizador esteja visível no aplicativo.
-> - Um convidado que você adicionou no Google Agenda recebe o e-mail sobre o novo horário ou o cancelamento, mesmo que você tenha acabado de adicioná-lo.
-> - Uma queda de energia não deixa mais vazios a lista das suas contas nem os arquivos de configurações do aplicativo.
+> - Um evento que você começa a adicionar logo depois de abrir o aplicativo agora pode ser salvo.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -895,10 +874,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Kalender-Abos mit vielen oder alten Serienterminen bremsen die App nicht mehr, und das Blättern durch die Wochen geht sofort.
-> - Ein Termin zwischen zwei deiner eigenen Konten zerfällt beim Verschieben nicht mehr in zwei, wenn der Kalender des Organisators in der App eingeblendet ist.
-> - Ein Gast, den du in Google Kalender hinzugefügt hast, bekommt die E-Mail über die neue Zeit oder die Absage, auch wenn du ihn gerade erst hinzugefügt hast.
-> - Nach einem Stromausfall sind die Liste deiner Konten und die Einstellungsdateien der App nicht mehr leer.
+> - Ein Termin, den du direkt nach dem Start der App anlegst, lässt sich jetzt speichern.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1004,10 +980,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 繰り返しの予定が多いカレンダーや、古くから続くカレンダーを購読していても、アプリが遅くならなくなりました。週の切り替えもすぐに終わります。
-> - 自分の 2 つのアカウント間の会議を移動しても、2 つに分かれなくなりました。主催者のカレンダーがアプリに表示されている必要があります。
-> - Google カレンダーで追加したゲストには、追加した直後でも、時間の変更やキャンセルのメールが届きます。
-> - 停電が起きても、アカウントの一覧やアプリの設定ファイルが空にならなくなりました。
+> - アプリを開いた直後に追加し始めた予定も、保存できるようになりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1113,10 +1086,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 반복 일정이 많거나 오래된 캘린더를 구독해도 앱이 느려지지 않고, 주간 화면이 바로 넘어갑니다.
-> - 내 두 계정 사이의 회의를 옮겨도 더 이상 둘로 나뉘지 않습니다. 주최자의 캘린더가 앱에 표시되어 있어야 합니다.
-> - Google 캘린더에서 추가한 참석자는 방금 추가했더라도 시간 변경이나 취소 이메일을 받습니다.
-> - 정전이 되어도 계정 목록과 앱의 설정 파일이 비워지지 않습니다.
+> - 앱을 연 직후에 추가하기 시작한 일정도 이제 저장할 수 있습니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1222,10 +1192,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 订阅的日历即使包含大量或年代久远的重复活动，也不再拖慢应用，翻看各周立即显示。
-> - 你自己的两个账号之间的会议，移动后不再分成两个，前提是组织者的日历在应用中处于显示状态。
-> - 你在 Google 日历中添加的邀请对象，即使刚刚添加，也会收到时间变更或取消的邮件。
-> - 断电后，账号列表和应用的设置文件不再变成空白。
+> - 在应用刚打开时就开始添加的活动，现在可以保存了。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1331,10 +1298,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - बहुत सारे या पुराने दोहराए जाने वाले इवेंट वाले कैलेंडर की सदस्यता अब ऐप को धीमा नहीं करती, और हफ़्ते तुरंत बदलते हैं।
-> - आपके अपने दो खातों के बीच की मीटिंग अब समय बदलने पर दो हिस्सों में नहीं बँटती। इसके लिए आयोजक का कैलेंडर ऐप में दिखना चाहिए।
-> - Google Calendar में जोड़े गए मेहमान को नए समय या रद्द होने का ईमेल मिलता है, भले ही आपने उसे अभी-अभी जोड़ा हो।
-> - बिजली जाने पर आपके खातों की सूची और ऐप की सेटिंग वाली फ़ाइलें अब खाली नहीं होतीं।
+> - ऐप खुलते ही जोड़ना शुरू किया गया इवेंट अब सहेजा जा सकता है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1440,10 +1404,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - لم تعد الاشتراكات في التقويمات ذات الأحداث المتكررة الكثيرة أو القديمة تبطئ التطبيق، وتنتقل الأسابيع فورًا.
-> - لم يعد الاجتماع بين حسابين من حساباتك ينقسم إلى اثنين عند نقله، ما دام تقويم المنظِّم ظاهرًا في التطبيق.
-> - يصل إلى المدعو الذي أضفته في تقويم Google بريد بالموعد الجديد أو بالإلغاء، حتى لو أضفته للتو.
-> - لم يعد انقطاع الكهرباء يترك قائمة حساباتك أو ملفات إعدادات التطبيق فارغة.
+> - أصبح بالإمكان الآن حفظ الحدث الذي تبدأ إضافته فور فتح التطبيق.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1549,10 +1510,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - অনেক বা পুরোনো পুনরাবৃত্ত ইভেন্টের ক্যালেন্ডারে সাবস্ক্রিপশন থাকলেও অ্যাপ আর ধীর হয় না, আর সপ্তাহ বদলায় সঙ্গে সঙ্গে।
-> - আপনার নিজের দুটি অ্যাকাউন্টের মধ্যের মিটিং সরালে সেটি আর দুই ভাগ হয় না। এর জন্য আয়োজকের ক্যালেন্ডার অ্যাপে দেখানো থাকতে হবে।
-> - Google Calendar-এ যে অতিথিকে যোগ করেছেন, তিনি নতুন সময় বা বাতিলের ইমেল পান, এইমাত্র যোগ করলেও।
-> - বিদ্যুৎ চলে গেলে আপনার অ্যাকাউন্টের তালিকা ও অ্যাপের সেটিংসের ফাইল আর ফাঁকা হয়ে যায় না।
+> - অ্যাপ খোলার সঙ্গে সঙ্গে যে ইভেন্ট যোগ করা শুরু করেন, সেটি এখন সংরক্ষণ করা যায়।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
