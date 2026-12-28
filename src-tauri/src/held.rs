@@ -125,7 +125,7 @@ mod tests {
             held.heard("open-draft", &draft.to_string(), Instant::now());
             held.heard("open-tasks", "{}", Instant::now());
             held.forget(account);
-            assert_eq!(held.take(Instant::now()).len(), 1 + usize::from(kept), "{account:?}");
+            assert_eq!(held.take(Instant::now()).len(), 1 + usize::from(kept));
         }
     }
 }
