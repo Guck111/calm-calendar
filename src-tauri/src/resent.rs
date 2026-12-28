@@ -31,6 +31,10 @@ impl Request {
     }
 }
 
+fn is_kept(answered_at: Option<Instant>, now: Instant) -> bool {
+    answered_at.is_none_or(|at| now.duration_since(at) < KEPT_FOR)
+}
+
 struct Sent {
     window: String,
     request: Request,
@@ -72,8 +76,10 @@ impl Unheard {
     async fn first_answer(&self, request: &Request) -> Option<Value> {
         let first = {
             let mut all = self.0.lock().unwrap();
-            all.retain(|sent| sent.lock().unwrap().answered_at.is_none_or(|at| at.elapsed() < KEPT_FOR));
-            all.iter().find(|sent| { let sent = sent.lock().unwrap(); sent.page_gone && sent.request == *request }).cloned()
+            let now = Instant::now();
+            all.retain(|sent| is_kept(sent.lock().unwrap().answered_at, now));
+            let same = |sent: &Sent| sent.page_gone && sent.request == *request;
+            all.iter().find(|sent| same(&sent.lock().unwrap())).cloned()
         }?;
         let mut answer = first.lock().unwrap().answer.clone();
         let heard = answer.wait_for(Option::is_some).await.ok().and_then(|answer| answer.clone());
@@ -164,6 +170,22 @@ mod tests {
         assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("first"));
         assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("second"));
         assert_eq!((google.asked(), google.kept()), (2, 0));
+    }
+
+    #[test]
+    fn an_answer_nobody_came_for_is_kept_two_minutes_and_a_request_on_its_way_until_it_ends() {
+        let at = Instant::now();
+        assert!(is_kept(None, at));
+        assert!(is_kept(Some(at), at + Duration::from_secs(119)));
+        assert!(!is_kept(Some(at), at + Duration::from_secs(120)));
+    }
+
+    #[tokio::test]
+    async fn an_old_answer_is_not_given_to_a_new_deletion() {
+        let google = Google::default();
+        tokio::join!(google.answers("main", delete("/event"), 20, Ok(json!("first"))), async { tokio::task::yield_now().await; google.unheard.page_gone("main") }).0.unwrap();
+        google.unheard.0.lock().unwrap()[0].lock().unwrap().answered_at = Instant::now().checked_sub(KEPT_FOR);
+        assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("second"))).await.unwrap(), json!("second"));
     }
 
     #[tokio::test]

@@ -411,6 +411,13 @@ mod tests {
     }
 
     #[test]
+    fn the_message_about_a_window_given_up_names_the_app_in_every_language() {
+        let texts: Vec<_> = ALL.iter().map(|lang| page_given_up(*lang)).collect();
+        assert!(texts.iter().all(|text| text.contains("Calm Calendar")));
+        assert!(texts.iter().enumerate().all(|(i, text)| !texts[..i].contains(text)));
+    }
+
+    #[test]
     fn every_webview2_failure_message_names_the_required_runtime() {
         for &lang in ALL {
             assert!(webview2_failed(lang).contains("Microsoft Edge WebView2 Runtime"), "{lang:?}");
