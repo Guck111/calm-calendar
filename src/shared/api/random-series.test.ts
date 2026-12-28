@@ -252,14 +252,16 @@ const compared = ({ old, deleted, from, form }: Case, body: RawEvent) => {
 type Compared = ReturnType<typeof compared>;
 
 /** no living meeting is hidden, or missing where its date is certain */
-const livingWrong = ({ form, hasOtherDays }: Case, days: Compared): Wrong[] => {
+const livingWrong = ({ form, hasOtherDays, isOwn, deleted }: Case, days: Compared): Wrong[] => {
   const { now, shown, hidden, newRule, before, gone, isAdded, byNewClock, keepsDates } = days;
   const living = before.filter((at) => !isAdded(at)).map(date);
   const isWrong = (at: string) => !(keepsDates && gone.includes(at)) && (living.includes(date(at)) || before.map(byNewClock).includes(at) || !keepsDates || !gone.some((d) => date(d) === date(at)));
+  // someone else's series: the day may be gone from the guest's own calendar alone
+  const isOnlyMine = (at: string) => !isOwn && deleted.some((d) => date(d) === date(at));
   const isEndChosen = form.recurrenceChosen && form.recurrence[0].includes("COUNT=");
   const last = isEndChosen ? date(newRule[newRule.length - 1]) : day(number(now.start) + 190);
   const isLost = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : keepsDates && !hasOtherDays && date(at) <= last && !shown.some((d) => date(d) === date(at)));
-  return [...hidden.filter(isWrong).map((at) => ({ what: "hidden", at })), ...before.filter(isLost).map((at) => ({ what: "lost", at }))];
+  return [...hidden.filter((at) => isWrong(at) || isOnlyMine(at)).map((at) => ({ what: "hidden", at })), ...before.filter(isLost).map((at) => ({ what: "lost", at }))];
 };
 
 /** a deleted day is out on its date, or it is named; nothing else is named */
