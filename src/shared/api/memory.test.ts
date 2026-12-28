@@ -125,6 +125,10 @@ describe("series in memory", () => {
     expect(starts(flatten([{ ...series, recurrence: series.recurrence.slice(0, 2) }]))).toEqual(["2027-01-01T03:30:00.000Z", "2027-01-01T14:30:00.000Z", "2027-01-02T03:30:00.000Z"]);
   });
 
+  it.each([["Pacific/Auckland", "2026-12-31T11:15:00.000Z"], ["America/Los_Angeles", "2027-01-01T08:15:00.000Z"], ["America/Los_Angeles", "2027-01-02T07:15:00.000Z"]])("shows the first day of a series in %s from %s, with a rule it cannot lay out, at its own moment", (zone, start) => {
+    expect(starts(flatten([zoned(zone, start, start, "RRULE:FREQ=WEEKLY;BYDAY=MO,TU;BYSETPOS=1")]))).toEqual([start]);
+  });
+
   it("shows the first day of a series with dates and no rule, and the dates", () => {
     expect(starts(flatten([days("RDATE;VALUE=DATE:20270105", "2027-01-01", "2027-01-02")]))).toEqual(["2027-01-01", "2027-01-05"]);
   });

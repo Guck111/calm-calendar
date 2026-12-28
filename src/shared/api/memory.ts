@@ -84,7 +84,7 @@ const expand = (master: Json, before?: Date): Json[] => {
   const until = zone && before ? addCalendarDays(wallClock(before, zone), 1) : before;
   const dates = rule
     ? occurrences(rule, zone ? startOfDay(clock) : start, until ?? new Date(start.getFullYear() + 100, 0, 1), before ? Infinity : undefined)
-    : [start];
+    : [clock];
   const days = Math.round((endOf(master).getTime() - start.getTime()) / 86_400_000);
   const duration = endOf(master).getTime() - start.getTime();
   const { recurrence: _, ...rest } = master;

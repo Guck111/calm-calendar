@@ -7,7 +7,7 @@ import { fetchStatusFx, signInFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import "./deletions-first";
 import { deleteFx, deleteRequested, editorClosed, saveFx, slotClicked } from "./editor";
-import { fetchEventsFx, rereadRequested } from "./events";
+import { $hidden, fetchEventsFx, rereadRequested } from "./events";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
 
 type Change = { draft: EventDraft; scope: Scope };
@@ -151,8 +151,9 @@ describe("a save of a series with deletions of its days that still wait", () => 
     };
     const waitingIn = (scope: AppScope) => scope.getState($deleteJournal).map(({ draft }) => draft.id);
 
-    it("the deletion the save takes back does not go, others do", async () => {
+    it("the deletion the save takes back does not go, and its event stays on screen; others go", async () => {
       const { scope, end } = await signedInDuringSave([taking]);
+      expect(scope.getState($hidden).map(({ key }) => key)).not.toContainEqual(expect.stringContaining("s_10"));
       await end();
       expect(sent).toEqual([]);
       expect(waitingIn(scope)).toEqual(["x_5"]);

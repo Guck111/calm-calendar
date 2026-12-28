@@ -412,6 +412,26 @@ describe("a day deleted from a series stays deleted when the whole series is mov
     expect(shown("2026-11-09", "2026-11-13")).toEqual(november([9, 10, 11, 13], time));
   });
 
+  describe.each(["Pacific/Auckland", "Asia/Kolkata", "UTC", "America/Los_Angeles"])("near midnight in %s, another date for most of the world", (zone) => {
+    it.each([
+      ["00:15", "23:15", "EXDATE", "RRULE:FREQ=DAILY"], ["23:15", "00:15", "EXDATE", "RRULE:FREQ=DAILY"],
+      ["00:15", "23:15", "deleted", "RRULE:FREQ=DAILY"], ["23:15", "00:15", "deleted", WEEKDAYS],
+    ])("from %s to %s, a day missing by %s", async (from, to, by, rule) => {
+      const end = (time: string) => time.replace("15", "45");
+      put({ recurrence: [rule, ...(by === "EXDATE" ? [`EXDATE;TZID=${zone}:20261112T${from.replace(":", "")}00`] : [])], start: at("2026-11-02", from, zone), end: at("2026-11-02", end(from), zone) });
+      if (by === "deleted") remove("2026-11-12");
+      await save({ startTime: to, endTime: end(to) });
+      expect(shown("2026-11-09", "2026-11-13")).toEqual(november([9, 10, 11, 13], to));
+    });
+
+    it.each(["00:15", "23:15"])("ended by a count at %s, split after the deleted day", async (time) => {
+      put({ recurrence: ["RRULE:FREQ=DAILY;COUNT=10"], start: at("2026-11-02", time, zone), end: at("2026-11-02", time.replace("15", "45"), zone) });
+      remove("2026-11-04");
+      await save({ title: "Diving" }, opened("2026-11-06"));
+      expect(shown("2026-11-01", "2026-11-30")).toEqual(november([2, 3, 5, 6, 7, 8, 9, 10, 11], time));
+    });
+  });
+
   it("a series with seconds in its time", async () => {
     const seconds = (time: EventTime): EventTime => ({ ...time, dateTime: time.dateTime?.replace(":00.000Z", ":30.000Z") });
     put({ start: seconds(at("2026-11-02", "08:00")), end: seconds(at("2026-11-02", "08:30")) });
