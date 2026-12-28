@@ -1,10 +1,12 @@
 # Contributing
 
-Calm Calendar is made by one person. The code is source available under [PolyForm Shield 1.0.0](LICENSE): you may use, change and build it for anything except a product that competes with it. The name and the icon are not covered, see [NOTICE](NOTICE).
+Calm Calendar is made by one person. The code is source available under [PolyForm Shield 1.0.0](LICENSE): you may use, change and build it for anything except a product that competes with it. The name, the icon and the screenshots are not covered, see [NOTICE](NOTICE).
 
 ## Report a bug or suggest an idea
 
-[Open an issue](https://github.com/Guck111/calm-calendar/issues/new/choose). Do not attach calendar data, sign-in links, subscription URLs or full logs. Issues are public.
+[Open an issue](https://github.com/Guck111/calm-calendar/issues/new/choose). Do not attach calendar data, sign-in links, subscription URLs or logs. Issues are public.
+
+No GitHub account, or something you would rather not post in public? In the app, use Settings → Help → Write to us: it opens an email to support@calmcalendar.co.uk.
 
 Security problems go by email, not into an issue: see [SECURITY.md](SECURITY.md).
 

@@ -28,13 +28,13 @@ The app is free, has no ads and no account of its own. Your events go straight b
 
 ### Check where an installer was built
 
-GitHub keeps a signed record that an installer on the releases page was built by this repository's workflow. To check your download, install [GitHub CLI](https://cli.github.com), sign in once with `gh auth login` and run this in the folder of the file, with its real name in place of `X.Y.Z`:
+Since version 0.20.2, GitHub keeps a signed record that the installers on the releases page were built by a workflow of this repository. To check your download, install [GitHub CLI](https://cli.github.com), sign in once with `gh auth login` (a free GitHub account) and run this in the folder of the file, with your version in place of `X.Y.Z` (or with the name of the `.msi` file):
 
 ```powershell
 gh attestation verify .\Calm.Calendar_X.Y.Z_x64-setup.exe --repo Guck111/calm-calendar
 ```
 
-`Verification succeeded!` means the file is the one the workflow built. How to check the version tag and the list of dependencies too: [release checklist](docs/security-operations.md#each-release).
+`Verification succeeded!` means the file is the one a workflow of this repository built. How to check the version tag and the list of dependencies too: [release checklist](docs/security-operations.md#each-release).
 
 ## Why Calm Calendar
 
