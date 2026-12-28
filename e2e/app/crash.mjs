@@ -80,6 +80,10 @@ public static class Windows {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+  public static bool Show(long h, int how) { return ShowWindow(new IntPtr(h), how); }
   public static bool Close(long h) { return PostMessage(new IntPtr(h), 0x10, IntPtr.Zero, IntPtr.Zero); }
   public static List<object> Shown(uint app) {
     var found = new List<object>();
@@ -90,7 +94,7 @@ public static class Windows {
       if (r.Right == r.Left) return true;
       var kind = new StringBuilder(99); GetClassName(h, kind, 99);
       var title = new StringBuilder(99); GetWindowText(h, title, 99);
-      found.Add(new { handle = h.ToInt64(), kind = kind.ToString(), title = title.ToString(), left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom });
+      found.Add(new { handle = h.ToInt64(), kind = kind.ToString(), title = title.ToString(), minimized = IsIconic(h), maximized = IsZoomed(h), left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom });
       return true;
     }, IntPtr.Zero);
     return found;
@@ -104,8 +108,17 @@ const listWindows = async (app) => JSON.parse((await powershell(`${LIST_WINDOWS}
 
 export const shownWindows = async (app) => (await listWindows(app)).map(({ handle: _, ...window }) => window);
 
-/** The cross of the main window, the widest one: it hides to the tray */
-export const closeMainWindow = async (app) => {
-  const [{ handle }] = (await listWindows(app)).sort((a, b) => b.right - b.left - (a.right - a.left));
-  await powershell(`${LIST_WINDOWS} [Windows]::Close(${handle})`);
+const onMainWindow = async (app, act) => {
+  const windows = await listWindows(app);
+  // the widest one, and the only one that can be minimized
+  const { handle } = windows.find((w) => w.minimized) ?? windows.sort((a, b) => b.right - b.left - (a.right - a.left))[0];
+  await powershell(`${LIST_WINDOWS} ${act(handle)}`);
 };
+
+/** The cross of the main window: it hides to the tray */
+export const closeMainWindow = (app) => onMainWindow(app, (handle) => `[Windows]::Close(${handle})`);
+
+const HOW = { maximize: 3, minimize: 6, restore: 9 };
+
+/** As by its buttons and the taskbar: "maximize", "minimize" or "restore" */
+export const showMainWindow = (app, how) => onMainWindow(app, (handle) => `[Windows]::Show(${handle}, ${HOW[how]})`);

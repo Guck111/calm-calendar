@@ -1,7 +1,7 @@
 // The real app: its pages die, one or all of them with the engine, and the app brings them back by itself.
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { closeMainWindow, crashPage, engineProcess, shownWindows, waitForPages } from "./crash.mjs";
+import { closeMainWindow, crashPage, engineProcess, showMainWindow, shownWindows, waitForPages } from "./crash.mjs";
 import { DEBUG_PORT, readLog, resetAppData, startAgain, startApp } from "./driver.mjs";
 import { waitFor } from "./start.mjs";
 
@@ -65,14 +65,33 @@ test("the page of the window in front has the keyboard again after a crash", asy
 
 test("with the engine gone every window comes back where it was, the open reminder too, and the app goes on", async () => {
   const windows = await shownWindows(app.pid);
+  const { quick } = await waitForPages(DEBUG_PORT, ["quick"]);
+  await quick.waitFor("document.hasFocus()");
+  await quick.evaluate("window.before = true");
   const engine = await engineProcess(app.pid);
   process.kill(engine);
-  const { main, alert } = await waitForPages(DEBUG_PORT, WINDOWS, "before");
+  const { main, alert, quick: again } = await waitForPages(DEBUG_PORT, [...WINDOWS, "quick"], "before");
   await hasEvents(main);
+  await again.waitFor("document.hasFocus()");
   await alert.waitFor("document.querySelector('h1')?.innerText === 'Design sync'");
   assert.notEqual(await engineProcess(app.pid), engine);
   assert.equal(app.exited(), null);
   assert.deepEqual(await shownWindows(app.pid), windows);
+});
+
+test("a main window maximized and then minimized is maximized again when it is restored after the engine is gone", async () => {
+  const mainWindow = async () => (await shownWindows(app.pid)).find((w) => w.minimized || isMain(w));
+  const before = await mainWindow();
+  await showMainWindow(app.pid, "maximize");
+  await showMainWindow(app.pid, "minimize");
+  await waitFor(async () => (await mainWindow()).minimized, "the main window was not minimized");
+  process.kill(await engineProcess(app.pid));
+  await waitForPages(DEBUG_PORT, WINDOWS, "before");
+  await waitFor(async () => (await mainWindow())?.minimized, "the main window did not come back minimized");
+  await showMainWindow(app.pid, "restore");
+  assert.equal((await mainWindow()).maximized, true);
+  await showMainWindow(app.pid, "restore");
+  assert.deepEqual(await mainWindow(), before);
 });
 
 test("the main window hidden in the tray stays hidden when the engine is gone", async () => {

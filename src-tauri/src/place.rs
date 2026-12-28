@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, HWND_TOP, HWND_TOPMOST, IsWindow, IsWindowVisible, SW_SHOWMINNOACTIVE, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos, ShowWindow,
+    GetForegroundWindow, GetWindowPlacement, HWND_TOP, HWND_TOPMOST, IsWindow, IsWindowVisible, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWMINNOACTIVE,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPlacement, SetWindowPos,
+    WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
 };
 
 use crate::show_desktop::{is_on_top, windows_in_order};
@@ -20,11 +21,12 @@ impl Handle {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
 pub struct Place {
     pub label: String,
     pub shown: bool,
-    minimized: bool,
+    /// where a minimized window goes when it is restored. The window-state plugin takes a maximized one for an ordinary
+    /// one once it is minimized
+    minimized: Option<WINDOWPLACEMENT>,
     /// None: Windows did not tell, or the window is minimized and lies off the screen
     bounds: Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>,
     on_top: bool,
@@ -47,6 +49,16 @@ fn neighbour_above(at: usize, order: &[Handle], own: &[Handle], shown: impl Fn(H
     order[..at].iter().rev().copied().find(|h| shown(*h) && on_top(*h) == layer && !own.contains(h))
 }
 
+fn placement(window: Handle) -> WINDOWPLACEMENT {
+    let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    unsafe { GetWindowPlacement(window.hwnd(), &mut placement) };
+    placement
+}
+
+fn set_placement(window: Handle, placement: WINDOWPLACEMENT, show: SHOW_WINDOW_CMD) {
+    unsafe { SetWindowPlacement(window.hwnd(), &WINDOWPLACEMENT { showCmd: show as u32, ..placement }) };
+}
+
 fn handle_of(window: &WebviewWindow) -> Option<Handle> {
     window.hwnd().ok().map(|hwnd| Handle(hwnd.0 as isize))
 }
@@ -63,12 +75,12 @@ pub fn take(app: &AppHandle) -> Places {
         .rev()
         .filter_map(|at| {
             let window = windows.remove(&order[at])?;
-            let minimized = window.is_minimized().unwrap_or(false);
+            let minimized = window.is_minimized().unwrap_or(false).then(|| placement(order[at]));
             Some(Place {
                 label: window.label().to_owned(),
                 shown: shown(order[at]),
                 minimized,
-                bounds: window.outer_position().ok().zip(window.inner_size().ok()).filter(|_| !minimized),
+                bounds: window.outer_position().ok().zip(window.inner_size().ok()).filter(|_| minimized.is_none()),
                 on_top: on_top(order[at]),
                 behind: neighbour_above(at, &order, &own, shown, on_top),
             })
@@ -91,15 +103,24 @@ impl Place {
     /// gone_to: the program the person went to meanwhile, not to be covered
     pub fn show(&self, window: &WebviewWindow, gone_to: Option<Handle>) {
         let Some(handle) = handle_of(window) else { return };
-        if self.minimized {
-            unsafe { ShowWindow(handle.hwnd(), SW_SHOWMINNOACTIVE) };
+        if let Some(minimized) = self.minimized {
+            set_placement(handle, minimized, SW_SHOWMINNOACTIVE);
         } else {
             self.put_behind(handle, gone_to, SWP_SHOWWINDOW);
         }
         let _ = window.show();
         // a maximized one comes forward when the library maximizes it
-        if !self.minimized {
+        if self.minimized.is_none() {
             self.put_behind(handle, gone_to, 0);
+        }
+    }
+
+    /// One minimized and then closed to the tray: it opens as it would have been restored
+    pub fn keep_hidden(&self, window: &WebviewWindow) {
+        let (Some(handle), Some(minimized)) = (handle_of(window), self.minimized) else { return };
+        set_placement(handle, minimized, SW_HIDE);
+        if minimized.flags & WPF_RESTORETOMAXIMIZED != 0 {
+            let _ = window.maximize();
         }
     }
 
@@ -126,22 +147,47 @@ impl Places {
         (!own && now != after_the_old_ones && now != self.foreground && now != Handle(0)).then_some(now)
     }
 
-    /// The person may have gone to another program while the windows were made: then the focus is left there
-    pub fn give_focus_back(&self, app: &AppHandle, after_the_old_ones: Handle) {
+    /// opened: the windows the person opened since they were made anew, the last one at the end
+    pub fn give_focus_back(&self, app: &AppHandle, after_the_old_ones: Handle, opened: &[String]) {
         let now = foreground_now();
-        // a window opened by the person meanwhile keeps the focus
-        let own = self.windows.iter().filter_map(|place| app.get_webview_window(&place.label)).any(|w| handle_of(&w) == Some(now));
-        match &self.focused {
-            Some(label) if own || now == after_the_old_ones || now == Handle(0) => {
-                if let Some(window) = app.get_webview_window(label) {
+        let windows = app.webview_windows();
+        let holder = windows.iter().find(|(_, w)| handle_of(w) == Some(now)).map(|(label, _)| label.as_str());
+        let shown: Vec<&str> = self.windows.iter().filter(|place| place.shown).map(|place| place.label.as_str()).collect();
+        let on_screen = |label: &&str| windows.get(*label).is_some_and(|w| w.is_visible().unwrap_or(false));
+        let opened: Vec<&str> = opened.iter().map(String::as_str).filter(on_screen).collect();
+        let nobody_took_it = now == after_the_old_ones || now == Handle(0);
+        match focus_after(holder, nobody_took_it, &shown, &opened, self.focused.as_deref()) {
+            Focus::Stays => {}
+            Focus::To(label) => {
+                if let Some(window) = windows.get(label) {
                     let _ = window.set_focus();
                 }
             }
-            None if own => {
+            Focus::ToTheOtherProgram => {
                 unsafe { SetForegroundWindow(self.foreground.hwnd()) };
             }
-            _ => {}
         }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Focus<'a> {
+    Stays,
+    To(&'a str),
+    ToTheOtherProgram,
+}
+
+/// Once the windows are made anew. A window that comes back may take the focus by itself: it goes to the window the
+/// person opened meanwhile, or to where it was. Where the person went, to a window or to another program, it stays.
+/// holder: the window of the app that has it; nobody_took_it: Windows gave it away when the old windows ended;
+/// shown: the windows on the screen before; opened: since; focused: the window of the app that had it before
+fn focus_after<'a>(holder: Option<&str>, nobody_took_it: bool, shown: &[&str], opened: &[&'a str], focused: Option<&'a str>) -> Focus<'a> {
+    match holder {
+        // hidden before, or new: only the person opens such a window
+        Some(holder) if opened.contains(&holder) || !shown.contains(&holder) => Focus::Stays,
+        Some(_) => opened.last().copied().or(focused).map_or(Focus::ToTheOtherProgram, Focus::To),
+        None if nobody_took_it => focused.map_or(Focus::Stays, Focus::To),
+        None => Focus::Stays,
     }
 }
 
@@ -169,5 +215,32 @@ mod tests {
     fn windows_on_top_are_no_neighbours_of_the_others() {
         assert_eq!(above(2, &[1, 2, 5], &[5], &[1, 2]), None);
         assert_eq!(above(2, &[1, 2, 5], &[5], &[1, 2, 5]), Some(2));
+    }
+
+    const SHOWN: [&str; 2] = ["main", "widget"];
+
+    #[test]
+    fn a_window_the_person_opened_while_the_windows_were_made_anew_keeps_the_focus() {
+        for focused in [None, Some("main")] {
+            // quick add hidden before the fall, also when the app has not noted yet that it was opened
+            for opened in [&["quick"][..], &[]] {
+                assert_eq!(focus_after(Some("quick"), false, &SHOWN, opened, focused), Focus::Stays);
+            }
+            assert_eq!(focus_after(Some("main"), false, &SHOWN, &["main"], focused), Focus::Stays);
+            assert_eq!(focus_after(Some("main"), false, &SHOWN, &["agenda", "quick"], focused), Focus::To("quick"));
+        }
+    }
+
+    #[test]
+    fn the_focus_a_window_took_by_coming_back_goes_where_it_was() {
+        assert_eq!(focus_after(Some("main"), false, &SHOWN, &[], None), Focus::ToTheOtherProgram);
+        assert_eq!(focus_after(Some("main"), false, &SHOWN, &[], Some("widget")), Focus::To("widget"));
+    }
+
+    #[test]
+    fn the_focus_windows_gave_away_comes_back_and_the_program_the_person_went_to_keeps_it() {
+        assert_eq!(focus_after(None, true, &SHOWN, &[], Some("main")), Focus::To("main"));
+        assert_eq!(focus_after(None, true, &SHOWN, &[], None), Focus::Stays);
+        assert_eq!(focus_after(None, false, &SHOWN, &[], Some("main")), Focus::Stays);
     }
 }

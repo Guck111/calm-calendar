@@ -868,6 +868,7 @@ mod tests {
         let (told, answered) = request.split_once("telemetry::record(").unwrap();
         assert!(told.contains("\n        && google::counts(e)\n    {\n"));
         assert!(answered.ends_with("\n    result.map_err(|e| google::for_window(&app.state::<traffic::Traffic>(), &account, &method, &path, e))"));
+        assert!(told.contains("\n    let result = unheard.once(window.label(), same, send).await;\n"));
         let google = function_source(include_str!("google.rs"), "\npub async fn request(");
         assert!(google.ends_with("\n    ask(&app.state::<Traffic>(), auth, account, || auth.access_token(app, account), &method, &url, body.as_ref()).await"));
     }
@@ -894,7 +895,7 @@ mod tests {
     #[test]
     fn a_sign_out_takes_off_the_reminders_and_answers_without_waiting_for_google() {
         let sign_out = function_source(include_str!("lib.rs"), "\nasync fn sign_out(");
-        let places = ["auth.sign_out(", "reminders.forget_account(", "async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left)"].map(|call| sign_out.find(call).expect(call));
+        let places = ["auth.sign_out(", "<held::Held>().forget(account.as_deref())", "<resent::Unheard>().forget(account.as_deref())", "reminders.forget_account(", "async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left)"].map(|call| sign_out.find(call).expect(call));
         assert!(places.is_sorted());
     }
 
