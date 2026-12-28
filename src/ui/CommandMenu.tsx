@@ -46,6 +46,8 @@ const keyOf = (c: Command) => JSON.stringify(c);
 
 const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
   const [text, setText] = useState("");
+  /** the line Create could not take: there was no calendar to write to */
+  const [refused, setRefused] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [move, patch, showShortcuts, showWelcome, openFree, showTasks] = useUnit([
     eventMoved,
@@ -71,8 +73,6 @@ const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
   const isOffered = ({ kind }: Command): boolean => {
     if (demo && AFTER_SIGN_IN.includes(kind)) return false;
     if (overForm && REPLACE_FORM.includes(kind)) return false;
-    // with no list yet, a calendar named in the line would be lost
-    if (kind === "create" && !writable.length) return false;
     // the search is under the open window, as for "/" and Ctrl+F
     return !covering || kind !== "search";
   };
@@ -102,6 +102,8 @@ const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
   };
 
   const run = (c: Command) => {
+    // with no list yet, a calendar named in the line would be lost
+    if (c.kind === "create" && !writable.length) return setRefused(text);
     onClose();
     switch (c.kind) {
       case "date":
@@ -166,6 +168,7 @@ const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
           onKeyDown={onKeyDown}
         />
         <Told text={t.search.found(commands.length)} />
+        {refused === text && !writable.length && <p className={s.error} role="alert">{t.errors.noWritableCalendar}</p>}
         {subject && <p className={s.subject}>{titleOf(subject)}</p>}
         <ul className={s.list} id={LIST_ID} role="listbox" aria-label={t.commands.title}>
           {commands.map((c, i) => (

@@ -40,6 +40,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
   const trimmed = text.trim();
   const result = trimmed ? parseQuick(trimmed, new Date(), calendars) : null;
   const fallback = calendars[0]?.id ?? "";
+  // the calendars came since: there is one now
+  const reason = fallback && error === t.errors.noWritableCalendar ? null : error;
   const calendarName = calendars.find((c) => c.id === (result?.calendarId ?? fallback))?.name;
 
   const submit = async (expand: boolean) => {
@@ -110,9 +112,9 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       <Told text={added} />
       {result && (
         <div aria-live="polite">
-          {error ? (
+          {reason ? (
             <div className={s.preview}>
-              <span className={s.error}>{error}</span>
+              <span className={s.error}>{reason}</span>
             </div>
           ) : (
             // click on the hint is the same as Enter; focus stays in the input
