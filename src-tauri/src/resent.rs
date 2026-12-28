@@ -204,12 +204,12 @@ mod tests {
         let google = Google::default();
         let other_account = Request { account: "work@gmail.com".into(), ..delete("/event") };
         let edit = Request { method: "PATCH".into(), body: Some(json!({ "colorId": "3" })), ..delete("/event") };
-        tokio::join!(google.answers("main", delete("/event"), 30, Ok(json!("first"))), google.answers("main", edit.clone(), 30, Ok(json!("first"))), async {
+        tokio::join!(google.answers("main", delete("/event"), 500, Ok(json!("first"))), google.answers("main", edit.clone(), 500, Ok(json!("first"))), async {
             tokio::task::yield_now().await;
             google.unheard.page_gone("widget");
             assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("page alive"))).await.unwrap(), json!("page alive"));
             google.unheard.page_gone("main");
-            for request in [delete("/other"), other_account, cut("UNTIL=1"), edit.clone()] {
+            for request in [edit.clone(), delete("/other"), other_account, cut("UNTIL=1")] {
                 assert_eq!(google.answers("main", request, 0, Ok(json!("own"))).await.unwrap(), json!("own"));
             }
         })

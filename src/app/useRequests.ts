@@ -36,19 +36,19 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
       },
       "open-tasks": ({ key }: { key?: string }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()),
       ...(demo ? { "open-sign-in": () => revealSignIn() } : {}),
-    } as Partial<Record<BusEvent, (payload: unknown) => void>>;
-    const names = Object.keys(show) as BusEvent[];
+    } as Record<string, (payload: unknown) => void>;
+    const requests = Object.entries(show);
     let closed = false;
-    let unheard = names.length;
+    let unheard = requests.length;
     const takeHeld = async () => {
       const held = await invoke<Held[]>("take_held");
-      if (!closed) held.forEach(({ name, payload }) => show[name as BusEvent]?.(payload));
+      if (!closed) held.forEach(({ name, payload }) => show[name]?.(payload));
     };
     // once every listener is there, so that nothing falls between the two
     const listening = () => {
       if (--unheard === 0 && ready && inTauri) void takeHeld();
     };
-    const offs = names.map((name) => subscribe(name, (payload) => show[name]?.(payload), listening));
+    const offs = requests.map(([name, open]) => subscribe(name as BusEvent, open, listening));
     return () => {
       closed = true;
       offs.forEach((off) => off());

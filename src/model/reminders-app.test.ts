@@ -474,12 +474,13 @@ describe("schedule sent to the app", () => {
   };
 
   it.each(["expired", "refused"] as const)("an account whose sign-in expired beside another one keeps its reminders until it is signed out, and so does one Google refused (%s)", async (how) => {
-    const { state, scope, sent, sentCalendars, refresh } = await twoAccounts();
+    const { state, scope, send, sent, sentCalendars, refresh } = await twoAccounts();
     state[how] = [WORK];
     for (let reads = 0; reads < 2; reads++) {
       await allSettled(fetchStatusFx, { scope });
       await refresh();
       expect(sent()).toEqual([ME, WORK]);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ unread: [] });
       expect(sentCalendars()).toEqual([ME, WORK]);
     }
     await allSettled(localeChanged, { scope });

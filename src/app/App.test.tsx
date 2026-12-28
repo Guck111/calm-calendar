@@ -763,6 +763,27 @@ describe("messages from other windows", () => {
     ]);
   });
 
+  it("opens nothing it was asked for when it is gone before Rust answers", async () => {
+    let answer = (_: unknown) => {};
+    mocks.invoke.mockImplementation((command) => new Promise((done) => (command === "take_held" ? (answer = done) : done(undefined))));
+    const scope = await signedInApp();
+    const calls = watch(scope, { dayOpened });
+    show(scope);
+    cleanup();
+    await act(async () => answer([{ name: "open-date", payload: { date: "2026-11-20" } }]));
+    expect(calls).toEqual([]);
+  });
+
+  it("takes a task ticked in the widget among the examples, once the window knows it shows them", async () => {
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })], [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })]] as never });
+    show(scope);
+    await act(() => allSettled(scope));
+    const calls = watch(scope, { taskSavedElsewhere });
+    const task = { key: "list\u0000task", id: "task", listId: "list", account: "demo", title: "Call", completed: true, position: "1" };
+    send("tasks-changed", { task });
+    expect(calls).toEqual([["taskSavedElsewhere", task]]);
+  });
+
   it("takes what was held only once it listens itself, and never in a browser", async () => {
     const heard: number[] = [];
     mocks.invoke.mockImplementation(async (command) => {
