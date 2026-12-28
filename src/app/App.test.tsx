@@ -37,7 +37,8 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
   track: vi.fn(),
   tauri: true,
-  invoke: vi.fn(async (_command: string) => undefined),
+  held: [] as { name: string; payload: unknown }[],
+  invoke: vi.fn(async (_command: string): Promise<unknown> => undefined),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
@@ -82,6 +83,8 @@ vi.mock("@/ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "KoreanHint", "UpdateCard", "CommandMenu", "Shortcuts"];
 
 beforeEach(() => {
+  mocks.held = [];
+  mocks.invoke.mockImplementation(async (command) => (command === "take_held" ? mocks.held.splice(0) : undefined));
   setLang("en");
   localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -737,6 +740,74 @@ describe("messages from other windows", () => {
       ["eventsChanged", written],
       ["refreshRequested", undefined],
     ]);
+  });
+
+  it("opens what was asked of it while its page was not there, once the calendar is on screen", async () => {
+    const scope = signedOut();
+    const calls = watch(scope, { dayOpened, draftOpened, tasksPanelRequested });
+    mocks.held = [{ name: "open-date", payload: { date: "2026-11-20" } }, { name: "open-draft", payload: DRAFT }, { name: "open-tasks", payload: {} }, { name: "theme-changed", payload: null }];
+    show(scope);
+    await act(() => allSettled(scope));
+    expect(calls).toEqual([]);
+    await act(() => allSettled(fetchStatusFx, { scope, params: undefined }));
+    expect(calls).toEqual([]);
+    cleanup();
+
+    const signedIn = await signedInApp();
+    const opened = watch(signedIn, { dayOpened, draftOpened, tasksPanelRequested });
+    show(signedIn);
+    await act(() => allSettled(signedIn));
+    expect(opened).toEqual([
+      ["dayOpened", new Date(2026, 10, 20)],
+      ["dayOpened", new Date(2026, 10, 19)],
+      ["draftOpened", expect.objectContaining({ title: "Lunch", calendarId: MINE })],
+      ["tasksPanelRequested", undefined],
+    ]);
+  });
+
+  it("keeps to the draft that came to it while an older one was on its way from Rust", async () => {
+    let answer = (_: unknown) => {};
+    mocks.invoke.mockImplementation((command) => new Promise((done) => (command === "take_held" ? (answer = done) : done(undefined))));
+    const scope = await signedInApp();
+    show(scope);
+    send("open-draft", { ...DRAFT, title: "newer" });
+    await act(async () => answer([{ name: "open-draft", payload: { ...DRAFT, title: "older" } }]));
+    expect(scope.getState($draft)?.title).toBe("newer");
+  });
+
+  it("opens nothing it was asked for when it is gone before Rust answers", async () => {
+    let answer = (_: unknown) => {};
+    mocks.invoke.mockImplementation((command) => new Promise((done) => (command === "take_held" ? (answer = done) : done(undefined))));
+    const scope = await signedInApp();
+    const calls = watch(scope, { dayOpened });
+    show(scope);
+    cleanup();
+    await act(async () => answer([{ name: "open-date", payload: { date: "2026-11-20" } }]));
+    expect(calls).toEqual([]);
+  });
+
+  it("takes a task ticked in the widget among the examples, once the window knows it shows them", async () => {
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })], [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })]] as never });
+    show(scope);
+    await act(() => allSettled(scope));
+    const calls = watch(scope, { taskSavedElsewhere });
+    const task = { key: "list\u0000task", id: "task", listId: "list", account: "demo", title: "Call", completed: true, position: "1" };
+    send("tasks-changed", { task });
+    expect(calls).toEqual([["taskSavedElsewhere", task]]);
+  });
+
+  it("takes what was held only once it listens itself, and never in a browser", async () => {
+    const heard: number[] = [];
+    mocks.invoke.mockImplementation(async (command) => {
+      if (command === "take_held") heard.push(["open-date", "open-draft", "open-tasks"].filter((name) => mocks.listeners.has(name)).length);
+      return [];
+    });
+    show(await signedInApp());
+    expect(heard).toEqual([3]);
+    cleanup();
+    mocks.tauri = false;
+    show(await signedInApp());
+    expect(heard).toEqual([3]);
   });
 
   it("asks Rust which small windows are on screen once it listens; in a browser there is nobody to ask", async () => {

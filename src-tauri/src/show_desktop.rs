@@ -93,7 +93,10 @@ fn watch(widget: HWND, desktop: fn() -> Option<HWND>, active: fn() -> HWND) -> R
         watch.stop();
         return Err(Error::other("Windows refused the window order hook"));
     }
-    WATCH.set(Some(watch));
+    // the widget made anew
+    if let Some(earlier) = WATCH.replace(Some(watch)) {
+        earlier.stop();
+    }
     Ok(())
 }
 
@@ -232,7 +235,7 @@ fn is_cloaked(hwnd: HWND) -> bool {
     cloaked != 0
 }
 
-fn is_on_top(hwnd: HWND) -> bool {
+pub fn is_on_top(hwnd: HWND) -> bool {
     ex_style(hwnd) & WS_EX_TOPMOST != 0
 }
 
@@ -261,7 +264,7 @@ fn place_behind(hwnd: HWND, front: HWND) -> Result<(), Error> {
     if moved == 0 { Err(Error::last_os_error()) } else { Ok(()) }
 }
 
-fn windows_in_order() -> Vec<HWND> {
+pub fn windows_in_order() -> Vec<HWND> {
     unsafe extern "system" fn add(hwnd: HWND, order: LPARAM) -> BOOL {
         unsafe { (*(order as *mut Vec<HWND>)).push(hwnd) };
         1

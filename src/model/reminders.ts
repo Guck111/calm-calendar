@@ -1,7 +1,7 @@
 // Reminder schedule: events two days ahead → show times → Rust.
 import { invoke } from "@/shared/api/invoke";
 import { t } from "@/shared/i18n";
-import { combine, createEffect, createStore, merge, sample } from "effector";
+import { combine, createEffect, createStore, merge, sample, type StoreValue } from "effector";
 import { inTauri } from "@/shared/api/bus";
 import { listEvents } from "@/shared/api/calendar";
 import { readFresh } from "@/shared/api/pages";
@@ -16,7 +16,7 @@ import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden } from "./events";
+import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden, type Hidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -44,10 +44,15 @@ export type Reminder = {
   remindInQuiet?: boolean;
   /** accounts whose calendars have the event: after a sign-out of all of them Rust forgets its snoozed and open reminders */
   accounts: string[];
+  /** calendars of all its copies, and of the ones that ask for a reminder at this time: Rust keeps the reminder while a
+   *  new page has not read them */
+  calendars: string[];
+  askedBy: string[];
 };
 
-/** an event to remind of; remindedFor — the accounts of all its copies */
-type RemindedEvent = CalendarEvent & { remindedFor?: string[] };
+/** an event to remind of; remindedFor, remindedIn — the accounts and the calendars of all its copies; askedBy — the
+ *  calendars of the copies with a reminder so many minutes before */
+type RemindedEvent = CalendarEvent & { remindedFor?: string[]; remindedIn?: string[]; askedBy?: Map<number, string[]> };
 
 const before = (minutes: number): string => {
   if (minutes === 0) return t.reminders.startsNow;
@@ -114,7 +119,9 @@ export const remindedOnce = (
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
-    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor };
+    const remindedIn = [e, ...others].map((c) => c.calendarId);
+    const askedBy = new Map(reminders.map((m) => [m, [e, ...others].filter((c) => minutesOf(c, defaults).includes(m)).map((c) => c.calendarId)]));
+    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor, remindedIn, askedBy };
   });
 };
 
@@ -136,6 +143,8 @@ const reminder = (e: RemindedEvent, minutes: number, key: string): Reminder => {
     end: e.end.getTime(),
     day: toDateKey(e.start),
     accounts: e.remindedFor ?? [e.account],
+    calendars: e.remindedIn ?? [e.calendarId],
+    askedBy: e.askedBy?.get(minutes) ?? e.remindedIn ?? [e.calendarId],
     ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
     ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };
@@ -161,8 +170,9 @@ export const buildAlerts = (events: RemindedEvent[], calendars: Calendar[], now:
 };
 
 /** in Rust the fields are named differently (snake_case) */
-const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindInQuiet, ...r }: Reminder) => ({
+const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindInQuiet, askedBy, ...r }: Reminder) => ({
   ...r,
+  asked_by: askedBy,
   private_title: privateTitle,
   private_body: privateBody,
   private_detail: privateDetail,
@@ -202,8 +212,11 @@ savedElsewhere.watch(({ was, calendarId, id }) => {
   }
 });
 
-/** the schedule goes to Rust as a whole and replaces the previous one */
-export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
+/** unread: calendars that have not answered since the page started, and accounts that have not said what calendars they
+ *  have. Rust keeps what it has for them: a page brought back after a crash may have no network */
+type Schedule = { events: CalendarEvent[]; calendars: Calendar[]; unread: string[] };
+/** the schedule goes to Rust as a whole and replaces the previous one but for the calendars not read */
+export const sendRemindersFx = createEffect(async ({ events, calendars, unread }: Schedule) => {
   const now = new Date();
   // nothing is reminded of after its start, but for the minute buildReminders allows
   for (const [copy, { start }] of givenKeys) if (start < now.getTime() - 60_000) givenKeys.delete(copy);
@@ -211,7 +224,7 @@ export const sendRemindersFx = createEffect(async ({ events, calendars }: { even
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
   const alerts = buildAlerts(once, calendars, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
-  if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts] });
+  if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts], unread });
   return items.length;
 });
 
@@ -254,6 +267,22 @@ const loaded = sample({
   }),
 });
 
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
+const $listedAtRead = createStore<string[]>([]);
+sample({ clock: loadReminderEventsFx, source: $listedAccounts, target: $listedAtRead });
+/** Accounts whose calendars no read of the events has had since the page started: the list alone tells nothing of the
+ *  events yet. Not told from the calendars: the holidays are a calendar of the first account before its own ones come */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
+const $everRead = createStore<string[]>([]);
+sample({ clock: loaded, source: { ever: $everRead, listed: $listedAtRead }, fn: ({ ever, listed }) => [...new Set([...ever, ...listed])], target: $everRead });
+const $neverRead = combine($accounts, $everRead, (accounts, ever) => accounts.map((a) => a.email).filter((email) => !ever.includes(email)));
+
+const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, neverRead: $neverRead }, ({ calendars, known, neverRead }) => ({
+  calendars,
+  known,
+  unread: [...calendars.filter((c) => !known[c.id]).map((c) => c.id), ...neverRead],
+}));
+
 /** calendars to read again after the next change: something may have changed there, or they have not answered yet */
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no calendar
 const $unread = createStore<string[]>([])
@@ -275,20 +304,24 @@ $reminderEvents
   .on(daysKept, inEach);
 $remindedCalendars.on(changed, (_, r) => r.calendars);
 
+const scheduleOf = ({ reminded: { calendars, known, unread }, hidden }: { reminded: StoreValue<typeof $reminded>; hidden: Hidden[] }) => ({
+  calendars, unread, events: withoutHidden(Object.values(known).flat(), hidden),
+});
+
 // an event whose deletion still waits for Google is not on screen: no reminder of it either
 sample({
   clock: changed,
-  source: $hidden,
-  fn: (hidden, { calendars, known }) => ({ calendars, events: withoutHidden(Object.values(known).flat(), hidden) }),
+  source: { reminded: $reminded, hidden: $hidden },
+  fn: scheduleOf,
   target: sendRemindersFx,
 });
 
 // Rust keeps the texts ready to show; "Undo" of a deletion brings the reminder back
 sample({
   clock: [localeChanged, $hidden.updates],
-  source: { calendars: $remindedCalendars, known: $reminderEvents, hidden: $hidden },
-  filter: ({ known }) => Object.keys(known).length > 0,
-  fn: ({ calendars, known, hidden }) => ({ calendars, events: withoutHidden(Object.values(known).flat(), hidden) }),
+  source: { reminded: $reminded, hidden: $hidden },
+  filter: ({ reminded }) => Object.keys(reminded.known).length > 0,
+  fn: scheduleOf,
   target: sendRemindersFx,
 });
 

@@ -82,6 +82,19 @@ pub fn update_check(answer: &str) {
     log::info!(target: "diagnostic", diagnostic = answer.as_str(); "{answer}");
 }
 
+/// WebView2 lost the page of a window: codes only
+pub fn page_failed(window: &str, what: &str) {
+    page_line(format!("page of {}: {what}", crate::telemetry::window_label(window)));
+}
+
+pub fn windows_made_anew(what: &str) {
+    page_line(format!("windows made anew: {what}"));
+}
+
+fn page_line(diagnostic: String) {
+    log::warn!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{diagnostic}");
+}
+
 type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send + 'static>;
 
 /// A panic in a release build closes the app (panic = "abort"); before that we manage to write it to the log
@@ -223,6 +236,15 @@ mod tests {
         let (_, _, logger) = builder(release, [Target::new(TargetKind::Dispatch(target))]).split(app.handle()).unwrap();
         write(logger.as_ref());
         lines.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_lost_page_is_in_the_release_log_with_its_window_and_codes() {
+        capture();
+        page_failed("widget", "Page kind 1 reason 3 exit code 0x1 -> Reload");
+        assert_eq!(release_lines("reason 3 exit"), ["WARN page of widget: Page kind 1 reason 3 exit code 0x1 -> Reload"]);
+        windows_made_anew("true -> Nothing");
+        assert_eq!(release_lines("made anew"), ["WARN windows made anew: true -> Nothing"]);
     }
 
     #[test]

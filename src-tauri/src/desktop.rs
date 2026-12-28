@@ -43,10 +43,25 @@ impl MainWindow for AppHandle {
             let _ = w.show();
             let _ = w.set_focus();
         }
+        page_opened(self, MAIN);
         if let Some(date) = date {
             let _ = self.emit_to(MAIN, "open-date", OpenDate { date });
         }
     }
+}
+
+/// A page that fell and was given up is tried again when the person opens its window
+pub fn page_opened(_app: &AppHandle, _window: &str) {
+    #[cfg(windows)]
+    crate::pages::opened(_app, _window);
+}
+
+/// The windows are gone for a moment and come back by themselves: that is no closing and no loss of the focus
+pub fn pages_are_rebuilt(_app: &AppHandle) -> bool {
+    #[cfg(windows)]
+    return _app.state::<crate::pages::Pages>().is_rebuilding();
+    #[cfg(not(windows))]
+    false
 }
 
 impl<R: Runtime> windowing::Focused for tauri::Window<R> {
@@ -82,6 +97,9 @@ pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
             put_widget_on_top(app);
         }
         let _ = if settings.visible { w.show() } else { w.hide() };
+    }
+    if settings.visible {
+        page_opened(app, WIDGET);
     }
     tell_shown(app);
 }
@@ -297,15 +315,8 @@ pub fn round_corners<R: Runtime>(w: &WebviewWindow<R>) {
 #[cfg(not(windows))]
 pub fn round_corners<R: Runtime>(_w: &WebviewWindow<R>) {}
 
-/// Shows the prominent reminder window on top of all windows or updates the already open one
-pub fn show_alert(app: &AppHandle) {
-    if let Some(w) = window(app, ALERT) {
-        let _ = app.emit_to(ALERT, "alerts-changed", ());
-        let _ = w.show();
-        let _ = w.set_focus();
-        return;
-    }
-    let built = tauri::WebviewWindowBuilder::new(app, ALERT, tauri::WebviewUrl::App("index.html?window=alert".into()))
+pub fn alert_window(app: &AppHandle) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
+    WebviewWindowBuilder::new(app, ALERT, tauri::WebviewUrl::App("index.html?window=alert".into()))
         .title(app_title(app))
         // the window fits its height to the content by itself, like the widget
         .inner_size(460.0, 180.0)
@@ -314,8 +325,18 @@ pub fn show_alert(app: &AppHandle) {
         .always_on_top(true)
         .center()
         .focused(true)
-        .build();
-    match built {
+}
+
+/// Shows the prominent reminder window on top of all windows or updates the already open one
+pub fn show_alert(app: &AppHandle) {
+    if let Some(w) = window(app, ALERT) {
+        let _ = app.emit_to(ALERT, "alerts-changed", ());
+        let _ = w.show();
+        let _ = w.set_focus();
+        page_opened(app, ALERT);
+        return;
+    }
+    match alert_window(app).build() {
         Ok(w) => {
             round_corners(&w);
             let _ = w.set_focus();
@@ -363,7 +384,7 @@ pub fn agenda_lost_focus(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         let focused = window(&app, AGENDA).and_then(|w| w.is_focused().ok()).unwrap_or(false);
-        if !focused {
+        if !focused && !pages_are_rebuilt(&app) {
             hide_agenda(&app);
         }
     });
@@ -375,6 +396,25 @@ fn agenda_position(app: &AppHandle, x: f64, y: f64) -> Option<tauri::PhysicalPos
     Some(windowing::agenda_position(monitor.work_area(), monitor.scale_factor()))
 }
 
+pub fn agenda_window(app: &AppHandle) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
+    WebviewWindowBuilder::new(app, AGENDA, tauri::WebviewUrl::App("index.html?window=agenda".into()))
+        .title(app_title(app))
+        .inner_size(AGENDA_SIZE.0, AGENDA_SIZE.1)
+        .resizable(false)
+        .decorations(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+}
+
+/// Not from a click, so without its place on the screen: at the icon of the main one
+#[cfg(windows)]
+pub fn show_agenda(app: &AppHandle) {
+    if window(app, AGENDA).is_none_or(|w| !w.is_visible().unwrap_or(false)) {
+        toggle_agenda(app, 0.0, 0.0);
+    }
+}
+
 /// Left click on the icon: show the agenda or hide it if it's open
 fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let hidden_at = app.state::<AgendaHidden>().0.lock().ok().and_then(|at| *at);
@@ -384,16 +424,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let w = match window(app, AGENDA) {
         Some(w) => w,
         None => {
-            let built = tauri::WebviewWindowBuilder::new(app, AGENDA, tauri::WebviewUrl::App("index.html?window=agenda".into()))
-                .title(app_title(app))
-                .inner_size(AGENDA_SIZE.0, AGENDA_SIZE.1)
-                .resizable(false)
-                .decorations(false)
-                .skip_taskbar(true)
-                .always_on_top(true)
-                .visible(false)
-                .build();
-            match built {
+            match agenda_window(app).build() {
                 Ok(w) => {
                     round_corners(&w);
                     w
@@ -417,6 +448,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let _ = w.show();
     tell_shown(app);
     let _ = w.set_focus();
+    page_opened(app, AGENDA);
 }
 
 pub fn app_title(app: &AppHandle) -> String {
@@ -433,6 +465,24 @@ fn open_config_windows(app: &AppHandle) -> tauri::Result<()> {
         WebviewWindowBuilder::from_config(app, config)?.build()?;
     }
     Ok(())
+}
+
+#[cfg(windows)]
+pub fn config_window<'a>(app: &'a AppHandle, label: &str) -> tauri::Result<WebviewWindowBuilder<'a, Wry, AppHandle>> {
+    let config = app.config().app.windows.iter().find(|w| w.label == label).ok_or(tauri::Error::WindowNotFound)?;
+    let builder = WebviewWindowBuilder::from_config(app, config)?;
+    Ok(if label == WIDGET { builder.always_on_top(config::load_widget(app).on_top) } else { builder })
+}
+
+/// What the main window and the widget have beside their configuration, for the ones made anew (pages.rs). On the main
+/// thread, as the watch of the widget needs
+#[cfg(windows)]
+pub fn dress_windows(app: &AppHandle) {
+    mark_config_windows(app);
+    keep_widget_on_shown_desktop(app);
+    apply_glass(app, &config::load_settings(app));
+    crate::restart::follow_main_window(app);
+    tell_shown(app);
 }
 
 fn mark_config_windows(app: &AppHandle) {
@@ -562,13 +612,21 @@ fn show_tray(app: &AppHandle, visible: bool) {
     }
 }
 
+/// Nothing in it can answer
+fn page_is_down(_app: &AppHandle, _window: &str) -> bool {
+    #[cfg(windows)]
+    return _app.state::<crate::pages::Pages>().is_down(_window);
+    #[cfg(not(windows))]
+    false
+}
+
 impl crate::quit::Host for AppHandle {
     fn quit(&self) -> &crate::quit::Quit {
         self.state::<crate::quit::Quit>().inner()
     }
 
     fn windows(&self) -> Vec<String> {
-        self.webview_windows().into_keys().collect()
+        self.webview_windows().into_keys().filter(|window| !page_is_down(self, window)).collect()
     }
 
     fn take_off_screen(&self) {

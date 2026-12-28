@@ -19,7 +19,7 @@ const APP = join(ROOT, "src-tauri", "target", "debug", "calm-calendar.exe");
 const EDGE_DRIVER = join(ROOT, "e2e", ".drivers", "msedgedriver.exe");
 const IDENTIFIER = "com.arseni.calmcalendar.e2e";
 const DRIVER_PORT = 4444;
-const DEBUG_PORT = 9339;
+export const DEBUG_PORT = 9339;
 const START_TIMEOUT = 120_000;
 /** CALM_DRIVER_LOG: a file for msedgedriver's verbose log (CI keeps it when the tests fail) */
 const DRIVER_LOG = process.env.CALM_DRIVER_LOG;
@@ -98,8 +98,11 @@ export const startApp = async (env = {}) => {
     await browser.deleteSession().catch(() => {});
     await kill(options);
   };
-  return { browser, stop };
+  return { browser, stop, pid: app.pid, exited: () => exitOf(app) };
 };
+
+/** The person starts the app again while it runs: the start hands over to it and ends */
+export const startAgain = () => new Promise((done) => spawn(APP, [], { stdio: "ignore" }).once("exit", done));
 
 /** Switch to one of the app's windows: "main", "widget", "alert" or "agenda" (the ?window= of its page) */
 export const switchToWindow = async (browser, kind, timeout = 20_000) => {
