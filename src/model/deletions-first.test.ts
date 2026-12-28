@@ -1,12 +1,12 @@
 // A save of a series and the deletions of its days Google has not taken yet
-import { allSettled, createWatch, fork } from "effector";
+import { allSettled, createWatch, fork, type Scope as AppScope } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, EventDraft, Scope } from "@/shared/api/types";
 import { calendarRef } from "@/shared/api/ref";
-import { fetchStatusFx } from "./auth";
+import { fetchStatusFx, signInFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import "./deletions-first";
-import { deleteFx, deleteRequested, saveFx } from "./editor";
+import { deleteFx, deleteRequested, editorClosed, saveFx, slotClicked } from "./editor";
 import { fetchEventsFx, rereadRequested } from "./events";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
 
@@ -42,6 +42,7 @@ const app = (journal: Change[], fails: (c: Change) => AppError | undefined = () 
       [undoTimerFx, () => -1],
       [persistDeleteFx, () => undefined],
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [signInFx, async () => "me@x"],
       [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
       [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
     ],
@@ -125,48 +126,74 @@ describe("a save of a series with deletions of its days that still wait", () => 
 
   describe("sign-in works again while the save is on its way", () => {
     const taking: Change = { draft: day(10), scope: "following" };
-    const signedInDuringSave = async (error?: AppError) => {
-      let answer: () => void = () => undefined;
-      saved.mockImplementation(({ id }: EventDraft) => new Promise<void>((done, fail) => {
+    const others = [only(day(5, { id: "x_5", recurringEventId: "x", calendarId: calendarRef("old@x", "primary") })), only(day(25, { id: "o_25", recurringEventId: "other" }))];
+    /** ends a save: with an error, or done */
+    let answer: (error?: AppError) => void;
+    const signedInDuringSave = async (waiting: Change[], draft?: EventDraft) => {
+      saved.mockImplementation(({ id }: EventDraft) => new Promise((done, fail) => {
         sent.push(`save ${id}`);
-        answer = () => (error ? fail(error) : done());
+        answer = (error) => (error ? fail(error) : done(undefined));
       }));
-      const signedOut = calendarRef("old@x", "primary");
-      const { scope, save } = app([only(day(5, { id: "x_5", recurringEventId: "x", calendarId: signedOut })), taking, only(day(25, { id: "o_25", recurringEventId: "other" }))]);
-      const saving = save();
-      await vi.waitFor(() => expect(sent).toEqual(["save s_10"]));
+      const { scope, save } = app([others[0], ...waiting, others[1]]);
+      await allSettled(slotClicked, { scope, params: { start: new Date(2026, 10, 10) } });
+      const saving = save(draft);
+      await vi.waitFor(() => expect(sent).toContainEqual(expect.stringMatching("save")));
       const signIn = allSettled(fetchStatusFx, { scope });
       await vi.waitFor(() => expect(sent).toContain("delete o_25"));
-      expect(sent).not.toContain("delete s_10");
-      answer();
-      await Promise.all([saving, signIn]);
-      return scope;
+      sent = [];
+      return {
+        scope, save,
+        end: async (error?: AppError) => {
+          answer(error);
+          await Promise.all([saving, signIn]);
+        },
+      };
     };
+    const waitingIn = (scope: AppScope) => scope.getState($deleteJournal).map(({ draft }) => draft.id);
 
     it("the deletion the save takes back does not go, others do", async () => {
-      const scope = await signedInDuringSave();
-      expect(sent).toEqual(["save s_10", "delete o_25"]);
-      expect(scope.getState($deleteJournal).map(({ draft }) => draft.id)).toEqual(["x_5"]);
+      const { scope, end } = await signedInDuringSave([taking]);
+      await end();
+      expect(sent).toEqual([]);
+      expect(waitingIn(scope)).toEqual(["x_5"]);
     });
 
-    it("another save that ends meanwhile does not let it go", async () => {
-      const answers: Record<string, () => void> = {};
-      saved.mockImplementation(({ id }: EventDraft) => new Promise<void>((done) => { answers[id as string] = done; }));
-      const { scope, save } = app([taking, only(day(25, { id: "o_25", recurringEventId: "other" }))]);
-      const saving = [save(), save(day(10, { id: "lunch", recurringEventId: undefined }), "this")];
-      await vi.waitFor(() => expect(Object.keys(answers)).toHaveLength(2));
-      answers.lunch();
+    it("an earlier one with the following days goes after the save, which would find its day gone", async () => {
+      const earlier: Change = { draft: day(12), scope: "following" };
+      const { scope, end } = await signedInDuringSave([earlier], day(16));
+      expect(sent).toEqual([]);
+      await end();
+      expect(sent).toEqual(["delete s_12"]);
+      expect(waitingIn(scope)).toEqual(["x_5"]);
+    });
+
+    it.each([["the network is gone", OFFLINE], ["Google refuses it", { kind: "google", message: "400", status: 400 } as AppError]])("%s, saved again from the same form: the deletion never goes", async (_, error) => {
+      const { scope, save, end } = await signedInDuringSave([taking]);
+      await end(error);
+      await allSettled(signInFx, { scope, params: "me@x" });
+      const again = save();
+      await vi.waitFor(() => expect(sent).toEqual(["save s_10"]));
+      answer();
+      await again;
+      expect(sent).toEqual(["save s_10"]);
+      expect(waitingIn(scope)).toEqual(["x_5"]);
+    });
+
+    it("the save has failed: it goes once the form is closed, and nothing is held after that", async () => {
+      const { scope, end } = await signedInDuringSave([taking]);
+      await end(OFFLINE);
+      expect(sent).toEqual([]);
+      await allSettled(editorClosed, { scope });
+      expect(sent).toEqual(["delete s_10"]);
+    });
+
+    it("the form is closed first, then the save fails: it goes", async () => {
+      const { scope, end } = await signedInDuringSave([taking]);
+      void allSettled(editorClosed, { scope });
       await new Promise((done) => setTimeout(done));
-      const signIn = allSettled(fetchStatusFx, { scope });
-      await vi.waitFor(() => expect(sent).toContain("delete o_25"));
-      answers.s_10();
-      await Promise.all([...saving, signIn]);
-      expect(sent).toEqual(["delete o_25"]);
-    });
-
-    it("it goes when the save has failed", async () => {
-      await signedInDuringSave(OFFLINE);
-      expect(sent).toEqual(["save s_10", "delete o_25", "delete s_10"]);
+      expect(sent).toEqual([]);
+      await end(OFFLINE);
+      expect(sent).toEqual(["delete s_10"]);
     });
   });
 

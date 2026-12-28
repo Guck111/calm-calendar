@@ -140,14 +140,19 @@ const saveFailedHere = sample({
   fn: (_, e) => e,
 });
 const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
-// the form is already closed: the error goes to the bar above the calendar
-sample({
+const saveFailedAfterForm = sample({
   clock: saveFx.failData,
   source: { session: $editorSession, saving: $savingSession },
   filter: (s) => !sameForm(s),
-  fn: (_, e) => t.errors.changeFailed(e.message),
-  target: actionFailed,
+  fn: (_, e) => e,
 });
+// the form is already closed: the error goes to the bar above the calendar
+sample({ clock: saveFailedAfterForm, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
+/** no save is on the way, and the form that could send the last one again is closed */
+export const saveOver = merge([
+  sample({ clock: $editorSession.updates, source: saveFx.pending, filter: (isSaving) => !isSaving }),
+  saveFailedAfterForm,
+]).map(() => undefined);
 
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
