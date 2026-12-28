@@ -8,7 +8,7 @@ Calm Calendar is made by one person. The code is source available under [PolyFor
 
 No GitHub account, or something you would rather not post in public? In the app, use Settings → Help → Write to us: it opens an email to support@calmcalendar.co.uk.
 
-Security problems go by email, not into an issue: see [SECURITY.md](SECURITY.md).
+Security problems are reported privately, not in an issue: see [SECURITY.md](SECURITY.md).
 
 ## Build and test
 

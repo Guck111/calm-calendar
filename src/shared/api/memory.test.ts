@@ -277,6 +277,13 @@ describe("events in memory", () => {
     expect(events.cal.map((e) => e.id)).toEqual(["s", "other", "other_20270102"]);
   });
 
+  it.each([["title", { summary: "All" }], ["length", { end: { date: "2027-01-03" } }]])("keeps a day deleted when the series gets another %s, as Google does", (_, change) => {
+    const { ask } = store([series("s", 3)]);
+    ask("DELETE", "/s_20270102");
+    ask("PATCH", "/s", {}, change);
+    expect(starts((ask("GET", "/s/instances", {}) as { items: Json[] }).items)).toEqual(["2027-01-01", "2027-01-03"]);
+  });
+
   it("gives an event that became all-day, at the same midnight, new days too", () => {
     const at = (date: Date) => ({ dateTime: date.toISOString() });
     const { ask, events } = store([{ ...series("s", 2), start: at(new Date(2027, 0, 1)), end: at(new Date(2027, 0, 2)) }]);

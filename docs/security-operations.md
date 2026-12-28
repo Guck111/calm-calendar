@@ -43,7 +43,7 @@ A repository secret with the same name stays available to every workflow until i
 
 ## If something goes wrong
 
-- The maintainer receiving a [private report](../SECURITY.md) records the affected versions, channel, time, impact and owner privately. Acknowledge receipt. Keep personal data and credentials out of the report.
+- The maintainer receiving a [private report](../SECURITY.md) records the affected versions, channel, time, impact and owner privately. Reports come by email or through GitHub's private report form (watch the repository's security alerts). Answer within the time [SECURITY.md](../SECURITY.md) promises. Keep personal data and credentials out of the report.
 - Pause publication and affected automation. Preserve relevant run IDs, commit IDs, artifact digests and access records. Identify affected releases and accounts. Coordinate changes with the account owner.
 - For account access problems, use the provider's recovery process, revoke affected access and review maintainers, apps, environment secrets and recent deployments. For statistics configuration, coordinate the Worker and desktop rollout using the Worker guide.
 - For a suspected signing incident, suspend signing and distribution of affected artifacts. Independently confirm the last trusted version. A replacement key alone cannot update existing installations pinned to the old public key. Plan a trusted reinstall path and user notice if signing trust cannot be restored.

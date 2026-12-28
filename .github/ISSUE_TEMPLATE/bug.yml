@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Issues are public. Please do not attach calendar data, logs, sign-in links or subscription URLs. Use made-up event names in examples and screenshots.
-        Security problems go by email: see [SECURITY.md](https://github.com/Guck111/calm-calendar/blob/main/SECURITY.md).
+        Security problems are reported privately: see [SECURITY.md](https://github.com/Guck111/calm-calendar/blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:

@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Security problem
     url: https://github.com/Guck111/calm-calendar/security/policy
-    about: Report it privately by email, not in an issue.
+    about: Report it privately, not in an issue.
   - name: Question
     url: https://calmcalendar.co.uk/#faq
     about: Answers to common questions. If yours is not there, write to support@calmcalendar.co.uk.
