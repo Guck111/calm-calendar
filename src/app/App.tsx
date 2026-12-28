@@ -20,6 +20,7 @@ import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/task
 import { tasksShareAsked } from "@/model/tasks-shared";
 import type { Task } from "@/shared/api/tasks";
 import "@/model/reminders";
+import "@/model/deletions-first";
 import { $savedTitle } from "@/model/saved";
 import { scheduleAsked, windowsShown, type WindowsShown } from "@/model/schedule";
 import type { ScheduleAsked } from "@/shared/api/schedule";

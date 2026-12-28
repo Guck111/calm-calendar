@@ -7,9 +7,9 @@ import { fetchAllPages, type Page, readFresh } from "@/shared/api/pages";
 import { splitRef } from "@/shared/api/ref";
 import type { EventDraft, EventTime } from "@/shared/api/types";
 import { afterEarlierWrites, changesOf, earlierWritesDone, type Split } from "@/shared/api/write-queue";
-import { addDays, toTimeKey } from "@/shared/lib/date";
-import { countBeyondRule, excludedTimes, parseRecurrence, rdateInstants } from "@/shared/lib/rrule";
-import { isDayOf, wallInstant } from "./plan";
+import { addDays } from "@/shared/lib/date";
+import { countBeyondRule, rdateInstants } from "@/shared/lib/rrule";
+import { leftOutOf } from "./left-out";
 
 /** series recurrence rule and when the series starts: both are stored on the master event, occurrences don't have them */
 export type SeriesInfo = { recurrence: string[]; start: EventTime | null };
@@ -49,21 +49,15 @@ export const ruleOccurrences = async (calendarId: string, master: FullEvent, zon
     });
     pageToken = page.nextPageToken;
   } while (pageToken);
-  return [...starts, ...leftOutOccurrences(master, zone)];
+  return starts;
 };
 
-/** The days the rule itself leaves out (EXDATE): Google gives no occurrence there, and they count in COUNT all the same.
- *  Of a rule this app cannot follow nothing is known */
-const leftOutOccurrences = (master: FullEvent, zone: string): Date[] => {
-  const lines = master.recurrence as string[];
-  const start = wallInstant(master.start, zone) as Date;
-  const { rule } = parseRecurrence(lines, start, zone);
-  if (!rule) return [];
-  const isOccurrence = (day: EventTime) => {
-    const at = wallInstant(day, zone) as Date;
-    return toTimeKey(at) === toTimeKey(start) && isDayOf(rule, start, at);
-  };
-  return excludedTimes(lines, zone).filter(isOccurrence).map((day) => instant(day, zone) as Date);
+/** How many occurrences the rule had before a day. The days it leaves out (EXDATE) count in COUNT too, and Google gives no
+ *  occurrence there, unless the day was deleted as well
+ *  @param starts from ruleOccurrences */
+export const countBeforeDay = (starts: Date[], master: FullEvent, zone: string, day: Date): number => {
+  const leftOut = leftOutOf(master, zone).ofRule.map((at) => Number(instant(at, zone)));
+  return [...new Set([...starts.map(Number), ...leftOut])].filter((at) => at < day.getTime()).length;
 };
 
 /** a rule Google gives no occurrence of, every day of it excluded, ends before any day */

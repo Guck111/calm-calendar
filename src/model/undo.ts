@@ -1,7 +1,7 @@
 // "Undo" after move and delete. A move is already saved in Google: undo saves the previous time.
 // A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
 // the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
-import { createEffect, createEvent, createStore, merge, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { DEMO } from "@/shared/api/demo";
 import { t } from "@/shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
@@ -320,6 +320,11 @@ const barRetired = sample({
   filter: (p, retired) => p?.kind === "deleted" && retired.some((c) => keyOf(c) === keyOf(p.change)),
 });
 $pending.reset(barRetired);
+
+/** the deletions Google has not taken yet: those of the log and the one of the bar */
+export const $waitingDeletions = combine($deleteJournal, $pending, (journal, pending) => [...journal, ...exampleOf(pending)]);
+// a save of its series has sent the deletion of the bar: there is nothing to undo any more
+$pending.on(deleteFx, (p, { draft }) => (p?.kind === "deleted" && p.change.draft === draft ? null : p));
 
 /** Google gave a final answer or the person chose to keep the event. An error of the app itself is no answer. */
 const settled = merge([
