@@ -12,8 +12,17 @@ use windows_sys::Win32::UI::WindowsAndMessaging::WM_SHOWWINDOW;
 
 use crate::windowing::args_after_package_update;
 
-/// Registered as the main window is now, then again each time it is shown or hidden
+/// How this run started. Only in a packaged app: another one is not opened again
+struct StartedAtSignIn(bool);
+
 pub fn after_update(app: &AppHandle, at_sign_in: bool) {
+    app.manage(StartedAtSignIn(at_sign_in));
+    follow_main_window(app);
+}
+
+/// Registered as the main window is now, then again each time it is shown or hidden. Also for one made anew (pages.rs)
+pub fn follow_main_window(app: &AppHandle) {
+    let Some(at_sign_in) = app.try_state::<StartedAtSignIn>().map(|start| start.0) else { return };
     let Some(main) = app.get_webview_window(crate::desktop::MAIN) else {
         log::warn!("the app will not open again after an update of its package: no main window");
         return;

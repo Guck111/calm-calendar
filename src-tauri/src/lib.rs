@@ -10,17 +10,25 @@ mod exit;
 mod failure;
 mod feeds;
 mod google;
+mod held;
 mod i18n;
 mod logging;
 mod oauth;
+#[cfg(windows)]
+mod pages;
+#[cfg(windows)]
+mod place;
 mod proxy;
 mod quick;
 mod quit;
 mod reminders;
+mod resent;
 #[cfg(windows)]
 mod restart;
 #[cfg(windows)]
 mod session_end;
+#[cfg(windows)]
+mod revive;
 mod settings;
 #[cfg(windows)]
 mod show_desktop;
@@ -160,6 +168,8 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, reminders: State<'_, reminders::Reminders>, account: Option<String>) -> Result<()> {
     let left = auth.sign_out(&app, account.as_deref())?;
+    app.state::<held::Held>().forget(account.as_deref());
+    app.state::<resent::Unheard>().forget(account.as_deref());
     if let Some(account) = &account {
         desktop::alerts_changed(&app, reminders.forget_account(account).await);
     }
@@ -172,14 +182,17 @@ async fn sign_out(app: AppHandle, auth: State<'_, Auth>, reminders: State<'_, re
 #[tauri::command]
 async fn google_request(
     app: AppHandle,
-    auth: State<'_, Auth>,
+    window: tauri::WebviewWindow,
     account: String,
     method: String,
     path: String,
     query: Option<Vec<(String, String)>>,
     body: Option<Value>,
 ) -> Result<Value> {
-    let result = google::request(&app, &auth, &account, &method, &path, query.unwrap_or_default(), body).await;
+    let (auth, unheard) = (app.state::<Auth>(), app.state::<resent::Unheard>());
+    let same = resent::Request { account: account.clone(), method: method.clone(), path: path.clone(), query: query.clone().unwrap_or_default(), body: body.clone() };
+    let send = google::request(&app, &auth, &account, &method, &path, query.unwrap_or_default(), body);
+    let result = unheard.once(window.label(), same, send).await;
     if let Err(e) = &result
         && google::counts(e)
     {
@@ -400,6 +413,12 @@ fn ask_shown_windows(app: AppHandle) {
     desktop::tell_shown(&app);
 }
 
+/// The page of the main window listens now: what was asked of it while it was not there
+#[tauri::command]
+fn take_held(window: tauri::WebviewWindow, held: State<'_, held::Held>) -> Vec<held::Message> {
+    if window.label() == desktop::MAIN { held.take(std::time::Instant::now()) } else { vec![] }
+}
+
 /// Returns whether autostart is on after the attempt
 #[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> bool {
@@ -584,8 +603,9 @@ async fn schedule_reminders(
     app: AppHandle,
     reminders: State<'_, reminders::Reminders>,
     items: Vec<reminders::Reminder>,
+    unread: Vec<String>,
 ) -> Result<()> {
-    reminders.schedule(items, || config::load_settings(&app).notifications).await;
+    reminders.schedule(items, &unread, || config::load_settings(&app).notifications).await;
     Ok(())
 }
 
@@ -611,9 +631,11 @@ pub fn run() {
     if store::is_store_build() && !webview2_ready() {
         return;
     }
-    tauri::Builder::default()
-        // the log plugin goes first so that errors of other plugins get into it too
-        .plugin(logging::plugin())
+    // the log plugin goes first so that errors of other plugins get into it too
+    let builder = tauri::Builder::default().plugin(logging::plugin());
+    #[cfg(windows)]
+    let builder = builder.manage(pages::Pages::default()).plugin(pages::plugin());
+    builder
         // a second launch (e.g. from a shortcut) doesn't create a second instance, but shows the window
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             quit::call_off(app);
@@ -640,6 +662,8 @@ pub fn run() {
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .manage(quit::Quit::default())
+        .manage(held::Held::default())
+        .manage(resent::Unheard::default())
         .setup(|app| {
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
             logging::lifecycle(logging::Lifecycle::Started, &details);
@@ -664,6 +688,7 @@ pub fn run() {
                 oauth::migrate_legacy(app.handle());
             }
             updater::start(app.handle());
+            held::watch(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
             #[cfg(windows)]
@@ -712,6 +737,7 @@ pub fn run() {
             // the reminder window was closed with Alt+F4, not a button: forget all open reminders
             if let WindowEvent::Destroyed = event
                 && window.label() == desktop::ALERT
+                && !desktop::pages_are_rebuilt(window.app_handle())
             {
                 let app = window.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
@@ -739,6 +765,7 @@ pub fn run() {
             get_desktop,
             set_widget,
             ask_shown_windows,
+            take_held,
             set_autostart,
             set_glass,
             set_solid_main,
@@ -780,6 +807,10 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 exit::prepare(app, &app.state::<Auth>());
+            }
+            // only a quit ends the app, and it has a code: no window may be left while they are made anew (pages.rs)
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
+                api.prevent_exit();
             }
         });
 }

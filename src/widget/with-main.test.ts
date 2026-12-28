@@ -5,7 +5,7 @@ import { fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appStarted, fetchStatusFx as readAccounts } from "@/model/auth";
 import { calendarsTouched, copiesLagFx, eventsChanged, rereadRequested } from "@/model/events";
-import { scheduleAsked as widgetAsks, shareScheduleFx, windowsShown } from "@/model/schedule";
+import { askShownWindowsFx, scheduleAsked as widgetAsks, shareScheduleFx, windowsShown } from "@/model/schedule";
 import { retryFx } from "@/model/sync";
 import { clearCache, markOnline } from "@/shared/api/cache";
 import type { FromJson } from "@/shared/lib/json";
@@ -25,6 +25,9 @@ let events: ReturnType<typeof raw>[];
 let reads: string[];
 let main: Scope | null;
 let widget: Scope;
+/** what Rust answers when asked which windows are on screen; its own message at the start may be lost */
+let onScreen: { widget: boolean; agenda: boolean };
+let told: number;
 
 const status = async (): Promise<AuthStatus> => ({ clientSource: "file", accounts: accounts.map((email) => ({ email, signedIn: true, features: [] })) });
 /** each window goes on by itself, so both are given time to exchange their messages */
@@ -35,17 +38,18 @@ const run = async <T>(unit: EventCallable<T>, { scope, params }: { scope: Scope;
 const asMessage = <T>(payload: T): FromJson<T> => JSON.parse(JSON.stringify(payload));
 
 /** hidden in the tray, as after a start with Windows: nothing but the messages reaches it */
-const startMain = async () => {
-  const scope = fork({
+const startMain = async ({ toldAtStart = true } = {}) => {
+  const scope: Scope = fork({
     handlers: [
       [readAccounts, status],
       [retryFx, () => new Promise(() => {})],
       [copiesLagFx, () => {}],
+      [askShownWindowsFx, () => scopeBind(windowsShown, { scope })({ ...onScreen, number: ++told })],
       [shareScheduleFx, (sent: SharedSchedule) => scopeBind(scheduleShared, { scope: widget })(received(asMessage(sent)))],
     ] as never,
   });
   main = scope;
-  await run(windowsShown, { scope, params: { widget: true, agenda: false, number: 1 } });
+  if (toldAtStart) await run(windowsShown, { scope, params: { ...onScreen, number: ++told } });
   await run(appStarted, { scope });
 };
 const openWidget = async () => {
@@ -71,6 +75,8 @@ beforeEach(() => {
   clearCache();
   markOnline();
   main = null;
+  onScreen = { widget: true, agenda: false };
+  told = 0;
   accounts = ["me@x"];
   events = [raw("Standup")];
   reads = [];
@@ -89,6 +95,26 @@ describe("the widget beside the main window", () => {
     await startMain();
     expect(listed()).toEqual(["Standup"]);
     expect(widget.getState($loading)).toBe(false);
+  });
+
+  it.each(["widget", "agenda"] as const)("the main window never heard that the %s is on screen: its question brings the events", async (window) => {
+    onScreen = { widget: false, agenda: false, [window]: true };
+    await openWidget();
+    await startMain({ toldAtStart: false });
+    expect(widget.getState($loading)).toBe(true);
+    await run(scheduleAsked, { scope: widget });
+    expect(listed()).toEqual(["Standup"]);
+    expect(widget.getState($loading)).toBe(false);
+  });
+
+  it("a hidden window that asks does not make the main window read from Google", async () => {
+    onScreen = { widget: false, agenda: false };
+    await openWidget();
+    await startMain({ toldAtStart: false });
+    reads = [];
+    await run(scheduleAsked, { scope: widget });
+    expect(reads).toEqual([]);
+    expect(widget.getState($loading)).toBe(true);
   });
 
   it("opened later, gets what the main window has without a new read", async () => {

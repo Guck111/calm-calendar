@@ -10,6 +10,9 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- **A window that crashed comes back by itself**: when the part of Windows that draws the app's windows fails (Microsoft Edge WebView2), the window opens again where it was, usually within seconds, and a hidden one stays hidden. Before, the calendar stayed empty until you quit the app and started it again, and nothing was refreshed or reminded of anew. Reminders already planned stay, and a deletion on its way to Google is not sent twice. What was typed in an open form is lost. If a window keeps crashing, the app stops after three times in ten minutes and says so; opening the window tries again.
+- **The desktop widget gets its events also when the windows were slow to open**: since 0.20.8 it could stay on "Loading…" then until the app was started again. The widget, the tray agenda and quick add now ask again by themselves when they are left waiting.
+- **Settings, quick add, the tray agenda and the reminder window are tried again** when Windows refuses to open them the first time on a busy computer.
 - **A day you deleted from a series stays deleted when you change the whole series**: after you gave a series another time, day, time zone or repeat, Google brought the deleted days back, without a word. Now they stay deleted, the ones deleted on your phone too, and your guests get no extra email about them.
 
 ## 0.21.2 — 2026-12-28

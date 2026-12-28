@@ -5,7 +5,7 @@
 use crate::config;
 use crate::desktop;
 use crate::error::{Error, Result};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 pub const QUICK: &str = "quick";
@@ -77,29 +77,24 @@ fn position(app: &AppHandle) -> Option<tauri::PhysicalPosition<i32>> {
     Some(crate::windowing::quick_position(monitor.work_area(), monitor.scale_factor(), SIZE.0))
 }
 
+pub fn window(app: &AppHandle) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
+    WebviewWindowBuilder::new(app, QUICK, tauri::WebviewUrl::App("index.html?window=quick".into()))
+        .title(crate::desktop::app_title(app))
+        .inner_size(SIZE.0, SIZE.1)
+        .resizable(false)
+        .decorations(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+}
+
 pub fn show(app: &AppHandle) {
     let w = match app.get_webview_window(QUICK) {
         Some(w) => w,
         None => {
-            let built = tauri::WebviewWindowBuilder::new(app, QUICK, tauri::WebviewUrl::App("index.html?window=quick".into()))
-                .title(crate::desktop::app_title(app))
-                .inner_size(SIZE.0, SIZE.1)
-                .resizable(false)
-                .decorations(false)
-                .skip_taskbar(true)
-                .always_on_top(true)
-                .visible(false)
-                .build();
-            match built {
-                Ok(w) => {
-                    desktop::round_corners(&w);
-                    w
-                }
-                Err(e) => {
-                    log::error!("quick add window: {e}");
-                    return;
-                }
-            }
+            let Some(w) = desktop::make(app, QUICK, desktop::AT_ONCE, || window(app).build()) else { return };
+            desktop::round_corners(&w);
+            w
         }
     };
     if let Some(pos) = position(app) {
@@ -108,6 +103,7 @@ pub fn show(app: &AppHandle) {
     let _ = app.emit_to(QUICK, "quick-shown", ());
     let _ = w.show();
     let _ = w.set_focus();
+    desktop::page_opened(app, QUICK);
 }
 
 pub fn hide(app: &AppHandle) {
@@ -122,7 +118,7 @@ pub fn lost_focus(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         let focused = app.get_webview_window(QUICK).and_then(|w| w.is_focused().ok()).unwrap_or(false);
-        if !focused {
+        if !focused && !desktop::pages_are_rebuilt(&app) {
             hide(&app);
         }
     });

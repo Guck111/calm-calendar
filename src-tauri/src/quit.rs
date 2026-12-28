@@ -28,6 +28,10 @@ impl Quit {
         begins
     }
 
+    pub fn is_quitting(&self) -> bool {
+        self.unanswered.lock().unwrap().is_some()
+    }
+
     pub fn answered(&self, window: &str) {
         if let Some(unanswered) = self.unanswered.lock().unwrap().as_mut() {
             unanswered.remove(window);
@@ -191,6 +195,7 @@ mod tests {
     #[tokio::test]
     async fn a_window_that_does_not_answer_holds_the_app_no_longer_than_the_limit() {
         let quit = quitting(&["main", "widget"]);
+        assert!(quit.is_quitting());
         quit.answered("widget");
         let started = std::time::Instant::now();
         assert!(quit.may_go(SHORT).await);
@@ -210,6 +215,7 @@ mod tests {
         let started = std::time::Instant::now();
         let (goes, called_off) = tokio::join!(quit.may_go(LONG), async { quit.call_off() });
         assert_eq!((goes, called_off), (false, true));
+        assert!(!quit.is_quitting());
         assert!(started.elapsed() < LONG / 2);
         assert!(!quit.call_off());
         assert!(quit.begin(std::iter::empty()));

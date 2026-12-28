@@ -15,7 +15,7 @@ import { cx } from "@/ui/Button";
 import { Video } from "@/ui/icons";
 import g from "@/ui/WindowGlass.module.css";
 import { EVENT_COLORS } from "@/shared/lib/colors";
-import { $colors, $loadFailed, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "@/widget/model";
+import { $colors, $loadFailed, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested, windowShown } from "@/widget/model";
 import { $offlineText } from "@/model/connection";
 import { DueTasks, TaskError } from "@/widget/DueTasks";
 import { useSmallWindow } from "@/widget/useSmallWindow";
@@ -37,7 +37,7 @@ const when = (e: ShownEvent, day: Date): string => {
 };
 
 export const AgendaWindow = () => {
-  const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
+  const [tick, refresh, shown] = useUnit([minuteTicked, refreshRequested, windowShown]);
   const [status, unread, signedIn, now, events, colors, failed, loading, tasks, tasksWaiting] = useUnit([
     $status,
     $statusUnread,
@@ -56,7 +56,10 @@ export const AgendaWindow = () => {
 
   useEffect(() => {
     // current time on every show; the main window sends fresh events by itself
-    const offShown = subscribe("agenda-shown", () => tick(new Date()));
+    const offShown = subscribe("agenda-shown", () => {
+      tick(new Date());
+      shown();
+    });
     const timer = window.setInterval(() => tick(new Date()), 30_000);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     window.addEventListener("keydown", onKey);
@@ -67,7 +70,7 @@ export const AgendaWindow = () => {
     };
   },
   // Stryker disable next-line ArrayDeclaration: the unit never changes, so any list runs the effect once
-  [tick]);
+  [tick, shown]);
 
   const color = (e: ShownEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;

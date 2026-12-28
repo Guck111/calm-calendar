@@ -90,6 +90,34 @@ test.describe("an event deleted", () => {
     });
   }
 
+  for (const gone of ["network", "app"]) {
+    test(`before the calendar it was saved to is read again, with the ${gone} gone at once: neither calendar has it`, async ({ desktop, t }) => {
+      test.skip(true, "part 1 of the local base: today the deletion goes to the calendar the event left, and the event comes back");
+      const main = await desktop.open();
+      await eventBlock(main, "Dentist").click();
+      await dialog(main).getByRole("button", { name: t.editor.edit }).click();
+      await dialog(main).getByRole("combobox", { name: t.common.calendar }).selectOption({ label: "Fitness" });
+      const answer = desktop.hold((r) => r.method === "GET" && r.path.endsWith("/fitness/events"));
+      await choose(main, t.common.save);
+      await expect(dialog(main)).toBeHidden();
+      await expect.poll(() => desktop.waiting).toBeGreaterThan(0);
+      desktop.offline = gone === "network";
+      await pressDelete(main, t, "Dentist");
+      await expect(undoLine(main)).toContainText(t.editor.undoDeleted("Dentist"));
+      if (gone === "network") await desktop.quit();
+      else await desktop.end();
+      answer();
+
+      desktop.offline = false;
+      const again = await desktop.open();
+      await expect(eventBlock(again, "Spanish class")).toBeVisible();
+      await expect.poll(() => desktop.titles("fitness")).not.toContain("Dentist");
+      await expect(eventBlock(again, "Dentist")).toHaveCount(0);
+      expect(await desktop.titles(ME)).not.toContain("Dentist");
+      expect(desktop.writes(desktop.accepted())).toEqual(["POST p1", "DELETE p1"]);
+    });
+  }
+
   test("then the account signed out and in again: it does not come back", async ({ desktop, t }) => {
     const main = await desktop.open();
     await pressDelete(main, t, "Dentist");
