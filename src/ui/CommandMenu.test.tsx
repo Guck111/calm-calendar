@@ -333,6 +333,16 @@ describe("running a command", () => {
     expect(scope.getState($draft)).toMatchObject({ calendarId: SHARED, title: "Lunch", startTime: "14:00" });
   });
 
+  it("the other commands do not wait for the calendars", async () => {
+    const scope = await appScope({ calendars: [] });
+    renderIn(scope, <CommandMenu />);
+    ctrlK();
+    type("nov 20");
+    press("Enter");
+    expect(scope.getState($cursor)).toEqual(new Date(2026, 10, 20));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("Search looks for the text and moves to the search field", async () => {
     const { scope } = await show();
     const asked = watch(scope, searchRequested);
