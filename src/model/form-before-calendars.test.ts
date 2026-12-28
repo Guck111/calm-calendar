@@ -5,8 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AccessRole, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
-import { $draft, $editorError, createClicked, draftChanged, draftOpened, editorClosed, eventOpened, saveClicked, saveFx, slotClicked } from "./editor";
-import { newDraft } from "./event-draft";
+import { $draft, $editorError, createClicked, draftChanged, editorClosed, eventOpened, saveClicked, saveFx, slotClicked } from "./editor";
 import { fetchStatusFx, sessionLost, signInFx } from "./auth";
 
 const [MINE, FAMILY, WORK] = ["me@x\u0000primary", "me@x\u0000family", "work@x\u0000primary"];
@@ -27,14 +26,10 @@ const type = (scope: Scope, patch: Partial<EventDraft>) => allSettled(draftChang
 const calendarIn = (scope: Scope) => scope.getState($draft)?.calendarId;
 
 const AT = new Date(2026, 10, 4, 14);
-/** quick add, Ctrl+K and the widget send the form a draft with no calendar when their own list has not come */
-const sent = (): EventDraft => ({ ...newDraft("", AT, false), title: "Plan the trip" });
-
 describe("the form of a new event opened before the calendars came", () => {
   it.each<[string, (scope: Scope) => Promise<unknown>]>([
     ["with the button", (scope) => allSettled(createClicked, { scope })],
     ["at an empty time", (scope) => allSettled(slotClicked, { scope, params: { start: AT } })],
-    ["from quick add, Ctrl+K or the widget", (scope) => allSettled(draftOpened, { scope, params: sent() })],
   ])("%s: it is saved to the first calendar, with what was typed", async (_, open) => {
     const { scope, saves, calendarsCome } = start();
     await open(scope);
@@ -99,13 +94,6 @@ describe("the form of a new event opened before the calendars came", () => {
     await type(scope, { title: "Plan the trip" });
     await allSettled(signInFx, { scope, params: undefined });
     await allSettled(calendarsRequested, { scope });
-    expect(scope.getState($draft)).toMatchObject({ calendarId: MINE, title: "Plan the trip" });
-  });
-
-  it("a draft that comes with no calendar when they are here already gets the first one", async () => {
-    const { scope, calendarsCome } = start();
-    await calendarsCome(calendar(MINE));
-    await allSettled(draftOpened, { scope, params: sent() });
     expect(scope.getState($draft)).toMatchObject({ calendarId: MINE, title: "Plan the trip" });
   });
 

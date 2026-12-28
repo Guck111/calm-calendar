@@ -174,6 +174,19 @@ describe("quick add", () => {
     expect(onCreate).not.toHaveBeenCalled();
   });
 
+  it("Ctrl+Enter before the calendars came keeps the line: the one named in it is not known yet", () => {
+    const { input, onExpand } = show({ calendars: [] });
+    type(input, "tomorrow 7pm gym #work");
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    expect(screen.getByText(t.errors.noWritableCalendar)).toBeTruthy();
+    expect(onExpand).not.toHaveBeenCalled();
+    expect(input.value).toBe("tomorrow 7pm gym #work");
+    cleanup();
+    const later = show();
+    fireEvent.keyDown(later.input, { key: "Enter", ctrlKey: true });
+    expect(later.onExpand).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "work", title: "Gym" }));
+  });
+
   it("a line without a title asks for one; typing takes the message away", async () => {
     const { input, onCreate } = show();
     type(input, "tomorrow 7pm");
