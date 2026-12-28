@@ -1,18 +1,41 @@
 // What a window on the widget model (widget, tray agenda, quick add) does while it is open: reads the accounts
 // when it opens and follows the other windows. A sign-in or sign-out is followed by each of them.
 import { useUnit } from "effector-react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { broadcast, subscribe } from "@/shared/api/bus";
 import { onEventsChanged } from "@/shared/api/changes";
 import { received, type SharedSchedule } from "@/shared/api/schedule";
 import type { SharedTasks } from "@/shared/api/tasks";
-import { authChanged, monthShown, scheduleAsked, scheduleShared, scheduleShown, tasksAsked, tasksShared, widgetStarted } from "./model";
+import { $timesShown, $waiting, authChanged, monthShown, scheduleAsked, scheduleShared, scheduleShown, tasksAsked, tasksShared, widgetStarted } from "./model";
 
 type Follows = {
   /** a window that shows tasks too. Said by every window: one that forgets it would show none */
   schedule: boolean;
   /** a window with the month grid: it asks for the events of the shown month too */
   month?: boolean;
+};
+
+/** A message may be lost while the windows are made, so a window left waiting asks again, ever more rarely. After the last
+ *  time the main window has nothing to say; the window asks anew when it comes on screen */
+const ASK_AGAIN_MS = [5, 10, 20, 40, 80, 160, 300].map((seconds) => seconds * 1000);
+
+const useAskAgain = (ask: () => void): void => {
+  const [waiting, shown] = useUnit([$waiting, $timesShown]);
+
+  useEffect(() => {
+    if (!waiting) return;
+    let timer: number | undefined;
+    const askIn = ([pause, ...later]: number[]) => {
+      if (pause === undefined) return;
+      timer = window.setTimeout(() => {
+        ask();
+        askIn(later);
+      }, pause);
+    };
+    if (shown > 0) ask();
+    askIn(ASK_AGAIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, shown, ask]);
 };
 
 export const useSmallWindow = ({ schedule, month = false }: Follows): void => {
@@ -26,6 +49,12 @@ export const useSmallWindow = ({ schedule, month = false }: Follows): void => {
     scheduleShown,
     monthShown,
   ]);
+
+  const askAgain = useCallback(() => {
+    ask();
+    if (schedule) askTasks();
+  }, [ask, askTasks, schedule]);
+  useAskAgain(askAgain);
 
   useEffect(() => {
     if (schedule) showSchedule();

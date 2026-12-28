@@ -23,6 +23,7 @@ export const widgetStarted = createEvent();
 export const authChanged = createEvent();
 /** the window came on screen again: nothing is read from Google for that */
 export const windowShown = createEvent();
+export const $timesShown = createStore(0).on(windowShown, (times) => times + 1);
 /** "Could not load" was clicked: the main window reads everything again */
 export const refreshRequested = createEvent();
 export const minuteTicked = createEvent<Date>();
@@ -182,6 +183,11 @@ export const $monthEvents = $schedule.map((schedule) => (schedule ? [...(schedul
 export const $loadFailed = $schedule.map((schedule) => schedule?.failed ?? false);
 /** the events have not come yet: no events means nothing yet */
 export const $loading = combine($schedule, $signedIn, (schedule, signedIn) => signedIn && !schedule?.events && !schedule?.failed);
+
+/** what this window shows has not come from the main one: quick add shows the calendars alone */
+export const $waiting = combine($loading, $signedIn, $calendarsTried, $showsSchedule, (loading, signedIn, tried, showsSchedule) =>
+  showsSchedule ? loading : signedIn && !tried,
+);
 
 sample({ source: $schedule, fn: (schedule) => schedule?.offlineSince ?? null, target: $offlineSince });
 sample({ source: $schedule, fn: (schedule) => schedule?.calendarsSavedAt ?? null, target: $cachedCalendarsAt });

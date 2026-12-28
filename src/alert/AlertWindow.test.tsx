@@ -20,8 +20,9 @@ vi.mock("@/shared/api/bus", async (real) => ({
   get inTauri() {
     return mocks.tauri;
   },
-  subscribe: (name: string, handler: () => void) => {
+  subscribe: (name: string, handler: () => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
+    listening?.();
     return () => mocks.listeners.delete(name);
   },
 }));

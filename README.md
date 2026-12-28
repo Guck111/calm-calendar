@@ -126,6 +126,7 @@ npm run tauri build    # installers in src-tauri\target\release\bundle\
 
 - `CALM_DEMO_AGENDA=1 npx tauri dev` opens the tray agenda without the tray.
 - `CALM_DEMO_ALERT=1 npx tauri dev` shows the hard-to-miss alert without a Google event.
+- `CALM_DEMO_SLOW_WIDGET=3000 npx tauri dev` makes the window of the widget take three seconds, as on a busy computer.
 - `npm run dev`, then `/?crash=1` (or `/?window=widget&crash=1`) shows the window error screen. Only in the dev server.
 
 ### Releases
@@ -194,7 +195,7 @@ The real app on Windows, without Google: a debug build where sign-in and Google 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/msedgedriver.ps1    # Edge WebDriver for the installed WebView2, again after WebView2 updates
 npm run build:app-e2e                                                # debug build with mock data
-npm run test:app                                                     # main window, widget, alert, tray agenda, log, first-start card, widget and launch switches, Ctrl+Z, tasks and dragging one onto a day, crashed pages
+npm run test:app                                                     # main window, widget, alert, tray agenda, log, first-start card, widget and launch switches, Ctrl+Z, tasks and dragging one onto a day, crashed pages, a slow start
 ```
 
 Tests are in `e2e/app/*.app.mjs`. In CI (`app-tests` workflow): on pull requests that change the app, every Monday, and by hand (Actions → app-tests → Run workflow). The workflow starts on every pull request: one that doesn't change the app skips the tests, and its `app` check still counts as passed, so `app` can be a required check; on a failure the test app's log is saved as the `app-log` artifact. The tests open windows and take focus, so locally run them when the computer is free.

@@ -3,7 +3,8 @@
 // a small window asks; quick add gets its calendars the same way.
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { worthRetrying } from "@/shared/api/bridge";
-import { broadcast } from "@/shared/api/bus";
+import { broadcast, inTauri } from "@/shared/api/bus";
+import { invoke } from "@/shared/api/invoke";
 import { changeEvents, covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "@/shared/api/load";
 import { gridOf, schedulePeriod, shownPart, type ScheduleAsked, type SharedSchedule } from "@/shared/api/schedule";
 import type { AppError, Calendar } from "@/shared/api/types";
@@ -21,6 +22,12 @@ export type WindowsShown = { widget: boolean; agenda: boolean; number: number };
 export const windowsShown = createEvent<WindowsShown>();
 /** a small window listens now, or the widget is turned to another month */
 export const scheduleAsked = createEvent<ScheduleAsked>();
+/** Rust tells again. A message of its own may be lost while the windows are made, and then nothing is read for them */
+export const askShownWindowsFx = createEffect(async () => {
+  if (inTauri) await invoke("ask_shown_windows");
+});
+// the question itself does not tell that its window is on screen: the page of a hidden one asks too
+sample({ clock: scheduleAsked, fn: () => undefined, target: askShownWindowsFx });
 
 // Stryker disable next-line ObjectLiteral: a window nothing was told of is not shown either
 const $windows = createStore<WindowsShown>({ widget: false, agenda: false, number: 0 })

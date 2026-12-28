@@ -63,8 +63,8 @@ export const AlertWindow = () => {
   }, []);
 
   useEffect(() => {
-    load();
-    const off = subscribe("alerts-changed", load);
+    // read once it listens: a reminder that came just before would be missed
+    const off = subscribe("alerts-changed", load, load);
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => {
       off();

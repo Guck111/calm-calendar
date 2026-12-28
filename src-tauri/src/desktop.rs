@@ -123,9 +123,14 @@ fn shown_windows<R: Runtime>(app: &AppHandle<R>) -> ShownWindows {
     ShownWindows { widget: shown(WIDGET), agenda: shown(AGENDA), number }
 }
 
-/// To the main window: after each change, and when it asks at its start
+/// To the main window: after each change, and when it asks. From a thread of its own: the page's listener is put there
+/// through the queue of the main thread, which stands still while the windows are made, and a message the main thread
+/// sends itself passes that queue by. It would come before the listener and be lost
 pub fn tell_shown<R: Runtime>(app: &AppHandle<R>) {
-    let _ = app.emit_to(MAIN, "windows-shown", shown_windows(app));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _ = app.emit_to(MAIN, "windows-shown", shown_windows(&app));
+    });
 }
 
 /// On the main thread, right after the window library has changed the window there
@@ -462,9 +467,31 @@ fn title_for(identifier: &str) -> String {
 /// The windows of tauri.conf.json, "create": false there: Tauri would open them before the app's own setup
 fn open_config_windows(app: &AppHandle) -> tauri::Result<()> {
     for config in &app.config().app.windows {
+        #[cfg(all(windows, debug_assertions))]
+        slow_window(&config.label);
         WebviewWindowBuilder::from_config(app, config)?.build()?;
     }
     Ok(())
+}
+
+/// Development build only: `CALM_DEMO_SLOW_WIDGET=3000` makes the window of the widget take so many ms, as on a busy
+/// computer. Messages of Windows go on meanwhile, as while WebView2 is waited for, so the page of the main window loads
+#[cfg(all(windows, debug_assertions))]
+fn slow_window(label: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage};
+    let asked = std::env::var("CALM_DEMO_SLOW_WIDGET").ok().and_then(|ms| ms.parse().ok());
+    let Some(ms) = asked.filter(|_| label == WIDGET) else { return };
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < until {
+        let mut message = MSG::default();
+        while unsafe { PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE) } != 0 {
+            unsafe {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
 }
 
 #[cfg(windows)]
@@ -693,7 +720,7 @@ mod tests {
         let mut last = 0;
         let mut comes = || {
             tell_shown(app.handle());
-            let message: serde_json::Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+            let message: serde_json::Value = serde_json::from_str(&told.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
             let number = message["number"].as_u64().unwrap();
             assert!(number > last);
             last = number;
