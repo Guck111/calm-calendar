@@ -38,6 +38,14 @@ test("a page that crashed comes back with the calendar, its window and the other
   assert.match(readLog(), /page of main: Page kind 1 .*-> Reload/);
 });
 
+test("the page of the window in front has the keyboard again after a crash", async () => {
+  // the reminder opened last and took the focus
+  await pages.alert.waitFor("document.hasFocus()");
+  await crashPage(pages.alert);
+  const { alert } = await waitForPages(DEBUG_PORT, ["alert"], "before");
+  await alert.waitFor("document.hasFocus()");
+});
+
 test("with the engine gone every window comes back where it was, the open reminder too, and the app goes on", async () => {
   const windows = await shownWindows(app.pid);
   const engine = await engineProcess(app.pid);
@@ -51,7 +59,6 @@ test("with the engine gone every window comes back where it was, the open remind
 });
 
 test("a page that keeps crashing is given up, and the app says so over its window", async () => {
-  // the engine is a new one: the crash of the first test does not count
   for (let falls = 0; falls < 3; falls++) {
     const { widget } = await waitForPages(DEBUG_PORT, ["widget"], falls ? "before" : undefined);
     await widget.evaluate("window.before = true");

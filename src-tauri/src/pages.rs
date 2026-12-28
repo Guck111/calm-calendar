@@ -2,9 +2,11 @@
 //! of the main window nothing is read from Google, reminded of anew or sent. What to do is decided in revive.rs.
 //! The app itself is never restarted for it: Rust keeps the reminders and the requests on their way to Google
 
+use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::plugin::{Builder, TauriPlugin};
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, Webview, WebviewWindow, Wry};
 use tauri_plugin_window_state::AppHandleExt;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -29,6 +31,8 @@ pub struct Pages {
     revival: Mutex<Revival>,
     /// kept until every window is made: after a failed attempt some of the old ones are gone already
     places: Mutex<Option<Places>>,
+    /// windows whose page is on its way back
+    reloaded: Mutex<HashSet<String>>,
 }
 
 impl Pages {
@@ -43,7 +47,23 @@ impl Pages {
 
 /// Every window, also one made anew, has its page watched from the start
 pub fn plugin() -> TauriPlugin<Wry> {
-    Builder::new("pages").on_webview_ready(watch).build()
+    Builder::new("pages")
+        .on_webview_ready(watch)
+        .on_page_load(|webview, load| {
+            if load.event() == PageLoadEvent::Finished {
+                give_keyboard_back(webview);
+            }
+        })
+        .build()
+}
+
+/// The page that died took the keyboard with it, though its window stays in front: the keys would do nothing, and quick
+/// add and the tray agenda would not notice that the person left them
+fn give_keyboard_back(webview: &Webview) {
+    let was_reloaded = webview.state::<Pages>().reloaded.lock().unwrap().remove(webview.label());
+    if was_reloaded && webview.window().is_focused().unwrap_or(false) {
+        let _ = webview.set_focus();
+    }
 }
 
 fn watch(webview: Webview) {
@@ -157,6 +177,7 @@ fn reload(app: &AppHandle, window: &WebviewWindow) {
     let app = app.clone();
     let label = window.label().to_owned();
     let engine_number = app.state::<Pages>().revival.lock().unwrap().engine_number();
+    app.state::<Pages>().reloaded.lock().unwrap().insert(label.clone());
     let _ = window.with_webview(move |page| {
         if let Err(e) = unsafe { page.controller().CoreWebView2().and_then(|core| core.Reload()) } {
             failed(&app, &label, engine_number, Failure::Engine, &format!("reload refused {:#x}", e.code().0));

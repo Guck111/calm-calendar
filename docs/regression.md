@@ -509,7 +509,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 ### Errors and the log
 - Load problems name the failed calendars. Auto: `e2e/ui/sync.e2e.ts` "Google answers 503: an error with Retry".
 - A window crash offers Restart. Auto: `e2e/ui/app.e2e.ts` "the main window offers to restart instead of a blank page".
-- A page that crashed comes back by itself, its window and the other pages as they were. Auto: `e2e/app/crash.app.mjs` "a page that crashed comes back with the calendar".
+- A page that crashed comes back by itself, its window and the other pages as they were. Auto: `e2e/app/crash.app.mjs` "a page that crashed comes back with the calendar", `e2e/app/crash.app.mjs` "the page of the window in front has the keyboard again".
 - With the whole engine gone every window comes back in its place, an open reminder too, and the app is the same process. Auto: `e2e/app/crash.app.mjs` "with the engine gone every window comes back where it was".
 - A page that keeps crashing is given up after three times and the app says so; opening the window tries again. Auto: `e2e/app/crash.app.mjs` "a page that keeps crashing is given up", `src-tauri/src/revive.rs` "a_window_given_up_starts_afresh_when_the_person_opens_it".
 - After a crash hidden windows stay hidden, a maximized or minimized main window stays so, and the focus stays in the other program. Claude: end the browser process of WebView2 (`msedgewebview2.exe` without `--type`) of the near-production build in each state.
