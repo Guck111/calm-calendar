@@ -125,9 +125,9 @@ describe("'this and following'", () => {
     expect(plan).toMatchObject({ kind: "series", patch: { start: { dateTime: at(2, 13) } } });
   });
 
-  it("a new rule from the form is taken as is", () => {
+  it("a new rule from the form is taken as is, with the days Google has left out by now", () => {
     const edited = occurrence({ recurrence: ["RRULE:FREQ=DAILY"] });
-    expect(followingRecurrence(edited, master, 7)).toEqual(["RRULE:FREQ=DAILY"]);
+    expect(followingRecurrence(edited, master, 7)).toEqual(["RRULE:FREQ=DAILY", "EXDATE:20261104T110000Z"]);
   });
 
   it("a weekly rule with one day follows the move", () => {

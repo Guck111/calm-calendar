@@ -8,10 +8,10 @@ import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
 import { notInGoogle } from "@/shared/api/repeated-save";
-import type { AppError, Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
+import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore, withDeletedDays } from "./plan";
+import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, newEnd, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore, withDeletedDays } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
@@ -103,7 +103,7 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   // Stryker disable next-line ArrayDeclaration: a line that is no rule has no count, like no lines
-  const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
+  const needCount = split && (!recurrenceEdited(draft) || newEnd(draft, master)?.kind === "count") && hasCount(master.recurrence ?? []);
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
@@ -127,7 +127,21 @@ const refuse = async (send: Send, draft: EventDraft): Promise<never> => {
  *  series that may be in it again was */
 export type SavedFollowing = { newSeries?: true; mayBeBack?: Date[] };
 
+/** a save sent again after a lost answer finds the series changed and no trace of its deleted days: what the earlier one
+ *  could not keep away for certain is told by the one that ends well */
 export const saveFollowing = async (write: Write, draft: EventDraft): Promise<SavedFollowing> => {
+  const doubts = [...(draft.mayBeBack ?? [])];
+  try {
+    const { newSeries } = await changeOrSplit(write, draft, doubts);
+    const days = [...new Set(doubts.map((day) => Number(instant(day))))].map((day) => new Date(day));
+    return { ...(newSeries ? { newSeries } : {}), ...(days.length ? { mayBeBack: days } : {}) };
+  } catch (e) {
+    const { draft: progress } = toAppError(e);
+    throw progress && doubts.length ? withProgress(e, { ...progress, mayBeBack: doubts }) : e;
+  }
+};
+
+const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[]): Promise<SavedFollowing> => {
   const { send, goes, split: tellSplit, leaveOut } = write;
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
@@ -135,10 +149,10 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<Sa
   const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
   if (isCutOff) await refuse(send, draft);
   const plan = planFollowing(draft, master, countBefore, days, last);
-  const mayBeBack = plan.mayBeBack.length ? { mayBeBack: plan.mayBeBack.map((day) => instant(day, zone) as Date) } : {};
+  doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {
     await changeWhole(send, calendarId, draft, master, plan);
-    return mayBeBack;
+    return {};
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
@@ -171,7 +185,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<Sa
       });
     } else goes(old);
     carried.forEach((id) => goes({ calendarId, id }));
-    return { newSeries: true, ...mayBeBack };
+    return { newSeries: true };
   };
   try {
     // an event that does not repeat has no days

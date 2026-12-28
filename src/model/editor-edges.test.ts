@@ -5,6 +5,7 @@ import { respondToEvent } from "@/shared/api/attendance";
 import { deleteOccurrence } from "@/shared/api/event-delete";
 import { saveEditedEvent } from "@/shared/api/event-save";
 import { loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
+import { splitRef } from "@/shared/api/ref";
 import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { addDays } from "@/shared/lib/date";
@@ -98,17 +99,35 @@ describe("real request handlers", () => {
     expect(vi.mocked(loadSeriesOf)).toHaveBeenCalledWith(occurrence);
   });
 
+  const signedIn = async (email: string) => {
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] })]] });
+    await allSettled(fetchStatusFx, { scope });
+    return scope;
+  };
+  const inWords = (day: Date) =>
+    dateFormat({ day: "numeric", month: "long", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" as const }) }).format(day);
   it.each([
     ["past ones are not named", [-9, -1], undefined],
     ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
     ["today counts, of many the first three are named", [0, 4, 1, 3, 2], [0, 1, 2, undefined]],
   ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
     const day = (n: number) => addDays(new Date(new Date().setHours(0, 0, 0, 0)), n);
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: days.map(day) });
-    const scope = fork();
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [...days, ...days].map(day) });
+    const scope = await signedIn(splitRef(base.calendarId).account);
     await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
-    const dates = named?.map((n) => (n === undefined ? "…" : dateFormat({ day: "numeric", month: "long" }).format(day(n)))).join(", ");
+    const dates = named?.map((n) => (n === undefined ? "…" : inWords(day(n)))).join(", ");
     expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates) : null);
+  });
+
+  it("such days of another year are named with it, and none once the account has signed out", async () => {
+    const day = addDays(new Date(), 400);
+    vi.mocked(saveEditedEvent).mockResolvedValue({ mayBeBack: [day] });
+    for (const email of [splitRef(base.calendarId).account, "other@x"]) {
+      const scope = await signedIn(email);
+      await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+      const expected = t.errors.deletedMayBeBack("Yoga", dateFormat({ day: "numeric", month: "long", year: "numeric" }).format(day));
+      expect(scope.getState($actionError)).toBe(email === "other@x" ? null : expected);
+    }
   });
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {

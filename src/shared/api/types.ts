@@ -199,6 +199,8 @@ export type EventDraft = {
    *  give back. Set, even empty, once a save changed the whole series or may have: the opened day was its first one,
    *  wherever the series starts now */
   answersBack?: DayAnswers[];
+  /** days deleted from the series that an earlier save, whose end is not known, may have brought back */
+  mayBeBack?: EventTime[];
 };
 
 /** a day of a series, the guests whose answer to it a change of the series replaced, with that answer, and the same

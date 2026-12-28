@@ -230,7 +230,8 @@ describe("a day deleted from a series stays deleted when the whole series is mov
     it.each([
       ["to every day: missing on its date", WEEKDAYS, "RRULE:FREQ=DAILY", "2026-11-03", "2026-11-12", [9, 10, 11, 13, 14, 15]],
       ["to every Tuesday: the days it kept are all there", WEEKDAYS, "RRULE:FREQ=WEEKLY;BYDAY=TU", "2026-11-03", "2026-11-09", [10]],
-      ["from Mondays to Tuesdays: no Tuesday was deleted", "RRULE:FREQ=WEEKLY;BYDAY=MO", "RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=9", "2026-11-03", "2026-11-09", [10]],
+      ["from Mondays to Tuesdays, with another end: missing that week", "RRULE:FREQ=WEEKLY;BYDAY=MO", "RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=9", "2026-11-03", "2026-11-09", []],
+      ["from Mondays to Tuesdays and Thursdays: neither was deleted", "RRULE:FREQ=WEEKLY;BYDAY=MO", "RRULE:FREQ=WEEKLY;BYDAY=TU,TH", "2026-11-03", "2026-11-09", [10, 12]],
       ["to a rule the form cannot follow: it may be back, as the app cannot tell where it is now", WEEKDAYS, "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,2,3,4,5", "2026-11-02", "2026-11-12", undefined],
     ])("%s", async (_, rule, edited, start, deleted, left) => {
       put({ recurrence: [rule] });
@@ -655,6 +656,15 @@ describe("a series split from a later day is made without its deleted days", () 
     expect(writes()[0].body.recurrence).toEqual([WEEKDAYS, "EXDATE;TZID=Europe/Warsaw:20261112T080000"]);
   });
 
+  it("a date added on a day of a rule the app cannot read stays deleted when the time is the same", async () => {
+    const recurrence = ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU;BYSETPOS=1", "RDATE;TZID=Europe/Warsaw:20261116T080000", "EXDATE;TZID=Europe/Warsaw:20261116T080000"];
+    put();
+    const form = { ...opened("2026-11-09"), recurrence, originalRecurrence: recurrence };
+    put({ recurrence });
+    await save({ title: "Diving" }, form);
+    expect(writes()[0].body.recurrence).toEqual([recurrence[0], recurrence[2]]);
+  });
+
   it("a rule with several times a day keeps a day left out at one of them", async () => {
     const recurrence = ["RRULE:FREQ=DAILY;BYHOUR=8,12", "EXDATE;TZID=Europe/Warsaw:20261112T120000"];
     put();
@@ -785,22 +795,108 @@ describe("a deleted day is hidden only when it is certain where it is now", () =
   });
 });
 
+describe("the repeat edited in the form", () => {
+  const edited = (lines: string[], over: Partial<EventDraft> = {}) => ({ ...over, recurrence: lines, recurrenceChosen: true });
+
+  it.each(["2026-11-02", "2026-11-09"])("no repeat any more, from %s: nothing is left out and no day is named", async (day) => {
+    put({ recurrence: ["RRULE:FREQ=DAILY", "EXDATE;TZID=Europe/Warsaw:20261117T080000"] });
+    remove("2026-11-16");
+    const outcome = await save(edited([]), opened(day));
+    expect(writes()[0].body.recurrence).toEqual([]);
+    expect(outcome?.mayBeBack).toBeUndefined();
+  });
+
+  it.each([
+    ["every Monday to Tuesday", "2026-11-02", "RRULE:FREQ=WEEKLY;BYDAY=MO", "2026-11-16", "2026-11-03", "RRULE:FREQ=WEEKLY;BYDAY=TU", "20261117"],
+    ["the 30th of a month to the 28th", "2026-11-30", "RRULE:FREQ=MONTHLY", "2026-12-30", "2026-11-28", "RRULE:FREQ=MONTHLY", "20261228"],
+  ])("%s, and only its end changed besides: the deleted day goes along", async (_, first, rule, deleted, to, moved, out) => {
+    put({ start: at(first, "08:00"), end: at(first, "08:30"), recurrence: [rule] });
+    events.push({ id: "gone", iCalUID: "s@google.com", recurringEventId: "s", status: "cancelled", originalStartTime: at(deleted, "08:00") });
+    await save(edited([`${moved};COUNT=6`], { startDate: to, endDate: to }), opened(first));
+    expect(writes()[0].body.recurrence).toEqual([`${moved};COUNT=6`, `EXDATE;TZID=Europe/Warsaw:${out}T080000`]);
+  });
+
+  it("a series that starts at half a minute keeps its deleted days when only the repeat is changed", async () => {
+    const half = (clock: string): EventTime => ({ dateTime: (instant(at("2026-11-02", clock)) as Date).toISOString().replace(":00.000Z", ":30.000Z"), timeZone: WARSAW });
+    put({ recurrence: ["RRULE:FREQ=DAILY"], start: half("08:00"), end: half("08:30") });
+    remove("2026-11-04");
+    await save(edited(["RRULE:FREQ=DAILY;COUNT=5"]));
+    expect(shown("2026-11-01", "2026-11-30")).toEqual(november([2, 3, 5, 6], "08:00"));
+  });
+
+  it("a day moved on its own and a deleted one beside it, the start and the repeat changed: both stay as they were", async () => {
+    put();
+    ask("PATCH", "/s_20261112T070000Z", {}, { start: at("2026-11-12", "14:00"), end: at("2026-11-12", "14:30"), location: "Pool 2" });
+    remove("2026-11-13");
+    await save(edited(["RRULE:FREQ=DAILY"], { startDate: "2026-11-10", endDate: "2026-11-10" }), opened("2026-11-09"));
+    expect(shown("2026-11-10", "2026-11-14")).toEqual(["2026-11-10 08:00", "2026-11-11 08:00", "2026-11-12 14:00", "2026-11-14 08:00"]);
+  });
+
+  it("dates added to the series on another device meanwhile stay, and those taken off it do not come back", async () => {
+    const dates = (...days: number[]) => `RDATE;TZID=Europe/Warsaw:${days.map((day) => `202611${day}T080000`)}`;
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", dates(18)] });
+    const form = opened();
+    ask("PATCH", "/s", {}, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", dates(20)] });
+    await save(edited(["RRULE:FREQ=WEEKLY;BYDAY=MO,TU", dates(18)]), form);
+    expect(writes()[0].body.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=MO,TU", dates(20)]);
+  });
+});
+
+it("moved past an end the series got meanwhile: nothing is sent, and the form says why", async () => {
+  put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"] });
+  const form = opened("2026-11-09");
+  await deleteOccurrence(opened("2026-11-16"), "following");
+  googleRequest.mockClear();
+  await expect(save({ startDate: "2026-11-17", endDate: "2026-11-17" }, form)).rejects.toEqual({ kind: "series_changed", message: t.errors.dayNotInSeries });
+  expect(writes()).toEqual([]);
+});
+
+describe("days not known to be deleted, over a lost answer", () => {
+  const OFFLINE: AppError = { kind: "network", message: "offline" };
+  const NAMED = [instant(at("2026-11-12", "08:00"))];
+  const failed = async (form: EventDraft) => ((await saveEditedEvent(form, "following").catch((e: unknown) => e)) as AppError).draft;
+
+  it("all of someone else's series moved: the save sent again names them", async () => {
+    put({ organizer: { email: "ann@x" } });
+    remove("2026-11-12");
+    const form = { ...opened(), ...HALF_PAST };
+    fails = (method) => (method === "PATCH" ? { error: OFFLINE, lost: true } : undefined);
+    const progress = await failed(form);
+    fails = undefined;
+    expect((await saveEditedEvent({ ...form, ...progress }, "following"))?.mayBeBack).toEqual(NAMED);
+  });
+
+  it("someone else's series split, its shortening not confirmed: the next save hides nothing and names them", async () => {
+    put({ organizer: { email: "ann@x" } });
+    remove("2026-11-12");
+    const form = { ...opened("2026-11-10"), title: "Diving" };
+    fails = (method, path) => (method !== "POST" && path.endsWith("/s") && writes().length ? { error: OFFLINE } : undefined);
+    const progress = await failed(form);
+    fails = undefined;
+    const outcome = await saveEditedEvent({ ...form, ...progress }, "following");
+    expect(JSON.stringify(writes())).not.toContain("EXDATE");
+    expect(outcome?.mayBeBack).toEqual(NAMED);
+  });
+});
+
 describe("a deletion of the later days sent before a save of the repeat", () => {
   it.each([
     ["Tuesdays added", ["RRULE:FREQ=WEEKLY;BYDAY=MO"], ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU"], [2, 3, 9, 10]],
+    ["of a rule the app cannot read", ["RRULE:FREQ=WEEKLY;BYDAY=MO;BYSETPOS=1"], ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU"], [2, 3, 9, 10]],
     ["of a series ended by a count", ["RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=9"], ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU;COUNT=9"], [2, 3, 9, 10]],
     ["the end changed in the form too: that is the newer choice", ["RRULE:FREQ=WEEKLY;BYDAY=MO"], ["RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4"], [2, 9, 16, 23]],
   ])("the end it gave stays, %s", async (_, recurrence, edited, left) => {
     put({ recurrence });
     const form = opened();
-    await deleteOccurrence(opened("2026-11-16"), "following");
+    const later = { ...form, id: "s_20261116T070000Z", originalStart: at("2026-11-16", "08:00") };
+    await deleteOccurrence(later, "following");
     await save({ recurrence: edited, recurrenceChosen: true }, form);
     expect(shown("2026-11-01", "2026-11-30")).toEqual(november(left, "08:00"));
   });
 
   it.each([
     ["all of the series: the new number is kept", "2026-11-02", "RRULE:FREQ=DAILY;COUNT=5"],
-    ["its part from a later day on: how many are left is not known, so the form's end is", "2026-11-04", "RRULE:FREQ=DAILY"],
+    ["its part from a later day on: the ones left are kept", "2026-11-04", "RRULE:FREQ=DAILY;COUNT=3"],
   ])("a number of repeats given on another device meanwhile, then %s", async (_, day, rule) => {
     put();
     const form = opened(day);

@@ -3,15 +3,14 @@ import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
 import { toDateKey } from "@/shared/lib/date";
-import { daysInCount, type ExcludedTime, excludedTimes, isEndedByCount, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
+import { daysInCount, type ExcludedTime, excludedTimes, isEndedByCount, isRuleDay, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
 import { fromZonedParts } from "@/shared/lib/tz";
 
 /** Whether the rule has a day on this date. The day may be one of another clock, so dates are compared */
 export const isDayOf = (rule: Rule, start: Date, day: Date): boolean => {
   const [date, first] = [toDateKey(day), toDateKey(start)];
-  const place = date >= first ? occurrencePlace(rule, start, start, day) : null;
-  if (place === null) return false;
-  if (isEndedByCount(rule)) return place < daysInCount(rule, start);
+  if (date < first || (date !== first && !isRuleDay(rule, start, day))) return false;
+  if (isEndedByCount(rule)) return (occurrencePlace(rule, start, start, day) as number) < daysInCount(rule, start);
   return rule.end.kind !== "until" || date <= rule.end.date;
 };
 
@@ -50,12 +49,8 @@ export const addedDatesOf = (master: Pick<RawEvent, "start" | "recurrence">, zon
 export const asExcluded = (day: EventTime, zone: string): ExcludedTime =>
   (day.date ? { date: day.date } : { dateTime: (instant(day, zone) as Date).toISOString() });
 
-/** the rule gives its days other times than the first day's, or several in one day */
-const hasOwnTimes = (lines: string[]): boolean => lines.some((line) => /BY(?:HOUR|MINUTE|SECOND)=|=(?:HOUR|MINUTE|SECOND)LY/i.test(line));
-
 /** An EXDATE line at a time the series has no day at takes nothing out: it may be left from an earlier time of the series.
- *  Of a rule the app cannot read only the time of such a day can be told, when all its days have one, while a day Google
- *  has as cancelled was there
+ *  Of a rule the app cannot read only the time of such a day can be told
  *  @param cancelled the days Google has as cancelled
  *  @param from only the days from this one on */
 export const leftOutOf = (master: FullEvent, zone: string, cancelled: EventTime[] = [], from?: Date): LeftOut => {
@@ -67,9 +62,6 @@ export const leftOutOf = (master: FullEvent, zone: string, cancelled: EventTime[
   // Stryker disable next-line EqualityOperator: the day a series is split at was opened on screen, so nothing left it out
   const later = (days: EventTime[]) => days.filter((day) => !from || (instant(day, zone) as Date).getTime() >= from.getTime());
   const [excluded, deleted] = [later(excludedTimes(lines, zone)), later(cancelled)];
-  const mayBeOfRule = (day: EventTime) => !isAdded(day) && (hasOwnTimes(lines) || isAtItsTime(day));
-  return {
-    all: [...excluded, ...deleted],
-    ofRule: [...excluded.filter((day) => isOfRule(day) ?? mayBeOfRule(day)), ...deleted.filter((day) => isOfRule(day) ?? !isAdded(day))],
-  };
+  const all = [...excluded, ...deleted];
+  return { all, ofRule: all.filter((day) => isOfRule(day) ?? (!isAdded(day) && isAtItsTime(day))) };
 };

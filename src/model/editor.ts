@@ -14,12 +14,12 @@ import { type Day, loadSeriesOf, type SeriesInfo } from "@/shared/api/series/rea
 import { keepWindowWhile } from "@/shared/api/session";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
-import { startOfDay } from "@/shared/lib/date";
+import { formatDayMonth, startOfDay } from "@/shared/lib/date";
 import { dateFormat } from "@/shared/lib/date-format";
 import { logError } from "@/shared/lib/log";
 import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
-import { $activeAccounts, sessionLost, signInFx } from "./auth";
+import { $accounts, $activeAccounts, sessionLost, signInFx } from "./auth";
 import { accountsListed, $calendarById, $writableCalendars } from "./calendars";
 import { applyChange, draftStart, duplicateDraft, fromEvent, newDraft, nextHalfHour, seriesEndsBeforeStart, validate } from "./event-draft";
 import {
@@ -237,7 +237,7 @@ sample({
 
 /** what earlier saves left in Google: the form needs it, whatever is typed there */
 const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
-  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack } : {};
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack, mayBeBack: d.mayBeBack } : {};
 
 // "Cancel" in the form of an existing event restores the original values
 sample({
@@ -428,12 +428,21 @@ sample({
 });
 /** days deleted from the series that the save could not keep away for certain: the nearest ones ahead are named */
 const NAMED = 3;
-// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
-const mayBeBack = saveFx.done.filterMap(({ params: { draft }, result: { mayBeBack: days = [] } = {} }) => {
-  const ahead = days.filter((day) => day >= startOfDay(new Date())).sort((a, b) => a.getTime() - b.getTime());
-  const dates = ahead.slice(0, NAMED).map((day) => dateFormat({ day: "numeric", month: "long" }).format(day));
-  return ahead.length ? t.errors.deletedMayBeBack(titleOf(draft), [...dates, ...(ahead.length > NAMED ? ["…"] : [])].join(", ")) : undefined;
-});
+const inWords = (day: Date): string =>
+  (day.getFullYear() === new Date().getFullYear() ? formatDayMonth : dateFormat({ day: "numeric", month: "long", year: "numeric" }).format)(day);
+const daysInWords = (days: Date[]): string => {
+  const today = startOfDay(new Date());
+  const ahead = [...new Set(days.filter((day) => day >= today).sort((a, b) => a.getTime() - b.getTime()).map(inWords))];
+  return [...ahead.slice(0, NAMED), ...(ahead.length > NAMED ? ["…"] : [])].join(", ");
+};
+const mayBeBack = sample({
+  clock: saveFx.done,
+  source: $accounts,
+  // the answer may come after the sign-out
+  filter: (accounts, { params }) => accounts.some(({ email }) => email === splitRef(params.draft.calendarId).account),
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
+  fn: (_, { params, result: { mayBeBack: days = [] } = {} }) => ({ title: titleOf(params.draft), dates: daysInWords(days) }),
+}).filterMap(({ title, dates }) => (dates ? t.errors.deletedMayBeBack(title, dates) : undefined));
 sample({ clock: mayBeBack, target: actionFailed });
 // on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again
 // by itself (model/undo.ts), so nothing failed yet
