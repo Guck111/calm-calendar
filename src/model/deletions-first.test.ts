@@ -187,6 +187,17 @@ describe("a save of a series with deletions of its days that still wait", () => 
       expect(sent).toEqual(["delete s_10"]);
     });
 
+    it.each([["it and the following ones, the same day saved", 10, 10], ["an earlier one and the following ones", 12, 16]])("saved again as only this day, a deletion of %s goes once the form is over", async (_, from, shown) => {
+      const { scope, save, end } = await signedInDuringSave([{ draft: day(from), scope: "following" }], day(shown));
+      await end({ kind: "google", message: "400", status: 400 });
+      const again = save(day(shown), "this");
+      await vi.waitFor(() => expect(sent).toEqual([`save s_${shown}`]));
+      answer();
+      await again;
+      expect(sent).toEqual([`save s_${shown}`, `delete s_${from}`]);
+      expect(waitingIn(scope)).toEqual(["x_5"]);
+    });
+
     it("the form is closed first, then the save fails: it goes", async () => {
       const { scope, end } = await signedInDuringSave([taking]);
       void allSettled(editorClosed, { scope });

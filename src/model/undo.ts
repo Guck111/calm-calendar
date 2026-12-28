@@ -255,13 +255,15 @@ export const takesAlong = (deletion: Change, changed: EventDraft): boolean =>
   ofSameEvent({ ...deletion, draft: changed })(deletion) || (spansFollowing(deletion) && targetsOf(deletion).some((d) => isLaterInSeries(changed, d)));
 const laterInSeries = (from: EventDraft) => (c: Change) => isLaterInSeries(c.draft, from);
 
-/** The save on its way, or one that failed and can be sent again from its form, which is still open: one at a time */
-const $edit = createStore<Change | null>(null).on(saveFx, (_, { draft, scope }) => ({ draft, scope })).reset(saveFx.done);
-const editLeft = sample({ clock: saveOver, source: $edit, filter: Boolean });
-$edit.reset(editLeft);
+/** The save on its way and the ones of the same form that failed before it: the form is still open and can send them again,
+ *  for other days too */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the save of no event
+const $edits = createStore<Change[]>([]).on(saveFx, (list, { draft, scope }) => [...list, { draft, scope }]);
+const editsOver = sample({ clock: [saveFx.done.map(() => undefined), saveOver], source: $edits });
+$edits.reset(editsOver);
 /** Such a save takes the deletion back, or needs the day the deletion takes: the deletion waits until the save is over */
 const isHeldBy = (edit: Change) => (c: Change) => undoneBy(edit)(c) || (spansFollowing(edit) && takesAlong(c, edit.draft));
-const notHeldBy = (edit: Change | null) => (c: Change) => !edit || !isHeldBy(edit)(c);
+const notHeldBy = (edits: Change[]) => (c: Change) => !edits.some((edit) => isHeldBy(edit)(c));
 
 const confirmedEdit = sample({
   clock: [
@@ -419,7 +421,7 @@ const holdEnded = merge([
   retiredHolder,
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
   deletionUndone.filter({ fn: spansFollowing }),
-  sample({ clock: [saveFx.done.map(({ params }) => params), editLeft], source: $leftoverDeletes, filter: (left, edit) => left.some(isHeldBy(edit)) }),
+  sample({ clock: editsOver, source: $leftoverDeletes, filter: (left, edits) => !left.every(notHeldBy(edits)) }),
 ]);
 // One that did not reach Google, or that Google refused for too many requests, goes once Google gives the calendars of
 // its accounts again. A reload of the events alone does not send it: every deletion that fails asks for one
@@ -430,10 +432,10 @@ const $sentOnceAnswered = createStore<string[]>([]).on(deleteFx.fail, (keys, { p
 });
 const leftoverDue = sample({
   clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => undefined), accountsAnswered],
-  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $sentOnceAnswered, edit: $edit },
-  fn: ({ left, journal, accounts, active, failed, edit }, answered) =>
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $sentOnceAnswered, edits: $edits },
+  fn: ({ left, journal, accounts, active, failed, edits }, answered) =>
     left
-      .filter(notHeldBy(edit))
+      .filter(notHeldBy(edits))
       .filter((c) => !answered || failed.includes(keyOf(c)))
       // as the log has it: an event saved to another calendar since is looked for there
       .flatMap((c) => journal.filter((j) => keyOf(j) === keyOf(c) && !heldBy(journal)(j)))
@@ -462,9 +464,9 @@ sample({ clock: leftoverDue, fn: (due) => due.map(hiddenFor), target: eventsHidd
 
 const $resend = createStore<Change | null>(null).on(deleteFx.finally, (sent, { params }) => (params.resent ? null : sent));
 const nextResend = sample({
-  clock: [$resending, $resend, $edit],
-  source: { list: $resending, sent: $resend, edit: $edit },
-  fn: ({ list, sent, edit }) => (sent ? undefined : list.find(notHeldBy(edit))),
+  clock: [$resending, $resend, $edits],
+  source: { list: $resending, sent: $resend, edits: $edits },
+  fn: ({ list, sent, edits }) => (sent ? undefined : list.find(notHeldBy(edits))),
 }).filterMap((next) => next);
 $resend.on(nextResend, (_, c) => c);
 sample({ clock: nextResend, fn: (c) => ({ ...c, resent: true as const }), target: deleteFx });
