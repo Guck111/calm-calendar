@@ -3,7 +3,7 @@ import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
 import { toDateKey, toTimeKey } from "@/shared/lib/date";
-import { excludedTimes, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
+import { daysInCount, excludedTimes, isEndedByCount, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
 import { fromZoned } from "@/shared/lib/tz";
 
 /** Whether the rule has a day on this date. The day may be one of another clock, so dates are compared */
@@ -11,8 +11,8 @@ export const isDayOf = (rule: Rule, start: Date, day: Date): boolean => {
   const [date, first] = [toDateKey(day), toDateKey(start)];
   const place = date >= first ? occurrencePlace(rule, start, start, day) : null;
   if (place === null) return false;
-  if (rule.end.kind === "count") return place < rule.end.count;
-  return rule.end.kind === "never" || date <= rule.end.date;
+  if (isEndedByCount(rule)) return place < daysInCount(rule, start);
+  return rule.end.kind !== "until" || date <= rule.end.date;
 };
 
 /** ofRule: by their place in the rule; added: dates added to the series (RDATE) and taken out again */

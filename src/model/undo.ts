@@ -246,6 +246,9 @@ const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
   draft.recurringEventId === from.recurringEventId &&
   calendarOf(draft) === calendarOf(from) &&
   laterOccurrence(draft, from.originalStart ?? null);
+/** the deletion would take the event the person changes: the change is the newer choice, and takes the deletion back */
+export const takesAlong = (deletion: Change, changed: EventDraft): boolean =>
+  keyOf(deletion) === keyOf({ ...deletion, draft: changed }) || (spansFollowing(deletion) && isLaterInSeries(changed, deletion.draft));
 const laterInSeries = (from: EventDraft) => (c: Change) => isLaterInSeries(c.draft, from);
 
 const confirmedEdit = sample({

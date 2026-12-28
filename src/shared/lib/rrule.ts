@@ -28,6 +28,9 @@ export type Rule = {
   end: RuleEnd;
 };
 
+type Counted = Rule & { end: { kind: "count"; count: number } };
+export const isEndedByCount = (rule: Rule): rule is Counted => rule.end.kind === "count";
+
 /** Parsed recurrence list from Google: the rule (null — we can't edit it) and other lines (EXDATE, RDATE) */
 export type Recurrence = { rule: Rule | null; extra: string[] };
 
@@ -300,7 +303,7 @@ const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Dat
   if (!rule) return isCounted(line) && (last ?? split) < split;
   const clock = (d: Date) => seriesClock(d, allDay, zone);
   // Stryker disable next-line ConditionalExpression: a rule with no count has no count to reach
-  return rule.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
+  return isEndedByCount(rule) && occurrences(rule, clock(start), clock(split)).length === daysInCount(rule, clock(start));
 };
 
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".
@@ -345,11 +348,16 @@ const matches = (rule: Rule, start: Date, day: Date): boolean => {
   }
 };
 
+/** How many days a series ended by a count has. Google shows a first day the rule does not have and does not count it
+ *  (checked live) */
+export const daysInCount = (rule: Counted, start: Date): number =>
+  rule.end.count + (matches(rule, start, startOfDay(start)) ? 0 : 1);
+
 /** Occurrence starts before before (exclusive). Needed by sample data and tests */
 export const occurrences = (rule: Rule, start: Date, before: Date, limit = 1000): Date[] => {
   const out: Date[] = [];
   const last = rule.end.kind === "until" ? addDays(fromDateKey(rule.end.date), 1) : before;
-  const max = rule.end.kind === "count" ? rule.end.count : limit;
+  const max = isEndedByCount(rule) ? daysInCount(rule, start) : limit;
   for (let day = startOfDay(start); day < before && day < last && out.length < max; day = addDays(day, 1)) {
     if (day.getTime() !== startOfDay(start).getTime() && !matches(rule, start, day)) continue;
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), start.getHours(), start.getMinutes());

@@ -5,17 +5,17 @@ import { saveEditedEvent, sendsNothing } from "@/shared/api/event-save";
 import { sameCalendar } from "@/shared/api/ref";
 import type { AppError, EventDraft } from "@/shared/api/types";
 import { deleteFx, deletionKey, saveFx } from "./editor";
-import { $waitingDeletions } from "./undo";
+import { $waitingDeletions, takesAlong } from "./undo";
 
 const calendarOf = (draft: EventDraft): string => draft.originalCalendarId ?? draft.calendarId;
 
 type Asked = { series: EventDraft; sent: string[] };
-/** "this and following" goes first: it settles the later days */
+/** "this and following" goes first: it settles the later days. One that would take the day being saved is not sent */
 const nextDeletionFx = attach({
   source: $waitingDeletions,
   effect: (waiting, { series, sent }: Asked) => {
     const ofSeries = waiting.filter((c) =>
-      c.draft.recurringEventId === series.recurringEventId && sameCalendar(calendarOf(c.draft), calendarOf(series)) && !sent.includes(deletionKey(c)));
+      c.draft.recurringEventId === series.recurringEventId && sameCalendar(calendarOf(c.draft), calendarOf(series)) && !sent.includes(deletionKey(c)) && !takesAlong(c, series));
     return ofSeries.find(({ scope }) => scope === "following") ?? ofSeries[0];
   },
 });

@@ -298,6 +298,34 @@ test.describe("a series", () => {
     });
   }
 
+  for (const [scope, left] of [["this", [9, 10, 11, 12, 13]], ["following", [9, 10, 12, 13]]] as const) {
+    const [day, what] = scope === "this" ? [12, "one day"] : [11, "this and following"];
+    test(`${what} deleted without a network, then a day it takes is changed with the later ones: that day is there, changed`, async ({ desktop, t }) => {
+      const main = await desktop.open();
+      desktop.offline = true;
+      await deleteDay(main, t, day, t.scope[scope]);
+      await closeUndo(main, t);
+      const answer = desktop.hold((r) => r.path.endsWith("/calendarList"));
+      desktop.offline = false;
+      await refresh(main, t);
+      await (await blockOn(main, "Swimming", 12)).click();
+      await choose(main, t.editor.edit);
+      await dialog(main).getByLabel(t.editor.startTime).fill("08:30");
+      await dialog(main).getByLabel(t.editor.endTime).fill("09:00");
+      await choose(main, t.common.save);
+      await choose(main, t.scope.following);
+      await expect(dialog(main)).toBeHidden();
+      answer();
+      await desktop.quiet();
+
+      const again = await restart(desktop);
+      await expectDays(again, t, [...left], [16, 17, 18, 19, 20]);
+      expect(await swimsInGoogle(desktop)).toEqual([
+        ...EIGHT(left.filter((d) => d < 12)), ...[12, 13, 16, 17, 18, 19, 20].map((d) => `${d} 08:30 Swimming`),
+      ]);
+    });
+  }
+
   test("one day deleted, then the whole series moved to another time: that day stays deleted, the others are there once", async ({ desktop, t }) => {
     const main = await desktop.open();
     await deleteDay(main, t, 12, t.scope.this);

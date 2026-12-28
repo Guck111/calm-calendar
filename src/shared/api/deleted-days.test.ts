@@ -335,6 +335,14 @@ describe("a day deleted from a series stays deleted when the whole series is mov
     expect(shown("2026-11-02", "2026-11-30")).toEqual(november([2, 9], "08:30"));
   });
 
+  it("the last of five Tuesdays and Thursdays started on a Monday, which Google shows and does not count", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=5"] });
+    expect(shown("2026-11-02", "2026-11-30")).toEqual(november([2, 3, 5, 10, 12, 17], "08:00"));
+    remove("2026-11-17");
+    await save(HALF_PAST);
+    expect(shown("2026-11-02", "2026-11-30")).toEqual(november([2, 3, 5, 10, 12], "08:30"));
+  });
+
   describe("a split counts a day left out once", () => {
     const counted = `${WEEKDAYS};COUNT=10`;
 

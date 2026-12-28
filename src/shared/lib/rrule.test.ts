@@ -246,8 +246,9 @@ describe("the place of an occurrence", () => {
     expect(keys([0, 1, 2, 3].map((n) => nthOccurrence(weekly, tuesday, n) as Date))).toEqual(["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"]);
     expect(nthOccurrence(weekly, tuesday, 3)?.getHours()).toBe(9);
     const twice = { ...weekly, end: { kind: "count", count: 2 } } satisfies Rule;
-    expect(nthOccurrence(twice, tuesday, 1)).toEqual(new Date(2026, 10, 11, 9, 0));
-    expect(nthOccurrence(twice, tuesday, 2)).toBeNull();
+    // the rule has no Tuesday: Google shows that first day and does not count it
+    expect(nthOccurrence(twice, tuesday, 2)).toEqual(new Date(2026, 10, 16, 9, 0));
+    expect(nthOccurrence(twice, tuesday, 3)).toBeNull();
   });
 });
 
@@ -283,4 +284,12 @@ describe("days left out of a series", () => {
       { dateTime: "2026-11-04T00:00:00.000Z" }, { dateTime: "2026-11-05T00:00:00.000Z" }, { date: "2026-11-06" },
     ]);
   });
+});
+
+it("a series ended by a count and started off its rule ends after the days of the rule alone", () => {
+  // Monday 2 November, then Tuesdays and Thursdays: 3, 5, 10
+  const monday = new Date(2026, 10, 2, 9);
+  const lines = ["RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=3"];
+  expect(truncateBefore(lines, new Date(2026, 10, 10, 9), false, undefined, monday)).not.toEqual(lines);
+  expect(truncateBefore(lines, new Date(2026, 10, 12, 9), false, undefined, monday)).toEqual(lines);
 });

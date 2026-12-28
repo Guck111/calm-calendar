@@ -93,6 +93,16 @@ describe("a save of a series with deletions of its days that still wait", () => 
     expect(sent).toEqual(["save s_10"]);
   });
 
+  it.each([
+    ["the day itself", only(day(10))],
+    ["it and the following ones", { draft: day(10), scope: "following" }],
+    ["an earlier one and the following ones", { draft: day(6, { startDate: "2026-11-06", originalStart: { dateTime: "2026-11-06T08:00:00Z", timeZone: "UTC" } }), scope: "following" }],
+  ] satisfies [string, Change][])("does not send the one that takes the day being saved, of %s; the others go", async (_, taking) => {
+    const { save } = app([taking, only(day(12))]);
+    await save();
+    expect(sent).toEqual(["delete s_12", "save s_10"]);
+  });
+
   it("leaves them be when nothing was changed in the form", async () => {
     const { bodyBaseline } = await import("@/shared/api/google-events");
     const { save } = app([only(day(12))]);
