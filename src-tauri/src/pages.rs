@@ -184,7 +184,11 @@ fn carry_out(app: &AppHandle, step: Step, window: Option<&str>) {
         Step::Rebuild => drop(std::thread::spawn(move || rebuild(&app))),
         Step::RebuildLater => drop(std::thread::spawn(move || {
             std::thread::sleep(BEFORE_NEXT_TRY);
-            rebuild(&app);
+            if app.state::<quit::Quit>().is_quitting() {
+                app.state::<Pages>().revival.lock().unwrap().rebuilt(false, true, Instant::now());
+            } else {
+                rebuild(&app);
+            }
         })),
         Step::GiveUp => drop(std::thread::spawn(move || tell(&app, window.as_deref()))),
     }
@@ -223,6 +227,7 @@ fn reload(app: &AppHandle, window: &WebviewWindow) {
 }
 
 fn rebuild(app: &AppHandle) {
+    app.state::<Pages>().revival.lock().unwrap().begin_try();
     let made = make_anew(app);
     if let Err(e) = &made {
         log::error!("the windows were not made anew: {e}");
@@ -261,7 +266,8 @@ fn catch_up(app: &AppHandle, asked: &[String]) {
 fn make_anew(app: &AppHandle) -> tauri::Result<()> {
     let pages = app.state::<Pages>();
     let mut kept = pages.places.lock().unwrap();
-    let places = kept.get_or_insert_with(|| place::take(app));
+    let places = kept.take().map_or_else(|| place::take(app), |before| before.look_again(app));
+    let places = kept.insert(places);
     let host = app.clone();
     // the places of the main window and the widget, for the windows made anew too
     app.run_on_main_thread(move || {
@@ -270,21 +276,26 @@ fn make_anew(app: &AppHandle) -> tauri::Result<()> {
         }
     })?;
     end_windows(app)?;
-    let after_the_old_ones = place::foreground_now();
+    places.old_ones_gone();
     let mut missing = None;
+    let mut back = HashSet::new();
     for place in &places.windows {
         if place.shown || [MAIN, WIDGET].contains(&place.label.as_str()) {
             // one that cannot be made does not hold up the others
-            if let Err(e) = put_back(app, place, places.gone_to(app, after_the_old_ones)) {
-                log::error!("{}: not made anew: {e}", place.label);
-                missing = Some(e);
+            match put_back(app, place, places.gone_to(app)) {
+                Ok(()) => drop(back.insert(place.label.clone())),
+                Err(e) => {
+                    log::error!("{}: not made anew: {e}", place.label);
+                    missing = Some(e);
+                }
             }
         }
     }
+    places.back = back;
     let host = app.clone();
     app.run_on_main_thread(move || desktop::dress_windows(&host))?;
-    let opened = pages.revival.lock().unwrap().opened_since();
-    places.give_focus_back(app, after_the_old_ones, &opened);
+    let opened = pages.revival.lock().unwrap().opened_meanwhile();
+    places.give_focus_back(app, &opened);
     if let Some(e) = missing {
         return Err(e);
     }
@@ -421,6 +432,7 @@ mod tests {
             let request = resent::Request { account: "me@gmail.com".into(), method: "DELETE".into(), path: "/event".into(), query: vec![], body: None };
             unheard.once(MAIN, request, async { Ok(answer.into()) }).await.unwrap()
         };
+        app.state::<quit::Quit>().begin([MAIN.to_owned()].into_iter());
         held.take(Instant::now());
         deleted("first").await;
         page_gone(app.handle(), WIDGET);
@@ -431,6 +443,9 @@ mod tests {
         app.emit("open-tasks", ()).unwrap();
         assert_eq!(held.take(Instant::now()).len(), 1);
         assert_ne!(deleted("third").await, "third");
+        let quit = app.state::<quit::Quit>();
+        let nobody_is_waited_for = quit.may_go(Duration::from_secs(60));
+        assert!(tokio::time::timeout(Duration::from_secs(5), nobody_is_waited_for).await.unwrap());
     }
 
     #[test]

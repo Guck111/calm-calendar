@@ -71,10 +71,12 @@ pub struct Revival {
     made: HashSet<String>,
     rebuilding: bool,
     fell_meanwhile: bool,
+    /// between two tries: the windows made so far are the person's to use and to close
+    pausing: bool,
     /// windows asked for while they were made anew
     asked: Vec<String>,
-    /// windows made anew already that the person opened since, the last one at the end
-    opened_since: Vec<String>,
+    /// windows made anew already that the person opened during this try, the last one at the end
+    opened_meanwhile: Vec<String>,
     hung: HashMap<String, Instant>,
 }
 
@@ -135,7 +137,6 @@ impl Revival {
     fn next_engine(&mut self) {
         self.engine_number += 1;
         self.made.clear();
-        self.opened_since.clear();
     }
 
     fn engine_again(&mut self, now: Instant) -> Step {
@@ -158,22 +159,17 @@ impl Revival {
             self.engine.given_up = true;
             return Step::Nothing;
         }
-        match self.engine_again(now) {
-            Step::Rebuild => Step::RebuildLater,
-            step => step,
-        }
+        self.pausing = self.engine_again(now) == Step::Rebuild;
+        if self.pausing { Step::RebuildLater } else { Step::GiveUp }
     }
 
     /// The person opened the window, or agreed to try again: what was given up starts afresh
     pub fn opened(&mut self, window: &str, now: Instant) -> Step {
         let was_rebuilding = self.rebuilding;
         self.rebuilding |= self.engine.afresh(now);
-        if !was_rebuilding {
-            self.opened_since.clear();
-        }
         if self.rebuilding {
             // one made meanwhile is on the screen already
-            let list = if self.made.contains(window) { &mut self.opened_since } else { &mut self.asked };
+            let list = if self.made.contains(window) { &mut self.opened_meanwhile } else { &mut self.asked };
             list.retain(|w| w != window);
             list.push(window.to_owned());
         }
@@ -192,12 +188,21 @@ impl Revival {
         std::mem::take(&mut self.asked)
     }
 
-    pub fn opened_since(&self) -> Vec<String> {
-        self.opened_since.clone()
+    pub fn opened_meanwhile(&self) -> Vec<String> {
+        self.opened_meanwhile.clone()
+    }
+
+    /// The windows are being made. An engine that fell in the pause took those made before it
+    pub fn begin_try(&mut self) {
+        self.pausing = false;
+        self.opened_meanwhile.clear();
+        if std::mem::take(&mut self.fell_meanwhile) {
+            self.next_engine();
+        }
     }
 
     pub fn is_rebuilding(&self) -> bool {
-        self.rebuilding
+        self.rebuilding && !self.pausing
     }
 
     /// No page is there, nor on its way
@@ -310,6 +315,8 @@ mod tests {
         let second = revival.engine_number();
         assert_eq!(revival.failed(MAIN, second, Failure::Engine, false, now), Step::Nothing);
         assert_eq!(revival.rebuilt(true, false, now), Step::RebuildLater);
+        assert!(!revival.is_rebuilding());
+        revival.begin_try();
         assert!(revival.is_rebuilding());
         // told late by another window of the second engine
         assert_eq!(revival.failed(WIDGET, second, Failure::Engine, false, now), Step::Nothing);
@@ -386,12 +393,13 @@ mod tests {
     }
 
     #[test]
-    fn the_windows_opened_after_they_were_made_anew_are_known_until_the_next_fall() {
+    fn the_windows_opened_after_they_were_made_anew_are_known_during_that_try() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         revival.made(MAIN);
         revival.opened(MAIN, now);
-        assert_eq!(revival.opened_since(), [""; 0]);
+        assert_eq!(revival.opened_meanwhile(), [""; 0]);
         fall(&mut revival, MAIN, Failure::Engine, now);
+        revival.begin_try();
         revival.opened(WIDGET, now);
         for window in [MAIN, QUICK] {
             revival.made(window);
@@ -399,26 +407,24 @@ mod tests {
         for window in [MAIN, QUICK, MAIN] {
             revival.opened(window, now);
         }
-        assert_eq!(revival.opened_since(), [QUICK, MAIN]);
-        // the missing ones are tried again, those stay
+        assert_eq!(revival.opened_meanwhile(), [QUICK, MAIN]);
         revival.rebuilt(false, false, now);
-        assert_eq!(revival.opened_since(), [QUICK, MAIN]);
-        revival.rebuilt(true, false, now);
-        fall(&mut revival, MAIN, Failure::Engine, now);
-        assert_eq!(revival.opened_since(), [""; 0]);
+        revival.begin_try();
+        assert_eq!(revival.opened_meanwhile(), [""; 0]);
     }
 
     #[test]
-    fn what_was_opened_before_the_windows_were_given_up_is_forgotten_when_they_are_tried_again() {
+    fn an_engine_that_falls_in_the_pause_takes_the_windows_made_before_it_and_no_try() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         fall(&mut revival, MAIN, Failure::Engine, now);
-        revival.made(MAIN);
-        revival.opened(MAIN, now);
-        for _ in 0..3 {
-            revival.rebuilt(false, false, now);
-        }
-        assert_eq!(revival.opened(WIDGET, now), Step::Rebuild);
-        assert_eq!(revival.opened_since(), [""; 0]);
+        revival.begin_try();
+        let second = revival.made(MAIN);
+        assert_eq!(revival.rebuilt(false, false, now), Step::RebuildLater);
+        assert_eq!(revival.failed(MAIN, second, Failure::Engine, false, now), Step::Nothing);
+        assert_eq!(revival.engine_number(), second);
+        revival.begin_try();
+        assert_eq!(revival.engine_number(), second + 1);
+        assert_eq!(revival.rebuilt(true, false, now), Step::Nothing);
     }
 
     #[test]

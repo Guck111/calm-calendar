@@ -1,6 +1,6 @@
 //! Where the windows are on the screen, to put new ones in their place: the same windows above them, the focus where it was
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -40,6 +40,12 @@ pub struct Places {
     focused: Option<String>,
     /// the window of another program that has it
     foreground: Handle,
+    /// the window in front once the old ones were gone and Windows gave the focus away
+    after_the_old_ones: Handle,
+    /// the program the person went to between two tries
+    went_to: Option<Handle>,
+    /// the windows this try has made
+    pub back: HashSet<String>,
 }
 
 /// The nearest window above that is on the screen and not of this app: those are made anew. Windows on top are an order
@@ -86,7 +92,7 @@ pub fn take(app: &AppHandle) -> Places {
             })
         })
         .collect();
-    Places { windows, focused, foreground }
+    Places { windows, focused, foreground, after_the_old_ones: Handle(0), went_to: None, back: HashSet::new() }
 }
 
 impl Place {
@@ -134,28 +140,45 @@ impl Place {
     }
 }
 
-/// Which window has the focus once the old ones are gone and Windows gave it to another program
-pub fn foreground_now() -> Handle {
+fn foreground_now() -> Handle {
     Handle(unsafe { GetForegroundWindow() } as isize)
 }
 
 impl Places {
-    /// The program the person went to since the old windows are gone
-    pub fn gone_to(&self, app: &AppHandle, after_the_old_ones: Handle) -> Option<Handle> {
-        let now = foreground_now();
-        let own = app.webview_windows().into_values().any(|w| handle_of(&w) == Some(now));
-        (!own && now != after_the_old_ones && now != self.foreground && now != Handle(0)).then_some(now)
+    /// Before the next try: the windows made by the last one are as the person has left them, and so is the focus
+    pub fn look_again(self, app: &AppHandle) -> Places {
+        let now = take(app);
+        let there: Vec<&str> = now.windows.iter().map(|place| place.label.as_str()).collect();
+        let missing = self.windows.into_iter().filter(|place| is_missing(&place.label, &there, &self.back)).collect::<Vec<_>>();
+        let person_moved = now.focused.is_some() || is_elsewhere(now.foreground, self.after_the_old_ones);
+        let (focused, foreground) = if person_moved { (now.focused, now.foreground) } else { (self.focused, self.foreground) };
+        let went_to = if person_moved { focused.is_none().then_some(foreground) } else { self.went_to };
+        Places { windows: missing.into_iter().chain(now.windows).collect(), focused, foreground, went_to, ..now }
     }
 
-    /// opened: the windows the person opened since they were made anew, the last one at the end
-    pub fn give_focus_back(&self, app: &AppHandle, after_the_old_ones: Handle, opened: &[String]) {
+    pub fn old_ones_gone(&mut self) {
+        self.after_the_old_ones = foreground_now();
+    }
+
+    /// The program the person went to since the old windows are gone
+    pub fn gone_to(&self, app: &AppHandle) -> Option<Handle> {
+        let now = foreground_now();
+        if self.went_to == Some(now) {
+            return self.went_to;
+        }
+        let own = app.webview_windows().into_values().any(|w| handle_of(&w) == Some(now));
+        (!own && now != self.after_the_old_ones && now != self.foreground && now != Handle(0)).then_some(now)
+    }
+
+    /// opened: the windows the person opened once they were made anew, the last one at the end
+    pub fn give_focus_back(&self, app: &AppHandle, opened: &[String]) {
         let now = foreground_now();
         let windows = app.webview_windows();
         let holder = windows.iter().find(|(_, w)| handle_of(w) == Some(now)).map(|(label, _)| label.as_str());
         let shown: Vec<&str> = self.windows.iter().filter(|place| place.shown).map(|place| place.label.as_str()).collect();
         let on_screen = |label: &&str| windows.get(*label).is_some_and(|w| w.is_visible().unwrap_or(false));
         let opened: Vec<&str> = opened.iter().map(String::as_str).filter(on_screen).collect();
-        let nobody_took_it = now == after_the_old_ones || now == Handle(0);
+        let nobody_took_it = now == self.after_the_old_ones || now == Handle(0);
         match focus_after(holder, nobody_took_it, &shown, &opened, self.focused.as_deref()) {
             Focus::Stays => {}
             Focus::To(label) => {
@@ -168,6 +191,16 @@ impl Places {
             }
         }
     }
+}
+
+/// One made by the last try and gone since was closed by the person
+fn is_missing(window: &str, there: &[&str], back: &HashSet<String>) -> bool {
+    !there.contains(&window) && !back.contains(window)
+}
+
+/// The person went to another program since Windows gave the focus away. No window has it for a moment at times
+fn is_elsewhere(now: Handle, after_the_old_ones: Handle) -> bool {
+    ![now, after_the_old_ones].contains(&Handle(0)) && now != after_the_old_ones
 }
 
 #[derive(Debug, PartialEq)]
@@ -229,6 +262,23 @@ mod tests {
             assert_eq!(focus_after(Some("main"), false, &SHOWN, &["main"], focused), Focus::Stays);
             assert_eq!(focus_after(Some("main"), false, &SHOWN, &["agenda", "quick"], focused), Focus::To("quick"));
         }
+    }
+
+    #[test]
+    fn a_program_the_person_went_to_between_two_tries_is_told_from_the_one_windows_gave_the_focus() {
+        let (word, given) = (Handle(1), Handle(2));
+        assert!(is_elsewhere(word, given));
+        assert!(!is_elsewhere(given, given));
+        assert!(!is_elsewhere(Handle(0), given));
+        assert!(!is_elsewhere(word, Handle(0)));
+    }
+
+    #[test]
+    fn a_window_that_could_not_be_made_is_tried_again_and_one_closed_by_the_person_is_not() {
+        let back = HashSet::from(["alert".to_owned(), "widget".to_owned()]);
+        let missing: Vec<_> = ["main", "widget", "alert"].into_iter().filter(|w| is_missing(w, &["widget"], &back)).collect();
+        assert_eq!(missing, ["main"]);
+        assert!(!is_missing("main", &["main"], &back));
     }
 
     #[test]

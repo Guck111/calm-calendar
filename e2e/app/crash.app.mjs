@@ -1,7 +1,7 @@
 // The real app: its pages die, one or all of them with the engine, and the app brings them back by itself.
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { closeMainWindow, crashPage, engineProcess, showMainWindow, shownWindows, waitForPages } from "./crash.mjs";
+import { closeMainWindow, crashPage, engineProcess, mainWindow, showMainWindow, shownWindows, waitForPages } from "./crash.mjs";
 import { DEBUG_PORT, readLog, resetAppData, startAgain, startApp } from "./driver.mjs";
 import { waitFor } from "./start.mjs";
 
@@ -80,18 +80,17 @@ test("with the engine gone every window comes back where it was, the open remind
 });
 
 test("a main window maximized and then minimized is maximized again when it is restored after the engine is gone", async () => {
-  const mainWindow = async () => (await shownWindows(app.pid)).find((w) => w.minimized || isMain(w));
-  const before = await mainWindow();
+  const before = await mainWindow(app.pid);
   await showMainWindow(app.pid, "maximize");
   await showMainWindow(app.pid, "minimize");
-  await waitFor(async () => (await mainWindow()).minimized, "the main window was not minimized");
+  await waitFor(async () => (await mainWindow(app.pid)).minimized, "the main window was not minimized");
   process.kill(await engineProcess(app.pid));
   await waitForPages(DEBUG_PORT, WINDOWS, "before");
-  await waitFor(async () => (await mainWindow())?.minimized, "the main window did not come back minimized");
+  await waitFor(async () => (await mainWindow(app.pid))?.minimized, "the main window did not come back minimized");
   await showMainWindow(app.pid, "restore");
-  assert.equal((await mainWindow()).maximized, true);
+  assert.equal((await mainWindow(app.pid)).maximized, true);
   await showMainWindow(app.pid, "restore");
-  assert.deepEqual(await mainWindow(), before);
+  assert.deepEqual(await mainWindow(app.pid), before);
 });
 
 test("the main window hidden in the tray stays hidden when the engine is gone", async () => {

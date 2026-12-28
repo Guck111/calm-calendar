@@ -108,10 +108,13 @@ const listWindows = async (app) => JSON.parse((await powershell(`${LIST_WINDOWS}
 
 export const shownWindows = async (app) => (await listWindows(app)).map(({ handle: _, ...window }) => window);
 
+/** The widest one, and the only one that can be minimized */
+const mainOf = (windows) => windows.find((w) => w.minimized) ?? windows.toSorted((a, b) => b.right - b.left - (a.right - a.left))[0];
+
+export const mainWindow = async (app) => mainOf(await shownWindows(app));
+
 const onMainWindow = async (app, act) => {
-  const windows = await listWindows(app);
-  // the widest one, and the only one that can be minimized
-  const { handle } = windows.find((w) => w.minimized) ?? windows.sort((a, b) => b.right - b.left - (a.right - a.left))[0];
+  const { handle } = mainOf(await listWindows(app));
   await powershell(`${LIST_WINDOWS} ${act(handle)}`);
 };
 

@@ -2,7 +2,8 @@
 // and what is changed there reaches the main window.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { readLog, resetAppData, startApp, switchToWindow, useEnglish, waitForText } from "./driver.mjs";
+import { DEBUG_PORT, readLog, resetAppData, startApp, switchToWindow, useEnglish, waitForText } from "./driver.mjs";
+import { fetchTargets } from "./start.mjs";
 
 let app;
 
@@ -36,6 +37,8 @@ test("the gear clicked twice opens Settings in one separate window", async () =>
 
   await switchToWindow(browser, "settings");
   await browser.$('[role=dialog][aria-label="Settings"]').waitForExist({ timeout: 15_000 });
+  const opened = (await fetchTargets(DEBUG_PORT)).filter(({ url }) => url.includes("window=settings"));
+  assert.equal(opened.length, 1);
   assert.doesNotMatch(readLog(), /settings window not made/);
 });
 
