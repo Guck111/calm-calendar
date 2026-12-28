@@ -244,20 +244,8 @@ const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =
   accounts.filter((a) => !listed.includes(a.email)).map((a) => a.email),
 );
 
-/** Accounts that have not said what calendars they have since the page started. Not read from the calendars: the holidays
- *  are a calendar of the first account before its own ones come */
-// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
-const $everListed = createStore<string[]>([]).on(accountsListed, (ever, listed) => [...new Set([...ever, ...listed])]);
-const $neverListed = combine($accounts, $everListed, (accounts, ever) => accounts.map((a) => a.email).filter((email) => !ever.includes(email)));
-
 /** Not the account's own any more: its events may be out of date, so a copy of an account that answers stands for the meeting */
 const asKnownBefore = ({ owned: _, ...calendar }: Calendar): Calendar => calendar;
-
-const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, neverListed: $neverListed }, ({ calendars, known, neverListed }) => ({
-  calendars,
-  known,
-  unread: [...calendars.filter((c) => !known[c.id]).map((c) => c.id), ...neverListed],
-}));
 
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({
   calendars,
@@ -278,6 +266,22 @@ const loaded = sample({
     answered: Object.keys(result.byCalendar).filter((id) => !affected.includes(id)),
   }),
 });
+
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
+const $listedAtRead = createStore<string[]>([]);
+sample({ clock: loadReminderEventsFx, source: $listedAccounts, target: $listedAtRead });
+/** Accounts whose calendars no read of the events has had since the page started: the list alone tells nothing of the
+ *  events yet. Not told from the calendars: the holidays are a calendar of the first account before its own ones come */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
+const $everRead = createStore<string[]>([]);
+sample({ clock: loaded, source: { ever: $everRead, listed: $listedAtRead }, fn: ({ ever, listed }) => [...new Set([...ever, ...listed])], target: $everRead });
+const $neverRead = combine($accounts, $everRead, (accounts, ever) => accounts.map((a) => a.email).filter((email) => !ever.includes(email)));
+
+const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, neverRead: $neverRead }, ({ calendars, known, neverRead }) => ({
+  calendars,
+  known,
+  unread: [...calendars.filter((c) => !known[c.id]).map((c) => c.id), ...neverRead],
+}));
 
 /** calendars to read again after the next change: something may have changed there, or they have not answered yet */
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no calendar

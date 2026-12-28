@@ -698,6 +698,40 @@ describe("schedule sent to the app", () => {
     expect(last()).toEqual({ events: [ME, WORK], unread: [HOME] });
   });
 
+  it.each(["fails", "answers"])("an account is named from the start until its events were read, also between its list of calendars and the read that %s", async (how) => {
+    const send = vi.fn(async (_: { events: CalendarEvent[]; unread?: string[] }) => 1);
+    const calendars = [of(ME), of(WORK)];
+    let listed = [ME];
+    let reading: Promise<void> | undefined;
+    let ends = () => {};
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [ME, WORK].map((email) => ({ email, signedIn: true, features: [] })) })],
+      [fetchCalendarsFx, async () => ({ calendars: calendars.filter((c) => listed.includes(c.account)), failed: [ME, WORK].filter((a) => !listed.includes(a)), lost: [], temporarilyFailed: [] })],
+      [retryFx, async () => {}],
+      [loadReminderEventsFx, async ({ calendars: read }: { calendars: Calendar[] }) => {
+        await reading;
+        const ids = read.map((c) => c.id).filter((id) => id === ME || how === "answers");
+        return { byCalendar: Object.fromEntries(ids.map((id) => [id, [meetings[id]]])), failed: read.map((c) => c.id).filter((id) => !ids.includes(id)) };
+      }],
+      [sendRemindersFx, send],
+    ] });
+    const unread = () => send.mock.lastCall?.[0].unread;
+    await allSettled(fetchStatusFx, { scope });
+    expect(unread()).toEqual([WORK]);
+    listed = [ME, WORK];
+    reading = new Promise<void>((done) => (ends = done));
+    const refreshed = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(scope.getState(loadReminderEventsFx.pending)).toBe(true));
+    await new Promise((done) => setTimeout(done));
+    send.mockClear();
+    void allSettled(localeChanged, { scope });
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    expect(unread()).toEqual([WORK]);
+    ends();
+    await refreshed;
+    expect(unread()).toEqual(how === "answers" ? [] : [WORK]);
+  });
+
   it("signing out of all accounts leaves nothing to remind of, also after a change of the language", async () => {
     const { scope, send } = await twoAccounts();
     send.mockClear();
