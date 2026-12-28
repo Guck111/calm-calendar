@@ -61,15 +61,15 @@ To check in a package: Settings → Help → "Open log folder". Expected: Explor
 
 ## Data after an uninstall
 
-The app keeps settings, accounts and the statistics file in `%APPDATA%\com.arseni.calmcalendar`, and the log and the storage of the pages (WebView2) in `%LOCALAPPDATA%\com.arseni.calmcalendar`. By [the same page](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) and [Flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization), new files under both go to the folder of the package and are deleted with it, while a file that already lies in the real folder is changed there and stays. The pages do not say what happens to a new file in a real folder that already exists.
+The app keeps settings, accounts and the statistics file in `%APPDATA%\com.arseni.calmcalendar`, and the log and the storage of the pages (WebView2) in `%LOCALAPPDATA%\com.arseni.calmcalendar`. By [the same page](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) and [Flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization), new files under both go to the folder of the package and are deleted with it, while a file that already lies in the real folder is changed there and stays (since Windows 10 1903; before it Windows changes a copy of the package, and the real file stays as it was). The pages do not say what happens to a new file in a real folder that already exists.
 
-A trial of 0.21.2 on GitHub's Windows machines (2026-12-28, an unsigned package put in with `-Register`):
+A trial on GitHub's Windows machines (2026-12-28, unsigned packages put in with `-Register`: 0.21.2 and a trial build of 0.21.3 with a database in the `%LOCALAPPDATA%` folder). It looked only for that database and for `settings.json`, not for the log or the storage of the pages:
 
-- No folder of the app before: its files in `%LOCALAPPDATA%` went to the package's folder and were gone after the uninstall.
-- The version from GitHub was installed before: both real folders were used and stayed.
-- Each folder goes its own way: `settings.json` lying in the real `%APPDATA%` folder was changed there and stayed, while the `%LOCALAPPDATA%` one was the package's, and once it was the other way round, for a reason not found.
+- No `%LOCALAPPDATA%` folder before, `settings.json` already in the real `%APPDATA%` one: the database went to the package's folder and was gone after the uninstall, `settings.json` was changed in the real folder and stayed.
+- The version from GitHub was installed before: the database and `settings.json` were in the real folders and stayed. The version from GitHub, started again, read what the package had written: removing one version and then the folders takes the data of the other.
+- `settings.json` moved to the package's folder by hand: it stayed there and was gone after the uninstall, while the database was in the real folder and stayed, for a reason not found. So each folder goes its own way.
 
-Not checked: a package signed by the Store. So texts for people promise only that Windows usually removes the data, and name both folders.
+Not checked: a package signed by the Store. So texts for people promise only that Windows usually removes the data, and name both folders, to delete once every version is uninstalled.
 
 ## Rating dialog
 
