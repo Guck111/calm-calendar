@@ -631,6 +631,14 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([WORK]);
   });
 
+  it("a reminder names the calendars of all copies of its meeting, for Rust to know which of them were read", () => {
+    const calendars = [ME, WORK].map((a) => of(a, { accessRole: "owner", defaultReminders: [10] }));
+    const copies = [ME, WORK].map((account) => ev(30, { calendarId: account, account, iCalUID: "m", key: account }));
+    const shared = remindedOnce(copies, calendars);
+    expect(buildReminders(shared, calendars, new Date()).map((r) => [...r.calendars].sort())).toEqual([[ME, WORK]]);
+    expect(buildReminders([copies[0]], calendars, new Date()).map((r) => r.calendars)).toEqual([[ME]]);
+  });
+
   it("one calendar that never answers is named alone, beside the others of its account", async () => {
     const send = vi.fn(async (_: { events: CalendarEvent[]; unread?: string[] }) => 1);
     const busy = of(ME, { id: "busy" });
