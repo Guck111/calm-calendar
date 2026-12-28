@@ -44,8 +44,8 @@ pub struct Pages {
 }
 
 impl Pages {
-    pub fn is_rebuilding(&self) -> bool {
-        self.revival.lock().unwrap().is_rebuilding()
+    pub fn is_rebuilding(&self, window: &str) -> bool {
+        self.revival.lock().unwrap().is_rebuilding(window)
     }
 
     pub fn is_down(&self, window: &str) -> bool {

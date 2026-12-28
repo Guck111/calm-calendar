@@ -737,7 +737,7 @@ pub fn run() {
             // the reminder window was closed with Alt+F4, not a button: forget all open reminders
             if let WindowEvent::Destroyed = event
                 && window.label() == desktop::ALERT
-                && !desktop::pages_are_rebuilt(window.app_handle())
+                && !desktop::page_is_rebuilt(window.app_handle(), desktop::ALERT)
             {
                 let app = window.app_handle().clone();
                 tauri::async_runtime::spawn(async move {

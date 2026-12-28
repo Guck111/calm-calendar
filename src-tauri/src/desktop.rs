@@ -56,10 +56,10 @@ pub fn page_opened(_app: &AppHandle, _window: &str) {
     crate::pages::opened(_app, _window);
 }
 
-/// The windows are gone for a moment and come back by themselves: that is no closing and no loss of the focus
-pub fn pages_are_rebuilt(_app: &AppHandle) -> bool {
+/// The window is gone for a moment and comes back by itself: that is no closing and no loss of the focus
+pub fn page_is_rebuilt(_app: &AppHandle, _window: &str) -> bool {
     #[cfg(windows)]
-    return _app.state::<crate::pages::Pages>().is_rebuilding();
+    return _app.state::<crate::pages::Pages>().is_rebuilding(_window);
     #[cfg(not(windows))]
     false
 }
@@ -410,7 +410,7 @@ pub fn agenda_lost_focus(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         let focused = window(&app, AGENDA).and_then(|w| w.is_focused().ok()).unwrap_or(false);
-        if !focused && !pages_are_rebuilt(&app) {
+        if !focused && !page_is_rebuilt(&app, AGENDA) {
             hide_agenda(&app);
         }
     });

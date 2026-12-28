@@ -9,6 +9,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
 };
 
+use crate::settings::SETTINGS;
 use crate::show_desktop::{is_on_top, windows_in_order};
 
 /// A window handle for another thread
@@ -149,11 +150,14 @@ impl Places {
     pub fn look_again(self, app: &AppHandle) -> Places {
         let now = take(app);
         let there: Vec<&str> = now.windows.iter().map(|place| place.label.as_str()).collect();
-        let missing = self.windows.into_iter().filter(|place| is_missing(&place.label, &there, &self.back)).collect::<Vec<_>>();
-        let person_moved = now.focused.is_some() || is_elsewhere(now.foreground, self.after_the_old_ones);
-        let (focused, foreground) = if person_moved { (now.focused, now.foreground) } else { (self.focused, self.foreground) };
-        let went_to = if person_moved { focused.is_none().then_some(foreground) } else { self.went_to };
-        Places { windows: missing.into_iter().chain(now.windows).collect(), focused, foreground, went_to, ..now }
+        let missing: Vec<Place> = self.windows.into_iter().filter(|place| is_missing(&place.label, &there, &self.back)).collect();
+        let to_come: Vec<&str> = missing.iter().map(|place| place.label.as_str()).collect();
+        let focused = focus_before_next_try(now.focused, self.focused, &to_come, is_elsewhere(now.foreground, self.after_the_old_ones));
+        let went_to = (focused.is_none() && now.foreground != Handle(0)).then_some(now.foreground);
+        let mut windows: Vec<Place> = missing.into_iter().chain(now.windows).collect();
+        // after the main window that owns them
+        windows.sort_by_key(|place| place.label == SETTINGS);
+        Places { windows, focused, went_to, ..now }
     }
 
     pub fn old_ones_gone(&mut self) {
@@ -201,6 +205,11 @@ fn is_missing(window: &str, there: &[&str], back: &HashSet<String>) -> bool {
 /// The person went to another program since Windows gave the focus away. No window has it for a moment at times
 fn is_elsewhere(now: Handle, after_the_old_ones: Handle) -> bool {
     ![now, after_the_old_ones].contains(&Handle(0)) && now != after_the_old_ones
+}
+
+/// The window of the app that has the focus now, or the one that had it, is still to come and the person went nowhere else
+fn focus_before_next_try(now: Option<String>, before: Option<String>, to_come: &[&str], elsewhere: bool) -> Option<String> {
+    now.or_else(|| before.filter(|window| !elsewhere && to_come.contains(&window.as_str())))
 }
 
 #[derive(Debug, PartialEq)]
@@ -271,6 +280,16 @@ mod tests {
         assert!(!is_elsewhere(given, given));
         assert!(!is_elsewhere(Handle(0), given));
         assert!(!is_elsewhere(word, Handle(0)));
+    }
+
+    #[test]
+    fn the_next_try_leaves_the_focus_where_the_person_went_and_gives_it_to_a_window_still_to_come() {
+        let focus = |now: Option<&str>, to_come: &[&str], elsewhere| focus_before_next_try(now.map(str::to_owned), Some("main".to_owned()), to_come, elsewhere);
+        assert_eq!(focus(None, &["main"], false).as_deref(), Some("main"));
+        assert_eq!(focus(None, &["main"], true), None);
+        assert_eq!(focus(Some("widget"), &["main"], false).as_deref(), Some("widget"));
+        // the main window had come back, and the person left it
+        assert_eq!(focus(None, &["widget"], false), None);
     }
 
     #[test]

@@ -118,7 +118,7 @@ pub fn lost_focus(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         let focused = app.get_webview_window(QUICK).and_then(|w| w.is_focused().ok()).unwrap_or(false);
-        if !focused && !desktop::pages_are_rebuilt(&app) {
+        if !focused && !desktop::page_is_rebuilt(&app, QUICK) {
             hide(&app);
         }
     });
