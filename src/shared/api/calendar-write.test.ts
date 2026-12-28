@@ -647,7 +647,7 @@ describe("'this and following'", () => {
       expect(madeWithout()).toEqual(["2026-11-18"]);
     });
 
-    it("a series moved a day later moves its cancelled and moved days a day later too, across a change of clocks", async () => {
+    it("a series moved a day later moves its moved days a day later too, across a change of clocks; a cancelled one is not hidden", async () => {
       const berlin = (dateTime: string) => ({ dateTime, timeZone: "Europe/Berlin" });
       const series = master({ iCalUID: UID, summary: "Meeting", start: berlin("2026-03-04T09:00:00+01:00"), end: berlin("2026-03-04T10:00:00+01:00") });
       const moved = changedDay("2026-04-08", { originalStartTime: berlin("2026-04-08T09:00:00+02:00"), start: berlin("2026-04-08T14:00:00+02:00"), end: berlin("2026-04-08T15:00:00+02:00") });
@@ -662,47 +662,7 @@ describe("'this and following'", () => {
         ["PATCH", `${EVENTS}/${created()}_3`, { start: moved.start, end: moved.end }],
         ["PATCH", `${EVENTS}/s`, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20260318T075959Z"] }],
       ]);
-      expect(madeWithout()).toEqual(["2026-04-02T07:00:00.000Z"]);
-    });
-
-    it.each([
-      ["the 2nd Tuesday of a month moved to the 2nd Wednesday", "2025-12-09", "RRULE:FREQ=MONTHLY;BYDAY=2TU", ["2026-01-13", "2026-01-14"], ["2026-04-14"], ["2026-04-08"]],
-      ["the last Friday of a month moved to the 4th Friday", "2027-01-29", "RRULE:FREQ=MONTHLY;BYDAY=-1FR", ["2027-04-30", "2027-04-23"], ["2027-07-30"], ["2027-07-23"]],
-      ["the 4th Friday of a month moved to the last Friday", "2027-01-22", "RRULE:FREQ=MONTHLY;BYDAY=4FR", ["2027-04-23", "2027-04-30"], ["2027-07-23"], ["2027-07-30"]],
-    ])("%s: a cancelled day stays cancelled at its place in the new series", async (_, first, rule, [from, to], cancelledDays, leftOut) => {
-      const series = master({ iCalUID: UID, summary: "Meeting", ...slot(first), recurrence: [rule] });
-      googleWith(series, cancelledDays.map(cancelled));
-      const d = occurrence(series, from);
-      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: to, endDate: to }, "following");
-      expect(madeWithout()).toEqual(leftOut.map(midnight));
-    });
-
-    it.each([
-      ["Mondays, Wednesdays and Fridays from a Monday moved to the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", ["2026-11-09", "2026-11-11"], ["2026-11-13"], ["2026-11-13"]],
-      ["Mondays and Wednesdays from a Wednesday moved to the Tuesday before", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-11", "2026-11-10"], ["2026-11-16"], ["2026-11-16"]],
-      ["Mondays, Wednesdays and Fridays from a Monday moved past the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", ["2026-11-09", "2026-11-12"], ["2026-11-11", "2026-11-16"], ["2026-11-16"]],
-      ["Mondays and Wednesdays from a Monday moved to Tuesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-09", "2026-11-10"], ["2026-11-16", "2026-11-18"], ["2026-11-16", "2026-11-18"]],
-      ["Wednesdays from a Wednesday moved a week later", "RRULE:FREQ=WEEKLY;BYDAY=WE", ["2026-11-11", "2026-11-18"], ["2026-11-25"], ["2026-11-25"]],
-      ["every day from a Monday moved to the Wednesday", "RRULE:FREQ=DAILY", ["2026-11-09", "2026-11-11"], ["2026-11-10", "2026-11-11", "2026-11-13"], ["2026-11-13"]],
-    ])("%s: a cancelled day of a rule that keeps its days stays on its date, and one before the new start is gone", async (_, rule, [from, to], cancelledDays, leftOut) => {
-      const series = master({ iCalUID: UID, summary: "Meeting", ...slot("2026-11-02"), recurrence: [rule] });
-      googleWith(series, cancelledDays.map(cancelled));
-      const d = occurrence(series, from);
-      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: to, endDate: to }, "following");
-      expect(madeWithout()).toEqual(leftOut.map(midnight));
-    });
-
-    it.each([
-      ["written as all seven weekdays to a zone where it is the next day already", "20:00", ["Asia/Tokyo", "2026-11-11", "05:00"], "2026-11-11T20:00:00.000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU"],
-      ["to a zone where it is the next day already", "20:00", ["Asia/Tokyo", "2026-11-11", "05:00"], "2026-11-11T20:00:00.000Z"],
-      ["to another zone with the date and the clock kept", "20:00", ["Asia/Tokyo", "2026-11-10", "20:00"], "2026-11-11T11:00:00.000Z"],
-    ])("every day moved %s: the cancelled second day stays the second one", async (_, time, [timeZone, startDate, startTime], second, rule = "RRULE:FREQ=DAILY") => {
-      const at = (date: string) => ({ dateTime: `${date}T${time}:00Z`, timeZone: "UTC" });
-      const series = master({ iCalUID: UID, summary: "Meeting", start: at("2026-11-02"), end: undefined, recurrence: [rule] });
-      googleWith(series, [{ ...cancelled("2026-11-11"), originalStartTime: at("2026-11-11") }]);
-      const d = occurrence(series, "2026-11-10", { startTime: time, endTime: time, originalStart: at("2026-11-10") });
-      await saveEvent({ ...d, baseline: bodyBaseline(d), timeZone, startDate, endDate: startDate, startTime, endTime: startTime }, "following");
-      expect(madeWithout()).toEqual([second]);
+      expect(madeWithout()).toEqual([]);
     });
 
     it.each([
@@ -793,8 +753,8 @@ describe("'this and following'", () => {
       ]);
     });
 
-    it.each(["", ";BYSETPOS=1"])("a date added to the series (BYDAY=WE%s) keeps its own date in the new series, wherever the start moves", async (more) => {
-      const series = master({ iCalUID: UID, summary: "Meeting", recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=WE${more}`, "RDATE:20261120T000000Z"] });
+    it("a date added to the series keeps its own date in the new series, wherever the start moves", async () => {
+      const series = master({ iCalUID: UID, summary: "Meeting", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE", "RDATE:20261120T000000Z"] });
       const created = googleWith(series, [changedDay("2026-11-20", { location: "Room 5" })], ["2026-11-12", "2026-11-19", "2026-11-20", "2026-11-26"].map((day) => slot(day).start));
       const d = occurrence(series, "2026-11-11");
       await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: "2026-11-12", endDate: "2026-11-12" }, "following");
@@ -813,17 +773,6 @@ describe("'this and following'", () => {
       googleWith(series, [cancelled("2027-01-12")]);
       await saveEvent(renamed(series, "2026-11-26"), "following");
       expect(madeWithout()).toEqual([midnight("2027-01-12")]);
-    });
-
-    it.each([
-      ["a rule the form cannot edit a cancelled day stays out at its old time, where no other meeting was", ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1"], {}, "2026-11-25"],
-      ["a rule edited in the form a cancelled day stays on its date, which the new rule has", ["RRULE:FREQ=WEEKLY;BYDAY=WE"], { recurrence: ["RRULE:FREQ=DAILY"] }, "2026-11-25"],
-    ])("with %s", async (_, recurrence, edited, leftOut) => {
-      const series = master({ iCalUID: UID, summary: "Meeting", recurrence });
-      googleWith(series, [cancelled("2026-11-25")]);
-      const d = occurrence(series, "2026-11-11");
-      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: "2026-11-12", endDate: "2026-11-12", ...edited }, "following");
-      expect(madeWithout()).toEqual([midnight(leftOut)]);
     });
 
     it("a day past the end of the new series is not carried", async () => {

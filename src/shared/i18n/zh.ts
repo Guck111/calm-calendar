@@ -71,7 +71,7 @@ export const zh: Dict = {
     seriesNotConfirmed: "Google 未确认原有的重复活动已缩短：从这一天起，其中的活动可能会显示两次",
     answersNotBack: "重复活动已更改，但部分日期的邀请对象回复未能恢复：再次保存即可恢复",
     seriesNotTakenBack: "无法移除新的重复活动：从这一天起，活动可能会显示两次",
-    dayNotInSeries: "这一天已不在该重复活动中：它已与之后的活动一起删除，或该重复活动已更改。未保存任何内容",
+    seriesChanged: "打开活动后，该重复活动已更改。未保存任何内容：请关闭活动后重新打开",
     deletedMayBeBack: (title: string, dates: string) =>
       `您从“${title}”中删除的日期可能又出现了：${dates}。请检查`,
     deleteNotSaved: "无法将删除保存到磁盘。请保持应用打开，直到删除同步到 Google",

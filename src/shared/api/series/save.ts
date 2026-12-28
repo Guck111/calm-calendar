@@ -4,14 +4,16 @@ import { fromOf, type Write } from "@/shared/api/changes";
 import { answerLost, removeCreated, type Send, withProgress } from "@/shared/api/create-once";
 import { createFromDraft } from "@/shared/api/event-create";
 import { alreadyGone, getEvent, invite, notify, notifyOfChange, one } from "@/shared/api/event-requests";
-import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant } from "@/shared/api/google-events";
+import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
 import { notInGoogle } from "@/shared/api/repeated-save";
 import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, newEnd, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore, withDeletedDays } from "./plan";
+import { withoutExcluded } from "@/shared/lib/rrule";
+import { withDeleted } from "./hidden-days";
+import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
@@ -103,7 +105,7 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   // Stryker disable next-line ArrayDeclaration: a line that is no rule has no count, like no lines
-  const needCount = split && (!recurrenceEdited(draft) || newEnd(draft, master)?.kind === "count") && hasCount(master.recurrence ?? []);
+  const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
@@ -115,8 +117,16 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
   return { master, zone, split, days, countBefore, last };
 };
 
+/** The form has another repeat, made of a rule the series does not have any more: it was given an end by a deletion, or
+ *  changed on another device. A save sent again finds its own change */
+const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
+  const isSentAgain = Boolean(draft.answersBack ?? draft.splitSeries);
+  const [opened, now] = [draft.originalRecurrence, master.recurrence].map((lines = []) => withoutExcluded(lines).sort());
+  return !isSentAgain && recurrenceEdited(draft) && !sameLines(opened, now);
+};
+
 const refuse = async (send: Send, draft: EventDraft): Promise<never> => {
-  const error: AppError = { kind: "series_changed", message: t.errors.dayNotInSeries };
+  const error: AppError = { kind: "series_changed", message: t.errors.seriesChanged };
   if (!draft.creation) throw error;
   // the new series an earlier try may have made is not wanted either
   await removeCreated(send, draft.creation, notify(draft));
@@ -147,7 +157,7 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
   const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
   // a deletion of this day and the later ones, sent before the save, has cut the series
   const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
-  if (isCutOff) await refuse(send, draft);
+  if (isCutOff || isRuleChanged(draft, master)) await refuse(send, draft);
   const plan = planFollowing(draft, master, countBefore, days, last);
   doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {
@@ -218,7 +228,7 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
     if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
     leaveOut(calendarId, into);
     // an occurrence shown twice is seen, a lost one is not: the new series stays
-    throw withProgress(e, { creation: created.creation, splitSeries: withDeletedDays(master, days, zone) }, t.errors.seriesNotConfirmed);
+    throw withProgress(e, { creation: created.creation, splitSeries: withDeleted(master.recurrence as string[], organizesIt(master) ? deletedOf(days) : [], zone) }, t.errors.seriesNotConfirmed);
   }
   return splitDone();
 };

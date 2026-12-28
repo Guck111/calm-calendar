@@ -109,14 +109,15 @@ describe("real request handlers", () => {
   it.each([
     ["past ones are not named", [-9, -1], undefined],
     ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
-    ["today counts, of many the first three are named", [0, 4, 1, 3, 2], [0, 1, 2, undefined]],
+    ["today counts, of many the first three are named, and how many more there are", [0, 4, 1, 3, 2], [0, 1, 2]],
   ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
     const day = (n: number) => addDays(new Date(new Date().setHours(0, 0, 0, 0)), n);
     vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [...days, ...days].map(day) });
     const scope = await signedIn(splitRef(base.calendarId).account);
     await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
-    const dates = named?.map((n) => (n === undefined ? "…" : inWords(day(n)))).join(", ");
-    expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates) : null);
+    const dates = named?.map((n) => (inWords(day(n)))).join(", ");
+    const more = new Set(days.filter((n) => n >= 0)).size - 3;
+    expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates + (more > 0 ? ` +${more}` : "")) : null);
   });
 
   it("such days of another year are named with it, and none once the account has signed out", async () => {

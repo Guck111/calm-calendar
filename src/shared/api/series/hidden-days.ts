@@ -1,105 +1,75 @@
-// Which days a changed series is saved without: the ones the person deleted, and only when it is certain which they are now.
+// The days deleted from a series when it is changed. A deleted day is a date: it stays deleted on the same date, or the app
+// does not touch it and names it.
 import { wallInstant } from "@/shared/api/event-time";
-import { instant } from "@/shared/api/google-events";
+import { type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
-import { addCalendarDays, daysBetween, minutesOfDay, toDateKey } from "@/shared/lib/date";
-import { isRuleDay, keepRDates, parseRecurrence, rdateInstants, type Rule, withExcluded } from "@/shared/lib/rrule";
+import { daysBetween, toDateKey } from "@/shared/lib/date";
+import { type ExcludedTime, excludedTimes, parseRecurrence, rdateInstants, withExcluded, withoutExcluded } from "@/shared/lib/rrule";
 import { fromZonedParts, sameZone } from "@/shared/lib/tz";
-import { asExcluded, isDayOf, type LeftOut } from "./left-out";
+import { atTimeOf, isDayOf } from "./left-out";
 
-type Series = { start: EventTime; recurrence: string[]; zone: string };
-/** from: the day the change starts at, by its place in the old series; isEdited: the form has other days of the repeat, whatever its end */
-export type SeriesChange = { old: Series; from: EventTime; next: Series; isEdited: boolean };
-
-type Doubt = "the app cannot read the rule" | "the zone moved the days" | "no one day of the new series stands for it";
-/** kept: its old time, where no other meeting can be */
-type Counterpart = { day: EventTime } | { gone: true } | { unsure: Doubt; kept?: EventTime };
-
-const GONE = { gone: true } as const;
-const periodOf = ({ freq }: Rule, day: Date): string | undefined => {
-  if (freq === "MONTHLY") return toDateKey(day).slice(0, 7);
-  return freq === "YEARLY" ? toDateKey(day).slice(0, 4) : undefined;
+export type SeriesChange = {
+  /** the series as Google has it, and its zone */
+  master: FullEvent; zone: string;
+  /** the day the change starts at, where Google plans it, and where it starts now */
+  from: EventTime; start: EventTime; startZone: string;
+  /** the repeat was changed in the form */
+  isEdited: boolean;
 };
 
-/** A rule by months or years has one day in each. The day of the new rule in the same month or year; null: none there;
- *  undefined: the rule goes by days or weeks, or the series starts in another month or year now */
-export const dayOfSamePeriod = (next: Rule, from: Date, to: Date, day: Date): Date | null | undefined => {
-  const period = periodOf(next, day);
-  if (!period || periodOf(next, from) !== periodOf(next, to)) return undefined;
-  const first = next.freq === "MONTHLY" ? new Date(day.getFullYear(), day.getMonth(), 1) : new Date(day.getFullYear(), to.getMonth(), 1);
-  for (let d = first; d.getMonth() === first.getMonth(); d = addCalendarDays(d, 1)) if (isRuleDay(next, to, d)) return isDayOf(next, to, d) ? d : null;
-  return null;
-};
+const asExcluded = (day: EventTime, zone: string): ExcludedTime =>
+  (day.date ? { date: day.date } : { dateTime: (instant(day, zone) as Date).toISOString() });
 
-/** A rule with one day in each of its periods moves all its days alike: up to how many days that can be told for */
-const farthestMove = ({ freq, days, interval }: Rule): number => {
-  if (freq === "DAILY") return interval - 1;
-  return days.length === 1 ? 7 : 0;
-};
+const hasSeveralADay = (lines: string[]): boolean => lines.some((line) => /BY(HOUR|MINUTE|SECOND)=|=(HOUR|MINUTE|SECOND)LY/i.test(line));
 
-/** The day of the new series a deleted day of the old one is now. A living meeting is never hidden, so in any doubt the
- *  answer is "unsure": then the deleted day may come back. Certain are:
- *  - the same moment, in a series that is not moved;
- *  - the same date: the old series had no other meeting on it;
- *  - the same month or year of a rule that has one day in it;
- *  - as many days away as the start was moved, a week at most, for a rule with one day in a period */
-export const counterpartIn = ({ old, from, next, isEdited }: SeriesChange) => {
-  const [first, to] = [wallInstant(from, old.zone) as Date, wallInstant(next.start, next.zone) as Date];
-  const isAllDay = Boolean(next.start.date);
-  const isSameKind = isAllDay === Boolean(from.date);
-  const isSameMoment = isSameKind && Number(instant(from, old.zone)) === Number(instant(next.start));
-  const isSameZone = isAllDay || Boolean(from.date) || sameZone(old.zone, next.zone);
-  const isSameClock = isSameKind && isSameZone && minutesOfDay(first) === minutesOfDay(to);
-  const oldRule = parseRecurrence(old.recurrence, wallInstant(old.start, old.zone) as Date, old.zone).rule;
-  const { rule } = parseRecurrence(next.recurrence, to, next.zone);
-  const isRead = Boolean(oldRule && rule);
-  const moved = daysBetween(first, to);
-  const on = (d: Date): Counterpart => ({
-    day: isAllDay ? { date: toDateKey(d) } : { dateTime: fromZonedParts(d.getFullYear(), d.getMonth() + 1, d.getDate(), to.getHours(), to.getMinutes(), to.getSeconds(), next.zone).toISOString() },
-  });
-  const byDate = (rule: Rule, day: Date): Counterpart => {
-    const inPeriod = isEdited ? undefined : dayOfSamePeriod(rule, first, to, day);
-    if (inPeriod !== undefined) return inPeriod ? on(inPeriod) : GONE;
-    // in the other zone the whole series may be a date later or earlier. The first day tells it: the clocks of the two
-    // zones may change on other dates, and a day found by its moment could be the next one
-    const date = isSameMoment ? addCalendarDays(day, moved) : day;
-    if (isDayOf(rule, to, date)) return on(date);
-    // Stryker disable next-line EqualityOperator: the first day of the new series is a day of it, found above
-    const isBeforeStart = daysBetween(to, date) < 0;
-    if (isBeforeStart || isRuleDay(rule, to, date)) return GONE;
-    // other days were chosen for the same first day: this one is not among them
-    if (isEdited && moved === 0) return GONE;
-    if (isEdited || Math.abs(moved) > farthestMove(rule)) return { unsure: "no one day of the new series stands for it" };
-    const taken = addCalendarDays(day, moved);
-    return isDayOf(rule, to, taken) ? on(taken) : GONE;
-  };
-  const counterpart = (deleted: EventTime): Counterpart => {
-    if (isSameMoment && isSameZone && !isEdited) return { day: deleted };
-    if (!rule || !isRead) return { unsure: "the app cannot read the rule", ...(isSameClock ? { kept: deleted } : {}) };
-    if (!isSameZone && !isSameMoment && moved !== 0) return { unsure: "the zone moved the days" };
-    return byDate(rule, wallInstant(deleted, old.zone) as Date);
-  };
-  return { isRead, counterpart };
-};
+/** The rule with the deleted days as lines of it */
+export const withDeleted = (lines: string[], deleted: EventTime[], zone: string): string[] =>
+  (deleted.length ? withExcluded(lines, [...excludedTimes(lines, zone), ...deleted.map((day) => asExcluded(day, zone))], zone) : lines);
 
-/** The recurrence of the new series without the deleted days, and the ones that may come back. Google forgets the
- *  deletions of a series given another time or rule (checked live), and a new series has none. Named in the same request
- *  (EXDATE), they are never there in between, and no guest hears of them. A deleted date added to the series is taken off it
- *  @param movedAway the old time of the first day, when this save gives it another: it may be a date added to the series */
-export const withoutDeleted = (change: SeriesChange, { all, ofRule }: LeftOut, movedAway: EventTime[]): { recurrence: string[]; mayBeBack: EventTime[] } => {
-  const { old, next } = change;
+/** Google forgets the deletions of a series given another time or rule (checked live), and a new series has none. Named in
+ *  the rule by the same request (EXDATE), the days are never there in between, and no guest hears of them.
+ *  - Nothing moved: the same moments are left out.
+ *  - The first day keeps its date, and the zone is the same: so does every other day, and on the date of a deleted one the
+ *    series had no other meeting. That date is left out, at the new time.
+ *  - Another first day or zone, someone else's series (a guest may have taken a day off their own calendar alone), dates
+ *    added to it or several times a day: which day the deleted one is now would be a guess, so none is left out.
+ *  @param lines the rule of the changed series
+ *  @param cancelled the days Google has as deleted, from the first changed day on
+ *  @returns mayBeBack: the deleted days that may be there again */
+export const withoutDeleted = (
+  { master, zone, from, start, startZone, isEdited }: SeriesChange, lines: string[], cancelled: EventTime[],
+): { recurrence: string[]; mayBeBack: EventTime[] } => {
   // the form took the repeat off
-  if (!next.recurrence.length) return { recurrence: [], mayBeBack: [] };
-  const at = (day: EventTime) => Number(instant(day, old.zone));
-  const off = new Set([...all, ...movedAway].map(at));
-  const lines = keepRDates(next.recurrence, (date) => !off.has(Number(date)), old.zone);
-  // what is there whatever was deleted: the meeting saved in the form, and the dates added to the series
-  const there = new Set([at(next.start), ...rdateInstants(lines, old.zone).map(Number)]);
-  const { isRead, counterpart } = counterpartIn(change);
-  const found = (isRead ? ofRule : all).map((deleted) => ({ deleted, now: counterpart(deleted) }));
-  const hidden = found.flatMap(({ now }) => ("day" in now ? now.day : (now as { kept?: EventTime }).kept) ?? []);
-  return {
-    recurrence: withExcluded(lines, hidden.filter((day) => !there.has(at(day))).map((day) => asExcluded(day, old.zone)), next.zone),
-    mayBeBack: found.flatMap(({ deleted, now }) => ("unsure" in now ? [deleted] : [])),
+  if (!lines.length) return { recurrence: [], mayBeBack: [] };
+  const at = (day: EventTime) => Number(instant(day, zone));
+  const [first, to] = [wallInstant(from, zone) as Date, wallInstant(start, startZone) as Date];
+  // Stryker disable next-line ArrayDeclaration: a line that is no recurrence leaves out no day, like no lines
+  const old = master.recurrence ?? [];
+  const isOwn = organizesIt(master);
+  const isSameZone = Boolean(from.date ?? start.date) || sameZone(zone, startZone);
+  // a line, or a deletion, at another time is left from an earlier time of the series and takes nothing out
+  const added = new Set(rdateInstants(old, zone).map(Number));
+  const isAtItsTime = atTimeOf(master, zone);
+  const isLeftOut = (day: EventTime) => hasSeveralADay(old) || isAtItsTime(day) || added.has(at(day));
+  // the meeting saved in the form is there, though another device deleted it meanwhile
+  const deleted = [...excludedTimes(old, zone), ...cancelled]
+    .filter((day) => isLeftOut(day) && at(day) > at(from) && daysBetween(to, wallInstant(day, zone) as Date) > 0);
+  const { rule } = parseRecurrence(lines, to, startZone);
+  // other days of the repeat may have the meeting on another date: the 2nd of a month is its first Monday
+  const isElsewhere = (day: EventTime) => isEdited && !(rule && isDayOf(rule, to, wallInstant(day, zone) as Date));
+
+  if (isSameZone && at(from) === at(start) && Boolean(from.date) === Boolean(start.date)) {
+    const others = cancelled.filter((day) => at(day) !== at(start));
+    // a form with another repeat has the lines of the series it was opened with
+    const known = isEdited ? [...withoutExcluded(lines), ...old.filter((line) => /^EXDATE/i.test(line))] : lines;
+    return isOwn ? { recurrence: withDeleted(known, others, zone), mayBeBack: deleted.filter(isElsewhere) } : { recurrence: known, mayBeBack: others };
+  }
+  const isOnItsDate = isOwn && isSameZone && daysBetween(first, to) === 0 && !added.size && !hasSeveralADay(old);
+  if (!isOnItsDate) return { recurrence: withoutExcluded(lines), mayBeBack: deleted };
+  const atNewTime = (deletedDay: EventTime): ExcludedTime => {
+    const day = wallInstant(deletedDay, zone) as Date;
+    if (start.date) return { date: toDateKey(day) };
+    return { dateTime: fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), to.getHours(), to.getMinutes(), to.getSeconds(), startZone).toISOString() };
   };
+  return { recurrence: withExcluded(lines, deleted.map(atNewTime), startZone), mayBeBack: deleted.filter(isElsewhere) };
 };

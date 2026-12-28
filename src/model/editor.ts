@@ -433,7 +433,7 @@ const inWords = (day: Date): string =>
 const daysInWords = (days: Date[]): string => {
   const today = startOfDay(new Date());
   const ahead = [...new Set(days.filter((day) => day >= today).sort((a, b) => a.getTime() - b.getTime()).map(inWords))];
-  return [...ahead.slice(0, NAMED), ...(ahead.length > NAMED ? ["…"] : [])].join(", ");
+  return ahead.slice(0, NAMED).join(", ") + (ahead.length > NAMED ? ` +${ahead.length - NAMED}` : "");
 };
 const mayBeBack = sample({
   clock: saveFx.done,

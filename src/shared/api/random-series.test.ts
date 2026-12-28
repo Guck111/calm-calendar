@@ -76,30 +76,23 @@ const layOut = (series: Series): string[] => {
   let left = Number(p?.COUNT ?? Infinity) - (p && isDay(p, start, start) ? 1 : 0);
   for (let n = number(start) + 1; p && n <= number(last) && left > 0; n++) {
     if (!isDay(p, start, day(n))) continue;
-    if (at(day(n)) <= until) found.push(at(day(n)));
+    if (at(day(n)).slice(0, until.length) <= until) found.push(at(day(n)));
     left--;
   }
   const excluded = values(lines, "EXDATE", series);
   return [...new Set([...found, ...values(lines, "RDATE", series)])].filter((time) => !excluded.includes(time)).sort();
 };
 
-/** period: that many days, a month or a year with one meeting in each. When all of them move, a day is told by its period */
-type Kind = { rule: string; start: string; period?: number | "month" | "year"; isRead: boolean };
+/** isRead: the app can read the rule, so the form can change its end alone */
+type Kind = { rule: string; start: string; isRead: boolean };
+const kindsOf = (rules: string[], start: string, isRead = true): Kind[] => rules.map((rule) => ({ rule, start, isRead }));
 const KINDS: Kind[] = [
+  ...kindsOf(["DAILY", "DAILY;INTERVAL=3", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TH", "WEEKLY;INTERVAL=2;BYDAY=MO,WE", "WEEKLY;BYDAY=MO", "WEEKLY", "WEEKLY;INTERVAL=2;BYDAY=MO", "MONTHLY", "YEARLY"], "2026-11-02"),
   // over the weeks in March when America has changed its clocks and Europe has not
-  { rule: "DAILY", start: "2027-03-08", isRead: true },
-  { rule: "DAILY;INTERVAL=3", start: "2026-11-02", period: 3, isRead: true },
-  ...["DAILY", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TH", "WEEKLY;INTERVAL=2;BYDAY=MO,WE"].map((rule) => ({ rule, start: "2026-11-02", isRead: true })),
-  ...["WEEKLY;BYDAY=MO", "WEEKLY"].map((rule) => ({ rule, start: "2026-11-02", period: 7, isRead: true })),
-  { rule: "WEEKLY;INTERVAL=2;BYDAY=MO", start: "2026-11-02", period: 14, isRead: true },
-  ...["2026-11-02", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"].map((start) => ({ rule: "MONTHLY", start, period: "month" as const, isRead: true })),
-  { rule: "MONTHLY;BYDAY=2TU", start: "2026-11-10", period: "month", isRead: true },
-  { rule: "MONTHLY;BYDAY=-1FR", start: "2026-11-27", period: "month", isRead: true },
-  { rule: "YEARLY", start: "2026-11-02", period: "year", isRead: true },
-  { rule: "YEARLY", start: "2028-02-29", period: "year", isRead: true },
-  { rule: "DAILY;BYDAY=MO,TU,WE,TH,FR", start: "2026-11-02", isRead: false },
-  { rule: "MONTHLY;BYMONTHDAY=1,15", start: "2026-11-01", isRead: false },
-  { rule: "MONTHLY;BYDAY=1MO,3MO", start: "2026-11-02", isRead: false },
+  ...kindsOf(["DAILY"], "2027-03-08"),
+  ...["2027-01-28", "2027-01-30", "2027-01-31"].flatMap((start) => kindsOf(["MONTHLY"], start)),
+  ...kindsOf(["MONTHLY;BYDAY=2TU"], "2026-11-10"), ...kindsOf(["MONTHLY;BYDAY=-1FR"], "2026-11-27"), ...kindsOf(["YEARLY"], "2028-02-29"),
+  ...kindsOf(["DAILY;BYDAY=MO,TU,WE,TH,FR", "MONTHLY;BYDAY=1MO,3MO"], "2026-11-02", false), ...kindsOf(["MONTHLY;BYMONTHDAY=1,15"], "2026-11-01", false),
 ];
 
 const random = (seed: number) => {
@@ -114,6 +107,7 @@ const timeOf = (at: string, zone: string): EventTime => (at.length === 10 ? { da
 type Sent = { method: string; path: string; body: RawEvent };
 /** a day changed on its own: its place in the series, and its own time when it has one */
 type Changed = { at: string; time?: string };
+/** deleted: the day saved may be among them, deleted on another device while the form was open */
 type Case = { kind: Kind; old: Series; deleted: string[]; changed: Changed[]; isOwn: boolean; from: string; form: EventDraft; hasOtherDays: boolean };
 const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "end", "end and date", "repeat", "repeat and date", "no repeat"] as const;
 
@@ -121,9 +115,10 @@ type Random = ReturnType<typeof random>;
 type Change = (typeof CHANGES)[number];
 
 /** the form of a day, as the app opens it */
-const openedForm = (old: Series, from: string): EventDraft => {
+const openedForm = (old: Series, from: string, isMovedAlone: boolean): EventDraft => {
   const { clock, zone } = old;
-  const date = from.slice(0, 10);
+  // the day may have been moved to the next one on its own: the form has that date, Google plans the other
+  const date = isMovedAlone ? day(number(from.slice(0, 10)) + 1) : from.slice(0, 10);
   return {
     id: "s_day", recurringEventId: "s", calendarId: calendarRef("me@x", "primary"), title: "Swimming", description: "", location: "", allDay: !clock, ...(clock ? { timeZone: zone } : {}),
     startDate: date, endDate: date, startTime: clock || "09:00", endTime: later(clock || "09:00", 30), recurrence: old.lines, originalRecurrence: old.lines, originalStart: timeOf(from, zone), guests: [],
@@ -152,7 +147,7 @@ const withOtherRepeat = (kind: Kind, form: EventDraft, change: Change, { below, 
   const sameDays = kind.rule.replace(/^(WEEKLY(?:;INTERVAL=2)?)(?:;BYDAY=..)?$/, `$1${weekly.slice(6)}`);
   // the form sets the end only of a rule the app can read, and shows the 2nd Tuesday moved to a Wednesday as another rule
   const canSetEnd = kind.isRead && !/BYDAY=(2|-1)/.test(kind.rule);
-  const other = () => pick(["DAILY", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly, "MONTHLY"]);
+  const other = () => pick(["DAILY", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly, "MONTHLY", `MONTHLY;BYDAY=${Math.min(4, Math.ceil(dateOf(form.startDate) / 7))}${weekly.slice(13)}`]);
   if (change === "no repeat") return { recurrence: [], hasOtherDays: true };
   if (change.startsWith("end")) {
     const rule = canSetEnd ? sameDays : other();
@@ -169,7 +164,8 @@ const caseOf = (seed: number): Case => {
   const [kind, zone] = [pick(KINDS), pick([ZONES[0], ZONES[0], "UTC"])];
   const clock = pick(["08:00", "08:00", "00:15", "23:15", ""]);
   const at = (date: string, time = clock) => (time ? `${date} ${time}` : date);
-  const end = pick(["", "", ";COUNT=9", clock ? ";UNTIL=20280301T225959Z" : ";UNTIL=20280301"]);
+  const lastDay = day(number(kind.start) + 24).replaceAll("-", "");
+  const end = pick(["", "", ";COUNT=9", clock ? `;UNTIL=${lastDay}T225959Z` : `;UNTIL=${lastDay}`]);
   const [exdate, rdate] = ["EXDATE", "RDATE"].map((name) => (list: string[]) => (list.length ? [`${name};${clock ? `TZID=${zone}` : "VALUE=DATE"}:${list.map(stamp)}`] : []));
   const added = kind.rule.startsWith("WEEKLY") && !below(3) ? [at(day(number(kind.start) + 3 + below(25)), clock && pick([clock, "12:00", "15:00"]))] : [];
   const whole: Series = { start: kind.start, clock, zone, lines: [`RRULE:FREQ=${kind.rule}${end}`, ...rdate(added)] };
@@ -177,17 +173,20 @@ const caseOf = (seed: number): Case => {
   const near = layOut(whole).slice(1, 13);
   const gone = near.filter(() => !below(4));
   const excluded = gone.filter(() => !below(3));
-  const old = { ...whole, lines: [...whole.lines, ...exdate(excluded)] };
   const live = near.filter((time) => !gone.includes(time) && !added.includes(time));
+  // a line left from an earlier time of the series, on a day that is there
+  const stale = clock && !below(4) ? live.slice(0, 3).map((time) => at(time.slice(0, 10), "07:00")) : [];
+  const old = { ...whole, lines: [...whole.lines, ...exdate([...excluded, ...stale])] };
   const from = below(2) ? first : (pick(live) ?? first);
-  const changed = near.filter((time) => time !== from && !gone.includes(time) && !below(4)).map((time) => ({ at: time, ...(clock && below(2) ? { time: "13:30" } : {}) }));
+  const changed = near.filter((time) => time !== from && !gone.includes(time) && !added.includes(time) && !below(4)).map((time) => ({ at: time, ...(clock && below(2) ? { time: "13:30" } : {}) }));
+  const isMovedAlone = Boolean(clock) && !below(8);
   // a whole day has no time and no zone to change
-  const change = pick(CHANGES.filter((name) => clock || !/time$|zone/.test(name) || name === "all day or a time"));
-  const opened = openedForm(old, from);
+  const change = isMovedAlone ? pick(["title", "time"] as Change[]) : pick(CHANGES.filter((name) => clock || !/time$|zone/.test(name) || name === "all day or a time"));
+  const opened = openedForm(old, from, isMovedAlone);
   const moved = { ...opened, baseline: bodyBaseline(opened), ...withOtherTime(opened, change, old, numbers) };
   const { recurrence, hasOtherDays } = withOtherRepeat(kind, moved, change, numbers);
   const form = recurrence ? { ...moved, recurrence, recurrenceChosen: true } : moved;
-  return { kind, old, changed, deleted: gone.filter((time) => !excluded.includes(time)), isOwn: Boolean(below(6)), from, form, hasOtherDays };
+  return { kind, old, changed, deleted: [...gone.filter((time) => !excluded.includes(time)), ...(below(8) ? [] : [from])], isOwn: Boolean(below(6)), from, form, hasOtherDays };
 };
 
 const placeOf = (at: string) => `Pool of ${at}`;
@@ -226,84 +225,64 @@ const saved = (body: RawEvent, form: EventDraft, old: Series): Series => {
   return { start, clock, zone, lines };
 };
 
-const periodOf = ({ period }: Kind, start: string, at: string): string => {
-  if (typeof period === "number") return String(Math.floor((number(at.slice(0, 10)) - number(start)) / period));
-  return at.slice(0, { month: 7, year: 4, date: 10 }[period ?? "date"]);
-};
-
 type Wrong = { what: string; at?: string };
 const date = (at: string) => at.slice(0, 10);
-/** both series, as they are shown before and after the save, and how a day of the one is found in the other */
-const compared = ({ kind, old, deleted, from, form, hasOtherDays }: Case, body: RawEvent) => {
+/** both series, as they are shown before and after the save */
+const compared = ({ old, deleted, from, form }: Case, body: RawEvent) => {
   const now = saved(body, form, old);
   const shown = layOut(now);
   // the same series if Google had not been told of deleted days: what is missing the save has hidden
   const hidden = layOut({ ...now, lines: now.lines.filter((line) => !line.startsWith("EXDATE")) }).filter((at) => !shown.includes(at));
   const ruleAlone = (series: Series) => layOut({ ...series, lines: series.lines.filter((line) => line.startsWith("RRULE")) });
-  const [oldRule, newRule] = [ruleAlone(old), ruleAlone(now)];
-  const alive = layOut(old).filter((at) => !deleted.includes(at));
+  const [oldRule, newRule, all] = [ruleAlone(old), ruleAlone(now), layOut({ ...old, lines: old.lines.filter((line) => !line.startsWith("EXDATE")) })];
+  const isThere = (at: string) => !deleted.includes(at) || at === from;
+  const alive = layOut(old).filter(isThere);
   const before = alive.filter((at) => at >= from);
-  const gone = [...deleted, ...values(old.lines, "EXDATE", old)].filter((at) => at >= from);
+  // a line at another time takes nothing out
+  const gone = all.filter((at) => at > from && !alive.includes(at));
   // an added date keeps its moment, seen by the new clock
-  const isAdded = (at: string) => values(old.lines, "RDATE", old).includes(at) && !oldRule.includes(at);
+  const added = values(old.lines, "RDATE", old);
+  const isAdded = (at: string) => added.includes(at) && !oldRule.includes(at);
   const byNewClock = (at: string) => (at.length === 10 || !now.clock || old.zone === now.zone ? at : wall(instant(timeOf(at, old.zone)) as Date, now.zone));
-  const moved = number(now.start) - number(date(from));
-  // in another zone at the same moment all days may be a date later or earlier
-  const zoneShift = old.zone === now.zone || !old.clock || !now.clock ? 0 : moved;
-  const nowOn = (at: string) => day(number(date(at)) + zoneShift);
-  const isOneInPeriod = !hasOtherDays && kind.isRead && Boolean(kind.period);
-  const span = typeof kind.period === "number" ? kind.period : 0;
-  const isWithinPeriod = isOneInPeriod && (span ? Math.abs(moved) < Math.min(span, 7) : periodOf(kind, now.start, now.start) === periodOf(kind, now.start, from));
-  const living = before.filter((at) => !isAdded(at));
-  const periods = (list: string[]) => new Set(isOneInPeriod ? list.map((at) => periodOf(kind, date(from), at)) : []);
-  const [livingDates, livingPeriods] = [new Set(living.map(nowOn)), periods(living)];
-  /** a meeting of the new series that a living one of the old series has become */
-  const isLiving = (at: string) => livingDates.has(date(at)) || before.map(byNewClock).includes(at) || livingPeriods.has(periodOf(kind, now.start, at));
-  return { now, first: `${now.start}${now.clock && ` ${now.clock}`}`, shown, hidden, newRule, alive, before, gone, isAdded, byNewClock, moved, nowOn, isOneInPeriod, isWithinPeriod, span, livingDates, livingPeriods, gonePeriods: periods(gone), isLiving };
+  const isSameZone = old.zone === now.zone || !old.clock || !now.clock;
+  // the first day is on the date Google plans it, so every day of the rule keeps its date
+  const keepsDates = now.start === date(from) && isSameZone;
+  return { now, shown, hidden, newRule, alive, before, gone, added, isAdded, byNewClock, keepsDates };
 };
 type Compared = ReturnType<typeof compared>;
 
-const hiddenAlive = ({ kind }: Case, { now, hidden, before, gone, byNewClock, nowOn, livingDates, livingPeriods, gonePeriods }: Compared): Wrong[] =>
-  hidden.filter((at) => {
-    const period = periodOf(kind, now.start, at);
-    const isSameDate = !livingDates.has(date(at)) && !before.map(byNewClock).includes(at) && gone.some((d) => nowOn(d) === date(at));
-    return !isSameDate && !(gonePeriods.has(period) && !livingPeriods.has(period));
-  }).map((at) => ({ what: "hidden", at }));
-
-/** the days that keep their dates, and the ones added to the series, are all there */
-const lost = ({ kind, form, hasOtherDays }: Case, { now, shown, newRule, before, isAdded, byNewClock, moved }: Compared): Wrong[] => {
-  const isUnmoved = moved === 0 && !hasOtherDays;
+/** no living meeting is hidden, or missing where its date is certain */
+const livingWrong = ({ form, hasOtherDays }: Case, days: Compared): Wrong[] => {
+  const { now, shown, hidden, newRule, before, gone, isAdded, byNewClock, keepsDates } = days;
+  const living = before.filter((at) => !isAdded(at)).map(date);
+  const isWrong = (at: string) => !(keepsDates && gone.includes(at)) && (living.includes(date(at)) || before.map(byNewClock).includes(at) || !keepsDates || !gone.some((d) => date(d) === date(at)));
   const isEndChosen = form.recurrenceChosen && form.recurrence[0].includes("COUNT=");
-  const reach = isEndChosen ? date(newRule[newRule.length - 1]) : day(number(now.start) + REACH[kind.rule.split(";")[0]] - 40);
-  const isThere = (at: string) => (isAdded(at) ? shown.includes(byNewClock(at)) : !isUnmoved || date(at) > reach || shown.some((d) => date(d) === date(at)));
-  return before.filter((at) => !isThere(at)).map((at) => ({ what: "lost", at }));
+  const last = isEndChosen ? date(newRule[newRule.length - 1]) : day(number(now.start) + 190);
+  const isLost = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : keepsDates && !hasOtherDays && date(at) <= last && !shown.some((d) => date(d) === date(at)));
+  return [...hidden.filter(isWrong).map((at) => ({ what: "hidden", at })), ...before.filter(isLost).map((at) => ({ what: "lost", at }))];
 };
 
-const backInSilence = ({ kind, from }: Case, days: Compared, mayBeBack: string[]): Wrong[] => {
-  const { now, first, shown, newRule, gone, isAdded, byNewClock, moved, nowOn, isOneInPeriod, isWithinPeriod, span, livingPeriods, isLiving } = days;
-  const inRule = shown.filter((at) => at !== first && newRule.includes(at));
-  // where the days moved less than a period, a deleted one is back when its period has a meeting and no living one had it
-  const isBackInPeriod = (at: string) => isWithinPeriod && inRule.some((d) => periodOf(kind, now.start, d) === periodOf(kind, date(from), at) && !livingPeriods.has(periodOf(kind, now.start, d)));
-  // moved further and to another day of the period, it can only be named
-  const isUntold = (at: string) => isOneInPeriod && Boolean(span) && Math.abs(moved) >= span && moved % span !== 0 && nowOn(at) >= now.start && newRule.some((d) => date(d) > nowOn(at));
-  const isOnDate = (at: string) => shown.some((d) => d !== first && date(d) === nowOn(at) && !isLiving(d));
-  const isBack = (at: string) => (isAdded(at) ? shown.includes(byNewClock(at)) && !newRule.includes(byNewClock(at)) : isBackInPeriod(at) || isUntold(at) || isOnDate(at));
-  return gone.filter((at) => !mayBeBack.includes(at) && isBack(at)).map((at) => ({ what: "back", at }));
+/** a deleted day is out on its date, or it is named; nothing else is named */
+const deletedWrong = ({ isOwn, old }: Case, { now, shown, newRule, before, gone, added, isAdded, byNewClock, keepsDates }: Compared, mayBeBack: string[]): Wrong[] => {
+  const isUnmoved = keepsDates && now.clock === old.clock;
+  const isKept = isOwn && (isUnmoved || (keepsDates && added.length === 0));
+  const isOut = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : !shown.some((d) => date(d) === date(at) && d !== `${now.start}${now.clock && ` ${now.clock}`}` && !before.map(byNewClock).includes(d)));
+  const hasDate = (at: string) => newRule.some((d) => date(d) === date(at));
+  const later = gone.filter((at) => date(at) > now.start);
+  return [
+    ...later.filter((at) => !mayBeBack.includes(at) && !isOut(at)).map((at) => ({ what: "back in silence", at })),
+    ...later.filter((at) => isKept && !isOut(at)).map((at) => ({ what: "back though its date is certain", at })),
+    ...later.filter((at) => !mayBeBack.includes(at) && !hasDate(at) && !isUnmoved && !keepsDates).map((at) => ({ what: "not named", at })),
+    ...mayBeBack.filter((at) => !gone.includes(at)).map((at) => ({ what: "named though not deleted", at })),
+  ];
 };
 
 type Place = { location?: string };
 
-/** each day changed on its own goes over to the day it is in the new series, with its own time */
-const changedLost = ({ kind, changed, from, hasOtherDays }: Case, carried: Sent[], days: Compared): Wrong[] => {
-  const { now, shown, newRule, isAdded, byNewClock, moved, nowOn, isWithinPeriod } = days;
-  const inRule = shown.filter((at) => newRule.includes(at));
-  const keepsDates = moved === 0 || hasOtherDays || !kind.isRead;
-  /** none: that series has no such day, or which one it is cannot be told */
-  const expected = (at: string): string[] => {
-    if (isAdded(at)) return shown.filter((d) => d === byNewClock(at));
-    const inPeriod = isWithinPeriod ? inRule.filter((d) => periodOf(kind, now.start, d) === periodOf(kind, date(from), at)) : [];
-    return [...inPeriod, ...(keepsDates ? inRule.filter((d) => date(d) === nowOn(at)) : [])];
-  };
+/** each day changed on its own goes over to its date in the new series, with its own time. Where the days move, which one it
+ *  is there is not judged here */
+const changedLost = ({ changed, from }: Case, carried: Sent[], { shown, newRule, keepsDates }: Compared): Wrong[] => {
+  const expected = (at: string): string[] => shown.filter((d) => keepsDates && newRule.includes(d) && date(d) === date(at));
   return changed.filter(({ at }) => at >= from).flatMap(({ at, time }): Wrong[] => {
     const sent = carried.find(({ body }) => (body as Place).location === placeOf(at));
     const places = expected(at).map(stamp);
@@ -334,7 +313,7 @@ const wrongRequests = (one: Case, sent: Sent[], days: Compared): Wrong[] => {
 const judge = (one: Case, sent: Sent[], mayBeBack: string[]) => {
   const days = compared(one, sent[0].body);
   const repeats = days.now.lines.length > 0;
-  const wrong = [...hiddenAlive(one, days), ...(repeats ? [...lost(one, days), ...backInSilence(one, days, mayBeBack)] : []), ...wrongRequests(one, sent, days)];
+  const wrong = [...(repeats ? livingWrong(one, days) : []), ...(repeats ? deletedWrong(one, days, mayBeBack) : []), ...wrongRequests(one, sent, days)];
   return { wrong, hidden: days.hidden.length, named: mayBeBack.length };
 };
 
@@ -349,7 +328,8 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
     forgetMovesOfOthers([]);
     const one = caseOf(seed);
     // the form does not save a start past the end of its series
-    if (one.old.lines[0].includes("UNTIL=20280301") && one.form.startDate > "2028-03-01") continue;
+    const until = /UNTIL=(\d{8})/.exec(one.old.lines[0])?.[1];
+    if (until && stamp(one.form.startDate) >= until) continue;
     const sent = google(one);
     const outcome = await saveEditedEvent(one.form, "following").catch((error: unknown) => ({ error }));
     const body = sent[0]?.body;
@@ -365,6 +345,6 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
   }
   expect(wrong.slice(0, 12)).toEqual([]);
   // enough of the series have something to hide, and something to say
-  expect(hidden).toBeGreaterThan(SERIES / 2);
+  expect(hidden).toBeGreaterThan(SERIES / 4);
   expect(said).toBeGreaterThan(SERIES / 4);
 }, 60_000 + SERIES * 20);

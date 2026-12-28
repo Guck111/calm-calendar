@@ -1,9 +1,9 @@
-// The days missing from a series though its rule has them: left out by an EXDATE line, or deleted one by one.
+// The days of a series' rule, and the ones its EXDATE lines leave out.
 import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
 import { toDateKey } from "@/shared/lib/date";
-import { daysInCount, type ExcludedTime, excludedTimes, isEndedByCount, isRuleDay, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
+import { daysInCount, excludedTimes, isEndedByCount, isRuleDay, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
 import { fromZonedParts } from "@/shared/lib/tz";
 
 /** Whether the rule has a day on this date. The day may be one of another clock, so dates are compared */
@@ -14,19 +14,8 @@ export const isDayOf = (rule: Rule, start: Date, day: Date): boolean => {
   return rule.end.kind !== "until" || date <= rule.end.date;
 };
 
-/** all: whatever is left out of the series; ofRule: the days of its rule among them */
-export type LeftOut = { all: EventTime[]; ofRule: EventTime[] };
-
-/** Whether a day is one of the series' rule: at its time, on a date the rule has; undefined: the app cannot read the rule */
-export const daysOfRule = (series: Pick<RawEvent, "start" | "recurrence">, zone: string) => {
-  const isAtItsTime = atTimeOf(series, zone);
-  const start = wallInstant(series.start, zone) as Date;
-  // Stryker disable next-line ArrayDeclaration: a line that is no recurrence has no rule, like no lines
-  const { rule } = parseRecurrence(series.recurrence ?? [], start, zone);
-  return (day: EventTime): boolean | undefined => (rule ? isAtItsTime(day) && isDayOf(rule, start, wallInstant(day, zone) as Date) : undefined);
-};
-
-const atTimeOf = (series: Pick<RawEvent, "start">, zone: string) => {
+/** Whether a day is at the time of the series */
+export const atTimeOf = (series: Pick<RawEvent, "start">, zone: string) => {
   const start = wallInstant(series.start, zone) as Date;
   return (day: EventTime): boolean => {
     if (Boolean(day.date) !== Boolean((series.start as EventTime).date)) return false;
@@ -38,30 +27,13 @@ const atTimeOf = (series: Pick<RawEvent, "start">, zone: string) => {
   };
 };
 
-/** Whether a day is a date added to the series (RDATE) and none of its rule */
-export const addedDatesOf = (master: Pick<RawEvent, "start" | "recurrence">, zone: string) => {
-  // Stryker disable next-line ArrayDeclaration: a line that is no recurrence adds no date, like no lines
-  const added = new Set(rdateInstants(master.recurrence ?? [], zone).map(Number));
-  const isOfRule = daysOfRule(master, zone);
-  return (day: EventTime): boolean => added.has(Number(instant(day, zone))) && !isOfRule(day);
-};
-
-export const asExcluded = (day: EventTime, zone: string): ExcludedTime =>
-  (day.date ? { date: day.date } : { dateTime: (instant(day, zone) as Date).toISOString() });
-
-/** An EXDATE line at a time the series has no day at takes nothing out: it may be left from an earlier time of the series.
- *  Of a rule the app cannot read only the time of such a day can be told
- *  @param cancelled the days Google has as cancelled
- *  @param from only the days from this one on */
-export const leftOutOf = (master: FullEvent, zone: string, cancelled: EventTime[] = [], from?: Date): LeftOut => {
-  // Stryker disable next-line ArrayDeclaration: a line that is no recurrence leaves out no day, like no lines
-  const lines = master.recurrence ?? [];
-  const addedDates = new Set(rdateInstants(lines, zone).map(Number));
-  const isAdded = (day: EventTime) => addedDates.has(Number(instant(day, zone)));
-  const [isOfRule, isAtItsTime] = [daysOfRule(master, zone), atTimeOf(master, zone)];
-  // Stryker disable next-line EqualityOperator: the day a series is split at was opened on screen, so nothing left it out
-  const later = (days: EventTime[]) => days.filter((day) => !from || (instant(day, zone) as Date).getTime() >= from.getTime());
-  const [excluded, deleted] = [later(excludedTimes(lines, zone)), later(cancelled)];
-  const all = [...excluded, ...deleted];
-  return { all, ofRule: all.filter((day) => isOfRule(day) ?? (!isAdded(day) && isAtItsTime(day))) };
+/** The days of the rule its EXDATE lines leave out. A line at a time the series has no day at takes nothing out: it may be
+ *  left from an earlier time of the series. Of a rule the app cannot read only the time of the day can be told */
+export const excludedOfRule = (master: FullEvent, zone: string): EventTime[] => {
+  const lines = master.recurrence as string[];
+  const start = wallInstant(master.start, zone) as Date;
+  const { rule } = parseRecurrence(lines, start, zone);
+  const added = new Set(rdateInstants(lines, zone).map(Number));
+  return excludedTimes(lines, zone).filter((day) =>
+    !added.has(Number(instant(day, zone))) && atTimeOf(master, zone)(day) && (!rule || isDayOf(rule, start, wallInstant(day, zone) as Date)));
 };

@@ -202,22 +202,12 @@ export const withWeekStart = (rule: Rule): Rule => {
   return { ...rule, weekStartsOn: rule.freq === "WEEKLY" && rule.interval > 1 && first !== "MO" ? first : undefined };
 };
 
-export const sameEnd = (a?: RuleEnd, b?: RuleEnd): boolean => JSON.stringify(a) === JSON.stringify(b);
-
-/** The rules go by the same days, wherever they end */
-export const sameDays = (a: Rule, b: Rule): boolean =>
+const sameRule = (a: Rule, b: Rule): boolean =>
   a.freq === b.freq &&
   a.interval === b.interval &&
   (a.nth ?? 0) === (b.nth ?? 0) &&
-  a.days.join() === b.days.join();
-
-const sameRule = (a: Rule, b: Rule): boolean => sameDays(a, b) && sameEnd(a.end, b.end);
-
-/** Where a rule ends, also one this app cannot follow otherwise; undefined: no rule, or its end cannot be read */
-export const endOf = (lines: string[], start: Date, zone?: string): RuleEnd | undefined => {
-  const ends = lines.filter(isRRule).map((line) => ["RRULE:FREQ=DAILY", ...line.slice(6).split(";").filter((part) => /COUNT=|UNTIL=/i.test(part))].join(";"));
-  return parseRecurrence(ends, start, zone).rule?.end;
-};
+  a.days.join() === b.days.join() &&
+  JSON.stringify(a.end) === JSON.stringify(b.end);
 
 /** which preset matches the rule; null — a custom rule */
 export const presetOf = (rule: Rule, start: Date): PresetId | null =>
@@ -251,19 +241,19 @@ const dateLine = (name: "RDATE" | "EXDATE", line: string, zone?: string): { head
   };
 };
 
-/** @param isKept null: a date that cannot be read */
-export const keepRDates = (lines: string[], isKept: (at: Date | null) => boolean, zone?: string): string[] =>
+/** RDATE lines may contain several dates on both sides of the series boundary. */
+export const filterRDates = (
+  lines: string[], split: Date, part: "before" | "following", zone?: string,
+): string[] =>
   lines.flatMap((line) => {
     const rdates = dateLine("RDATE", line, zone);
     if (!rdates) return [line];
-    const kept = rdates.values.filter(({ at }) => isKept(at)).map(({ value }) => value);
+    const kept = rdates.values
+      // An unrecognized value is kept on the original series.
+      .filter(({ at }) => (at ? (at < split) === (part === "before") : part === "before"))
+      .map(({ value }) => value);
     return kept.length ? [`${rdates.header}:${kept.join(",")}`] : [];
   });
-
-/** RDATE lines may contain several dates on both sides of the series boundary. An unrecognized one is kept on the original
- *  series */
-export const filterRDates = (lines: string[], split: Date, part: "before" | "following", zone?: string): string[] =>
-  keepRDates(lines, (at) => (at ? (at < split) === (part === "before") : part === "before"), zone);
 
 export const rdateInstants = (lines: string[], zone?: string): Date[] =>
   lines.flatMap((line) => dateLine("RDATE", line, zone)?.values.flatMap(({ at }) => (at ? [at] : [])) ?? []);
