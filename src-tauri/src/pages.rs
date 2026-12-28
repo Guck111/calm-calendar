@@ -26,6 +26,9 @@ use crate::{held, i18n, logging, quick, quit, resent, settings, telemetry};
 /// Windows takes a moment to end the old windows
 const OLD_WINDOWS_GONE: Duration = Duration::from_secs(10);
 
+/// WebView2 refuses to reload a page also when its engine has just fallen, and tells of that a moment later
+const ENGINE_FALL_TOLD: Duration = Duration::from_secs(5);
+
 #[derive(Default)]
 pub struct Pages {
     revival: Mutex<Revival>,
@@ -188,6 +191,18 @@ fn reload(app: &AppHandle, window: &WebviewWindow) {
     let refused = move |why: String| {
         log::error!("{label}: the page was not reloaded: {why}");
         app.state::<Pages>().revival.lock().unwrap().reload_refused(&label, engine_number);
+        let (app, label) = (app.clone(), label.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(ENGINE_FALL_TOLD);
+            let pages = app.state::<Pages>();
+            let still_down = {
+                let revival = pages.revival.lock().unwrap();
+                revival.engine_number() == engine_number && revival.is_down(&label)
+            };
+            if still_down {
+                tell(&app, Some(&label));
+            }
+        });
     };
     let not_asked = refused.clone();
     let asked = window.with_webview(move |page| {

@@ -44,12 +44,15 @@ export type Reminder = {
   remindInQuiet?: boolean;
   /** accounts whose calendars have the event: after a sign-out of all of them Rust forgets its snoozed and open reminders */
   accounts: string[];
-  /** calendars of all its copies: Rust keeps the reminder while a new page has not read them */
+  /** calendars of all its copies, and of the ones that ask for a reminder at this time: Rust keeps the reminder while a
+   *  new page has not read them */
   calendars: string[];
+  askedBy: string[];
 };
 
-/** an event to remind of; remindedFor, remindedIn — the accounts and the calendars of all its copies */
-type RemindedEvent = CalendarEvent & { remindedFor?: string[]; remindedIn?: string[] };
+/** an event to remind of; remindedFor, remindedIn — the accounts and the calendars of all its copies; askedBy — the
+ *  calendars of the copies with a reminder so many minutes before */
+type RemindedEvent = CalendarEvent & { remindedFor?: string[]; remindedIn?: string[]; askedBy?: Map<number, string[]> };
 
 const before = (minutes: number): string => {
   if (minutes === 0) return t.reminders.startsNow;
@@ -117,7 +120,8 @@ export const remindedOnce = (
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
     const remindedFor = [e, ...others].map((c) => c.account);
     const remindedIn = [e, ...others].map((c) => c.calendarId);
-    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor, remindedIn };
+    const askedBy = new Map(reminders.map((m) => [m, [e, ...others].filter((c) => minutesOf(c, defaults).includes(m)).map((c) => c.calendarId)]));
+    return { ...e, key: keyOf(e, others), reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor, remindedIn, askedBy };
   });
 };
 
@@ -140,6 +144,7 @@ const reminder = (e: RemindedEvent, minutes: number, key: string): Reminder => {
     day: toDateKey(e.start),
     accounts: e.remindedFor ?? [e.account],
     calendars: e.remindedIn ?? [e.calendarId],
+    askedBy: e.askedBy?.get(minutes) ?? e.remindedIn ?? [e.calendarId],
     ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
     ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };
@@ -165,8 +170,9 @@ export const buildAlerts = (events: RemindedEvent[], calendars: Calendar[], now:
 };
 
 /** in Rust the fields are named differently (snake_case) */
-const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindInQuiet, ...r }: Reminder) => ({
+const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindInQuiet, askedBy, ...r }: Reminder) => ({
   ...r,
+  asked_by: askedBy,
   private_title: privateTitle,
   private_body: privateBody,
   private_detail: privateDetail,
@@ -238,14 +244,20 @@ const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =
   accounts.filter((a) => !listed.includes(a.email)).map((a) => a.email),
 );
 
+/** Accounts that have not said what calendars they have since the page started. Not read from the calendars: the holidays
+ *  are a calendar of the first account before its own ones come */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
+const $everListed = createStore<string[]>([]).on(accountsListed, (ever, listed) => [...new Set([...ever, ...listed])]);
+const $neverListed = combine($accounts, $everListed, (accounts, ever) => accounts.map((a) => a.email).filter((email) => !ever.includes(email)));
+
 /** Not the account's own any more: its events may be out of date, so a copy of an account that answers stands for the meeting */
 const asKnownBefore = ({ owned: _, ...calendar }: Calendar): Calendar => calendar;
 
-const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, silent: $silentAccounts }, ({ calendars, known, silent }) => {
-  const unread = calendars.filter((c) => !known[c.id]).map((c) => c.id);
-  const neverListed = silent.filter((account) => !calendars.some((c) => c.account === account));
-  return { calendars, known, unread: [...unread, ...neverListed] };
-});
+const $reminded = combine({ calendars: $remindedCalendars, known: $reminderEvents, neverListed: $neverListed }, ({ calendars, known, neverListed }) => ({
+  calendars,
+  known,
+  unread: [...calendars.filter((c) => !known[c.id]).map((c) => c.id), ...neverListed],
+}));
 
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({
   calendars,

@@ -2,7 +2,7 @@
 //! The kinds of failure and what Microsoft asks for each:
 //! https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 /// A page or the engine that falls more often than this stays down until the person opens a window
@@ -65,6 +65,8 @@ pub struct Revival {
     engine: Tries,
     /// every page tells of the fall of its engine: a page of an earlier engine tells nothing new
     engine_number: u64,
+    /// the windows made with this engine
+    made: HashSet<String>,
     rebuilding: bool,
     fell_meanwhile: bool,
     /// windows asked for while they were made anew
@@ -80,6 +82,7 @@ impl Revival {
     /// The window has a new page, of the engine whose number this is: what happened to the one before does not count
     pub fn made(&mut self, window: &str) -> u64 {
         self.pages.remove(window);
+        self.made.insert(window.to_owned());
         self.engine_number
     }
 
@@ -114,7 +117,7 @@ impl Revival {
                 Step::Nothing
             }
             Failure::Engine => {
-                self.engine_number += 1;
+                self.next_engine();
                 if quitting {
                     self.engine.given_up = true;
                     Step::Nothing
@@ -123,6 +126,11 @@ impl Revival {
                 }
             }
         }
+    }
+
+    fn next_engine(&mut self) {
+        self.engine_number += 1;
+        self.made.clear();
     }
 
     fn engine_again(&mut self, now: Instant) -> Step {
@@ -135,7 +143,9 @@ impl Revival {
     pub fn rebuilt(&mut self, worked: bool, quitting: bool, now: Instant) -> Step {
         self.rebuilding = false;
         let fell = std::mem::take(&mut self.fell_meanwhile);
-        self.engine_number += u64::from(fell);
+        if fell {
+            self.next_engine();
+        }
         if worked && !fell {
             return Step::Nothing;
         }
@@ -150,7 +160,8 @@ impl Revival {
     pub fn opened(&mut self, window: &str, now: Instant) -> Step {
         let was_rebuilding = self.rebuilding;
         self.rebuilding |= self.engine.afresh(now);
-        if self.rebuilding && !self.asked.iter().any(|w| w == window) {
+        // one made meanwhile is on the screen already
+        if self.rebuilding && !self.made.contains(window) && !self.asked.iter().any(|w| w == window) {
             self.asked.push(window.to_owned());
         }
         if was_rebuilding {
@@ -174,7 +185,7 @@ impl Revival {
 
     /// No page is there, nor on its way
     pub fn is_down(&self, window: &str) -> bool {
-        self.engine.given_up || self.pages.get(window).is_some_and(|page| page.given_up)
+        self.engine.given_up && !self.made.contains(window) || self.pages.get(window).is_some_and(|page| page.given_up)
     }
 
     pub fn is_logged(&mut self, window: &str, failure: Failure, now: Instant) -> bool {
@@ -320,8 +331,14 @@ mod tests {
         let (mut revival, now) = (Revival::default(), Instant::now());
         fall(&mut revival, MAIN, Failure::Engine, now);
         let engine = revival.engine_number();
+        revival.made(MAIN);
         assert_eq!(revival.rebuilt(false, false, now), Step::Rebuild);
         assert_eq!(revival.engine_number(), engine);
+        revival.rebuilt(false, false, now);
+        assert_eq!(revival.rebuilt(false, false, now), Step::GiveUp);
+        assert!(revival.is_down(WIDGET) && !revival.is_down(MAIN));
+        revival.failed(MAIN, engine, Failure::Engine, false, now);
+        assert!(revival.is_down(MAIN));
     }
 
     #[test]
@@ -344,6 +361,8 @@ mod tests {
         for window in [WIDGET, MAIN, WIDGET] {
             assert_eq!(revival.opened(window, now), Step::Nothing);
         }
+        revival.made(crate::quick::QUICK);
+        assert_eq!(revival.opened(crate::quick::QUICK, now), Step::Nothing);
         assert_eq!(revival.take_asked(), [WIDGET, MAIN]);
         assert_eq!(revival.take_asked(), [""; 0]);
     }

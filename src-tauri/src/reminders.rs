@@ -59,6 +59,9 @@ pub struct Reminder {
     /// calendars of all copies of the event, each with its account before a zero character (src/shared/api/ref.ts)
     #[serde(default)]
     pub calendars: Vec<String>,
+    /// those of them whose copy asks for a reminder at this time
+    #[serde(default)]
+    pub asked_by: Vec<String>,
     /// snoozed copy: the person asked to be reminded again, the setting is not checked
     #[serde(skip)]
     pub snoozed: bool,
@@ -204,8 +207,8 @@ impl Reminders {
         let events: HashSet<&str> = items.iter().map(event_of).collect();
         let is_unread = |calendar: &String| unread.iter().any(|u| u == calendar || Some(u.as_str()) == account_of(calendar));
         scheduled.retain(|r| {
-            let copies = r.calendars.iter().filter(|c| is_unread(c)).count();
-            copies > 0 && !known.contains(r.key.as_str()) && (copies == r.calendars.len() || events.contains(event_of(r)))
+            let asked_unread = r.asked_by.iter().any(is_unread);
+            asked_unread && !known.contains(r.key.as_str()) && (r.calendars.iter().all(is_unread) || events.contains(event_of(r)))
         });
         scheduled.extend(items);
         scheduled.retain(|r| notifications || r.alert);
@@ -229,7 +232,9 @@ impl Reminders {
         let stays = |r: &mut Reminder| {
             let of_accounts = !r.accounts.is_empty();
             r.accounts.retain(|a| !a.eq_ignore_ascii_case(account));
-            r.calendars.retain(|c| account_of(c).is_none_or(|a| !a.eq_ignore_ascii_case(account)));
+            for calendars in [&mut r.calendars, &mut r.asked_by] {
+                calendars.retain(|c| account_of(c).is_none_or(|a| !a.eq_ignore_ascii_case(account)));
+            }
             !of_accounts || !r.accounts.is_empty()
         };
         self.items.lock().await.retain_mut(stays);
@@ -428,6 +433,7 @@ async fn demo_alert(app: &AppHandle) {
         remind_in_quiet: false,
         accounts: vec![],
         calendars: vec![],
+        asked_by: vec![],
         snoozed: false,
     };
     app.state::<Reminders>().open.lock().await.push(demo);
@@ -482,7 +488,12 @@ mod tests {
     }
 
     fn in_calendars(key: &str, calendars: &[&str]) -> Reminder {
-        Reminder { calendars: calendars.iter().map(ToString::to_string).collect(), ..r(key, now_ms() + MIN) }
+        let calendars: Vec<_> = calendars.iter().map(ToString::to_string).collect();
+        Reminder { asked_by: calendars.clone(), calendars, ..r(key, now_ms() + MIN) }
+    }
+
+    fn asked_by(calendar: &str, reminder: Reminder) -> Reminder {
+        Reminder { asked_by: vec![calendar.into()], ..reminder }
     }
 
     async fn left_after(before: Vec<Reminder>, now: Vec<Reminder>, unread: &[&str]) -> Vec<String> {
@@ -516,12 +527,15 @@ mod tests {
     #[tokio::test]
     async fn a_shared_meeting_keeps_the_reminder_of_its_unread_copy_while_the_other_copy_has_it_at_the_same_time() {
         let both = ["me\0a", "work\0a"];
-        let before = || vec![in_calendars("uid\x0013:00\x0030", &both), in_calendars("uid\x0013:00\x0010", &both)];
-        let same_time = vec![in_calendars("uid\x0013:00\x0010", &["work\0a"])];
-        assert_eq!(left_after(before(), same_time, &["me"]).await, ["uid\x0013:00\x0030", "uid\x0013:00\x0010"]);
+        let before = || vec![asked_by("me\0a", in_calendars("uid\x0013:00\x0030", &both)), asked_by("work\0a", in_calendars("uid\x0013:00\x0010", &both))];
+        let same_time = || vec![in_calendars("uid\x0013:00\x0010", &["work\0a"])];
+        assert_eq!(left_after(before(), same_time(), &["me"]).await, ["uid\x0013:00\x0030", "uid\x0013:00\x0010"]);
         let moved = vec![in_calendars("uid\x0015:00\x0010", &["work\0a"])];
         assert_eq!(left_after(before(), moved, &["me"]).await, ["uid\x0015:00\x0010"]);
         assert_eq!(left_after(before(), vec![], &["me"]).await, [""; 0]);
+        // the copy that was read asked for it, and does no more
+        let taken_off = vec![asked_by("work\0a", in_calendars("uid\x0013:00\x0060", &both))];
+        assert_eq!(left_after(taken_off, same_time(), &["me"]).await, ["uid\x0013:00\x0010"]);
     }
 
     #[tokio::test]
@@ -664,6 +678,7 @@ mod tests {
             remind_in_quiet: false,
             accounts: vec![],
             calendars: vec![],
+            asked_by: vec![],
             snoozed: false,
         }
     }

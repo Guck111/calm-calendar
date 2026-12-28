@@ -13,6 +13,8 @@ import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsResto
 import { localeChanged } from "./locale";
 import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
+import { holidayRegionChanged } from "./display";
+import { HOLIDAY_REGIONS } from "@/shared/lib/holidays";
 import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRemindersFx } from "./reminders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -636,7 +638,28 @@ describe("schedule sent to the app", () => {
     const copies = [ME, WORK].map((account) => ev(30, { calendarId: account, account, iCalUID: "m", key: account }));
     const shared = remindedOnce(copies, calendars);
     expect(buildReminders(shared, calendars, now).map((r) => [...r.calendars].sort())).toEqual([[ME, WORK]]);
-    expect(buildReminders([copies[0]], calendars, now).map((r) => r.calendars)).toEqual([[ME]]);
+    expect(buildReminders([copies[0]], calendars, now).map((r) => [r.calendars, r.askedBy])).toEqual([[[ME], [ME]]]);
+  });
+
+  it("each time of a shared meeting names the calendars that ask for it", () => {
+    const calendars = [ME, WORK].map((a) => of(a, { accessRole: "owner" }));
+    const copies = [[ME, 5], [WORK, 30]].map(([account, minutes]) => ev(60, { calendarId: String(account), account: String(account), iCalUID: "m", key: String(account), reminders: [Number(minutes)] }));
+    const asked = buildReminders(remindedOnce(copies, calendars), calendars, now).map((r) => [(r.start - r.at) / 60_000, r.askedBy]);
+    expect(Object.fromEntries(asked)).toEqual({ 5: [ME], 30: [WORK] });
+  });
+
+  it("an account that has not listed its calendars is named, though the holidays are already a calendar of it", async () => {
+    const send = vi.fn(async (_: { events: CalendarEvent[]; unread?: string[] }) => 1);
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: ME, signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [ME], lost: [], temporarilyFailed: [ME] })],
+      [retryFx, async () => {}],
+      [loadReminderEventsFx, async () => ({ byCalendar: {}, failed: [] })],
+      [sendRemindersFx, send],
+    ] });
+    await allSettled(holidayRegionChanged, { scope, params: Object.keys(HOLIDAY_REGIONS)[0] });
+    await allSettled(fetchStatusFx, { scope });
+    expect(send.mock.lastCall?.[0]).toMatchObject({ calendars: [{ account: ME }], unread: [expect.stringContaining("#holiday@"), ME] });
   });
 
   it("one calendar that never answers is named alone, beside the others of its account", async () => {
