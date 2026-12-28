@@ -2,7 +2,6 @@
 import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
-import { toDateKey } from "@/shared/lib/date";
 import { excludedTimes, isRuleDay, parseRecurrence, rdateInstants } from "@/shared/lib/rrule";
 import { fromZonedParts } from "@/shared/lib/tz";
 
@@ -26,6 +25,6 @@ export const excludedOfRule = (master: FullEvent, zone: string): EventTime[] => 
   const start = wallInstant(master.start, zone) as Date;
   const { rule } = parseRecurrence(lines, start, zone);
   const added = new Set(rdateInstants(lines, zone).map(Number));
-  const isOfRule = (day: Date) => !rule || (day >= start && isRuleDay(rule, start, day)) || toDateKey(day) === toDateKey(start);
+  const isOfRule = (day: Date) => !rule || (day >= start && isRuleDay(rule, start, day));
   return excludedTimes(lines, zone).filter((day) => !added.has(Number(instant(day, zone))) && atTimeOf(master, zone)(day) && isOfRule(wallInstant(day, zone) as Date));
 };
