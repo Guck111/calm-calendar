@@ -832,6 +832,13 @@ describe("the repeat edited in the form", () => {
     expect(shown("2026-11-10", "2026-11-14")).toEqual(["2026-11-10 08:00", "2026-11-11 08:00", "2026-11-12 14:00", "2026-11-14 08:00"]);
   });
 
+  it("a day changed on its own whose date the new days do not have goes as far as the first day", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"] });
+    ask("PATCH", "/s_20261116T070000Z", {}, { location: "Pool 2" });
+    await save(edited(["RRULE:FREQ=WEEKLY;BYDAY=TU,TH"], { startDate: "2026-11-10", endDate: "2026-11-10" }), opened("2026-11-09"));
+    expect(writes()[1]).toMatchObject({ method: "PATCH", path: expect.stringContaining("_20261117T070000Z"), body: { location: "Pool 2" } });
+  });
+
   it("dates added to the series on another device meanwhile stay, and those taken off it do not come back", async () => {
     const dates = (...days: number[]) => `RDATE;TZID=Europe/Warsaw:${days.map((day) => `202611${day}T080000`)}`;
     put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", dates(18)] });
@@ -842,13 +849,19 @@ describe("the repeat edited in the form", () => {
   });
 });
 
-it("moved past an end the series got meanwhile: nothing is sent, and the form says why", async () => {
-  put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"] });
-  const form = opened("2026-11-09");
-  await deleteOccurrence(opened("2026-11-16"), "following");
+it.each(["2026-11-04", "2026-11-09"])("%s moved past an end the series got meanwhile: nothing is sent, and the form says why", async (day) => {
+  put({ recurrence: ["RRULE:FREQ=DAILY"] });
+  const form = opened(day);
+  await deleteOccurrence(opened("2026-11-10"), "following");
   googleRequest.mockClear();
   await expect(save({ startDate: "2026-11-17", endDate: "2026-11-17" }, form)).rejects.toEqual({ kind: "series_changed", message: t.errors.dayNotInSeries });
   expect(writes()).toEqual([]);
+});
+
+it("a date added after the end of the series is saved with a new title", async () => {
+  put({ recurrence: ["RRULE:FREQ=DAILY;UNTIL=20261110T225959Z", "RDATE;TZID=Europe/Warsaw:20261120T080000"] });
+  await save({ title: "Diving" }, opened("2026-11-20"));
+  expect(writes()[0]).toMatchObject({ method: "POST", body: { start: { dateTime: "2026-11-20T07:00:00.000Z" } } });
 });
 
 describe("days not known to be deleted, over a lost answer", () => {
@@ -872,6 +885,7 @@ describe("days not known to be deleted, over a lost answer", () => {
     const form = { ...opened("2026-11-10"), title: "Diving" };
     fails = (method, path) => (method !== "POST" && path.endsWith("/s") && writes().length ? { error: OFFLINE } : undefined);
     const progress = await failed(form);
+    expect(progress?.splitSeries).toEqual([WEEKDAYS]);
     fails = undefined;
     const outcome = await saveEditedEvent({ ...form, ...progress }, "following");
     expect(JSON.stringify(writes())).not.toContain("EXDATE");

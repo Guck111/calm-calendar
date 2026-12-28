@@ -4,6 +4,7 @@ import {
   buildRecurrence,
   countBeyondRule,
   describeRule,
+  endOf,
   excludedTimes,
   followStart,
   formatRule,
@@ -292,4 +293,15 @@ it("a series ended by a count and started off its rule ends after the days of th
   const lines = ["RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=3"];
   expect(truncateBefore(lines, new Date(2026, 10, 10, 9), false, undefined, monday)).not.toEqual(lines);
   expect(truncateBefore(lines, new Date(2026, 10, 12, 9), false, undefined, monday)).toEqual(lines);
+});
+
+describe("endOf", () => {
+  it.each([
+    [["RRULE:COUNT=3;FREQ=DAILY", "EXDATE:20261104T080000Z"], { kind: "count", count: 3 }],
+    [["EXDATE:20261104T080000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO;BYSETPOS=1;UNTIL=20261116T075959Z"], { kind: "until", date: "2026-11-15" }],
+    [["RRULE:FREQ=HOURLY"], { kind: "never" }],
+    [["RDATE:20261104T080000Z"], undefined],
+  ])("%s", (lines, end) => {
+    expect(endOf(lines, new Date(2026, 10, 2, 8), "UTC")).toEqual(end);
+  });
 });

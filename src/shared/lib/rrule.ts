@@ -215,7 +215,7 @@ const sameRule = (a: Rule, b: Rule): boolean => sameDays(a, b) && sameEnd(a.end,
 
 /** Where a rule ends, also one this app cannot follow otherwise; undefined: no rule, or its end cannot be read */
 export const endOf = (lines: string[], start: Date, zone?: string): RuleEnd | undefined => {
-  const ends = lines.filter(isRRule).map((line) => ["RRULE:FREQ=DAILY", ...line.slice(6).split(";").filter((part) => /^(COUNT|UNTIL)=/i.test(part))].join(";"));
+  const ends = lines.filter(isRRule).map((line) => ["RRULE:FREQ=DAILY", ...line.slice(6).split(";").filter((part) => /COUNT=|UNTIL=/i.test(part))].join(";"));
   return parseRecurrence(ends, start, zone).rule?.end;
 };
 

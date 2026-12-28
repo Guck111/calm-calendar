@@ -112,7 +112,9 @@ const later = (clock: string, minutes: number) => new Date(Date.parse(`2026-01-0
 const timeOf = (at: string, zone: string): EventTime => (at.length === 10 ? { date: at } : { dateTime: fromZoned(at.slice(0, 10), at.slice(11), zone).toISOString(), timeZone: zone });
 
 type Sent = { method: string; path: string; body: RawEvent };
-type Case = { kind: Kind; old: Series; deleted: string[]; isOwn: boolean; from: string; form: EventDraft; hasOtherDays: boolean };
+/** a day changed on its own: its place in the series, and its own time when it has one */
+type Changed = { at: string; time?: string };
+type Case = { kind: Kind; old: Series; deleted: string[]; changed: Changed[]; isOwn: boolean; from: string; form: EventDraft; hasOtherDays: boolean };
 const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "end", "end and date", "repeat", "repeat and date", "no repeat"] as const;
 
 type Random = ReturnType<typeof random>;
@@ -178,30 +180,37 @@ const caseOf = (seed: number): Case => {
   const old = { ...whole, lines: [...whole.lines, ...exdate(excluded)] };
   const live = near.filter((time) => !gone.includes(time) && !added.includes(time));
   const from = below(2) ? first : (pick(live) ?? first);
+  const changed = near.filter((time) => time !== from && !gone.includes(time) && !below(4)).map((time) => ({ at: time, ...(clock && below(2) ? { time: "13:30" } : {}) }));
   // a whole day has no time and no zone to change
   const change = pick(CHANGES.filter((name) => clock || !/time$|zone/.test(name) || name === "all day or a time"));
   const opened = openedForm(old, from);
   const moved = { ...opened, baseline: bodyBaseline(opened), ...withOtherTime(opened, change, old, numbers) };
   const { recurrence, hasOtherDays } = withOtherRepeat(kind, moved, change, numbers);
   const form = recurrence ? { ...moved, recurrence, recurrenceChosen: true } : moved;
-  return { kind, old, deleted: gone.filter((time) => !excluded.includes(time)), isOwn: Boolean(below(6)), from, form, hasOtherDays };
+  return { kind, old, changed, deleted: gone.filter((time) => !excluded.includes(time)), isOwn: Boolean(below(6)), from, form, hasOtherDays };
 };
 
+const placeOf = (at: string) => `Pool of ${at}`;
+
 /** what Google is asked for and what it is told */
-const google = ({ old, deleted, isOwn }: Case) => {
+const google = (one: Case) => {
+  const { old, deleted, changed, isOwn, form } = one;
   const { start, clock, zone } = old;
   const times = clock ? { start: timeOf(`${start} ${clock}`, zone), end: timeOf(`${start} ${later(clock, 30)}`, zone) } : { start: { date: start }, end: { date: day(number(start) + 1) } };
   const master = { id: "s", iCalUID: "s@x", summary: "Swimming", ...times, recurrence: old.lines, organizer: isOwn ? { self: true } : { email: "ann@x" } };
   const cancelled = deleted.map((at) => ({ id: `s_${stamp(at)}`, recurringEventId: "s", status: "cancelled", originalStartTime: timeOf(at, zone) }));
-  const occurrences = layOut(old).map((at) => ({ id: `s_${stamp(at)}`, originalStartTime: timeOf(at, zone) }));
+  const daysOf = (id: string, series: Series) => layOut(series).map((at) => ({ id: `${id}_${stamp(at)}`, originalStartTime: timeOf(at, series.zone) }));
+  const asItIs = (at: string) => (at.length === 10 ? { start: { date: at }, end: { date: day(number(at) + 1) } } : { start: timeOf(at, zone), end: timeOf(`${at.slice(0, 10)} ${later(at.slice(11), 30)}`, zone) });
+  const own = changed.map(({ at, time }) => ({ id: `s_${stamp(at)}`, recurringEventId: "s", status: "confirmed", summary: "Swimming", location: placeOf(at), originalStartTime: timeOf(at, zone), ...asItIs(time ? `${at.slice(0, 10)} ${time}` : at) }));
   const sent: Sent[] = [];
   googleRequest.mockImplementation(async (_account: string, method: string, path: string, _query: unknown, body: RawEvent) => {
     if (method !== "GET") {
       sent.push({ method, path, body });
       return { id: "made" };
     }
-    if (path.endsWith("/s/instances")) return { items: occurrences };
-    if (path.endsWith("/events")) return { items: [master, ...cancelled] };
+    if (path.endsWith("/s/instances")) return { items: daysOf("s", old) };
+    if (path.endsWith("/instances")) return { items: daysOf("new", saved(sent[0].body, form, old)) };
+    if (path.endsWith("/events")) return { items: [master, ...cancelled, ...own] };
     return master;
   });
   return sent;
@@ -282,14 +291,30 @@ const backInSilence = ({ kind, from }: Case, days: Compared, mayBeBack: string[]
   return gone.filter((at) => !mayBeBack.includes(at) && isBack(at)).map((at) => ({ what: "back", at }));
 };
 
-/** the old series ends right before the new one, and nothing else is asked for */
-const wrongRequests = ({ old, deleted, from }: Case, sent: Sent[], { alive }: Compared): Wrong[] => {
-  const isSplit = sent[0].method === "POST";
-  const kept = layOut({ ...old, lines: sent[1]?.body.recurrence ?? old.lines }).filter((at) => !deleted.includes(at));
-  return [
-    ...(isSplit && kept.join() !== alive.filter((at) => at < from).join() ? [{ what: "the old series is cut elsewhere" }] : []),
-    ...(sent.length === (isSplit ? 2 : 1) ? [] : [{ what: "other requests" }]),
-  ];
+/** The old series ends right before the new one. The days changed on their own go over to the new series first, each to the
+ *  day it is there; Google itself puts them back when all of the series is changed. Nothing else is asked for */
+const wrongRequests = ({ kind, old, deleted, changed, from, hasOtherDays }: Case, sent: Sent[], days: Compared): Wrong[] => {
+  const { now, alive, shown, newRule, isAdded, byNewClock, moved, nowOn, isOneInPeriod } = days;
+  if (sent[0].method !== "POST") return sent.length === 1 ? [] : [{ what: "other requests" }];
+  const [carried, cut] = [sent.slice(1, -1), sent[sent.length - 1]];
+  const kept = layOut({ ...old, lines: cut.body.recurrence ?? old.lines }).filter((at) => !deleted.includes(at));
+  const wrong: Wrong[] = kept.join() === alive.filter((at) => at < from).join() ? [] : [{ what: "the old series is cut elsewhere" }];
+  const wentTo = new Map(carried.map(({ path, body }) => [(body as { location?: string }).location, path.slice(path.lastIndexOf("_") + 1)]));
+  if (wentTo.size !== carried.length || carried.some(({ method, path }) => method !== "PATCH" || !path.includes("/new_"))) wrong.push({ what: "other requests" });
+  const targets = [...wentTo.values()];
+  if (new Set(targets).size !== targets.length) wrong.push({ what: "two changed days on one" });
+  const repeats = now.lines.length > 0;
+  for (const { at, time } of repeats ? changed.filter((one) => one.at >= from) : []) {
+    const target = wentTo.get(placeOf(at));
+    const body = carried.find((one) => (one.body as { location?: string }).location === placeOf(at))?.body;
+    if (target && time && !body?.start) wrong.push({ what: "its own time lost", at });
+    const isWithinPeriod = isOneInPeriod && (typeof kind.period === "number" ? Math.abs(moved) < Math.min(kind.period, 7) : periodOf(kind, now.start, now.start) === periodOf(kind, now.start, from));
+    const inPeriod = isWithinPeriod ? shown.filter((d) => newRule.includes(d) && periodOf(kind, now.start, d) === periodOf(kind, date(from), at)) : [];
+    const onDate = moved === 0 || hasOtherDays || !kind.isRead ? shown.filter((d) => newRule.includes(d) && date(d) === nowOn(at)) : [];
+    const expected = isAdded(at) ? shown.filter((d) => d === byNewClock(at)) : [...inPeriod, ...onDate];
+    if (expected.length && !expected.map(stamp).includes(target ?? "")) wrong.push({ what: "a changed day lost", at });
+  }
+  return wrong;
 };
 
 /** what is wrong with the days after a save, and how many deleted ones it hid or named */
@@ -300,8 +325,9 @@ const judge = (one: Case, sent: Sent[], mayBeBack: string[]) => {
   return { wrong, hidden: days.hidden.length, named: mayBeBack.length };
 };
 
-/** the same number gives the same series: put it into caseOf to see one that fails */
-const SERIES = 1000;
+/** the same number gives the same series: put it into caseOf to see one that fails. For a longer run set
+ *  VITE_RANDOM_SERIES to how many */
+const SERIES = Number(import.meta.env.VITE_RANDOM_SERIES ?? 1000);
 
 it("no living meeting is ever hidden, and no deleted one is back without a word", async () => {
   const wrong: unknown[] = [];
@@ -328,4 +354,4 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
   // enough of the series have something to hide, and something to say
   expect(hidden).toBeGreaterThan(SERIES / 2);
   expect(said).toBeGreaterThan(SERIES / 4);
-}, 120_000);
+}, 60_000 + SERIES * 20);

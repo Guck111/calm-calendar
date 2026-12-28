@@ -119,10 +119,9 @@ export const withChosenRecurrence = (d: EventDraft): EventDraft => {
 /** of lines that have one, see hasCount */
 const countOf = (lines: string[]): number => Number((/COUNT=(\d+)/i.exec(ruleLines(lines)[0]) as RegExpExecArray)[1]);
 
-/** The end the series got at Google after the form was opened, as from a deletion of "This and following", when the form
+/** For a form with an edited repeat. The end the series got at Google after the form was opened, as from a deletion of "This and following", when the form
  *  did not touch the end: it is the newer choice */
 export const newEnd = (draft: EventDraft, master: Pick<RawEvent, "start" | "recurrence">): RuleEnd | undefined => {
-  if (!recurrenceEdited(draft)) return undefined;
   const zone = seriesZone(draft, master);
   const start = wallInstant(master.start, zone) as Date;
   const opened = endOf(draft.originalRecurrence as string[], start, zone);
@@ -140,6 +139,7 @@ const editedRecurrence = (draft: EventDraft, master: RawEvent, countBefore: numb
   const [end, to] = [newEnd(draft, master), draftStart(draft)];
   const { rule } = parseRecurrence(lines, to, draftZone(draft));
   if (!rule || !end) return [...lines, ...extra];
+  // Stryker disable next-line ConditionalExpression: an end by a date takes no notice of a number
   const left: RuleEnd = end.kind === "count" ? { ...end, count: Math.max(1, end.count - countBefore) } : end;
   return buildRecurrence({ ...rule, end: left }, extra, to, draft.allDay, draftZone(draft));
 };

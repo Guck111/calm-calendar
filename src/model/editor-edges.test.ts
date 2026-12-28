@@ -100,7 +100,7 @@ describe("real request handlers", () => {
   });
 
   const signedIn = async (email: string) => {
-    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] })]] });
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [email, "third@x"].map((one) => ({ email: one, signedIn: true, features: [] })) })]] });
     await allSettled(fetchStatusFx, { scope });
     return scope;
   };

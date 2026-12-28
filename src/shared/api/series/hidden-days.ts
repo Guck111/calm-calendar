@@ -2,7 +2,7 @@
 import { wallInstant } from "@/shared/api/event-time";
 import { instant } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
-import { addCalendarDays, daysBetween, toDateKey } from "@/shared/lib/date";
+import { addCalendarDays, daysBetween, minutesOfDay, toDateKey } from "@/shared/lib/date";
 import { isRuleDay, keepRDates, parseRecurrence, rdateInstants, type Rule, withExcluded } from "@/shared/lib/rrule";
 import { fromZonedParts, sameZone } from "@/shared/lib/tz";
 import { asExcluded, isDayOf, type LeftOut } from "./left-out";
@@ -31,14 +31,12 @@ export const dayOfSamePeriod = (next: Rule, from: Date, to: Date, day: Date): Da
   return null;
 };
 
-/** A rule with one day in each of its periods moves all its days alike: up to how many days that can be told for. A week
- *  later is the same date for every week, and another one for every second week */
+/** A rule with one day in each of its periods moves all its days alike: up to how many days that can be told for */
 const farthestMove = ({ freq, days, interval }: Rule): number => {
   if (freq === "DAILY") return interval - 1;
-  if (days.length !== 1) return 0;
-  return interval > 1 ? 7 : 6;
+  return days.length === 1 ? 7 : 0;
 };
-const clockOf = (d: Date): string => [d.getHours(), d.getMinutes(), d.getSeconds()].join(":");
+const clockOf = (d: Date): number => minutesOfDay(d) * 60 + d.getSeconds();
 
 /** The day of the new series a deleted day of the old one is now. A living meeting is never hidden, so in any doubt the
  *  answer is "unsure": then the deleted day may come back. Certain are:
