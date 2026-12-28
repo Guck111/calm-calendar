@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Changed
+
+- **The privacy policy no longer promises that uninstalling the Microsoft Store version removes everything**: Windows usually deletes the app's data with it, but some may stay, for example if you had the version from GitHub before. The policy names the two folders to delete by hand once every version is uninstalled, and says to send us the install number before that if you want your statistics deleted. Nothing changed in the app.
+
 ## 0.21.2 — 2026-12-28
 
 ### Fixed

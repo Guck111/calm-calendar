@@ -321,6 +321,24 @@ describe("website: privacy policy", () => {
     expect(paragraph).toContain("<code>a***@gmail.com</code>");
   });
 
+  it.each([
+    ["en", "usually", "may"], ["es", "normalmente", "puede"], ["pt", "normalmente", "pode"], ["fr", "généralement", "peut"], ["de", "in der Regel", "kann"],
+    ["ru", "обычно", "может"], ["uk", "зазвичай", "може"], ["be", "звычайна", "можа"], ["zh", "通常", "可能"], ["ja", "通常", "ことがあります"],
+    ["ko", "보통", "수"], ["hi", "आम तौर पर", "सकता"], ["bn", "সাধারণত", "পারে"], ["ar", "عادةً", "قد يبقى"],
+  ])("%s: an uninstall usually deletes the data and the install number, but they may stay; the number is asked for before the folders go", (lang, usually, may) => {
+    const document = new JSDOM(pageOf(lang, "privacy.html")).window.document;
+    const points = (id) => [...document.querySelectorAll(`#${id} ~ ul > li`)];
+    const number = points("usage-statistics").find((li) => li.querySelector('a[href="#deleting"]'));
+    const deleting = points("deleting").map((li) => li.textContent);
+    const uninstall = deleting.findIndex((text) => text.includes("%APPDATA%\\com.arseni.calmcalendar") && text.includes("%LOCALAPPDATA%\\com.arseni.calmcalendar"));
+    for (const text of [number?.textContent, deleting[uninstall]]) {
+      expect(text).toContain(usually);
+      expect(text).toContain(may);
+    }
+    expect(deleting[uninstall]).toContain("GitHub");
+    expect(deleting.findIndex((text) => text.includes("telemetry.json"))).toBeLessThan(uninstall);
+  });
+
   it.each(LANGS)("%s: the privacy policy takes effect on the date of the English one", (lang) => {
     const effective = (code) => readFileSync(join(SITE, code === "en" ? "" : code, "privacy.html"), "utf8").match(/<p class="doc-meta">[^<]*<time datetime="([\d-]+)"/)[1];
     expect(effective(lang)).toBe(effective("en"));
@@ -335,7 +353,7 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2026-12-30", sha256: "f3e3d6f5a784d62224fa944b110f882ec9da2b7d8503287bf75afaa10ddab034" };
+    const POLICY = { date: "2026-12-31", sha256: "31451829e79d5b6f19b1ff71865cbb4aa6c8b633e34b74863d3e6efb785d5126" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];

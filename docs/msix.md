@@ -59,6 +59,18 @@ Windows redirects what a packaged app writes under `%LOCALAPPDATA%` to `%LOCALAP
 
 To check in a package: Settings → Help → "Open log folder". Expected: Explorer opens the folder above with `calm-calendar.log` in it, not "Location is not available". On a computer where the `.exe` or `.msi` version ran before, the log may lie in the usual folder; then that one opens.
 
+## Data after an uninstall
+
+The app keeps settings, accounts and the statistics file in `%APPDATA%\com.arseni.calmcalendar`, and the log and the storage of the pages (WebView2) in `%LOCALAPPDATA%\com.arseni.calmcalendar`. By [the same page](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) and [Flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization), new files under both go to the folder of the package and are deleted with it, while a file that already lies in the real folder is changed there and stays (since Windows 10 1903; before it Windows changes a copy of the package, and the real file stays as it was). The pages do not say what happens to a new file in a real folder that already exists.
+
+A trial on GitHub's Windows machines (2026-12-28, unsigned packages put in with `-Register`: 0.21.2 and a trial build of 0.21.3 with a database in the `%LOCALAPPDATA%` folder). It looked only for that database and for `settings.json`, not for the log or the storage of the pages:
+
+- No `%LOCALAPPDATA%` folder before, `settings.json` already in the real `%APPDATA%` one: the database went to the package's folder and was gone after the uninstall, `settings.json` was changed in the real folder and stayed.
+- The version from GitHub was installed before: the database and `settings.json` were in the real folders and stayed. The version from GitHub, started again, read what the package had written: removing one version and then the folders takes the data of the other.
+- `settings.json` moved to the package's folder by hand: it stayed there and was gone after the uninstall, while the database was in the real folder and stayed, for a reason not found. So each folder goes its own way.
+
+Not checked: a package signed by the Store. So texts for people promise only that Windows usually removes the data, and name both folders, to delete once every version is uninstalled.
+
 ## Rating dialog
 
 `src-tauri/src/store.rs` asks for a rating only in a package signed by the Store (`Package::Current().SignatureKind() == Store`), so a package registered with `-Register` and the installers from GitHub never show the card. The dialog is `StoreContext.RequestRateAndReviewAppAsync`: it has to be called on the thread of the window, and a desktop app first names the owner window through `IInitializeWithWindow` (Microsoft Learn: "Request ratings and reviews for your app"). If the call or the dialog fails, the review page opens in the Store app (`ms-windows-store://review/?ProductId=9N5HZ8P1QRMW`).
