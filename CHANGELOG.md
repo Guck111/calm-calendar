@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **An event typed right after the app starts can be saved**: the form opened before your calendars had come from Google showed a calendar, but Save kept saying there was none to add events to. Now the event goes to the calendar the form shows, and what you typed stays.
+
 ## 0.21.1 — 2026-12-26
 
 ### Changed

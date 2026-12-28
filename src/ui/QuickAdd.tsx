@@ -44,6 +44,11 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
 
   const submit = async (expand: boolean) => {
     if (!result || busy) return;
+    // the form too: with no list yet, a calendar named in the line would be lost
+    if (!fallback) {
+      setError(t.errors.noWritableCalendar);
+      return;
+    }
     const draft = { ...quickToDraft(result, fallback), ...sent };
     if (expand) {
       onExpand(draft);
@@ -56,10 +61,6 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
     }
     if (!result.title) {
       setError(t.errors.titleRequired);
-      return;
-    }
-    if (!fallback) {
-      setError(t.errors.noWritableCalendar);
       return;
     }
     setBusy(true);
