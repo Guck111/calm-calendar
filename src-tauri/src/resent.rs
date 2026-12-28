@@ -219,6 +219,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_sign_out_of_another_account_leaves_the_deletion_of_a_living_page_its_own() {
+        let google = Google::default();
+        tokio::join!(google.answers("main", delete("/event"), 500, Ok(json!("first"))), async {
+            tokio::task::yield_now().await;
+            google.unheard.forget(Some("work@gmail.com"));
+            assert_eq!(google.answers("main", delete("/event"), 0, Ok(json!("own"))).await.unwrap(), json!("own"));
+        })
+        .0
+        .unwrap();
+    }
+
+    #[tokio::test]
     async fn nothing_is_kept_of_an_account_signed_out_also_when_the_answer_comes_later() {
         for account in [Some("ME@gmail.com"), None] {
             let google = Google::default();

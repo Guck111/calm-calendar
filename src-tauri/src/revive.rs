@@ -201,6 +201,17 @@ mod tests {
     }
 
     #[test]
+    fn three_falls_within_ten_minutes_use_up_the_tries_and_the_first_is_forgotten_after_them() {
+        for (fourth, step) in [(9, Step::GiveUp), (10, Step::Reload)] {
+            let (mut revival, now) = (Revival::default(), Instant::now());
+            for at in [0, 3, 6] {
+                assert_eq!(fall(&mut revival, MAIN, Failure::Page, now + minutes(at)), Step::Reload);
+            }
+            assert_eq!(fall(&mut revival, MAIN, Failure::Page, now + minutes(fourth)), step);
+        }
+    }
+
+    #[test]
     fn windows_drawn_by_one_process_are_reloaded_each_and_counted_apart() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         for _ in 0..4 {
@@ -249,9 +260,12 @@ mod tests {
     fn an_engine_that_falls_again_while_the_windows_are_made_is_answered_after_them() {
         let (mut revival, now) = (Revival::default(), Instant::now());
         assert_eq!(fall(&mut revival, MAIN, Failure::Engine, now), Step::Rebuild);
-        assert_eq!(fall(&mut revival, MAIN, Failure::Engine, now), Step::Nothing);
+        let second = revival.engine_number();
+        assert_eq!(revival.failed(MAIN, second, Failure::Engine, false, now), Step::Nothing);
         assert_eq!(revival.rebuilt(true, now), Step::Rebuild);
         assert!(revival.is_rebuilding());
+        // told late by another window of the second engine
+        assert_eq!(revival.failed(WIDGET, second, Failure::Engine, false, now), Step::Nothing);
         assert_eq!(revival.rebuilt(true, now), Step::Nothing);
     }
 
