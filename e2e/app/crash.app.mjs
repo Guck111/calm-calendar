@@ -10,6 +10,7 @@ const MESSAGE_BOX = "#32770";
 
 let app;
 let pages;
+/** the windows with a page: one given up is left out */
 let alive = WINDOWS;
 
 before(async () => {
@@ -26,8 +27,8 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  pages = await waitForPages(DEBUG_PORT, WINDOWS);
-  await Promise.all(WINDOWS.map((kind) => pages[kind].evaluate("window.before = true")));
+  pages = await waitForPages(DEBUG_PORT, alive);
+  await Promise.all(alive.map((kind) => pages[kind].evaluate("window.before = true")));
 });
 
 const isMain = ({ left, right }) => right - left > 700;
