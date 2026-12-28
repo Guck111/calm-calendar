@@ -241,19 +241,19 @@ const dateLine = (name: "RDATE" | "EXDATE", line: string, zone?: string): { head
   };
 };
 
-/** RDATE lines may contain several dates on both sides of the series boundary. */
-export const filterRDates = (
-  lines: string[], split: Date, part: "before" | "following", zone?: string,
-): string[] =>
+/** @param isKept null: a date that cannot be read */
+export const keepRDates = (lines: string[], isKept: (at: Date | null) => boolean, zone?: string): string[] =>
   lines.flatMap((line) => {
     const rdates = dateLine("RDATE", line, zone);
     if (!rdates) return [line];
-    const kept = rdates.values
-      // An unrecognized value is kept on the original series.
-      .filter(({ at }) => (at ? (at < split) === (part === "before") : part === "before"))
-      .map(({ value }) => value);
+    const kept = rdates.values.filter(({ at }) => isKept(at)).map(({ value }) => value);
     return kept.length ? [`${rdates.header}:${kept.join(",")}`] : [];
   });
+
+/** RDATE lines may contain several dates on both sides of the series boundary. An unrecognized one is kept on the original
+ *  series */
+export const filterRDates = (lines: string[], split: Date, part: "before" | "following", zone?: string): string[] =>
+  keepRDates(lines, (at) => (at ? (at < split) === (part === "before") : part === "before"), zone);
 
 export const rdateInstants = (lines: string[], zone?: string): Date[] =>
   lines.flatMap((line) => dateLine("RDATE", line, zone)?.values.flatMap(({ at }) => (at ? [at] : [])) ?? []);

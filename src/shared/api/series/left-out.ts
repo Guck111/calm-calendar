@@ -3,7 +3,7 @@ import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, type RawEvent } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
 import { toDateKey } from "@/shared/lib/date";
-import { daysInCount, excludedTimes, isEndedByCount, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
+import { daysInCount, type ExcludedTime, excludedTimes, isEndedByCount, occurrencePlace, parseRecurrence, rdateInstants, type Rule } from "@/shared/lib/rrule";
 import { fromZonedParts } from "@/shared/lib/tz";
 
 /** Whether the rule has a day on this date. The day may be one of another clock, so dates are compared */
@@ -34,6 +34,16 @@ export const daysOfRule = (series: Pick<RawEvent, "start" | "recurrence">, zone:
   };
 };
 
+/** Whether a day is a date added to the series (RDATE) and none of its rule */
+export const addedDatesOf = (master: Pick<RawEvent, "start" | "recurrence">, zone: string) => {
+  const added = new Set(rdateInstants(master.recurrence ?? [], zone).map(Number));
+  const isOfRule = daysOfRule(master, zone);
+  return (day: EventTime): boolean => added.has(Number(instant(day, zone))) && !isOfRule(day, false);
+};
+
+export const asExcluded = (day: EventTime, zone: string): ExcludedTime =>
+  (day.date ? { date: day.date } : { dateTime: (instant(day, zone) as Date).toISOString() });
+
 /** An EXDATE line, or a deletion, at a time the series has no day at takes nothing out: it may be left from an earlier
  *  time of the series. A date added on a day of the rule is in both lists: it keeps its time when the rule moves
  *  @param deleted the days Google has as cancelled
@@ -44,7 +54,7 @@ export const leftOutOf = (master: FullEvent, zone: string, deleted: EventTime[] 
   const addedDates = new Set(rdateInstants(lines, zone).map(Number));
   const isAdded = (day: EventTime) => addedDates.has(Number(instant(day, zone)));
   const isOfRule = daysOfRule(master, zone);
-  const days = [...excludedTimes(lines, zone), ...deleted.map((day): EventTime => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() }))];
+  const days = [...excludedTimes(lines, zone), ...deleted.map((day) => asExcluded(day, zone))];
   // Stryker disable next-line EqualityOperator: the day a series is split at was opened on screen, so nothing left it out
   const later = days.filter((day) => !from || (instant(day, zone) as Date).getTime() >= from.getTime());
   return { ofRule: later.filter((day) => isOfRule(day, !isAdded(day))), added: later.filter(isAdded) };

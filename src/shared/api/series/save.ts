@@ -8,10 +8,10 @@ import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
 import { notInGoogle } from "@/shared/api/repeated-save";
-import type { Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
+import type { AppError, Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
+import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore, withDeletedDays } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
@@ -34,10 +34,8 @@ const emailOutsideGoogle = { sendUpdates: "externalOnly" };
 /** @returns the changed day in the new series; undefined when it has none */
 const carryDay = async (send: Send, calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<FullEvent | undefined> => {
   const day = await occurrenceAt(calendarId, seriesId, instant(original) as Date);
-  if (!day) return undefined;
-  if (patch) await send(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
-  else await send(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
-  return patch && day;
+  if (day) await send(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
+  return day;
 };
 
 /** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
@@ -116,6 +114,8 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? countBeforeDay(starts as Date[], master, zone, split as Date) : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
+  // a deletion of this day and the later ones, sent before the save, has cut the series
+  if (split && noOccurrenceFrom(master, split, zone, last)) throw { kind: "series_changed", message: t.errors.dayNotInSeries } satisfies AppError;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
     await changeWhole(send, calendarId, draft, master, plan);
@@ -159,7 +159,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     for (const day of repeats ? plan.days : []) {
       const inNew = await withRetries(() => carryDay(send, calendarId, into, day));
       if (!inNew) continue;
-      carried.push(day.id as string);
+      carried.push(day.id);
       seen.set(Number(instant(day.original)), inNew);
     }
   } catch (e) {
@@ -185,7 +185,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
     leaveOut(calendarId, into);
     // an occurrence shown twice is seen, a lost one is not: the new series stays
-    throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
+    throw withProgress(e, { creation: created.creation, splitSeries: withDeletedDays(master, days ?? [], zone) }, t.errors.seriesNotConfirmed);
   }
   return splitDone();
 };

@@ -10,7 +10,7 @@ import { alreadyGone, api, currentCalendar, deletedBefore, notifyOfChange, one }
 import { draftInstant, type FullEvent, instant, organizesIt } from "./google-events";
 import { copyDraft, deletedCopies } from "./meeting-copies";
 import { eventKey, splitRef } from "./ref";
-import { sameLines, seriesZone, splitPoint, trimBefore } from "./series/plan";
+import { noOccurrenceFrom, sameLines, seriesZone, splitPoint, trimBefore } from "./series/plan";
 import { lastFromGoogle, openedDayNow, seriesIfSeen } from "./series/read";
 import type { AppError, EventDraft, EventTime, Scope } from "./types";
 import { afterEarlierWritesOf, cutInQueue, splitInQueue } from "./write-queue";
@@ -122,12 +122,6 @@ const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppE
   message: (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(draft.title),
   ...(splitHere ? { splitHere: true } : {}),
 });
-
-const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string, last?: Date): boolean => {
-  // Stryker disable next-line ArrayDeclaration: a series without lines is never cut: a line that is no rule differs from the cut one, so the answer is no either way
-  const lines = master.recurrence ?? [];
-  return lines.length > 0 && sameLines(trimBefore(master, at, zone, last), lines);
-};
 
 const ownTrimEnd = (master: FullEvent, at: Date): Date =>
   (master.start as EventTime).date ? addDays(at, -1) : new Date(at.getTime() - 1000);

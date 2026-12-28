@@ -8,6 +8,7 @@ import { saveEditedEvent } from "./event-save";
 import { notInGoogle } from "./repeated-save";
 import type { AppError, EventDraft, EventTime, Scope } from "./types";
 import { forgetMovesOfOthers } from "./write-queue";
+import { t } from "@/shared/i18n";
 import { addCalendarDays, addDays, fromDateKey, localTimeZone, toDateKey, toTimeKey } from "@/shared/lib/date";
 import { fromZoned, wallClock } from "@/shared/lib/tz";
 
@@ -559,4 +560,169 @@ describe("a day deleted from a series stays deleted when the whole series is mov
       expect(writes()).toEqual([]);
     });
   });
+});
+
+describe("a series split from a later day is made without its deleted days", () => {
+  const FOLLOWING = { method: "POST", path: "/calendar/v3/calendars/primary/events" };
+
+  it("two requests, however many days are deleted, and none of them is there in between", async () => {
+    put({ recurrence: ["RRULE:FREQ=DAILY"], attendees: [GUEST] });
+    const deleted = Array.from({ length: 14 }, (_, i) => 12 + i);
+    remove(...november(deleted));
+    await save({ title: "Diving" }, opened("2026-11-09"));
+    expect(shown("2026-11-08", "2026-11-28")).toEqual(november([8, 9, 10, 11, 26, 27, 28], "08:00"));
+    expect(writes()).toMatchObject([FOLLOWING, { method: "PATCH", path: "/calendar/v3/calendars/primary/events/s" }]);
+    expect(writes()[0].body.recurrence).toHaveLength(2);
+  });
+
+  it("weekdays changed to Tuesdays, a Monday deleted: every Tuesday is there", async () => {
+    put();
+    remove("2026-11-16");
+    await save({ startDate: "2026-11-10", endDate: "2026-11-10", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU"], recurrenceChosen: true }, opened("2026-11-09"));
+    expect(shown("2026-11-06", "2026-11-25")).toEqual(november([6, 10, 17, 24], "08:00"));
+  });
+
+  it.each([["the title", { title: "Diving" }, "08:00"], ["the time", HALF_PAST, "08:30"]])("the day saved is there with %s changed, though another device deleted it and a later one meanwhile", async (_, change, time) => {
+    put();
+    const form = opened("2026-11-11");
+    remove("2026-11-11", "2026-11-13");
+    await save(change, form);
+    expect(shown("2026-11-10", "2026-11-16")).toEqual(["2026-11-10 08:00", ...november([11, 12, 16], time)]);
+  });
+
+  describe("with dates added to it", () => {
+    const added = (...times: string[]) => `RDATE;TZID=Europe/Warsaw:${times.map((time) => `202611${time}00`)}`;
+
+    it("one changed on its own on a day of the rule keeps its change, the day of the rule does not get it", async () => {
+      put({ recurrence: ["RRULE:FREQ=DAILY", added("12T0830")] });
+      ask("PATCH", "/s_20261112T073000Z", {}, { location: "Pool 2" });
+      await save({ title: "Diving" }, opened("2026-11-10"));
+      const places = (ask("GET", "", { timeMin: "2026-11-12T00:00:00Z", timeMax: "2026-11-13T00:00:00Z" }) as { items: RawEvent[] }).items.map((e) => [toTimeKey(wallClock(instant(e.start) as Date, WARSAW)), e.location]);
+      expect(places.sort()).toEqual([["08:00", undefined], ["08:30", "Pool 2"]]);
+    });
+
+    it.each([
+      ["with a later one: only the two are left", ["20T0800", "24T0800"], ["RRULE:FREQ=DAILY;COUNT=1", added("20T0800", "24T0800")], [2, 3, 20, 24]],
+      ["the last one: it repeats no more", ["18T0800", "20T0800"], [], [2, 3, 18, 20]],
+    ])("from one after the last day of the rule, %s", async (_, dates, recurrence, left) => {
+      put({ recurrence: ["RRULE:FREQ=DAILY;COUNT=2", added(...dates)] });
+      await save({ title: "Diving" }, opened("2026-11-20"));
+      expect(writes()[0].body.recurrence).toEqual(recurrence);
+      expect(shown("2026-11-01", "2026-11-30")).toEqual(november(left, "08:00"));
+    });
+
+    it("from one of them at another time: it is not at its old time as well", async () => {
+      put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", added("12T0800")] });
+      await save(HALF_PAST, opened("2026-11-12"));
+      expect(shown("2026-11-08", "2026-11-17")).toEqual([...november([9], "08:00"), ...november([12, 16], "08:30")]);
+    });
+  });
+
+  it.each([true, false])("the shortening of the old series not confirmed, done by Google: %s. Saved again, the deleted days stay deleted", async (lost) => {
+    put({ recurrence: [WEEKDAYS, "EXDATE;TZID=Europe/Warsaw:20261117T080000"] });
+    remove("2026-11-12");
+    const form = { ...opened("2026-11-10"), title: "Diving" };
+    let made = false;
+    fails = (method, path) => {
+      made ||= method === "POST";
+      const isOld = path.endsWith("/s");
+      return made && ((isOld && method !== "DELETE") || method === "DELETE") ? { error: { kind: "network", message: "offline" }, lost: lost && method === "PATCH" } : undefined;
+    };
+    const { draft } = (await saveEditedEvent(form, "following").catch((e: unknown) => e)) as AppError;
+    expect(draft?.creation).toBeDefined();
+    fails = undefined;
+    await saveEditedEvent({ ...form, ...draft, title: "Rowing" }, "following");
+    expect(shown("2026-11-06", "2026-11-18")).toEqual(november([6, 9, 10, 11, 13, 16, 18], "08:00"));
+  });
+
+  it.each([
+    ["by the rule", [WEEKDAYS]],
+    ["ended by a count", [`${WEEKDAYS};COUNT=20`]],
+  ])("a day a deletion has cut off meanwhile, %s, is not saved: nothing is sent, and the form says why", async (_, recurrence) => {
+    put({ recurrence });
+    const form = opened("2026-11-16");
+    ask("PATCH", "/s", {}, { recurrence: [`${WEEKDAYS};UNTIL=20261108T225959Z`] });
+    await expect(save(HALF_PAST, form)).rejects.toEqual({ kind: "series_changed", message: t.errors.dayNotInSeries });
+    expect(writes()).toEqual([]);
+  });
+});
+
+describe("random series with days added and deleted", () => {
+  type Series = { start: string; rule: string; added: string[]; excluded: string[]; deleted: string[]; live: string[]; ofRule: Set<string>; pick: <T>(list: T[]) => T };
+  const stamp = (day: string) => `${day.slice(0, 10).replaceAll("-", "")}T${day.slice(11).replace(":", "")}00`;
+  const everything = () => shown("2026-10-01", "2026-12-31").sort();
+  const dayOf = (e: RawEvent) => {
+    const wall = wallClock(instant(e.originalStartTime) as Date, WARSAW);
+    return `${toDateKey(wall)} ${toTimeKey(wall)}`;
+  };
+
+  /** the same number gives the same series */
+  const putRandom = (number: number): Series => {
+    let seed = 1000 + number * 7919;
+    const below = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const pick = <T>(list: T[]): T => list[below(list.length)];
+    const isOffRule = !below(4);
+    const start = isOffRule ? "2026-11-06" : "2026-11-02";
+    const every = pick(isOffRule ? ["RRULE:FREQ=WEEKLY;BYDAY=WE", "RRULE:FREQ=WEEKLY;BYDAY=MO,TH"] : ["RRULE:FREQ=DAILY", WEEKDAYS, "RRULE:FREQ=WEEKLY;BYDAY=MO", "RRULE:FREQ=WEEKLY;BYDAY=MO,TH"]);
+    const rule = every + pick(["", `;COUNT=${4 + below(6)}`, `;COUNT=${4 + below(6)}`, ";UNTIL=20261127T225959Z"]);
+    const added = [...new Set(Array.from({ length: below(4) }, () => `2026-11-${String(4 + below(22)).padStart(2, "0")} ${pick(["08:00", "08:00", "08:30", "12:00"])}`))];
+    const times = { start: at(start, "08:00"), end: at(start, "08:30") };
+    put({ ...times, recurrence: [rule] });
+    const ofRule = new Set(everything());
+    const lines = [rule, ...(added.length ? [`RDATE;TZID=${WARSAW}:${added.map(stamp)}`] : [])];
+    put({ ...times, recurrence: lines });
+    const [excluded, deleted, live]: string[][] = [[], [], []];
+    for (const day of everything()) (below(5) || day.startsWith(start) || day > "2026-12-01" ? live : below(2) ? excluded : deleted).push(day);
+    if (excluded.length) put({ ...times, recurrence: [...lines, `EXDATE;TZID=${WARSAW}:${excluded.map(stamp)}`] });
+    for (const day of deleted) ask("DELETE", `/${daysOf().find((e) => dayOf(e) === day)?.id}`);
+    expect(everything()).toEqual(live);
+    return { start, rule, added, excluded, deleted, live, ofRule, pick };
+  };
+  const halfAnHourLater = ({ ofRule, added }: Series, days: string[], saved: string): string[] =>
+    days.flatMap((day) => [...(ofRule.has(day) || day === saved ? [`${day.slice(0, 10)} 08:30`] : []), ...(added.includes(day) && day !== saved ? [day] : [])]);
+  const once = (days: string[]) => [...new Set(days)].sort();
+  /** days a split can start at: later than the first one, alone on their date, at the time of the series */
+  const canSplit = ({ live, start }: Series, after = start): string[] =>
+    live.filter((day) => day.endsWith("08:00") && day.slice(0, 10) > after && day < "2026-12-01" && live.filter((other) => other.slice(0, 10) === day.slice(0, 10)).length === 1);
+
+  const KINDS: Record<string, (series: Series) => Promise<string[] | undefined>> = {
+    "all of it moved": async (series) => {
+      await save(HALF_PAST, opened(series.start));
+      return halfAnHourLater(series, series.live, `${series.start} 08:00`);
+    },
+    "split and renamed, twice": async (series) => {
+      const first = series.pick(canSplit(series));
+      if (!first) return undefined;
+      await save({ title: "Diving" }, opened(first.slice(0, 10)));
+      const second = series.pick(canSplit(series, first.slice(0, 10)));
+      const made = events.find((e) => e.id !== "s" && e.recurrence)?.id as string;
+      if (second) await save({ title: "Rowing" }, opened(second.slice(0, 10), made));
+      return series.live;
+    },
+    "split and moved": async (series) => {
+      const from = series.pick(canSplit(series));
+      if (!from) return undefined;
+      await save(HALF_PAST, opened(from.slice(0, 10)));
+      return [...series.live.filter((day) => day < from), ...halfAnHourLater(series, series.live.filter((day) => day >= from), from)];
+    },
+  };
+
+  it.each(Object.entries(KINDS))("%s: no day nobody deleted is lost, no deleted one is back", async (_, change) => {
+    const wrong: unknown[] = [];
+    let tried = 0;
+    for (let number = 0; number < 350; number++) {
+      forgetMovesOfOthers([]);
+      const series = putRandom(number);
+      const expected = await change(series);
+      if (!expected) continue;
+      tried++;
+      const now = everything();
+      const missing = once(expected).filter((day) => !now.includes(day));
+      const extra = now.filter((day, i) => !expected.includes(day) || now.indexOf(day) !== i);
+      const { rule, start, added, excluded, deleted } = series;
+      if (missing.length || extra.length) wrong.push({ number, missing, extra, rule, start, added, excluded, deleted });
+    }
+    expect(wrong).toEqual([]);
+    expect(tried).toBeGreaterThan(200);
+  }, 60_000);
 });
