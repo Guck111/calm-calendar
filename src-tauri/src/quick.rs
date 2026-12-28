@@ -92,7 +92,7 @@ pub fn show(app: &AppHandle) {
     let w = match app.get_webview_window(QUICK) {
         Some(w) => w,
         None => {
-            let Some(w) = desktop::make(app, QUICK, || window(app).build()) else { return };
+            let Some(w) = desktop::make(app, QUICK, desktop::AT_ONCE, || window(app).build()) else { return };
             desktop::round_corners(&w);
             w
         }

@@ -6,7 +6,7 @@ import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthStatus } from "@/shared/api/types";
 import { CALENDARS, ME } from "@/ui/app-scope.test-utils";
-import { fetchStatusFx, scheduleShared, windowShown } from "./model";
+import { fetchStatusFx, minuteTicked, scheduleShared, tasksShared, windowShown } from "./model";
 import { schedule } from "./schedule.test-utils";
 import { useSmallWindow } from "./useSmallWindow";
 
@@ -58,6 +58,16 @@ describe("a small window left waiting", () => {
     expect(asked()).toBe(7);
   });
 
+  it("asks again for the tasks alone while only they are missing", async () => {
+    const scope = await open(true);
+    await send(scope, { accounts: [ME], calendars: CALENDARS, events: [] });
+    await wait(15_000);
+    expect([asked(), asked("tasks-asked")]).toEqual([0, 2]);
+    await act(() => allSettled(tasksShared, { scope, params: { tasks: [] } }));
+    await wait(HOUR);
+    expect([asked(), asked("tasks-asked")]).toEqual([0, 2]);
+  });
+
   it("asks at once and anew when it comes on screen again", async () => {
     const scope = await open(true);
     await wait(HOUR);
@@ -94,6 +104,17 @@ describe("a small window left waiting", () => {
     await open(true, []);
     await wait(HOUR);
     expect(asked()).toBe(0);
+  });
+
+  it("whose accounts could not be read reads them once when it comes on screen, not for each thing that happens then", async () => {
+    const read = vi.fn(async (): Promise<AuthStatus> => {
+      throw { kind: "unavailable", message: "locked" };
+    });
+    const scope = fork({ handlers: [[fetchStatusFx, read]] as never });
+    await allSettled(fetchStatusFx, { scope }).catch(() => {});
+    read.mockClear();
+    await Promise.all([allSettled(minuteTicked, { scope, params: new Date() }), allSettled(windowShown, { scope })]);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("asks nothing after it is closed", async () => {

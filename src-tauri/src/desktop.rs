@@ -321,10 +321,12 @@ pub fn round_corners<R: Runtime>(w: &WebviewWindow<R>) {
 pub fn round_corners<R: Runtime>(_w: &WebviewWindow<R>) {}
 
 /// Windows may refuse a window on a busy computer, and a second click may ask for it while the first is still making it
-const SECOND_TRY_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
+pub const SECOND_TRY_AFTER: std::time::Duration = std::time::Duration::from_millis(300);
+pub const AT_ONCE: std::time::Duration = std::time::Duration::ZERO;
 
-/// The window, made at the first try or the second, or the one that is there by then
-pub fn make<R: Runtime>(app: &AppHandle<R>, label: &str, build: impl Fn() -> tauri::Result<WebviewWindow<R>>) -> Option<WebviewWindow<R>> {
+/// The window, made at the first try or the second, or the one that is there by then. pause: before the second one, none
+/// on the main thread, which every window needs
+pub fn make<R: Runtime>(app: &AppHandle<R>, label: &str, pause: std::time::Duration, build: impl Fn() -> tauri::Result<WebviewWindow<R>>) -> Option<WebviewWindow<R>> {
     let once = || {
         let e = match build() {
             Ok(made) => return Some(made),
@@ -337,7 +339,7 @@ pub fn make<R: Runtime>(app: &AppHandle<R>, label: &str, build: impl Fn() -> tau
         there
     };
     once().or_else(|| {
-        std::thread::sleep(SECOND_TRY_AFTER);
+        std::thread::sleep(pause);
         once()
     })
 }
@@ -363,7 +365,7 @@ pub fn show_alert(app: &AppHandle) {
         page_opened(app, ALERT);
         return;
     }
-    if let Some(w) = make(app, ALERT, || alert_window(app).build()) {
+    if let Some(w) = make(app, ALERT, SECOND_TRY_AFTER, || alert_window(app).build()) {
         round_corners(&w);
         let _ = w.set_focus();
     }
@@ -448,7 +450,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let w = match window(app, AGENDA) {
         Some(w) => w,
         None => {
-            let Some(w) = make(app, AGENDA, || agenda_window(app).build()) else { return };
+            let Some(w) = make(app, AGENDA, AT_ONCE, || agenda_window(app).build()) else { return };
             round_corners(&w);
             w
         }
@@ -728,11 +730,14 @@ mod tests {
         let app = tauri::test::mock_app();
         let build = |label: &str| WebviewWindowBuilder::new(&app, label, Default::default()).build().unwrap();
         let (tell, told) = std::sync::mpsc::channel();
-        build(MAIN).listen("windows-shown", move |event| tell.send(event.payload().to_owned()).unwrap());
+        build(MAIN).listen("windows-shown", move |event| tell.send((event.payload().to_owned(), std::thread::current().id())).unwrap());
         let mut last = 0;
         let mut comes = || {
             tell_shown(app.handle());
-            let message: serde_json::Value = serde_json::from_str(&told.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
+            let (message, thread) = told.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+            // the caller's own thread may be the main one, whose messages overtake the listener of the page
+            assert_ne!(thread, std::thread::current().id());
+            let message: serde_json::Value = serde_json::from_str(&message).unwrap();
             let number = message["number"].as_u64().unwrap();
             assert!(number > last);
             last = number;
@@ -756,13 +761,13 @@ mod tests {
             tries.set(tries.get() + 1);
             if tries.get() <= times { Err(tauri::Error::WindowNotFound) } else { build() }
         };
-        assert!(make(app.handle(), ALERT, || refused(9)).is_none());
+        assert!(make(app.handle(), ALERT, AT_ONCE, || refused(9)).is_none());
         assert_eq!(tries.replace(0), 2);
         assert_eq!(crate::test_log::release_lines("alert window not made").len(), 2);
-        assert_eq!(make(app.handle(), ALERT, || refused(1)).unwrap().label(), ALERT);
+        assert_eq!(make(app.handle(), ALERT, AT_ONCE, || refused(1)).unwrap().label(), ALERT);
         assert_eq!(tries.get(), 2);
         // the second click: the label is taken
-        assert_eq!(make(app.handle(), ALERT, build).unwrap().label(), ALERT);
+        assert_eq!(make(app.handle(), ALERT, AT_ONCE, build).unwrap().label(), ALERT);
         assert_eq!(crate::test_log::release_lines("alert window not made").len(), 3);
     }
 

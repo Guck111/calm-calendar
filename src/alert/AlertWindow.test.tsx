@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   alerts: [] as AlertItem[],
   invoke: vi.fn(async (_cmd: string, _args?: object): Promise<unknown> => undefined),
   listeners: new Map<string, () => void>(),
+  register: (listening: () => void) => listening(),
   openExternal: vi.fn(async (_url: string) => {}),
   setSize: vi.fn(async (_size: unknown) => {}),
   startDragging: vi.fn(async () => {}),
@@ -22,7 +23,7 @@ vi.mock("@/shared/api/bus", async (real) => ({
   },
   subscribe: (name: string, handler: () => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
-    listening?.();
+    mocks.register(() => listening?.());
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -56,6 +57,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
   mocks.listeners.clear();
+  mocks.register = (listening) => listening();
   setLang("ru");
 });
 
@@ -195,6 +197,15 @@ describe("in the app", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "Enter" });
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a reminder that came before its page listened", async () => {
+    let registered = () => {};
+    mocks.register = (listening) => (registered = listening);
+    await inApp([]);
+    mocks.alerts = [lunch];
+    await act(async () => registered());
+    expect(titles()).toEqual(["Lunch"]);
   });
 
   it("reloads when the app says the reminders changed; the status follows the clock", async () => {

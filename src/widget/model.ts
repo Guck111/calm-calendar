@@ -86,7 +86,13 @@ sample({ clock: [widgetStarted, authChanged], target: fetchStatusFx });
 export const $statusUnread = createStore(false)
   .on(fetchStatusFx.fail, () => true)
   .reset(fetchStatusFx.done);
-sample({ clock: [refreshRequested, windowShown, minuteTicked], source: $statusUnread, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
+sample({
+  clock: [refreshRequested, windowShown, minuteTicked],
+  source: { unread: $statusUnread, reading: fetchStatusFx.pending },
+  filter: ({ unread, reading }) => unread && !reading,
+  fn: () => undefined,
+  target: fetchStatusFx,
+});
 
 // --- calendars and events. Google limits the requests of a user a minute, so only the main window reads them: it sends
 // them here whenever they change and when asked ---
