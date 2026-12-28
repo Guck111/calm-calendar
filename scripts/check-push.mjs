@@ -5,10 +5,10 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/** Two lanes at a time: more, and tests time out under the load. typecheck goes first, as lint reads what it writes */
+/** The checks of the code, in two lanes. typecheck goes first, as lint reads what it writes */
 const BESIDE = [
-  ["typecheck", "typecheck:e2e", "typecheck:promo", "typecheck:analytics", "lint", "knip"],
-  ["test", "test:analytics", "test:zones"],
+  ["typecheck", "typecheck:e2e", "typecheck:promo", "typecheck:analytics", "lint"],
+  ["knip", "test:analytics"],
 ];
 
 const npm = (command, env) =>
@@ -45,6 +45,8 @@ export async function checkPush(run = npm) {
   };
 
   await Promise.all(BESIDE.map(lane));
+  // one at a time: beside anything else, tests time out
+  await lane(["test", "test:zones"]);
   // on a port of its own, so that no dev server of another checkout is tested (playwright.config.ts)
   const results = mkdtempSync(join(tmpdir(), "check-push-"));
   const remove = () => rmSync(results, { recursive: true, force: true, maxRetries: 5 });

@@ -61,15 +61,16 @@ describe("the check before a push", () => {
     expect(printed()).toContain("Failed: typecheck, test, test:ui");
   });
 
-  it("runs the checks of the code beside the tests, then the interface tests alone and the mutants last", async () => {
+  it("runs the checks of the code beside each other, then the tests one at a time, as they time out under load", async () => {
     const { events, run } = npm();
 
     await checkPush(run);
 
-    expect(events.indexOf("start test")).toBeLessThan(events.indexOf("end typecheck"));
+    const alone = ["test", "test:zones", ...HEAVY].flatMap((name) => [`start ${name}`, `end ${name}`]);
+    expect(events.slice(-alone.length)).toEqual(alone);
+    expect(events.indexOf("start knip")).toBeLessThan(events.indexOf("end typecheck"));
     // lint reads the types typecheck writes
     expect(events.indexOf("end typecheck")).toBeLessThan(events.indexOf("start lint"));
-    expect(events.slice(-4)).toEqual(["start test:ui", "end test:ui", "start test:mutation:changed", "end test:mutation:changed"]);
   });
 
   it("gives the interface tests a free port of their own and takes their files away, also after a failure", async () => {
