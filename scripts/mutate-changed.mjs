@@ -10,25 +10,29 @@ import { forgetStaleResults } from "./forget-stale-results.mjs";
 import { describeMutant, mutantsInDiff } from "./mutants-in-diff.mjs";
 import { isMutated, sourceFiles } from "./stryker-shard.mjs";
 
-const IMPORTED = /\bimport(?!\s+type\b)[^"';]*["']((?:\.|@\/)[^"']+)["']/g;
+const IMPORTED = /\bimport(?!\s+type\b)[^"';]*["']((?:\.|@\/)[^"']*)["']/g;
+
+/** How an import may name a file */
+const moduleOf = (path) => path.replace(/\.tsx?$/, "").replace(/\/index$/, "");
 
 /** The tests that import one of the files themselves */
-export function nearestTests(files, root = ".") {
-  const modules = new Set(files.map((file) => file.replace(/\.tsx?$/, "")));
-  return sourceFiles(root).filter((file) => {
-    if (!/\.test\.tsx?$/.test(file)) return false;
+export function nearestTests(files, root = ".", candidates = sourceFiles(root)) {
+  const modules = new Set(files.map(moduleOf));
+  return candidates.filter((file) => {
+    if (!/\.test\.(tsx?|mjs)$/.test(file)) return false;
     const imports = readFileSync(join(root, file), "utf8").matchAll(IMPORTED);
-    return [...imports].some(([, path]) => modules.has(path.startsWith("@/") ? `src/${path.slice(2)}` : posix.join(posix.dirname(file), path)));
+    return [...imports].some(([, path]) => modules.has(moduleOf(path.startsWith("@/") ? `src/${path.slice(2)}` : posix.join(posix.dirname(file), path))));
   });
 }
 
-const UTC = "--import=data:text/javascript,process.env.TZ=%22UTC%22";
+/** NODE_OPTIONS that put a process and those it starts into a time zone. Set from inside each one, as Node on Windows
+ *  ignores TZ from outside */
+export const zoneOptions = (zone) => `${process.env.NODE_OPTIONS ?? ""} --import=data:text/javascript,process.env.TZ=%22${zone}%22`;
 
-/** CI tests in UTC: a mutant caught only in the time zone of this computer would live there. Set from inside each
- *  process, as Node on Windows ignores TZ from outside */
+/** CI tests in UTC: a mutant caught only in the time zone of this computer would live there */
 async function inUtc(work) {
   const before = process.env.NODE_OPTIONS;
-  process.env.NODE_OPTIONS = `${before ?? ""} ${UTC}`;
+  process.env.NODE_OPTIONS = zoneOptions("UTC");
   try {
     return await work();
   } finally {

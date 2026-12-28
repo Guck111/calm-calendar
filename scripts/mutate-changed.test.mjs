@@ -65,6 +65,14 @@ describe("the nearest tests of a changed file", () => {
 
     expect(nearestTests(["src/lib/a.ts"], folder)).toEqual(["src/lib/a.test.ts", "src/ui/Short.test.tsx", "src/ui/View.test.tsx"]);
   });
+
+  it("are also those that import it by its folder or with its extension", () => {
+    write("src/lib/dir/index.test.ts", 'import { a } from ".";');
+    write("src/lib/folder.test.ts", 'import { a } from "./dir";');
+    write("src/lib/named.test.ts", 'import { a } from "./dir/index.ts";');
+
+    expect(nearestTests(["src/lib/dir/index.ts"], folder).sort()).toEqual(["src/lib/dir/index.test.ts", "src/lib/folder.test.ts", "src/lib/named.test.ts"]);
+  });
 });
 
 describe("the run over the changed lines", () => {

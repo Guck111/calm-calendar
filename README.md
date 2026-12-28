@@ -136,7 +136,9 @@ To build without a tag: Actions → release → Run workflow. The signed install
 ### Checks
 
 ```powershell
+npm run check:push     # before a push: app types, lint, knip, unit and interface tests, other time zones, mutants
 npm test               # dates, event layout, quick add parser, reminders, forms
+npm run test:zones     # the tests of the change in UTC and in the time zones of CI
 npm run typecheck      # types; first writes the classes of the CSS modules to .css-types/ (scripts/css-types.mjs), as npm ci does
 npx tsc -p e2e         # types of the end-to-end tests
 npx tsc -p promo       # types of the build for screenshots and videos
@@ -157,9 +159,13 @@ Property tests run inside `npm test` and `cargo test`: they feed hundreds of ran
 
 Component tests (`src/ui/*.test.tsx`) render single React components in jsdom with Testing Library and check them the way a person uses them: roles, names, clicks, keys. They are also part of `npm test`; a component with such tests is added to the Stryker `mutate` list. A component that reads the model (the event card and form, the week and month grids) runs in its own effector scope from `src/ui/app-scope.test-utils.tsx`: accounts, calendars and events are what the test gives, nothing comes from the demo data.
 
+`npm run check:push` runs types (the app and `e2e/`), lint, knip, unit tests, interface tests, `test:zones` and `test:mutation:changed`, goes on after a failure and names every failed part. It opens no windows and leaves no files behind. Rust is not in it.
+
+`npm run test:zones` runs the test files changed since `origin/main`, uncommitted and new ones too, and those that import a changed file, in UTC and in the zones of the `time-zones` job of `ci.yml`. `-- --since <commit>` compares with another commit. The tests in `analytics/` are not in it.
+
 #### Interface tests (Playwright)
 
-`npm run test:ui` runs the UI flows in the installed Google Chrome against `npm run dev` with mock data (it starts the dev server itself, or uses one already on port 1420). The clock is fixed at Wednesday 11 November 2026, 9:50, Warsaw time, so every run sees the same week. Tests are in `e2e/ui/*.e2e.ts`: quick add in all 14 languages, the event card and form, drag and resize, recurring events, time zones, guests, travel time, free time, the views, week numbers, holidays, search, settings, sign-out, the window error screen, right-to-left Arabic and the widget page. `keyboard-walk.e2e.ts` goes through every screen of the six windows by keyboard (`walker.ts` says what it checks); a new screen is one more line of its `SCREENS`. In CI they run split across four runners on every push to `main` and on every pull request that changes more than texts. On a failure, `npx playwright show-trace test-results\…\trace.zip` replays it.
+`npm run test:ui` runs the UI flows in the installed Google Chrome against `npm run dev` with mock data (it starts the dev server itself, or uses one already on port 1420, even of another checkout; `check:push` takes a free port of its own, given in `UI_PORT`). The clock is fixed at Wednesday 11 November 2026, 9:50, Warsaw time, so every run sees the same week. Tests are in `e2e/ui/*.e2e.ts`: quick add in all 14 languages, the event card and form, drag and resize, recurring events, time zones, guests, travel time, free time, the views, week numbers, holidays, search, settings, sign-out, the window error screen, right-to-left Arabic and the widget page. `keyboard-walk.e2e.ts` goes through every screen of the six windows by keyboard (`walker.ts` says what it checks); a new screen is one more line of its `SCREENS`. In CI they run split across four runners on every push to `main` and on every pull request that changes more than texts. On a failure, `npx playwright show-trace test-results\…\trace.zip` replays it.
 
 #### App tests (Edge WebDriver)
 
