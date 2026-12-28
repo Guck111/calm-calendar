@@ -57,13 +57,15 @@ fn neighbour_above(at: usize, order: &[Handle], own: &[Handle], shown: impl Fn(H
 }
 
 fn placement(window: Handle) -> WINDOWPLACEMENT {
-    let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    let mut placement: WINDOWPLACEMENT = unsafe { std::mem::zeroed() };
+    placement.length = size_of::<WINDOWPLACEMENT>() as u32;
     unsafe { GetWindowPlacement(window.hwnd(), &mut placement) };
     placement
 }
 
-fn set_placement(window: Handle, placement: WINDOWPLACEMENT, show: SHOW_WINDOW_CMD) {
-    unsafe { SetWindowPlacement(window.hwnd(), &WINDOWPLACEMENT { showCmd: show as u32, ..placement }) };
+fn set_placement(window: Handle, mut placement: WINDOWPLACEMENT, show: SHOW_WINDOW_CMD) {
+    placement.showCmd = show as u32;
+    unsafe { SetWindowPlacement(window.hwnd(), &placement) };
 }
 
 fn handle_of(window: &WebviewWindow) -> Option<Handle> {
@@ -157,7 +159,7 @@ impl Places {
         let mut windows: Vec<Place> = missing.into_iter().chain(now.windows).collect();
         // after the main window that owns them
         windows.sort_by_key(|place| place.label == SETTINGS);
-        Places { windows, focused, went_to, ..now }
+        Places { windows, focused, foreground: now.foreground, after_the_old_ones: Handle(0), went_to, back: HashSet::new() }
     }
 
     pub fn old_ones_gone(&mut self) {
