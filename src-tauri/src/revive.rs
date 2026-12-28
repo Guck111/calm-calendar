@@ -30,6 +30,8 @@ pub enum Step {
     Reload,
     /// the windows made anew: a page without its engine cannot be reloaded
     Rebuild,
+    /// the same after a pause: WebView2 may refuse for a moment
+    RebuildLater,
     /// fell too often: the person is told
     GiveUp,
 }
@@ -69,8 +71,12 @@ pub struct Revival {
     made: HashSet<String>,
     rebuilding: bool,
     fell_meanwhile: bool,
+    /// between two tries: the windows made so far are the person's to use and to close
+    pausing: bool,
     /// windows asked for while they were made anew
     asked: Vec<String>,
+    /// windows made anew already that the person opened during this try, the last one at the end
+    opened_meanwhile: Vec<String>,
     hung: HashMap<String, Instant>,
 }
 
@@ -111,6 +117,11 @@ impl Revival {
                 } else {
                     Step::GiveUp
                 }
+            }
+            // the next try is on its way
+            Failure::Engine if self.pausing => {
+                self.next_engine();
+                Step::Nothing
             }
             Failure::Engine if self.rebuilding => {
                 self.fell_meanwhile = true;
@@ -153,16 +164,19 @@ impl Revival {
             self.engine.given_up = true;
             return Step::Nothing;
         }
-        self.engine_again(now)
+        self.pausing = self.engine_again(now) == Step::Rebuild;
+        if self.pausing { Step::RebuildLater } else { Step::GiveUp }
     }
 
     /// The person opened the window, or agreed to try again: what was given up starts afresh
     pub fn opened(&mut self, window: &str, now: Instant) -> Step {
         let was_rebuilding = self.rebuilding;
         self.rebuilding |= self.engine.afresh(now);
-        // one made meanwhile is on the screen already
-        if self.rebuilding && !self.made.contains(window) && !self.asked.iter().any(|w| w == window) {
-            self.asked.push(window.to_owned());
+        if self.rebuilding {
+            // one made meanwhile is on the screen already
+            let list = if self.made.contains(window) { &mut self.opened_meanwhile } else { &mut self.asked };
+            list.retain(|w| w != window);
+            list.push(window.to_owned());
         }
         if was_rebuilding {
             Step::Nothing
@@ -179,8 +193,18 @@ impl Revival {
         std::mem::take(&mut self.asked)
     }
 
-    pub fn is_rebuilding(&self) -> bool {
-        self.rebuilding
+    pub fn opened_meanwhile(&self) -> Vec<String> {
+        self.opened_meanwhile.clone()
+    }
+
+    pub fn begin_try(&mut self) {
+        self.pausing = false;
+        self.opened_meanwhile.clear();
+    }
+
+    /// The window is on its way back: its end is no closing by the person. One made already is theirs in the pause
+    pub fn is_rebuilding(&self, window: &str) -> bool {
+        self.rebuilding && !(self.pausing && self.made.contains(window))
     }
 
     /// No page is there, nor on its way
@@ -203,7 +227,8 @@ impl Revival {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::desktop::{MAIN, WIDGET};
+    use crate::desktop::{ALERT, MAIN, WIDGET};
+    use crate::quick::QUICK;
 
     fn minutes(n: u64) -> Duration {
         Duration::from_secs(n * 60)
@@ -277,11 +302,11 @@ mod tests {
         let (mut revival, now) = (Revival::default(), Instant::now());
         let engine = revival.engine_number();
         assert_eq!(revival.failed(MAIN, engine, Failure::Engine, false, now), Step::Rebuild);
-        assert!(revival.is_rebuilding());
+        assert!(revival.is_rebuilding(MAIN));
         assert_eq!(revival.failed(WIDGET, engine, Failure::Engine, false, now), Step::Nothing);
         assert_eq!(revival.failed(WIDGET, engine, Failure::Page, false, now), Step::Nothing);
         assert_eq!(revival.rebuilt(true, false, now), Step::Nothing);
-        assert!(!revival.is_rebuilding());
+        assert!(!revival.is_rebuilding(MAIN));
         assert_eq!(revival.failed(WIDGET, engine, Failure::Engine, false, now), Step::Nothing);
     }
 
@@ -291,8 +316,8 @@ mod tests {
         assert_eq!(fall(&mut revival, MAIN, Failure::Engine, now), Step::Rebuild);
         let second = revival.engine_number();
         assert_eq!(revival.failed(MAIN, second, Failure::Engine, false, now), Step::Nothing);
-        assert_eq!(revival.rebuilt(true, false, now), Step::Rebuild);
-        assert!(revival.is_rebuilding());
+        assert_eq!(revival.rebuilt(true, false, now), Step::RebuildLater);
+        revival.begin_try();
         // told late by another window of the second engine
         assert_eq!(revival.failed(WIDGET, second, Failure::Engine, false, now), Step::Nothing);
         assert_eq!(revival.rebuilt(true, false, now), Step::Nothing);
@@ -303,7 +328,7 @@ mod tests {
         let (mut revival, now) = (Revival::default(), Instant::now());
         assert_eq!(fall(&mut revival, MAIN, Failure::Engine, now), Step::Rebuild);
         let steps: Vec<_> = (0..3).map(|_| revival.rebuilt(false, false, now)).collect();
-        assert_eq!(steps, [Step::Rebuild, Step::Rebuild, Step::GiveUp]);
+        assert_eq!(steps, [Step::RebuildLater, Step::RebuildLater, Step::GiveUp]);
         assert!(revival.is_down(MAIN) && revival.is_down(WIDGET));
         assert_eq!(revival.opened(WIDGET, now), Step::Rebuild);
         assert!(!revival.is_down(MAIN));
@@ -332,7 +357,7 @@ mod tests {
         fall(&mut revival, MAIN, Failure::Engine, now);
         let engine = revival.engine_number();
         revival.made(MAIN);
-        assert_eq!(revival.rebuilt(false, false, now), Step::Rebuild);
+        assert_eq!(revival.rebuilt(false, false, now), Step::RebuildLater);
         assert_eq!(revival.engine_number(), engine);
         revival.rebuilt(false, false, now);
         assert_eq!(revival.rebuilt(false, false, now), Step::GiveUp);
@@ -361,10 +386,60 @@ mod tests {
         for window in [WIDGET, MAIN, WIDGET] {
             assert_eq!(revival.opened(window, now), Step::Nothing);
         }
-        revival.made(crate::quick::QUICK);
-        assert_eq!(revival.opened(crate::quick::QUICK, now), Step::Nothing);
-        assert_eq!(revival.take_asked(), [WIDGET, MAIN]);
+        revival.made(QUICK);
+        assert_eq!(revival.opened(QUICK, now), Step::Nothing);
+        assert_eq!(revival.take_asked(), [MAIN, WIDGET]);
         assert_eq!(revival.take_asked(), [""; 0]);
+    }
+
+    #[test]
+    fn the_windows_opened_after_they_were_made_anew_are_known_during_that_try() {
+        let (mut revival, now) = (Revival::default(), Instant::now());
+        revival.made(MAIN);
+        revival.opened(MAIN, now);
+        assert_eq!(revival.opened_meanwhile(), [""; 0]);
+        fall(&mut revival, MAIN, Failure::Engine, now);
+        revival.begin_try();
+        revival.opened(WIDGET, now);
+        for window in [MAIN, QUICK] {
+            revival.made(window);
+        }
+        for window in [MAIN, QUICK, MAIN] {
+            revival.opened(window, now);
+        }
+        assert_eq!(revival.opened_meanwhile(), [QUICK, MAIN]);
+        revival.rebuilt(false, false, now);
+        revival.begin_try();
+        assert_eq!(revival.opened_meanwhile(), [""; 0]);
+    }
+
+    #[test]
+    fn in_the_pause_a_window_made_already_is_the_persons_to_close_and_an_old_one_that_ends_late_is_not() {
+        let (mut revival, now) = (Revival::default(), Instant::now());
+        revival.made(ALERT);
+        assert!(!revival.is_rebuilding(ALERT));
+        fall(&mut revival, MAIN, Failure::Engine, now);
+        revival.begin_try();
+        revival.rebuilt(false, false, now);
+        assert!(revival.is_rebuilding(ALERT));
+        revival.made(ALERT);
+        assert!(!revival.is_rebuilding(ALERT) && revival.is_rebuilding(MAIN));
+        revival.begin_try();
+        assert!(revival.is_rebuilding(ALERT));
+    }
+
+    #[test]
+    fn an_engine_that_falls_in_the_pause_takes_no_try_and_a_window_opened_after_it_is_of_the_next_engine() {
+        let (mut revival, now) = (Revival::default(), Instant::now());
+        fall(&mut revival, MAIN, Failure::Engine, now);
+        revival.begin_try();
+        let second = revival.made(MAIN);
+        assert_eq!(revival.rebuilt(false, false, now), Step::RebuildLater);
+        assert_eq!(revival.failed(MAIN, second, Failure::Engine, false, now), Step::Nothing);
+        assert_eq!(revival.made(QUICK), second + 1);
+        revival.begin_try();
+        assert_eq!(revival.engine_number(), second + 1);
+        assert_eq!(revival.rebuilt(true, false, now), Step::Nothing);
     }
 
     #[test]
