@@ -245,6 +245,10 @@ sample({
 
 const $defaultCalendarId = $writableCalendars.map((list) => list[0]?.id ?? "");
 
+/** The form of a new event was opened before the calendars came: it goes to the one it shows, the first */
+const calendarCame = combine($draft, $defaultCalendarId, (draft, first) => (draft && !draft.calendarId ? first : "")).updates.filter({ fn: Boolean });
+sample({ clock: calendarCame, fn: (calendarId) => ({ calendarId }), target: draftChanged });
+
 /** The form of a new event waited for a new sign-in, and it was to another account: the calendar of the expired one is
  *  no longer in the list, so the form goes to one of the account signed in to, once its calendars are here, unless the
  *  person chooses one first */
@@ -307,7 +311,7 @@ export const $onlyThisOccurrence = $sharedOccurrence.map((at) => at === "later" 
 
 export const $editorError = createStore<string | null>(null)
   .on([saveFailedHere, rsvpFx.failData], (_, e) => e.message)
-  .reset([eventOpened, slotClicked, createClicked, draftOpened, editClicked, editCancelled, editorClosed, saveFx, deleteRequested, duplicated, languageChanged]);
+  .reset([eventOpened, slotClicked, createClicked, draftOpened, editClicked, editCancelled, editorClosed, saveFx, deleteRequested, duplicated, languageChanged, calendarCame]);
 
 // deletion goes to Google when the card is already closed: its error goes to the bar above the calendar
 export const $busy = sample({
