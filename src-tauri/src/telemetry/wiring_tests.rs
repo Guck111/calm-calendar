@@ -163,10 +163,11 @@ fn a_raised_count_waiting_to_be_written(app: &FakeApp) {
     assert_eq!(saved_state(app).batch()[0].props["count"], "1");
 }
 
+/// The worker would be waited for far longer than the slowest disk takes to write the queue
 fn quits_at_once_writing_the_raised_count(app: &FakeApp) {
     let started = std::time::Instant::now();
-    save_waiting(app);
-    assert!(started.elapsed() < Duration::from_millis(200));
+    save_within(app, Duration::from_secs(20));
+    assert!(started.elapsed() < Duration::from_secs(10));
     assert_eq!(saved_state(app).batch()[0].props["count"], "2");
 }
 

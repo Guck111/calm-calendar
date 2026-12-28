@@ -311,19 +311,26 @@ describe("running a command", () => {
     });
   });
 
-  it("Create waits for a calendar to write to, as the line may name one", async () => {
+  it("Create before the calendars came says why and keeps the line, as it may name one", async () => {
     let calendars: unknown[] = [];
     const scope = await appScope({ handlers: [[fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })]] });
     renderIn(scope, <CommandMenu />);
     ctrlK();
     type("lunch tomorrow 1pm #shared");
-    const create = t.commands.create("lunch tomorrow 1pm #shared");
-    expect(labels()).not.toContain(create);
+    const searches = watch(scope, searchRequested);
+    press("Enter");
+    expect(screen.getByRole("alert").textContent).toBe(t.errors.noWritableCalendar);
+    expect(searches).not.toHaveBeenCalled();
+    expect(scope.getState($draft)).toBeNull();
+    expect(box().value).toBe("lunch tomorrow 1pm #shared");
+    type("lunch tomorrow 2pm #shared");
+    expect(screen.queryByRole("alert")).toBeNull();
+    press("Enter");
     calendars = [calendar(MINE), calendar(SHARED)];
     await act(async () => void (await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 2 } })));
-    expect(labels()).toContain(create);
+    expect(screen.queryByRole("alert")).toBeNull();
     press("Enter");
-    expect(scope.getState($draft)).toMatchObject({ calendarId: SHARED, title: "Lunch" });
+    expect(scope.getState($draft)).toMatchObject({ calendarId: SHARED, title: "Lunch", startTime: "14:00" });
   });
 
   it("Search looks for the text and moves to the search field", async () => {

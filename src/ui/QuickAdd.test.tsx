@@ -183,6 +183,8 @@ describe("quick add", () => {
     expect(input.value).toBe("tomorrow 7pm gym #work");
     cleanup();
     const later = show();
+    expect(screen.queryByText(t.errors.noWritableCalendar)).toBeNull();
+    expect(preview()?.textContent).toContain("Work");
     fireEvent.keyDown(later.input, { key: "Enter", ctrlKey: true });
     expect(later.onExpand).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "work", title: "Gym" }));
   });
