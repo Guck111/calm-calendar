@@ -252,12 +252,14 @@ const compared = ({ kind, old, deleted, from, form, hasOtherDays }: Case, body: 
   const zoneShift = old.zone === now.zone || !old.clock || !now.clock ? 0 : moved;
   const nowOn = (at: string) => day(number(date(at)) + zoneShift);
   const isOneInPeriod = !hasOtherDays && kind.isRead && Boolean(kind.period);
+  const span = typeof kind.period === "number" ? kind.period : 0;
+  const isWithinPeriod = isOneInPeriod && (span ? Math.abs(moved) < Math.min(span, 7) : periodOf(kind, now.start, now.start) === periodOf(kind, now.start, from));
   const living = before.filter((at) => !isAdded(at));
   const periods = (list: string[]) => new Set(isOneInPeriod ? list.map((at) => periodOf(kind, date(from), at)) : []);
   const [livingDates, livingPeriods] = [new Set(living.map(nowOn)), periods(living)];
   /** a meeting of the new series that a living one of the old series has become */
   const isLiving = (at: string) => livingDates.has(date(at)) || before.map(byNewClock).includes(at) || livingPeriods.has(periodOf(kind, now.start, at));
-  return { now, first: `${now.start}${now.clock && ` ${now.clock}`}`, shown, hidden, newRule, alive, before, gone, isAdded, byNewClock, moved, nowOn, isOneInPeriod, livingDates, livingPeriods, gonePeriods: periods(gone), isLiving };
+  return { now, first: `${now.start}${now.clock && ` ${now.clock}`}`, shown, hidden, newRule, alive, before, gone, isAdded, byNewClock, moved, nowOn, isOneInPeriod, isWithinPeriod, span, livingDates, livingPeriods, gonePeriods: periods(gone), isLiving };
 };
 type Compared = ReturnType<typeof compared>;
 
@@ -278,11 +280,9 @@ const lost = ({ kind, form, hasOtherDays }: Case, { now, shown, newRule, before,
 };
 
 const backInSilence = ({ kind, from }: Case, days: Compared, mayBeBack: string[]): Wrong[] => {
-  const { now, first, shown, newRule, gone, isAdded, byNewClock, moved, nowOn, isOneInPeriod, livingPeriods, isLiving } = days;
+  const { now, first, shown, newRule, gone, isAdded, byNewClock, moved, nowOn, isOneInPeriod, isWithinPeriod, span, livingPeriods, isLiving } = days;
   const inRule = shown.filter((at) => at !== first && newRule.includes(at));
-  const span = typeof kind.period === "number" ? kind.period : 0;
   // where the days moved less than a period, a deleted one is back when its period has a meeting and no living one had it
-  const isWithinPeriod = isOneInPeriod && (span ? Math.abs(moved) < Math.min(span, 7) : periodOf(kind, now.start, now.start) === periodOf(kind, now.start, from));
   const isBackInPeriod = (at: string) => isWithinPeriod && inRule.some((d) => periodOf(kind, now.start, d) === periodOf(kind, date(from), at) && !livingPeriods.has(periodOf(kind, now.start, d)));
   // moved further and to another day of the period, it can only be named
   const isUntold = (at: string) => isOneInPeriod && Boolean(span) && Math.abs(moved) >= span && moved % span !== 0 && nowOn(at) >= now.start && newRule.some((d) => date(d) > nowOn(at));
@@ -291,30 +291,43 @@ const backInSilence = ({ kind, from }: Case, days: Compared, mayBeBack: string[]
   return gone.filter((at) => !mayBeBack.includes(at) && isBack(at)).map((at) => ({ what: "back", at }));
 };
 
-/** The old series ends right before the new one. The days changed on their own go over to the new series first, each to the
- *  day it is there; Google itself puts them back when all of the series is changed. Nothing else is asked for */
-const wrongRequests = ({ kind, old, deleted, changed, from, hasOtherDays }: Case, sent: Sent[], days: Compared): Wrong[] => {
-  const { now, alive, shown, newRule, isAdded, byNewClock, moved, nowOn, isOneInPeriod } = days;
+type Place = { location?: string };
+
+/** each day changed on its own goes over to the day it is in the new series, with its own time */
+const changedLost = ({ kind, changed, from, hasOtherDays }: Case, carried: Sent[], days: Compared): Wrong[] => {
+  const { now, shown, newRule, isAdded, byNewClock, moved, nowOn, isWithinPeriod } = days;
+  const inRule = shown.filter((at) => newRule.includes(at));
+  const keepsDates = moved === 0 || hasOtherDays || !kind.isRead;
+  /** none: that series has no such day, or which one it is cannot be told */
+  const expected = (at: string): string[] => {
+    if (isAdded(at)) return shown.filter((d) => d === byNewClock(at));
+    const inPeriod = isWithinPeriod ? inRule.filter((d) => periodOf(kind, now.start, d) === periodOf(kind, date(from), at)) : [];
+    return [...inPeriod, ...(keepsDates ? inRule.filter((d) => date(d) === nowOn(at)) : [])];
+  };
+  return changed.filter(({ at }) => at >= from).flatMap(({ at, time }): Wrong[] => {
+    const sent = carried.find(({ body }) => (body as Place).location === placeOf(at));
+    const places = expected(at).map(stamp);
+    if (places.length && !places.some((place) => sent?.path.endsWith(`_${place}`))) return [{ what: "a changed day lost", at }];
+    return sent && time && !sent.body.start ? [{ what: "its own time lost", at }] : [];
+  });
+};
+
+/** The old series ends right before the new one, and the days changed on their own go over before that. Google itself puts
+ *  them back when all of the series is changed. Nothing else is asked for */
+const wrongRequests = (one: Case, sent: Sent[], days: Compared): Wrong[] => {
   if (sent[0].method !== "POST") return sent.length === 1 ? [] : [{ what: "other requests" }];
+  const { old, deleted, from } = one;
   const [carried, cut] = [sent.slice(1, -1), sent[sent.length - 1]];
   const kept = layOut({ ...old, lines: cut.body.recurrence ?? old.lines }).filter((at) => !deleted.includes(at));
-  const wrong: Wrong[] = kept.join() === alive.filter((at) => at < from).join() ? [] : [{ what: "the old series is cut elsewhere" }];
-  const wentTo = new Map(carried.map(({ path, body }) => [(body as { location?: string }).location, path.slice(path.lastIndexOf("_") + 1)]));
-  if (wentTo.size !== carried.length || carried.some(({ method, path }) => method !== "PATCH" || !path.includes("/new_"))) wrong.push({ what: "other requests" });
-  const targets = [...wentTo.values()];
-  if (new Set(targets).size !== targets.length) wrong.push({ what: "two changed days on one" });
-  const repeats = now.lines.length > 0;
-  for (const { at, time } of repeats ? changed.filter((one) => one.at >= from) : []) {
-    const target = wentTo.get(placeOf(at));
-    const body = carried.find((one) => (one.body as { location?: string }).location === placeOf(at))?.body;
-    if (target && time && !body?.start) wrong.push({ what: "its own time lost", at });
-    const isWithinPeriod = isOneInPeriod && (typeof kind.period === "number" ? Math.abs(moved) < Math.min(kind.period, 7) : periodOf(kind, now.start, now.start) === periodOf(kind, now.start, from));
-    const inPeriod = isWithinPeriod ? shown.filter((d) => newRule.includes(d) && periodOf(kind, now.start, d) === periodOf(kind, date(from), at)) : [];
-    const onDate = moved === 0 || hasOtherDays || !kind.isRead ? shown.filter((d) => newRule.includes(d) && date(d) === nowOn(at)) : [];
-    const expected = isAdded(at) ? shown.filter((d) => d === byNewClock(at)) : [...inPeriod, ...onDate];
-    if (expected.length && !expected.map(stamp).includes(target ?? "")) wrong.push({ what: "a changed day lost", at });
-  }
-  return wrong;
+  const isCutHere = kept.join() === days.alive.filter((at) => at < from).join();
+  const isOnlyCarried = carried.every(({ method, path, body }) => method === "PATCH" && path.includes("/new_") && (body as Place).location);
+  const areApart = new Set(carried.map(({ path }) => path)).size === carried.length;
+  return [
+    ...(isCutHere ? [] : [{ what: "the old series is cut elsewhere" }]),
+    ...(isOnlyCarried ? [] : [{ what: "other requests" }]),
+    ...(areApart ? [] : [{ what: "two changed days on one" }]),
+    ...(days.now.lines.length > 0 ? changedLost(one, carried, days) : []),
+  ];
 };
 
 /** what is wrong with the days after a save, and how many deleted ones it hid or named */

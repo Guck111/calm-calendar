@@ -36,7 +36,6 @@ const farthestMove = ({ freq, days, interval }: Rule): number => {
   if (freq === "DAILY") return interval - 1;
   return days.length === 1 ? 7 : 0;
 };
-const clockOf = (d: Date): number => minutesOfDay(d) * 60 + d.getSeconds();
 
 /** The day of the new series a deleted day of the old one is now. A living meeting is never hidden, so in any doubt the
  *  answer is "unsure": then the deleted day may come back. Certain are:
@@ -50,7 +49,7 @@ export const counterpartIn = ({ old, from, next, isEdited }: SeriesChange) => {
   const isSameKind = isAllDay === Boolean(from.date);
   const isSameMoment = isSameKind && Number(instant(from, old.zone)) === Number(instant(next.start));
   const isSameZone = isAllDay || Boolean(from.date) || sameZone(old.zone, next.zone);
-  const isSameClock = isSameKind && isSameZone && clockOf(first) === clockOf(to);
+  const isSameClock = isSameKind && isSameZone && minutesOfDay(first) === minutesOfDay(to);
   const oldRule = parseRecurrence(old.recurrence, wallInstant(old.start, old.zone) as Date, old.zone).rule;
   const { rule } = parseRecurrence(next.recurrence, to, next.zone);
   const isRead = Boolean(oldRule && rule);
