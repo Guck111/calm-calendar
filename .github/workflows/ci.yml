@@ -40,6 +40,35 @@ jobs:
           files=$(git diff --name-only --no-renames "origin/$BASE...HEAD")
           if [ -n "$(grep -vE "$texts" <<< "$files")" ]; then echo "app=true"; else echo "app=false"; fi | tee -a "$GITHUB_OUTPUT"
 
+  # The number of the README badge, which pages.yml puts on the website. On main only, so a pull request waits for nothing;
+  # its failure leaves the checks of main green, and the site keeps the last number
+  coverage:
+    if: github.event_name == 'push'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run coverage
+      - run: node scripts/badges.mjs coverage coverage/coverage-summary.json coverage.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: badge-coverage
+          path: coverage.json
+          retention-days: 90
+
   # Unit tests, types, the website, Rust tests and lints on Windows. If the check of the changes broke, it runs every step
   checks:
     needs: changes

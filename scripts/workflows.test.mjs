@@ -106,6 +106,41 @@ describe("live checks Google's limits left not checked", () => {
   });
 });
 
+describe("the numbers of the README badges", () => {
+  const workflow = (name) => parseDocument(readFileSync(join(GITHUB, `workflows/${name}`), "utf8")).toJS();
+  const pages = workflow("pages.yml");
+  const notOfAPullRequest = "github.event.workflow_run.event != 'pull_request'";
+
+  it("never make the publishing of the site wait for tests", () => {
+    expect(Object.keys(pages.jobs).sort()).toEqual(["build", "deploy", "indexnow"]);
+    expect(pages.jobs.build.needs).toBeUndefined();
+    expect(JSON.stringify(pages.jobs)).not.toContain("npm ");
+    expect(pages.on.push.paths).toEqual(["site/**", ".github/workflows/pages.yml"]);
+  });
+
+  it("are published again when main has new ones, with read access only", () => {
+    expect(pages.on.workflow_run).toEqual({ workflows: ["ci", "mutation"], types: ["completed"], branches: ["main"] });
+    expect(pages.jobs.build.permissions).toEqual({ contents: "read", actions: "read", pages: "read" });
+  });
+
+  it("are not published by a run of a pull request, which also cancels no publishing", () => {
+    expect(pages.jobs.build.if).toBe(notOfAPullRequest);
+    expect(pages.concurrency.group).toBe("${{ github.event.workflow_run.event == 'pull_request' && format('pages-skipped-{0}', github.run_id) || 'pages' }}");
+  });
+
+  it("count the coverage on main only, and a failure there leaves the checks green", () => {
+    const { coverage } = workflow("ci.yml").jobs;
+    expect([coverage.if, coverage["continue-on-error"], coverage.permissions]).toEqual(["github.event_name == 'push'", true, { contents: "read" }]);
+    expect(coverage["timeout-minutes"]).toBeLessThanOrEqual(20);
+    expect(coverage.steps.find((step) => step.with?.name === "badge-coverage")).toBeDefined();
+  });
+
+  it("take the mutation score only from a run of main", () => {
+    const upload = workflow("mutation.yml").jobs.ts.steps.find((step) => step.with?.name === "badge-mutation");
+    expect(upload.if).toContain("github.ref == 'refs/heads/main'");
+  });
+});
+
 describe("the release", () => {
   it("runs the Rust tests of the tagged commit before it builds the installers", () => {
     const steps = parseDocument(readFileSync(join(GITHUB, "workflows/release.yml"), "utf8")).toJS().jobs.build.steps;

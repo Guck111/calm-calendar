@@ -1,24 +1,34 @@
 name: pages
 
-# App website (site/ folder) on GitHub Pages: home page, privacy policy, terms
+# App website (site/ folder) on GitHub Pages: home page, privacy policy, terms.
+# Also /badges/*.json, the numbers of the README badges, counted elsewhere: nothing here waits for tests
 on:
   push:
     branches: [main]
     paths: ["site/**", ".github/workflows/pages.yml"]
+  # new numbers: the coverage from ci, the mutation score from mutation
+  workflow_run:
+    workflows: [ci, mutation]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  # a pull request from the main branch of a fork also completes a run "on main": it must not cancel a publishing
+  group: ${{ github.event.workflow_run.event == 'pull_request' && format('pages-skipped-{0}', github.run_id) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -32,6 +42,18 @@ jobs:
           cp -r site/shots site/fonts _site/
           for lang in es pt fr de ru uk be zh ja ko hi bn ar; do
             mkdir -p _site/$lang && cp site/$lang/*.html _site/$lang/
+          done
+
+      # the newest numbers main left; without one that badge shows no number
+      - name: Numbers of the README badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for name in coverage mutation; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=badge-$name&per_page=100" > artifacts.json &&
+              run=$(node scripts/badges.mjs run artifacts.json) && [ -n "$run" ] &&
+              gh run download "$run" -n "badge-$name" -D _site/badges ||
+              echo "::warning::No $name number to publish"
           done
 
       - uses: actions/upload-pages-artifact@v5
@@ -66,6 +88,9 @@ jobs:
   # a separate job: deploy-pages right after the upload can miss the fresh artifact (actions/deploy-pages#451)
   deploy:
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
