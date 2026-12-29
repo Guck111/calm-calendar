@@ -3,26 +3,30 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { engineProcess, shownWindows, waitForPages } from "./crash.mjs";
+import { engineProcess, openOtherProgram, shownWindows, waitForPages } from "./crash.mjs";
 import { CONFIG_DIR, DEBUG_PORT, resetAppData, startApp } from "./driver.mjs";
 
 const WINDOWS = ["main", "widget", "alert"];
 
 let app;
+let closeOther;
 
 before(async () => {
   resetAppData({ widget: true });
   app = await startApp({ CALM_DEMO_ALERT: "1" });
   await app.browser.deleteSession();
+  // the old neighbour of the widget
+  closeOther = await openOtherProgram();
 });
 
 after(async () => {
+  closeOther?.();
   await app?.stop();
 });
 
 /** the reminder has the title of the main window */
 const nameOf = ({ title, left, right }) => (title.endsWith("widget") ? "widget" : `${title}, ${right - left} wide`);
-const layersOf = (windows) => Object.fromEntries(windows.map((window) => [nameOf(window), window.onTop]));
+const layersOf = (windows) => Object.fromEntries(windows.filter(({ kind }) => kind === "Tauri Window").map((window) => [nameOf(window), window.onTop]));
 
 /** Which windows are on top. The switch is saved, and the engine falls before the window has heard of it */
 const fallWithSwitch = async (onTop) => {

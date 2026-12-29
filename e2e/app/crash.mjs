@@ -1,6 +1,6 @@
 // What the crash tests need beside a driver session, which ends with the page it was opened on: the pages over the
 // remote debugging port, the processes of WebView2 and the windows as Windows sees them
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { fetchTargets, waitFor } from "./start.mjs";
 
@@ -126,3 +126,13 @@ const HOW = { maximize: 3, minimize: 6, restore: 9 };
 
 /** As by its buttons and the taskbar: "maximize", "minimize" or "restore" */
 export const showMainWindow = (app, how) => onMainWindow(app, (handle) => `[Windows]::Show(${handle}, ${HOW[how]})`);
+
+/** An ordinary window of another program, in front of all the others; the answer closes it */
+export const openOtherProgram = async () => {
+  const script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Add_Shown({ $f.Activate(); [Console]::WriteLine('shown') }); [void]$f.ShowDialog()";
+  const program = spawn("powershell", ["-NoProfile", "-Command", script], { stdio: ["ignore", "pipe", "inherit"] });
+  let said = "";
+  program.stdout.on("data", (text) => (said += text));
+  await waitFor(() => said.includes("shown"), "the window of the other program did not open");
+  return () => program.kill();
+};
