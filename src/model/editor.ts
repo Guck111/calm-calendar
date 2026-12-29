@@ -446,18 +446,20 @@ const $doubts = createStore<Doubts | null>(null)
   .on(saveFx.fail, (_, { params, error }) => doubtsOf(params.draft, error))
   .on($accounts, (doubts, accounts) => (doubts && isSignedIn(accounts, doubts.draft) ? doubts : null))
   .reset(saveFx.done);
+/** told now or never: by the time of another form the account may have signed out and in again */
+const doubtsOver = sample({ clock: saveOver, source: $doubts });
 const mayBeBack = sample({
   clock: merge([
     // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
     saveFx.done.map(({ params, result: { mayBeBack: days = [] } = {} }): Doubts => ({ draft: params.draft, days })),
-    sample({ clock: saveOver, source: $doubts }).filterMap((doubts) => doubts ?? undefined),
+    doubtsOver.filterMap((doubts) => doubts ?? undefined),
   ]),
   source: $accounts,
   // the answer may come after the sign-out
   filter: (accounts, { draft }) => isSignedIn(accounts, draft),
   fn: (_, { draft, days }) => ({ account: splitRef(draft.calendarId).account, title: titleOf(draft), dates: daysInWords(days) }),
 }).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
-$doubts.reset(mayBeBack);
+$doubts.reset(doubtsOver);
 sample({ clock: mayBeBack, fn: ({ message }) => message, target: actionFailed });
 // signed out, the account may still be in the list when the answer comes
 // Stryker disable next-line StringLiteral,ObjectLiteral: until a day is named there is no such account and no such message

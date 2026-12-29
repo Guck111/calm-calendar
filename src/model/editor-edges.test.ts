@@ -10,7 +10,7 @@ import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api
 import { t } from "@/shared/i18n";
 import { addDays, formatDayMonth, formatDayMonthYear } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
-import { fetchStatusFx, sessionLost, signInFx } from "./auth";
+import { $accounts, fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import {
   $askScope,
@@ -176,6 +176,26 @@ describe("real request handlers", () => {
     }
     await allSettled(editorClosed, { scope });
     expect(scope.getState($actionError) !== null).toBe(isTold);
+  });
+
+  it("a save that fails after its account has signed out tells no days, then or later", async () => {
+    const account = splitRef(base.calendarId).account;
+    let fail = (_e: unknown) => {};
+    vi.mocked(saveEditedEvent).mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const scope = await signedIn(account);
+    await allSettled(draftOpened, { scope, params: base });
+    const saving = allSettled(saveFx, { scope, params: { draft: base, scope: "following" } });
+    void allSettled(editorClosed, { scope });
+    accountsNow = ["third@x"];
+    void allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(scope.getState($accounts)).toHaveLength(1));
+    fail({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: addDays(new Date(), 3).toISOString() }] } });
+    await saving;
+    accountsNow = [account];
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(actionErrorClosed, { scope });
+    await allSettled(draftOpened, { scope, params: base });
+    expect(scope.getState($actionError)).toBeNull();
   });
 
   it("sent again and refused, the save still tells the days of the first try once its form is gone", async () => {
