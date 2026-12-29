@@ -1,6 +1,6 @@
 // A long text pasted into the quick add field must not freeze it, in any language. The time of a computer says little, so the
 // text is compared with itself in 20 parts: they take as long as the whole, and work that grows with the square of the length
-// takes the whole up to 20 times longer.
+// takes the whole up to 20 times longer. Work equally slow for every letter is not seen here.
 import { expect, it } from "vitest";
 import type { Lang } from "@/shared/i18n";
 import { parseQuick } from "./quick";
