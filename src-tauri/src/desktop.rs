@@ -204,7 +204,7 @@ pub fn set_launch(app: &AppHandle, want: bool) -> bool {
 }
 
 /// Glass: blur of what is under the window, done by Windows.
-/// Main window — system Acrylic (Windows may put its own solid color there without focus), not under Calm.
+/// Main window — system Acrylic, not under Calm; kept_glass.rs keeps it without the focus.
 /// The widget is almost always unfocused, so it needs the "old" Acrylic via the accent policy:
 /// it doesn't turn off for an inactive window. The Blur effect gives a black background on new Windows 11 builds.
 pub fn apply_glass(app: &AppHandle<impl Runtime>, settings: &Settings) {
@@ -229,6 +229,22 @@ pub fn apply_main_glass(app: &AppHandle<impl Runtime>, settings: &Settings) {
         } else {
             w.set_effects(None)
         };
+        #[cfg(windows)]
+        keep_main_glass(&w);
+    }
+}
+
+/// On the main thread, after the window library has put the Acrylic there or taken it away
+#[cfg(windows)]
+fn keep_main_glass<R: Runtime>(w: &WebviewWindow<R>) {
+    let main = w.clone();
+    let kept = w.run_on_main_thread(move || {
+        if let Ok(hwnd) = main.hwnd() {
+            crate::kept_glass::follow(hwnd.0 as _);
+        }
+    });
+    if let Err(e) = kept {
+        log::error!("glass: it goes without the focus: {e}");
     }
 }
 
