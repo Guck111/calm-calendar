@@ -284,6 +284,19 @@ describe("a meeting several accounts were invited to", () => {
       expect(shown()).toEqual([]);
     });
 
+    it("leaves what the other calendars gave while one of them did not answer", async () => {
+      const silent = calendar("work@x");
+      const [first, second] = ["first", "second"].map((id) => copy("me@x", { calendarId: mine.id, key: id, id, iCalUID: id }));
+      vi.mocked(searchEvents).mockImplementation(async (id) => {
+        if (id === mine.id) return { events: [first, second] };
+        throw { kind: "network", message: "offline" };
+      });
+      const { scope, shown } = await shownFrom([mine, silent]);
+      expect(shown()).toEqual([first, second]);
+      await allSettled(eventsChanged, { scope, params: goes(first) });
+      expect(shown()).toEqual([second]);
+    });
+
     it("leaves the others in their order, up to 40, and none from after the end of an answer Google cut short", async () => {
       const at = (id: string, start: Date) => copy("me@x", { calendarId: mine.id, key: id, id, iCalUID: id, start, end: new Date(+start + 60_000) });
       const coming = Array.from({ length: 60 }, (_, minute) => at(`m${minute}`, new Date(2030, 0, 6, 0, minute)));

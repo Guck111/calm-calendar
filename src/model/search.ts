@@ -102,7 +102,7 @@ const $gone = createStore<Gone[]>([])
 export const $results = combine($current, $hidden, $gone, (found, hidden, gone) => {
   if (!found) return null;
   const { results, answered, calendars } = found;
-  const left = answered && calendars && gone.length > 0 ? merged(calendars.flatMap((c) => answered[c.id] ?? []), calendars, gone) : withoutGone(results, gone);
+  const left = answered && calendars ? merged(calendars.flatMap((c) => answered[c.id] ?? []), calendars, gone) : withoutGone(results, gone);
   return withoutHidden(left, hidden).slice(0, MAX_RESULTS);
 });
 
