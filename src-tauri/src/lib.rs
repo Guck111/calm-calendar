@@ -823,8 +823,7 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                app.state::<mine::Mine>().close();
-                exit::prepare(app, &app.state::<Auth>());
+                exit::prepare(app, &app.state::<mine::Mine>(), &app.state::<Auth>());
             }
             // only a quit ends the app, and it has a code: no window may be left while they are made anew (pages.rs)
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
@@ -1136,7 +1135,7 @@ mod tests {
         assert!(run_source().contains("app.manage(Auth::new(app.config().identifier.clone()));\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
         let exit = include_str!("exit.rs").replace("\r\n", "\n");
         assert!(exit.contains(
-            "        || {\n            app.state::<Mine>().close();\n            prepare(app, &app.state::<Auth>());\n        },\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
+            "        || prepare(app, &app.state::<Mine>(), &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
         ));
     }
 
@@ -1210,9 +1209,9 @@ mod tests {
 
     #[test]
     fn both_exits_take_the_sign_in_link_off_before_they_wait_for_the_statistics() {
-        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                app.state::<mine::Mine>().close();\n                exit::prepare(app, &app.state::<Auth>());\n            }"));
+        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<mine::Mine>(), &app.state::<Auth>());\n            }"));
         let updater = include_str!("updater.rs").replace("\r\n", "\n");
-        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());"));
+        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::mine::Mine>(), &app.state::<crate::oauth::Auth>());"));
         let mut waiting: Vec<_> = sources(&src()).into_iter().filter(|(path, app, _)| app.contains("save_waiting(") && !path.ends_with("wiring_tests.rs")).map(|(path, ..)| path).collect();
         waiting.sort();
         assert_eq!(waiting, [src().join("exit.rs"), src().join("telemetry").join("mod.rs")]);

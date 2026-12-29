@@ -5,8 +5,10 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::AppHandleExt;
 
 /// The app quits, by Exit or by the installer of an update: the copied sign-in link, which carries the email, leaves
-/// the clipboard before the wait for the statistics, as Windows may end the process during that wait
-pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
+/// the clipboard before the wait for the statistics, as Windows may end the process during that wait. So is mine.db
+/// closed: the app started next, after an installer that failed too, finds it free
+pub(crate) fn prepare(host: &impl telemetry::Host, mine: &Mine, auth: &Auth) {
+    mine.close();
     auth.take_off_copied_link();
     telemetry::save_waiting(host);
 }
@@ -19,10 +21,7 @@ pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
 pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {
     end_in_order(
         ended_on_return,
-        || {
-            app.state::<Mine>().close();
-            prepare(app, &app.state::<Auth>());
-        },
+        || prepare(app, &app.state::<Mine>(), &app.state::<Auth>()),
         || app.save_window_state(crate::SAVED_WINDOW_STATE),
         || app.exit(0),
     );
@@ -102,7 +101,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(100));
             worker.work();
         });
-        prepare(&app, &auth);
+        prepare(&app, &Mine::default(), &auth);
         assert_eq!(*saved_when_taken_off.lock().unwrap(), Some(Vec::<String>::new()));
         assert_eq!(app.saved(), ["error"]);
         working.join().unwrap();

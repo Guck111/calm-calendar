@@ -30,21 +30,19 @@ impl Mine {
 
     pub fn open(&self, dir: &Path) {
         let file = dir.join("mine.db");
-        let opened = opened(&file).or_else(|refusal| {
-            if !refusal.is_damage() {
-                return Err(refusal);
-            }
+        // SQLite takes a part of the file another program holds for damage as well: damaged is only what can be read whole
+        // and is found so again after that
+        let again = |_| read_whole(&file).and_then(|()| opened(&file));
+        let anew = |refusal| {
             logging::base_file(&format!("damaged, made anew: {refusal}"));
-            erase(&file)?;
-            opened(&file)
-        });
-        match opened {
+            erase(&file).and_then(|()| opened(&file))
+        };
+        match opened(&file).or_else(if_damaged(again)).or_else(if_damaged(anew)) {
             Ok(base) => *self.0.lock().unwrap() = Some(base),
             Err(refusal) => logging::base_file(&format!("not opened: {refusal}")),
         }
     }
 
-    /// The log of the last records goes into the file
     pub fn close(&self) {
         self.0.lock().unwrap().take();
     }
@@ -98,7 +96,20 @@ fn saved(base: &mut Connection, put: &[(String, String)], remove: &[String]) -> 
     for (id, body) in put {
         change.execute("INSERT INTO mine (id, body) VALUES (?1, ?2) ON CONFLICT (id) DO UPDATE SET body = excluded.body", [id, body])?;
     }
-    change.commit()
+    change.commit()?;
+    into_the_file(base);
+    Ok(())
+}
+
+/// Of a log with one bad byte SQLite drops the rest without a word, so no record stays in it alone. Those that do not get
+/// into the file now are safe in the log, and go with the next ones
+fn into_the_file(base: &Connection) {
+    let is_busy = base.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get::<_, bool>(0));
+    match is_busy {
+        Ok(false) => {}
+        Ok(true) => logging::base_file("still in the log: busy"),
+        Err(e) => logging::base_file(&format!("still in the log: {}", Refusal::from(e))),
+    }
 }
 
 /// Why the file is not open, in codes: the text of SQLite has the whole path, with the name of the person
@@ -108,8 +119,12 @@ enum Refusal {
     Damaged,
     Newer(i64),
     ReadOnly,
-    NotErased(std::io::Error),
+    /// SQLite takes a mode it cannot give, or does not know, without a word
+    Mode(String),
+    File(std::io::Error),
 }
+
+type Opened = std::result::Result<Connection, Refusal>;
 
 impl From<rusqlite::Error> for Refusal {
     fn from(e: rusqlite::Error) -> Self {
@@ -124,7 +139,8 @@ impl std::fmt::Display for Refusal {
             Self::Damaged => write!(f, "check failed"),
             Self::Newer(version) => write!(f, "version {version}"),
             Self::ReadOnly => write!(f, "read only"),
-            Self::NotErased(e) => write!(f, "not erased, {}", e.raw_os_error().unwrap_or_default()),
+            Self::Mode(mode) => write!(f, "mode {mode}"),
+            Self::File(e) => write!(f, "file {}", e.raw_os_error().unwrap_or_default()),
         }
     }
 }
@@ -140,10 +156,14 @@ impl Refusal {
     }
 }
 
-fn opened(file: &Path) -> std::result::Result<Connection, Refusal> {
+fn if_damaged(then: impl FnOnce(Refusal) -> Opened) -> impl FnOnce(Refusal) -> Opened {
+    |refusal| if refusal.is_damage() { then(refusal) } else { Err(refusal) }
+}
+
+fn opened(file: &Path) -> Opened {
     let base = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
     base.busy_timeout(WAITS_FOR_OTHERS)?;
-    // until it is known to be ours, closing the file must not write into it
+    // closing it must not write into it, until it is known to be ours
     base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
     base.execute_batch("PRAGMA locking_mode=EXCLUSIVE")?;
     let version = base.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -154,11 +174,17 @@ fn opened(file: &Path) -> std::result::Result<Connection, Refusal> {
     if base.is_readonly("main")? {
         return Err(Refusal::ReadOnly);
     }
+    base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
     if base.query_row("PRAGMA quick_check(1)", [], |row| row.get::<_, String>(0))? != "ok" {
         return Err(Refusal::Damaged);
     }
-    // FULL: with NORMAL a power cut takes the last records
-    base.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;")?;
+    // FULL (2): with NORMAL a power cut takes the last records
+    base.execute_batch("PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;")?;
+    let mode = base.query_row("PRAGMA journal_mode=WAL", [], |row| row.get::<_, String>(0))?;
+    let written_through = base.query_row("PRAGMA synchronous", [], |row| row.get::<_, i64>(0))?;
+    if (mode.as_str(), written_through) != ("wal", 2) {
+        return Err(Refusal::Mode(format!("{mode} {written_through}")));
+    }
     if version == 0 {
         base.execute_batch(
             "BEGIN IMMEDIATE;
@@ -167,21 +193,30 @@ fn opened(file: &Path) -> std::result::Result<Connection, Refusal> {
              COMMIT;",
         )?;
     }
-    base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
+    into_the_file(&base);
     Ok(base)
 }
 
-/// The file itself goes last: cut short, the next start finds it damaged again
-fn erase(file: &Path) -> std::result::Result<(), Refusal> {
-    for of_it in ["-wal", "-shm", ""] {
+/// The file and what SQLite keeps beside it
+fn each_of_it(file: &Path, what: impl Fn(PathBuf) -> std::io::Result<()>) -> std::result::Result<(), Refusal> {
+    // the file itself goes first: SQLite takes no log without it
+    for end in ["", "-wal", "-shm"] {
         let mut name = file.as_os_str().to_owned();
-        name.push(of_it);
-        match std::fs::remove_file(PathBuf::from(name)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(Refusal::NotErased(e)),
+        name.push(end);
+        match what(name.into()) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(Refusal::File(e)),
             _ => {}
         }
     }
     Ok(())
+}
+
+fn read_whole(file: &Path) -> std::result::Result<(), Refusal> {
+    each_of_it(file, |file| std::fs::read(file).map(drop))
+}
+
+fn erase(file: &Path) -> std::result::Result<(), Refusal> {
+    each_of_it(file, std::fs::remove_file)
 }
 
 #[cfg(test)]
@@ -312,6 +347,43 @@ mod tests {
             let middle = bytes.len() / 4096 / 2 * 4096;
             bytes[middle..middle + 4096].fill(0xA5);
         });
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_healthy_file_a_part_of_which_another_program_holds_for_a_moment_is_not_taken_for_a_damaged_one() {
+        use std::os::windows::io::AsRawHandle;
+        let folder = Folder::filled("held", 60);
+        let before = folder.bytes()[0].clone().unwrap();
+        for page in [2, before.len() / 4096 / 2, before.len() / 4096 - 1] {
+            let other = std::fs::File::open(folder.file()).unwrap();
+            let held = unsafe { windows_sys::Win32::Storage::FileSystem::LockFile(other.as_raw_handle(), (page * 4096) as u32, 0, 4096, 0) };
+            assert_ne!(held, 0);
+            let refused = kinds(&folder.open());
+            drop(other);
+            assert_eq!(refused, ("unavailable", "unavailable"), "page {page}");
+            assert_eq!(folder.bytes()[0].as_ref(), Some(&before));
+            assert_eq!(folder.open().read().unwrap().len(), 60);
+        }
+    }
+
+    #[test]
+    fn what_is_saved_is_in_the_file_itself_from_the_first_record_on() {
+        let folder = Folder::new("itself");
+        let copy = Folder::new("itself-copy");
+        let mine = folder.open();
+        let in_the_file_alone = || {
+            std::fs::copy(folder.file(), copy.file()).unwrap();
+            let copied = copy.open();
+            let records = copied.read().unwrap();
+            copied.close();
+            records
+        };
+        assert_eq!(in_the_file_alone(), []);
+        mine.write(&[record("a", "1"), record("b", "2")], &[]).unwrap();
+        assert_eq!(in_the_file_alone(), [record("a", "1"), record("b", "2")]);
+        mine.write(&[], &["a".into()]).unwrap();
+        assert_eq!(in_the_file_alone(), [record("b", "2")]);
     }
 
     #[test]
