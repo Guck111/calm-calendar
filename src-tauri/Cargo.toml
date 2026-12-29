@@ -40,7 +40,7 @@ time = { version = "0.3", features = ["formatting", "macros"] }
 tauri-plugin-global-shortcut = "2"
 log = { version = "0.4", features = ["kv"] }
 tauri-plugin-dialog = "2"
-# mine.db: what has not reached Google yet (mine.rs). SQLite itself is built in, Windows has none for apps
+# mine.db: what has not reached Google yet (mine.rs). SQLite is built in, so it is the same one on every Windows
 rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 # the random install id of the anonymous usage statistics
 uuid = "1"

@@ -30,14 +30,11 @@ impl Mine {
 
     pub fn open(&self, dir: &Path) {
         let file = dir.join("mine.db");
-        // SQLite takes a part of the file another program holds for damage as well: damaged is only what can be read whole
-        // and is found so again after that
-        let again = |_| read_whole(&file).and_then(|()| opened(&file));
-        let anew = |refusal| {
-            logging::base_file(&format!("damaged, made anew: {refusal}"));
-            erase(&file).and_then(|()| opened(&file))
+        let opened = match opened(&file) {
+            Err(refusal) if refusal.is_damage() => made_anew(&file, &refusal),
+            opened => opened,
         };
-        match opened(&file).or_else(if_damaged(again)).or_else(if_damaged(anew)) {
+        match opened {
             Ok(base) => *self.0.lock().unwrap() = Some(base),
             Err(refusal) => logging::base_file(&format!("not opened: {refusal}")),
         }
@@ -77,15 +74,19 @@ impl Mine {
 
 /// Before the windows open: their pages ask at once
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
-    let dir = app.path().app_local_data_dir().and_then(|dir| Ok(std::fs::create_dir_all(&dir).map(|()| dir)?));
-    match dir {
+    match crate::config::existing_dir(app.path().app_local_data_dir()) {
         Ok(dir) => app.state::<Mine>().open(&dir),
         Err(_) => logging::base_file("not opened: no folder"),
     }
 }
 
 fn records(base: &Connection) -> rusqlite::Result<Records> {
-    base.prepare("SELECT id, body FROM mine ORDER BY n")?.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
+    base.prepare("SELECT id, body FROM mine ORDER BY n")?.query_map([], |row| Ok((text(row, 0)?, text(row, 1)?)))?.collect()
+}
+
+/// One bad byte spoils its own record and not the reading of the others
+fn text(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<String> {
+    Ok(String::from_utf8_lossy(row.get_ref(column)?.as_bytes()?).into_owned())
 }
 
 fn saved(base: &mut Connection, put: &[(String, String)], remove: &[String]) -> rusqlite::Result<()> {
@@ -117,9 +118,9 @@ fn into_the_file(base: &Connection) {
 enum Refusal {
     Sqlite(rusqlite::Error),
     Damaged,
-    Unread(i32),
+    /// another program has a part of the file
+    Held,
     Newer(i64),
-    ReadOnly,
     /// SQLite takes a mode it cannot give, or does not know, without a word
     Mode(String),
     File(std::io::Error),
@@ -138,9 +139,8 @@ impl std::fmt::Display for Refusal {
         match self {
             Self::Sqlite(e) => write!(f, "SQLite {}", e.sqlite_error().map_or(0, |e| e.extended_code.get())),
             Self::Damaged => write!(f, "check failed"),
-            Self::Unread(code) => write!(f, "SQLite {code}"),
+            Self::Held => write!(f, "held"),
             Self::Newer(version) => write!(f, "version {version}"),
-            Self::ReadOnly => write!(f, "read only"),
             Self::Mode(mode) => write!(f, "mode {mode}"),
             Self::File(e) => write!(f, "file {}", e.raw_os_error().unwrap_or_default()),
         }
@@ -158,36 +158,20 @@ impl Refusal {
     }
 }
 
-fn if_damaged(then: impl FnOnce(Refusal) -> Opened) -> impl FnOnce(Refusal) -> Opened {
-    |refusal| if refusal.is_damage() { then(refusal) } else { Err(refusal) }
-}
-
-/// The check tells a page it could not read as damage, with the code of the failure in its text
-fn unread(line: &str) -> Option<i32> {
-    let (_, code) = line.split_once("error code=")?;
-    let code = code.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
-    (code & 0xff != rusqlite::ffi::SQLITE_CORRUPT).then_some(code)
-}
-
 fn opened(file: &Path) -> Opened {
     let base = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
     base.busy_timeout(WAITS_FOR_OTHERS)?;
-    // closing it must not write into it, until it is known to be ours
+    // closing it must not write into it, until it is known to be ours and whole
     base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
     base.execute_batch("PRAGMA locking_mode=EXCLUSIVE")?;
     let version = base.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if version > VERSION {
         return Err(Refusal::Newer(version));
     }
-    // SQLite opens a file it may not write into for reading, without a word
-    if base.is_readonly("main")? {
-        return Err(Refusal::ReadOnly);
+    if base.query_row("PRAGMA quick_check(1)", [], |row| row.get::<_, String>(0))? != "ok" {
+        return Err(Refusal::Damaged);
     }
     base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
-    let found: Vec<String> = base.prepare("PRAGMA quick_check")?.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
-    if found != ["ok"] {
-        return Err(found.iter().find_map(|line| unread(line)).map_or(Refusal::Damaged, Refusal::Unread));
-    }
     // FULL (2): with NORMAL a power cut takes the last records
     base.execute_batch("PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;")?;
     let mode = base.query_row("PRAGMA journal_mode=WAL", [], |row| row.get::<_, String>(0))?;
@@ -207,13 +191,31 @@ fn opened(file: &Path) -> Opened {
     Ok(base)
 }
 
-/// The file and what SQLite keeps beside it
-fn each_of_it(file: &Path, what: impl Fn(PathBuf) -> std::io::Result<()>) -> std::result::Result<(), Refusal> {
-    // the file itself goes first: SQLite takes no log without it
+/// SQLite takes a part of the file another program holds for damage as well. So the file is damaged only if a copy of it is,
+/// which nobody holds; and if it cannot be copied, nothing is known of it
+fn made_anew(file: &Path, refusal: &Refusal) -> Opened {
+    let copy = file.with_file_name("mine.check");
+    erase(&copy)?;
+    each_of_it(|end| std::fs::copy(beside(file, end), beside(&copy, end)).map(drop))?;
+    let is_damaged = opened(&copy).is_err_and(|refusal| refusal.is_damage());
+    erase(&copy)?;
+    if !is_damaged {
+        return Err(Refusal::Held);
+    }
+    erase(file)?;
+    let base = opened(file)?;
+    logging::base_file(&format!("damaged, made anew: {refusal}"));
+    Ok(base)
+}
+
+fn erase(file: &Path) -> std::result::Result<(), Refusal> {
+    each_of_it(|end| std::fs::remove_file(beside(file, end)))
+}
+
+/// The file and what SQLite keeps beside it. The file goes first: SQLite takes no log without it
+fn each_of_it(what: impl Fn(&str) -> std::io::Result<()>) -> std::result::Result<(), Refusal> {
     for end in ["", "-wal", "-shm"] {
-        let mut name = file.as_os_str().to_owned();
-        name.push(end);
-        match what(name.into()) {
+        match what(end) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(Refusal::File(e)),
             _ => {}
         }
@@ -221,12 +223,10 @@ fn each_of_it(file: &Path, what: impl Fn(PathBuf) -> std::io::Result<()>) -> std
     Ok(())
 }
 
-fn read_whole(file: &Path) -> std::result::Result<(), Refusal> {
-    each_of_it(file, |file| std::fs::read(file).map(drop))
-}
-
-fn erase(file: &Path) -> std::result::Result<(), Refusal> {
-    each_of_it(file, std::fs::remove_file)
+fn beside(file: &Path, end: &str) -> PathBuf {
+    let mut name = file.as_os_str().to_owned();
+    name.push(end);
+    name.into()
 }
 
 #[cfg(test)]
@@ -359,23 +359,120 @@ mod tests {
         });
     }
 
+    /// as an antivirus or a backup does for a moment
+    #[cfg(windows)]
+    fn held(file: &Path, page: usize, pages: usize) -> std::fs::File {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::LockFile;
+        let other = std::fs::File::open(file).unwrap();
+        assert_ne!(unsafe { LockFile(other.as_raw_handle(), (page * 4096) as u32, 0, (pages * 4096) as u32, 0) }, 0);
+        other
+    }
+
     #[cfg(windows)]
     #[test]
-    fn a_healthy_file_a_part_of_which_another_program_holds_for_a_moment_is_not_taken_for_a_damaged_one() {
-        use std::os::windows::io::AsRawHandle;
-        let folder = Folder::filled("held", 60);
+    fn a_healthy_file_a_part_of_which_another_program_holds_is_not_taken_for_a_damaged_one() {
+        let folder = Folder::new("held");
+        let mine = folder.open();
+        // pages of every kind: of the table, of its index, of a long text and free ones
+        let long = "y".repeat(9000);
+        mine.write(&[record("gone", &long), record("short", "s"), record("long", &long)], &[]).unwrap();
+        mine.write(&[], &["gone".into()]).unwrap();
+        mine.close();
         let before = folder.bytes()[0].clone().unwrap();
-        for page in [0, 2, before.len() / 4096 / 2, before.len() / 4096 - 1] {
-            let other = std::fs::File::open(folder.file()).unwrap();
-            let held = unsafe { windows_sys::Win32::Storage::FileSystem::LockFile(other.as_raw_handle(), (page * 4096) as u32, 0, 4096, 0) };
-            assert_ne!(held, 0);
-            // held at each look and let go in between, too
-            assert!(!opened(&folder.file()).unwrap_err().is_damage(), "page {page}");
-            let refused = kinds(&folder.open());
+        let mut damage = 0;
+        for page in 0..before.len() / 4096 {
+            let other = held(&folder.file(), page, 1);
+            let refusal = opened(&folder.file()).err();
+            let in_the_way = refusal.filter(Refusal::is_damage).map(|refusal| (made_anew(&folder.file(), &refusal), refusal));
             drop(other);
-            assert_eq!(refused, ("unavailable", "unavailable"), "page {page}");
-            assert_eq!(folder.bytes()[0].as_ref(), Some(&before));
-            assert_eq!(folder.open().read().unwrap().len(), 60);
+            if let Some((while_held, refusal)) = in_the_way {
+                damage += 1;
+                assert!(matches!(while_held, Err(Refusal::File(_))), "page {page}");
+                // let go since: the copy tells that the file is whole
+                assert!(matches!(made_anew(&folder.file(), &refusal), Err(Refusal::Held)), "page {page}");
+            }
+            assert_eq!(folder.bytes()[0].as_ref(), Some(&before), "page {page}");
+        }
+        assert!(damage > 1, "{damage}");
+        assert_eq!(folder.open().read().unwrap().len(), 2);
+        assert!(!folder.0.join("mine.check").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_does_not_open_stays_as_it_is_with_the_records_in_its_log() {
+        let folder = Folder::filled("held-log", 60);
+        {
+            let base = rusqlite::Connection::open(folder.file()).unwrap();
+            base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true).unwrap();
+            base.execute_batch("INSERT INTO mine (id, body) VALUES ('late', 'l')").unwrap();
+        }
+        let before = folder.bytes();
+        let other = held(&folder.file(), 4, 1);
+        assert_eq!(kinds(&folder.open()), ("unavailable", "unavailable"));
+        drop(other);
+        assert_eq!(folder.bytes()[..2], before[..2]);
+        assert_eq!(folder.open().read().unwrap().len(), 61);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn what_does_not_get_into_the_file_at_once_is_saved_all_the_same_and_goes_with_the_next_one() {
+        let folder = Folder::filled("later", 1);
+        let mine = folder.open();
+        let other = held(&folder.file(), 0, 1000);
+        mine.write(&[record("a", "1")], &[]).unwrap();
+        assert!(std::fs::metadata(folder.0.join("mine.db-wal")).unwrap().len() > 0);
+        drop(other);
+        mine.write(&[record("b", "2")], &[]).unwrap();
+        assert_eq!(std::fs::metadata(folder.0.join("mine.db-wal")).unwrap().len(), 0);
+        assert_eq!(mine.read().unwrap()[1..], [record("a", "1"), record("b", "2")]);
+    }
+
+    #[test]
+    fn a_bad_byte_in_one_record_leaves_the_others() {
+        let folder = Folder::new("byte");
+        let mine = folder.open();
+        let records: Records = (0..5).map(|n| record(&format!("id{n}"), &format!("body-{n}"))).collect();
+        mine.write(&records, &[]).unwrap();
+        mine.close();
+        let mut bytes = std::fs::read(folder.file()).unwrap();
+        let place = bytes.windows(6).position(|at| at == b"body-3").unwrap();
+        bytes[place + 5] = 0xFF;
+        std::fs::write(folder.file(), bytes).unwrap();
+        let mut expected = records;
+        expected[3].1 = "body-\u{FFFD}".into();
+        assert_eq!(folder.open().read().unwrap(), expected);
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig { cases: 24, failure_persistence: None, ..Default::default() })]
+
+        #[test]
+        fn whatever_is_put_in_and_taken_out_it_holds_what_a_plain_list_would(
+            steps in proptest::collection::vec((proptest::collection::vec((0..8u8, 0..3000usize), 0..4), proptest::collection::vec(0..8u8, 0..3), proptest::bool::ANY), 1..12)
+        ) {
+            let folder = Folder::new("list");
+            let mut mine = folder.open();
+            let mut list = Records::new();
+            for (put, remove, starts_anew) in steps {
+                let put: Records = put.into_iter().map(|(id, length)| (format!("i{id}"), "й".repeat(length))).collect();
+                let remove: Vec<String> = remove.into_iter().map(|id| format!("i{id}")).collect();
+                mine.write(&put, &remove).unwrap();
+                list.retain(|(id, _)| !remove.contains(id));
+                for (id, body) in put {
+                    match list.iter_mut().find(|(known, _)| *known == id) {
+                        Some(known) => known.1 = body,
+                        None => list.push((id, body)),
+                    }
+                }
+                if starts_anew {
+                    mine.close();
+                    mine = folder.open();
+                }
+                proptest::prop_assert_eq!(&mine.read().unwrap(), &list);
+            }
         }
     }
 

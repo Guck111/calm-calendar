@@ -1043,6 +1043,7 @@ mod tests {
         let handlers = &handlers[..handlers.find("])").unwrap()];
         let registered: Vec<&str> = handlers.lines().skip(1).map(|line| line.trim().trim_end_matches(',')).filter(|name| !name.is_empty()).collect();
         let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let source = source.replace("\n#[tauri::command(async)]\n", "\n#[tauri::command]\n");
         let commands: Vec<&str> = source
             .split("\n#[tauri::command]\n")
             .skip(1)

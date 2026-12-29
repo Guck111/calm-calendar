@@ -8,8 +8,8 @@ use tauri_plugin_window_state::AppHandleExt;
 /// the clipboard before the wait for the statistics, as Windows may end the process during that wait. So is mine.db
 /// closed: the app started next, after an installer that failed too, finds it free
 pub(crate) fn prepare(host: &impl telemetry::Host, mine: &Mine, auth: &Auth) {
-    mine.close();
     auth.take_off_copied_link();
+    mine.close();
     telemetry::save_waiting(host);
 }
 
@@ -101,7 +101,14 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(100));
             worker.work();
         });
-        prepare(&app, &Mine::default(), &auth);
+        let dir = std::env::temp_dir().join(format!("calm-calendar-exit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mine = Mine::default();
+        mine.open(&dir);
+        assert!(mine.read().is_ok());
+        prepare(&app, &mine, &auth);
+        assert!(mine.read().is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(*saved_when_taken_off.lock().unwrap(), Some(Vec::<String>::new()));
         assert_eq!(app.saved(), ["error"]);
         working.join().unwrap();
