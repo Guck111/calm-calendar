@@ -1,6 +1,6 @@
-# Reporting a security issue
+# Reporting a security vulnerability
 
-Report it privately, in either of two ways:
+Found a vulnerability in Calm Calendar? Report it privately, in either of two ways:
 
 - [GitHub's private report form](https://github.com/Guck111/calm-calendar/security/advisories/new) (needs a GitHub account);
 - an email to [support@calmcalendar.co.uk](mailto:support@calmcalendar.co.uk).

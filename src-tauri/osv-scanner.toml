@@ -1,0 +1,17 @@
+# Exceptions for OSV-Scanner and the Scorecard Vulnerabilities check, by advisory id.
+# Each one expires, so that it is looked at again.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+effectiveUntil = 2027-06-29
+reason = "zvariant is unmaintained, no fixed version. It comes with zbus 5, which is built for Linux D-Bus only, not into the Windows app."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+effectiveUntil = 2027-06-29
+reason = "zbus_names is unmaintained, no fixed version. It comes with zbus 5, which is built for Linux D-Bus only, not into the Windows app."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+effectiveUntil = 2027-06-29
+reason = "zvariant_derive is unmaintained, no fixed version. It comes with zbus 5, which is built for Linux D-Bus only, not into the Windows app."
