@@ -10,12 +10,19 @@ use windows_sys::Win32::Graphics::Dwm::{
 };
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, GetForegroundWindow, SPI_GETHIGHCONTRAST, SystemParametersInfoW, WM_NCACTIVATE, WM_SETTINGCHANGE};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    DefWindowProcW, GetForegroundWindow, KillTimer, SPI_GETHIGHCONTRAST, SetTimer, SystemParametersInfoW, WM_NCACTIVATE, WM_SETTINGCHANGE, WM_TIMER,
+};
 
 /// Where the messages registered by name begin. The window library draws the title bar anew for a chosen theme in one
 /// of its own, past this file
 const REGISTERED: u32 = 0xC000;
 const NO_REPAINT: LPARAM = -1;
+
+/// After a change of the theme Windows 11 at times leaves its solid color under the active window, until the window turns
+/// inactive and active once more. Right after the change that does not help, 300 ms later it did in every try
+const NEW_THEME_TIMER: usize = 506;
+const NEW_THEME_SETTLES_MS: u32 = 300;
 
 /// The text of the title bar without the focus: 0.7 of black or white over the solid color Windows has for the
 /// Acrylic of the theme, #D3D3D3 or #545454
@@ -42,6 +49,9 @@ fn follow_with(hwnd: HWND, title_bars: fn() -> TitleBars) {
     let changed = unsafe {
         if kept { SetWindowSubclass(hwnd, Some(kept_active), 0, title_bars as usize) } else { RemoveWindowSubclass(hwnd, Some(kept_active), 0) }
     };
+    if !kept {
+        unsafe { KillTimer(hwnd, NEW_THEME_TIMER) };
+    }
     if changed != 0 {
         draw(hwnd, kept, title_bars(), has_focus(hwnd));
     } else if kept {
@@ -107,6 +117,14 @@ fn contrast_theme() -> bool {
 
 unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, title_bars: usize) -> LRESULT {
     let title_bars = unsafe { std::mem::transmute::<usize, fn() -> TitleBars>(title_bars) };
+    if message == WM_TIMER && wparam == NEW_THEME_TIMER {
+        unsafe {
+            KillTimer(hwnd, NEW_THEME_TIMER);
+            DefWindowProcW(hwnd, WM_NCACTIVATE, 0, 0);
+        }
+        draw(hwnd, true, title_bars(), has_focus(hwnd));
+        return 0;
+    }
     let loses_focus = message == WM_NCACTIVATE && wparam == 0 && title_bars() != TitleBars::Contrast;
     if message == WM_NCACTIVATE && wparam != 0 {
         color_text(hwnd, DWMWA_COLOR_DEFAULT);
@@ -114,7 +132,11 @@ unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, 
     // the window library still learns that the focus is gone
     let answer = unsafe { DefSubclassProc(hwnd, message, wparam, if loses_focus { NO_REPAINT } else { lparam }) };
     // the setting changed may be the one of the title bars
-    if loses_focus || message == WM_SETTINGCHANGE || message >= REGISTERED {
+    let new_theme = message == WM_SETTINGCHANGE || message >= REGISTERED;
+    if new_theme {
+        unsafe { SetTimer(hwnd, NEW_THEME_TIMER, NEW_THEME_SETTLES_MS, None) };
+    }
+    if loses_focus || new_theme {
         draw(hwnd, true, title_bars(), if loses_focus { false } else { has_focus(hwnd) });
     }
     answer
@@ -194,7 +216,7 @@ mod tests {
         let window = HiddenWindow::new(true, || TitleBars::Plain);
         assert!(window.drawn_active(), "put on while another window has the focus");
         window.send(WM_NCACTIVATE, 1, 0);
-        assert_eq!(window.send(WM_NCACTIVATE, 0, ANOTHER_WINDOW), (1, vec![(WM_NCACTIVATE, 0, NO_REPAINT)]));
+        assert_eq!(window.send(WM_NCACTIVATE, 0, ANOTHER_WINDOW), (1, vec![(WM_NCACTIVATE, 0, -1)]));
         assert!(window.drawn_active());
     }
 
@@ -203,6 +225,26 @@ mod tests {
         let window = HiddenWindow::new(true, || TitleBars::Plain);
         assert_eq!(window.send(NEW_THEME, 3, 4), (7, vec![(NEW_THEME, 3, 4)]));
         assert!(window.drawn_active());
+    }
+
+    #[test]
+    fn the_glass_is_drawn_once_more_when_a_new_theme_has_settled() {
+        let window = HiddenWindow::new(true, || TitleBars::Plain);
+        let waits = || unsafe { KillTimer(window.0, NEW_THEME_TIMER) != 0 };
+        window.send(WM_NCACTIVATE, 0, 0);
+        assert!(!waits());
+        for message in [NEW_THEME, WM_SETTINGCHANGE] {
+            window.send(message, 0, 0);
+            assert!(waits(), "{message:#x}");
+        }
+        window.send(NEW_THEME, 0, 0);
+        unsafe { DefWindowProcW(window.0, WM_NCACTIVATE, 0, 0) };
+        assert_eq!(window.send(WM_TIMER, NEW_THEME_TIMER, 0), (0, vec![]));
+        assert!(window.drawn_active());
+        assert!(!waits(), "once");
+        window.send(NEW_THEME, 0, 0);
+        window.set_glass(false, || TitleBars::Plain);
+        assert!(!waits(), "the glass is off");
     }
 
     #[test]
@@ -271,7 +313,7 @@ mod tests {
     #[test]
     fn other_messages_pass_as_they_are() {
         let window = HiddenWindow::new(true, || TitleBars::Plain);
-        for (message, text) in [((WM_SETTEXT, 1, 0), PALER_ON_LIGHT), ((WM_NCACTIVATE, 1, ANOTHER_WINDOW), DWMWA_COLOR_DEFAULT)] {
+        for (message, text) in [((WM_SETTEXT, 1, 0), PALER_ON_LIGHT), ((WM_TIMER, 1, 0), PALER_ON_LIGHT), ((WM_NCACTIVATE, 1, ANOTHER_WINDOW), DWMWA_COLOR_DEFAULT)] {
             assert_eq!(window.send(message.0, message.1, message.2).1, [message]);
             assert_eq!(TEXT.get(), text);
         }
