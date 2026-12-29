@@ -520,10 +520,23 @@ pub fn config_window<'a>(app: &'a AppHandle, label: &str) -> tauri::Result<Webvi
 #[cfg(windows)]
 pub fn dress_windows(app: &AppHandle) {
     mark_config_windows(app);
+    give_widget_its_layer(app);
     keep_widget_on_shown_desktop(app);
     apply_glass(app, &config::load_settings(app));
     crate::restart::follow_main_window(app);
     tell_shown(app);
+}
+
+/// The person may have changed the switch while the widget was made, and `apply_widget` found no window then. The window
+/// library goes first: it does nothing if it takes the widget for one that follows the switch already
+#[cfg(windows)]
+fn give_widget_its_layer(app: &AppHandle) {
+    let Some(widget) = window(app, WIDGET) else { return };
+    let on_top = config::load_widget(app).on_top;
+    let _ = widget.set_always_on_top(on_top);
+    if let Err(e) = widget.hwnd().map_err(std::io::Error::other).and_then(|hwnd| crate::show_desktop::follow_switch(hwnd.0 as _, on_top)) {
+        log::error!("widget: made anew, it does not follow its switch: {e}");
+    }
 }
 
 fn mark_config_windows(app: &AppHandle) {

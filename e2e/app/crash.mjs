@@ -1,8 +1,8 @@
 // What the crash tests need beside a driver session, which ends with the page it was opened on: the pages over the
 // remote debugging port, the processes of WebView2 and the windows as Windows sees them
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { fetchTargets, waitFor } from "./start.mjs";
+import { fetchTargets, startOrStop, waitFor } from "./start.mjs";
 
 const COMMAND_TIMEOUT = 10_000;
 
@@ -82,6 +82,7 @@ public static class Windows {
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int what);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
   public static bool Show(long h, int how) { return ShowWindow(new IntPtr(h), how); }
   public static bool Close(long h) { return PostMessage(new IntPtr(h), 0x10, IntPtr.Zero, IntPtr.Zero); }
@@ -94,7 +95,7 @@ public static class Windows {
       if (r.Right == r.Left) return true;
       var kind = new StringBuilder(99); GetClassName(h, kind, 99);
       var title = new StringBuilder(99); GetWindowText(h, title, 99);
-      found.Add(new { handle = h.ToInt64(), kind = kind.ToString(), title = title.ToString(), minimized = IsIconic(h), maximized = IsZoomed(h), left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom });
+      found.Add(new { handle = h.ToInt64(), kind = kind.ToString(), title = title.ToString(), minimized = IsIconic(h), maximized = IsZoomed(h), onTop = (GetWindowLong(h, -20) & 8) != 0, left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom });
       return true;
     }, IntPtr.Zero);
     return found;
@@ -125,3 +126,14 @@ const HOW = { maximize: 3, minimize: 6, restore: 9 };
 
 /** As by its buttons and the taskbar: "maximize", "minimize" or "restore" */
 export const showMainWindow = (app, how) => onMainWindow(app, (handle) => `[Windows]::Show(${handle}, ${HOW[how]})`);
+
+/** An ordinary window of another program, in front of all the others; the answer closes it */
+export const openOtherProgram = async () => {
+  const script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Add_Shown({ $f.Activate(); [Console]::WriteLine('shown') }); [void]$f.ShowDialog()";
+  const program = spawn("powershell", ["-NoProfile", "-Command", script], { stdio: ["ignore", "pipe", "inherit"] });
+  let said = "";
+  program.stdout.on("data", (text) => (said += text));
+  const close = async () => program.kill();
+  await startOrStop(() => waitFor(() => said.includes("shown"), "the window of the other program did not open"), close);
+  return close;
+};
