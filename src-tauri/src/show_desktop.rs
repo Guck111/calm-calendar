@@ -293,7 +293,7 @@ fn icon_holder(classes: &[PCWSTR]) -> Option<HWND> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use proptest::prelude::*;
     use proptest::test_runner::TestRunner;
@@ -308,7 +308,7 @@ mod tests {
 
     const OFF_SCREEN: i32 = -20_000;
 
-    struct Window(HWND);
+    pub struct Window(pub HWND);
 
     impl Window {
         fn create(class: PCWSTR, ex_style: u32, style: u32, parent: HWND) -> Self {
@@ -319,7 +319,7 @@ mod tests {
             Self(hwnd)
         }
 
-        fn app() -> Self {
+        pub fn app() -> Self {
             Self::create(w!("STATIC"), WS_EX_NOACTIVATE, WS_POPUP | WS_VISIBLE, null_mut())
         }
 
@@ -327,7 +327,7 @@ mod tests {
             Self::create(w!("STATIC"), WS_EX_APPWINDOW, WS_POPUP, null_mut())
         }
 
-        fn on_top(&self) {
+        pub fn on_top(&self) {
             unsafe { SetWindowPos(self.0, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
         }
 
@@ -351,7 +351,7 @@ mod tests {
     thread_local!(static ACTIVE: Cell<HWND> = const { Cell::new(null_mut()) });
 
     /// One order of windows for the whole computer: the tests take turns
-    static ORDER: Mutex<()> = Mutex::new(());
+    pub static ORDER: Mutex<()> = Mutex::new(());
 
     /// The windows of a screen from the front to the back, the desktop at the very back
     struct Screen {
@@ -364,7 +364,7 @@ mod tests {
         _turn: MutexGuard<'static, ()>,
     }
 
-    fn put_in_order(windows: &[HWND]) {
+    pub fn put_in_order(windows: &[HWND]) {
         for pair in windows.windows(2) {
             place_behind(pair[1], pair[0]).unwrap();
         }

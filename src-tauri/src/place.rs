@@ -30,7 +30,6 @@ pub struct Place {
     minimized: Option<WINDOWPLACEMENT>,
     /// None: Windows did not tell, or the window is minimized and lies off the screen
     bounds: Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>,
-    on_top: bool,
     behind: Option<Handle>,
 }
 
@@ -90,7 +89,6 @@ pub fn take(app: &AppHandle) -> Places {
                 shown: shown(order[at]),
                 minimized,
                 bounds: window.outer_position().ok().zip(window.inner_size().ok()).filter(|_| minimized.is_none()),
-                on_top: on_top(order[at]),
                 behind: neighbour_above(at, &order, &own, shown, on_top),
             })
         })
@@ -133,11 +131,15 @@ impl Place {
         }
     }
 
+    /// The window stays in the layer it was made in, on top or not: that is what the settings say now. It goes to the front
+    /// of its layer if no neighbour is there any more
     fn put_behind(&self, window: Handle, gone_to: Option<Handle>, flags: u32) {
-        let front = match gone_to.filter(|h| is_on_top(h.hwnd()) == self.on_top).or(self.behind) {
-            Some(h) if unsafe { IsWindow(h.hwnd()) } != 0 => h.hwnd(),
-            _ if self.on_top => HWND_TOPMOST,
-            _ => HWND_TOP,
+        let on_top = is_on_top(window.hwnd());
+        let same_layer = |h: &Handle| unsafe { IsWindow(h.hwnd()) } != 0 && is_on_top(h.hwnd()) == on_top;
+        let front = match gone_to.into_iter().chain(self.behind).find(same_layer) {
+            Some(neighbour) => neighbour.hwnd(),
+            None if on_top => HWND_TOPMOST,
+            None => HWND_TOP,
         };
         unsafe { SetWindowPos(window.hwnd(), front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags) };
     }
@@ -238,8 +240,66 @@ fn focus_after<'a>(holder: Option<&str>, nobody_took_it: bool, shown: &[&str], o
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::show_desktop::tests::{ORDER, Window, put_in_order};
 
     const HIDDEN: Handle = Handle(9);
+
+    fn handle(window: &Window) -> Handle {
+        Handle(window.0 as isize)
+    }
+
+    /// The windows from the front to the back by their names, `*` after one on top
+    fn order_of(windows: &[(&Window, char)]) -> String {
+        let named = windows_in_order().into_iter().filter_map(|hwnd| windows.iter().find(|(window, _)| window.0 == hwnd));
+        named.flat_map(|(window, name)| [Some(*name), is_on_top(window.0).then_some('*')]).flatten().collect()
+    }
+
+    /// w: the window made anew, n: its old neighbour, f and b: windows in front of the neighbour and behind it
+    fn put_back(made_on_top: bool, neighbour_on_top: bool, gone_to: bool) -> String {
+        let (f, n, b, w) = (Window::app(), Window::app(), Window::app(), Window::app());
+        put_in_order(&[f.0, n.0, b.0]);
+        if neighbour_on_top {
+            [&b, &n, &f].into_iter().for_each(Window::on_top);
+        }
+        if made_on_top {
+            w.on_top();
+        }
+        let place = Place { label: "widget".into(), shown: true, minimized: None, bounds: None, behind: Some(handle(&n)) };
+        for _ in 0..2 {
+            place.put_behind(handle(&w), gone_to.then(|| handle(&b)), 0);
+        }
+        order_of(&[(&f, 'f'), (&n, 'n'), (&b, 'b'), (&w, 'w')])
+    }
+
+    #[test]
+    fn a_window_made_anew_stays_in_the_layer_it_was_made_in_behind_its_neighbour_of_that_layer() {
+        let _turn = ORDER.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(put_back(false, false, false), "fnwb");
+        assert_eq!(put_back(true, true, false), "f*n*w*b*");
+        assert_eq!(put_back(false, true, false), "f*n*b*w");
+        assert_eq!(put_back(true, false, false), "w*fnb");
+    }
+
+    #[test]
+    fn a_window_made_anew_does_not_cover_the_program_the_person_went_to() {
+        let _turn = ORDER.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(put_back(false, false, true), "fnbw");
+        assert_eq!(put_back(true, true, true), "f*n*b*w*");
+    }
+
+    #[test]
+    fn a_window_whose_neighbour_is_closed_or_of_the_other_layer_stands_in_front_of_its_own() {
+        let _turn = ORDER.lock().unwrap_or_else(|e| e.into_inner());
+        let (other, on_top, w) = (Window::app(), Window::app(), Window::app());
+        on_top.on_top();
+        put_in_order(&[other.0, w.0]);
+        let closed = handle(&Window::app());
+        for behind in [None, Some(closed), Some(handle(&on_top))] {
+            put_in_order(&[other.0, w.0]);
+            Place { label: "main".into(), shown: true, minimized: None, bounds: None, behind }.put_behind(handle(&w), None, 0);
+            assert_eq!(order_of(&[(&other, 'o'), (&on_top, 't'), (&w, 'w')]), "t*wo", "{behind:?}");
+        }
+    }
 
     fn above(at: usize, order: &[isize], own: &[isize], topmost: &[isize]) -> Option<isize> {
         let handles = |list: &[isize]| list.iter().map(|h| Handle(*h)).collect::<Vec<_>>();
