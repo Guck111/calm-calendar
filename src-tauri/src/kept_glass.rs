@@ -22,18 +22,28 @@ const NO_REPAINT: LPARAM = -1;
 const PALER_ON_LIGHT: COLORREF = 0x3F_3F_3F;
 const PALER_ON_DARK: COLORREF = 0xCC_CC_CC;
 
-/// Call after each change of the glass, on the thread of the window
-pub fn follow(hwnd: HWND) {
-    follow_with(hwnd, contrast_theme);
+/// What the person has chosen for the title bars in Windows
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum TitleBars {
+    Plain,
+    /// in the accent color, on which only Windows knows a readable text
+    Accent,
+    /// a contrast theme: it has no glass, and there the title bar tells which window has the focus
+    Contrast,
 }
 
-fn follow_with(hwnd: HWND, contrast: fn() -> bool) {
+/// Call after each change of the glass, on the thread of the window
+pub fn follow(hwnd: HWND) {
+    follow_with(hwnd, title_bars);
+}
+
+fn follow_with(hwnd: HWND, title_bars: fn() -> TitleBars) {
     let kept = has_acrylic(hwnd);
     let changed = unsafe {
-        if kept { SetWindowSubclass(hwnd, Some(kept_active), 0, contrast as usize) } else { RemoveWindowSubclass(hwnd, Some(kept_active), 0) }
+        if kept { SetWindowSubclass(hwnd, Some(kept_active), 0, title_bars as usize) } else { RemoveWindowSubclass(hwnd, Some(kept_active), 0) }
     };
     if changed != 0 {
-        draw(hwnd, kept && !contrast(), has_focus(hwnd));
+        draw(hwnd, kept, title_bars(), has_focus(hwnd));
     } else if kept {
         log::warn!("glass: Windows refused to keep it without the focus");
     }
@@ -54,9 +64,12 @@ fn has_focus(hwnd: HWND) -> bool {
     unsafe { GetForegroundWindow() == hwnd }
 }
 
-fn draw(hwnd: HWND, kept: bool, focused: bool) {
-    color_text(hwnd, text_color(kept && !focused, attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE)));
+/// The color after the title bar: before it, Windows shows the window as inactive for a moment
+fn draw(hwnd: HWND, glass: bool, title_bars: TitleBars, focused: bool) {
+    let kept = glass && title_bars != TitleBars::Contrast;
     unsafe { DefWindowProcW(hwnd, WM_NCACTIVATE, (kept || focused) as WPARAM, 0) };
+    let paler = glass && title_bars == TitleBars::Plain && !focused;
+    color_text(hwnd, text_color(paler, attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE)));
 }
 
 /// dark: None when Windows does not tell the theme of the title bar, so no color of ours could be sure to be readable
@@ -75,24 +88,34 @@ fn color_text(hwnd: HWND, color: COLORREF) {
     unsafe { DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR as u32, (&raw const color).cast(), size_of_val(&color) as u32) };
 }
 
-/// A contrast theme has no glass, and there the color of the title bar tells which window has the focus
+fn title_bars() -> TitleBars {
+    let accent = || windows_registry::CURRENT_USER.open(r"Software\Microsoft\Windows\DWM").and_then(|key| key.get_u32("ColorPrevalence")).is_ok_and(|on| on != 0);
+    if contrast_theme() {
+        TitleBars::Contrast
+    } else if accent() {
+        TitleBars::Accent
+    } else {
+        TitleBars::Plain
+    }
+}
+
 fn contrast_theme() -> bool {
     let mut contrast = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, dwFlags: 0, lpszDefaultScheme: null_mut() };
     let read = unsafe { SystemParametersInfoW(SPI_GETHIGHCONTRAST, contrast.cbSize, (&raw mut contrast).cast(), 0) };
     read != 0 && contrast.dwFlags & HCF_HIGHCONTRASTON != 0
 }
 
-unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, contrast: usize) -> LRESULT {
-    let contrast = unsafe { std::mem::transmute::<usize, fn() -> bool>(contrast) };
-    let loses_focus = message == WM_NCACTIVATE && wparam == 0 && !contrast();
+unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, title_bars: usize) -> LRESULT {
+    let title_bars = unsafe { std::mem::transmute::<usize, fn() -> TitleBars>(title_bars) };
+    let loses_focus = message == WM_NCACTIVATE && wparam == 0 && title_bars() != TitleBars::Contrast;
     if message == WM_NCACTIVATE && wparam != 0 {
         color_text(hwnd, DWMWA_COLOR_DEFAULT);
     }
     // the window library still learns that the focus is gone
     let answer = unsafe { DefSubclassProc(hwnd, message, wparam, if loses_focus { NO_REPAINT } else { lparam }) };
-    // the setting changed may be the contrast theme
+    // the setting changed may be the one of the title bars
     if loses_focus || message == WM_SETTINGCHANGE || message >= REGISTERED {
-        draw(hwnd, !contrast(), if loses_focus { false } else { has_focus(hwnd) });
+        draw(hwnd, true, title_bars(), if loses_focus { false } else { has_focus(hwnd) });
     }
     answer
 }
@@ -128,19 +151,19 @@ mod tests {
     struct HiddenWindow(HWND);
 
     impl HiddenWindow {
-        fn new(acrylic: bool, contrast: fn() -> bool) -> Self {
+        fn new(acrylic: bool, title_bars: fn() -> TitleBars) -> Self {
             let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
             let hwnd = unsafe { CreateWindowExW(0, class.as_ptr(), null(), WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null_mut(), null_mut(), null_mut(), null()) };
             assert!(!hwnd.is_null());
             unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, library as *const () as isize) };
             let window = Self(hwnd);
-            window.set_glass(acrylic, contrast);
+            window.set_glass(acrylic, title_bars);
             window
         }
 
-        fn set_glass(&self, acrylic: bool, contrast: fn() -> bool) {
+        fn set_glass(&self, acrylic: bool, title_bars: fn() -> TitleBars) {
             self.set(DWMWA_SYSTEMBACKDROP_TYPE, if acrylic { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE });
-            follow_with(self.0, contrast);
+            follow_with(self.0, title_bars);
         }
 
         fn set(&self, attribute: i32, value: i32) {
@@ -168,7 +191,7 @@ mod tests {
 
     #[test]
     fn a_window_with_the_acrylic_is_drawn_as_active_without_the_focus_and_the_library_hears_that_it_is_gone() {
-        let window = HiddenWindow::new(true, || false);
+        let window = HiddenWindow::new(true, || TitleBars::Plain);
         assert!(window.drawn_active(), "put on while another window has the focus");
         window.send(WM_NCACTIVATE, 1, 0);
         assert_eq!(window.send(WM_NCACTIVATE, 0, ANOTHER_WINDOW), (1, vec![(WM_NCACTIVATE, 0, NO_REPAINT)]));
@@ -177,15 +200,15 @@ mod tests {
 
     #[test]
     fn a_theme_chosen_while_another_window_has_the_focus_keeps_the_glass() {
-        let window = HiddenWindow::new(true, || false);
+        let window = HiddenWindow::new(true, || TitleBars::Plain);
         assert_eq!(window.send(NEW_THEME, 3, 4), (7, vec![(NEW_THEME, 3, 4)]));
         assert!(window.drawn_active());
     }
 
     #[test]
     fn a_window_without_the_acrylic_or_in_a_contrast_theme_is_drawn_as_windows_wants() {
-        for (acrylic, contrast) in [(false, (|| false) as fn() -> bool), (true, || true)] {
-            let window = HiddenWindow::new(acrylic, contrast);
+        for (acrylic, title_bars) in [(false, (|| TitleBars::Plain) as fn() -> TitleBars), (true, || TitleBars::Contrast)] {
+            let window = HiddenWindow::new(acrylic, title_bars);
             assert!(!window.drawn_active(), "{acrylic}");
             window.send(WM_NCACTIVATE, 1, 0);
             assert!(window.drawn_active(), "{acrylic}");
@@ -200,7 +223,7 @@ mod tests {
     #[test]
     fn a_contrast_theme_switched_on_or_off_while_another_window_has_the_focus_is_followed_at_once() {
         thread_local!(static CONTRAST: Cell<bool> = const { Cell::new(false) });
-        let window = HiddenWindow::new(true, || CONTRAST.get());
+        let window = HiddenWindow::new(true, || if CONTRAST.get() { TitleBars::Contrast } else { TitleBars::Plain });
         for on in [true, false] {
             CONTRAST.set(on);
             assert_eq!(window.send(WM_SETTINGCHANGE, 0, 0).1, [(WM_SETTINGCHANGE, 0, 0)]);
@@ -211,19 +234,19 @@ mod tests {
 
     #[test]
     fn the_glass_switched_off_leaves_the_window_to_windows_at_once() {
-        let window = HiddenWindow::new(true, || false);
-        window.set_glass(false, || false);
+        let window = HiddenWindow::new(true, || TitleBars::Plain);
+        window.set_glass(false, || TitleBars::Plain);
         assert!(!window.drawn_active());
         window.send(WM_NCACTIVATE, 1, 0);
         window.send(WM_NCACTIVATE, 0, 0);
         assert!(!window.drawn_active());
-        window.set_glass(true, || false);
+        window.set_glass(true, || TitleBars::Plain);
         assert!(window.drawn_active());
     }
 
     #[test]
     fn the_title_is_paler_without_the_focus_by_the_theme_and_has_the_color_of_windows_again_with_it() {
-        let window = HiddenWindow::new(true, || false);
+        let window = HiddenWindow::new(true, || TitleBars::Plain);
         assert_eq!(TEXT.get(), 0x3F_3F_3F);
         window.set(DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
         window.send(NEW_THEME, 0, 0);
@@ -232,14 +255,22 @@ mod tests {
         assert_eq!(TEXT.get(), DWMWA_COLOR_DEFAULT);
         window.send(WM_NCACTIVATE, 0, 0);
         assert_eq!(TEXT.get(), 0xCC_CC_CC);
-        window.set_glass(false, || false);
+        window.set_glass(false, || TitleBars::Plain);
         assert_eq!(TEXT.get(), DWMWA_COLOR_DEFAULT);
         assert_eq!(text_color(true, None), DWMWA_COLOR_DEFAULT);
     }
 
     #[test]
+    fn a_title_bar_in_the_accent_color_keeps_the_text_of_windows_and_the_glass() {
+        let window = HiddenWindow::new(true, || TitleBars::Accent);
+        window.send(WM_NCACTIVATE, 0, 0);
+        assert!(window.drawn_active());
+        assert_eq!(TEXT.get(), DWMWA_COLOR_DEFAULT);
+    }
+
+    #[test]
     fn other_messages_pass_as_they_are() {
-        let window = HiddenWindow::new(true, || false);
+        let window = HiddenWindow::new(true, || TitleBars::Plain);
         for (message, text) in [((WM_SETTEXT, 1, 0), PALER_ON_LIGHT), ((WM_NCACTIVATE, 1, ANOTHER_WINDOW), DWMWA_COLOR_DEFAULT)] {
             assert_eq!(window.send(message.0, message.1, message.2).1, [message]);
             assert_eq!(TEXT.get(), text);
