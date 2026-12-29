@@ -81,6 +81,7 @@ const changeWhole = async (send: Send, calendarId: string, draft: EventDraft, ma
   if (Object.keys(patch).length) {
     await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
       (e: unknown) => {
+        // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the rule of no series
         const sentRecurrences = [...(draft.sentRecurrences ?? []), ...(patch.recurrence ? [patch.recurrence as string[]] : [])];
         throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days], sentRecurrences }) : e;
       },

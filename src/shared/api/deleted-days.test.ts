@@ -745,6 +745,15 @@ describe("a deleted day is a date", () => {
     expect(shown("2026-11-12", "2026-11-12")).toContain("2026-11-12 08:30");
   });
 
+  it("a change Google refuses at once leaves nothing to name either", async () => {
+    put({ organizer: { email: "ann@x" } });
+    remove("2026-11-12");
+    const refused = { kind: "google" as const, message: "403", status: 403 };
+    const form = opened();
+    fails = (method) => (method === "PATCH" ? { error: refused } : undefined);
+    await expect(save(HALF_PAST, form)).rejects.toEqual(refused);
+  });
+
   it("a split taken back leaves nothing to name", async () => {
     put({ recurrence: ["RRULE:FREQ=DAILY"] });
     remove("2026-11-12");
