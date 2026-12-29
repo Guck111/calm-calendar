@@ -17,8 +17,8 @@ import { logError } from "@/shared/lib/log";
 import { rdateInstants } from "@/shared/lib/rrule";
 import { wallClock } from "@/shared/lib/tz";
 
-/** day: of a series; organizes: not there when only Google can tell */
-export type Address = { calendarId: string; id: string; day?: { series: string; from: From }; organizes?: boolean };
+/** day: of a series, zone: of its time at the press; organizes: not there when only Google can tell */
+export type Address = { calendarId: string; id: string; day?: { series: string; from: From; zone?: string }; organizes?: boolean };
 /** Why it is another event. to: where the series has its day of that date now */
 type Other = { why: "series" | "single" | "changed" } | { why: "moved"; to: EventTime };
 type Stands = "empty" | { other: Other } | { remove: (write: Write) => Promise<unknown> };
@@ -56,7 +56,7 @@ const standsAt = async (address: Address, scope: Scope, isListed: IsListed): Pro
   return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event);
 };
 
-const dayStandsAt = async (address: Address, { series: id, from }: NonNullable<Address["day"]>, scope: Scope, isListed: IsListed): Promise<Stands> => {
+const dayStandsAt = async (address: Address, { series: id, from, zone: before }: NonNullable<Address["day"]>, scope: Scope, isListed: IsListed): Promise<Stands> => {
   const { calendarId } = address;
   const series = await read(calendarId, id, isListed);
   if (isAlive(series) && !isSeries(series)) return { other: { why: "single" } };
@@ -66,7 +66,7 @@ const dayStandsAt = async (address: Address, { series: id, from }: NonNullable<A
   // the account may be invited to this day alone and not see the series
   if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen);
   if (!isAlive(series)) return "empty";
-  const zone = knownZone(series.start?.timeZone) ?? "UTC";
+  const zone = knownZone(series.start?.timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
   const to = await sameDate(calendarId, series, from, zone, scope);
   return to ? { other: { why: "moved", to } } : "empty";
@@ -124,6 +124,12 @@ const afterEarlierWritesOfAll = <T>(copies: Address[], write: () => Promise<T>):
 export const sendDeletion = (asked: Asked): Promise<Sent> =>
   afterEarlierWritesOfAll(asked.copies, () => inOneMessage(api, (write) => sendNow(write, asked)));
 
+/** With no request that would tell it, an event that is gone would come back on the screen once its deletion has ended */
+const tellOf = ({ calendarId, id, day }: Address, stands: Stands, scope: Scope, write: Write): void => {
+  if (stands === "empty") write.goes({ calendarId, ...(day && scope === "following" ? { series: day.series, from: day.from } : { id }) });
+  if (stands === "empty" || "other" in stands) write.touch(calendarId);
+};
+
 const sendNow = async (write: Write, { copies, scope, isListed, isReached, isWanted }: Asked): Promise<Sent> => {
   const sent: Sent = { done: [], refused: [], waits: [] };
   const isOrganizer = ({ organizes }: Address) => organizes === true;
@@ -146,6 +152,7 @@ const sendNow = async (write: Write, { copies, scope, isListed, isReached, isWan
     }
     if (isOrganizer(address) && !found.has(address)) return { ...sent, waits: sent.refused.length > 0 ? [] : copies };
   }
+  for (const [address, stands] of found) tellOf(address, stands, scope, write);
   const same = new Map<Address, Exclude<Stands, { other: Other }>>();
   for (const [address, stands] of found) {
     if (stands !== "empty" && "other" in stands) return { ...sent, ends: { other: stands.other } };

@@ -11,13 +11,16 @@ import { type Check, type Checked, either, fields, isBoolean, isNumber, isString
 import { draftStart, validDate } from "./event-draft";
 
 const isDay: Check<string> = (v): v is string => isText(v) && validDate(v);
-const isFromHere: Check<From> = either(fields({ day: isDay }), fields({ at: isNumber }));
+/** far numbers make no date */
+const isMoment: Check<number> = (v): v is number => isNumber(v) && isNumber(new Date(v).getTime());
+const isFromHere: Check<From> = either(fields({ day: isDay }), fields({ at: isMoment }));
 
 const isAddress = fields({
   calendarId: isText,
   id: isText,
-  /** of a day: its series and planned moment tell which one it is, as a series moved to another time gives its days new ids */
-  day: maybe(fields({ series: isText, from: isFromHere })),
+  /** of a day: its series and planned moment tell which one it is, as a series moved to another time gives its days new ids.
+   *  zone: by which clock to tell its date once the series is all-day and has none */
+  day: maybe(fields({ series: isText, from: isFromHere, zone: maybe(isText) })),
   /** whether the account organizes the meeting; not there when only Google can tell */
   organizes: maybe(isBoolean),
   state: oneOf("waiting", "needs_you", "done"),
@@ -38,8 +41,9 @@ type Address = Deletion["copies"][number];
 export const deletionOf = ({ draft, scope }: { draft: EventDraft; scope: Scope }, id: string): Deletion => {
   const start = draft.allDay ? draftStart(draft) : draftInstant(draft, "start");
   const from = fromOf(draft.originalStart, start, draft.timeZone, draft.allDay);
+  const zone = "at" in from && draft.timeZone ? { zone: draft.timeZone } : {};
   const at = (calendarId: string, eventId: string, series: string | undefined, organizes: boolean | undefined): Address =>
-    ({ calendarId, id: eventId, ...(series ? { day: { series, from } } : {}), organizes, state: "waiting" });
+    ({ calendarId, id: eventId, ...(series ? { day: { series, from, ...zone } } : {}), organizes, state: "waiting" });
   return {
     id, kind: "delete", scope, before: { title: draft.title, from },
     copies: [

@@ -83,6 +83,13 @@ describe("what is written of a deletion", () => {
     expect(deletion(event("e", at(11, 9, "Asia/Kolkata"))).before.from).toEqual({ at: Date.UTC(2027, 0, 11, 8) });
   });
 
+  it("holds the time zone of a day at a time, as an all-day series has none to tell its date by", () => {
+    const tokyo = deletion(monday(18, { start: at(18, 9, "Asia/Tokyo"), originalStartTime: at(18, 9, "Asia/Tokyo") }));
+    expect(tokyo.copies[0].day).toEqual({ series: "s", from: { at: Date.UTC(2027, 0, 18, 8) }, zone: "Asia/Tokyo" });
+    const allDay = event("s_20270118", { date: "2027-01-18" }, { recurringEventId: "s", originalStartTime: { date: "2027-01-18" } });
+    expect(deletion(allDay).copies[0].day).toEqual({ series: "s", from: { day: "2027-01-18" } });
+  });
+
   it("tells whether the account organizes the meeting, and leaves it open where only Google knows", () => {
     const alsoIn = [undefined, true, false].map((notifiesGuests, i) => ({ calendarId: WORK, id: `w${i}`, own: true as const, notifiesGuests }));
     const organizes = (guests: EventDraft["guests"]) => deletion(event("e", at(11)), "this", { guests, alsoIn }).copies.map((copy) => copy.organizes);
@@ -126,6 +133,8 @@ describe("what is written of a deletion", () => {
     ["a day without its moment", withCopy({ day: { series: "s" } })],
     ["a day without its series", withCopy({ day: { from: { at: 1 } } })],
     ["a damaged moment", withCopy({ day: { series: "s", from: { at: null } } })],
+    ["a moment that is no date", withCopy({ day: { series: "s", from: { at: 1e300 } } })],
+    ["a damaged time zone", withCopy({ day: { series: "s", from: { at: 1 }, zone: 5 } })],
     ["a day that is none", withCopy({ day: { series: "s", from: { day: "2027-02-31" } } })],
     ["an unknown state", withCopy({ state: "sent" })],
     ["a damaged mark of the organizer", withCopy({ organizes: "yes" })],

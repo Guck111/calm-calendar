@@ -220,6 +220,8 @@ const [refresh, ok, busy]: Step[] = [{ does: "refresh" }, { does: "answer", whic
 const recolor = (what: typeof solo | ReturnType<typeof monday>): Step => ({ does: "recolor", ...what, stale: false });
 const remove = (what: typeof solo | ReturnType<typeof monday>): Step => ({ does: "delete", ...what, following: false });
 
+/** ms. A run out of time tells so with its seed; the limit of the test itself would only cut it off */
+const LIMIT = 100_000;
 const LOSSES: [Old, string, Step[]][] = [
   ["queued", "Solo in a@x", [recolor(solo), remove(solo), refresh, { does: "undo" }, ok, ok]],
   ["follows", "Solo in sport", [remove(solo), refresh, busy, { does: "phone", meeting: "Solo", change: "to Sport" }, { does: "network", is: false }, refresh, { does: "network", is: true }, refresh, recolor(solo), ok, ok]],
@@ -249,15 +251,24 @@ describe("the judge of deletions", () => {
     expect(await judged([{ does: "delete", ...dentist, following: false }, { does: "phone", meeting: "Dentist", change: "out of sight" }, refresh, ok, ok], theApp)).toEqual([]);
   });
 
+  // one chain of some 16,000 had it: the organizer's day of 4 January was deleted before, so only the copy was chosen
+  it("lets a copy go that was deleted by itself, with the later days of the organizer's on the screen", async () => {
+    const steps: Step[] = [
+      { does: "signedIn", accounts: ["b@x"] }, { does: "delete", meeting: "Standup", day: 4, of: A, following: false },
+      { does: "phone", meeting: "Standup", change: "an hour later" }, refresh, { does: "delete", meeting: "Standup", day: 4, of: "b@x", following: true }, refresh,
+    ];
+    expect(await judged(steps, theApp)).toEqual([]);
+  });
+
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
       const wrong = await judged(steps, old ? sketch(old) : theApp);
       if (wrong.some((what) => what.includes(said))) throw new Error(wrong.join("; "));
-    }), { numRuns, seed });
+    }), { numRuns, seed, plugins: [fc.interruptAfterTimeLimit(LIMIT, { failOnInterrupt: true })] });
 
   it.each(LOSSES)("finds something wrong by itself: %s", async (old) => {
     await expect(holds(old, 3000, 1, "kept, yet deleted")).rejects.toMatchObject({ cause: { message: expect.stringContaining("kept, yet deleted") as string } });
   });
 
-  it("has nothing against the new rule and the code that sends by it", () => holds(undefined, 1500));
+  it("has nothing against the new rule and the code that sends by it", () => holds(undefined, 1500), LIMIT + 10_000);
 });

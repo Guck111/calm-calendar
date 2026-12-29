@@ -142,6 +142,14 @@ describe("one day of a series", () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each<[string, number, number]>([["Asia/Tokyo", 17, 23], ["America/Los_Angeles", 19, 1]])("made all-day is found by its date in %s, not in UTC", async (zone, n, hour) => {
+    google[A] = [series({ start: { date: "2027-01-04" }, end: { date: "2027-01-05" } })];
+    const chosen = inCalendar(A, { id: "s_old", day: { series: "s", from: at(n, hour), zone } });
+    for (const scope of ["this", "following"] as const) {
+      expect(await send([chosen], scope)).toMatchObject({ ends: { other: { why: "moved", to: { date: "2027-01-18" } } } });
+    }
+  });
+
   // seen live on 2026-12-29: Google gives such a day cancelled, called "CANCELLED", without its series
   it("of a series at another time, as real Google answers for its old id, is another one too", async () => {
     google[A] = [series({ start: time(4, 10), end: time(4, 11) })];
@@ -221,6 +229,35 @@ describe("this and following", () => {
     await send([day(18)], "following");
     stop();
     expect(told[0].goes).toMatchObject([{ calendarId: day(18).calendarId, series: "s", from: at(18) }]);
+  });
+});
+
+describe("the app is told what the reading has found", () => {
+  const toldOf = async (sending: () => Promise<unknown>): Promise<object[]> => {
+    const told: EventsChanged[] = [];
+    const stop = onEventsChanged((change) => told.push(change));
+    await sending();
+    stop();
+    return told.map(({ goes, touched }) => ({ goes: goes.map(({ at: _, ...gone }) => gone), touched }));
+  };
+  const { calendarId } = single;
+  const touched = [{ calendarIds: [calendarId] }];
+
+  it("deleted elsewhere: the event is gone, or a waiting deletion that ends would bring it back on the screen", async () => {
+    expect(await toldOf(() => send([single]))).toEqual([{ goes: [{ calendarId, id: "e" }], touched }]);
+    expect(await toldOf(() => send([day(18)]))).toEqual([{ goes: [{ calendarId, id: idOf(18) }], touched }]);
+    google[A] = [series({ recurrence: [`${MONDAYS};UNTIL=20270117T235959Z`] })];
+    expect(await toldOf(() => send([day(18)], "following"))).toEqual([{ goes: [{ calendarId, series: "s", from: at(18) }], touched }]);
+  });
+
+  it("another event stands there: its calendar is read again", async () => {
+    google[A] = [event(11, { recurrence: [MONDAYS] })];
+    expect(await toldOf(() => send([single]))).toEqual([{ goes: [], touched }]);
+  });
+
+  it("nothing could be read: nothing is told", async () => {
+    answers["GET e"] = { kind: "network", message: "" };
+    expect(await toldOf(() => send([single]))).toEqual([]);
   });
 });
 

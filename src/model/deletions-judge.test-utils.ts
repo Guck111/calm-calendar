@@ -3,7 +3,7 @@
 //   1. a deletion takes away only what is off the screen at that moment, nothing the person has kept since, and no copy of a
 //      meeting that lives on;
 //   2. what is off the screen takes no change;
-//   3. in the end nothing waits any more.
+//   3. in the end nothing waits any more, and what was deleted and nobody touched since is gone.
 import * as fc from "fast-check";
 import { flatten, memoryEvents } from "@/shared/api/memory";
 import type { AppError } from "@/shared/api/types";
@@ -217,7 +217,9 @@ export const settle = async (): Promise<void> => {
 export const judged = async (steps: Step[], appOn: (world: World) => Subject, passed = new Set<string>()): Promise<string[]> => {
   const wrong = new Set<string>();
   /** what the person has changed or taken back since they last deleted it, copies of the meeting too */
-  const kept = new Set<string>();
+  const kept = new Map<string, "edit" | "undo">();
+  /** what was changed on another device or moved by the person: the deletion may end there for a good reason */
+  const touched = new Set<Meeting>();
   /** what they have deleted and not taken back */
   const pressed = new Set<string>();
   /** where the deleted ones were at the press; those that are not there; the meetings of those that were not and are again */
@@ -225,7 +227,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const away = new Set<string>();
   const cameBack = new Set<string>();
   const placeOf = ({ calendar, raw }: There) => [calendar, raw.id, JSON.stringify(raw.originalStartTime)].join(" ");
-  /** deleted while the person saw the organizer's: the meeting, not a copy that was left alone on the screen */
+  /** chosen while the person saw the organizer's of that day: the meeting, not a copy that was left alone on the screen */
   const whole = new Set<string>();
   /** deleted while the other account did not show its copy */
   const silent = new Set<string>();
@@ -234,10 +236,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     if (by !== "deletion" || !world.shows(gone)) return;
     // the losses the rule leaves (section 7 of the design): a change in the split second between the read and the request; a
     // copy in an account that did not answer when the person deleted; an event that became another one and came back while
-    // the deletion waited
+    // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
     if (overtaken || (followed && silent.has(meetingOf(gone)))) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
-    if (cameBack.has(meetingOf(gone)) && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
+    if (cameBack.has(meetingOf(gone)) && kept.get(meetingOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
     if (kept.has(meetingOf(gone))) wrong.add(`kept, yet deleted: ${nameOf(gone)}`);
     // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
@@ -259,7 +261,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   };
   const changed = (event: There | undefined, press: (event: There) => boolean, takes: (e: There) => boolean = (e) => e.day === event?.day) => {
     const seen = app.sees();
-    if (event && press(event)) for (const e of seen) if (e.meeting === event.meeting && takes(e)) kept.add(meetingOf(e));
+    if (event && press(event)) for (const e of seen) if (e.meeting === event.meeting && takes(e) && !kept.has(meetingOf(e))) kept.set(meetingOf(e), "edit");
   };
   const play: { [Does in Step["does"]]: (s: Extract<Step, { does: Does }>) => unknown } = {
     delete: (s) => {
@@ -269,6 +271,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       // what the person sees may be other at Google by now
       const chosen = [...world.present(), ...app.sees()].filter((e) => e.meeting === event.meeting && (e.day === event.day || (scope === "following" && e.day > event.day)));
       const seen = new Set(app.sees().map(nameOf));
+      const isOfOrganizer = app.sees().some((e) => e.meeting === event.meeting && e.day === event.day && e.account === A);
       if (!app.delete(event, scope)) return;
       for (const e of chosen) {
         kept.delete(meetingOf(e));
@@ -280,7 +283,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       }
       for (const e of chosen) {
         if (!seen.has(nameOf(e))) silent.add(meetingOf(e));
-        else if (e.account === A) whole.add(meetingOf(e));
+        else if (isOfOrganizer && e.account === A) whole.add(meetingOf(e));
       }
     },
     recolor: (s) => {
@@ -290,7 +293,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       const isIn = (events: There[]) => events.some((e) => event && nameOf(e) === nameOf(event));
       if (event && pressed.has(meetingOf(event)) && isIn(world.present().filter(world.shows)) && !isIn(app.sees()) && app.recolor(event)) wrong.add(`changed, though not seen: ${nameOf(event)}`);
     },
-    move: (s) => changed(found({ ...s, of: A }), (event) => event.day === 0 && app.move(event)),
+    move: (s) => {
+      touched.add(s.meeting);
+      changed(found({ ...s, of: A }), (event) => event.day === 0 && app.move(event));
+    },
     rename: (s) => {
       const event = found(s);
       if (event && event.day > 0 && event.account === A) changed(event, app.rename, (e) => e.day >= event.day);
@@ -298,13 +304,16 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     undo: () => {
       const before = new Set(app.sees().map(nameOf));
       if (app.undo()) for (const e of app.sees()) if (!before.has(nameOf(e))) {
-        kept.add(meetingOf(e));
+        kept.set(meetingOf(e), "undo");
         pressed.delete(meetingOf(e));
       }
     },
     refresh,
     answer: (s) => world.held?.splice(s.which % Math.max(world.held.length, 1), 1)[0]?.answer(s.how),
-    phone: (s) => world.phone(s.meeting, s.change),
+    phone: (s) => {
+      touched.add(s.meeting);
+      world.phone(s.meeting, s.change);
+    },
     network: (s) => (world.network = s.is),
     signedIn: (s) => (world.signedIn = s.accounts),
   };
@@ -327,6 +336,11 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     held.forEach((one) => one.answer("ok"));
     await settle();
     await refresh();
+  }
+  for (const e of world.present()) {
+    const its = meetingOf(e);
+    const isUntouched = !touched.has(e.meeting) && !kept.has(its) && !silent.has(its);
+    if (isUntouched && pressed.has(its) && places.has(placeOf(e))) wrong.add(`deleted, yet there: ${nameOf(e)}`);
   }
   if (app.waits() > 0) wrong.add("a deletion still waits");
   return [...wrong];
