@@ -409,6 +409,7 @@ export const ar: Dict = {
     telegram: "قناة Telegram",
     telegramText: "إصدارات جديدة ونصائح قصيرة. يمكنك مراسلتنا هناك أيضًا.",
     telegramOpen: "فتح القناة",
+    githubOpen: "المشكلات والأفكار على GitHub",
     onTop: "إبقاء الأداة فوق النوافذ",
     onTopText: "وإلا فستغطيها النوافذ الأخرى.",
     hotkeyOff: "متوقف",

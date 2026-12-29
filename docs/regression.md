@@ -368,6 +368,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Upcoming first, then the past newest first. Auto: `src/shared/api/calendar-read.test.ts` "upcoming results first, nearest first; then past ones, newest first".
 - One meeting in several accounts found once. Auto: `src/model/search.test.ts` "keeps the copies of one meeting together within the 40 results".
 - A search held back while Google asked to wait goes again by itself, only to the calendars that did not answer. Auto: `src/model/search.test.ts` "says so and goes again by itself after the wait", `src/model/search.test.ts` "refused twice in a row still keeps what the others gave".
+- An event just deleted is not found, with its copy in another account and the later days of "This and following events"; "Undo" puts it back in the open results. Auto: `src/ui/Search.test.tsx` "is not found", `src/ui/Search.test.tsx` "leaves the open results, and Undo puts it back in its place without asking Google again", `src/ui/Search.test.tsx` "this and following: the earlier days are found, the later ones are not", `src/ui/Search.test.tsx` "the copy of the meeting in another account is not found either", `src/ui/Search.test.tsx` "does not come back into the open results once Google has deleted it", `src/ui/Search.test.tsx` "is not in an answer Google gave before the deletion and that comes after it", `src/ui/Search.test.tsx` "is back in the open results when Google refused to delete it", `src/ui/Search.test.tsx` "does not come back when Google refused only its copy in another account", `src/ui/Search.test.tsx` "does not come back when a space is typed after the same text", `src/ui/Search.test.tsx` "the same invitation in the calendar of someone else stays", `src/ui/Search.test.tsx` "is found again when it was brought back in Google since", `src/model/search.test.ts` "the days of a series just deleted take no room from the other matches".
 - A late answer for an older text is not shown. Auto: `src/model/search.test.ts` "a late answer for the previous text is not shown either".
 
 ### Video calls
@@ -481,6 +482,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Changes reach the other windows without a reload. Auto: `e2e/app/settings.app.mjs` "another language and time format reach the main window and the widget without a reload".
 - Launch with Windows. Auto: `e2e/app/ux.app.mjs` "launch with Windows writes and removes the Run entry", `src/ui/Settings.test.tsx` "launch with Windows shows what really happened".
 - Version and "What's new". Auto: `src/ui/Settings.test.tsx` "the version and What".
+- Help opens the issues of the project on GitHub, by keyboard too. Auto: `src/ui/Settings.test.tsx` "the GitHub issues of the app open, with nothing about the person in the address", `e2e/ui/feedback.e2e.ts` "the GitHub issues open from Help by keyboard".
 - A low window scrolls the section. Auto: `e2e/ui/settings-sections.e2e.ts` "a low window: the open section scrolls".
 
 ### Keyboard shortcuts
