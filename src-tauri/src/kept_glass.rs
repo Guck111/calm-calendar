@@ -92,7 +92,7 @@ unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, 
     let answer = unsafe { DefSubclassProc(hwnd, message, wparam, if loses_focus { NO_REPAINT } else { lparam }) };
     // the setting changed may be the contrast theme
     if loses_focus || message == WM_SETTINGCHANGE || message >= REGISTERED {
-        draw(hwnd, !contrast(), !loses_focus && has_focus(hwnd));
+        draw(hwnd, !contrast(), if loses_focus { false } else { has_focus(hwnd) });
     }
     answer
 }
@@ -240,8 +240,9 @@ mod tests {
     #[test]
     fn other_messages_pass_as_they_are() {
         let window = HiddenWindow::new(true, || false);
-        for message in [(WM_NCACTIVATE, 1, ANOTHER_WINDOW), (WM_SETTEXT, 0, 0)] {
+        for (message, text) in [((WM_SETTEXT, 1, 0), PALER_ON_LIGHT), ((WM_NCACTIVATE, 1, ANOTHER_WINDOW), DWMWA_COLOR_DEFAULT)] {
             assert_eq!(window.send(message.0, message.1, message.2).1, [message]);
+            assert_eq!(TEXT.get(), text);
         }
     }
 }
