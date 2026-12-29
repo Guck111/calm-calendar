@@ -678,7 +678,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Une fenêtre qui plante se rouvre toute seule.
-> - Le widget du bureau ne reste plus sur « Chargement… » après un démarrage lent.
+> - Le widget de bureau ne reste plus sur « Chargement… » après un démarrage lent.
 > - Un jour supprimé d’une série reste supprimé quand vous modifiez la série. Quand on ne peut pas le savoir avec certitude, l’application indique les jours qui ont pu revenir.
 > - Une série passée dans un autre fuseau horaire garde toutes ses réunions, même lorsqu’elles y tombent à une autre date.
 
@@ -1005,7 +1005,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - 異常終了したウィンドウは、自動的に開き直します。
-> - 起動に時間がかかった後、デスクトップウィジェットが「読み込み中…」のままにならなくなりました。
+> - 起動に時間がかかった後、デスクトップ ウィジェットが「読み込み中…」のままにならなくなりました。
 > - 繰り返しの予定から削除した日は、その繰り返しを変更しても削除されたままです。確実に判断できない場合は、復活した可能性のある日をアプリがお知らせします。
 > - 繰り返しの予定を別のタイムゾーンに移しても、そこで日付が変わる場合も含めて、すべての回が保たれます。
 
@@ -1225,7 +1225,7 @@ Expected rating: 3+ / Everyone.
 > - 崩溃的窗口会自动重新打开。
 > - 启动缓慢后，桌面小组件不再停留在“正在加载…”。
 > - 从重复活动中删除的日期，在你修改该系列后仍保持删除。如果无法确定，应用会列出可能又出现的日期。
-> - 移到其他时区的重复活动保留全部场次，即使它们在该时区落在另一个日期。
+> - 移到其他时区的重复活动保留所有活动，即使它们在该时区落在另一个日期。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1333,8 +1333,8 @@ Expected rating: 3+ / Everyone.
 
 > - क्रैश हुई विंडो अपने-आप वापस खुल जाती है।
 > - धीमी शुरुआत के बाद डेस्कटॉप विजेट अब “लोड हो रहा है…” पर अटका नहीं रहता।
-> - सीरीज़ से हटाया गया दिन सीरीज़ बदलने पर भी हटा रहता है। जहाँ यह पक्के तौर पर तय न हो सके, वहाँ ऐप वे दिन बताता है जो वापस आ गए हो सकते हैं।
-> - दूसरे टाइम ज़ोन में ले जाई गई सीरीज़ की सभी मीटिंग बनी रहती हैं, भले ही वहाँ उनकी तारीख़ अलग हो।
+> - शृंखला से हटाया गया दिन शृंखला बदलने पर भी हटा रहता है। जहाँ यह पक्के तौर पर तय न हो सके, वहाँ ऐप वे दिन बताता है जो शायद वापस आ गए हों।
+> - दूसरे टाइम ज़ोन में ले जाई गई शृंखला की सभी मीटिंग बनी रहती हैं, भले ही वहाँ उनकी तारीख़ अलग हो।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
