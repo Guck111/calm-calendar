@@ -1,3 +1,4 @@
+use crate::mine::Mine;
 use crate::oauth::Auth;
 use crate::telemetry;
 use tauri::{AppHandle, Manager};
@@ -18,7 +19,10 @@ pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
 pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {
     end_in_order(
         ended_on_return,
-        || prepare(app, &app.state::<Auth>()),
+        || {
+            app.state::<Mine>().close();
+            prepare(app, &app.state::<Auth>());
+        },
         || app.save_window_state(crate::SAVED_WINDOW_STATE),
         || app.exit(0),
     );
