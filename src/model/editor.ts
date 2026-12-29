@@ -444,7 +444,7 @@ const mayBeBack = sample({
 }).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
 sample({ clock: mayBeBack, fn: ({ message }) => message, target: actionFailed });
 // signed out, the account may still be in the list when the answer comes
-// Stryker disable next-line StringLiteral: until a day is named there is no such account and no such message
+// Stryker disable next-line StringLiteral,ObjectLiteral: until a day is named there is no such account and no such message
 const $named = createStore({ account: "", message: "" }).on(mayBeBack, (_, named) => named);
 sample({
   clock: $accounts,
