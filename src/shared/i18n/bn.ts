@@ -390,6 +390,7 @@ export const bn: Dict = {
     telegram: "Telegram চ্যানেল",
     telegramText: "নতুন সংস্করণ ও ছোট ছোট টিপস। সেখানেও আমাদের লিখতে পারেন।",
     telegramOpen: "চ্যানেল খুলুন",
+    githubOpen: "GitHub-এ সমস্যা ও পরামর্শ",
     onTop: "উইজেট সব উইন্ডোর ওপরে রাখুন",
     onTopText: "নইলে অন্য উইন্ডো এটিকে ঢেকে দেয়।",
     hotkeyOff: "বন্ধ",

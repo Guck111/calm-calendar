@@ -462,6 +462,7 @@ export const be: Dict = {
     telegram: "Канал у Telegram",
     telegramText: "Новыя версіі і кароткія парады. Там таксама можна напісаць нам.",
     telegramOpen: "Адкрыць канал",
+    githubOpen: "Памылкі і ідэі на GitHub",
     onTop: "Віджэт паверх вокнаў",
     onTopText: "Інакш іншыя вокны яго закрываюць.",
     hotkeyOff: "Выключана",

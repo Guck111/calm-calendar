@@ -84,6 +84,18 @@ test("Copy puts the whole letter on the clipboard and says where to send it", as
 test.describe("in Russian", () => {
   test.use({ lang: "ru" });
 
+  test("the GitHub issues open from Help by keyboard", async ({ page, t }) => {
+    await openApp(page);
+    await catchOpened(page);
+    const settings = await openSettings(page, t, "groupHelp");
+    // one Tab from the button of the Telegram channel
+    await settings.getByRole("button", { name: t.settings.telegramOpen }).focus();
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("button", { name: t.settings.githubOpen })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => opened(page)).toEqual(["https://github.com/Guck111/calm-calendar/issues"]);
+  });
+
   test("a long text does not fit into a link: it is copied, and the letter asks to paste it", async ({ page, t }) => {
     await openApp(page);
     await catchOpened(page);

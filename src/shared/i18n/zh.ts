@@ -379,6 +379,7 @@ export const zh: Dict = {
     telegram: "Telegram 频道",
     telegramText: "发布新版本和使用技巧。你也可以在那里给我们留言。",
     telegramOpen: "打开频道",
+    githubOpen: "GitHub 上的问题与建议",
     onTop: "小组件始终置顶",
     onTopText: "否则会被其他窗口遮住。",
     hotkeyOff: "关闭",
