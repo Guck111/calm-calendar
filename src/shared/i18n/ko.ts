@@ -75,6 +75,7 @@ export const ko: Dict = {
     answersNotBack: "반복 일정은 변경되었지만 일부 날짜의 참석자 응답을 복원하지 못했습니다. 다시 저장하면 복원됩니다",
     seriesNotTakenBack: "새 반복 일정을 삭제하지 못했습니다. 이날부터 일정이 두 번 표시될 수 있습니다",
     seriesChanged: "일정을 연 뒤에 반복 일정이 변경되었습니다. 아무것도 저장되지 않았습니다. 일정을 닫고 다시 여세요",
+    repeatNotInZone: "아무것도 저장되지 않았습니다. 새 시간대에서는 일정이 다른 날이 되어 반복을 정확히 옮길 수 없습니다. 반복을 다시 선택하세요",
     deletedMayBeBack: (title: string, dates: string) =>
       `“${title}”에서 삭제한 날짜가 다시 나타났을 수 있습니다: ${dates}. 확인하세요`,
     deleteNotSaved: "대기 중인 삭제를 디스크에 저장하지 못했습니다. Google에 전달될 때까지 앱을 닫지 마세요",

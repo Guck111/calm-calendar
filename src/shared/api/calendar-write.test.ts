@@ -729,7 +729,6 @@ describe("'this and following'", () => {
       ["every day started two days later, the clock kept", "RRULE:FREQ=DAILY", "2026-11-10", ["2026-11-12", "20:00"], "2026-11-13", ["2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15"]],
       ["Wednesdays started a week later", "RRULE:FREQ=WEEKLY;BYDAY=WE", "2026-11-11", ["2026-11-18", "20:00"], "2026-11-25", ["2026-11-18", "2026-11-25", "2026-12-02"]],
       ["Mondays, Wednesdays and Fridays from a Monday started on the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", "2026-11-09", ["2026-11-11", "20:00"], "2026-11-13", ["2026-11-11", "2026-11-13", "2026-11-16"]],
-      ["Mondays, Tuesdays and Thursdays from a Monday kept at the same moment", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH", "2026-11-09", ["2026-11-10", "05:00"], "2026-11-12", ["2026-11-10", "2026-11-12", "2026-11-16"]],
     ])("%s in a zone where it is the next day already: the changed day stays on its date", async (_, rule, from, [startDate, startTime], changedOne, newDays) => {
       const at = (date: string) => ({ dateTime: `${date}T20:00:00Z`, timeZone: "UTC" });
       const series = master({ iCalUID: UID, summary: "Meeting", start: at("2026-11-02"), end: undefined, recurrence: [rule] });
@@ -738,6 +737,16 @@ describe("'this and following'", () => {
       const d = occurrence(series, from, { startTime: "20:00", endTime: "20:00", originalStart: at(from) });
       await saveEvent({ ...d, baseline: bodyBaseline(d), timeZone: "Asia/Tokyo", startDate, endDate: startDate, startTime, endTime: startTime }, "following");
       expect(carriedTo()).toEqual([`${EVENTS}/${created()}_${newDays.indexOf(changedOne)}`]);
+    });
+
+    it.each([["05:00"], ["05:30"]])("Mondays, Tuesdays and Thursdays are Tuesdays, Wednesdays and Fridays in a zone where it is the next day already: the changed Thursday is the Friday, at %s", async (startTime) => {
+      const at = (date: string) => ({ dateTime: `${date}T20:00:00Z`, timeZone: "UTC" });
+      const series = master({ iCalUID: UID, summary: "Meeting", start: at("2026-11-02"), end: undefined, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH"] });
+      const newDays = ["2026-11-10", "2026-11-11", "2026-11-13"].map((date) => ({ dateTime: new Date(`${date}T${startTime}:00+09:00`).toISOString() }));
+      const created = googleWith(series, [{ ...changedDay("2026-11-12", ROOM), originalStartTime: at("2026-11-12"), start: at("2026-11-12"), end: undefined }], newDays);
+      const d = occurrence(series, "2026-11-09", { startTime: "20:00", endTime: "20:00", originalStart: at("2026-11-09") });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), timeZone: "Asia/Tokyo", startDate: "2026-11-10", endDate: "2026-11-10", startTime, endTime: startTime }, "following");
+      expect(carriedTo()).toEqual([`${EVENTS}/${created()}_2`]);
     });
 
     it.each([
