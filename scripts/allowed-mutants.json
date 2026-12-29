@@ -111,29 +111,5 @@
     "replacement": "false",
     "times": 1,
     "why": "the form is drawn only with a draft; the types need the check"
-  },
-  {
-    "line": "const yearsToCompare = ({ freq, interval }: Rule): number => (freq === \"YEARLY\" ? Math.min(12 * interval, 100) : 12);",
-    "mutator": "ConditionalExpression",
-    "original": "freq === \"YEARLY\"",
-    "replacement": "true",
-    "times": 1,
-    "why": "a longer look finds the same, only slower"
-  },
-  {
-    "line": "if (rule.freq === \"DAILY\") return { ...rule, end };",
-    "mutator": "ConditionalExpression",
-    "original": "rule.freq === \"DAILY\"",
-    "replacement": "false",
-    "times": 1,
-    "why": "the comparison finds the same, only slower"
-  },
-  {
-    "line": "if (rule.freq === \"DAILY\") return { ...rule, end };",
-    "mutator": "StringLiteral",
-    "original": "\"DAILY\"",
-    "replacement": "\"\"",
-    "times": 1,
-    "why": "the comparison finds the same, only slower"
   }
 ]

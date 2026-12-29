@@ -24,8 +24,8 @@ describe("a repeat on other dates of another zone", () => {
     expect(shiftRule(read(rule, from), fromDateKey(from), by)).toMatchObject(expected);
   });
 
-  it("a rule of every week has no first day of the week", () => {
-    expect(shiftRule(read("WEEKLY;BYDAY=MO", "2026-11-02"), fromDateKey("2026-11-02"), 1)).not.toHaveProperty("weekStartsOn");
+  it.each(["WEEKLY;BYDAY=MO", "DAILY;INTERVAL=3"])("%s gets no first day of the week", (rule) => {
+    expect(shiftRule(read(rule, "2026-11-02"), fromDateKey("2026-11-02"), 1)).not.toHaveProperty("weekStartsOn");
   });
 
   it.each([["MONTHLY;INTERVAL=12", "2026-11-02"], ["YEARLY;INTERVAL=10", "2027-03-05"], ["YEARLY;INTERVAL=1000", "2027-03-05"]])("a rare repeat, %s, is told in no time", (rule, from) => {
@@ -48,6 +48,7 @@ describe("a repeat on other dates of another zone", () => {
     ["the day after 28 February", "YEARLY", "2027-02-28", 1],
     ["the day before 1 March", "YEARLY", "2027-03-01", -1],
     ["the day before 1 March of every fifteenth year, whose first leap year is the fourth", "YEARLY;INTERVAL=15", "2027-03-01", -1],
+    ["the day before 1 March of every 180th month, whose first leap year is the fourth", "MONTHLY;INTERVAL=180", "2027-03-01", -1],
     ["the day before 1 March of every fifth year", "YEARLY;INTERVAL=5", "2027-03-01", -1],
   ])("%s has no rule", (_, rule, from, by) => {
     expect(shiftRule(read(rule, from), fromDateKey(from), by)).toBeNull();
