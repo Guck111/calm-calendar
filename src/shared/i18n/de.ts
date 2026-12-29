@@ -82,6 +82,7 @@ export const de: Dict = {
     answersNotBack: "Die Serie wurde geändert, aber die Antworten der Gäste auf einzelne Tage wurden nicht wiederhergestellt: Erneutes Speichern stellt sie wieder her",
     seriesNotTakenBack: "Die neue Serie konnte nicht entfernt werden: Ab diesem Tag werden Termine möglicherweise doppelt angezeigt",
     seriesChanged: "Die Serie hat sich geändert, seit du den Termin geöffnet hast. Es wurde nichts gespeichert: Schließe den Termin und öffne ihn erneut",
+    repeatNotInZone: "Es wurde nichts gespeichert: In der neuen Zeitzone fallen die Termine auf einen anderen Tag, und die Wiederholung lässt sich nicht genau übertragen. Wähle die Wiederholung neu",
     deletedMayBeBack: (title: string, dates: string) =>
       `In „${title}“ sind möglicherweise gelöschte Tage wieder da: ${dates}. Prüfe sie`,
     deleteNotSaved: "Das Löschen konnte nicht auf dem Datenträger gespeichert werden. Lass die App offen, bis es bei Google ankommt",

@@ -82,6 +82,7 @@ export const fr: Dict = {
     answersNotBack: "La série a été modifiée, mais les réponses des invités à certains jours n’ont pas été rétablies : enregistrer à nouveau les rétablira",
     seriesNotTakenBack: "Impossible de retirer la nouvelle série : à partir de ce jour, des événements peuvent s’afficher deux fois",
     seriesChanged: "La série a changé depuis l’ouverture de l’événement. Rien n’a été enregistré : fermez l’événement et rouvrez-le",
+    repeatNotInZone: "Rien n’a été enregistré : dans le nouveau fuseau horaire, les réunions tombent un autre jour et la répétition ne peut pas être déplacée exactement. Choisissez de nouveau la répétition",
     deletedMayBeBack: (title: string, dates: string) =>
       `Des jours supprimés de « ${title} » sont peut-être revenus : ${dates}. Vérifiez-les`,
     deleteNotSaved: "Impossible d’enregistrer la suppression sur le disque. Gardez l’application ouverte jusqu’à ce que la suppression parvienne à Google",

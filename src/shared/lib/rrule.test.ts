@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "@/shared/i18n";
 import {
   buildRecurrence,
@@ -185,6 +185,13 @@ describe("trimming a series before an occurrence", () => {
     expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"], pagoPago(11), false, "Pacific/Pago_Pago", pagoPago(4))).toEqual([
       `RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${utcStamp(new Date(pagoPago(11).getTime() - 1000))}`,
     ]);
+  });
+
+  it("so it is on a computer more than a day ahead of that zone", () => {
+    vi.stubEnv("TZ", "Pacific/Kiritimati");
+    const rule = ["RRULE:FREQ=DAILY;COUNT=5"];
+    expect(truncateBefore(rule, new Date(2026, 10, 7), true, "Pacific/Midway", new Date(2026, 10, 2))).toEqual(rule);
+    vi.unstubAllEnvs();
   });
 
   it("an all-day rule ended by a count is judged by its days, whatever the series zone", () => {

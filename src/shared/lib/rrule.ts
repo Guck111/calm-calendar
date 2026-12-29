@@ -49,6 +49,8 @@ export const monthlyNth = (d: Date): number => (nthOf(d) > 4 ? -1 : nthOf(d));
 
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
 
+const secondOf = (d: Date): number => minutesOfDay(d) * 60 + d.getSeconds();
+
 /** UNTIL from the rule → last day of occurrences by the event clock, inclusive.
  *  For timed events UNTIL is exact: 8:59:59 with a 9:00 start means "until yesterday".
  *  start — event clock (see wallClock), zone — event time zone; without it — the system time zone */
@@ -60,7 +62,12 @@ export const parseUntil = (value: string, start: Date, zone?: string): string | 
   const utc = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s));
   const until = z ? (zone ? wallClock(utc, zone) : utc) : new Date(+y, +mo - 1, +d, +h, +mi, +s);
   const day = toDateKey(until);
-  return minutesOfDay(start) > minutesOfDay(until) ? toDateKey(addCalendarDays(fromDateKey(day), -1)) : day;
+  const last = fromDateKey(day);
+  // the clocks may skip the time of the series on that day: its meeting is later then
+  const isAfterEnd = z && zone
+    ? fromZonedParts(last.getFullYear(), last.getMonth() + 1, last.getDate(), start.getHours(), start.getMinutes(), start.getSeconds(), zone) > utc
+    : secondOf(start) > secondOf(until);
+  return isAfterEnd ? toDateKey(addCalendarDays(last, -1)) : day;
 };
 
 /** UTC as 20261104T090000Z */
@@ -307,8 +314,10 @@ const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Dat
   const rule = parseRule(line, seriesClock(start, allDay, zone), zone);
   if (!rule) return isCounted(line) && (last ?? split) < split;
   const clock = (d: Date) => seriesClock(d, allDay, zone);
+  // the clocks may skip the time of the series on the day of the split: it is the first of the later ones all the same
+  const isEarlier = (d: Date) => !zone || allDay || fromWallClock(d, zone) < split;
   // Stryker disable next-line ConditionalExpression: a rule with no count has no count to reach
-  return isEndedByCount(rule) && occurrences(rule, clock(start), clock(split)).length === daysInCount(rule, clock(start));
+  return isEndedByCount(rule) && occurrences(rule, clock(start), clock(split)).filter(isEarlier).length === daysInCount(rule, clock(start));
 };
 
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".

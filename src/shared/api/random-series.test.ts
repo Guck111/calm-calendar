@@ -6,6 +6,7 @@ import { bodyBaseline, instant, type RawEvent } from "./google-events";
 import { calendarRef } from "./ref";
 import type { AppError, EventDraft, EventTime } from "./types";
 import { forgetMovesOfOthers } from "./write-queue";
+import { t } from "@/shared/i18n";
 import { toDateKey } from "@/shared/lib/date";
 import { fromZoned } from "@/shared/lib/tz";
 
@@ -88,7 +89,7 @@ const layOut = (series: Series): string[] => {
 type Kind = { rule: string; start: string; isRead: boolean };
 const kindsOf = (rules: string[], start: string, isRead = true): Kind[] => rules.map((rule) => ({ rule, start, isRead }));
 const KINDS: Kind[] = [
-  ...kindsOf(["DAILY", "DAILY;INTERVAL=3", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TH", "WEEKLY;INTERVAL=2;BYDAY=MO,WE", "WEEKLY;BYDAY=MO", "WEEKLY", "WEEKLY;INTERVAL=2;BYDAY=MO", "MONTHLY", "YEARLY",
+  ...kindsOf(["DAILY", "DAILY;INTERVAL=3", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TU,TH", "WEEKLY;BYDAY=MO,TH", "WEEKLY;INTERVAL=2;BYDAY=MO,WE", "WEEKLY;BYDAY=MO", "WEEKLY", "WEEKLY;INTERVAL=2;BYDAY=MO", "MONTHLY", "YEARLY",
     // a first day the rule does not have, and weeks that start on Sunday
     "WEEKLY;BYDAY=TU,TH", "WEEKLY;INTERVAL=2;WKST=SU;BYDAY=SU,WE"], "2026-11-02"),
   // over the weeks in March when America has changed its clocks and Europe has not
@@ -112,7 +113,7 @@ type Sent = { method: string; path: string; body: RawEvent };
 type Changed = { at: string; time?: string };
 /** deleted: the day saved may be among them, deleted on another device while the form was open */
 type Case = { kind: Kind; old: Series; deleted: string[]; changed: Changed[]; isOwn: boolean; from: string; form: EventDraft; hasOtherDays: boolean };
-const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "end", "end and date", "repeat", "repeat and date", "repeat and time", "no repeat"] as const;
+const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "zone at the same moment", "date of the zone", "end", "end and date", "repeat", "repeat and date", "repeat and time", "no repeat"] as const;
 
 type Random = ReturnType<typeof random>;
 type Change = (typeof CHANGES)[number];
@@ -137,6 +138,7 @@ const withOtherTime = (opened: EventDraft, change: Change, { clock, zone }: Seri
   const changes: Partial<Record<Change, Partial<EventDraft>>> = {
     title: { title: "Diving" }, time: atTime, date: onDate, "date and time": { ...onDate, ...atTime }, "end and date": onDate, "repeat and date": onDate, "repeat and time": atTime,
     "all day or a time": { allDay: Boolean(clock), timeZone: clock ? zone : there }, zone: { timeZone: there }, "zone and time": { timeZone: there, ...atTime },
+    "date of the zone": { timeZone: there, startDate: thereDate, endDate: thereDate, ...atTime },
     "zone at the same moment": { timeZone: there, startDate: thereDate, endDate: thereDate, startTime: thereClock, endTime: later(thereClock, 30) },
   };
   return changes[change] ?? {};
@@ -167,7 +169,7 @@ const caseOf = (seed: number): Case => {
   const numbers = random(seed);
   const { below, pick } = numbers;
   const [kind, zone] = [pick(KINDS), pick([ZONES[0], ZONES[0], "UTC", "Pacific/Auckland", "America/New_York"])];
-  const clock = pick(["08:00", "08:00", "00:15", "23:15", ""]);
+  const clock = pick(["08:00", "00:15", "23:15", "23:15", ""]);
   const at = (date: string, time = clock) => (time ? `${date} ${time}` : date);
   const lastDay = day(number(kind.start) + 24);
   const lastMoment = fromZoned(lastDay, "23:59", zone).toISOString().replace(/[-:]|\.000/g, "");
@@ -230,7 +232,7 @@ const saved = (body: RawEvent, form: EventDraft, old: Series): Series => {
   const lines = body.recurrence ?? old.lines;
   if (!body.start) return { ...old, lines };
   if (body.start.date) return { start: body.start.date, clock: "", zone: old.zone, lines };
-  const zone = form.timeZone as string;
+  const zone = body.start.timeZone ?? (form.timeZone as string);
   const [start, clock] = wall(instant(body.start) as Date, zone).split(" ");
   return { start, clock, zone, lines };
 };
@@ -297,6 +299,34 @@ const deletedWrong = ({ isOwn, old, from, hasOtherDays }: Case, { now, shown, ne
   ];
 };
 
+/** how many dates later the zone alone puts the meeting opened, when the form has it on that date */
+const daysByZone = ({ old, from, form }: Case): number => {
+  if (!old.clock || form.timeZone === old.zone || form.recurrenceChosen) return 0;
+  const there = date(wall(instant(timeOf(from, old.zone)) as Date, form.timeZone as string));
+  return there === form.startDate ? number(there) - number(date(from)) : 0;
+};
+
+/** in another zone the meetings are the same ones, each so many dates later, and so are the days changed on their own */
+const zoneWrong = (one: Case, carried: Sent[], { now, shown, newRule }: Compared): Wrong[] => {
+  const { kind, old, from, changed } = one;
+  const later = daysByZone(one);
+  if (!later) return [];
+  const horizon = day(number(old.start) + REACH[kind.rule.split(";")[0]] - 2);
+  const isNear = (d: string) => d <= horizon;
+  const onRule = layOut({ ...old, lines: old.lines.filter((line) => line.startsWith("RRULE")) });
+  const expected = [...new Set([from, ...onRule.filter((at) => at >= from)])].map((at) => day(number(date(at)) + later));
+  const isSame = expected.filter(isNear).join() === newRule.map(date).filter(isNear).join();
+  const isElsewhere = ({ at }: Changed) => {
+    const place = [day(number(date(at)) + later), now.clock].join(" ").trim();
+    return at >= from && onRule.includes(at) && shown.includes(place) && !carried.some(({ path, body }) => (body as Place).location === placeOf(at) && path.endsWith(`_${stamp(place)}`));
+  };
+  return [...(isSame ? [] : [{ what: "other meetings in the other zone" }]), ...changed.filter(isElsewhere).map(({ at }) => ({ what: "a changed day on another meeting", at }))];
+};
+
+/** the day after the 2nd Tuesday, the 28th or a rule the app cannot read has no rule: the person is asked */
+const isAsked = (one: Case, error: unknown): boolean =>
+  daysByZone(one) !== 0 && (!one.kind.isRead || /BYDAY=(2|-1)/.test(one.kind.rule) || dateOf(one.kind.start) >= 28) && (error as AppError | undefined)?.message === t.errors.repeatNotInZone;
+
 type Place = { location?: string };
 
 /** each day changed on its own goes over to its date in the new series, with its own time. Where the days move, which one it
@@ -314,7 +344,7 @@ const changedLost = ({ changed, from }: Case, carried: Sent[], { shown, newRule,
 /** The old series ends right before the new one, and the days changed on their own go over before that. Google itself puts
  *  them back when all of the series is changed. Nothing else is asked for */
 const wrongRequests = (one: Case, sent: Sent[], days: Compared): Wrong[] => {
-  if (sent[0].method !== "POST") return sent.length === 1 ? [] : [{ what: "other requests" }];
+  if (sent[0].method !== "POST") return [...(sent.length === 1 ? [] : [{ what: "other requests" }]), ...zoneWrong({ ...one, changed: [] }, [], days)];
   const { old, deleted, from } = one;
   const [carried, cut] = [sent.slice(1, -1), sent[sent.length - 1]];
   const kept = layOut({ ...old, lines: cut.body.recurrence ?? old.lines }).filter((at) => !deleted.includes(at));
@@ -326,6 +356,7 @@ const wrongRequests = (one: Case, sent: Sent[], days: Compared): Wrong[] => {
     ...(isOnlyCarried ? [] : [{ what: "other requests" }]),
     ...(areApart ? [] : [{ what: "two changed days on one" }]),
     ...(days.now.lines.length > 0 ? changedLost(one, carried, days) : []),
+    ...zoneWrong(one, carried, days),
   ];
 };
 
@@ -359,7 +390,7 @@ const SERIES = Number(import.meta.env.VITE_RANDOM_SERIES ?? 1000);
 
 it("no living meeting is ever hidden, and no deleted one is back without a word", async () => {
   const wrong: unknown[] = [];
-  let [hidden, said] = [0, 0];
+  let [hidden, said, asked] = [0, 0, 0];
   for (let seed = 0; seed < SERIES; seed++) {
     forgetMovesOfOthers([]);
     const one = caseOf(seed);
@@ -373,6 +404,10 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
     const { zone, clock } = one.old;
     // the day is not in the series any more, and it was the last one: the form may ask to open the event again
     if (!body && !layOut(one.old).includes(one.from) && (error as AppError | undefined)?.kind === "series_changed") continue;
+    if (!body && isAsked(one, error)) {
+      asked++;
+      continue;
+    }
     const named = mayBeBack.map((at) => (clock ? wall(at, zone) : toDateKey(at)));
     const result = body && !error ? judge(one, sent, named) : { wrong: [{ what: "not saved", outcome }], hidden: 0, named: 0 };
     wrong.push(...result.wrong.map((more) => ({ seed, ...more, rule: one.old.lines, zone, from: one.from, deleted: one.deleted, sent: sent.map((q) => [q.method, q.body?.start, q.body?.recurrence]) })));
@@ -383,4 +418,5 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
   // enough of the series have something to hide, and something to say
   expect(hidden).toBeGreaterThan(SERIES / 4);
   expect(said).toBeGreaterThan(SERIES / 4);
+  expect(asked).toBeGreaterThan(0);
 }, 60_000 + SERIES * 20);

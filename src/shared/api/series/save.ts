@@ -12,7 +12,7 @@ import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/sh
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
 import { withDeleted } from "./hidden-days";
-import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
+import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, needsRepeatChosen, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
@@ -64,6 +64,9 @@ export const giveAnswersBack = async (send: Send, calendarId: string, draft: Eve
   }
 };
 
+/** a time as an event has it: a request empties the fields it does not use, and a deletion saved with one is not read again */
+const asPlanned = ({ date, dateTime, timeZone }: EventTime): EventTime => (date ? { date } : { dateTime, timeZone });
+
 /** the form as the series has it after a change: the next save sends only what changed since. The hidden fields stay as
  *  opened: the copies of the meeting in other accounts still wait for a changed Do not disturb mark */
 const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial<EventDraft> => {
@@ -72,6 +75,8 @@ const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial
     // Stryker disable next-line StringLiteral: any text without the mark reads as not marked
     baseline: { ...bodyBaseline(draft), extendedProperties: draft.baseline?.extendedProperties ?? "" },
     ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}),
+    // counted from its old place, the first day would move the others once more
+    ...(patch.start ? { originalStart: asPlanned(patch.start as EventTime) } : {}),
     ...(draft.addMeet ? { addMeet: undefined } : {}),
   };
 };
@@ -164,6 +169,7 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
   // a deletion of this day and the later ones, sent before the save, has cut the series
   const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
   if (isCutOff || isRuleChanged(draft, master)) await refuse(send, calendarId, draft);
+  if (needsRepeatChosen(draft, master)) throw { kind: "other", message: t.errors.repeatNotInZone } satisfies AppError;
   const plan = planFollowing(draft, master, countBefore, days, last);
   doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {

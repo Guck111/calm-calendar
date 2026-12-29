@@ -33,6 +33,7 @@ import {
   truncateBefore,
   withWeekStart,
 } from "@/shared/lib/rrule";
+import { shiftRule } from "@/shared/lib/rule-shift";
 import { fromZoned, wallClock } from "@/shared/lib/tz";
 
 /** When a series occurrence is scheduled by the rule (originalStart), even if it was moved to another time;
@@ -92,10 +93,28 @@ export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
     : { ...parseRecurrence(d.recurrence, draftStart(d), draftZone(d)), start: draftStart(d) };
 };
 
+/** Another zone may put a meeting on another date, by itself: how many days later (earlier when negative) the meetings of
+ *  the series are there. None when the form has the opened one on any other date: the person has moved it */
+const daysByZone = (draft: EventDraft, planned: EventTime | undefined, zone: string): number => {
+  const [here, there] = [zone, draftZone(draft)].map((of) => readableWallInstant(planned, of));
+  // Stryker disable next-line LogicalOperator: both are read from one moment, so either both can be read or none
+  return here && there && draft.startDate === toDateKey(there) ? daysBetween(here, there) : 0;
+};
+
+/** An untouched rule from the new start on. Moved by the zone alone, the meetings are the same ones, each on its other date;
+ *  null when no rule says that. Otherwise the days of the rule stay, and a single one follows the start */
+const ruleFrom = (rule: Rule, from: Date, to: Date, byZone: number): Rule | null => (byZone ? shiftRule(rule, from, byZone) : followStart(rule, from, to));
+
+/** a day may have a zone of its own: until its start is changed, the series stays in its zone */
+const isStartChanged = (d: EventDraft): boolean => "start" in changedFields(draftToBody(d), d.baseline);
+
 export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
   const { rule, extra, start: from } = seriesRule(d);
   const start = draftStart(d);
-  return { rule: rule && followStart(rule, from, start), extra, start };
+  const isFilled = [d.startDate, d.startTime, d.endDate, d.endTime].every(Boolean);
+  const isMoved = isFilled && !recurrenceEdited(d) && isStartChanged(d);
+  const byZone = !isMoved ? 0 : daysByZone(d, d.originalStart, seriesZone(d, {}));
+  return { rule: rule && ruleFrom(rule, from, start, byZone), extra, start };
 };
 
 /** The rule chosen in the form. An untouched rule of a moved occurrence is shown on its new day ("every Tuesday" of a
@@ -104,26 +123,40 @@ export const withChosenRecurrence = (d: EventDraft): EventDraft => {
   if (!d.originalRecurrence) return d;
   const untouched = { ...d, recurrence: d.originalRecurrence, recurrenceChosen: false };
   const { rule, extra, start } = draftRule(untouched);
-  if (!rule) return d;
+  if (!rule) return { ...d, recurrenceChosen: true };
   const isShown = (r: Rule) => sameLines(d.recurrence, buildRecurrence(r, extra, start, d.allDay, draftZone(d)));
   return isShown(rule) || isShown(withWeekStart(rule)) ? untouched : { ...d, recurrenceChosen: true };
+};
+
+/** The untouched rule of the series as the change makes it. A save that changed the whole series may have moved its first
+ *  day, the opened one */
+const untouchedRule = (draft: EventDraft, master: RawEvent): { rule: Rule | null; extra: string[]; byZone: number } => {
+  const zone = seriesZone(draft, master);
+  const planned = draft.answersBack ? master.start : draft.originalStart;
+  const from = wallInstant(planned, zone) ?? draftStart(draft);
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, and the lines themselves are read apart
+  const { rule, extra } = parseRecurrence(master.recurrence ?? [], from, zone);
+  const byZone = daysByZone(draft, planned, zone);
+  return { rule: rule && ruleFrom(rule, from, draftStart(draft), byZone), extra, byZone };
+};
+
+/** Another zone puts the meetings on other dates, and the rule cannot say which: the person has to choose it */
+export const needsRepeatChosen = (draft: EventDraft, master: RawEvent): boolean => {
+  // dates added to a series are moments, the same ones in any zone
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule asks for none, like no lines
+  if (recurrenceEdited(draft) || !isStartChanged(draft) || !ruleLines(master.recurrence ?? []).length) return false;
+  const { rule, byZone } = untouchedRule(draft, master);
+  return byZone !== 0 && !rule;
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
  *  ("every Wednesday" → "every Thursday"), and the occurrence count is reduced by those already passed */
 export const followingRecurrence = (draft: EventDraft, master: RawEvent, countBefore: number): string[] => {
-  const original = master.recurrence ?? [];
   if (recurrenceEdited(draft)) return draft.recurrence;
-  const zone = draftZone(draft);
-  const originalZone = seriesZone(draft, master);
-  // a save that changed the whole series may have moved its first day, the opened one
-  const from = wallInstant(draft.answersBack ? master.start : draft.originalStart, originalZone) ?? draftStart(draft);
-  const to = draftStart(draft);
-  const { rule, extra } = parseRecurrence(original, from, originalZone);
-  if (!rule) return lowerCount(original, countBefore);
-  let next = followStart(rule, from, to);
-  if (next.end.kind === "count") next = { ...next, end: { kind: "count", count: Math.max(1, next.end.count - countBefore) } };
-  return buildRecurrence(next, extra, to, draft.allDay, zone);
+  const { rule, extra } = untouchedRule(draft, master);
+  if (!rule) return lowerCount(master.recurrence ?? [], countBefore);
+  const end: Rule["end"] = rule.end.kind === "count" ? { kind: "count", count: Math.max(1, rule.end.count - countBefore) } : rule.end;
+  return buildRecurrence({ ...rule, end }, extra, draftStart(draft), draft.allDay, draftZone(draft));
 };
 
 /** master event fields that carry over to the new series: attendees, video meeting, reminders… */
@@ -269,11 +302,9 @@ const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number | un
 
 /** The rules of the old series and of the new one. A rule that keeps its days keeps a changed day on its date; one
  *  whose days move with the start takes it to the occurrence at its place in the new series. Without them, an edited
- *  rule or one this app cannot follow, it moves as many days as the start did. "Every day" whose start
- *  changed its date with the time zone alone goes by place too: all its dates are other ones there */
+ *  rule or one this app cannot follow, it moves as many days as the start did. Moved by the zone alone, it goes by place
+ *  too: all the dates are other ones there */
 type Rules = { old: Rule; oldStart: Date; next: Rule; keepsDays: boolean };
-
-const isEveryDay = ({ freq, days }: Rule): boolean => freq === "DAILY" || days.length === 7;
 
 const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[], to: Date, zone: string): Rules | undefined => {
   if (recurrenceEdited(draft)) return undefined;
@@ -281,9 +312,7 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
   const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
-  // the date of the opened day in the new zone: when the zone alone changed it, or nothing did
-  const onSameDay = toDateKey(to) === toDateKey(wallInstant(draft.originalStart, draftZone(draft)) as Date);
-  return old && next ? { old, oldStart, next, keepsDays: !(onSameDay && isEveryDay(next)) && keepsDays(old, oldStart, next, to) } : undefined;
+  return old && next ? { old, oldStart, next, keepsDays: !daysByZone(draft, draft.originalStart, zone) && keepsDays(old, oldStart, next, to) } : undefined;
 };
 
 const placesInNew = (draft: EventDraft, timed: EventDraft, master: FullEvent, recurrence: string[], zone: string): PlaceInNew => {

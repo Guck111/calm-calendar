@@ -80,6 +80,7 @@ export const en: Dict = {
     answersNotBack: "The series was changed, but the guests' answers to some single days were not restored: saving again restores them",
     seriesNotTakenBack: "The new series could not be removed: from this day on events may show twice",
     seriesChanged: "The series has changed since you opened the event. Nothing was saved: close the event and open it again",
+    repeatNotInZone: "Nothing was saved: in the new time zone the meetings fall on another day, and the repeat cannot be moved exactly. Choose the repeat again",
     deletedMayBeBack: (title: string, dates: string) =>
       `Days you deleted from “${title}” may be back: ${dates}. Check them`,
     deleteNotSaved: "Couldn't save the pending deletion to disk. Keep the app open until it reaches Google",
