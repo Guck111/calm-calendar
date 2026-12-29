@@ -47,7 +47,7 @@ export const searchFx = createEffect<
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
   const byCalendar = Object.fromEntries(calendars.map((c, i) => [c.id, (settled[i] as Partial<PromiseFulfilledResult<Found>>).value]));
-  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
+  return { id, results: sortByRelevance(found, now), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
 });
 
 // an answer on its way at a sign-out may have events of the account gone
@@ -85,7 +85,7 @@ const $current = combine($found, $query, (found, query) =>
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
  *  results are not shown under the new text, so Enter can't open an event from them. What the calendar hides as deleted
  *  is not shown here either */
-export const $results = combine($current, $hidden, (found, hidden) => found && withoutHidden(found.results, hidden));
+export const $results = combine($current, $hidden, (found, hidden) => found && withoutHidden(found.results, hidden).slice(0, MAX_RESULTS));
 
 /** why the results may be missing or incomplete; null — the search went through */
 export const $searchProblem = $current.map((found) => found?.problem ?? null);

@@ -1668,12 +1668,12 @@ describe("calendar list", () => {
 
   it("a sign-out that failed keeps the search, the task being dragged, the bar of a deletion and the age of saved events", async () => {
     const task = { key: "k", account: "me@x" } as Task;
-    const lunch = ev("lunch", "owner", "me@x");
+    const [lunch, late] = ["lunch", "late lunch"].map((id) => ev(id, "owner", "me@x"));
     const scope = fork({
       values: [[$events, [lunch]]],
       handlers: [noRetry, [signOutFx, () => Promise.reject({ kind: "unavailable", message: "locked" })], [fetchStatusFx, () => null],
         [fetchCalendarsFx, () => new Promise(() => {})],
-        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id, cachedAt: { "me@x": 5 } })], [searchFx, async ({ id }: { id: number }) => ({ id, results: [lunch], failed: [] })],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id, cachedAt: { "me@x": 5 } })], [searchFx, async ({ id }: { id: number }) => ({ id, results: [late], failed: [] })],
         [persistDeleteFx, () => undefined], [undoTimerFx, () => -1]],
     });
     await allSettled(queryChanged, { scope, params: "lunch" });
@@ -1686,7 +1686,7 @@ describe("calendar list", () => {
       void allSettled(signOutFx, { scope, params });
       await new Promise((done) => setTimeout(done));
       expect(scope.getState($query)).toBe("lunch");
-      expect(scope.getState($results)).toEqual([lunch]);
+      expect(scope.getState($results)).toEqual([late]);
       expect(scope.getState($taskDrag)?.task).toBe(task);
       expect(scope.getState($undo)).toMatchObject({ kind: "deleted" });
       expect(scope.getState($cachedEventsAt)).toBe(5);
