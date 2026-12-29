@@ -752,7 +752,7 @@ describe("a deleted day is a date", () => {
     fails = (method, path) => (method === "PATCH" && path.endsWith("/s") ? { error: { kind: "google", message: "403", status: 403 } } : undefined);
     const { draft } = (await saveEditedEvent({ ...form, startDate: "2026-11-10", endDate: "2026-11-10" }, "following").catch((e: unknown) => e)) as AppError;
     expect(draft).toMatchObject({ creation: undefined });
-    expect(draft?.mayBeBack).toBeUndefined();
+    expect(draft).toHaveProperty("mayBeBack", undefined);
   });
 
   it("past the end chosen in the form no day is named", async () => {
@@ -794,6 +794,38 @@ describe("the repeat edited in a form opened before the series got another rule"
     fails = undefined;
     ask("PATCH", "/s", {}, { recurrence: [`${WEEKDAYS};COUNT=5`] });
     await expect(saveEditedEvent({ ...form, ...draft }, "following")).rejects.toMatchObject({ kind: "series_changed" });
+  });
+
+  it("a rule sent by a first try whose answer was lost is no one else's: another one can be chosen after it", async () => {
+    put();
+    let form: EventDraft = opened();
+    for (const [rule, lost] of [["DAILY", true], ["WEEKLY;BYDAY=TU", false]] as const) {
+      form = { ...form, recurrence: [`RRULE:FREQ=${rule}`], recurrenceChosen: true };
+      fails = (method) => (method === "PATCH" ? { error: { kind: "network", message: "offline" }, lost } : undefined);
+      const { draft } = (await saveEditedEvent(form, "following").catch((e: unknown) => e)) as AppError;
+      form = { ...form, ...draft };
+    }
+    fails = undefined;
+    await saveEditedEvent({ ...form, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] }, "following");
+    expect(events.find((e) => e.id === "s")?.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE"]);
+  });
+
+  it("a split whose end is not known is finished with another repeat, though another device had changed the rule: no day is lost", async () => {
+    put();
+    const form = opened("2026-11-09");
+    ask("PATCH", "/s", {}, { recurrence: [`${WEEKDAYS};COUNT=30`] });
+    let isCut = false;
+    fails = (method, path) => {
+      if (!path.endsWith("/s")) return undefined;
+      const isLost = isCut || method === "PATCH";
+      isCut ||= method === "PATCH";
+      return isLost ? { error: { kind: "network", message: "offline" }, lost: true } : undefined;
+    };
+    const { draft } = (await saveEditedEvent({ ...form, ...HALF_PAST }, "following").catch((e: unknown) => e)) as AppError;
+    expect(draft?.splitSeries).toBeDefined();
+    fails = undefined;
+    await saveEditedEvent({ ...form, ...HALF_PAST, ...draft, recurrence: ["RRULE:FREQ=DAILY"], recurrenceChosen: true }, "following");
+    expect(shown("2026-11-05", "2026-11-12")).toEqual([...november([5, 6], "08:00"), ...november([9, 10, 11, 12], "08:30")]);
   });
 
   it("the days of the week in another order are no change", async () => {

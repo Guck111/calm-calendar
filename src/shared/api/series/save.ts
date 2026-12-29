@@ -81,7 +81,8 @@ const changeWhole = async (send: Send, calendarId: string, draft: EventDraft, ma
   if (Object.keys(patch).length) {
     await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
       (e: unknown) => {
-        throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days] }) : e;
+        const sentRecurrences = [...(draft.sentRecurrences ?? []), ...(patch.recurrence ? [patch.recurrence as string[]] : [])];
+        throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days], sentRecurrences }) : e;
       },
     );
   }
@@ -117,11 +118,12 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
 };
 
 /** The form has another repeat, made of a rule the series does not have any more: it was given an end by a deletion, or
- *  changed on another device. A save sent again may find its own change */
+ *  changed on another device. A save sent again may find what an earlier one has sent. A split sent again has cut the
+ *  series itself, or may have: refused now, it would leave neither the old days nor the new ones */
 const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
   // Stryker disable next-line ArrayDeclaration: a line of no rule differs from any rule, like no lines
   const [opened, now] = [draft.originalRecurrence ?? [], master.recurrence ?? []];
-  return recurrenceEdited(draft) && !sameRule(opened, now) && !sameRule(draft.recurrence, now);
+  return !draft.splitSeries && recurrenceEdited(draft) && ![opened, draft.recurrence, ...(draft.sentRecurrences ?? [])].some((known) => sameRule(known, now));
 };
 
 const refuse = async (send: Send, draft: EventDraft): Promise<never> => {
@@ -146,9 +148,9 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<Sa
     return { ...(newSeries ? { newSeries } : {}), ...(days.length ? { mayBeBack: days } : {}) };
   } catch (e) {
     const { draft: progress } = toAppError(e);
-    // taken back whole, the split has brought no day back
+    // taken back whole, the split has brought no day back, and neither has the one before it
     const isUndone = progress && "creation" in progress && !progress.creation;
-    throw progress && !isUndone && doubts.length ? withProgress(e, { ...progress, mayBeBack: doubts }) : e;
+    throw progress && doubts.length ? withProgress(e, { ...progress, mayBeBack: isUndone ? undefined : doubts }) : e;
   }
 };
 

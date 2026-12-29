@@ -201,6 +201,8 @@ export type EventDraft = {
   answersBack?: DayAnswers[];
   /** days deleted from the series that an earlier save, whose end is not known, may have brought back */
   mayBeBack?: EventTime[];
+  /** recurrences of the whole series sent by saves whose answers were lost: Google may have any of them */
+  sentRecurrences?: string[][];
 };
 
 /** a day of a series, the guests whose answer to it a change of the series replaced, with that answer, and the same
