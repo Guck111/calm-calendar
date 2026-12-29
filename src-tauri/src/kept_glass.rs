@@ -8,7 +8,7 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmGetWindowAttribute};
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, GetForegroundWindow, SPI_GETHIGHCONTRAST, SystemParametersInfoW, WM_NCACTIVATE};
+use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, GetForegroundWindow, SPI_GETHIGHCONTRAST, SystemParametersInfoW, WM_NCACTIVATE, WM_SETTINGCHANGE};
 
 /// Where the messages registered by name begin. The window library draws the title bar anew for a chosen theme in one
 /// of its own, past this file
@@ -26,7 +26,7 @@ fn follow_with(hwnd: HWND, contrast: fn() -> bool) {
         if kept { SetWindowSubclass(hwnd, Some(kept_active), 0, contrast as usize) } else { RemoveWindowSubclass(hwnd, Some(kept_active), 0) }
     };
     if changed != 0 {
-        draw(hwnd, kept && !contrast() || unsafe { GetForegroundWindow() } == hwnd);
+        draw(hwnd, kept && !contrast() || has_focus(hwnd));
     } else if kept {
         log::warn!("glass: Windows refused to keep it without the focus");
     }
@@ -37,6 +37,10 @@ fn has_acrylic(hwnd: HWND) -> bool {
     let mut backdrop = 0;
     let read = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE as u32, (&raw mut backdrop).cast(), size_of_val(&backdrop) as u32) };
     read == 0 && backdrop == DWMSBT_TRANSIENTWINDOW
+}
+
+fn has_focus(hwnd: HWND) -> bool {
+    unsafe { GetForegroundWindow() == hwnd }
 }
 
 fn draw(hwnd: HWND, active: bool) {
@@ -52,20 +56,20 @@ fn contrast_theme() -> bool {
 
 unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, contrast: usize) -> LRESULT {
     let contrast = unsafe { std::mem::transmute::<usize, fn() -> bool>(contrast) };
-    let loses_focus = message == WM_NCACTIVATE && wparam == 0;
-    if !loses_focus && message < REGISTERED || contrast() {
-        return unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
-    }
+    let loses_focus = message == WM_NCACTIVATE && wparam == 0 && !contrast();
     // the window library still learns that the focus is gone
     let answer = unsafe { DefSubclassProc(hwnd, message, wparam, if loses_focus { NO_REPAINT } else { lparam }) };
-    draw(hwnd, true);
+    // the setting changed may be the contrast theme
+    if loses_focus || message == WM_SETTINGCHANGE || message >= REGISTERED {
+        draw(hwnd, !contrast() || has_focus(hwnd));
+    }
     answer
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::ptr::null;
     use windows_sys::Win32::Graphics::Dwm::{DWMSBT_NONE, DwmSetWindowAttribute};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -153,6 +157,17 @@ mod tests {
             assert!(!window.drawn_active(), "{acrylic}");
             window.send(NEW_THEME, 0, 0);
             assert!(!window.drawn_active(), "{acrylic}");
+        }
+    }
+
+    #[test]
+    fn a_contrast_theme_switched_on_or_off_while_another_window_has_the_focus_is_followed_at_once() {
+        thread_local!(static CONTRAST: Cell<bool> = const { Cell::new(false) });
+        let window = HiddenWindow::new(true, || CONTRAST.get());
+        for on in [true, false] {
+            CONTRAST.set(on);
+            assert_eq!(window.send(WM_SETTINGCHANGE, 0, 0).1, [(WM_SETTINGCHANGE, 0, 0)]);
+            assert_eq!(window.drawn_active(), !on);
         }
     }
 
