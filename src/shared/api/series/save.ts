@@ -127,8 +127,10 @@ const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
   return !draft.splitSeries && recurrenceEdited(draft) && ![opened, draft.recurrence, ...(draft.sentRecurrences ?? [])].some((known) => sameRule(known, now));
 };
 
-const refuse = async (send: Send, draft: EventDraft): Promise<never> => {
+const refuse = async (send: Send, calendarId: string, draft: EventDraft): Promise<never> => {
   const error: AppError = { kind: "series_changed", message: t.errors.seriesChanged };
+  // the form is to be closed: the answers an earlier try took from the days go back first
+  await giveAnswersBack(send, calendarId, draft, [], {});
   if (!draft.creation) throw error;
   // the new series an earlier try may have made is not wanted either
   await removeCreated(send, draft.creation, notify(draft));
@@ -161,7 +163,7 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
   const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
   // a deletion of this day and the later ones, sent before the save, has cut the series
   const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
-  if (isCutOff || isRuleChanged(draft, master)) await refuse(send, draft);
+  if (isCutOff || isRuleChanged(draft, master)) await refuse(send, calendarId, draft);
   const plan = planFollowing(draft, master, countBefore, days, last);
   doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {

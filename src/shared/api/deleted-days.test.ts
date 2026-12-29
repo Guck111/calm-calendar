@@ -837,6 +837,18 @@ describe("the repeat edited in a form opened before the series got another rule"
     expect(shown("2026-11-05", "2026-11-12")).toEqual([...november([5, 6], "08:00"), ...november([9, 10, 11, 12], "08:30")]);
   });
 
+  it("a refused second try gives the guests' answers of single days back, which the first one took", async () => {
+    const [me, asked] = [{ email: ME, self: true, organizer: true, responseStatus: "accepted" as const }, { ...GUEST, responseStatus: "needsAction" as const }];
+    put({ attendees: [me, asked], organizer: { email: ME, self: true } });
+    const form = { ...opened(), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TH"], recurrenceChosen: true };
+    const waiting = { answersBack: [{ id: "s_20261105T070000Z", guests: [{ ...GUEST, responseStatus: "declined" as const }], series: [asked] }], sentRecurrences: [["RRULE:FREQ=DAILY"]] };
+    ask("PATCH", "/s", {}, { recurrence: [`${WEEKDAYS};COUNT=20`] });
+    await expect(saveEditedEvent({ ...form, ...waiting }, "following")).rejects.toMatchObject({ kind: "series_changed" });
+    const guests = daysOf().find((day) => planned(day) === "2026-11-05")?.attendees;
+    expect(guests?.find(({ email }) => email === GUEST.email)?.responseStatus).toBe("declined");
+    expect(events.find((e) => e.id === "s")?.recurrence).toEqual([`${WEEKDAYS};COUNT=20`]);
+  });
+
   it("the days of the week in another order are no change", async () => {
     put();
     const form = opened();
