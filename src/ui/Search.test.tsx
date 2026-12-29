@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import { allSettled, type Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $opened } from "@/model/editor";
+import { allSettled, scopeBind, type Scope } from "effector";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { $opened, deleteClicked, deleteFx, eventOpened, loadSeriesFx, scopeChosen } from "@/model/editor";
+import { eventsChanged } from "@/model/events";
 import { $query, queryChanged, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
+import "@/model/undo";
+import { undoClicked, undoDismissed, undoTimerFx } from "@/model/undo-bar";
 import { $cursor, $view } from "@/model/view";
+import * as bridge from "@/shared/api/bridge";
+import { onEventsChanged } from "@/shared/api/changes";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { formatShortDate, formatTime } from "@/shared/lib/date";
-import { appScope, event, renderIn } from "./app-scope.test-utils";
+import { appScope, event, ME, renderIn, WORK, WORK_CAL } from "./app-scope.test-utils";
 import { openLayer } from "./layers";
 import { Search } from "./Search";
+
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof bridge>()), googleRequest: vi.fn() }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -294,5 +301,147 @@ describe("getting to the search", () => {
     await show();
     cleanup();
     expect(fireEvent.keyDown(document.body, { key: "f", code: "KeyF", ctrlKey: true })).toBe(true);
+  });
+});
+
+describe("a deleted event", () => {
+  const lesson = (day: number) =>
+    event({
+      key: `y${day}`,
+      id: `y${day}`,
+      title: `Yoga ${day}`,
+      recurring: true,
+      recurringEventId: "y",
+      start: new Date(2027, 0, day, 7),
+      end: new Date(2027, 0, day, 8),
+      originalStart: { dateTime: new Date(2027, 0, day, 7).toISOString() },
+    });
+  const series = { id: "y", recurrence: ["RRULE:FREQ=WEEKLY"], start: { dateTime: lesson(4).start.toISOString() }, end: { dateTime: lesson(4).end.toISOString() } };
+  /** refused: the calendars Google lets nothing be deleted in */
+  const searchOf = async (results: CalendarEvent[], { refused = [] as string[], answered = Promise.resolve() } = {}) => {
+    const google = vi.mocked(bridge.googleRequest).mockReset();
+    google.mockImplementation(async (account, method) => {
+      if (method === "GET") return series as never;
+      if (refused.includes(account)) throw { kind: "google", status: 403, message: "Forbidden" };
+      return null as never;
+    });
+    const changes = () => google.mock.calls.filter(([, method]) => method !== "GET");
+    const search = vi.fn(({ id }: { id: number }) => answered.then(() => ({ id, results, failed: [] })));
+    const scope = await appScope({
+      handlers: [[searchFx, search], [loadSeriesFx, () => new Promise(() => {})], [undoTimerFx, () => -1]],
+    });
+    onTestFinished(onEventsChanged(scopeBind(eventsChanged, { scope })));
+    renderIn(scope, <Search />);
+    const remove = (e: CalendarEvent, following = false) =>
+      act(async () => {
+        const [open, askToDelete, choose] = [scopeBind(eventOpened, { scope }), scopeBind(deleteClicked, { scope }), scopeBind(scopeChosen, { scope })];
+        open(e);
+        askToDelete();
+        if (following) choose("following");
+      });
+    const press = (button: typeof undoClicked) => () => act(async () => scopeBind(button, { scope })());
+    const sendNow = async () => {
+      await press(undoDismissed)();
+      await act(async () => vi.waitFor(() => expect(scope.getState(deleteFx.pending)).toBe(false)));
+      expect(changes()).not.toEqual([]);
+    };
+    return { search, changes, remove, undo: press(undoClicked), sendNow };
+  };
+  const titles = () => screen.queryAllByRole("option").map((o) => o.lastElementChild?.textContent);
+
+  it("is not found", async () => {
+    const { remove, changes } = await searchOf([dentist, trip]);
+    await remove(dentist);
+    await type("den");
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+    expect(changes()).toEqual([]);
+  });
+
+  it("leaves the open results, and Undo puts it back in its place without asking Google again", async () => {
+    const { remove, undo, search } = await searchOf([dentist, trip]);
+    await type("den");
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+    await remove(dentist);
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+    await undo();
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("this and following: the earlier days are found, the later ones are not", async () => {
+    const { remove } = await searchOf([lesson(4), lesson(11), lesson(18)]);
+    await remove(lesson(11), true);
+    await type("yoga");
+    expect(titles()).toEqual(["Yoga 4"]);
+  });
+
+  it("the copy of the meeting in another account is not found either", async () => {
+    const copy = event({ key: "w", id: "w", calendarId: WORK_CAL, account: WORK });
+    const { remove } = await searchOf([copy, trip]);
+    await remove({ ...dentist, alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true }] });
+    await type("den");
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+  });
+
+  it("does not come back into the open results once Google has deleted it", async () => {
+    const { remove, sendNow, search } = await searchOf([lesson(4), lesson(11), lesson(18)]);
+    await type("yoga");
+    await remove(lesson(11), true);
+    await sendNow();
+    expect(titles()).toEqual(["Yoga 4"]);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not in an answer Google gave before the deletion and that comes after it", async () => {
+    let answer = () => {};
+    const { remove, sendNow } = await searchOf([dentist, trip], { answered: new Promise((done) => (answer = done)) });
+    await type("den");
+    await remove(dentist);
+    await sendNow();
+    await act(async () => answer());
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+  });
+
+  it("does not come back when Google refused only its copy in another account", async () => {
+    const { remove, sendNow } = await searchOf([dentist, trip], { refused: [WORK] });
+    await type("den");
+    await remove({ ...dentist, alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true }] });
+    await sendNow();
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+  });
+
+  it("does not come back when a space is typed after the same text", async () => {
+    const { remove, sendNow } = await searchOf([dentist, trip]);
+    await type("den");
+    await remove(dentist);
+    await sendNow();
+    fireEvent.change(box(), { target: { value: "den " } });
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+  });
+
+  it("the same invitation in the calendar of someone else stays", async () => {
+    const theirs = { ...dentist, key: "theirs", title: "Dentist of Ann", calendarId: `${WORK}\u0000ann@example.com`, account: WORK };
+    const { remove, sendNow } = await searchOf([dentist, theirs]);
+    await type("den");
+    await remove(dentist);
+    await sendNow();
+    expect(titles()).toEqual(["Dentist of Ann"]);
+  });
+
+  it("is found again when it was brought back in Google since", async () => {
+    const { remove, sendNow } = await searchOf([dentist, trip]);
+    await remove(dentist);
+    await sendNow();
+    await type("den");
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+  });
+
+  it("is back in the open results when Google refused to delete it", async () => {
+    const { remove, sendNow } = await searchOf([dentist, trip], { refused: [ME] });
+    await type("den");
+    await remove(dentist);
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+    await sendNow();
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
   });
 });
