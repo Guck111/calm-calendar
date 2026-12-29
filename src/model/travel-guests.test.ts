@@ -207,6 +207,7 @@ describe("guests", () => {
     await saveEvent({ ...fromEvent(meeting()), id: undefined, guests: [{ email: "anna@example.com" }] });
     expect(call("POST")?.[3]).toEqual({ sendUpdates: "all" });
     googleRequest.mockClear();
+    googleRequest.mockResolvedValue({ id: "e" });
     await deleteOccurrence(fromEvent(meeting()), "this");
     expect(call("DELETE")?.[3]).toEqual({ sendUpdates: "all" });
   });

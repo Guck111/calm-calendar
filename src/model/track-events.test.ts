@@ -282,11 +282,12 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     errors.mockRestore();
   });
 
-  it("counts a deletion that found its series cut elsewhere, not one that failed otherwise or only in a copy", async () => {
+  it("counts a deletion that found its series cut elsewhere, not one that failed otherwise, only in a copy, or found an event of another kind", async () => {
     const refused = (error: object) =>
       allSettled(deleteFx, { scope: journaled(() => Promise.reject(error)), params: { draft: yoga(15), scope: "this" } });
     await refused({ kind: "series_changed", message: "cut", account: "work@example.com" });
     await refused({ kind: "google", message: "403: Forbidden", status: 403 });
+    await refused({ kind: "series_changed", message: "made a series", otherKind: true });
     expect(outcomes()).toEqual([]);
     await refused({ kind: "series_changed", message: "cut" });
     expect(outcomes()).toEqual([["pending_delete", { outcome: "dropped_series_cut" }]]);
