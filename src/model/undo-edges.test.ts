@@ -15,7 +15,7 @@ import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, copiesL
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
 import { $deleteJournal, $leftoverDeletes, persistDeleteFx } from "./undo";
-import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo-bar";
+import { $undo, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo-bar";
 import { restoreMoveFx } from "./undo-move";
 
 vi.mock("@/shared/api/event-save", async (original) => ({
@@ -94,6 +94,42 @@ describe("the bar's timer", () => {
     await allSettled(scope);
     expect(deleted.map((c) => c.draft.id)).toEqual(["dentist"]);
     expect(scope.getState($undo)).toBeNull();
+  });
+
+  it("the time left after a pause does not end the bar under the mouse again", async () => {
+    const timers = manualTimers();
+    const deleted: Change[] = [];
+    const scope = fork({ values: [[$events, [dentist]]], handlers: [[undoTimerFx, timers.handler], [deleteFx, (c: Change) => void deleted.push(c)]] });
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    scopeBind(undoPaused, { scope })();
+    scopeBind(undoResumed, { scope })();
+    scopeBind(undoPaused, { scope })();
+    timers.end(timers.tokens().at(-1) as number);
+    await new Promise((done) => setTimeout(done));
+    expect(deleted).toEqual([]);
+    expect(scope.getState($undo)).toMatchObject({ kind: "deleted" });
+  });
+
+  it("ends the bar of a move too, and after the bar was closed does nothing", async () => {
+    // effector tells of an error in a step only there
+    const errors = vi.spyOn(console, "error");
+    const timers = manualTimers();
+    const scope = fork({ values: [[$events, [dentist]]], handlers: [[undoTimerFx, timers.handler], [moveFx, () => undefined]] });
+    const move = async () => {
+      void allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
+      await vi.waitFor(() => expect(scope.getState($undo)).toMatchObject({ kind: "moved" }));
+      return timers.tokens().at(-1) as number;
+    };
+    timers.end(await move());
+    await vi.waitFor(() => expect(scope.getState($undo)).toBeNull());
+    const closed = await move();
+    scopeBind(undoDismissed, { scope })();
+    timers.end(closed);
+    scopeBind(undoExpired, { scope })(closed);
+    await allSettled(scope);
+    expect(scope.getState($undo)).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 
