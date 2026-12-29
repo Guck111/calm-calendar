@@ -1,0 +1,166 @@
+// Sends a deletion that waited to Google. What stands at its addresses now decides, the organizer's first: not read, it
+// waits; empty, it is done; another event, the whole deletion ends; the same one, it goes.
+import { fromOf, inOneMessage, type From, type Write } from "./changes";
+import { toAppError, triedAgainLater } from "./bridge";
+import { api, deletedBefore, getEvent, one } from "./event-requests";
+import { knownZone } from "./event-time";
+import { type FullEvent, instant, organizesIt, type RawEvent } from "./google-events";
+import type { Page } from "./pages";
+import { splitRef } from "./ref";
+import { noOccurrenceFrom, sameLines, trimBefore } from "./series/plan";
+import { lastFromGoogle } from "./series/read";
+import type { AppError, EventTime, Scope } from "./types";
+import { afterEarlierWrites } from "./write-queue";
+import { t } from "@/shared/i18n";
+import { addDays, toDateKey } from "@/shared/lib/date";
+import { logError } from "@/shared/lib/log";
+import { rdateInstants } from "@/shared/lib/rrule";
+import { wallClock } from "@/shared/lib/tz";
+
+/** day: of a series; organizes: not there when only Google can tell */
+export type Address = { calendarId: string; id: string; day?: { series: string; from: From }; organizes?: boolean };
+/** Why it is another event. to: where the series has its day of that date now */
+type Other = { why: "series" | "single" | "changed" } | { why: "moved"; to: EventTime };
+type Stands = "empty" | { other: Other } | { remove: (write: Write) => Promise<unknown> };
+type IsListed = (calendarId: string) => boolean;
+
+/** 404 alone does not tell a deleted event from a calendar the account may not see any more */
+const unlessGone = (calendarId: string, isListed: IsListed) => (e: unknown): undefined => {
+  const error = toAppError(e);
+  if (!deletedBefore(error) && !(error.status === 404 && isListed(calendarId))) throw error;
+};
+
+const read = async (calendarId: string, id: string, isListed: IsListed): Promise<FullEvent | undefined> => {
+  const event = await getEvent(calendarId, id).catch(unlessGone(calendarId, isListed));
+  if (event !== undefined && !(event as FullEvent | null)?.id) {
+    logError("Google did not tell what the event to delete is");
+    throw { kind: "other", internal: true, message: t.errors.network } satisfies AppError;
+  }
+  return event;
+};
+const isAlive = (event: FullEvent | undefined): event is FullEvent => event !== undefined && event.status !== "cancelled";
+
+/** by the clock of the series, not of the computer */
+const dateOf = (from: From, zone: string): string => ("day" in from ? from.day : toDateKey(wallClock(new Date(from.at), zone)));
+
+const isSeries = (event: FullEvent): boolean => event.recurrence !== undefined && event.recurrence.length > 0;
+const emailsOf = ({ organizes }: Address, event: FullEvent) => ((organizes ?? organizesIt(event)) ? { sendUpdates: "all" } : undefined);
+const wholeOf = (address: Address, event: FullEvent): Stands =>
+  ({ remove: ({ send }) => send(address.calendarId, "DELETE", one(event.id), emailsOf(address, event)) });
+
+const standsAt = async (address: Address, scope: Scope, isListed: IsListed): Promise<Stands> => {
+  const { calendarId, id, day } = address;
+  if (day) return dayStandsAt(address, day, scope, isListed);
+  const event = await read(calendarId, id, isListed);
+  if (!isAlive(event)) return "empty";
+  return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event);
+};
+
+const dayStandsAt = async (address: Address, { series: id, from }: NonNullable<Address["day"]>, scope: Scope, isListed: IsListed): Promise<Stands> => {
+  const { calendarId } = address;
+  const series = await read(calendarId, id, isListed);
+  if (isAlive(series) && !isSeries(series)) return { other: { why: "single" } };
+  const chosen = await read(calendarId, address.id, isListed);
+  // the id of a day is made of its moment. A cancelled day names its series too, but not once the series goes at another time
+  const isThere = chosen?.recurringEventId === id;
+  // the account may be invited to this day alone and not see the series
+  if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen);
+  if (!isAlive(series)) return "empty";
+  const zone = knownZone(series.start?.timeZone) ?? "UTC";
+  if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
+  const to = await sameDate(calendarId, series, from, zone, scope);
+  return to ? { other: { why: "moved", to } } : "empty";
+};
+
+/** The day the series has on the date now, for "this and following" any from it on: something is left, but not what was
+ *  deleted */
+const sameDate = async (calendarId: string, series: FullEvent, from: From, zone: string, scope: Scope): Promise<EventTime | undefined> => {
+  const near = "day" in from ? new Date(`${from.day}T00:00:00Z`) : new Date(from.at);
+  const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(series.id)}/instances`, {
+    timeMin: addDays(near, -2).toISOString(), ...(scope === "this" ? { timeMax: addDays(near, 3).toISOString() } : {}),
+  });
+  const date = dateOf(from, zone);
+  const isLeft = (day: RawEvent) => {
+    const own = dateOf(fromOf(day.originalStartTime, new Date(NaN)), zone);
+    return scope === "this" ? own === date : own >= date;
+  };
+  return page.items?.find(isLeft)?.originalStartTime;
+};
+
+const cutAt = async (calendarId: string, series: FullEvent, from: From, zone: string, emails: Record<string, string> | undefined): Promise<Stands> => {
+  const at = instant("day" in from ? { date: from.day } : { dateTime: new Date(from.at).toISOString() }, zone) as Date;
+  const first = instant(series.start, zone) as Date;
+  const lines = series.recurrence as string[];
+  const isFirst = at <= first && !rdateInstants(lines, zone).some((added) => added < at);
+  if (isFirst) return { remove: ({ send }) => send(calendarId, "DELETE", one(series.id), emails) };
+  const last = await lastFromGoogle(calendarId, series, zone);
+  const recurrence = at > first ? trimBefore(series, at, zone, last) : lines;
+  if (sameLines(recurrence, lines)) return noOccurrenceFrom(series, at, zone, last) ? "empty" : { other: { why: "changed" } };
+  return {
+    remove: async ({ send, goes }) => {
+      await send(calendarId, "PATCH", one(series.id), emails, { recurrence });
+      goes({ calendarId, series: series.id, from });
+    },
+  };
+};
+
+/** ends: for all addresses; it is over, with the reason or without a word. waits: these addresses, to be tried again */
+export type Sent = { ends?: { other?: Other }; done: Address[]; refused: { address: Address; error: AppError }[]; waits: Address[] };
+type Asked = {
+  copies: Address[];
+  scope: Scope;
+  isListed: IsListed;
+  /** the account is in the app and signed in */
+  isReached: (account: string) => boolean;
+  /** asked right before each request: the person may have taken the deletion back */
+  isWanted: () => boolean;
+};
+
+/** Behind the earlier writes of all its events. The copies of a meeting often have one id: each is entered once and always
+ *  in one order, or a deletion would wait for itself */
+const afterEarlierWritesOfAll = <T>(copies: Address[], write: () => Promise<T>): Promise<T> =>
+  [...new Set(copies.map(({ id, day }) => day?.series ?? id))].sort().reduceRight((next, id) => () => afterEarlierWrites(id, next), write)();
+
+export const sendDeletion = (asked: Asked): Promise<Sent> =>
+  afterEarlierWritesOfAll(asked.copies, () => inOneMessage(api, (write) => sendNow(write, asked)));
+
+const sendNow = async (write: Write, { copies, scope, isListed, isReached, isWanted }: Asked): Promise<Sent> => {
+  const sent: Sent = { done: [], refused: [], waits: [] };
+  const isOrganizer = ({ organizes }: Address) => organizes === true;
+  const inOrder = [...copies].sort((a, b) => Number(isOrganizer(b)) - Number(isOrganizer(a)));
+  const failed = (address: Address, e: unknown): void => {
+    const error = toAppError(e);
+    if (triedAgainLater(error)) sent.waits.push(address);
+    else sent.refused.push({ address, error });
+  };
+
+  const found = new Map<Address, Stands>();
+  for (const address of inOrder) {
+    if (!isReached(splitRef(address.calendarId).account)) sent.waits.push(address);
+    else {
+      try {
+        found.set(address, await standsAt(address, scope, isListed));
+      } catch (e) {
+        failed(address, e);
+      }
+    }
+    if (isOrganizer(address) && !found.has(address)) return { ...sent, waits: sent.refused.length > 0 ? [] : copies };
+  }
+  const same = new Map<Address, Exclude<Stands, { other: Other }>>();
+  for (const [address, stands] of found) {
+    if (stands !== "empty" && "other" in stands) return { ...sent, ends: { other: stands.other } };
+    same.set(address, stands);
+  }
+  for (const [address, stands] of same) {
+    if (!isWanted()) return sent;
+    try {
+      const isGone = stands === "empty" || (await stands.remove(write).then(() => false, (e: unknown) => unlessGone(address.calendarId, isListed)(e) ?? true));
+      if (isGone && isOrganizer(address)) return { ...sent, ends: {} };
+      sent.done.push(address);
+    } catch (e) {
+      failed(address, e);
+      if (isOrganizer(address)) return { ...sent, waits: sent.refused.length > 0 ? [] : copies };
+    }
+  }
+  return sent;
+};

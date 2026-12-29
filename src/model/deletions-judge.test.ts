@@ -1,10 +1,21 @@
 // The judge judged: it finds the three ways the list of decisions (stopped on 2026-12-29) deleted a meeting the person had
 // kept, and has nothing to say against the four lines of the new rule.
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { sendDeletion } from "@/shared/api/deletion-send";
+import { type RawEvent, toCalendarEvent } from "@/shared/api/google-events";
 import { afterEarlierWrites } from "@/shared/api/write-queue";
-import type { AppError } from "@/shared/api/types";
+import type { AppError, CalendarEvent } from "@/shared/api/types";
+import { type Deletion, deletionOf, takes } from "./deletion";
+import { fromEvent } from "./event-draft";
 import { A, anyChain, judged, settle, type Step, type Subject, type There, type World } from "./deletions-judge.test-utils";
+
+const google = vi.hoisted(() => ({ world: undefined as World | undefined }));
+vi.mock("@/shared/api/bridge", async (original) => ({
+  ...(await original<typeof import("@/shared/api/bridge")>()),
+  googleRequest: (...asked: [string, string, string]) => google.world?.request("deletion", ...asked),
+}));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
 type Raw = Record<string, unknown> & { recurrence?: string[] };
 type Address = { calendar: string; account: string; id: string; day?: { series: string; at: number }; organizes: boolean; done?: true };
@@ -14,19 +25,98 @@ type Waiting = { from: boolean; addresses: Address[]; failed?: true };
 type Old = "queued" | "follows" | "again";
 
 const planned = ({ raw }: There) => Date.parse(String((raw.originalStartTime as { dateTime?: string } | undefined)?.dateTime));
-const takes = ({ from, addresses }: Waiting, e: There) =>
+const isTakenBy = ({ from, addresses }: Waiting, e: There) =>
   addresses.some((a) => a.calendar === e.calendar && (a.day
     ? e.raw.recurringEventId === a.day.series && (from ? planned(e) >= a.day.at : planned(e) === a.day.at)
     : e.raw.id === a.id));
 
-const sketch = (old?: Old) => (world: World): Subject => {
-  let list: Waiting[] = [];
+type Press = (e: There, body: object, takesBack?: true) => boolean;
+/** what is the same by the old rule and by the new one: the screen, and the changes that go to Google in their turn */
+const pressesOn = (world: World, isTaken: (e: There) => boolean, takeBack: (e: There) => void) => {
   let screen: There[] = [];
-  const busy = new Set<Waiting>();
   const moving: unknown[] = [];
+  const inTurn = (id: unknown, method: string, e: There, path: string, query: Record<string, string>, body?: object) =>
+    afterEarlierWrites(String(id), () => world.request("change", e.account, method, `/calendar/v3/calendars/${encodeURIComponent(e.calendar)}/events/${path}`, query, body as never)).catch(() => {});
+  const change: Press = (e, body, takesBack) => {
+    if (isTaken(e)) return false;
+    if (takesBack) takeBack(e);
+    void inTurn(e.raw.recurringEventId ?? e.raw.id, "PATCH", e, String(e.raw.id), {}, body);
+    return true;
+  };
+  return {
+    seen: () => screen.filter((e) => !isTaken(e)),
+    isMoving: (e: There) => moving.includes(e.raw.id),
+    read: () => {
+      if (world.network) screen = [...screen.filter((e) => !world.shows(e) && world.signedIn.length < 2), ...world.present().filter(world.shows)];
+    },
+    recolor: (e: There) => change(e, { colorId: "2" }, true),
+    rename: (e: There) => change(e, { description: "renamed" }),
+    move: (e: There) => {
+      moving.push(e.raw.id);
+      takeBack(e);
+      void inTurn(e.raw.id, "POST", e, `${String(e.raw.id)}/move`, { destination: e.calendar === A ? "sport" : A }).finally(() => moving.splice(moving.indexOf(e.raw.id), 1));
+      return true;
+    },
+  };
+};
+
+/** The new rule with the code of the app: the record, what it takes, and what is sent */
+const theApp = (world: World): Subject => {
+  google.world = world;
+  let list: Deletion[] = [];
+  const busy = new Set<Deletion>();
+  /** its request has left: too late to take it back */
+  const left = new Set<Deletion>();
+  const eventOf = ({ account, calendar, raw }: There) => toCalendarEvent(`${account}\u0000${calendar}`, raw as RawEvent) as CalendarEvent;
+  const presses = pressesOn(world, (e) => list.some((w) => takes(w, eventOf(e))), () => {});
+  const send = async (w: Deletion) => {
+    if (busy.has(w)) return;
+    busy.add(w);
+    const { ends, done } = await sendDeletion({
+      copies: w.copies.filter(({ state }) => state !== "done"), scope: w.scope, isListed: () => true,
+      isReached: (account) => world.signedIn.some((email) => email === account), isWanted: () => list.includes(w) && left.add(w).has(w),
+    });
+    busy.delete(w);
+    left.delete(w);
+    for (const copy of w.copies) if (done.includes(copy)) copy.state = "done";
+    if (ends || w.copies.every(({ state }) => state === "done")) list = list.filter((other) => other !== w);
+  };
+  return {
+    ...presses,
+    sees: presses.seen,
+    delete: (e, scope) => {
+      if (presses.isMoving(e)) return false;
+      const alsoIn = presses.seen().filter((c) => c.meeting === e.meeting && c.day === e.day && c.calendar !== e.calendar).map((c) => {
+        const { id, calendarId, recurringEventId, organizerSelf } = eventOf(c);
+        return { id, calendarId, recurringEventId, own: true as const, notifiesGuests: organizerSelf !== false };
+      });
+      const event = eventOf(e);
+      list.push(deletionOf({ draft: { ...fromEvent(event), guests: event.organizerSelf === false ? undefined : [], alsoIn }, scope }, String(list.length)));
+      return true;
+    },
+    undo: () => {
+      const last = list.filter((w) => !left.has(w)).at(-1);
+      list = list.filter((w) => w !== last);
+      return last !== undefined;
+    },
+    refresh: async () => {
+      presses.read();
+      for (const w of list) void send(w);
+      await settle();
+    },
+    waits: () => list.length,
+  };
+};
+
+/** The old rules: what is deleted is seen again once its request has failed, and a change of it takes the deletion back */
+const sketch = (old: Old) => (world: World): Subject => {
+  let list: Waiting[] = [];
+  const busy = new Set<Waiting>();
   const ask = (by: string, { account, calendar }: Pick<Address, "account" | "calendar">, method: string, id: string, body?: object) =>
     world.request(by, account, method, `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events/${id}`, {}, body as never) as Promise<Raw>;
-  const isHidden = (e: There) => list.some((w) => !(old && w.failed) && takes(w, e));
+  const isHidden = (e: There) => list.some((w) => !w.failed && isTakenBy(w, e));
+  const takeBack = (e: There) => (list = list.filter((w) => !isTakenBy(w, e)));
+  const presses = pressesOn(world, isHidden, takeBack);
 
   const unlessGone = (e: unknown): "empty" => {
     if ([404, 410].includes((e as AppError).status ?? 0)) return "empty";
@@ -91,31 +181,16 @@ const sketch = (old?: Old) => (world: World): Subject => {
       busy.delete(w);
     }
   };
-  const change = (e: There, body: object, takesBack: (w: Waiting) => boolean) => {
-    if (isHidden(e)) return false;
-    if (old) list = list.filter((w) => !takesBack(w));
-    void afterEarlierWrites(String(e.raw.recurringEventId ?? e.raw.id), () => ask("change", e, "PATCH", String(e.raw.id), body)).catch(() => {});
-    return true;
-  };
-
   return {
-    sees: () => screen.filter((e) => !isHidden(e)),
-    recolor: (e) => change(e, { colorId: "2" }, (w) => takes(w, e)),
-    move: (e) => {
-      const to = e.calendar === A ? "sport" : A;
-      moving.push(e.raw.id);
-      void afterEarlierWrites(String(e.raw.id), () => world.request("change", A, "POST", `/calendar/v3/calendars/${encodeURIComponent(e.calendar)}/events/${String(e.raw.id)}/move`, { destination: to }))
-        .catch(() => {}).finally(() => moving.splice(moving.indexOf(e.raw.id), 1));
-      if (old) list = list.filter((w) => !takes(w, e));
-      return true;
-    },
+    ...presses,
+    sees: presses.seen,
     rename: (e) => {
       if (old === "again") for (const w of list) if (w.addresses[0].day?.series === e.raw.recurringEventId) void send(w, "for a save");
-      return change(e, { description: "renamed" }, () => false);
+      return presses.rename(e);
     },
     delete: (e, scope) => {
-      if (moving.includes(e.raw.id)) return false;
-      const copies = screen.filter((c) => c.meeting === e.meeting && c.day === e.day && !isHidden(c));
+      if (presses.isMoving(e)) return false;
+      const copies = presses.seen().filter((c) => c.meeting === e.meeting && c.day === e.day);
       list.push({
         from: scope === "following",
         addresses: copies.map((c) => ({
@@ -126,12 +201,12 @@ const sketch = (old?: Old) => (world: World): Subject => {
       return true;
     },
     undo: () => {
-      const last = list.filter((w) => (old ? !w.failed : !busy.has(w))).at(-1);
+      const last = list.filter((w) => !w.failed).at(-1);
       list = list.filter((w) => w !== last);
       return last !== undefined;
     },
     refresh: async () => {
-      if (world.network) screen = [...screen.filter((e) => !world.shows(e) && world.signedIn.length < 2), ...world.present().filter(world.shows)];
+      presses.read();
       for (const w of list) void send(w);
       await settle();
     },
@@ -154,7 +229,7 @@ const LOSSES: [Old, string, Step[]][] = [
 describe("the judge of deletions", () => {
   it.each(LOSSES)("finds what was lost by the old rule: a deletion that is %s", async (old, lost, steps) => {
     expect(await judged(steps, sketch(old))).toContain(`kept, yet deleted: ${lost}`);
-    expect(await judged(steps, sketch())).toEqual([]);
+    expect(await judged(steps, theApp)).toEqual([]);
   });
 
   it("lets the loss the design names pass, by its name: moved away on the phone, seen there and moved back while the deletion waits", async () => {
@@ -164,13 +239,19 @@ describe("the judge of deletions", () => {
       { does: "move", ...dentist }, { does: "answer", which: 0, how: "offline" }, ok, refresh, ok,
     ];
     const passed = new Set<string>();
-    expect(await judged(steps, sketch(), passed)).toEqual([]);
+    expect(await judged(steps, theApp, passed)).toEqual([]);
     expect([...passed]).toEqual(["came back"]);
+  });
+
+  // the review found it on paper: the copy was deleted, as nothing stood at the organizer's address any more
+  it("lets the copy of a meeting live that was moved to a calendar the app does not show", async () => {
+    const dentist = { meeting: "Dentist", day: 11, of: A } as const;
+    expect(await judged([{ does: "delete", ...dentist, following: false }, { does: "phone", meeting: "Dentist", change: "out of sight" }, refresh, ok, ok], theApp)).toEqual([]);
   });
 
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
-      const wrong = await judged(steps, sketch(old));
+      const wrong = await judged(steps, old ? sketch(old) : theApp);
       if (wrong.some((what) => what.includes(said))) throw new Error(wrong.join("; "));
     }), { numRuns, seed });
 
@@ -178,5 +259,5 @@ describe("the judge of deletions", () => {
     await expect(holds(old, 3000, 1, "kept, yet deleted")).rejects.toMatchObject({ cause: { message: expect.stringContaining("kept, yet deleted") as string } });
   });
 
-  it("has nothing against the new rule", () => holds(undefined, 1500));
+  it("has nothing against the new rule and the code that sends by it", () => holds(undefined, 1500));
 });
