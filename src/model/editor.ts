@@ -437,6 +437,7 @@ const daysInWords = (days: Date[]): string => {
 type Doubts = { draft: EventDraft; days: Date[] };
 /** a failed save may have reached Google: its days are told by the one sent again, or once its form is gone */
 const $doubts = createStore<Doubts | null>(null)
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day
   .on(saveFx.fail, (_, { params: { draft }, error }) => ({ draft, days: ({ ...draft, ...error.draft }.mayBeBack ?? []).map((day) => instant(day) as Date) }))
   .reset(saveFx.done);
 const mayBeBack = sample({
