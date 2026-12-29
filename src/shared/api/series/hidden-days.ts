@@ -3,7 +3,7 @@
 import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
-import { daysBetween, toDateKey } from "@/shared/lib/date";
+import { daysBetween, toDateKey, toTimeKey } from "@/shared/lib/date";
 import { type ExcludedTime, excludedTimes, isRuleDay, parseRecurrence, rdateInstants, withExcluded, withoutExcluded } from "@/shared/lib/rrule";
 import { fromZonedParts, sameZone } from "@/shared/lib/tz";
 import { atTimeOf } from "./left-out";
@@ -28,7 +28,7 @@ export const withDeleted = (lines: string[], deleted: EventTime[], zone: string)
 
 /** Google forgets the deletions of a series given another time or rule (checked live), and a new series has none. Named in
  *  the rule by the same request (EXDATE), the days are never there in between, and no guest hears of them.
- *  - Nothing moved: the same moments are left out.
+ *  - Nothing moved, the first day is at its moment and at the clock of the series: the same moments are left out.
  *  - The first day keeps its date, and the zone is the same: so does every other day, and on the date of a deleted one the
  *    series had no other meeting. That date is left out, at the new time.
  *  - Another first day or zone, someone else's series (a guest may have taken a day off their own calendar alone), dates
@@ -54,14 +54,18 @@ export const withoutDeleted = (
   const isLeftOut = (day: EventTime) => isSeveral || isAtItsTime(day) || added.has(at(day));
   // a date added to the series keeps its time, before the new first day too
   const isAddedElsewhere = (day: EventTime) => added.has(at(day)) && at(day) !== at(from);
-  // the first day of the changed series is the meeting saved in the form
+  // the first day of the changed series is the meeting saved in the form. In another zone a later meeting may have its date
+  const firstMoment = Math.max(at(from), Number(instant(start, startZone)));
+  const isAfterFirst = (day: EventTime) => daysBetween(to, wallInstant(day, zone) as Date) > 0 || (!isSameZone && at(day) > firstMoment);
   const deleted = [...excludedTimes(old, zone), ...cancelled]
-    .filter((day) => isLeftOut(day) && at(day) >= at(from) && (daysBetween(to, wallInstant(day, zone) as Date) > 0 || isAddedElsewhere(day)));
+    .filter((day) => isLeftOut(day) && at(day) >= at(from) && (isAfterFirst(day) || isAddedElsewhere(day)));
   const { rule } = parseRecurrence(lines, to, startZone);
   // other days of the repeat may have the meeting on another date: the 2nd of a month is its first Monday
   const isElsewhere = (day: EventTime) => isEdited && !(rule && isRuleDay(rule, to, wallInstant(day, zone) as Date));
 
-  if (isSameZone && at(from) === at(start) && Boolean(from.date) === Boolean(start.date)) {
+  // the other days take the clock of the first one: it may be an added date, or a day the clocks skip the series' time
+  const clockOf = (time: EventTime, of: string) => (time.date ? null : toTimeKey(wallInstant(time, of) as Date));
+  if (isSameZone && at(from) === at(start) && clockOf(start, startZone) === clockOf(master.start as EventTime, zone)) {
     // the meeting saved in the form is there, though another device left it out meanwhile
     const isOther = (day: EventTime) => at(day) !== at(start);
     const excluded = [...excludedTimes(old, zone).filter(isOther), ...(isOwn ? cancelled.filter(isOther) : [])];

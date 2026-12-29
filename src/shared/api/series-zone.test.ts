@@ -47,7 +47,7 @@ const put = (rule: string[], { start = "2026-11-02", clock = "23:15", ...over }:
   const [first, end] = [at(start, clock), at(start, clock.replace("15", "45"))];
   events = [{ id: "s", iCalUID: "s@google.com", summary: "Swimming", recurrence: rule, start: first, end, organizer: { email: "me@x", self: true }, ...over }];
 };
-const daysOf = (id: string) => (ask("GET", `/${id}/instances`, { timeMax: "2027-03-01T00:00:00Z" }) as { items: RawEvent[] }).items;
+const daysOf = (id: string) => (ask("GET", `/${id}/instances`, { timeMax: "2027-04-01T00:00:00Z" }) as { items: RawEvent[] }).items;
 const change = (day: string, over: Json) => ask("PATCH", `/${daysOf("s").find((d) => clockOf({ ...d, start: d.originalStartTime }, WARSAW).startsWith(day))?.id}`, {}, over);
 const clockOf = (day: RawEvent, zone: string) => {
   const start = wallClock(new Date(day.start?.dateTime as string), zone);
@@ -142,6 +142,37 @@ describe("a series in a zone where its meetings are on another date", () => {
     expect(draftRule(form).rule).toBeNull();
   });
 
+  it.each([
+    ["the day has a zone of its own", (): EventDraft => {
+      const form = inTokyo(opened("2026-12-08"), "2026-12-09");
+      return { ...form, baseline: bodyBaseline(form) };
+    }],
+    ["another device moved the series there meanwhile", (): EventDraft => {
+      const form = opened("2026-12-08");
+      ask("PATCH", "/s", {}, { start: at("2026-11-11", "07:15", TOKYO), end: at("2026-11-11", "07:45", TOKYO) });
+      return form;
+    }],
+  ])("the 2nd Tuesday, the title alone changed: saved, though %s", async (_, formOf) => {
+    put(["RRULE:FREQ=MONTHLY;BYDAY=2TU"], { start: "2026-11-10" });
+    await save({ ...formOf(), title: "Diving" });
+    expect(writes()[0].body).toMatchObject({ summary: "Diving", recurrence: [expect.stringContaining("FREQ=MONTHLY")] });
+  });
+
+  it("an end one second before a meeting leaves that meeting out in the other zone too", async () => {
+    put(["RRULE:FREQ=DAILY;UNTIL=20261104T221529Z"], { start: "2026-11-02" });
+    Object.assign(events[0], { start: { dateTime: "2026-11-02T22:15:30.000Z", timeZone: WARSAW }, end: { dateTime: "2026-11-02T22:45:30.000Z", timeZone: WARSAW } });
+    await save(inTokyo(opened("2026-11-02"), "2026-11-03"));
+    expect(daysOf("s").map((day) => clockOf(day, TOKYO))).toEqual(["2026-11-03 07:15", "2026-11-04 07:15"]);
+  });
+
+  it("a series ended by a count is split on its last day, though the clocks skip its time then", async () => {
+    events = [{ id: "s", iCalUID: "s@google.com", summary: "Swimming", recurrence: ["RRULE:FREQ=DAILY;COUNT=7"], start: at("2027-03-08", "02:30", NEW_YORK), end: at("2027-03-08", "03:00", NEW_YORK), organizer: { email: "me@x", self: true } }];
+    const skipped = "2027-03-14T07:30:00.000Z";
+    const form: EventDraft = { ...inZone(opened("2027-03-08"), NEW_YORK, "2027-03-14", "03:30", "04:00"), id: "s_20270314T073000Z", originalStart: { dateTime: skipped, timeZone: NEW_YORK } };
+    await save({ ...form, baseline: bodyBaseline(form), title: "Diving" });
+    expect(writes().map(({ method, body }) => [method, body.recurrence])).toEqual([["POST", ["RRULE:FREQ=DAILY;COUNT=1"]], ["PATCH", ["RRULE:FREQ=DAILY;UNTIL=20270314T072959Z"]]]);
+  });
+
   it("a series made all day in the other zone has its meetings on the dates of that zone", async () => {
     put([`${WEEKDAYS};UNTIL=20261130T225959Z`]);
     await save({ ...inTokyo(opened("2026-11-02"), "2026-11-03"), allDay: true });
@@ -150,8 +181,9 @@ describe("a series in a zone where its meetings are on another date", () => {
 
   it("this event alone is saved with any repeat", async () => {
     put(["RRULE:FREQ=MONTHLY"], { start: "2026-11-30" });
-    await saveEditedEvent(inTokyo(opened("2026-11-30"), "2026-12-01", "08:00", "08:30"), "this");
-    expect(writes()).toHaveLength(1);
+    const day = opened("2026-11-30");
+    await saveEditedEvent(inTokyo(day, "2026-12-01", "08:00", "08:30"), "this");
+    expect(googleRequest.mock.calls.filter(([, method]) => method !== "GET").map(([, method, path]) => [method, path])).toEqual([["PATCH", `${BASE}/${day.id}`]]);
   });
 
   it("the same change sent again after a lost answer moves the days once", async () => {
@@ -165,6 +197,7 @@ describe("a series in a zone where its meetings are on another date", () => {
     };
     const form = await failed(inTokyo(opened("2026-11-02"), "2026-11-03"));
     await save(form);
+    expect(writes()).toHaveLength(1);
     expect((ask("GET", "/s") as RawEvent).recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=TU,WE,TH,FR,SA"]);
   });
 
@@ -175,6 +208,8 @@ describe("a series in a zone where its meetings are on another date", () => {
     const start = opened("2026-11-02");
     const form = await failed({ ...inTokyo(start, "2026-11-03"), guests: [...(start.guests ?? []), { email: "ann@x" }] });
     expect(form.answersBack).toBeDefined();
+    // a deletion of this form is read again after a restart only without empty fields
+    expect(form.originalStart).toEqual({ dateTime: "2026-11-02T22:15:00.000Z", timeZone: TOKYO });
     for (const next of [form, { ...form, startTime: "08:00", endTime: "08:30" }]) expect(draftRule(next).rule?.days).toEqual(["TU", "WE", "TH", "FR", "SA"]);
   });
 });

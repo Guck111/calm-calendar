@@ -89,7 +89,7 @@ const layOut = (series: Series): string[] => {
 type Kind = { rule: string; start: string; isRead: boolean };
 const kindsOf = (rules: string[], start: string, isRead = true): Kind[] => rules.map((rule) => ({ rule, start, isRead }));
 const KINDS: Kind[] = [
-  ...kindsOf(["DAILY", "DAILY;INTERVAL=3", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TH", "WEEKLY;INTERVAL=2;BYDAY=MO,WE", "WEEKLY;BYDAY=MO", "WEEKLY", "WEEKLY;INTERVAL=2;BYDAY=MO", "MONTHLY", "YEARLY",
+  ...kindsOf(["DAILY", "DAILY;INTERVAL=3", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY;BYDAY=MO,TU,TH", "WEEKLY;BYDAY=MO,TH", "WEEKLY;INTERVAL=2;BYDAY=MO,WE", "WEEKLY;BYDAY=MO", "WEEKLY", "WEEKLY;INTERVAL=2;BYDAY=MO", "MONTHLY", "YEARLY",
     // a first day the rule does not have, and weeks that start on Sunday
     "WEEKLY;BYDAY=TU,TH", "WEEKLY;INTERVAL=2;WKST=SU;BYDAY=SU,WE"], "2026-11-02"),
   // over the weeks in March when America has changed its clocks and Europe has not
@@ -113,7 +113,7 @@ type Sent = { method: string; path: string; body: RawEvent };
 type Changed = { at: string; time?: string };
 /** deleted: the day saved may be among them, deleted on another device while the form was open */
 type Case = { kind: Kind; old: Series; deleted: string[]; changed: Changed[]; isOwn: boolean; from: string; form: EventDraft; hasOtherDays: boolean };
-const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "end", "end and date", "repeat", "repeat and date", "repeat and time", "no repeat"] as const;
+const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "zone at the same moment", "date of the zone", "end", "end and date", "repeat", "repeat and date", "repeat and time", "no repeat"] as const;
 
 type Random = ReturnType<typeof random>;
 type Change = (typeof CHANGES)[number];
@@ -138,6 +138,7 @@ const withOtherTime = (opened: EventDraft, change: Change, { clock, zone }: Seri
   const changes: Partial<Record<Change, Partial<EventDraft>>> = {
     title: { title: "Diving" }, time: atTime, date: onDate, "date and time": { ...onDate, ...atTime }, "end and date": onDate, "repeat and date": onDate, "repeat and time": atTime,
     "all day or a time": { allDay: Boolean(clock), timeZone: clock ? zone : there }, zone: { timeZone: there }, "zone and time": { timeZone: there, ...atTime },
+    "date of the zone": { timeZone: there, startDate: thereDate, endDate: thereDate, ...atTime },
     "zone at the same moment": { timeZone: there, startDate: thereDate, endDate: thereDate, startTime: thereClock, endTime: later(thereClock, 30) },
   };
   return changes[change] ?? {};
@@ -168,7 +169,7 @@ const caseOf = (seed: number): Case => {
   const numbers = random(seed);
   const { below, pick } = numbers;
   const [kind, zone] = [pick(KINDS), pick([ZONES[0], ZONES[0], "UTC", "Pacific/Auckland", "America/New_York"])];
-  const clock = pick(["08:00", "08:00", "00:15", "23:15", ""]);
+  const clock = pick(["08:00", "00:15", "23:15", "23:15", ""]);
   const at = (date: string, time = clock) => (time ? `${date} ${time}` : date);
   const lastDay = day(number(kind.start) + 24);
   const lastMoment = fromZoned(lastDay, "23:59", zone).toISOString().replace(/[-:]|\.000/g, "");
@@ -231,7 +232,7 @@ const saved = (body: RawEvent, form: EventDraft, old: Series): Series => {
   const lines = body.recurrence ?? old.lines;
   if (!body.start) return { ...old, lines };
   if (body.start.date) return { start: body.start.date, clock: "", zone: old.zone, lines };
-  const zone = form.timeZone as string;
+  const zone = body.start.timeZone ?? (form.timeZone as string);
   const [start, clock] = wall(instant(body.start) as Date, zone).split(" ");
   return { start, clock, zone, lines };
 };
@@ -279,13 +280,13 @@ const livingWrong = ({ kind, old, form, hasOtherDays, isOwn, deleted }: Case, da
 };
 
 /** a deleted day is out on its date, or it is named; nothing else is named */
-const deletedWrong = ({ isOwn, old, hasOtherDays }: Case, { now, shown, newRule, before, gone, added, isAdded, byNewClock, keepsDates }: Compared, mayBeBack: string[]): Wrong[] => {
+const deletedWrong = ({ isOwn, old, from, hasOtherDays }: Case, { now, shown, newRule, before, gone, added, isAdded, byNewClock, keepsDates }: Compared, mayBeBack: string[]): Wrong[] => {
   const isUnmoved = keepsDates && now.clock === old.clock;
   const isKept = isOwn && (isUnmoved || (keepsDates && added.length === 0));
-  const isOut = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : !shown.some((d) => date(d) === date(at) && d !== `${now.start}${now.clock && ` ${now.clock}`}` && !before.map(byNewClock).includes(d)));
+  const isOut = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : !shown.some((d) => [at, byNewClock(at)].map(date).includes(date(d)) && d !== `${now.start}${now.clock && ` ${now.clock}`}` && !before.map(byNewClock).includes(d)));
   const isLaidOut = (at: string) => date(at) <= date(newRule[newRule.length - 1]);
   const hasDate = (at: string) => newRule.some((d) => date(d) === date(at));
-  const later = gone.filter((at) => date(at) > now.start);
+  const later = gone.filter((at) => date(at) > now.start || (at > from && date(byNewClock(at)) > now.start));
   return [
     ...later.filter((at) => !mayBeBack.includes(at) && !isOut(at)).map((at) => ({ what: "back in silence", at })),
     ...later.filter((at) => isKept && !isOut(at)).map((at) => ({ what: "back though its date is certain", at })),
@@ -294,6 +295,7 @@ const deletedWrong = ({ isOwn, old, hasOtherDays }: Case, { now, shown, newRule,
     ...later.filter((at) => hasOtherDays && isLaidOut(at) && !mayBeBack.includes(at) && isKept && !hasDate(at)).map((at) => ({ what: "not named with other days", at })),
     ...later.filter((at) => mayBeBack.includes(at) && isKept && hasDate(at)).map((at) => ({ what: "named though its date is certain", at })),
     ...mayBeBack.filter((at) => !gone.includes(at)).map((at) => ({ what: "named though not deleted", at })),
+    ...mayBeBack.filter((at) => at === from && date(at) <= now.start).map((at) => ({ what: "the saved day named", at })),
   ];
 };
 

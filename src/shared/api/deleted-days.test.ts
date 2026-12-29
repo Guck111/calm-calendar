@@ -745,6 +745,54 @@ describe("a deleted day is a date", () => {
     expect(shown("2026-11-12", "2026-11-12")).toContain("2026-11-12 08:30");
   });
 
+  it("from an added date at another time, only its length changed: the later days take its time, so the deleted one is named", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", "RDATE;TZID=Europe/Warsaw:20261112T130500"] });
+    remove("2026-11-23");
+    expect(named(await save({ endTime: "14:00" }, opened("2026-11-12")))).toEqual(["2026-11-23"]);
+  });
+
+  it("from the day the clocks skip the time of the series: the later days take the time after it, and the deleted one stays out", async () => {
+    put({ recurrence: ["RRULE:FREQ=MONTHLY", "EXDATE;TZID=Europe/Warsaw:20270628T023000"], start: at("2026-12-28", "02:30"), end: at("2026-12-28", "03:00") });
+    const outcome = await save({ endTime: "04:30" }, opened("2027-03-28"));
+    expect(lines()).toEqual(["RRULE:FREQ=MONTHLY", "EXDATE;TZID=Europe/Warsaw:20270628T033000"]);
+    expect(named(outcome)).toEqual([]);
+  });
+
+  it("someone else's all-day series from a day whose midnight the clocks of the computer skip: what its organizer left out stays out", async () => {
+    vi.stubEnv("TZ", "America/Santiago");
+    try {
+      put({ recurrence: ["RRULE:FREQ=DAILY", "EXDATE;VALUE=DATE:20260908"], start: { date: "2026-09-01" }, end: { date: "2026-09-02" }, organizer: { email: "ann@x" } });
+      const outcome = await save({ endDate: "2026-09-07" }, opened("2026-09-06"));
+      expect(lines()).toEqual(["RRULE:FREQ=DAILY", "EXDATE;VALUE=DATE:20260908"]);
+      expect(outcome?.mayBeBack).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each<[string, string, Partial<EventDraft>]>([
+    ["the next day already", "23:15", { timeZone: "Asia/Tokyo", startDate: "2026-11-10", endDate: "2026-11-10", startTime: "07:15", endTime: "07:45" }],
+    ["still the day before", "00:15", { timeZone: "America/New_York", startDate: "2026-11-08", endDate: "2026-11-08", startTime: "18:15", endTime: "18:45" }],
+  ])("to a zone where it is %s: the deleted day right after the saved one is named too", async (_, clock, there) => {
+    put({ recurrence: ["RRULE:FREQ=DAILY"], start: at("2026-11-02", clock), end: at("2026-11-02", clock.replace("15", "45")) });
+    remove("2026-11-10");
+    expect(named(await save(there, opened("2026-11-09")))).toEqual(["2026-11-10"]);
+  });
+
+  it("to a zone in the east with the date and the clock kept: the saved day, deleted meanwhile on another device, is there and is not named", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"], start: at("2026-11-02", "23:15"), end: at("2026-11-02", "23:45") });
+    const form = opened("2026-11-09");
+    remove("2026-11-09", "2026-11-23");
+    expect(named(await save({ timeZone: "Asia/Tokyo" }, form))).toEqual(["2026-11-23"]);
+  });
+
+  it("the clocks change right after the saved day, so in the other zone the deleted next one has its date: it is named", async () => {
+    put({ recurrence: ["RRULE:FREQ=DAILY"], start: at("2027-03-20", "16:30"), end: at("2027-03-20", "17:00") });
+    events.push({ id: "gone", iCalUID: "s@google.com", recurringEventId: "s", status: "cancelled", originalStartTime: at("2027-03-28", "16:30") });
+    const there = { timeZone: "Asia/Tokyo", startDate: "2027-03-28", endDate: "2027-03-28", startTime: "00:30", endTime: "01:00" };
+    expect(named(await save(there, opened("2027-03-27")))).toEqual(["2027-03-28"]);
+  });
+
   it("a change Google refuses at once leaves nothing to name either", async () => {
     put({ organizer: { email: "ann@x" } });
     remove("2026-11-12");

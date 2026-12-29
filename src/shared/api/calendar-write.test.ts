@@ -669,7 +669,7 @@ describe("'this and following'", () => {
       ["every day at another time in a zone where it is the next day already", "RRULE:FREQ=DAILY", "2026-11-10", ["2026-11-11", "06:00"], "2026-11-13"],
       ["every day started two days later in such a zone", "RRULE:FREQ=DAILY", "2026-11-10", ["2026-11-12", "20:00"], "2026-11-13"],
       ["Wednesdays started a week later in such a zone", "RRULE:FREQ=WEEKLY;BYDAY=WE", "2026-11-11", ["2026-11-18", "20:00"], "2026-11-25"],
-      ["Mondays, Tuesdays and Thursdays at the same moment in such a zone, which has no Friday", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH", "2026-11-09", ["2026-11-10", "05:00"], "2026-11-12"],
+      ["Mondays, Tuesdays and Thursdays at the same moment in such a zone, where Thursday is Friday", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH", "2026-11-09", ["2026-11-10", "05:00"], "2026-11-12"],
     ])("%s: where the cancelled day is now is not certain, so nothing is hidden, and the save names it", async (_, rule, from, [startDate, startTime], cancelledDay) => {
       const at = (date: string) => ({ dateTime: `${date}T20:00:00Z`, timeZone: "UTC" });
       const series = master({ iCalUID: UID, summary: "Meeting", start: at("2026-11-02"), end: undefined, recurrence: [rule] });

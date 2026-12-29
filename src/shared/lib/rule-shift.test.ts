@@ -10,6 +10,7 @@ describe("a repeat on other dates of another zone", () => {
   it.each<[string, string, string, number, Partial<Rule>]>([
     ["every day to an end", "DAILY;UNTIL=20261130T235959Z", "2026-11-02", 1, { end: { kind: "until", date: "2026-12-01" } }],
     ["earlier", "DAILY;UNTIL=20261130T235959Z", "2026-11-02", -1, { end: { kind: "until", date: "2026-11-29" } }],
+    ["every third day", "DAILY;INTERVAL=3;UNTIL=20261130T235959Z", "2026-11-02", 2, { interval: 3, end: { kind: "until", date: "2026-12-02" } }],
     ["a number of repeats", "DAILY;COUNT=5", "2026-11-02", 1, { end: { kind: "count", count: 5 } }],
     ["weekdays", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", "2026-11-02", 1, { days: ["TU", "WE", "TH", "FR", "SA"] }],
     ["weekdays a day earlier", "WEEKLY;BYDAY=MO,FR", "2026-11-02", -1, { days: ["SU", "TH"] }],
@@ -25,6 +26,12 @@ describe("a repeat on other dates of another zone", () => {
 
   it("a rule of every week has no first day of the week", () => {
     expect(shiftRule(read("WEEKLY;BYDAY=MO", "2026-11-02"), fromDateKey("2026-11-02"), 1)).not.toHaveProperty("weekStartsOn");
+  });
+
+  it.each([["MONTHLY;INTERVAL=12", "2026-11-02"], ["YEARLY;INTERVAL=10", "2027-03-05"], ["YEARLY;INTERVAL=1000", "2027-03-05"]])("a rare repeat, %s, is told in no time", (rule, from) => {
+    const start = performance.now();
+    expect(shiftRule(read(rule, from), fromDateKey(from), 1)).not.toBeNull();
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it("days of every second week stay the same days", () => {

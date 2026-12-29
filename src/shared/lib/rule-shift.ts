@@ -6,7 +6,7 @@ const later = (day: Weekday, days: number): Weekday => WEEKDAYS[(WEEKDAYS.indexO
 
 /** 29 February and the weekdays of a month repeat in 12 years, or show earlier that they differ */
 // Stryker disable next-line MethodExpression: a longer look finds the same, only slower
-const yearsToCompare = ({ interval }: Rule): number => Math.min(12 * interval, 100);
+const yearsToCompare = ({ freq, interval }: Rule): number => (freq === "YEARLY" ? Math.min(12 * interval, 100) : 12);
 
 const sameMeetings = (rule: Rule, from: Date, shifted: Rule, days: number): boolean => {
   const end = new Date(from.getFullYear() + yearsToCompare(rule), from.getMonth(), from.getDate());
@@ -24,6 +24,7 @@ export const shiftRule = (rule: Rule, from: Date, days: number): Rule | null => 
     const week = rule.interval > 1 ? { weekStartsOn: later(rule.weekStartsOn ?? "MO", days) } : {};
     return { ...rule, days: rule.days.map((day) => later(day, days)), end, ...week };
   }
+  if (rule.freq === "DAILY") return { ...rule, end };
   const shifted = { ...followStart(rule, from, addCalendarDays(from, days)), end };
   return sameMeetings(rule, from, shifted, days) ? shifted : null;
 };

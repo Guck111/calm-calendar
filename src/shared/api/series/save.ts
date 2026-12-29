@@ -64,6 +64,9 @@ export const giveAnswersBack = async (send: Send, calendarId: string, draft: Eve
   }
 };
 
+/** a time as an event has it: a request empties the fields it does not use, and a deletion saved with one is not read again */
+const asPlanned = ({ date, dateTime, timeZone }: EventTime): EventTime => (date ? { date } : { dateTime, timeZone });
+
 /** the form as the series has it after a change: the next save sends only what changed since. The hidden fields stay as
  *  opened: the copies of the meeting in other accounts still wait for a changed Do not disturb mark */
 const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial<EventDraft> => {
@@ -73,7 +76,7 @@ const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial
     baseline: { ...bodyBaseline(draft), extendedProperties: draft.baseline?.extendedProperties ?? "" },
     ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}),
     // counted from its old place, the first day would move the others once more
-    ...(patch.start ? { originalStart: patch.start as EventTime } : {}),
+    ...(patch.start ? { originalStart: asPlanned(patch.start as EventTime) } : {}),
     ...(draft.addMeet ? { addMeet: undefined } : {}),
   };
 };

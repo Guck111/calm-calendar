@@ -105,12 +105,14 @@ const daysByZone = (draft: EventDraft, planned: EventTime | undefined, zone: str
  *  null when no rule says that. Otherwise the days of the rule stay, and a single one follows the start */
 const ruleFrom = (rule: Rule, from: Date, to: Date, byZone: number): Rule | null => (byZone ? shiftRule(rule, from, byZone) : followStart(rule, from, to));
 
+/** a day may have a zone of its own: until its start is changed, the series stays in its zone */
+const isStartChanged = (d: EventDraft): boolean => "start" in changedFields(draftToBody(d), d.baseline);
+
 export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
   const { rule, extra, start: from } = seriesRule(d);
   const start = draftStart(d);
-  // a day may have a zone of its own: until its start is changed, the series stays in its zone
   const isFilled = [d.startDate, d.startTime, d.endDate, d.endTime].every(Boolean);
-  const isMoved = isFilled && !recurrenceEdited(d) && "start" in changedFields(draftToBody(d), d.baseline);
+  const isMoved = isFilled && !recurrenceEdited(d) && isStartChanged(d);
   const byZone = !isMoved ? 0 : daysByZone(d, d.originalStart, seriesZone(d, {}));
   return { rule: rule && ruleFrom(rule, from, start, byZone), extra, start };
 };
@@ -142,7 +144,7 @@ const untouchedRule = (draft: EventDraft, master: RawEvent): { rule: Rule | null
 export const needsRepeatChosen = (draft: EventDraft, master: RawEvent): boolean => {
   // dates added to a series are moments, the same ones in any zone
   // Stryker disable next-line ArrayDeclaration: a line that is no rule asks for none, like no lines
-  if (recurrenceEdited(draft) || !ruleLines(master.recurrence ?? []).length) return false;
+  if (recurrenceEdited(draft) || !isStartChanged(draft) || !ruleLines(master.recurrence ?? []).length) return false;
   const { rule, byZone } = untouchedRule(draft, master);
   return byZone !== 0 && !rule;
 };

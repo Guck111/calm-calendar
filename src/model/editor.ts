@@ -6,7 +6,7 @@ import { fromOf } from "@/shared/api/changes";
 import { deleteOccurrence, type DeleteResult, onlyCopiesFailed } from "@/shared/api/event-delete";
 import { alreadyGone } from "@/shared/api/event-requests";
 import { moveEvent, patchEvent, saveEditedEvent, type SaveOutcome, sendsNothing } from "@/shared/api/event-save";
-import { movedTo } from "@/shared/api/google-events";
+import { instant, movedTo } from "@/shared/api/google-events";
 import { type CopyNotMarked, deletedCopies } from "@/shared/api/meeting-copies";
 import { splitRef } from "@/shared/api/ref";
 import { laterOccurrence, recurrenceEdited } from "@/shared/api/series/plan";
@@ -434,14 +434,32 @@ const daysInWords = (days: Date[]): string => {
   const ahead = [...new Set(days.filter((day) => day >= today).sort((a, b) => a.getTime() - b.getTime()).map(inWords))];
   return ahead.slice(0, NAMED).join(", ") + (ahead.length > NAMED ? ` +${ahead.length - NAMED}` : "");
 };
+type Doubts = { draft: EventDraft; days: Date[] };
+const doubtsOf = (draft: EventDraft, error: AppError): Doubts => {
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day
+  const days = { ...draft, ...error.draft }.mayBeBack ?? [];
+  return { draft, days: days.map((day) => instant(day) as Date) };
+};
+const isSignedIn = (accounts: { email: string }[], draft: EventDraft): boolean => accounts.some(({ email }) => email === splitRef(draft.calendarId).account);
+/** a failed save may have reached Google: its days are told by the one sent again, or once its form is gone */
+const $doubts = createStore<Doubts | null>(null)
+  .on(saveFx.fail, (_, { params, error }) => doubtsOf(params.draft, error))
+  .on($accounts, (doubts, accounts) => (doubts && isSignedIn(accounts, doubts.draft) ? doubts : null))
+  .reset(saveFx.done);
+/** told now or never: by the time of another form the account may have signed out and in again */
+const doubtsOver = sample({ clock: saveOver, source: $doubts });
 const mayBeBack = sample({
-  clock: saveFx.done,
+  clock: merge([
+    // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
+    saveFx.done.map(({ params, result: { mayBeBack: days = [] } = {} }): Doubts => ({ draft: params.draft, days })),
+    doubtsOver.filterMap((doubts) => doubts ?? undefined),
+  ]),
   source: $accounts,
   // the answer may come after the sign-out
-  filter: (accounts, { params }) => accounts.some(({ email }) => email === splitRef(params.draft.calendarId).account),
-  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
-  fn: (_, { params, result: { mayBeBack: days = [] } = {} }) => ({ account: splitRef(params.draft.calendarId).account, title: titleOf(params.draft), dates: daysInWords(days) }),
+  filter: (accounts, { draft }) => isSignedIn(accounts, draft),
+  fn: (_, { draft, days }) => ({ account: splitRef(draft.calendarId).account, title: titleOf(draft), dates: daysInWords(days) }),
 }).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
+$doubts.reset(doubtsOver);
 sample({ clock: mayBeBack, fn: ({ message }) => message, target: actionFailed });
 // signed out, the account may still be in the list when the answer comes
 // Stryker disable next-line StringLiteral,ObjectLiteral: until a day is named there is no such account and no such message
