@@ -132,7 +132,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - An event you start adding right after the app opens can now be saved.
+> - A window that crashed comes back by itself.
+> - The desktop widget no longer stays on “Loading…” after a slow start.
+> - A day you deleted from a series stays deleted when you change the series. When that cannot be told for certain, the app names the days that may be back.
+> - A series moved to another time zone keeps all its meetings, also when they are on another date there.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -238,7 +241,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Событие, которое вы начали добавлять сразу после запуска приложения, теперь сохраняется.
+> - Окно, которое упало из-за сбоя, открывается снова само.
+> - Виджет на рабочем столе больше не застревает на «Загружаю…» после медленного запуска.
+> - День, удалённый из серии, остаётся удалённым, когда вы меняете серию. Если это нельзя определить наверняка, приложение называет дни, которые могли вернуться.
+> - Серия, переведённая в другой часовой пояс, сохраняет все встречи, даже если там они приходятся на другую дату.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -344,7 +350,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Подія, яку ви почали додавати одразу після запуску застосунку, тепер зберігається.
+> - Вікно, яке впало через збій, відкривається знову саме.
+> - Віджет на робочому столі більше не застрягає на «Завантажую…» після повільного запуску.
+> - День, видалений із серії, залишається видаленим, коли ви змінюєте серію. Якщо це не можна визначити напевно, застосунок називає дні, які могли повернутися.
+> - Серія, переведена в інший часовий пояс, зберігає всі зустрічі, навіть якщо там вони припадають на іншу дату.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -450,7 +459,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Падзея, якую вы пачалі дадаваць адразу пасля запуску праграмы, цяпер захоўваецца.
+> - Акно, якое ўпала праз збой, адкрываецца зноў само.
+> - Віджэт на працоўным стале больш не захрасае на «Загружаю…» пасля павольнага запуску.
+> - Дзень, выдалены з серыі, застаецца выдаленым, калі вы змяняеце серыю. Калі гэта нельга вызначыць напэўна, праграма называе дні, якія маглі вярнуцца.
+> - Серыя, пераведзеная ў іншы часавы пояс, захоўвае ўсе сустрэчы, нават калі там яны прыпадаюць на іншую дату.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -556,7 +568,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Un evento que empiezas a añadir justo después de abrir la aplicación ya se puede guardar.
+> - Una ventana que falla vuelve a abrirse sola.
+> - El widget de escritorio ya no se queda en «Cargando…» tras un inicio lento.
+> - Un día que eliminaste de una serie sigue eliminado cuando cambias la serie. Si no se puede saber con certeza, la aplicación indica los días que pueden haber vuelto.
+> - Una serie que pasas a otra zona horaria conserva todas sus reuniones, también cuando allí caen en otra fecha.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -662,7 +677,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Un événement que vous commencez à ajouter juste après l’ouverture de l’application peut maintenant être enregistré.
+> - Une fenêtre qui plante se rouvre toute seule.
+> - Le widget de bureau ne reste plus sur « Chargement… » après un démarrage lent.
+> - Un jour supprimé d’une série reste supprimé quand vous modifiez la série. Quand on ne peut pas le savoir avec certitude, l’application indique les jours qui ont pu revenir.
+> - Une série passée dans un autre fuseau horaire garde toutes ses réunions, même lorsqu’elles y tombent à une autre date.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -768,7 +786,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Um evento que você começa a adicionar logo depois de abrir o aplicativo agora pode ser salvo.
+> - Uma janela que falhou volta sozinha.
+> - O widget da área de trabalho não fica mais em “Carregando…” depois de uma inicialização lenta.
+> - Um dia que você excluiu de uma série continua excluído quando você altera a série. Quando não dá para saber com certeza, o aplicativo informa os dias que podem ter voltado.
+> - Uma série movida para outro fuso horário mantém todas as reuniões, mesmo quando lá elas caem em outra data.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -874,7 +895,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Ein Termin, den du direkt nach dem Start der App anlegst, lässt sich jetzt speichern.
+> - Ein abgestürztes Fenster öffnet sich von selbst wieder.
+> - Das Desktop-Widget bleibt nach einem langsamen Start nicht mehr bei „Wird geladen…“ stehen.
+> - Ein Tag, den du aus einer Serie gelöscht hast, bleibt gelöscht, wenn du die Serie änderst. Lässt sich das nicht sicher sagen, nennt die App die Tage, die wieder da sein können.
+> - Eine Serie, die du in eine andere Zeitzone verlegst, behält alle ihre Termine, auch wenn sie dort auf ein anderes Datum fallen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -980,7 +1004,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - アプリを開いた直後に追加し始めた予定も、保存できるようになりました。
+> - 異常終了したウィンドウは、自動的に開き直します。
+> - 起動に時間がかかった後、デスクトップ ウィジェットが「読み込み中…」のままにならなくなりました。
+> - 繰り返しの予定から削除した日は、その繰り返しを変更しても削除されたままです。確実に判断できない場合は、復活した可能性のある日をアプリがお知らせします。
+> - 繰り返しの予定を別のタイムゾーンに移しても、そこで日付が変わる場合も含めて、すべての回が保たれます。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1086,7 +1113,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 앱을 연 직후에 추가하기 시작한 일정도 이제 저장할 수 있습니다.
+> - 오류로 종료된 창이 저절로 다시 열립니다.
+> - 느리게 시작된 뒤에도 바탕 화면 위젯이 ‘불러오는 중…’에 머물지 않습니다.
+> - 반복 일정에서 삭제한 날은 일정을 변경해도 삭제된 상태로 유지됩니다. 확실히 알 수 없는 경우에는 되살아났을 수 있는 날짜를 앱이 알려 줍니다.
+> - 반복 일정을 다른 시간대로 옮겨도, 그곳에서 날짜가 달라지는 경우까지 모든 회차가 유지됩니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1192,7 +1222,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 在应用刚打开时就开始添加的活动，现在可以保存了。
+> - 崩溃的窗口会自动重新打开。
+> - 启动缓慢后，桌面小组件不再停留在“正在加载…”。
+> - 从重复活动中删除的日期，在你修改该系列后仍保持删除。如果无法确定，应用会列出可能又出现的日期。
+> - 移到其他时区的重复活动保留所有活动，即使它们在该时区落在另一个日期。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1298,7 +1331,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ऐप खुलते ही जोड़ना शुरू किया गया इवेंट अब सहेजा जा सकता है।
+> - क्रैश हुई विंडो अपने-आप वापस खुल जाती है।
+> - धीमी शुरुआत के बाद डेस्कटॉप विजेट अब “लोड हो रहा है…” पर अटका नहीं रहता।
+> - शृंखला से हटाया गया दिन शृंखला बदलने पर भी हटा रहता है। जहाँ यह पक्के तौर पर तय न हो सके, वहाँ ऐप वे दिन बताता है जो शायद वापस आ गए हों।
+> - दूसरे टाइम ज़ोन में ले जाई गई शृंखला की सभी मीटिंग बनी रहती हैं, भले ही वहाँ उनकी तारीख़ अलग हो।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1404,7 +1440,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - أصبح بالإمكان الآن حفظ الحدث الذي تبدأ إضافته فور فتح التطبيق.
+> - النافذة التي تتعطل تعود من تلقاء نفسها.
+> - لم تعد أداة سطح المكتب تبقى على «جارٍ التحميل…» بعد بدء بطيء.
+> - اليوم الذي حذفته من سلسلة أحداث يبقى محذوفًا عند تغيير السلسلة. وإذا تعذّر تحديد ذلك بيقين، يذكر التطبيق الأيام التي ربما عادت.
+> - السلسلة المنقولة إلى منطقة زمنية أخرى تحتفظ بكل اجتماعاتها، حتى عندما تقع هناك في تاريخ آخر.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1510,7 +1549,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - অ্যাপ খোলার সঙ্গে সঙ্গে যে ইভেন্ট যোগ করা শুরু করেন, সেটি এখন সংরক্ষণ করা যায়।
+> - ক্র্যাশ করা উইন্ডো নিজে থেকেই ফিরে আসে।
+> - ধীরে চালু হওয়ার পর ডেস্কটপ উইজেট আর “লোড হচ্ছে…”-তে আটকে থাকে না।
+> - সিরিজ থেকে মুছে ফেলা দিন সিরিজ বদলালেও মুছে ফেলাই থাকে। যেখানে তা নিশ্চিত করে বলা যায় না, সেখানে অ্যাপ জানায় কোন দিনগুলো ফিরে এসে থাকতে পারে।
+> - অন্য টাইম জোনে সরানো সিরিজের সব মিটিং থাকে, সেখানে সেগুলো অন্য তারিখে পড়লেও।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
