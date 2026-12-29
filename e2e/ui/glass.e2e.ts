@@ -35,14 +35,14 @@ for (const style of STYLES) {
   test.describe(style, () => {
     test.use({ storage: { appearance: { style } } });
 
-    test(style === "calm" ? "the main window keeps its own background with the glass on, in focus or not" : "the main window is see-through with the glass on, in focus or not", async ({ page }) => {
+    test("the main window looks the same with the glass on, in focus or not", async ({ page }) => {
       await openApp(page);
       const plain = await look(page, {});
-      const focused = await look(page, { glass: "" });
-      if (style === "calm") expect(focused).toEqual(plain);
-      else expect(focused[1]).toBe("rgba(0, 0, 0, 0) none");
+      const withGlass = await look(page, { glass: "" });
+      if (style === "calm") expect(withGlass).toEqual(plain);
+      else expect(withGlass[1]).toBe("rgba(0, 0, 0, 0) none");
       await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-      expect(await look(page, { glass: "" })).toEqual(focused);
+      expect(await look(page, { glass: "" })).toEqual(withGlass);
     });
 
     for (const widgetCompact of [false, true]) {
