@@ -52,6 +52,7 @@ export const started = createEvent<{ prev: Pending | null; next: Pending }>();
 sample({ clock: started, fn: ({ prev }) => prev, target: committed });
 $pending.on(started, (_, { next }) => next);
 $token.on(started, (n) => n + 1);
+// Stryker disable next-line ArithmeticOperator: the number only has to be another one than before
 $bar.on(started, (n) => n + 1);
 sample({ clock: started, fn: ({ next }) => ({ ms: UNDO_MS, token: next.token }), target: undoTimerFx });
 
