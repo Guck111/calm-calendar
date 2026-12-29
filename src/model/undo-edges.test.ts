@@ -110,6 +110,38 @@ describe("the bar's timer", () => {
     expect(scope.getState($undo)).toMatchObject({ kind: "deleted" });
   });
 
+  it.each(["deletion", "move"])("the time left after a pause does not end the bar of the next %s, which has a time of its own", async (next) => {
+    const timers = manualTimers();
+    const deleted: (string | undefined)[] = [];
+    const scope = fork({
+      values: [[$events, [dentist, lunch]]],
+      handlers: [[undoTimerFx, timers.handler], [deleteFx, ({ draft }: Change) => void deleted.push(draft.id)], [moveFx, () => undefined], [persistDeleteFx, () => undefined]],
+    });
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    scopeBind(undoPaused, { scope })();
+    scopeBind(undoResumed, { scope })();
+    const paused = timers.tokens().at(-1) as number;
+    if (next === "deletion") scopeBind(deleteRequested, { scope })(request(lunch));
+    else scopeBind(eventMoved, { scope })({ event: lunch, start: dentist.start, end: dentist.end });
+    const shown = { kind: next === "deletion" ? "deleted" : "moved", title: "lunch" };
+    await vi.waitFor(() => expect(scope.getState($undo)).toMatchObject(shown));
+    timers.end(paused);
+    await new Promise((done) => setTimeout(done));
+    expect(scope.getState($undo)).toMatchObject(shown);
+    expect(deleted).toEqual(["dentist"]);
+  });
+
+  it("the mouse on it does not make it another bar, the next deletion does", async () => {
+    const scope = fork({ values: [[$events, [dentist, lunch]]], handlers: [[undoTimerFx, () => -1], [deleteFx, () => undefined], [persistDeleteFx, () => undefined]] });
+    const bar = () => scope.getState($undo)?.bar;
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    const first = bar();
+    scopeBind(undoPaused, { scope })();
+    expect([first, bar()]).toEqual([expect.any(Number), first]);
+    scopeBind(deleteRequested, { scope })(request(lunch));
+    expect(bar()).not.toBe(first);
+  });
+
   it("ends the bar of a move too, and after the bar was closed does nothing", async () => {
     // effector tells of an error in a step only there
     const errors = vi.spyOn(console, "error");
@@ -974,6 +1006,37 @@ describe("sign-out during a deletion", () => {
     await allSettled(signOutFx, { scope, params: account });
     expect(scope.getState($undo)?.kind ?? null).toBe(bar);
     expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it.each([["me@example.com", null], [undefined, null], ["work@example.com", "moved"]])("a move confirmed after a sign-out of %s shows no bar with an event of an account that is gone", async (account, bar) => {
+    let confirm!: () => void;
+    const scope = fork({
+      values: [[$events, [dentist]]],
+      handlers: [[moveFx, () => new Promise<void>((done) => (confirm = done))], [undoTimerFx, () => -1], [signOutFx, async () => undefined], [fetchStatusFx, () => null]],
+    });
+    void allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
+    void allSettled(signOutFx, { scope, params: account });
+    await new Promise((done) => setTimeout(done));
+    confirm();
+    await allSettled(scope);
+    expect(scope.getState($undo)?.kind ?? null).toBe(bar);
+  });
+
+  it("a sign-out that failed, or a move made after it, leaves the bar of the move", async () => {
+    let confirm!: () => void;
+    const signOut = vi.fn(async () => Promise.reject({ kind: "unavailable", message: "locked" })).mockImplementationOnce(async () => undefined as never);
+    const scope = fork({
+      values: [[$events, [dentist]]],
+      handlers: [[moveFx, () => new Promise<void>((done) => (confirm = done))], [undoTimerFx, () => -1], [signOutFx, signOut], [fetchStatusFx, () => null]],
+    });
+    await allSettled(signOutFx, { scope, params: "me@example.com" });
+    void allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
+    void allSettled(signOutFx, { scope, params: "me@example.com" });
+    await new Promise((done) => setTimeout(done));
+    confirm();
+    await allSettled(scope);
+    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(scope.getState($undo)?.kind).toBe("moved");
   });
 
   it("two sign-outs, each waiting for its own deletion, both happen", async () => {

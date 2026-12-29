@@ -7,6 +7,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **The background of the calendar no longer jumps when you open Settings or another program**: with the glass effect on, the calendar turned opaque, almost white or almost black, each time its window lost the focus. Now the app leaves its background as it is. Windows 11 itself replaces the blur with a solid color while another window has the focus, so the shade may still change.
+- **The next "Undo" line has its own 8 seconds**: if you had moved the mouse over the line and then deleted or moved another event at once, the new line could close after 4 seconds or less, and the deletion went to Google. The new line also stays under the mouse when both events have the same name.
+- **"Moved: …" no longer appears for an account you have just signed out of**, when Google confirmed the move only after the sign-out.
 
 ## 0.21.4 — 2026-12-29
 

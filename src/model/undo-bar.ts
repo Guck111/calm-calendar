@@ -1,6 +1,6 @@
 // The "Undo" bar after a move and a deletion: one bar for both, the newer action takes the place of the older one.
 // What "Undo" does and what goes to Google afterwards is told by src/model/undo-move.ts and src/model/undo.ts
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { onQuit } from "@/shared/api/quit";
 import { splitRef } from "@/shared/api/ref";
 import type { CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
@@ -36,9 +36,11 @@ export const undoTimerFx = createEffect<{ ms: number; token: number }, number>(
 
 export const $token = createStore(0);
 export const $pending = createStore<Pending | null>(null);
+/** one for each action, while a pause gives the bar a new token */
+const $bar = createStore(0);
 
-/** "Undo" bar: id changes with each new timer */
-export const $undo = $pending.map((p) => (p ? { id: p.token, kind: p.kind, title: p.title } : null));
+/** "Undo" bar: id changes with each new timer, bar with each new action */
+export const $undo = combine($pending, $bar, (p, bar) => (p ? { id: p.token, bar, kind: p.kind, title: p.title } : null));
 
 const eventAccount = (p: Pending): string =>
   p.kind === "moved" ? p.event.account : splitRef(p.hidden.calendarId).account;
@@ -50,6 +52,8 @@ export const started = createEvent<{ prev: Pending | null; next: Pending }>();
 sample({ clock: started, fn: ({ prev }) => prev, target: committed });
 $pending.on(started, (_, { next }) => next);
 $token.on(started, (n) => n + 1);
+// Stryker disable next-line ArithmeticOperator: the number only has to be another one than before
+$bar.on(started, (n) => n + 1);
 sample({ clock: started, fn: ({ next }) => ({ ms: UNDO_MS, token: next.token }), target: undoTimerFx });
 
 // time ran out or the bar was closed: the deletion goes to Google
@@ -74,7 +78,8 @@ sample({
   clock: undoPaused,
   source: { p: $pending, token: $token },
   filter: ({ p }) => Boolean(p),
-  fn: ({ p, token }) => ({ ...(p as Pending), token: token + 1 }),
+  // counted below already, as a store changes before a step reads it
+  fn: ({ p, token }) => ({ ...(p as Pending), token }),
   target: $pending,
 });
 $token.on(undoPaused, (n) => n + 1);

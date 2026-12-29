@@ -28,7 +28,6 @@ import {
   TEXT_FONTS,
 } from "@/shared/lib/appearance";
 import { createChangeTracker } from "@/shared/lib/changes";
-import { TELEGRAM_CHANNEL_URL } from "@/shared/lib/feedback";
 import {
   type AlertMode,
   chooseReminderSound,
@@ -58,6 +57,7 @@ import { Button, cx } from "./Button";
 import { choice, ChoiceGroup } from "./ChoiceGroup";
 import { FeedbackForm } from "./FeedbackForm";
 import { FontSelect } from "./FontSelect";
+import { HelpLinks } from "./HelpLinks";
 import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
 import s from "./Settings.module.css";
 import { displayChanged, FeedsSection } from "./SettingsFeeds";
@@ -797,13 +797,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag, startSection
 
           <Pane id="help" current={section}>
             <FeedbackForm />
-            <section className={s.section}>
-              <h4>{t.settings.telegram}</h4>
-              <small className={s.sectionText}>{t.settings.telegramText}</small>
-              <div>
-                <Button onClick={() => void openExternal(TELEGRAM_CHANNEL_URL)}>{t.settings.telegramOpen}</Button>
-              </div>
-            </section>
+            <HelpLinks />
             {/* the log is written by the app: the browser has none */}
             {inTauri && (
               <section className={s.section}>
