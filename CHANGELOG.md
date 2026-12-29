@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **The desktop widget no longer gets stuck above other windows after Win+D**: with "Keep the widget on top" off, it could stay in front of everything, maximized windows too, until the app was started again. It took another program with a window that is always on top and raises itself, such as a replacement taskbar. A widget that is stuck now is freed by the update.
+
 ## 0.21.3 — 2026-12-29
 
 ### Changed

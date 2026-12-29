@@ -12,7 +12,7 @@ use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, EVENT_OBJECT_REORDER, EnumWindows, FindWindowExW, GWL_EXSTYLE, GetDesktopWindow, GetForegroundWindow,
-    GetWindowLongW, GetWindowRect, HWND_TOP, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowLongW, SetWindowPos,
+    GetWindowLongW, GetWindowRect, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowLongW, SetWindowPos,
     WINEVENT_OUTOFCONTEXT, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows_sys::core::{BOOL, PCWSTR, w};
@@ -159,7 +159,7 @@ impl Watch {
         if in_front_of_desktop.contains(&self.widget) {
             return Ok(());
         }
-        place_behind(self.widget, in_front_of_desktop.last().copied().unwrap_or(HWND_TOP))
+        self.move_behind(in_front_of_desktop.last().copied().unwrap_or(HWND_TOP))
     }
 
     fn stand_among(&self, order: &[HWND], now: Instant) -> Result<(), Error> {
@@ -188,16 +188,24 @@ impl Watch {
         }
         if let Some(cover) = cover.filter(|&cover| overlap(cover, self.widget)) {
             if neighbours(self.widget, order).cover != Some(cover) {
-                place_behind(self.widget, cover)?;
+                self.move_behind(cover)?;
             }
             return Ok(true);
         }
         let in_front = order.iter().take_while(|&&hwnd| hwnd != self.widget);
         let chosen_by_person = (self.active)();
         if let Some(at) = in_front.clone().position(|&hwnd| Some(hwnd) == covered && hwnd != chosen_by_person && overlap(hwnd, self.widget)) {
-            place_behind(self.widget, in_front.take(at).last().copied().unwrap_or(HWND_TOP))?;
+            self.move_behind(in_front.take(at).last().copied().unwrap_or(HWND_TOP))?;
         }
         Ok(cover.is_none() && covered.is_none_or(|covered| overlap(covered, self.widget)))
+    }
+
+    /// Never changes whether the widget is on top. A replacement taskbar raises itself while the watch reads the order, and
+    /// a window put between two windows on top is on top from then on. Taken off it, the widget is in front of all the others
+    fn move_behind(&self, front: HWND) -> Result<(), Error> {
+        let on_top = is_on_top(self.widget);
+        place_behind(self.widget, front)?;
+        if on_top || !is_on_top(self.widget) { Ok(()) } else { place_behind(self.widget, HWND_NOTOPMOST) }
     }
 }
 
@@ -604,6 +612,55 @@ mod tests {
         screen.widget.on_top();
         screen.hide_desktop();
         assert!(ex_style(screen.widget.0) & WS_EX_TOPMOST != 0);
+    }
+
+    /// The second one in front, as a replacement taskbar that raised itself after the watch had read the order
+    fn two_windows_on_top() -> [Window; 2] {
+        let windows = [Window::app(), Window::app()];
+        windows.iter().for_each(Window::on_top);
+        windows
+    }
+
+    #[test]
+    fn a_window_on_top_raised_meanwhile_does_not_take_the_widget_with_it() {
+        let screen = Screen::new();
+        screen.follow_after(SETTLING);
+        screen.lift_desktop();
+        let [_low, raised] = two_windows_on_top();
+        screen.watch.stand_on(&[raised.0], screen.now.get()).unwrap();
+        assert!(!is_on_top(screen.widget.0));
+        assert_eq!(screen.order(), "wDcb");
+        screen.hide_desktop();
+        assert_eq!(screen.order(), "cwbD");
+    }
+
+    #[test]
+    fn a_window_on_top_raised_while_the_widget_returns_does_not_take_it_along() {
+        let screen = Screen::new();
+        put_in_order(&[screen.widget.0, screen.behind.0, screen.cover.0]);
+        screen.follow_after(SETTLING);
+        screen.show_desktop();
+        put_in_order(&[screen.watch.mark, screen.desktop.0]);
+        put_in_order(&[screen.behind.0, screen.widget.0]);
+        let [_low, raised] = two_windows_on_top();
+        screen.watch.return_among(&[raised.0, screen.behind.0, screen.widget.0]).unwrap();
+        assert!(!is_on_top(screen.widget.0));
+        assert_eq!(screen.order(), "wbcD");
+    }
+
+    #[test]
+    fn the_switch_changed_while_the_desktop_is_shown_wins_over_a_window_on_top_raised_meanwhile() {
+        let screen = Screen::new();
+        screen.show_desktop();
+        put_on_top(screen.widget.0).unwrap();
+        let [_low, raised] = two_windows_on_top();
+        screen.watch.move_behind(raised.0).unwrap();
+        assert!(is_on_top(screen.widget.0));
+
+        place_behind(screen.widget.0, HWND_NOTOPMOST).unwrap();
+        screen.watch.move_behind(raised.0).unwrap();
+        assert!(!is_on_top(screen.widget.0));
+        assert_eq!(screen.order(), "wDcb");
     }
 
     /// WebView2 gives the widget hidden windows for text input, and Windows may leave them on top without the widget
