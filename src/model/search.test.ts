@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
-import { fetchEventsFx } from "./events";
+import { hiddenFor } from "./editor";
+import { fromEvent } from "./event-draft";
+import { eventsHidden, fetchEventsFx } from "./events";
 import { $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
 import { t } from "@/shared/i18n";
 import { searchEvents } from "@/shared/api/calendar";
@@ -171,16 +173,44 @@ describe("search while Google asked the app to wait", () => {
     }
   });
 
-  it("gives the 40 best results", async () => {
-    vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: Array.from({ length: 50 }, (_, i) => ({ ...found, key: `${i}`, id: `${i}` })) });
-    const { results } = await searchFx({ query: "dentist", calendars: calendars.slice(0, 1), id: 1 });
-    expect(results).toHaveLength(40);
-  });
-
   it("does not go again by itself after another failure", async () => {
     const { search, wait } = await searched({ home: PAUSED, work: { kind: "network", message: "offline" } });
     await wait(600_000);
     expect(search).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** what the list shows after a real search through these calendars */
+const shownFrom = async (calendars: Calendar[]) => {
+  const accounts = [...new Set(calendars.map((c) => c.account))].map((email) => ({ email, signedIn: true, features: [] }));
+  const scope = fork({ handlers: [
+    [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })],
+    [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })],
+    [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
+  ] });
+  await allSettled(fetchStatusFx, { scope });
+  await allSettled(queryChanged, { scope, params: "planning" });
+  await allSettled(searchRequested, { scope });
+  return { scope, shown: () => scope.getState($results) as CalendarEvent[] };
+};
+
+describe("more matches than the list shows", () => {
+  const home = { id: "home", account: "me@x", name: "home", accessRole: "owner", selected: true } as Calendar;
+  const day = (i: number, more: Partial<CalendarEvent> = {}) =>
+    ({ key: `${i}`, id: `${i}`, calendarId: "home", account: "me@x", title: "Planning", start: new Date(2030, 0, i, 10), end: new Date(2030, 0, i, 11), ...more }) as CalendarEvent;
+  const series = Array.from({ length: 60 }, (_, i) => day(i + 1, { recurring: true, recurringEventId: "s", originalStart: { dateTime: new Date(2030, 0, i + 1, 10).toISOString() } }));
+
+  it("gives the 40 best results", async () => {
+    vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: series });
+    const { shown } = await shownFrom([home]);
+    expect(shown().map((e) => e.id)).toEqual(series.slice(0, 40).map((e) => e.id));
+  });
+
+  it("the days of a series just deleted take no room from the other matches", async () => {
+    vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: [...series, day(300)] });
+    const { scope, shown } = await shownFrom([home]);
+    await allSettled(eventsHidden, { scope, params: [hiddenFor({ draft: fromEvent(series[1]), scope: "following" })] });
+    expect(shown().map((e) => e.id)).toEqual(["1", "300"]);
   });
 });
 
@@ -242,9 +272,9 @@ describe("a meeting several accounts were invited to", () => {
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
       ({ events: calendarId.startsWith("me@x") ? [...earlier, copy("me@x")] : [copy("work@x", { remindInQuiet: true })] }),
     );
-    const { results } = await search();
-    expect(results).toHaveLength(40);
-    expect(results[39]).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary" }] });
+    const { shown } = await shownFrom(["me@x", "work@x"].map((account) => ({ ...calendar(account), selected: true })));
+    expect(shown()).toHaveLength(40);
+    expect(shown()[39]).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary" }] });
   });
 
   it("shows nothing after the last match of a calendar whose matches Google cut short, so no meeting comes without its copy", async () => {

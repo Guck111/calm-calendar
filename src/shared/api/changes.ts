@@ -45,7 +45,7 @@ export const placedRaw = (e: RawEvent, zone?: string): Placed => ({ id: e.id, se
 /** an event, and with a series all its days; or the days of a series from one on */
 type WhatGoes = { calendarId: string } & ({ id: string } | { series: string; from: From });
 /** at: when Google answered */
-type Gone = WhatGoes & { at: Moment };
+export type Gone = WhatGoes & { at: Moment };
 /** sent: the fields the request sent; began: when it left; at: when Google answered */
 export type Come = WrittenEvent & { sent: string[]; began: Moment; at: Moment };
 
@@ -62,7 +62,7 @@ export type EventsChanged = {
 /** whether these are the events of the calendar */
 type IsHere = (calendarId: string) => boolean;
 
-const isGone = (gone: WhatGoes, isHere: IsHere, e: Placed): boolean =>
+export const isGone = (gone: WhatGoes, isHere: IsHere, e: Placed): boolean =>
   isHere(gone.calendarId) &&
   ("id" in gone ? gone.id === e.id || gone.id === e.series : gone.series === e.series && isFrom(gone.from, e));
 
