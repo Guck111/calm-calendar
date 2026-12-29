@@ -989,7 +989,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Win+D の後、デスクトップ ウィジェットがほかのウィンドウより手前に残ったままにならなくなりました。
-> - 異常終了後に戻るウィンドウは、設定どおりに最前面になるかどうかが決まります。
+> - 異常終了後に戻るウィンドウは、設定に従って常に手前に表示されるかどうかが決まります。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
