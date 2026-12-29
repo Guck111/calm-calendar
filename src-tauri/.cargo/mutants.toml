@@ -18,6 +18,8 @@ exclude_re = [
   '^src/i18n\.rs:.*(replace|in) (system_lang|current)( |$)',
   # which theme Windows has now
   '^src/kept_glass\.rs:.*(replace|in) (follow|contrast_theme)( |$)',
+  # a window of a test never has the focus
+  '^src/kept_glass\.rs:.*replace has_focus -> bool with false$',
   '^src/logging\.rs:.*(replace|in) (plugin|install_panic_hook|open_folder)( |$)',
   '^src/oauth\.rs:.*(replace|in) (keyring_entry|stored_refresh_token|forget_refresh_token|delete_refresh_token|migrate_legacy|Auth::(new|reopen_sign_in|http|accounts|has_feature|post_token|sign_in|exchange_code|access_token|sign_out))( |$)',
   '^src/reminders\.rs:.*(replace|in) (now_ms|Reminders::fire_due|notification_failed|show_toast|demo_alert|start)( |$)',
