@@ -15,7 +15,8 @@ export const restoreMoveFx = createEffect<{ event: CalendarEvent; start: Date; e
   async ({ event, start, end }) => void (await moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id })),
 );
 
-/** the moved events, but those of accounts signed out since: an answer that comes later brings no bar with their title */
+/** the moves on their way, but those of accounts signed out since: an answer that comes later brings no bar with their title */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no event
 const $moved = createStore<CalendarEvent[]>([])
   .on(moveFx, (list, { event }) => [...list, event])
   .on(signOutFx.done, (list, { params: account }) => list.filter((event) => account && event.account !== account));
@@ -33,6 +34,9 @@ const moveStarted = sample({
   }),
 });
 sample({ clock: moveStarted, target: started });
+// after the step above, which looks for the move there. Without it the bars are the same, the list only grows
+// Stryker disable next-line all: nothing but the memory of the app tells the difference
+sample({ clock: moveFx.finally, source: $moved, fn: (list, { params }) => list.filter((event) => event !== params.event), target: $moved });
 
 // undo move: of the current event only the time (and its time zone) changes — edits made
 // after the move (color, place) stay
