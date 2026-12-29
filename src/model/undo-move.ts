@@ -1,9 +1,10 @@
 // "Undo" after a move. The move is already saved in Google: undo saves the previous time
-import { createEffect, sample } from "effector";
+import { createEffect, createStore, sample } from "effector";
 import { moveEvent } from "@/shared/api/event-save";
 import type { AppError, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
+import { signOutFx } from "./auth";
 import { moveFx } from "./editor";
 import { fromEvent } from "./event-draft";
 import { $events, actionFailed, actionStarted, eventShifted, rereadRequested } from "./events";
@@ -14,13 +15,18 @@ export const restoreMoveFx = createEffect<{ event: CalendarEvent; start: Date; e
   async ({ event, start, end }) => void (await moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id })),
 );
 
+/** the moved events, but those of accounts signed out since: an answer that comes later brings no bar with their title */
+const $moved = createStore<CalendarEvent[]>([])
+  .on(moveFx, (list, { event }) => [...list, event])
+  .on(signOutFx.done, (list, { params: account }) => list.filter((event) => account && event.account !== account));
+
 // The "Undo" bar appears when Google confirms the move: otherwise the undo would go out together with it and could overtake it.
 // While the move was being saved, another event could have been deleted: the newer action wins, the "Deleted" bar
 // stays (otherwise the deletion wouldn't reach Google and the event would stay hidden)
 const moveStarted = sample({
   clock: moveFx.done,
-  source: { token: $token, pending: $pending },
-  filter: ({ pending }) => pending?.kind !== "deleted",
+  source: { token: $token, pending: $pending, moved: $moved },
+  filter: ({ pending, moved }, { params }) => pending?.kind !== "deleted" && moved.includes(params.event),
   fn: ({ token }, { params, result }): { prev: Pending | null; next: Pending } => ({
     prev: null,
     next: { kind: "moved", token: token + 1, title: params.event.title, event: result ?? params.event },

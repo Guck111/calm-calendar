@@ -74,7 +74,8 @@ sample({
   clock: undoPaused,
   source: { p: $pending, token: $token },
   filter: ({ p }) => Boolean(p),
-  fn: ({ p, token }) => ({ ...(p as Pending), token: token + 1 }),
+  // counted below already, as a store changes before a step reads it
+  fn: ({ p, token }) => ({ ...(p as Pending), token }),
   target: $pending,
 });
 $token.on(undoPaused, (n) => n + 1);

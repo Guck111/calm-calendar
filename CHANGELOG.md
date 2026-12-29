@@ -2,6 +2,13 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **"Undo" always gets its full 8 seconds**: if you had moved the mouse over the line and then deleted or moved another event at once, the new line could close after 4 seconds or less, and the deletion went to Google.
+- **"Moved: …" no longer appears for an account you have just signed out of**, when Google confirmed the move only after the sign-out.
+
 ## 0.21.4 — 2026-12-29
 
 ### Fixed
