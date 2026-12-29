@@ -97,6 +97,7 @@ export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
  *  the series are there. None when the form has the opened one on any other date: the person has moved it */
 const daysByZone = (draft: EventDraft, planned: EventTime | undefined, zone: string): number => {
   const [here, there] = [zone, draftZone(draft)].map((of) => readableWallInstant(planned, of));
+  // Stryker disable next-line LogicalOperator: both are read from one moment, so either both can be read or none
   return here && there && draft.startDate === toDateKey(there) ? daysBetween(here, there) : 0;
 };
 

@@ -5,6 +5,7 @@ import { followStart, occurrences, type Rule, WEEKDAYS, type Weekday } from "@/s
 const later = (day: Weekday, days: number): Weekday => WEEKDAYS[(WEEKDAYS.indexOf(day) + days + 7) % 7];
 
 /** 29 February and the weekdays of a month repeat in 12 years, or show earlier that they differ */
+// Stryker disable next-line MethodExpression: a longer look finds the same, only slower
 const yearsToCompare = ({ interval }: Rule): number => Math.min(12 * interval, 100);
 
 const sameMeetings = (rule: Rule, from: Date, shifted: Rule, days: number): boolean => {
@@ -24,5 +25,5 @@ export const shiftRule = (rule: Rule, from: Date, days: number): Rule | null => 
     return { ...rule, days: rule.days.map((day) => later(day, days)), end, ...week };
   }
   const shifted = { ...followStart(rule, from, addCalendarDays(from, days)), end };
-  return rule.freq === "DAILY" || sameMeetings(rule, from, shifted, days) ? shifted : null;
+  return sameMeetings(rule, from, shifted, days) ? shifted : null;
 };
