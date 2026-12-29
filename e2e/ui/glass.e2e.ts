@@ -45,6 +45,21 @@ for (const style of STYLES) {
       expect(await look(page, { glass: "" })).toEqual(withGlass);
     });
 
+    test("the main window opens to the glass slowly and closes at once, as Windows puts it late and takes it away first", async ({ page }) => {
+      await openApp(page);
+      const plain = await look(page, {});
+      const atOnce = (glass: boolean) =>
+        page.evaluate((on) => {
+          document.documentElement.toggleAttribute("data-glass", on);
+          return getComputedStyle(document.documentElement).backgroundColor;
+        }, glass);
+      expect(plain[0]).toContain(await atOnce(true));
+      await look(page, { glass: "" });
+      const closed = await atOnce(false);
+      expect(plain[0]).toContain(closed);
+      expect(closed).not.toBe("rgba(0, 0, 0, 0)");
+    });
+
     for (const widgetCompact of [false, true]) {
       test.describe(widgetCompact ? "compact" : "full", () => {
         test.use({ storage: { appearance: { style }, widgetCompact } });
