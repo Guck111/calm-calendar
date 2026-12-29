@@ -69,6 +69,23 @@
         </p>
       </header>
 
+      <section class="release" id="v0.21.3">
+        <h2>0.21.3 <time datetime="2026-12-29">29 December 2026</time></h2>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>The privacy policy no longer promises that uninstalling the Microsoft Store version removes everything</strong>: Windows usually deletes the app's data with it, but some may stay, for example if you had the version from GitHub before. The policy names the two folders to delete by hand once every version is uninstalled, and says to send us the install number before that if you want your statistics deleted. Nothing changed in the app.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>A window that crashed comes back by itself</strong>: when the part of Windows that draws the app's windows fails (Microsoft Edge WebView2), the window opens again where it was, usually within seconds, and a hidden one stays hidden. Before, the calendar stayed empty until you quit the app and started it again, and nothing was refreshed or reminded of anew. Reminders already planned stay, and a deletion on its way to Google is not sent twice. What was typed in an open form is lost. If a window keeps crashing, the app stops after three times in ten minutes and says so; opening the window tries again.</li>
+          <li><strong>The desktop widget gets its events also when the windows were slow to open</strong>: since 0.20.8 it could stay on &quot;Loading…&quot; then until the app was started again. The widget, the tray agenda and quick add now ask again by themselves when they are left waiting. A window that Windows refuses to open the first time on a busy computer (Settings, quick add, the tray agenda, a reminder) is tried once more.</li>
+          <li><strong>A day you deleted from a series stays deleted when you change the series</strong>: after you gave a series another time or repeat, Google brought the deleted days back without a word. Now they stay deleted, the ones deleted on your phone too, and your guests get no extra email about them.</li>
+          <li><strong>Where which day was deleted can only be guessed, the app names the days that may be back</strong>: when you move a series to another day or time zone, choose other days for its repeat, or give a new time to a series that someone else organizes or that got extra dates in another program. It names the coming ones, for you to check. Before, &quot;This and following events&quot; guessed, and could take away a meeting nobody had deleted.</li>
+          <li><strong>&quot;This and following events&quot;</strong> is saved faster when many days of the series were deleted. If this day was cut off, or the repeat you are changing was changed elsewhere, while you had the event open, the app says so and saves nothing; before, the form could close as if it was saved.</li>
+          <li><strong>A series given another time zone keeps its meetings when they are on another date there</strong>: a weekday meeting at 23:15 in Warsaw falls on Tuesday to Saturday in Tokyo, so when you put it on that date in the new zone, the repeat and its end move too, and the form shows it before you save. Before, the last meeting could be lost, one more could appear, and a place or a time you gave to one day could go to another. When the repeat cannot be moved exactly, like &quot;the second Tuesday of each month&quot;, nothing is saved and the app asks you to choose it again.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.21.2">
         <h2>0.21.2 <time datetime="2026-12-28">28 December 2026</time></h2>
         <h3>Fixed</h3>
