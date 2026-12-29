@@ -109,7 +109,9 @@ describe("a series in a zone where its meetings are on another date", () => {
   it("a repeat chosen in the form is saved as it is", async () => {
     put([WEEKDAYS]);
     const daily = "RRULE:FREQ=DAILY;UNTIL=20261130T145959Z";
-    await save(withChosenRecurrence({ ...inTokyo(opened("2026-11-02"), "2026-11-03"), recurrence: [daily] }));
+    const form = withChosenRecurrence({ ...inTokyo(opened("2026-11-02"), "2026-11-03"), recurrence: [daily] });
+    expect(draftRule(form).rule).toMatchObject({ freq: "DAILY", end: { kind: "until", date: "2026-11-30" } });
+    await save(form);
     expect(writes()[0].body.recurrence).toEqual([daily]);
   });
 
@@ -131,6 +133,19 @@ describe("a series in a zone where its meetings are on another date", () => {
     expect(writes()).toEqual([]);
     await save(withChosenRecurrence({ ...form, recurrence: ["RRULE:FREQ=MONTHLY"] }));
     expect(writes()[0].body.recurrence).toEqual(["RRULE:FREQ=MONTHLY"]);
+  });
+
+  it("a day in a zone of its own shows the repeat of its series until its start is changed", () => {
+    put(["RRULE:FREQ=MONTHLY;BYDAY=2TU"], { start: "2026-11-10" });
+    const form = inTokyo(opened("2026-11-10"), "2026-11-11");
+    expect(draftRule({ ...form, baseline: bodyBaseline(form) }).rule).toMatchObject({ freq: "MONTHLY", nth: 2 });
+    expect(draftRule(form).rule).toBeNull();
+  });
+
+  it("a series made all day in the other zone has its meetings on the dates of that zone", async () => {
+    put([`${WEEKDAYS};UNTIL=20261130T225959Z`]);
+    await save({ ...inTokyo(opened("2026-11-02"), "2026-11-03"), allDay: true });
+    expect(writes()[0].body.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=TU,WE,TH,FR,SA;UNTIL=20261201"]);
   });
 
   it("this event alone is saved with any repeat", async () => {

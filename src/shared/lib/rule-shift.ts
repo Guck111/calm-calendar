@@ -5,7 +5,7 @@ import { followStart, occurrences, type Rule, WEEKDAYS, type Weekday } from "@/s
 const later = (day: Weekday, days: number): Weekday => WEEKDAYS[(WEEKDAYS.indexOf(day) + days + 7) % 7];
 
 /** 29 February and the weekdays of a month repeat in 12 years, or show earlier that they differ */
-const yearsToCompare = ({ freq, interval }: Rule): number => (freq === "YEARLY" ? Math.min(12 * interval, 100) : 12);
+const yearsToCompare = ({ interval }: Rule): number => Math.min(12 * interval, 100);
 
 const sameMeetings = (rule: Rule, from: Date, shifted: Rule, days: number): boolean => {
   const end = new Date(from.getFullYear() + yearsToCompare(rule), from.getMonth(), from.getDate());

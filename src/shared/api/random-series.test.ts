@@ -299,7 +299,7 @@ const deletedWrong = ({ isOwn, old, hasOtherDays }: Case, { now, shown, newRule,
 
 /** how many dates later the zone alone puts the meeting opened, when the form has it on that date */
 const daysByZone = ({ old, from, form }: Case): number => {
-  if (!old.clock || form.allDay || form.timeZone === old.zone || form.recurrenceChosen) return 0;
+  if (!old.clock || form.timeZone === old.zone || form.recurrenceChosen) return 0;
   const there = date(wall(instant(timeOf(from, old.zone)) as Date, form.timeZone as string));
   return there === form.startDate ? number(there) - number(date(from)) : 0;
 };
@@ -315,7 +315,7 @@ const zoneWrong = (one: Case, carried: Sent[], { now, shown, newRule }: Compared
   const expected = [...new Set([from, ...onRule.filter((at) => at >= from)])].map((at) => day(number(date(at)) + later));
   const isSame = expected.filter(isNear).join() === newRule.map(date).filter(isNear).join();
   const isElsewhere = ({ at }: Changed) => {
-    const place = `${day(number(date(at)) + later)} ${now.clock}`;
+    const place = [day(number(date(at)) + later), now.clock].join(" ").trim();
     return at >= from && onRule.includes(at) && shown.includes(place) && !carried.some(({ path, body }) => (body as Place).location === placeOf(at) && path.endsWith(`_${stamp(place)}`));
   };
   return [...(isSame ? [] : [{ what: "other meetings in the other zone" }]), ...changed.filter(isElsewhere).map(({ at }) => ({ what: "a changed day on another meeting", at }))];

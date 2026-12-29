@@ -64,9 +64,6 @@ export const giveAnswersBack = async (send: Send, calendarId: string, draft: Eve
   }
 };
 
-/** the first day is planned where the change has put it: counted from the old place, its days would move once more */
-const asPlanned = ({ date, dateTime, timeZone }: EventTime): EventTime => (date ? { date } : { dateTime, timeZone });
-
 /** the form as the series has it after a change: the next save sends only what changed since. The hidden fields stay as
  *  opened: the copies of the meeting in other accounts still wait for a changed Do not disturb mark */
 const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial<EventDraft> => {
@@ -75,7 +72,8 @@ const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial
     // Stryker disable next-line StringLiteral: any text without the mark reads as not marked
     baseline: { ...bodyBaseline(draft), extendedProperties: draft.baseline?.extendedProperties ?? "" },
     ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}),
-    ...(patch.start ? { originalStart: asPlanned(patch.start as EventTime) } : {}),
+    // counted from its old place, the first day would move the others once more
+    ...(patch.start ? { originalStart: patch.start as EventTime } : {}),
     ...(draft.addMeet ? { addMeet: undefined } : {}),
   };
 };

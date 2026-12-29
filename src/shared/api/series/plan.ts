@@ -34,7 +34,7 @@ import {
   withWeekStart,
 } from "@/shared/lib/rrule";
 import { shiftRule } from "@/shared/lib/rule-shift";
-import { fromZoned, sameZone, wallClock } from "@/shared/lib/tz";
+import { fromZoned, wallClock } from "@/shared/lib/tz";
 
 /** When a series occurrence is scheduled by the rule (originalStart), even if it was moved to another time;
  *  for a regular event — its start. "This and following" is counted from it, as when deleting in Google */
@@ -97,8 +97,7 @@ export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
  *  the series are there. None when the form has the opened one on any other date: the person has moved it */
 const daysByZone = (draft: EventDraft, planned: EventTime | undefined, zone: string): number => {
   const [here, there] = [zone, draftZone(draft)].map((of) => readableWallInstant(planned, of));
-  if (draft.allDay || planned?.date || !here || !there || sameZone(zone, draftZone(draft))) return 0;
-  return draft.startDate === toDateKey(there) ? daysBetween(here, there) : 0;
+  return here && there && draft.startDate === toDateKey(there) ? daysBetween(here, there) : 0;
 };
 
 /** An untouched rule from the new start on. Moved by the zone alone, the meetings are the same ones, each on its other date;
@@ -132,6 +131,7 @@ const untouchedRule = (draft: EventDraft, master: RawEvent): { rule: Rule | null
   const zone = seriesZone(draft, master);
   const planned = draft.answersBack ? master.start : draft.originalStart;
   const from = wallInstant(planned, zone) ?? draftStart(draft);
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, and the lines themselves are read apart
   const { rule, extra } = parseRecurrence(master.recurrence ?? [], from, zone);
   const byZone = daysByZone(draft, planned, zone);
   return { rule: rule && ruleFrom(rule, from, draftStart(draft), byZone), extra, byZone };
@@ -140,6 +140,7 @@ const untouchedRule = (draft: EventDraft, master: RawEvent): { rule: Rule | null
 /** Another zone puts the meetings on other dates, and the rule cannot say which: the person has to choose it */
 export const needsRepeatChosen = (draft: EventDraft, master: RawEvent): boolean => {
   // dates added to a series are moments, the same ones in any zone
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule asks for none, like no lines
   if (recurrenceEdited(draft) || !ruleLines(master.recurrence ?? []).length) return false;
   const { rule, byZone } = untouchedRule(draft, master);
   return byZone !== 0 && !rule;
