@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
-import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed } from "@/model/undo";
+import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed } from "@/model/undo-bar";
 import { t } from "@/shared/i18n";
 import { titleOf } from "@/shared/lib/title";
 import { Close } from "./icons";

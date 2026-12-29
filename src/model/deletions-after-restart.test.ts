@@ -3,6 +3,7 @@ import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, CalendarEvent, Scope } from "@/shared/api/types";
 import type { RawEvent } from "@/shared/api/google-events";
+import { computerWith } from "@/shared/lib/storage.test-utils";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
@@ -14,14 +15,11 @@ const CAL = `${ME}\u0000primary`;
 const LOG = "calm.pendingDeletes";
 const OFFLINE: AppError = { kind: "network", message: "offline" };
 
-let disk: Map<string, string>;
+let computer: ReturnType<typeof computerWith>;
+/** the log an earlier run left on the disk */
+const leftBefore = (log: unknown) => void (computer = computerWith({ [LOG]: JSON.stringify(log) }));
 beforeEach(() => {
-  disk = new Map();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => disk.get(key) ?? null,
-    setItem: (key: string, value: string) => void disk.set(key, value),
-    removeItem: (key: string) => void disk.delete(key),
-  });
+  computer = computerWith();
   googleRequest.mockReset();
   logError.mockReset();
 });
@@ -37,35 +35,45 @@ const online = (events: Google) => async (_account: string, method: string, path
 const writes = () =>
   googleRequest.mock.calls.filter(([, method]) => method !== "GET").map(([, method, path, , body]) => [method, path.split("/").at(-1), body]);
 
-/** the app started anew: only what is on the disk is left of the previous run */
-const start = async (emails: string[] = [ME]) => {
+/** the app started anew: only what the previous run left in the storage is there. It was closed, unless told otherwise */
+const start = async (emails: string[] = [ME], endOfPrevious = computer.quit) => {
+  endOfPrevious();
+  const page = computer.open();
+  vi.stubGlobal("localStorage", page);
   vi.resetModules();
-  const [undo, editor, events, auth, calendars, google] = await Promise.all([
-    import("./undo"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
+  const [undo, bar, editor, events, auth, calendars, google] = await Promise.all([
+    import("./undo"), import("./undo-bar"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
   ]);
   const scope = fork({
     handlers: [
-      [undo.undoTimerFx, () => -1],
+      [bar.undoTimerFx, () => -1],
       [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) })],
       [calendars.fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
       [events.fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
     ],
   });
+  const choose = async (raw: RawEvent, chosen: Scope) => {
+    const event = google.toCalendarEvent(CAL, raw) as CalendarEvent;
+    await allSettled(events.$events, { scope, params: [event] });
+    await allSettled(editor.eventOpened, { scope, params: event });
+    await allSettled(editor.deleteClicked, { scope });
+    if (event.recurring) await allSettled(editor.scopeChosen, { scope, params: chosen });
+  };
   return {
+    page,
+    choose,
+    dismiss: () => allSettled(bar.undoDismissed, { scope }),
+    undo: () => allSettled(bar.undoClicked, { scope }),
     signIn: () => allSettled(auth.fetchStatusFx, { scope }),
     delete: async (raw: RawEvent, chosen: Scope) => {
-      const event = google.toCalendarEvent(CAL, raw) as CalendarEvent;
-      await allSettled(events.$events, { scope, params: [event] });
-      await allSettled(editor.eventOpened, { scope, params: event });
-      await allSettled(editor.deleteClicked, { scope });
-      if (event.recurring) await allSettled(editor.scopeChosen, { scope, params: chosen });
-      await allSettled(undo.undoDismissed, { scope });
+      await choose(raw, chosen);
+      await allSettled(bar.undoDismissed, { scope });
     },
     waiting: () => scope.getState(undo.$deleteJournal).map(({ draft }) => draft.id),
     error: () => scope.getState(events.$actionError),
   };
 };
-const onDisk = () => JSON.parse(disk.get(LOG) ?? "[]") as { draft: { originalTimes?: unknown } }[];
+const onDisk = () => JSON.parse(computer.read(LOG) ?? "[]") as { draft: { originalTimes?: unknown } }[];
 
 const timed = (day: number) => ({
   start: { dateTime: `2026-11-0${day}T09:00:00Z`, timeZone: "UTC" },
@@ -101,6 +109,55 @@ describe.each([
   });
 });
 
+describe("the previous run did not end by itself", () => {
+  const dentist: RawEvent = { id: "e", summary: "Dentist", ...timed(4) };
+  /** what goes to Google at the next start; the run before must have sent nothing, and the start after it finds nothing */
+  const restarted = async (endOfPrevious: () => void) => {
+    expect(writes()).toEqual([]);
+    googleRequest.mockReset().mockImplementation(online({ e: dentist }));
+    const next = await start([ME], endOfPrevious);
+    await next.signIn();
+    expect([next.error(), next.waiting(), onDisk()]).toEqual([null, [], []]);
+    return writes();
+  };
+
+  it("the page crashed right after the deletion was chosen: it goes at the next start", async () => {
+    const app = await start();
+    await app.choose(dentist, "this");
+    expect(await restarted(() => computer.crash(app.page))).toEqual([["DELETE", "e", undefined]]);
+  });
+
+  it("the page crashed right after Undo: nothing goes", async () => {
+    const app = await start();
+    await app.choose(dentist, "this");
+    await app.undo();
+    expect(await restarted(() => computer.crash(app.page))).toEqual([]);
+  });
+
+  it("the engine was killed once the deletion was on the disk: it goes at the next start", async () => {
+    const app = await start();
+    await app.choose(dentist, "this");
+    computer.arrive();
+    computer.flush();
+    expect(await restarted(computer.kill)).toEqual([["DELETE", "e", undefined]]);
+  });
+
+  it("the engine was killed before the disk heard that Google has deleted it: asked once more, and no error is shown", async () => {
+    googleRequest.mockImplementation(online({ e: dentist }));
+    const app = await start();
+    await app.choose(dentist, "this");
+    computer.arrive();
+    computer.flush();
+    await app.dismiss();
+    expect(writes()).toEqual([["DELETE", "e", undefined]]);
+    googleRequest.mockReset().mockRejectedValue({ kind: "google", status: 410, message: "410: Resource has been deleted" } satisfies AppError);
+    const next = await start([ME], computer.kill);
+    await next.signIn();
+    expect(writes()).toEqual([["DELETE", "e", undefined]]);
+    expect([next.error(), next.waiting(), onDisk()]).toEqual([null, [], []]);
+  });
+});
+
 describe("the log of deletions on the disk", () => {
   const draft = {
     id: "s_20261104T090000Z", originalCalendarId: CAL, calendarId: CAL, title: "Yoga", allDay: false,
@@ -112,7 +169,7 @@ describe("the log of deletions on the disk", () => {
 
   it("written by 0.20.8, with its dates as texts, is sent after the update", async () => {
     const originalTimes = { zone: "UTC", start: "2026-11-04T09:00:00.000Z", end: "2026-11-04T10:00:00.000Z" };
-    disk.set(LOG, JSON.stringify([{ draft: { ...draft, originalTimes }, scope: "following" }]));
+    leftBefore([{ draft: { ...draft, originalTimes }, scope: "following" }]);
     googleRequest.mockImplementation(online({ s: series }));
     const app = await start();
     await app.signIn();
@@ -124,7 +181,7 @@ describe("the log of deletions on the disk", () => {
     const [work, other] = ["work@example.com\u0000primary", "other@example.com\u0000primary"];
     const copies = [{ calendarId: work, id: "w", own: true }, { calendarId: other, id: "o", own: true }];
     const alone = { ...draft, id: "e", recurringEventId: undefined, originalStart: undefined };
-    disk.set(LOG, JSON.stringify([{ draft: { ...alone, guests: [] }, scope: "this" }, { draft: { ...alone, id: "f", alsoIn: copies }, scope: "this" }]));
+    leftBefore([{ draft: { ...alone, guests: [] }, scope: "this" }, { draft: { ...alone, id: "f", alsoIn: copies }, scope: "this" }]);
     const organizer = { email: "work@example.com" };
     googleRequest.mockImplementation(online({ w: { id: "w", ...timed(4), organizer: { ...organizer, self: true } }, o: { id: "o", ...timed(4), organizer } }));
     const app = await start([ME, "work@example.com", "other@example.com"]);
@@ -188,7 +245,7 @@ describe("the log of deletions on the disk", () => {
     ["with a damaged answer to give back", { draft: { ...draft, answersBack: [null] }, scope: "following" }],
     ["with a copy that says nothing of it", { draft: { ...draft, alsoIn: [copy, { ...copy, notifiesGuests: null }] }, scope: "this" }],
   ])("loses only an entry that is no deletion: %s", async (_, damaged) => {
-    disk.set(LOG, JSON.stringify([damaged, { draft, scope: "following" }]));
+    leftBefore([damaged, { draft, scope: "following" }]);
     googleRequest.mockImplementation(online({ s: series }));
     const app = await start();
     await app.signIn();
@@ -205,7 +262,7 @@ describe("the log of deletions on the disk", () => {
     ["with copies in other accounts", { alsoIn: [{ ...copy, recurringEventId: "ws", notifiesGuests: true }, { ...copy, id: "x", readOnly: true, notifiesGuests: false }] }, [["DELETE", draft.id, undefined], ["DELETE", "w", "all"], ["DELETE", "x", undefined]], [["DELETE", "x", undefined], ["PATCH", "s", undefined], ["PATCH", "ws", "all"]]],
   ])("a whole entry %s is sent, and nothing is said", async (_, fields, day, following) => {
     for (const [scope, sent] of [["this", day], ["following", following]]) {
-      disk.set(LOG, JSON.stringify([{ draft: { ...draft, ...fields }, scope }]));
+      leftBefore([{ draft: { ...draft, ...fields }, scope }]);
       googleRequest.mockReset().mockImplementation(online({ s: series, ws: { ...series, id: "ws" } }));
       const app = await start([ME, "work@example.com"]);
       await app.signIn();
@@ -217,12 +274,12 @@ describe("the log of deletions on the disk", () => {
   });
 
   it("that is no list counts as empty", async () => {
-    disk.set(LOG, JSON.stringify({ draft, scope: "following" }));
+    leftBefore({ draft, scope: "following" });
     expect((await start()).waiting()).toEqual([]);
   });
 
   it("keeps a deletion that an error of the app itself stopped, says so, and sends it at the next start", async () => {
-    disk.set(LOG, JSON.stringify([{ draft, scope: "following" }]));
+    leftBefore([{ draft, scope: "following" }]);
     googleRequest.mockImplementation(async () => { throw new TypeError("r.getTime is not a function"); });
     const broken = await start();
     await broken.signIn();
@@ -240,7 +297,7 @@ describe("the log of deletions on the disk", () => {
   });
 
   it("drops a deletion Google refused for good", async () => {
-    disk.set(LOG, JSON.stringify([{ draft, scope: "following" }]));
+    leftBefore([{ draft, scope: "following" }]);
     googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "403: Forbidden" } satisfies AppError);
     const app = await start();
     await app.signIn();

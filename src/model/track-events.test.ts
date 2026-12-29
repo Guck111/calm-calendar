@@ -10,7 +10,9 @@ const { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, event
 const { fromEvent } = await import("./event-draft");
 const { quickCreateFx } = await import("./quick");
 const { $actionError, $events, actionFailed, fetchEventsFx } = await import("./events");
-const { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
+const { $deleteJournal, $leftoverDeletes, persistDeleteFx } = await import("./undo");
+const { $undo, undoClicked, undoDismissed, undoTimerFx } = await import("./undo-bar");
+const { restoreMoveFx } = await import("./undo-move");
 const { fetchStatusFx } = await import("./auth");
 const { toCalendarEvent } = await import("@/shared/api/google-events");
 const { t } = await import("@/shared/i18n");
