@@ -11,7 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **Search no longer finds an event you have just deleted**: while the "Undo" message was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and "Undo" puts it back.
-- **The "Undo" message stays for its full 8 seconds**: if you had moved the mouse over the message and then deleted or moved another event at once, the next message could close after 4 seconds or less, and the deletion went to Google. It also stays while the mouse is over it when both events have the same name.
+- **The next "Undo" message no longer closes too early**: if you had moved the mouse over the message and then deleted or moved another event at once, the next message could close after 4 seconds or less, and the deletion went to Google. It also stays while the mouse is over it when both events have the same name.
 - **"Moved: …" no longer appears for an account you have just signed out of**, when Google confirmed the move only after the sign-out.
 - **An event made a series on your phone is no longer lost to an earlier deletion**: you deleted a single event, and it was made a repeating one on another device before the deletion reached Google, for example while you were offline. The whole series was deleted. It could also happen the other way round: you deleted a day of a series with the following ones, the series was made a single event on a later day, and that event was deleted. Now it stays, and the app says why it was not deleted.
 

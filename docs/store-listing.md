@@ -132,7 +132,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - The “Undo” message stays for its full 8 seconds.
+> - The next “Undo” message no longer closes too early.
 > - Search no longer finds an event you have just deleted.
 > - An event you made repeating on your phone is no longer lost to an earlier deletion, and the app says why it stays.
 > - The glass effect no longer changes when a window loses focus.
@@ -242,7 +242,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Сообщение с кнопкой «Отменить» держится все свои 8 секунд.
+> - Следующее сообщение с кнопкой «Отменить» больше не закрывается раньше времени.
 > - Поиск больше не находит только что удалённое событие.
 > - Событие, которое вы сделали повторяющимся на телефоне, больше не пропадает из-за более раннего удаления, и приложение объясняет, почему оно осталось.
 > - Эффект стекла больше не меняется, когда окно теряет фокус.
@@ -352,9 +352,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Повідомлення з кнопкою «Скасувати» тримається всі свої 8 секунд.
+> - Наступне повідомлення з кнопкою «Скасувати» більше не закривається передчасно.
 > - Пошук більше не знаходить щойно видалену подію.
-> - Подія, яку ви зробили повторюваною на телефоні, більше не зникає через раніше видалення, і застосунок пояснює, чому вона залишилася.
+> - Подія, яку ви зробили повторюваною на телефоні, більше не зникає через попереднє видалення, і застосунок пояснює, чому вона залишилася.
 > - Ефект скла більше не змінюється, коли вікно втрачає фокус.
 > - У налаштуваннях, у розділі «Допомога», з’явилося посилання на GitHub для помилок та ідей.
 
@@ -462,9 +462,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Паведамленне з кнопкай «Адмяніць» трымаецца ўсе свае 8 секунд.
+> - Наступнае паведамленне з кнопкай «Адмяніць» больш не закрываецца заўчасна.
 > - Пошук больш не знаходзіць толькі што выдаленую падзею.
-> - Падзея, якую вы зрабілі паўторнай на тэлефоне, больш не знікае з-за ранейшага выдалення, і праграма тлумачыць, чаму яна засталася.
+> - Падзея, якую вы зрабілі паўтаральнай на тэлефоне, больш не знікае з-за ранейшага выдалення, і праграма тлумачыць, чаму яна засталася.
 > - Эфект шкла больш не мяняецца, калі акно траціць фокус.
 > - У наладах, у раздзеле «Дапамога», з’явілася спасылка на GitHub для памылак і ідэй.
 
@@ -572,11 +572,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - El mensaje con «Deshacer» se queda sus 8 segundos completos.
+> - El siguiente mensaje con «Deshacer» ya no se cierra antes de tiempo.
 > - La búsqueda ya no encuentra un evento que acabas de eliminar.
-> - Un evento que hiciste repetitivo en el teléfono ya no se pierde por una eliminación anterior, y la aplicación explica por qué se queda.
+> - Un evento que convertiste en periódico en el teléfono ya no se pierde por una eliminación anterior, y la aplicación explica por qué se queda.
 > - El efecto de cristal ya no cambia cuando una ventana pierde el foco.
-> - Ajustes, Ayuda, tiene ahora un enlace a GitHub para problemas e ideas.
+> - En Ajustes, Ayuda, hay ahora un enlace a GitHub para problemas e ideas.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -682,7 +682,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Le message avec « Annuler » reste affiché pendant ses 8 secondes entières.
+> - Le message suivant avec « Annuler » ne se ferme plus trop tôt.
 > - La recherche ne trouve plus un événement que vous venez de supprimer.
 > - Un événement que vous avez rendu récurrent sur votre téléphone n’est plus perdu à cause d’une suppression antérieure, et l’application explique pourquoi il reste.
 > - L’effet de verre ne change plus quand une fenêtre perd le focus.
@@ -792,7 +792,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - A mensagem com “Desfazer” fica os 8 segundos completos.
+> - A próxima mensagem com “Desfazer” não fecha mais antes da hora.
 > - A pesquisa não encontra mais um evento que você acabou de excluir.
 > - Um evento que você tornou recorrente no celular não se perde mais por uma exclusão anterior, e o aplicativo explica por que ele fica.
 > - O efeito de vidro não muda mais quando uma janela perde o foco.
@@ -902,7 +902,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Die Meldung mit „Rückgängig“ bleibt die vollen 8 Sekunden stehen.
+> - Die nächste Meldung mit „Rückgängig“ schließt sich nicht mehr zu früh.
 > - Die Suche findet einen gerade gelöschten Termin nicht mehr.
 > - Ein Termin, den du am Handy zur Serie gemacht hast, geht nicht mehr durch ein früheres Löschen verloren, und die App sagt, warum er bleibt.
 > - Der Glaseffekt ändert sich nicht mehr, wenn ein Fenster den Fokus verliert.
@@ -1012,7 +1012,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 「元に戻す」のメッセージが、8 秒間きちんと表示されるようになりました。
+> - 次に出る「元に戻す」のメッセージが、早く閉じすぎないようになりました。
 > - 削除したばかりの予定が検索に出なくなりました。
 > - スマートフォンで繰り返しの予定にした予定が、それより前の削除で失われなくなりました。残した理由もアプリがお知らせします。
 > - ウィンドウがフォーカスを失っても、ガラス効果が変わらなくなりました。
@@ -1122,7 +1122,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ‘실행 취소’ 메시지가 8초 동안 온전히 표시됩니다.
+> - 다음에 뜨는 ‘실행 취소’ 메시지가 더 이상 너무 일찍 닫히지 않습니다.
 > - 방금 삭제한 일정이 더 이상 검색되지 않습니다.
 > - 휴대전화에서 반복 일정으로 바꾼 일정이 이전의 삭제 때문에 사라지지 않으며, 앱이 남겨 둔 이유를 알려 줍니다.
 > - 창이 포커스를 잃어도 유리 효과가 더 이상 달라지지 않습니다.
@@ -1232,7 +1232,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 带“撤销”的提示现在会完整停留 8 秒。
+> - 下一条带“撤销”的提示不会再过早关闭。
 > - 搜索不再显示你刚删除的活动。
 > - 你在手机上设为重复的活动，不会再因之前的删除而丢失，应用还会说明它为何保留。
 > - 窗口失去焦点时，玻璃效果不再改变。
@@ -1342,9 +1342,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “पहले जैसा करें” वाला संदेश अब पूरे 8 सेकंड रहता है।
+> - “पहले जैसा करें” वाला अगला संदेश अब समय से पहले बंद नहीं होता।
 > - खोज में अब वह इवेंट नहीं दिखता जिसे आपने अभी हटाया है।
-> - फ़ोन पर आपने जिस इवेंट को दोहराने वाला बनाया, वह अब पहले किए गए हटाने की वजह से नहीं खोता, और ऐप बताता है कि वह क्यों बचा रहा।
+> - फ़ोन पर आपने जिस इवेंट को दोहराया जाने वाला बनाया, वह अब पहले की डिलीट की वजह से गायब नहीं होता, और ऐप बताता है कि वह क्यों बचा रहा।
 > - विंडो से फ़ोकस हटने पर काँच का प्रभाव अब नहीं बदलता।
 > - सेटिंग्स के सहायता हिस्से में समस्याओं और सुझावों के लिए GitHub का लिंक है।
 
@@ -1452,7 +1452,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - الرسالة التي فيها «تراجع» تبقى الآن ثماني ثوانٍ كاملة.
+> - الرسالة التالية التي فيها «تراجع» لم تعد تُغلق قبل أوانها.
 > - لم يعد البحث يعثر على حدث حذفته للتو.
 > - الحدث الذي جعلته متكررًا على هاتفك لم يعد يضيع بسبب حذف سابق، ويوضح التطبيق سبب بقائه.
 > - لم يعد تأثير الزجاج يتغير عندما تفقد النافذة التركيز.
@@ -1562,7 +1562,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “ফিরিয়ে আনুন” লেখা বার্তাটি এখন পুরো ৮ সেকেন্ড থাকে।
+> - “ফিরিয়ে আনুন” লেখা পরের বার্তাটি আর আগেভাগে বন্ধ হয় না।
 > - সদ্য মুছে ফেলা ইভেন্ট আর খোঁজে আসে না।
 > - ফোনে যে ইভেন্টটিকে আপনি পুনরাবৃত্ত করেছেন, সেটি আর আগের মুছে ফেলার কারণে হারায় না, আর কেন রয়ে গেল অ্যাপ তা জানায়।
 > - উইন্ডো ফোকাস হারালে কাচের প্রভাব আর বদলায় না।
