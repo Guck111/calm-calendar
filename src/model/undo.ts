@@ -1,10 +1,10 @@
-// "Undo" after move and delete. A move is already saved in Google: undo saves the previous time.
-// A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
-// the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
-import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+// Deletions and their "Undo" (after a move: src/model/undo-move.ts). A deletion first only hides the event on screen
+// and goes to Google when the "Undo" bar has disappeared, the next action came or the window is closing — so undo
+// doesn't recreate the event and doesn't email guests
+import { combine, createEffect, createStore, merge, sample } from "effector";
 import { DEMO } from "@/shared/api/demo";
 import { t } from "@/shared/i18n";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import type { EventDraft } from "@/shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { readJson, removeJson, saveJson } from "@/shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, deletionKey as keyOf, eventMoved, hiddenFor, moveFx, patchFx, rsvpFx, saveFx, saveOver } from "./editor";
@@ -12,60 +12,19 @@ import { fromEvent } from "./event-draft";
 import { wholeDeletions } from "./saved-deletions";
 import { copyDraft, deletedCopies } from "@/shared/api/meeting-copies";
 import { laterOccurrence } from "@/shared/api/series/plan";
-import { moveEvent, sendsNothing } from "@/shared/api/event-save";
+import { sendsNothing } from "@/shared/api/event-save";
 import { draftFromJson, movedTo } from "@/shared/api/google-events";
-import { onQuit } from "@/shared/api/quit";
 import { sameCalendar, splitRef } from "@/shared/api/ref";
 import { isTransient, overLimit, triedAgainLater } from "@/shared/api/bridge";
 import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
 import { maybeMoved } from "./moved-meanwhile";
-import { $events, $hidden, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
-
-/** how long the "Undo" bar is visible */
-export const UNDO_MS = 8000;
-/** after the mouse left the bar or focus left it */
-export const UNDO_RESUME_MS = 4000;
-
-type Change = { draft: EventDraft; scope: Scope };
-
-type Pending =
-  | { kind: "deleted"; token: number; title: string; change: Change; hidden: Hidden; removed: CalendarEvent[] }
-  | { kind: "moved"; token: number; title: string; event: CalendarEvent };
-type Deleted = Extract<Pending, { kind: "deleted" }>;
-type Moved = Extract<Pending, { kind: "moved" }>;
-
-export const undoClicked = createEvent();
-/** the bar's timer expired; token tells the current bar's timer from previous ones */
-export const undoExpired = createEvent<number>();
-/** mouse or focus on the bar: it doesn't disappear while the person works with it */
-export const undoPaused = createEvent();
-export const undoResumed = createEvent();
-/** close the bar without undoing; the deletion goes to Google right away */
-export const undoDismissed = createEvent();
-
-/** Undo move: the previous time is saved the same way as a move, but gives no new "Undo" bar */
-export const restoreMoveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, void, AppError>(
-  async ({ event, start, end }) => void (await moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id })),
-);
-
-/** waits ms and returns its bar's token */
-export const undoTimerFx = createEffect<{ ms: number; token: number }, number>(
-  ({ ms, token }) => new Promise<number>((done) => setTimeout(() => done(token), ms)),
-);
-
-const $token = createStore(0);
-const $pending = createStore<Pending | null>(null);
-
-/** "Undo" bar: id changes with each new timer */
-export const $undo = $pending.map((p) => (p ? { id: p.token, kind: p.kind, title: p.title } : null));
-
-const eventAccount = (p: Pending): string =>
-  p.kind === "moved" ? p.event.account : splitRef(p.hidden.calendarId).account;
+import { $events, $hidden, actionErrorsCleared, actionFailed, actionRecovered, rereadRequested, savedElsewhere, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides } from "./events";
+import { $pending, $token, barSignedOut, committed, started, undone, type Change, type Deleted, type Pending } from "./undo-bar";
+import { restoreMoveFx } from "./undo-move";
 
 // new action: the previous deletion can no longer be undone — send it to Google now
-const committed = createEvent<Pending | null>();
 sample({
   clock: committed,
   filter: (p: Pending | null) => p?.kind === "deleted",
@@ -92,49 +51,19 @@ const deleteStarted = sample({
   },
 });
 
-// new move: the previous deletion goes to Google right away. The "Undo" bar appears when Google
-// confirms the move: otherwise the undo would go out together with it and could overtake it
+// new move: the previous deletion goes to Google right away
 const movedOverDelete = sample({ clock: eventMoved, source: $pending, filter: (p) => p?.kind === "deleted" });
 sample({ clock: movedOverDelete, target: committed });
 $pending.reset(movedOverDelete);
-// while the move was being saved, another event could have been deleted: the newer action wins, the "Deleted" bar
-// stays (otherwise the deletion wouldn't reach Google and the event would stay hidden)
-const moveStarted = sample({
-  clock: moveFx.done,
-  source: { token: $token, pending: $pending },
-  filter: ({ pending }) => pending?.kind !== "deleted",
-  fn: ({ token }, { params, result }): { prev: Pending | null; next: Pending } => ({
-    prev: null,
-    next: { kind: "moved", token: token + 1, title: params.event.title, event: result ?? params.event },
-  }),
-});
 
-const started = sample({ clock: [deleteStarted, moveStarted] });
-sample({ clock: started, fn: ({ prev }) => prev, target: committed });
-$pending.on(started, (_, { next }) => next);
-$token.on(started, (n) => n + 1);
+sample({ clock: deleteStarted, target: started });
 sample({
   clock: deleteStarted,
   fn: ({ next }) => [(next as Deleted).hidden],
   target: eventsHidden,
 });
-sample({ clock: started, fn: ({ next }) => ({ ms: UNDO_MS, token: next.token }), target: undoTimerFx });
-
-// time ran out or the bar was closed: the deletion goes to Google
-const finished = sample({
-  clock: [
-    sample({ clock: undoTimerFx.doneData, source: $pending, filter: (p, token) => p?.token === token }),
-    sample({ clock: undoExpired, source: $pending, filter: (p, token) => p?.token === token }),
-    sample({ clock: undoDismissed, source: $pending }),
-  ],
-});
-// Quit in the tray: the deletion is sent while the app still runs
-onQuit(() => undoDismissed());
-sample({ clock: finished, target: committed });
-$pending.reset(finished);
 
 // undo delete: the event returns to the screen, nothing goes to Google
-const undone = sample({ clock: undoClicked, source: $pending, filter: Boolean });
 // a calendar hidden meanwhile is not shown; the list is reloaded — that also brings back occurrences
 // loaded after the deletion (another week)
 sample({
@@ -148,49 +77,9 @@ sample({
   target: eventsRestored,
 });
 sample({ clock: undone, filter: (p) => p.kind === "deleted", target: rereadRequested });
-// undo move: of the current event only the time (and its time zone) changes — edits made
-// after the move (color, place) stay
-const restoredMove = sample({
-  clock: undone,
-  source: $events,
-  filter: (_, p) => p.kind === "moved",
-  fn: (events, p) => {
-    const before = (p as Moved).event;
-    const now = events.find((e) => e.key === before.key) ?? before;
-    const event: CalendarEvent = { ...now, timeZone: before.timeZone, endTimeZone: before.endTimeZone };
-    return { event, start: before.start, end: before.end };
-  },
-});
-sample({ clock: restoredMove, target: restoreMoveFx });
-sample({ clock: restoredMove, fn: ({ event, start, end }) => ({ key: event.key, start, end }), target: eventShifted });
-$pending.reset(undone);
 // "Undo" shows the event where a save has taken it since
 $pending.on(savedElsewhere, (p, { was, calendarId }) =>
   p?.kind === "deleted" ? { ...p, removed: p.removed.map((e) => (e.key === was ? movedTo(e, calendarId) : e)) } : p);
-
-// while it is being used, the bar doesn't disappear (a new token invalidates the previous timer);
-// then a little more time
-sample({
-  clock: undoPaused,
-  source: { p: $pending, token: $token },
-  filter: ({ p }) => Boolean(p),
-  fn: ({ p, token }) => ({ ...(p as Pending), token: token + 1 }),
-  target: $pending,
-});
-$token.on(undoPaused, (n) => n + 1);
-sample({
-  clock: undoResumed,
-  source: $pending,
-  filter: Boolean,
-  fn: (p) => ({ ms: UNDO_RESUME_MS, token: p.token }),
-  target: undoTimerFx,
-});
-
-// after undoing a move the list is reloaded: the screen shows what is in Google
-sample({ clock: restoreMoveFx.finally, target: rereadRequested });
-restoreMoveFx.failData.watch((e) => e.kind === "other" && logError("undo move failed", e));
-sample({ clock: restoreMoveFx, fn: () => undefined, target: actionStarted });
-sample({ clock: restoreMoveFx.failData, fn: (e) => t.errors.moveFailed(e.message), target: actionFailed });
 
 // the deletion didn't reach Google: stop hiding the event, the list will be reloaded. One refused for too many requests
 // stays hidden: it goes again by itself once Google answers
@@ -535,13 +424,7 @@ const resumed = sample({
 sample({ clock: resumed, fn: ({ account }) => account, target: signOutResumed });
 $heldSignOuts.on(resumed, (held, gone) => held.filter((h) => h !== gone));
 
-// The bar goes with its account. A deletion chosen while that account was signing out waits for the next sign-in to it
-const barSignedOut = sample({
-  clock: signOutFx.done,
-  source: $pending,
-  fn: (p, { params: account }) => (p && (!account || eventAccount(p) === account) ? p : undefined),
-}).filterMap((p) => p);
-$pending.reset(barSignedOut);
+// A deletion chosen while its account was signing out waits for the next sign-in to it
 $leftoverDeletes.on(barSignedOut.filterMap((p) => (p as Partial<Deleted>).change), (left, change) => [...left, change]);
 // Until then the event is still in Google: another account that has its calendar shows it
 sample({

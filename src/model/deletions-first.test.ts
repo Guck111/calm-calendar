@@ -9,7 +9,8 @@ import { fetchCalendarsFx } from "./calendars";
 import "./deletions-first";
 import { deleteFx, deleteRequested, editorClosed, saveFx, slotClicked } from "./editor";
 import { $hidden, fetchEventsFx, rereadRequested } from "./events";
-import { $deleteJournal, $leftoverDeletes, $undo, undoTimerFx } from "./undo";
+import { $deleteJournal, $leftoverDeletes } from "./undo";
+import { $undo, undoTimerFx } from "./undo-bar";
 
 type Change = { draft: EventDraft; scope: Scope };
 const saved = vi.hoisted(() => vi.fn());

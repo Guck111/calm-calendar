@@ -41,12 +41,12 @@ const start = async (emails: string[] = [ME], endOfPrevious = computer.quit) => 
   const page = computer.open();
   vi.stubGlobal("localStorage", page);
   vi.resetModules();
-  const [undo, editor, events, auth, calendars, google] = await Promise.all([
-    import("./undo"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
+  const [undo, bar, editor, events, auth, calendars, google] = await Promise.all([
+    import("./undo"), import("./undo-bar"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
   ]);
   const scope = fork({
     handlers: [
-      [undo.undoTimerFx, () => -1],
+      [bar.undoTimerFx, () => -1],
       [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) })],
       [calendars.fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
       [events.fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
@@ -62,12 +62,12 @@ const start = async (emails: string[] = [ME], endOfPrevious = computer.quit) => 
   return {
     page,
     choose,
-    dismiss: () => allSettled(undo.undoDismissed, { scope }),
-    undo: () => allSettled(undo.undoClicked, { scope }),
+    dismiss: () => allSettled(bar.undoDismissed, { scope }),
+    undo: () => allSettled(bar.undoClicked, { scope }),
     signIn: () => allSettled(auth.fetchStatusFx, { scope }),
     delete: async (raw: RawEvent, chosen: Scope) => {
       await choose(raw, chosen);
-      await allSettled(undo.undoDismissed, { scope });
+      await allSettled(bar.undoDismissed, { scope });
     },
     waiting: () => scope.getState(undo.$deleteJournal).map(({ draft }) => draft.id),
     error: () => scope.getState(events.$actionError),

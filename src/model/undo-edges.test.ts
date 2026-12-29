@@ -14,7 +14,9 @@ import { fromEvent } from "./event-draft";
 import { $events, $actionError, $hidden, $eventsRequestId, actionFailed, copiesLagFx, eventsChanged, fetchEventsFx, hides, refreshRequested, rereadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
-import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo";
+import { $deleteJournal, $leftoverDeletes, persistDeleteFx } from "./undo";
+import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed, undoTimerFx } from "./undo-bar";
+import { restoreMoveFx } from "./undo-move";
 
 vi.mock("@/shared/api/event-save", async (original) => ({
   ...(await original<typeof import("@/shared/api/event-save")>()),

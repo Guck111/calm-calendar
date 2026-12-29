@@ -14,7 +14,9 @@ import { $visibility, fetchCalendarsFx } from "./calendars";
 import { nextClicked } from "./view";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
 import { computerWith } from "@/shared/lib/storage.test-utils";
-import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo";
+import { $deleteJournal, $leftoverDeletes, persistDeleteFx } from "./undo";
+import { $undo, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo-bar";
+import { restoreMoveFx } from "./undo-move";
 
 let computer: ReturnType<typeof computerWith>;
 beforeEach(() => {
