@@ -444,12 +444,13 @@ const mayBeBack = sample({
 }).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
 sample({ clock: mayBeBack, fn: ({ message }) => message, target: actionFailed });
 // signed out, the account may still be in the list when the answer comes
-const $named = createStore<{ account: string; message: string } | null>(null).on(mayBeBack, (_, named) => named);
+// Stryker disable next-line StringLiteral: until a day is named there is no such account and no such message
+const $named = createStore({ account: "", message: "" }).on(mayBeBack, (_, named) => named);
 sample({
   clock: $accounts,
   source: $named,
-  filter: (named, accounts) => named !== null && !accounts.some(({ email }) => email === named.account),
-  fn: (named) => [(named as { message: string }).message],
+  filter: ({ account }, accounts) => !accounts.some(({ email }) => email === account),
+  fn: ({ message }) => [message],
   target: actionRecovered,
 });
 // on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again

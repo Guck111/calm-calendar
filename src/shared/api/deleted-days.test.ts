@@ -737,6 +737,14 @@ describe("a deleted day is a date", () => {
     expect(named(await save(HALF_PAST))).toEqual(["2026-11-02"]);
   });
 
+  it("an added date being saved, deleted meanwhile, is there and is not named", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", "RDATE;TZID=Europe/Warsaw:20261112T080000"] });
+    const form = opened("2026-11-12");
+    remove("2026-11-12", "2026-11-16");
+    expect(named(await save(HALF_PAST, form))).toEqual(["2026-11-16"]);
+    expect(shown("2026-11-12", "2026-11-12")).toContain("2026-11-12 08:30");
+  });
+
   it("a split taken back leaves nothing to name", async () => {
     put({ recurrence: ["RRULE:FREQ=DAILY"] });
     remove("2026-11-12");

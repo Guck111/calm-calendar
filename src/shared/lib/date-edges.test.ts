@@ -4,6 +4,7 @@ import {
   WallClockDate,
   formatClock,
   formatDayMonth,
+  formatDayMonthYear,
   formatDayNumber,
   formatFirstOfMonth,
   formatFullDate,
@@ -126,6 +127,7 @@ describe("date and time labels", () => {
     expect(formatWeekdayShort(wed)).toBe("ср");
     expect(formatWeekdayLong(wed)).toBe("Среда");
     expect(formatDayMonth(wed)).toBe("4 ноября");
+    expect(formatDayMonthYear(wed)).toBe("4 ноября 2026");
     expect(formatFullDate(wed)).toBe("Среда, 4 ноября 2026");
   });
 

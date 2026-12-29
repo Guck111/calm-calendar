@@ -127,7 +127,10 @@ describe("real request handlers", () => {
     const scope = await signedIn(account);
     await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
     expect(scope.getState($actionError)).toContain("Yoga");
-    accountsNow = ["third@x"];
+    accountsNow = [account, "fourth@x"];
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toContain("Yoga");
+    accountsNow = ["fourth@x"];
     await allSettled(fetchStatusFx, { scope });
     expect(scope.getState($actionError)).toBeNull();
   });
