@@ -30,6 +30,8 @@ impl Mine {
 
     pub fn open(&self, dir: &Path) {
         let file = dir.join("mine.db");
+        // left by a run that ended in the middle: it has the records too
+        let _ = erase(&copy_of(&file));
         let opened = match opened(&file) {
             Err(refusal) if refusal.is_damage() => made_anew(&file, &refusal),
             opened => opened,
@@ -194,7 +196,7 @@ fn opened(file: &Path) -> Opened {
 /// SQLite takes a part of the file another program holds for damage as well. So the file is damaged only if a copy of it is,
 /// which nobody holds; and if it cannot be copied, nothing is known of it
 fn made_anew(file: &Path, refusal: &Refusal) -> Opened {
-    let copy = file.with_file_name("mine.check");
+    let copy = copy_of(file);
     erase(&copy)?;
     each_of_it(|end| std::fs::copy(beside(file, end), beside(&copy, end)).map(drop))?;
     let is_damaged = opened(&copy).is_err_and(|refusal| refusal.is_damage());
@@ -206,6 +208,10 @@ fn made_anew(file: &Path, refusal: &Refusal) -> Opened {
     let base = opened(file)?;
     logging::base_file(&format!("damaged, made anew: {refusal}"));
     Ok(base)
+}
+
+fn copy_of(file: &Path) -> PathBuf {
+    file.with_file_name("mine.check")
 }
 
 fn erase(file: &Path) -> std::result::Result<(), Refusal> {
@@ -428,6 +434,16 @@ mod tests {
         mine.write(&[record("b", "2")], &[]).unwrap();
         assert_eq!(std::fs::metadata(folder.0.join("mine.db-wal")).unwrap().len(), 0);
         assert_eq!(mine.read().unwrap()[1..], [record("a", "1"), record("b", "2")]);
+    }
+
+    #[test]
+    fn a_copy_left_by_a_run_that_ended_while_it_looked_for_damage_goes_with_the_next_start() {
+        let folder = Folder::filled("left", 1);
+        for end in ["", "-wal"] {
+            std::fs::copy(folder.file(), beside(&copy_of(&folder.file()), end)).unwrap();
+        }
+        assert_eq!(folder.open().read().unwrap().len(), 1);
+        assert!(!["", "-wal"].iter().any(|end| beside(&copy_of(&folder.file()), end).exists()));
     }
 
     #[test]
