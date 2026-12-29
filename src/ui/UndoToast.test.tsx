@@ -16,7 +16,7 @@ vi.mock("@/model/undo-bar", async () => {
   };
   return {
     shown,
-    $undo: createStore<{ id: number; kind: "moved" | "deleted"; title: string } | null>(null).on(shown, (_, v) => v),
+    $undo: createStore<{ id: number; kind: "moved" | "deleted"; title: string } | null>(null).on(shown, (_, v) => v && { ...v, bar: v.id }),
     undoClicked: track("undo"),
     undoDismissed: track("dismiss"),
     undoPaused: track("pause"),
@@ -148,11 +148,14 @@ describe("undo bar", () => {
     expect(undo.calls).toEqual(["pause", "resume"]);
   });
 
-  it("a new bar starts unheld", () => {
+  // two days of one series have one title
+  it.each([["moved", "Call"], ["deleted", "Dentist"]] as const)("a new bar starts unheld, also with the words of the one before: %s %s", (kind, title) => {
     const bar = show();
     fireEvent.mouseEnter(bar);
-    act(() => shown({ id: 2, kind: "moved", title: "Call" }));
-    expect(said()).toBe("Moved: Call");
+    act(() => shown({ id: 2, kind, title }));
+    expect(said()).toContain(title);
+    // the browser tells a new element of the mouse that is on it already
+    expect(document.querySelector("[class*=toast]")).not.toBe(bar);
     fireEvent.mouseEnter(document.querySelector("[class*=toast]") as HTMLElement);
     expect(undo.calls).toEqual(["pause", "pause"]);
   });
