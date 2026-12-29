@@ -79,7 +79,6 @@ const expand = (master: Json, before?: Date): Json[] => {
   const clock = zone ? wallClock(start, zone) : start;
   const lines = master.recurrence as string[];
   const { rule } = parseRecurrence(lines, clock, zone);
-  const utcEnd = lines.map((line) => /UNTIL=(\d{8}T\d{6}Z)/i.exec(line)?.[1]).find(Boolean);
   const excluded = new Set(excludedTimes(lines, zone).map((day) => +time(day)));
   const until = zone && before ? addCalendarDays(wallClock(before, zone), 1) : before;
   const dates = rule
@@ -92,8 +91,7 @@ const expand = (master: Json, before?: Date): Json[] => {
   const starts = dates.map((day, i) => zone
     ? fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), clock.getHours(), clock.getMinutes(), clock.getSeconds(), zone, i ? undefined : +start)
     : day);
-  const inRule = starts.filter((at) => !utcEnd || utcStamp(at) <= utcEnd);
-  const all = new Set([...inRule, ...rdateInstants(lines, zone)].map(Number));
+  const all = new Set([...starts, ...rdateInstants(lines, zone)].map(Number));
   return [...all].sort((a, b) => a - b).map((time) => {
     const at = new Date(time);
     return {
