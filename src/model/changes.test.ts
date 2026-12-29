@@ -1107,8 +1107,9 @@ describe("an event", () => {
         reads = () => (requests.length ? PAUSED : undefined);
         const event = app.find("Lunch", 10);
         held = [];
-        const saving = app.save(event, { calendarId: TEAM });
-        await vi.waitFor(() => expect(held).toHaveLength(1));
+        const saving = app.editor.saveFx({ draft: app.draftOf(event, { calendarId: TEAM }), scope: "this" }).catch(() => undefined);
+        await wait();
+        expect(held).toHaveLength(1);
         app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
         await wait();
         const [move] = held;
