@@ -62,7 +62,12 @@ export const parseUntil = (value: string, start: Date, zone?: string): string | 
   const utc = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s));
   const until = z ? (zone ? wallClock(utc, zone) : utc) : new Date(+y, +mo - 1, +d, +h, +mi, +s);
   const day = toDateKey(until);
-  return secondOf(start) > secondOf(until) ? toDateKey(addCalendarDays(fromDateKey(day), -1)) : day;
+  const last = fromDateKey(day);
+  // the clocks may skip the time of the series on that day: its meeting is later then
+  const isAfterEnd = z && zone
+    ? fromZonedParts(last.getFullYear(), last.getMonth() + 1, last.getDate(), start.getHours(), start.getMinutes(), start.getSeconds(), zone) > utc
+    : secondOf(start) > secondOf(until);
+  return isAfterEnd ? toDateKey(addCalendarDays(last, -1)) : day;
 };
 
 /** UTC as 20261104T090000Z */

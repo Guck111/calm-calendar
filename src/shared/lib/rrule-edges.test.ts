@@ -47,6 +47,15 @@ describe("UNTIL by the event clock", () => {
     expect(parseUntil("20261231T235959Zjunk", wed)).toBeNull();
   });
 
+  it.each([
+    ["20270314T072959Z", "2027-03-13"],
+    ["20270314T073000Z", "2027-03-14"],
+    ["20270315T062959Z", "2027-03-14"],
+    ["20270315T063000Z", "2027-03-15"],
+  ])("an end around the night the clocks skip the time of the series, %s, is read by the moment of its meetings", (until, last) => {
+    expect(parseUntil(until, new Date(2027, 2, 8, 2, 30), "America/New_York")).toBe(last);
+  });
+
   it("an UNTIL time before the start time of day ends the day before, the same or a later time keeps the day", () => {
     expect(parseUntil("20261231T100000", wed)).toBe("2026-12-31");
     expect(parseUntil("20261231T080000", wed)).toBe("2026-12-30");
