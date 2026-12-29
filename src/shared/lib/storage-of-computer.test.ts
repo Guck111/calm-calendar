@@ -1,4 +1,5 @@
 // The localStorage the tests write to behaves like the one of the windows (src/shared/lib/storage.test-utils.ts)
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { computerWith } from "./storage.test-utils";
 
@@ -55,6 +56,7 @@ describe("the storage of the tests, like the one of the windows", () => {
     const computer = computerWith({ gone: "1" });
     const page = computer.open();
     page.setItem("a", "1");
+    computer.arrive();
     computer.flush();
     page.setItem("a", "2");
     page.removeItem("gone");
@@ -62,6 +64,49 @@ describe("the storage of the tests, like the one of the windows", () => {
     computer.kill();
     const next = computer.open();
     expect([next.getItem("a"), next.getItem("gone")]).toEqual(["1", "1"]);
+  });
+
+  it("puts on the disk only what has reached the engine; a crash of one page brings nothing of another", () => {
+    const computer = computerWith();
+    const [main, widget] = [computer.open(), computer.open()];
+    main.setItem("a", "main");
+    widget.setItem("b", "widget");
+    computer.crash(main);
+    computer.flush();
+    computer.kill();
+    const next = computer.open();
+    expect([next.getItem("a"), next.getItem("b")]).toEqual(["main", null]);
+  });
+
+  it("whatever is written and in whatever order it arrives, the windows end up alike, and a killed engine has the last flush", async () => {
+    const key = fc.constantFrom("a", "b");
+    const step = fc.oneof(
+      fc.record({ does: fc.constant("write" as const), by: fc.nat(2), key, value: fc.option(fc.string({ maxLength: 2 })) }),
+      fc.record({ does: fc.constant("arrive" as const), by: fc.nat(2) }),
+      fc.record({ does: fc.constant("flush" as const) }),
+    );
+    await fc.assert(fc.property(fc.array(step, { maxLength: 30 }), (steps) => {
+      const computer = computerWith();
+      const windows = [0, 1, 2].map(() => computer.open());
+      const all = (page: (typeof windows)[number]) => ["a", "b"].map((k) => page.getItem(k));
+      let flushed: (string | null)[] = [null, null];
+      for (const s of steps) {
+        if (s.does === "arrive") computer.arrive(windows[s.by]);
+        else if (s.does === "flush") {
+          computer.flush();
+          flushed = all(computer.open());
+        } else {
+          if (s.value === null) windows[s.by].removeItem(s.key);
+          else windows[s.by].setItem(s.key, s.value);
+          expect(windows[s.by].getItem(s.key)).toBe(s.value);
+        }
+      }
+      const later = ["a", "b"].map(computer.read);
+      computer.arrive();
+      expect(windows.map(all)).toEqual([later, later, later]);
+      computer.kill();
+      expect(all(computer.open())).toEqual(flushed);
+    }));
   });
 
   it("keeps everything when the app is closed", () => {
@@ -75,6 +120,7 @@ describe("the storage of the tests, like the one of the windows", () => {
   it("when full, takes no longer value and keeps the old one; a shorter one and a removal always go", () => {
     const computer = computerWith({ a: "123" });
     const page = computer.open();
+    computer.fill(1);
     computer.fill(1);
     page.setItem("a", "1234");
     expect(() => page.setItem("a", "12345")).toThrow(expect.objectContaining({ name: "QuotaExceededError" }));

@@ -111,11 +111,13 @@ describe.each([
 
 describe("the previous run did not end by itself", () => {
   const dentist: RawEvent = { id: "e", summary: "Dentist", ...timed(4) };
+  /** what goes to Google at the next start; the run before must have sent nothing, and the start after it finds nothing */
   const restarted = async (endOfPrevious: () => void) => {
+    expect(writes()).toEqual([]);
     googleRequest.mockReset().mockImplementation(online({ e: dentist }));
     const next = await start([ME], endOfPrevious);
     await next.signIn();
-    expect([next.error(), next.waiting()]).toEqual([null, []]);
+    expect([next.error(), next.waiting(), onDisk()]).toEqual([null, [], []]);
     return writes();
   };
 
@@ -135,6 +137,7 @@ describe("the previous run did not end by itself", () => {
   it("the engine was killed once the deletion was on the disk: it goes at the next start", async () => {
     const app = await start();
     await app.choose(dentist, "this");
+    computer.arrive();
     computer.flush();
     expect(await restarted(computer.kill)).toEqual([["DELETE", "e", undefined]]);
   });
@@ -143,6 +146,7 @@ describe("the previous run did not end by itself", () => {
     googleRequest.mockImplementation(online({ e: dentist }));
     const app = await start();
     await app.choose(dentist, "this");
+    computer.arrive();
     computer.flush();
     await app.dismiss();
     expect(writes()).toEqual([["DELETE", "e", undefined]]);
@@ -150,7 +154,7 @@ describe("the previous run did not end by itself", () => {
     const next = await start([ME], computer.kill);
     await next.signIn();
     expect(writes()).toEqual([["DELETE", "e", undefined]]);
-    expect([next.error(), next.waiting()]).toEqual([null, []]);
+    expect([next.error(), next.waiting(), onDisk()]).toEqual([null, [], []]);
   });
 });
 

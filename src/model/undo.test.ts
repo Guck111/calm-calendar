@@ -485,6 +485,7 @@ describe("deletion is not lost", () => {
   describe("a this-and-following save that splits a series with a failed deletion", () => {
     const splitScope = (journal: Change[], saved: { newSeries: true } | undefined) => {
       const persisted: Change[][] = [];
+      localStorage.setItem("calm.pendingDeletes", JSON.stringify(journal));
       const scope = fork({
         values: [
           [$leftoverDeletes, journal],
@@ -508,7 +509,8 @@ describe("deletion is not lost", () => {
       await saveFollowingFrom(scope, 2);
       expect(scope.getState($deleteJournal)).toEqual(kept);
       expect(scope.getState($leftoverDeletes)).toEqual(kept);
-      expect(persisted).toEqual([kept]);
+      expect(persisted).toHaveLength(1);
+      expect(onDisk()).toEqual(JSON.parse(JSON.stringify(kept)));
       expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
     });
 
@@ -622,6 +624,7 @@ describe("deletion is not lost", () => {
       expect(scope.getState($deleteJournal)).toEqual(journal);
       expect(scope.getState($leftoverDeletes)).toEqual(journal);
       expect(persisted).toEqual([]);
+      expect(onDisk()).toEqual(JSON.parse(JSON.stringify(journal)));
       expect(scope.getState($actionError)).toBeNull();
     });
 
@@ -660,7 +663,8 @@ describe("deletion is not lost", () => {
       await saveFollowingFrom(scope, 2);
       expect(scope.getState($deleteJournal)).toEqual(kept);
       expect(scope.getState($leftoverDeletes)).toEqual(kept);
-      expect(persisted).toEqual([kept]);
+      expect(persisted).toHaveLength(1);
+      expect(onDisk()).toEqual(JSON.parse(JSON.stringify(kept)));
       expect(scope.getState($actionError)).toBe(t.errors.occurrenceDeleteDroppedBySplit("Yoga"));
     });
 

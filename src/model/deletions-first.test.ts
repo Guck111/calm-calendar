@@ -35,6 +35,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const app = (journal: Change[], fails: (c: Change) => AppError | undefined = () => undefined) => {
+  localStorage.setItem("calm.pendingDeletes", JSON.stringify(journal));
   const scope = fork({
     values: [[$deleteJournal, journal], [$leftoverDeletes, journal]],
     handlers: [

@@ -1,6 +1,6 @@
 // "Undo" edge cases: timers, the bar's token, undoing a move, the deletion log and sign-out during a deletion
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "@/shared/api/event-save";
 import type { EventsChanged, Moment } from "@/shared/api/changes";
 import { DEMO } from "@/shared/api/demo";
@@ -113,6 +113,7 @@ describe("the bar's timer", () => {
   it("ends the bar of a move too, and after the bar was closed does nothing", async () => {
     // effector tells of an error in a step only there
     const errors = vi.spyOn(console, "error");
+    onTestFinished(() => errors.mockRestore());
     const timers = manualTimers();
     const scope = fork({ values: [[$events, [dentist]]], handlers: [[undoTimerFx, timers.handler], [moveFx, () => undefined]] });
     const move = async () => {
@@ -129,7 +130,6 @@ describe("the bar's timer", () => {
     await allSettled(scope);
     expect(scope.getState($undo)).toBeNull();
     expect(errors).not.toHaveBeenCalled();
-    errors.mockRestore();
   });
 });
 

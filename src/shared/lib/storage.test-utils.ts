@@ -1,8 +1,11 @@
 // localStorage as the engine of the windows really keeps it. A page has a copy of its own and writes to it at once; the
 // engine and the other pages hear of the write a moment later, and the engine puts all it has on the disk after 5 seconds
 // to a minute. Read in the code of Chromium: cached_storage_area.cc and storage_area_map.cc (the page),
-// storage_area_impl.cc and local_storage_impl.cc (the engine). Left out: the 100 KB over the limit that the engine
-// grants two pages writing at once.
+// storage_area_impl.cc and local_storage_impl.cc (the engine). Left out, as the
+// log of deletions has one page that writes it:
+// - pages that write at once may pass the limit together. The engine refuses what is more than 100 KB over it, and the
+//   page takes its write back without an error (KeyChangeFailed); here it accepts all;
+// - the engine and all the other pages hear of a write at the same moment.
 
 type Page = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type OpenPage = { page: Page; sees: Map<string, string>; unheard: string[] };
@@ -59,18 +62,15 @@ export const computerWith = (disk: Record<string, string> = {}, { refused = fals
    *  page hears of its own write of a key, it does not take one of another page */
   const arrive = (from?: Page) => {
     const arrived = onTheWay.filter(({ by }) => !from || by.page === from);
-    onTheWay = onTheWay.filter((write) => !arrived.includes(write));
+    onTheWay = from ? onTheWay.filter(({ by }) => by.page !== from) : [];
     for (const { by, key, value } of arrived) {
       put(inEngine, key, value);
       by.unheard.splice(by.unheard.indexOf(key), 1);
       for (const other of pages) if (other !== by && !other.unheard.includes(key)) put(other.sees, key, value);
     }
   };
-  /** the engine writes to the disk what has reached it */
-  const flush = () => {
-    arrive();
-    onDisk = new Map(inEngine);
-  };
+  /** the engine writes to the disk what has reached it by now */
+  const flush = () => void (onDisk = new Map(inEngine));
 
   return {
     open,
@@ -79,10 +79,11 @@ export const computerWith = (disk: Record<string, string> = {}, { refused = fals
     /** a page fell over: what it wrote is on its way already and arrives */
     crash: (page: Page) => {
       pages = pages.filter((p) => p.page !== page);
-      arrive();
+      arrive(page);
     },
     /** the app was closed */
     quit: () => {
+      arrive();
       flush();
       pages = [];
     },
@@ -92,20 +93,15 @@ export const computerWith = (disk: Record<string, string> = {}, { refused = fals
       onTheWay = [];
       inEngine = new Map(onDisk);
     },
-    /** another window takes the room, but for so many characters */
+    /** something else takes the room, but for so many characters */
     fill: (free = 0) => {
-      const other = open();
-      const key = "calm.cache.v1";
       arrive();
-      other.setItem(key, "");
-      arrive();
-      other.setItem(key, "x".repeat(MOST_CHARACTERS - sizeOf(inEngine) - free));
+      const key = "filler";
+      const room = MOST_CHARACTERS - sizeOf(inEngine) - key.length - free;
+      if (room >= 0) open().setItem(key, "x".repeat(room));
       arrive();
     },
-    /** what a page opened now would read, once all writes have arrived */
-    read: (key: string): string | null => {
-      arrive();
-      return inEngine.get(key) ?? null;
-    },
+    /** what a page would read once all writes have arrived */
+    read: (key: string): string | null => (onTheWay.filter((write) => write.key === key).at(-1) ?? { value: inEngine.get(key) ?? null }).value,
   };
 };
