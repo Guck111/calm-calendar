@@ -88,6 +88,8 @@ export const hi: Dict = {
       `“${title}” और उसके बाद के इवेंट नहीं हटाए गए: शृंखला को इसी दिन या किसी पहले के दिन से बदला गया था। उन्हें फिर से हटाएँ`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `“${title}” नहीं हटाया गया: शृंखला को इसी दिन या किसी पहले के दिन से बदला गया था। इसे फिर से हटाएँ`,
+    deleteDroppedAsSeries: (title: string) => `“${title}” नहीं हटाया गया: इसे दोहराया जाने वाला इवेंट बना दिया गया था`,
+    deleteDroppedAsSingle: (title: string) => `“${title}” नहीं हटाया गया: शृंखला को एक ही इवेंट बना दिया गया था`,
     accountsFailed: (emails: string) => `इस खाते के कैलेंडर लोड नहीं हुए: ${emails}`,
   },
   demo: {

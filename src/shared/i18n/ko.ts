@@ -83,6 +83,8 @@ export const ko: Dict = {
       `‘${title}’ 및 향후 일정이 삭제되지 않았습니다. 이날 또는 그 이전 날짜부터 반복 일정이 변경되었기 때문입니다. 다시 삭제하세요`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `‘${title}’ 일정이 삭제되지 않았습니다. 이날 또는 그 이전 날짜부터 반복 일정이 변경되었기 때문입니다. 다시 삭제하세요`,
+    deleteDroppedAsSeries: (title: string) => `‘${title}’ 일정이 삭제되지 않았습니다. 반복 일정으로 변경되었기 때문입니다`,
+    deleteDroppedAsSingle: (title: string) => `‘${title}’ 일정이 삭제되지 않았습니다. 반복 일정이 단일 일정으로 변경되었기 때문입니다`,
     accountsFailed: (emails: string) => `다음 계정의 캘린더를 불러오지 못했습니다: ${emails}`,
   },
   demo: {

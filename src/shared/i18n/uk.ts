@@ -113,6 +113,8 @@ export const uk: Dict = {
       `«${title}» і наступні події не видалено: серію змінили з цього або ранішого дня. Видаліть їх ще раз`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `Подію «${title}» не видалено: серію змінили з цього або ранішого дня. Видаліть її ще раз`,
+    deleteDroppedAsSeries: (title: string) => `Подію «${title}» не видалено: її зробили повторюваною`,
+    deleteDroppedAsSingle: (title: string) => `Подію «${title}» не видалено: серію зробили однією подією`,
     accountsFailed: (emails: string) => `Не завантажилися календарі облікового запису: ${emails}`,
   },
   demo: {

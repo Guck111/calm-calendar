@@ -88,6 +88,8 @@ export const en: Dict = {
       `“${title}” and following events weren't deleted: the series was changed from this day or an earlier one. Delete them again`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `“${title}” wasn't deleted: the series was changed from this day or an earlier one. Delete it again`,
+    deleteDroppedAsSeries: (title: string) => `“${title}” wasn't deleted: it was made a repeating event`,
+    deleteDroppedAsSingle: (title: string) => `“${title}” wasn't deleted: the series was made a single event`,
     accountsFailed: (emails: string) => `Couldn't load the calendars of: ${emails}`,
   },
   demo: {

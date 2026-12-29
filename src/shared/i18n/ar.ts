@@ -105,6 +105,8 @@ export const ar: Dict = {
       `لم يُحذف «${title}» والأحداث التالية: تم تغيير السلسلة بدءًا من هذا اليوم أو يوم سابق. احذفها مرة أخرى`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `لم يُحذف «${title}»: تم تغيير السلسلة بدءًا من هذا اليوم أو يوم سابق. احذفه مرة أخرى`,
+    deleteDroppedAsSeries: (title: string) => `لم يُحذف «${title}»: تم تحويله إلى حدث متكرر`,
+    deleteDroppedAsSingle: (title: string) => `لم يُحذف «${title}»: تم تحويل السلسلة إلى حدث واحد`,
     accountsFailed: (emails: string) => `تعذّر تحميل تقويمات الحساب: ${emails}`,
   },
   demo: {

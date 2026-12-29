@@ -90,6 +90,8 @@ export const de: Dict = {
       `„${title}“ und die folgenden Termine wurden nicht gelöscht: Die Serie wurde ab diesem oder einem früheren Tag geändert. Lösche sie noch einmal`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `„${title}“ wurde nicht gelöscht: Die Serie wurde ab diesem oder einem früheren Tag geändert. Lösche den Termin noch einmal`,
+    deleteDroppedAsSeries: (title: string) => `„${title}“ wurde nicht gelöscht: Der Termin wurde in einen Serientermin umgewandelt`,
+    deleteDroppedAsSingle: (title: string) => `„${title}“ wurde nicht gelöscht: Die Serie wurde in einen einzelnen Termin umgewandelt`,
     accountsFailed: (emails: string) => `Kalender dieses Kontos wurden nicht geladen: ${emails}`,
   },
   demo: {

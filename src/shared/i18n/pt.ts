@@ -90,6 +90,8 @@ export const pt: Dict = {
       `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-os de novo`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `O evento “${title}” não foi excluído: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-o de novo`,
+    deleteDroppedAsSeries: (title: string) => `O evento “${title}” não foi excluído: ele foi transformado em evento recorrente`,
+    deleteDroppedAsSingle: (title: string) => `O evento “${title}” não foi excluído: a série foi transformada em um único evento`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },
   demo: {

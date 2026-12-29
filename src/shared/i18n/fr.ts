@@ -90,6 +90,8 @@ export const fr: Dict = {
       `« ${title} » et les événements suivants n’ont pas été supprimés : la série a été modifiée à partir de ce jour ou d’un jour antérieur. Supprimez-les à nouveau`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `L’événement « ${title} » n’a pas été supprimé : la série a été modifiée à partir de ce jour ou d’un jour antérieur. Supprimez-le à nouveau`,
+    deleteDroppedAsSeries: (title: string) => `L’événement « ${title} » n’a pas été supprimé : il a été transformé en événement périodique`,
+    deleteDroppedAsSingle: (title: string) => `L’événement « ${title} » n’a pas été supprimé : la série a été transformée en un seul événement`,
     accountsFailed: (emails: string) => `Les agendas de ce compte n’ont pas été chargés : ${emails}`,
   },
   demo: {

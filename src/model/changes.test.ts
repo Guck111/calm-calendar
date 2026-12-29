@@ -2,6 +2,7 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { t } from "@/shared/i18n";
 import { moment } from "@/shared/api/changes.test-utils";
 import { flatten, memoryEvents } from "@/shared/api/memory";
 import type { SharedSchedule } from "@/shared/api/schedule";
@@ -825,19 +826,18 @@ describe("this and following", () => {
     await everywhere(app, () => app.remove(app.find("Daily", 9), "following"), []);
   });
 
-  it("deleted, after the series lost its rule elsewhere: the chosen days go though Google was asked for nothing", async () => {
+  it("deleted, after the series was made a single event elsewhere: Google is asked for nothing, and that event is there", async () => {
     const app = await started();
     const day = app.find("Daily", 11);
     const draft = { ...app.draftOf(day, {}), id: day.id };
     delete events[ME][0].recurrence;
-    reads = () => PAUSED;
     app.editor.deleteRequested({ draft, scope: "following", event: day });
     app.undo.undoDismissed();
     await wait();
-    await app.refresh();
     expect(requests).toEqual([]);
-    expect(app.screen()).toEqual(days(10, 9));
-    expect(app.widget()).toEqual(days(10, 9));
+    expect(app.model.$actionError.getState()).toBe(t.errors.deleteDroppedAsSingle("Daily"));
+    expect(app.screen()).toEqual(days(9));
+    expect(app.widget()).toEqual(days(9));
   });
 
   describe.each([
@@ -981,16 +981,17 @@ describe("an event", () => {
     await app.refresh();
     reads = () => PAUSED;
     const real = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
-    let answer = () => {};
+    let answer: (() => void) | undefined;
     mocks.google.mockImplementation(async (...args: unknown[]) => {
       const found = await real(...args);
-      if (args[1] === "GET" && /events\/[0-9a-f]{32}$/.test(args[2] as string)) await new Promise<void>((done) => (answer = done));
+      // the first read is of the save, the next one of the deletion
+      if (!answer && args[1] === "GET" && /events\/[0-9a-f]{32}$/.test(args[2] as string)) await new Promise<void>((done) => (answer = done));
       return found;
     });
     const saving = app.editor.saveFx({ draft: { ...draft, ...first.draft }, scope: "this" });
     await wait(5);
     await app.remove(app.find("New", 11));
-    answer();
+    answer?.();
     await saving;
     await wait();
     expect([app.screen(), app.widget()]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch 10/12", "Other 11/12"]]);

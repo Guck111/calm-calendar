@@ -90,6 +90,8 @@ export const es: Dict = {
       `«${title}» y los eventos siguientes no se eliminaron: la serie se cambió desde este día o uno anterior. Vuelve a eliminarlos`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `El evento «${title}» no se eliminó: la serie se cambió desde este día o uno anterior. Vuelve a eliminarlo`,
+    deleteDroppedAsSeries: (title: string) => `El evento «${title}» no se eliminó: se convirtió en un evento periódico`,
+    deleteDroppedAsSingle: (title: string) => `El evento «${title}» no se eliminó: la serie se convirtió en un solo evento`,
     accountsFailed: (emails: string) => `No se cargaron los calendarios de: ${emails}`,
   },
   demo: {
