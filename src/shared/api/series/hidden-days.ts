@@ -54,9 +54,10 @@ export const withoutDeleted = (
   const isLeftOut = (day: EventTime) => isSeveral || isAtItsTime(day) || added.has(at(day));
   // a date added to the series keeps its time, before the new first day too
   const isAddedElsewhere = (day: EventTime) => added.has(at(day)) && at(day) !== at(from);
-  // the first day of the changed series is the meeting saved in the form
+  // the first day of the changed series is the meeting saved in the form; in another zone the next one may have its old date
+  const isAfterFirst = (day: EventTime) => [zone, startZone].some((of) => daysBetween(to, wallInstant(day, of) as Date) > 0);
   const deleted = [...excludedTimes(old, zone), ...cancelled]
-    .filter((day) => isLeftOut(day) && at(day) >= at(from) && (daysBetween(to, wallInstant(day, zone) as Date) > 0 || isAddedElsewhere(day)));
+    .filter((day) => isLeftOut(day) && at(day) >= at(from) && (isAfterFirst(day) || isAddedElsewhere(day)));
   const { rule } = parseRecurrence(lines, to, startZone);
   // other days of the repeat may have the meeting on another date: the 2nd of a month is its first Monday
   const isElsewhere = (day: EventTime) => isEdited && !(rule && isRuleDay(rule, to, wallInstant(day, zone) as Date));

@@ -278,13 +278,13 @@ const livingWrong = ({ kind, old, form, hasOtherDays, isOwn, deleted }: Case, da
 };
 
 /** a deleted day is out on its date, or it is named; nothing else is named */
-const deletedWrong = ({ isOwn, old, hasOtherDays }: Case, { now, shown, newRule, before, gone, added, isAdded, byNewClock, keepsDates }: Compared, mayBeBack: string[]): Wrong[] => {
+const deletedWrong = ({ isOwn, old, from, hasOtherDays }: Case, { now, shown, newRule, before, gone, added, isAdded, byNewClock, keepsDates }: Compared, mayBeBack: string[]): Wrong[] => {
   const isUnmoved = keepsDates && now.clock === old.clock;
   const isKept = isOwn && (isUnmoved || (keepsDates && added.length === 0));
-  const isOut = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : !shown.some((d) => date(d) === date(at) && d !== `${now.start}${now.clock && ` ${now.clock}`}` && !before.map(byNewClock).includes(d)));
+  const isOut = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : !shown.some((d) => [at, byNewClock(at)].map(date).includes(date(d)) && d !== `${now.start}${now.clock && ` ${now.clock}`}` && !before.map(byNewClock).includes(d)));
   const isLaidOut = (at: string) => date(at) <= date(newRule[newRule.length - 1]);
   const hasDate = (at: string) => newRule.some((d) => date(d) === date(at));
-  const later = gone.filter((at) => date(at) > now.start);
+  const later = gone.filter((at) => date(at) > now.start || (at > from && date(byNewClock(at)) > now.start));
   return [
     ...later.filter((at) => !mayBeBack.includes(at) && !isOut(at)).map((at) => ({ what: "back in silence", at })),
     ...later.filter((at) => isKept && !isOut(at)).map((at) => ({ what: "back though its date is certain", at })),

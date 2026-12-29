@@ -770,6 +770,15 @@ describe("a deleted day is a date", () => {
     }
   });
 
+  it.each<[string, string, Partial<EventDraft>]>([
+    ["the next day already", "23:15", { timeZone: "Asia/Tokyo", startDate: "2026-11-10", endDate: "2026-11-10", startTime: "07:15", endTime: "07:45" }],
+    ["still the day before", "00:15", { timeZone: "America/New_York", startDate: "2026-11-08", endDate: "2026-11-08", startTime: "18:15", endTime: "18:45" }],
+  ])("to a zone where it is %s: the deleted day right after the saved one is named too", async (_, clock, there) => {
+    put({ recurrence: ["RRULE:FREQ=DAILY"], start: at("2026-11-02", clock), end: at("2026-11-02", clock.replace("15", "45")) });
+    remove("2026-11-10");
+    expect(named(await save(there, opened("2026-11-09")))).toEqual(["2026-11-10"]);
+  });
+
   it("a change Google refuses at once leaves nothing to name either", async () => {
     put({ organizer: { email: "ann@x" } });
     remove("2026-11-12");
