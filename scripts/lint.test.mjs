@@ -44,6 +44,12 @@ describe("the list of old violations", () => {
     const long = (n) => ({ "a.ts": { [`eslint(max-lines): File has too many lines (${n}).`]: 1 } });
     expect(added(long(600), long(641))).toEqual([]);
     expect(added(long(642), long(641))).toEqual(["a.ts: eslint(max-lines): File has too many lines (642)."]);
+    const wide = (n) => ({ "a.ts": { [`eslint(max-params): Function 'f' has too many parameters (${n}). Maximum allowed is 4.`]: 1 } });
+    expect(added(wide(6), wide(8))).toEqual([]);
+    expect(added(wide(8), wide(6))).toHaveLength(1);
+    const deep = (n) => ({ "a.ts": { [`eslint(max-depth): Blocks are nested too deeply (${n}). Maximum allowed is 3.`]: 1 } });
+    expect(added(deep(4), deep(5))).toEqual([]);
+    expect(added(deep(5), deep(4))).toHaveLength(1);
   });
 
   it("a violation in another file, another one of the same rule or a more complex function is an added one", () => {
@@ -160,6 +166,8 @@ const VIOLATIONS = {
   "src/model/zero.ts": ["export const f = (n?: number) => (n ? 1 : 2);", "typescript(strict-boolean-expressions)"],
   "src/model/complex.ts": [`export const f = (x: number) => {\n${branches(20)}\n  return -1;\n};`, "eslint(complexity)"],
   "src/model/long.ts": [Array.from({ length: 501 }, (_, i) => `export const a${i} = ${i};`).join("\n"), "eslint(max-lines)"],
+  "src/model/params.ts": ["export const f = (a: number, b: number, c: number, d: number, e: number) => a + b + c + d + e;", "eslint(max-params)"],
+  "src/model/deep.ts": ["export const f = (n: number) => { if (n > 1) { if (n > 2) { if (n > 3) { if (n > 4) { return 1; } } } } return 2; };", "eslint(max-depth)"],
   "src/model/cycle-a.ts": ['import { b } from "./cycle-b";\nexport const a = () => b;', "import(no-cycle)"],
   "src/model/cycle-b.ts": ['import { a } from "./cycle-a";\nexport const b = () => a;', "import(no-cycle)"],
   "src/model/alias-cycle-a.ts": ['import { b } from "@/model/alias-cycle-b";\nexport const a = () => b;', "import(no-cycle)"],
@@ -224,6 +232,11 @@ describe("the check with the project's settings", () => {
     write("src/model/b.test.ts", 'import { vi } from "vitest";\nvi.mock("@/app/App", () => ({}));\nexport const text = \'await vi.importActual("../app/App");\';');
     write("e2e/ui/fake/a.test.ts", 'import { vi } from "vitest";\nvi.mock("../kit", () => ({}));');
     write("e2e/ui/fake/a.ts", 'import { f } from "@/app/App";\nimport { kit } from "../kit";\nexport const all = [f, kit];');
+    expect(lint(root)).toEqual([]);
+  }, 30_000);
+
+  it("allows four parameters and three levels of nesting", () => {
+    write("src/model/a.ts", "export const f = (a: number, b: number, c: number, d: number) => { if (a > 1) { if (b > 2) { if (c > 3) { return d; } } } return 0; };");
     expect(lint(root)).toEqual([]);
   }, 30_000);
 
