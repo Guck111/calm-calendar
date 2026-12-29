@@ -47,7 +47,7 @@ export const UndoToast = () => {
   // a new bar starts from a clean slate
   useEffect(() => {
     inside.current = { hover: false, focus: false };
-  }, [undo?.kind, undo?.title]);
+  }, [undo?.bar]);
 
   // polite announcement: a screen reader reads the bar without taking focus. Not role="status" —
   // that's the role of the error bar above the calendar
@@ -55,7 +55,7 @@ export const UndoToast = () => {
     <div ref={region} className={s.region} aria-live="polite" aria-atomic="true">
       {undo && (
         <div
-          key={undo.kind + undo.title}
+          key={undo.bar}
           className={s.toast}
           onMouseEnter={() => enter("hover")}
           onMouseLeave={() => leave("hover")}

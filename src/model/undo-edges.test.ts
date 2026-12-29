@@ -131,6 +131,17 @@ describe("the bar's timer", () => {
     expect(deleted).toEqual(["dentist"]);
   });
 
+  it("the mouse on it does not make it another bar, the next deletion does", async () => {
+    const scope = fork({ values: [[$events, [dentist, lunch]]], handlers: [[undoTimerFx, () => -1], [deleteFx, () => undefined], [persistDeleteFx, () => undefined]] });
+    const bar = () => scope.getState($undo)?.bar;
+    scopeBind(deleteRequested, { scope })(request(dentist));
+    const first = bar();
+    scopeBind(undoPaused, { scope })();
+    expect([first, bar()]).toEqual([expect.any(Number), first]);
+    scopeBind(deleteRequested, { scope })(request(lunch));
+    expect(bar()).not.toBe(first);
+  });
+
   it("ends the bar of a move too, and after the bar was closed does nothing", async () => {
     // effector tells of an error in a step only there
     const errors = vi.spyOn(console, "error");
