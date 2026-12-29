@@ -715,6 +715,15 @@ describe("a deleted day is a date", () => {
     expect(shown("2026-11-09", "2026-11-13")).toEqual(november([9, 10, 11, 13], "08:00"));
   });
 
+  it("someone else's series split with a new title: the day saved is there and is not named, another one off the guest's calendar is", async () => {
+    put({ organizer: { email: "ann@x" } });
+    const form = opened("2026-11-09");
+    remove("2026-11-09", "2026-11-12");
+    const outcome = await save({ title: "Diving" }, form);
+    expect(shown("2026-11-09", "2026-11-13")).toEqual(november([9, 10, 11, 12, 13], "08:00"));
+    expect(named(outcome)).toEqual(["2026-11-12"]);
+  });
+
   it("past the end chosen in the form no day is named", async () => {
     put();
     remove("2026-11-12");

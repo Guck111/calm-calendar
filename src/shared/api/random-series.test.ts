@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { saveEditedEvent } from "./event-save";
 import { bodyBaseline, instant, type RawEvent } from "./google-events";
 import { calendarRef } from "./ref";
-import type { EventDraft, EventTime } from "./types";
+import type { AppError, EventDraft, EventTime } from "./types";
 import { forgetMovesOfOthers } from "./write-queue";
 import { toDateKey } from "@/shared/lib/date";
 import { fromZoned } from "@/shared/lib/tz";
@@ -173,8 +173,11 @@ const caseOf = (seed: number): Case => {
   const lastMoment = fromZoned(lastDay, "23:59", zone).toISOString().replace(/[-:]|\.000/g, "");
   const end = pick(["", "", ";COUNT=9", `;UNTIL=${clock ? lastMoment : lastDay.replaceAll("-", "")}`]);
   const [exdate, rdate] = ["EXDATE", "RDATE"].map((name) => (list: string[]) => (list.length ? [`${name};${clock ? `TZID=${zone}` : "VALUE=DATE"}:${list.map(stamp)}`] : []));
-  const added = kind.rule.startsWith("WEEKLY") && !below(3) ? [at(day(number(kind.start) + 3 + below(25)), clock && pick([clock, "12:00", "15:00"]))] : [];
-  const whole: Series = { start: kind.start, clock, zone, lines: [`RRULE:FREQ=${kind.rule}${end}`, ...rdate(added)] };
+  const ruleOnly: Series = { start: kind.start, clock, zone, lines: [`RRULE:FREQ=${kind.rule}${end}`] };
+  // not on a day of the rule: such a date is counted twice in a number of repeats, as before this change
+  const other = kind.rule.startsWith("WEEKLY") && !below(3) ? at(day(number(kind.start) + 3 + below(25)), clock && pick([clock, "12:05", "15:05"])) : "";
+  const added = other && !layOut(ruleOnly).includes(other) ? [other] : [];
+  const whole: Series = { ...ruleOnly, lines: [...ruleOnly.lines, ...rdate(added)] };
   const first = at(kind.start);
   const near = layOut(whole).slice(1, 13);
   const gone = near.filter(() => !below(4));
@@ -265,7 +268,7 @@ const livingWrong = ({ kind, old, form, hasOtherDays, isOwn, deleted }: Case, da
   const living = before.filter((at) => !isAdded(at)).map(date);
   const isWrong = (at: string) => !(keepsDates && gone.includes(at)) && (living.includes(date(at)) || before.map(byNewClock).includes(at) || !keepsDates || !gone.some((d) => date(d) === date(at)));
   // someone else's series: the day may be gone from the guest's own calendar alone
-  const isOnlyMine = (at: string) => !isOwn && deleted.some((d) => date(d) === date(at));
+  const isOnlyMine = (at: string) => !isOwn && deleted.some((d) => date(d) === date(at)) && !(keepsDates && gone.includes(at) && !deleted.includes(at));
   const isEndChosen = form.recurrenceChosen && form.recurrence[0].includes("COUNT=");
   const last = isEndChosen ? date(newRule[newRule.length - 1]) : day(number(now.start) + 190);
   const isLost = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : keepsDates && !hasOtherDays && date(at) <= last && !shown.some((d) => date(d) === date(at)));
@@ -353,6 +356,8 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
     const body = sent[0]?.body;
     const { mayBeBack = [], error } = (outcome ?? {}) as { mayBeBack?: Date[]; error?: unknown };
     const { zone, clock } = one.old;
+    // the day is not in the series any more, and it was the last one: the form may ask to open the event again
+    if (!body && !layOut(one.old).includes(one.from) && (error as AppError | undefined)?.kind === "series_changed") continue;
     const named = mayBeBack.map((at) => (clock ? wall(at, zone) : toDateKey(at)));
     const result = body && !error ? judge(one, sent, named) : { wrong: [{ what: "not saved", outcome }], hidden: 0, named: 0 };
     wrong.push(...result.wrong.map((more) => ({ seed, ...more, rule: one.old.lines, zone, from: one.from, deleted: one.deleted, sent: sent.map((q) => [q.method, q.body?.start, q.body?.recurrence]) })));
