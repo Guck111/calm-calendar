@@ -266,6 +266,15 @@ pub fn put_on_top(widget: HWND) -> Result<(), Error> {
     if is_on_top(widget) { Ok(()) } else { Err(Error::other("the widget is not on top")) }
 }
 
+/// The switch as it is now, for a widget made while the person changed it. One that agrees keeps its place in the order
+pub fn follow_switch(widget: HWND, on_top: bool) -> Result<(), Error> {
+    match (is_on_top(widget), on_top) {
+        (false, true) => put_on_top(widget),
+        (true, false) => place_behind(widget, HWND_NOTOPMOST),
+        _ => Ok(()),
+    }
+}
+
 /// Without the windows it owns: one of them left on top makes Windows skip the move and still report success
 fn place_behind(hwnd: HWND, front: HWND) -> Result<(), Error> {
     let moved = unsafe { SetWindowPos(hwnd, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
@@ -715,6 +724,23 @@ pub mod tests {
                 Ok(())
             })
             .unwrap();
+    }
+
+    #[test]
+    fn a_widget_that_missed_the_switch_follows_it_and_one_that_agrees_keeps_its_place() {
+        let screen = Screen::new();
+        let above = Window::app();
+        above.on_top();
+        for (on_top, order) in [(false, "cwbD"), (true, "wcbD"), (true, "wcbD"), (false, "wcbD")] {
+            follow_switch(screen.widget.0, on_top).unwrap();
+            assert_eq!((is_on_top(screen.widget.0), screen.order().as_str()), (on_top, order));
+        }
+        screen.widget.on_top();
+        place_behind(screen.widget.0, above.0).unwrap();
+        let behind_above = || windows_in_order().into_iter().find(|hwnd| [above.0, screen.widget.0].contains(hwnd)) == Some(above.0);
+        assert!(is_on_top(screen.widget.0) && behind_above());
+        follow_switch(screen.widget.0, true).unwrap();
+        assert!(is_on_top(screen.widget.0) && behind_above());
     }
 
     #[test]

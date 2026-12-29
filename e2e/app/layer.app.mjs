@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { engineProcess, openOtherProgram, shownWindows, waitForPages } from "./crash.mjs";
 import { CONFIG_DIR, DEBUG_PORT, resetAppData, startApp } from "./driver.mjs";
+import { waitFor } from "./start.mjs";
 
 const WINDOWS = ["main", "widget", "alert"];
 
@@ -20,7 +21,7 @@ before(async () => {
 });
 
 after(async () => {
-  closeOther?.();
+  await closeOther?.();
   await app?.stop();
 });
 
@@ -37,7 +38,10 @@ const fallWithSwitch = async (onTop) => {
   process.kill(await engineProcess(app.pid));
   const { main } = await waitForPages(DEBUG_PORT, WINDOWS, "before");
   await main.waitFor("document.querySelector('main')?.innerText.includes('Team standup')");
-  return { was: layersOf(windows), now: layersOf(await shownWindows(app.pid)) };
+  let now = {};
+  const allShown = async () => Object.keys((now = layersOf(await shownWindows(app.pid)))).length === WINDOWS.length;
+  await waitFor(allShown, () => `not every window is shown: ${Object.keys(now).join("; ")}`);
+  return { was: layersOf(windows), now };
 };
 
 for (const onTop of [true, false]) {

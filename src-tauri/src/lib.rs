@@ -937,6 +937,14 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn the_widget_made_anew_after_a_crash_follows_the_switch_changed_meanwhile() {
+        assert!(function_source(include_str!("desktop.rs"), "\npub fn dress_windows(").contains("\n    give_widget_its_layer(app);\n"));
+        let layer = function_source(include_str!("desktop.rs"), "\nfn give_widget_its_layer(");
+        assert!(layer.find("set_always_on_top(").unwrap() < layer.find("follow_switch(").unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn a_widget_switched_on_top_is_put_there_after_the_window_library_did_its_part() {
         let apply = function_source(include_str!("desktop.rs"), "\npub fn apply_widget(");
         let (_, after) = apply.split_once("set_always_on_top(settings.on_top);").unwrap();

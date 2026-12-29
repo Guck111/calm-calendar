@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowPlacement, HWND_TOP, HWND_TOPMOST, IsWindow, IsWindowVisible, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWMINNOACTIVE,
+    GetForegroundWindow, GetWindowPlacement, HWND_TOP, IsWindow, IsWindowVisible, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWMINNOACTIVE,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPlacement, SetWindowPos,
     WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
 };
@@ -136,11 +136,7 @@ impl Place {
     fn put_behind(&self, window: Handle, gone_to: Option<Handle>, flags: u32) {
         let on_top = is_on_top(window.hwnd());
         let same_layer = |h: &Handle| unsafe { IsWindow(h.hwnd()) } != 0 && is_on_top(h.hwnd()) == on_top;
-        let front = match gone_to.into_iter().chain(self.behind).find(same_layer) {
-            Some(neighbour) => neighbour.hwnd(),
-            None if on_top => HWND_TOPMOST,
-            None => HWND_TOP,
-        };
+        let front = gone_to.into_iter().chain(self.behind).find(same_layer).map_or(HWND_TOP, Handle::hwnd);
         unsafe { SetWindowPos(window.hwnd(), front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | flags) };
     }
 }

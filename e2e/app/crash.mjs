@@ -2,7 +2,7 @@
 // remote debugging port, the processes of WebView2 and the windows as Windows sees them
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { fetchTargets, waitFor } from "./start.mjs";
+import { fetchTargets, startOrStop, waitFor } from "./start.mjs";
 
 const COMMAND_TIMEOUT = 10_000;
 
@@ -133,6 +133,7 @@ export const openOtherProgram = async () => {
   const program = spawn("powershell", ["-NoProfile", "-Command", script], { stdio: ["ignore", "pipe", "inherit"] });
   let said = "";
   program.stdout.on("data", (text) => (said += text));
-  await waitFor(() => said.includes("shown"), "the window of the other program did not open");
-  return () => program.kill();
+  const close = async () => program.kill();
+  await startOrStop(() => waitFor(() => said.includes("shown"), "the window of the other program did not open"), close);
+  return close;
 };
