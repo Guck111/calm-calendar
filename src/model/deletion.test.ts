@@ -1,0 +1,116 @@
+// The record of a deletion: which events it takes, and which records read from the disk are whole
+import { describe, expect, it } from "vitest";
+import { toCalendarEvent } from "@/shared/api/google-events";
+import type { CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import { type Deletion, deletionOf, isDeletion, takes } from "./deletion";
+import { fromEvent } from "./event-draft";
+
+const [MINE, WORK] = ["me@x\u0000me@x", "work@x\u0000work@x"];
+type Json = Record<string, unknown>;
+const at = (day: number, hour = 9, timeZone = "Europe/Warsaw") => ({ dateTime: new Date(Date.UTC(2027, 0, day, hour - 1)).toISOString(), timeZone });
+const event = (id: string, start: object, more: Json = {}, calendar = MINE) =>
+  toCalendarEvent(calendar, { id, summary: "Planning", start, end: start, ...more } as never) as CalendarEvent;
+/** a Monday of the series at 9:00 */
+const monday = (day: number, more: Json = {}, calendar = MINE) =>
+  event(`s_202701${String(day).padStart(2, "0")}T080000Z`, at(day), { recurringEventId: "s", originalStartTime: at(day), ...more }, calendar);
+
+const deletion = (chosen: CalendarEvent, scope: Scope = "this", more: Partial<EventDraft> = {}): Deletion =>
+  deletionOf({ draft: { ...fromEvent(chosen), ...more }, scope }, "made-up");
+/** as it comes back from the disk */
+const read = (written: Deletion): unknown => JSON.parse(JSON.stringify(written));
+
+describe("a deletion takes", () => {
+  it("a single event, wherever in time it was moved and whatever it is called now, and no other", () => {
+    const chosen = deletion(event("e", at(11)));
+    expect(takes(chosen, event("e", at(13, 17), { summary: "Dentist" }))).toBe(true);
+    expect(takes(chosen, event("other", at(11)))).toBe(false);
+    // an invitation has the same id in the calendars of everyone
+    expect(takes(chosen, event("e", at(11), {}, WORK))).toBe(false);
+  });
+
+  it("not the days of the series a single event was made", () => {
+    expect(takes(deletion(event("s", at(11))), monday(11))).toBe(false);
+  });
+
+  it("one day of a series, moved on its own too", () => {
+    const chosen = deletion(monday(18));
+    expect(takes(chosen, monday(18, { start: at(25, 15), end: at(25, 16) }))).toBe(true);
+    expect([11, 25].map((day) => takes(chosen, monday(day)))).toEqual([false, false]);
+  });
+
+  it("no day of a series moved to another time or made all-day, as it is another one now", () => {
+    const moved = event("s_new", at(18, 10), { recurringEventId: "s", originalStartTime: at(18, 10) });
+    const wholeDay = event("s_20270118", { date: "2027-01-18" }, { recurringEventId: "s", originalStartTime: { date: "2027-01-18" } });
+    for (const now of [moved, wholeDay]) expect(takes(deletion(monday(18)), now)).toBe(false);
+  });
+
+  it("this and following: the day and the later ones by their place in the series", () => {
+    const chosen = deletion(monday(11), "following");
+    expect([4, 11, 18].map((day) => takes(chosen, monday(day)))).toEqual([false, true, true]);
+    expect(takes(chosen, monday(4, { start: at(20), end: at(20) }))).toBe(false);
+    expect(takes(chosen, monday(18, { start: at(5), end: at(5) }))).toBe(true);
+  });
+
+  it("an all-day one by its day, in every time zone of the computer", () => {
+    const day = (n: number) => event(`s_202701${n}`, { date: `2027-01-${n}` }, { recurringEventId: "s", originalStartTime: { date: `2027-01-${n}` } });
+    expect([11, 18, 25].map((n) => takes(deletion(day(18)), day(n)))).toEqual([false, true, false]);
+    expect([11, 18, 25].map((n) => takes(deletion(day(18), "following"), day(n)))).toEqual([false, true, true]);
+  });
+
+  it("the copies deleted along with it, and none that is only seen", () => {
+    const alsoIn = [
+      { calendarId: WORK, id: "w_1", recurringEventId: "w", own: true as const, notifiesGuests: true },
+      { calendarId: "work@x\u0000team", id: "s_t", recurringEventId: "s" },
+    ];
+    const chosen = deletion(monday(18), "this", { alsoIn });
+    const theirs = (calendar: string, series: string) => event("any", at(18), { recurringEventId: series, originalStartTime: at(18) }, calendar);
+    expect(takes(chosen, theirs(WORK, "w"))).toBe(true);
+    expect(takes(chosen, theirs("work@x\u0000team", "s"))).toBe(false);
+    expect(chosen.copies.map(({ organizes }) => organizes)).toEqual([true, true]);
+  });
+});
+
+describe("what is written of a deletion", () => {
+  it("is the address at the press: the calendar the event is in, not the one chosen in the form", () => {
+    expect(deletion(event("e", at(11)), "this", { calendarId: WORK, originalCalendarId: MINE, movingTo: WORK }).copies).toMatchObject([{ calendarId: MINE, id: "e" }]);
+  });
+
+  it("holds the moment of an event in another zone than the computer's", () => {
+    expect(deletion(event("e", at(11, 9, "Asia/Kolkata"))).before.from).toEqual({ at: Date.UTC(2027, 0, 11, 8) });
+  });
+
+  it("has neither guests nor a description", () => {
+    const chosen = event("e", at(11), { description: "secret", attendees: [{ email: "ann@x" }] });
+    expect(JSON.stringify(deletion(chosen))).not.toMatch(/secret|ann@x/);
+  });
+
+  it("comes back from the disk as it was", () => {
+    for (const chosen of [deletion(event("e", at(11))), deletion(monday(18), "following")]) {
+      const back = read(chosen);
+      expect(isDeletion(back)).toBe(true);
+      expect(back).toEqual(chosen);
+    }
+  });
+
+  const whole = read(deletion(monday(18))) as Json & { copies: Json[] };
+  const copy = whole.copies[0];
+  const withCopy = (more: Json) => ({ ...whole, copies: [{ ...copy, ...more }] });
+  it.each<[string, unknown]>([
+    ["nothing", null],
+    ["a text", "delete"],
+    ["another kind", { ...whole, kind: "edit" }],
+    ["no id", { ...whole, id: "" }],
+    ["another word for how much", { ...whole, scope: "all" }],
+    ["no title", { ...whole, before: { from: { at: 1 } } }],
+    ["no address", { ...whole, copies: [] }],
+    ["an address without its event", withCopy({ id: undefined })],
+    ["an address without its calendar", withCopy({ calendarId: 5 })],
+    ["a day without its moment", withCopy({ day: { series: "s" } })],
+    ["a day without its series", withCopy({ day: { from: { at: 1 } } })],
+    ["a damaged moment", withCopy({ day: { series: "s", from: { at: null } } })],
+    ["a day that is none", withCopy({ day: { series: "s", from: { day: "2027-02-31" } } })],
+    ["an unknown state", withCopy({ state: "sent" })],
+    ["a damaged mark of the organizer", withCopy({ organizes: "yes" })],
+    ["one damaged address of two", { ...whole, copies: [copy, { ...copy, id: "" }] }],
+  ])("with %s is not whole", (_, damaged) => expect(isDeletion(damaged)).toBe(false));
+});
