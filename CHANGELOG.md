@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **The desktop widget no longer gets stuck above other windows after Win+D**: with "Keep the widget on top" off, it could stay in front of everything, maximized windows too, until you turned that switch on and off or started the app again. It took another program with a window that is always on top and raises itself, such as a replacement taskbar. A widget that is stuck now is freed by the update.
+- **A window that comes back after a crash stands as your settings say**: "Keep the widget on top" changed at that moment counts, and a replacement taskbar cannot leave the window stuck above the others.
 
 ## 0.21.3 — 2026-12-29
 

@@ -266,6 +266,15 @@ pub fn put_on_top(widget: HWND) -> Result<(), Error> {
     if is_on_top(widget) { Ok(()) } else { Err(Error::other("the widget is not on top")) }
 }
 
+/// The switch as it is now, for a widget made while the person changed it. One that agrees keeps its place in the order
+pub fn follow_switch(widget: HWND, on_top: bool) -> Result<(), Error> {
+    match (is_on_top(widget), on_top) {
+        (false, true) => put_on_top(widget),
+        (true, false) => place_behind(widget, HWND_NOTOPMOST),
+        _ => Ok(()),
+    }
+}
+
 /// Without the windows it owns: one of them left on top makes Windows skip the move and still report success
 fn place_behind(hwnd: HWND, front: HWND) -> Result<(), Error> {
     let moved = unsafe { SetWindowPos(hwnd, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
@@ -293,7 +302,7 @@ fn icon_holder(classes: &[PCWSTR]) -> Option<HWND> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use proptest::prelude::*;
     use proptest::test_runner::TestRunner;
@@ -308,7 +317,7 @@ mod tests {
 
     const OFF_SCREEN: i32 = -20_000;
 
-    struct Window(HWND);
+    pub struct Window(pub HWND);
 
     impl Window {
         fn create(class: PCWSTR, ex_style: u32, style: u32, parent: HWND) -> Self {
@@ -319,7 +328,7 @@ mod tests {
             Self(hwnd)
         }
 
-        fn app() -> Self {
+        pub fn app() -> Self {
             Self::create(w!("STATIC"), WS_EX_NOACTIVATE, WS_POPUP | WS_VISIBLE, null_mut())
         }
 
@@ -327,7 +336,7 @@ mod tests {
             Self::create(w!("STATIC"), WS_EX_APPWINDOW, WS_POPUP, null_mut())
         }
 
-        fn on_top(&self) {
+        pub fn on_top(&self) {
             unsafe { SetWindowPos(self.0, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
         }
 
@@ -351,7 +360,7 @@ mod tests {
     thread_local!(static ACTIVE: Cell<HWND> = const { Cell::new(null_mut()) });
 
     /// One order of windows for the whole computer: the tests take turns
-    static ORDER: Mutex<()> = Mutex::new(());
+    pub static ORDER: Mutex<()> = Mutex::new(());
 
     /// The windows of a screen from the front to the back, the desktop at the very back
     struct Screen {
@@ -364,7 +373,7 @@ mod tests {
         _turn: MutexGuard<'static, ()>,
     }
 
-    fn put_in_order(windows: &[HWND]) {
+    pub fn put_in_order(windows: &[HWND]) {
         for pair in windows.windows(2) {
             place_behind(pair[1], pair[0]).unwrap();
         }
@@ -715,6 +724,23 @@ mod tests {
                 Ok(())
             })
             .unwrap();
+    }
+
+    #[test]
+    fn a_widget_that_missed_the_switch_follows_it_and_one_that_agrees_keeps_its_place() {
+        let screen = Screen::new();
+        let above = Window::app();
+        above.on_top();
+        for (on_top, order) in [(false, "cwbD"), (true, "wcbD"), (true, "wcbD"), (false, "wcbD")] {
+            follow_switch(screen.widget.0, on_top).unwrap();
+            assert_eq!((is_on_top(screen.widget.0), screen.order().as_str()), (on_top, order));
+        }
+        screen.widget.on_top();
+        place_behind(screen.widget.0, above.0).unwrap();
+        let behind_above = || windows_in_order().into_iter().find(|hwnd| [above.0, screen.widget.0].contains(hwnd)) == Some(above.0);
+        assert!(is_on_top(screen.widget.0) && behind_above());
+        follow_switch(screen.widget.0, true).unwrap();
+        assert!(is_on_top(screen.widget.0) && behind_above());
     }
 
     #[test]
