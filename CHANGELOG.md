@@ -7,6 +7,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **Search no longer finds an event you have just deleted**: while the "Undo" bar was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and "Undo" puts it back.
+- **The next "Undo" line has its own 8 seconds**: if you had moved the mouse over the line and then deleted or moved another event at once, the new line could close after 4 seconds or less, and the deletion went to Google. The new line also stays under the mouse when both events have the same name.
+- **"Moved: …" no longer appears for an account you have just signed out of**, when Google confirmed the move only after the sign-out.
 
 ## 0.21.4 — 2026-12-29
 
