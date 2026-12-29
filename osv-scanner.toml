@@ -1,0 +1,37 @@
+# Exceptions for OSV-Scanner and the Scorecard Vulnerabilities check, by advisory id.
+# Each one expires, so that it is looked at again.
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+effectiveUntil = 2027-06-29
+reason = "domutils reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+effectiveUntil = 2027-06-29
+reason = "domutils reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+effectiveUntil = 2027-06-29
+reason = "domutils reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+effectiveUntil = 2027-06-29
+reason = "domutils reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+effectiveUntil = 2027-06-29
+reason = "domutils reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+effectiveUntil = 2027-06-29
+reason = "domutils reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
+
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
+effectiveUntil = 2027-06-29
+reason = "parse5 7 reaches the project only through webdriverio, a development dependency of the app tests; it is not part of the released app. No fix within the ranges webdriverio allows."
