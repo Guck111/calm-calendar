@@ -284,7 +284,7 @@ describe("what is told about a write", () => {
 
   it("the calendars are named when no event comes back: a deletion, a failed change, a failed move to both", async () => {
     const team = calendarRef("me@x", "team");
-    googleRequest.mockResolvedValue(null);
+    googleRequest.mockImplementation(async (_account: string, method: string) => (method === "GET" ? { id: "a/b" } : null));
     expect(await touched(() => deleteOccurrence({ ...draft(), id: "a/b" }, "this"))).toEqual([{ calendarIds: [MINE], id: "a/b" }]);
     expect(await touched(() => moveEvent({ ...draft(), id: "m" }))).toEqual([{ calendarIds: [MINE], id: "m" }]);
     googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "" });
