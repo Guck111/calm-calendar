@@ -154,6 +154,8 @@ describe("undo bar", () => {
     fireEvent.mouseEnter(bar);
     act(() => shown({ id: 2, kind, title }));
     expect(said()).toContain(title);
+    // the browser tells a new element of the mouse that is on it already
+    expect(document.querySelector("[class*=toast]")).not.toBe(bar);
     fireEvent.mouseEnter(document.querySelector("[class*=toast]") as HTMLElement);
     expect(undo.calls).toEqual(["pause", "pause"]);
   });
