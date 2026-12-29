@@ -204,7 +204,7 @@ pub fn set_launch(app: &AppHandle, want: bool) -> bool {
 }
 
 /// Glass: blur of what is under the window, done by Windows.
-/// Main window — system Acrylic (fades without focus, the UI substitutes an opaque background), not under Calm.
+/// Main window — system Acrylic (Windows may put its own solid color there without focus), not under Calm.
 /// The widget is almost always unfocused, so it needs the "old" Acrylic via the accent policy:
 /// it doesn't turn off for an inactive window. The Blur effect gives a black background on new Windows 11 builds.
 pub fn apply_glass(app: &AppHandle<impl Runtime>, settings: &Settings) {

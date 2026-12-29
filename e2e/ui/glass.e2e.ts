@@ -4,7 +4,7 @@ import { STYLES } from "@/shared/lib/appearance";
 
 const look = async (page: Page, marks: Record<string, string>) => {
   await page.evaluate((set) => {
-    for (const name of ["glass", "focused"]) delete document.documentElement.dataset[name];
+    delete document.documentElement.dataset.glass;
     Object.assign(document.documentElement.dataset, set);
   }, marks);
   return page.evaluate(async () => {
@@ -35,13 +35,14 @@ for (const style of STYLES) {
   test.describe(style, () => {
     test.use({ storage: { appearance: { style } } });
 
-    test(style === "calm" ? "the main window keeps its own background with the glass on, in focus or not" : "the main window is see-through with the glass on, only in focus", async ({ page }) => {
+    test(style === "calm" ? "the main window keeps its own background with the glass on, in focus or not" : "the main window is see-through with the glass on, in focus or not", async ({ page }) => {
       await openApp(page);
       const plain = await look(page, {});
-      expect(await look(page, { glass: "" })).toEqual(plain);
-      const focused = await look(page, { glass: "", focused: "" });
+      const focused = await look(page, { glass: "" });
       if (style === "calm") expect(focused).toEqual(plain);
       else expect(focused[1]).toBe("rgba(0, 0, 0, 0) none");
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+      expect(await look(page, { glass: "" })).toEqual(focused);
     });
 
     for (const widgetCompact of [false, true]) {

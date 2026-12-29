@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **The background of the calendar no longer jumps when you open Settings or another program**: with the glass effect on, the calendar turned opaque, almost white or almost black, each time its window lost the focus. Now it stays see-through. Windows 11 itself mutes the blur of a window without the focus, so the shade may still change a little.
+
 ## 0.21.4 — 2026-12-29
 
 ### Fixed

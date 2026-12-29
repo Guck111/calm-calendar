@@ -440,6 +440,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - A new install starts on Calm, an update keeps the old style. Auto: `e2e/ui/calm-style.e2e.ts` "a new install", `src-tauri/src/config.rs` "a_new_install_starts_solid_as_calm_and_an_update_keeps_the_glass_until_a_style_is_sent".
 - Windows contrast themes. Auto: `e2e/ui/contrast.e2e.ts`, `e2e/ui/panels.e2e.ts` "in forced colors the glass keys keep an edge".
 - Separate glass switches inherit the old setting and keep independent choices after restart. Auto: `src-tauri/src/config.rs` "old_glass_preferences_split_on_first_change_and_survive_restart", `src/shared/lib/glass.test.ts` "keeps widget glass independent", `src/ui/Settings.test.tsx` "can turn off widget glass", `src/ui/Settings.test.tsx` "Calm disables only calendar glass".
+- With the glass on the background of the calendar stays when Settings open or another program comes to the front: at most a small change of shade by Windows 11, never a jump to white or black. Every style but Calm, light and dark. Auto: `e2e/ui/glass.e2e.ts` "the main window is see-through with the glass on, in focus or not". By hand on a computer with a graphics card: what Windows puts under the page.
 - Glass on and off. Auto: `src/ui/Settings.test.tsx` "glass: turned on and off", `src-tauri/src/config.rs` "the_main_window_has_glass_only_when_it_is_on_and_the_style_is_not_solid".
 - Right to left for Arabic. Auto: `e2e/ui/app.e2e.ts` "Arabic, right to left".
 - Nothing moves at rest. Auto: `e2e/ui/idle.e2e.ts`.
