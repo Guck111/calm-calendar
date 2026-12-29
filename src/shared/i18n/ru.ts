@@ -421,6 +421,7 @@ export const ru = {
     telegram: "Канал в Telegram",
     telegramText: "Новые версии и короткие советы. Там тоже можно написать нам.",
     telegramOpen: "Открыть канал",
+    githubOpen: "Ошибки и идеи на GitHub",
     onTop: "Виджет поверх окон",
     onTopText: "Иначе другие окна его закрывают.",
     hotkeyOff: "Выключено",

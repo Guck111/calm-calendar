@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### Added
+
+- **A link to GitHub in Settings → Help**: "Problems and ideas on GitHub" opens the list of issues of the project in your browser.
+
 ### Fixed
 
 - **Search no longer finds an event you have just deleted**: while the "Undo" bar was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and "Undo" puts it back.

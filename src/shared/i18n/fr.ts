@@ -394,6 +394,7 @@ export const fr: Dict = {
     telegram: "Canal Telegram",
     telegramText: "Nouvelles versions et petites astuces. Vous pouvez aussi nous y écrire.",
     telegramOpen: "Ouvrir le canal",
+    githubOpen: "Problèmes et idées sur GitHub",
     onTop: "Widget toujours au premier plan",
     onTopText: "Sinon, les autres fenêtres le recouvrent.",
     hotkeyOff: "Désactivé",
