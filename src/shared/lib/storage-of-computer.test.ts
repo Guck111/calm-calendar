@@ -22,6 +22,7 @@ describe("the storage of the tests, like the one of the windows", () => {
     page.setItem("a", "1");
     computer.crash();
     page.setItem("a", "2");
+    computer.arrive();
     expect(computer.open().getItem("a")).toBe("1");
   });
 
@@ -49,6 +50,8 @@ describe("the storage of the tests, like the one of the windows", () => {
       const last = now();
       if (isClosed) computer.quit();
       computer.kill();
+      // nothing is on its way any more
+      computer.arrive();
       expect(now(computer.open())).toEqual(isClosed ? last : flushed);
     }));
   });

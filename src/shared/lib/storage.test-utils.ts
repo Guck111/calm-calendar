@@ -1,7 +1,8 @@
 // localStorage as the engine of the windows really keeps it, for the one page that writes a key. The page has a copy of its
 // own and writes to it at once; the engine hears of the write a moment later, and puts all it has on the disk after 5
 // seconds to a minute. Read in the code of Chromium: cached_storage_area.cc and storage_area_map.cc (the page),
-// storage_area_impl.cc and local_storage_impl.cc (the engine)
+// storage_area_impl.cc and local_storage_impl.cc (the engine). Left out: pages that write at once may pass the limit
+// together, and the engine refuses what is more than 100 KB over it without an error to the page (KeyChangeFailed)
 
 type Page = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type Write = { key: string; value: string | null };
@@ -39,10 +40,7 @@ export const computerWith = (disk: Record<string, string> = {}) => {
       return {
         getItem: (key) => sees.get(key) ?? null,
         setItem: (key, value) => {
-          const before = sees.get(key);
-          // a shorter value always fits, also when there is no room at all
-          const grows = before === undefined || value.length > before.length;
-          if (grows && sizeOf(new Map(sees).set(key, value)) > MOST_CHARACTERS) {
+          if (sizeOf(new Map(sees).set(key, value)) > MOST_CHARACTERS) {
             throw new DOMException(`Setting the value of '${key}' exceeded the quota.`, "QuotaExceededError");
           }
           send({ key, value });
