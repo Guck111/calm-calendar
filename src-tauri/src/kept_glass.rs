@@ -1,11 +1,13 @@
 //! The Acrylic of Windows 11 turns into a solid color under a window drawn as inactive. The main window is drawn as
-//! active also without the focus, so its glass stays; the price is a title bar that always looks active. Microsoft
-//! does not promise that the Acrylic follows WM_NCACTIVATE: a Windows where it does not takes the glass away without
-//! the focus, as if this file were not here.
+//! active also without the focus, so its glass stays, and the paler text of its title bar tells that the focus is gone.
+//! Microsoft does not promise that the Acrylic follows WM_NCACTIVATE: a Windows where it does not takes the glass away
+//! without the focus, as if this file were not here.
 
 use std::ptr::null_mut;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::Graphics::Dwm::{DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmGetWindowAttribute};
+use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Graphics::Dwm::{
+    DWMSBT_TRANSIENTWINDOW, DWMWA_COLOR_DEFAULT, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmGetWindowAttribute, DwmSetWindowAttribute,
+};
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, GetForegroundWindow, SPI_GETHIGHCONTRAST, SystemParametersInfoW, WM_NCACTIVATE, WM_SETTINGCHANGE};
@@ -14,6 +16,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, GetForegroundW
 /// of its own, past this file
 const REGISTERED: u32 = 0xC000;
 const NO_REPAINT: LPARAM = -1;
+
+/// The text of the title bar without the focus: 0.7 of black or white, as --bar-ink in global.css, over the solid color
+/// Windows has for the Acrylic of the theme, #D3D3D3 or #545454
+const PALER_ON_LIGHT: COLORREF = 0x3F_3F_3F;
+const PALER_ON_DARK: COLORREF = 0xCC_CC_CC;
 
 /// Call after each change of the glass, on the thread of the window
 pub fn follow(hwnd: HWND) {
@@ -26,7 +33,7 @@ fn follow_with(hwnd: HWND, contrast: fn() -> bool) {
         if kept { SetWindowSubclass(hwnd, Some(kept_active), 0, contrast as usize) } else { RemoveWindowSubclass(hwnd, Some(kept_active), 0) }
     };
     if changed != 0 {
-        draw(hwnd, kept && !contrast() || has_focus(hwnd));
+        draw(hwnd, kept && !contrast(), has_focus(hwnd));
     } else if kept {
         log::warn!("glass: Windows refused to keep it without the focus");
     }
@@ -34,17 +41,38 @@ fn follow_with(hwnd: HWND, contrast: fn() -> bool) {
 
 /// Windows 10 has no such attribute, and its older blur stays without the focus by itself
 fn has_acrylic(hwnd: HWND) -> bool {
-    let mut backdrop = 0;
-    let read = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE as u32, (&raw mut backdrop).cast(), size_of_val(&backdrop) as u32) };
-    read == 0 && backdrop == DWMSBT_TRANSIENTWINDOW
+    attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE) == Some(DWMSBT_TRANSIENTWINDOW)
+}
+
+fn attribute(hwnd: HWND, name: i32) -> Option<i32> {
+    let mut value = 0;
+    let read = unsafe { DwmGetWindowAttribute(hwnd, name as u32, (&raw mut value).cast(), size_of_val(&value) as u32) };
+    (read == 0).then_some(value)
 }
 
 fn has_focus(hwnd: HWND) -> bool {
     unsafe { GetForegroundWindow() == hwnd }
 }
 
-fn draw(hwnd: HWND, active: bool) {
-    unsafe { DefWindowProcW(hwnd, WM_NCACTIVATE, active as WPARAM, 0) };
+fn draw(hwnd: HWND, kept: bool, focused: bool) {
+    color_text(hwnd, text_color(kept && !focused, attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE)));
+    unsafe { DefWindowProcW(hwnd, WM_NCACTIVATE, (kept || focused) as WPARAM, 0) };
+}
+
+/// dark: None when Windows does not tell the theme of the title bar, so no color of ours could be sure to be readable
+fn text_color(paler: bool, dark: Option<i32>) -> COLORREF {
+    match dark {
+        Some(0) if paler => PALER_ON_LIGHT,
+        Some(_) if paler => PALER_ON_DARK,
+        _ => DWMWA_COLOR_DEFAULT,
+    }
+}
+
+fn color_text(hwnd: HWND, color: COLORREF) {
+    // Windows does not tell the color back
+    #[cfg(test)]
+    tests::TEXT.set(color);
+    unsafe { DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR as u32, (&raw const color).cast(), size_of_val(&color) as u32) };
 }
 
 /// A contrast theme has no glass, and there the color of the title bar tells which window has the focus
@@ -57,11 +85,14 @@ fn contrast_theme() -> bool {
 unsafe extern "system" fn kept_active(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, contrast: usize) -> LRESULT {
     let contrast = unsafe { std::mem::transmute::<usize, fn() -> bool>(contrast) };
     let loses_focus = message == WM_NCACTIVATE && wparam == 0 && !contrast();
+    if message == WM_NCACTIVATE && wparam != 0 {
+        color_text(hwnd, DWMWA_COLOR_DEFAULT);
+    }
     // the window library still learns that the focus is gone
     let answer = unsafe { DefSubclassProc(hwnd, message, wparam, if loses_focus { NO_REPAINT } else { lparam }) };
     // the setting changed may be the contrast theme
     if loses_focus || message == WM_SETTINGCHANGE || message >= REGISTERED {
-        draw(hwnd, !contrast() || has_focus(hwnd));
+        draw(hwnd, !contrast(), !loses_focus && has_focus(hwnd));
     }
     answer
 }
@@ -71,7 +102,7 @@ mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
     use std::ptr::null;
-    use windows_sys::Win32::Graphics::Dwm::{DWMSBT_NONE, DwmSetWindowAttribute};
+    use windows_sys::Win32::Graphics::Dwm::DWMSBT_NONE;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, GWLP_WNDPROC, GetWindowInfo, SendMessageW, SetWindowLongPtrW, WINDOWINFO, WM_SETTEXT, WS_ACTIVECAPTION, WS_OVERLAPPEDWINDOW,
     };
@@ -79,14 +110,16 @@ mod tests {
     const NEW_THEME: u32 = REGISTERED;
     const ANOTHER_WINDOW: LPARAM = 0x506;
 
+    thread_local!(pub(super) static TEXT: Cell<COLORREF> = const { Cell::new(DWMWA_COLOR_DEFAULT) });
     thread_local!(static REACHED: RefCell<Vec<(u32, WPARAM, LPARAM)>> = const { RefCell::new(Vec::new()) });
 
     /// The window library: it hears every message, and draws the title bar by itself for a new theme
     unsafe extern "system" fn library(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         REACHED.with_borrow_mut(|reached| reached.push((message, wparam, lparam)));
         if message == NEW_THEME {
-            draw(hwnd, true);
-            draw(hwnd, false);
+            for active in [1, 0] {
+                unsafe { DefWindowProcW(hwnd, WM_NCACTIVATE, active, 0) };
+            }
             return 7;
         }
         unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
@@ -106,10 +139,13 @@ mod tests {
         }
 
         fn set_glass(&self, acrylic: bool, contrast: fn() -> bool) {
-            let backdrop = if acrylic { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE };
-            let set = unsafe { DwmSetWindowAttribute(self.0, DWMWA_SYSTEMBACKDROP_TYPE as u32, (&raw const backdrop).cast(), size_of_val(&backdrop) as u32) };
-            assert_eq!(set, 0, "Windows 11 22H2 or later runs this test");
+            self.set(DWMWA_SYSTEMBACKDROP_TYPE, if acrylic { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE });
             follow_with(self.0, contrast);
+        }
+
+        fn set(&self, attribute: i32, value: i32) {
+            let set = unsafe { DwmSetWindowAttribute(self.0, attribute as u32, (&raw const value).cast(), size_of_val(&value) as u32) };
+            assert_eq!(set, 0, "Windows 11 22H2 or later runs this test");
         }
 
         fn send(&self, message: u32, wparam: WPARAM, lparam: LPARAM) -> (LRESULT, Vec<(u32, WPARAM, LPARAM)>) {
@@ -157,6 +193,7 @@ mod tests {
             assert!(!window.drawn_active(), "{acrylic}");
             window.send(NEW_THEME, 0, 0);
             assert!(!window.drawn_active(), "{acrylic}");
+            assert_eq!(TEXT.get(), DWMWA_COLOR_DEFAULT, "{acrylic}");
         }
     }
 
@@ -168,6 +205,7 @@ mod tests {
             CONTRAST.set(on);
             assert_eq!(window.send(WM_SETTINGCHANGE, 0, 0).1, [(WM_SETTINGCHANGE, 0, 0)]);
             assert_eq!(window.drawn_active(), !on);
+            assert_eq!(TEXT.get() == DWMWA_COLOR_DEFAULT, on);
         }
     }
 
@@ -181,6 +219,22 @@ mod tests {
         assert!(!window.drawn_active());
         window.set_glass(true, || false);
         assert!(window.drawn_active());
+    }
+
+    #[test]
+    fn the_title_is_paler_without_the_focus_by_the_theme_and_has_the_color_of_windows_again_with_it() {
+        let window = HiddenWindow::new(true, || false);
+        assert_eq!(TEXT.get(), 0x3F_3F_3F);
+        window.set(DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
+        window.send(NEW_THEME, 0, 0);
+        assert_eq!(TEXT.get(), 0xCC_CC_CC);
+        window.send(WM_NCACTIVATE, 1, 0);
+        assert_eq!(TEXT.get(), DWMWA_COLOR_DEFAULT);
+        window.send(WM_NCACTIVATE, 0, 0);
+        assert_eq!(TEXT.get(), 0xCC_CC_CC);
+        window.set_glass(false, || false);
+        assert_eq!(TEXT.get(), DWMWA_COLOR_DEFAULT);
+        assert_eq!(text_color(true, None), DWMWA_COLOR_DEFAULT);
     }
 
     #[test]

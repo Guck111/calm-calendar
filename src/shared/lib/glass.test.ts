@@ -75,6 +75,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   mocks.listeners.clear();
   delete html.dataset.glass;
+  delete html.dataset.focused;
 });
 
 describe("reading the settings", () => {
@@ -328,6 +329,30 @@ describe("the glass effect", () => {
     mocks.listeners.get("glass-changed")!({ glass: false, widget_glass: true });
     expect(html.dataset).not.toHaveProperty("glass");
     stop();
+  });
+
+  it("marks whether the window has the focus, until it is stopped", async () => {
+    const { initGlass } = await load();
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const stop = initGlass();
+    expect(html.dataset.focused).toBe("");
+    window.dispatchEvent(new Event("blur"));
+    expect(html.dataset).not.toHaveProperty("focused");
+    window.dispatchEvent(new Event("focus"));
+    expect(html.dataset.focused).toBe("");
+    stop();
+    window.dispatchEvent(new Event("blur"));
+    expect(html.dataset.focused).toBe("");
+    delete html.dataset.focused;
+    window.dispatchEvent(new Event("focus"));
+    expect(html.dataset).not.toHaveProperty("focused");
+  });
+
+  it("starts without the focus when the window opened in the background", async () => {
+    const { initGlass } = await load();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    initGlass()();
+    expect(html.dataset).not.toHaveProperty("focused");
   });
 
   it("is supported only in the app on Windows", async () => {

@@ -10,7 +10,21 @@
   border-start-start-radius: var(--panel-radius);
   border-start-end-radius: var(--panel-radius);
   background: var(--toolbar-bg);
-  transition: background 0.2s;
+  transition: background 0.2s, --bar-ink 0.2s;
+}
+
+/* not the children as a whole: the search results and the menus open inside them */
+.bar > button,
+.nav,
+.title,
+.segmented {
+  opacity: var(--bar-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: background 0.2s;
+  }
 }
 
 .bar > button:not(.today),

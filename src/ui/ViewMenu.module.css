@@ -19,6 +19,7 @@
   font-size: var(--button-size);
   letter-spacing: var(--button-tracking);
   white-space: nowrap;
+  opacity: var(--bar-ink);
 }
 
 .button svg {

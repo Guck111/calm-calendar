@@ -741,6 +741,13 @@ html[data-window="widget"] #root {
   height: auto;
 }
 
+/* how opaque the controls and the title on the header are; a registered number can fade */
+@property --bar-ink {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 /* glass in the main window, the same with and without the focus: Windows alone decides what is under it;
    Calm keeps its own background there, its glass is the widget alone */
 html[data-window="main"][data-glass]:not([data-style="calm"]) {
@@ -750,6 +757,11 @@ html[data-window="main"][data-glass]:not([data-style="calm"]) {
   --chrome: color-mix(in srgb, var(--surface) 45%, transparent);
   --canvas: color-mix(in srgb, var(--surface) 78%, transparent);
   --canvas-dim: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+/* the title bar stays active with the glass (kept_glass.rs), so the header shows that the focus is gone */
+html[data-window="main"][data-glass]:not([data-style="calm"], [data-focused]) {
+  --bar-ink: 0.7;
 }
 
 html[data-window="main"][data-glass]:not([data-style="calm"]) body {
@@ -765,6 +777,7 @@ html[data-window="main"][data-glass]:not([data-style="calm"]) body {
     --contrast-line: 1px solid CanvasText;
     --glow: 0 !important;
     --panel-divider: 1px !important;
+    --bar-ink: 1 !important;
     --app-bg: Canvas !important;
     --chrome: Canvas !important;
     --canvas: Canvas !important;
