@@ -47,6 +47,7 @@ describe("a repeat on other dates of another zone", () => {
     ["the day before the 1st", "MONTHLY", "2026-12-01", -1],
     ["the day after 28 February", "YEARLY", "2027-02-28", 1],
     ["the day before 1 March", "YEARLY", "2027-03-01", -1],
+    ["the day before 1 March of every fifteenth year, whose first leap year is the fourth", "YEARLY;INTERVAL=15", "2027-03-01", -1],
     ["the day before 1 March of every fifth year", "YEARLY;INTERVAL=5", "2027-03-01", -1],
   ])("%s has no rule", (_, rule, from, by) => {
     expect(shiftRule(read(rule, from), fromDateKey(from), by)).toBeNull();

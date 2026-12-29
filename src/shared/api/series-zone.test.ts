@@ -201,6 +201,17 @@ describe("a series in a zone where its meetings are on another date", () => {
     expect((ask("GET", "/s") as RawEvent).recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=TU,WE,TH,FR,SA"]);
   });
 
+  it.each<[string, Partial<EventDraft>, object]>([
+    ["at a time", {}, { dateTime: "2026-11-02T22:15:00.000Z", timeZone: TOKYO }],
+    ["all day", { allDay: true }, { date: "2026-11-03" }],
+  ])("saved, but the guests' answers not given back, %s: the first day is planned at its new place, without the empty fields a journal of deletions refuses", async (_, over, planned) => {
+    put([WEEKDAYS], { attendees: [ME] });
+    change("2026-11-05", { attendees: [ME, { ...ANN, responseStatus: "declined" }] });
+    fails = (_method, path) => (writes().length && path.includes("/s_") ? { kind: "google", message: "403", status: 403 } : undefined);
+    const form = await failed({ ...inTokyo(opened("2026-11-02"), "2026-11-03"), ...over, guests: [{ email: "ann@x" }] });
+    expect(form.originalStart).toEqual(planned);
+  });
+
   it("saved, but the guests' answers not given back: the form shows the saved days, not a day later once more", async () => {
     put([WEEKDAYS], { attendees: [ME] });
     change("2026-11-05", { attendees: [ME, { ...ANN, responseStatus: "declined" }] });
@@ -208,8 +219,6 @@ describe("a series in a zone where its meetings are on another date", () => {
     const start = opened("2026-11-02");
     const form = await failed({ ...inTokyo(start, "2026-11-03"), guests: [...(start.guests ?? []), { email: "ann@x" }] });
     expect(form.answersBack).toBeDefined();
-    // a deletion of this form is read again after a restart only without empty fields
-    expect(form.originalStart).toEqual({ dateTime: "2026-11-02T22:15:00.000Z", timeZone: TOKYO });
     for (const next of [form, { ...form, startTime: "08:00", endTime: "08:30" }]) expect(draftRule(next).rule?.days).toEqual(["TU", "WE", "TH", "FR", "SA"]);
   });
 });
