@@ -152,7 +152,7 @@ const deleteInSeries = async (
   if (scope === "this") {
     const day = await openedDayNow(draft);
     const at = instant(day?.originalStartTime ?? draft.originalStart, zone);
-    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
+    if (!isCancelled(master) && at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
       if (cutHereBy(at)) return;
       throw cutElsewhere(draft, scope, splitHereBy(at));
     }

@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { onEventsChanged, type EventsChanged } from "./changes";
 import { deleteOccurrence } from "./event-delete";
-import type { RawEvent } from "./google-events";
 import { memoryEvents } from "./memory";
 import { calendarRef } from "./ref";
 import type { AppError, EventDraft, Scope } from "./types";
@@ -106,6 +105,18 @@ describe("an event", () => {
     expect(sent()).not.toContain(`${WORK} DELETE copy`);
   });
 
+  it("made a series, while its copy in the other account cannot be reached: the deletion waits for the copy, and the reason comes with the next try", async () => {
+    google = { [ME]: [event("e", 9, { recurrence: [MONDAYS] })], [WORK]: [event("copy", 9)] };
+    const both = chosen("e", 9, { alsoIn: [{ calendarId: calendarRef(WORK, "primary"), id: "copy", own: true as const }] });
+    const offline = { kind: "network", message: "offline" };
+    answers = (id) => (id === "copy" ? Promise.reject(offline) : undefined);
+    await expect(deleteOccurrence(both, "this")).rejects.toMatchObject({ ...offline, account: WORK });
+    answers = undefined;
+    await expect(deleteOccurrence(both, "this")).rejects.toMatchObject(refused(t.errors.deleteDroppedAsSeries("Dentist")));
+    expect([google[ME].length, google[WORK].length]).toEqual([1, 0]);
+    expect(sent()).not.toContain(`${ME} DELETE e`);
+  });
+
   it("someone else's, with its organizer to be asked of Google, is read once", async () => {
     google = { [ME]: [event("e", 9)], [WORK]: [event("copy", 9)] };
     const alsoIn = [{ calendarId: calendarRef(WORK, "primary"), id: "copy", own: true as const }];
@@ -128,9 +139,16 @@ describe("a series", () => {
     ["whole", { ...series(), status: "cancelled" }],
     ["by its id alone", { id: "s", status: "cancelled" }],
   ])("already deleted in Google, given %s: this and following is done, and nothing is sent", async (_, answer) => {
-    answers = () => answer as unknown as RawEvent;
+    answers = () => answer;
     await expect(deleteOccurrence(chosenDay(16), "following")).resolves.toBeUndefined();
     expect(sent()).toEqual([`${ME} GET s`]);
+  });
+
+  it("cut before the day that waits to be deleted, then deleted whole in Google: that day goes as of a series that is gone, without a reason to delete it again", async () => {
+    google[ME] = [event("s_20261116T090000Z", 16)];
+    answers = (id) => (id === "s" ? { ...series({ recurrence: [`${MONDAYS};UNTIL=20261108T225959Z`] }), status: "cancelled" } : undefined);
+    await expect(deleteOccurrence(chosenDay(16), "this")).resolves.toBeUndefined();
+    expect(google[ME]).toEqual([]);
   });
 
   it("still one is deleted as before", async () => {

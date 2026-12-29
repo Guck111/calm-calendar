@@ -826,7 +826,7 @@ describe("this and following", () => {
     await everywhere(app, () => app.remove(app.find("Daily", 9), "following"), []);
   });
 
-  it("deleted, after the series was made a single event elsewhere: Google is asked for nothing, and that event is there", async () => {
+  it("deleted, after the series was made a single event elsewhere: nothing is sent, and that event is there", async () => {
     const app = await started();
     const day = app.find("Daily", 11);
     const draft = { ...app.draftOf(day, {}), id: day.id };

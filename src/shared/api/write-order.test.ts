@@ -27,11 +27,11 @@ const answer = async (_account: string, method: string, path: string) => (method
 const holdFirst = () => {
   let answered!: (value: unknown) => void;
   let failed!: (e: AppError) => void;
-  googleRequest.mockImplementationOnce(() => new Promise((resolve, reject) => {
-    answered = resolve;
+  googleRequest.mockImplementationOnce((...asked: [string, string, string]) => new Promise((resolve, reject) => {
+    answered = () => resolve(answer(...asked));
     failed = reject;
   }));
-  return { answer: () => answered({ ...SERIES, id: "e" }), fail: () => failed(TIMEOUT) };
+  return { answer: () => answered(undefined), fail: () => failed(TIMEOUT) };
 };
 const settle = () => new Promise((done) => setTimeout(done));
 
@@ -79,7 +79,7 @@ const inOrder = async (runFirst: () => Promise<unknown>, runSecond: () => Promis
   else held.answer();
   const [outcome] = await Promise.all([first, second]);
   expect(whileHeld).toBe(1);
-  expect(outcome === "timeout").toBe(fails);
+  expect(typeof outcome === "string" ? outcome : "done").toBe(fails ? "timeout" : "done");
   expect(writes().slice(-alone.length)).toEqual(alone);
 };
 

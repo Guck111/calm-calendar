@@ -42,7 +42,7 @@ test.describe("an event deleted", () => {
     expect(desktop.writes()).toEqual(["DELETE review"]);
   });
 
-  test("without a network, and made a weekly one on another device: it stays in every window with all its days, and is not deleted later", async ({ desktop, t }) => {
+  test("without a network, and made a weekly one on another device: it stays in every window with all its days, and is not deleted later, made a single one again", async ({ desktop, t }) => {
     await putReview(desktop);
     const main = await desktop.open();
     const widget = await desktop.open("widget");
@@ -55,12 +55,13 @@ test.describe("an event deleted", () => {
     await expect(main.getByText(t.errors.deleteDroppedAsSeries("Budget review"))).toBeVisible();
     await expect(eventBlock(main, "Budget review")).toBeVisible();
     await expect(widget.getByRole("button", { name: /Budget review/ })).toBeVisible();
+    await main.getByRole("button", { name: t.toolbar.forward }).click();
+    await blockOn(main, "Budget review", 19);
 
+    await desktop.change(ME, "review", { recurrence: null });
     const again = await restart(desktop);
     await blockOn(again, "Budget review", 12);
-    await again.getByRole("button", { name: t.toolbar.forward }).click();
-    await blockOn(again, "Budget review", 19);
-    expect((await desktop.titles(ME)).filter((title) => title === "Budget review")).toHaveLength(2);
+    expect((await desktop.titles(ME)).filter((title) => title === "Budget review")).toHaveLength(1);
     expect(desktop.writes()).toEqual([]);
   });
 
@@ -183,7 +184,7 @@ test.describe("an event deleted", () => {
     desktop.limited.add(ME);
     await pressDelete(main, t, "Dentist");
     await closeUndo(main, t);
-    await expect.poll(() => desktop.writes()).toEqual(["DELETE p1"]);
+    await expect.poll(() => desktop.refusals("p1")).toHaveLength(1);
     await desktop.quiet();
     await expect(eventBlock(main, "Dentist")).toHaveCount(0);
     const paused = await restart(desktop);
@@ -191,7 +192,8 @@ test.describe("an event deleted", () => {
     await expect(eventBlock(paused, "Dentist")).toHaveCount(0);
     expect(await desktop.titles(ME)).toContain("Dentist");
     // at most one more try at the start, not one after another
-    expect(desktop.writes().length).toBeLessThanOrEqual(2);
+    expect(desktop.refusals("p1").length).toBeLessThanOrEqual(2);
+    expect(desktop.writes()).toEqual([]);
 
     desktop.limited.clear();
     await expect.poll(() => desktop.writes(desktop.accepted())).toEqual(["DELETE p1"]);
@@ -215,7 +217,8 @@ test.describe("a meeting between two accounts of the person, deleted", () => {
       await desktop.quiet();
       await restart(desktop);
       await desktop.quit();
-      expect(desktop.changes().some((r) => r.account === silent && r.refused)).toBe(true);
+      expect(desktop.refusals("shared1").map((r) => r.account)).toContain(silent);
+      expect(desktop.changes().filter((r) => r.account === silent)).toEqual([]);
 
       desktop.silent.clear();
       const again = await desktop.open();
