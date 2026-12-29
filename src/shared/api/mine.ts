@@ -1,0 +1,27 @@
+// What waits for Google, in mine.db: what is answered as written is on the disk. The records are of the page, Rust keeps
+// them as texts under their ids.
+import { logError } from "@/shared/lib/log";
+import { mineRead, mineWrite } from "./bridge";
+
+let last: Promise<unknown> = Promise.resolve();
+/** Two writes sent at once may land in the other order: each waits for the answer to the one before */
+const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+  const turn = last.then(work);
+  last = turn.catch(() => {});
+  return turn;
+};
+
+/** In the order they were first written; whether each is whole is for the reader to check */
+export const readMine = async (): Promise<unknown[]> =>
+  (await inTurn(mineRead)).flatMap(([, body]) => {
+    try {
+      return [JSON.parse(body) as unknown];
+    } catch {
+      logError("a record of mine.db is damaged");
+      return [];
+    }
+  });
+
+/** All of it or nothing */
+export const writeMine = (put: { id: string }[], remove: string[]): Promise<void> =>
+  inTurn(() => mineWrite(put.map((record) => [record.id, JSON.stringify(record)]), remove));
