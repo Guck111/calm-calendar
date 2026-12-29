@@ -6,6 +6,7 @@ import { t } from "@/shared/i18n";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { $visibleCalendars } from "./calendars";
 import { signOutFx } from "./auth";
+import { $hidden, withoutHidden } from "./events";
 import { languageChanged } from "./locale";
 
 const MIN_LENGTH = 2;
@@ -82,8 +83,9 @@ const $current = combine($found, $query, (found, query) =>
 );
 
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
- *  results are not shown under the new text, so Enter can't open an event from them */
-export const $results = $current.map((found) => found?.results ?? null);
+ *  results are not shown under the new text, so Enter can't open an event from them. What the calendar hides as deleted
+ *  is not shown here either */
+export const $results = combine($current, $hidden, (found, hidden) => found && withoutHidden(found.results, hidden));
 
 /** why the results may be missing or incomplete; null — the search went through */
 export const $searchProblem = $current.map((found) => found?.problem ?? null);

@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import { allSettled, type Scope } from "effector";
+import { allSettled, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $opened } from "@/model/editor";
+import { $opened, deleteClicked, deleteFx, eventOpened, loadSeriesFx, scopeChosen } from "@/model/editor";
 import { $query, queryChanged, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
+import "@/model/undo";
+import { undoClicked, undoTimerFx } from "@/model/undo-bar";
 import { $cursor, $view } from "@/model/view";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { formatShortDate, formatTime } from "@/shared/lib/date";
-import { appScope, event, renderIn } from "./app-scope.test-utils";
+import { appScope, event, renderIn, WORK, WORK_CAL } from "./app-scope.test-utils";
 import { openLayer } from "./layers";
 import { Search } from "./Search";
 
@@ -294,5 +296,70 @@ describe("getting to the search", () => {
     await show();
     cleanup();
     expect(fireEvent.keyDown(document.body, { key: "f", code: "KeyF", ctrlKey: true })).toBe(true);
+  });
+});
+
+describe("what is deleted while the Undo bar is shown", () => {
+  const lesson = (day: number) =>
+    event({
+      key: `y${day}`,
+      id: `y${day}`,
+      title: `Yoga ${day}`,
+      recurring: true,
+      recurringEventId: "y",
+      start: new Date(2027, 0, day, 7),
+      end: new Date(2027, 0, day, 8),
+      originalStart: new Date(2027, 0, day, 7),
+    });
+  const searchOf = async (results: CalendarEvent[]) => {
+    const search = vi.fn(async ({ id }: { id: number }) => ({ id, results, failed: [] }));
+    const deleted = vi.fn();
+    const scope = await appScope({
+      handlers: [[searchFx, search], [deleteFx, deleted], [loadSeriesFx, () => new Promise(() => {})], [undoTimerFx, () => -1]],
+    });
+    renderIn(scope, <Search />);
+    const remove = (e: CalendarEvent, following = false) =>
+      act(async () => {
+        const [open, askToDelete, choose] = [scopeBind(eventOpened, { scope }), scopeBind(deleteClicked, { scope }), scopeBind(scopeChosen, { scope })];
+        open(e);
+        askToDelete();
+        if (following) choose("following");
+      });
+    return { search, deleted, remove, undo: () => act(async () => scopeBind(undoClicked, { scope })()) };
+  };
+  const titles = () => screen.queryAllByRole("option").map((o) => o.lastElementChild?.textContent);
+
+  it("is not found", async () => {
+    const { remove, deleted } = await searchOf([dentist, trip]);
+    await remove(dentist);
+    await type("den");
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+    expect(deleted).not.toHaveBeenCalled();
+  });
+
+  it("leaves the open results, and Undo puts it back in its place without asking Google again", async () => {
+    const { remove, undo, search } = await searchOf([dentist, trip]);
+    await type("den");
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+    await remove(dentist);
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+    await undo();
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("this and following: the earlier days are found, the later ones are not", async () => {
+    const { remove } = await searchOf([lesson(4), lesson(11), lesson(18)]);
+    await remove(lesson(11), true);
+    await type("yoga");
+    expect(titles()).toEqual(["Yoga 4"]);
+  });
+
+  it("the copy of the meeting in another account is not found either", async () => {
+    const copy = event({ key: "w", id: "w", calendarId: WORK_CAL, account: WORK });
+    const { remove } = await searchOf([copy, trip]);
+    await remove({ ...dentist, alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true }] });
+    await type("den");
+    expect(titles()).toEqual(["Trip to Gdynia"]);
   });
 });
