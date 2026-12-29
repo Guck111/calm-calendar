@@ -383,6 +383,7 @@ export const ja: Dict = {
     telegram: "Telegram チャンネル",
     telegramText: "新しいバージョンや使い方のヒントをお知らせします。チャンネルからメッセージを送ることもできます。",
     telegramOpen: "チャンネルを開く",
+    githubOpen: "GitHub で不具合や提案を見る",
     onTop: "ウィジェットを常に手前に表示",
     onTopText: "オフのときは他のウィンドウに隠れます。",
     hotkeyOff: "オフ",

@@ -387,6 +387,7 @@ export const ko: Dict = {
     telegram: "Telegram 채널",
     telegramText: "새 버전 소식과 짧은 도움말을 전해 드립니다. 채널에서 메시지를 보낼 수도 있습니다.",
     telegramOpen: "채널 열기",
+    githubOpen: "GitHub의 문제와 제안",
     onTop: "위젯을 항상 위에 표시",
     onTopText: "끄면 다른 창에 가려집니다.",
     hotkeyOff: "사용 안 함",

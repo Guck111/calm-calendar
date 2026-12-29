@@ -480,6 +480,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Changes reach the other windows without a reload. Auto: `e2e/app/settings.app.mjs` "another language and time format reach the main window and the widget without a reload".
 - Launch with Windows. Auto: `e2e/app/ux.app.mjs` "launch with Windows writes and removes the Run entry", `src/ui/Settings.test.tsx` "launch with Windows shows what really happened".
 - Version and "What's new". Auto: `src/ui/Settings.test.tsx` "the version and What".
+- Help opens the issues of the project on GitHub, by keyboard too. Auto: `src/ui/Settings.test.tsx` "the GitHub issues of the app open, with nothing about the person in the address", `e2e/ui/feedback.e2e.ts` "the GitHub issues open from Help by keyboard".
 - A low window scrolls the section. Auto: `e2e/ui/settings-sections.e2e.ts` "a low window: the open section scrolls".
 
 ### Keyboard shortcuts
