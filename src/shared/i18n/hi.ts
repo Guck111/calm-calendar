@@ -389,6 +389,7 @@ export const hi: Dict = {
     telegram: "Telegram चैनल",
     telegramText: "नए संस्करण और छोटे टिप्स। आप वहाँ भी हमें लिख सकते हैं।",
     telegramOpen: "चैनल खोलें",
+    githubOpen: "GitHub पर समस्याएँ और सुझाव",
     onTop: "विजेट हमेशा ऊपर रखें",
     onTopText: "नहीं तो दूसरी विंडो इसे ढक देती हैं।",
     hotkeyOff: "बंद",

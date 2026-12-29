@@ -1031,6 +1031,14 @@ describe("Help", () => {
     fireEvent.click(within(channel).getByRole("button", { name: "Open the channel" }));
     expect(mocks.openExternal).toHaveBeenCalledWith("https://t.me/+kb7IWpGz_gYyOGY6");
   });
+
+  it("the GitHub issues of the app open, with nothing about the person in the address", async () => {
+    await show();
+    open("Help");
+    const github = screen.getByRole("heading", { name: "GitHub" }).closest("section")!;
+    fireEvent.click(within(github).getByRole("button", { name: "Problems and ideas on GitHub" }));
+    expect(mocks.openExternal).toHaveBeenCalledWith("https://github.com/Guck111/calm-calendar/issues");
+  });
 });
 
 describe("settings in detail", () => {
