@@ -439,6 +439,7 @@ type Doubts = { draft: EventDraft; days: Date[] };
 const $doubts = createStore<Doubts | null>(null)
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day
   .on(saveFx.fail, (_, { params: { draft }, error }) => ({ draft, days: ({ ...draft, ...error.draft }.mayBeBack ?? []).map((day) => instant(day) as Date) }))
+  .on($accounts, (doubts, accounts) => (accounts.some(({ email }) => email === splitRef(doubts?.draft.calendarId ?? "").account) ? doubts : null))
   .reset(saveFx.done);
 const mayBeBack = sample({
   clock: merge([

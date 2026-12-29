@@ -758,6 +758,18 @@ describe("a deleted day is a date", () => {
     expect(named(outcome)).toEqual([]);
   });
 
+  it("someone else's all-day series from a day whose midnight the clocks of the computer skip: what its organizer left out stays out", async () => {
+    vi.stubEnv("TZ", "America/Santiago");
+    try {
+      put({ recurrence: ["RRULE:FREQ=DAILY", "EXDATE;VALUE=DATE:20260908"], start: { date: "2026-09-01" }, end: { date: "2026-09-02" }, organizer: { email: "ann@x" } });
+      const outcome = await save({ endDate: "2026-09-07" }, opened("2026-09-06"));
+      expect(lines()).toEqual(["RRULE:FREQ=DAILY", "EXDATE;VALUE=DATE:20260908"]);
+      expect(outcome?.mayBeBack).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("a change Google refuses at once leaves nothing to name either", async () => {
     put({ organizer: { email: "ann@x" } });
     remove("2026-11-12");
