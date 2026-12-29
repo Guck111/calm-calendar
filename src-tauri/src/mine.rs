@@ -117,6 +117,7 @@ fn into_the_file(base: &Connection) {
 enum Refusal {
     Sqlite(rusqlite::Error),
     Damaged,
+    Unread(i32),
     Newer(i64),
     ReadOnly,
     /// SQLite takes a mode it cannot give, or does not know, without a word
@@ -137,6 +138,7 @@ impl std::fmt::Display for Refusal {
         match self {
             Self::Sqlite(e) => write!(f, "SQLite {}", e.sqlite_error().map_or(0, |e| e.extended_code.get())),
             Self::Damaged => write!(f, "check failed"),
+            Self::Unread(code) => write!(f, "SQLite {code}"),
             Self::Newer(version) => write!(f, "version {version}"),
             Self::ReadOnly => write!(f, "read only"),
             Self::Mode(mode) => write!(f, "mode {mode}"),
@@ -160,6 +162,13 @@ fn if_damaged(then: impl FnOnce(Refusal) -> Opened) -> impl FnOnce(Refusal) -> O
     |refusal| if refusal.is_damage() { then(refusal) } else { Err(refusal) }
 }
 
+/// The check tells a page it could not read as damage, with the code of the failure in its text
+fn unread(line: &str) -> Option<i32> {
+    let (_, code) = line.split_once("error code=")?;
+    let code = code.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+    (code & 0xff != rusqlite::ffi::SQLITE_CORRUPT).then_some(code)
+}
+
 fn opened(file: &Path) -> Opened {
     let base = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
     base.busy_timeout(WAITS_FOR_OTHERS)?;
@@ -175,8 +184,9 @@ fn opened(file: &Path) -> Opened {
         return Err(Refusal::ReadOnly);
     }
     base.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
-    if base.query_row("PRAGMA quick_check(1)", [], |row| row.get::<_, String>(0))? != "ok" {
-        return Err(Refusal::Damaged);
+    let found: Vec<String> = base.prepare("PRAGMA quick_check")?.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+    if found != ["ok"] {
+        return Err(found.iter().find_map(|line| unread(line)).map_or(Refusal::Damaged, Refusal::Unread));
     }
     // FULL (2): with NORMAL a power cut takes the last records
     base.execute_batch("PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;")?;
@@ -355,10 +365,12 @@ mod tests {
         use std::os::windows::io::AsRawHandle;
         let folder = Folder::filled("held", 60);
         let before = folder.bytes()[0].clone().unwrap();
-        for page in [2, before.len() / 4096 / 2, before.len() / 4096 - 1] {
+        for page in [0, 2, before.len() / 4096 / 2, before.len() / 4096 - 1] {
             let other = std::fs::File::open(folder.file()).unwrap();
             let held = unsafe { windows_sys::Win32::Storage::FileSystem::LockFile(other.as_raw_handle(), (page * 4096) as u32, 0, 4096, 0) };
             assert_ne!(held, 0);
+            // held at each look and let go in between, too
+            assert!(!opened(&folder.file()).unwrap_err().is_damage(), "page {page}");
             let refused = kinds(&folder.open());
             drop(other);
             assert_eq!(refused, ("unavailable", "unavailable"), "page {page}");
