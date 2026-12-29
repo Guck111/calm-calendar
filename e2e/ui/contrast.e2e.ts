@@ -44,11 +44,7 @@ const expectChosen = async (chosen: Locator, other: Locator, what: string) => {
   expect(await css(other, "background-color"), what).not.toBe(highlight);
 };
 
-const glass = (page: Page) =>
-  page.evaluate(() => {
-    document.documentElement.setAttribute("data-glass", "");
-    document.documentElement.setAttribute("data-focused", "");
-  });
+const glass = (page: Page) => page.evaluate(() => document.documentElement.setAttribute("data-glass", ""));
 
 const openForm = async (page: Page, title: string, edit: string) => {
   await eventBlock(page, title).click();
