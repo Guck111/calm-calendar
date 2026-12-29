@@ -28,13 +28,16 @@ const sketch = (old?: Old) => (world: World): Subject => {
     world.request(by, account, method, `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events/${id}`, {}, body as never) as Promise<Raw>;
   const isHidden = (e: There) => list.some((w) => !(old && w.failed) && takes(w, e));
 
+  const unlessGone = (e: unknown): "empty" => {
+    if ([404, 410].includes((e as AppError).status ?? 0)) return "empty";
+    throw e;
+  };
   const read = async (a: Address, id: string): Promise<Raw | "empty"> => {
     try {
       const found = await ask("read", a, "GET", id);
       return found.status === "cancelled" ? "empty" : found;
     } catch (e) {
-      if ([404, 410].includes((e as AppError).status ?? 0)) return "empty";
-      throw e;
+      return unlessGone(e);
     }
   };
   /** the request that deletes it, or why there is none */
@@ -67,7 +70,7 @@ const sketch = (old?: Old) => (world: World): Subject => {
     if (ends) return void (list = list.filter((other) => other !== w));
     for (const [a, what] of found) {
       if (isStopped()) return;
-      if (typeof what === "function") await what();
+      if (typeof what === "function" && (await what().catch(unlessGone)) === "empty" && a.organizes) return void (list = list.filter((other) => other !== w));
       a.done = true;
     }
     if (left.some((a) => !a.done)) throw OFF;
@@ -152,6 +155,17 @@ describe("the judge of deletions", () => {
   it.each(LOSSES)("finds what was lost by the old rule: a deletion that is %s", async (old, lost, steps) => {
     expect(await judged(steps, sketch(old))).toContain(`kept, yet deleted: ${lost}`);
     expect(await judged(steps, sketch())).toEqual([]);
+  });
+
+  it("lets the loss the design names pass, by its name: moved away on the phone, seen there and moved back while the deletion waits", async () => {
+    const dentist = { meeting: "Dentist", day: 11, of: A } as const;
+    const steps: Step[] = [
+      { does: "delete", ...dentist, following: false }, refresh, { does: "phone", meeting: "Dentist", change: "to Sport" }, refresh,
+      { does: "move", ...dentist }, { does: "answer", which: 0, how: "offline" }, ok, refresh, ok,
+    ];
+    const passed = new Set<string>();
+    expect(await judged(steps, sketch(), passed)).toEqual([]);
+    expect([...passed]).toEqual(["came back"]);
   });
 
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>

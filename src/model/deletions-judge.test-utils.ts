@@ -211,23 +211,31 @@ export const settle = async (): Promise<void> => {
   for (let i = 0; i < 300; i++) await Promise.resolve();
 };
 
-/** @returns what went wrong */
-export const judged = async (steps: Step[], appOn: (world: World) => Subject): Promise<string[]> => {
+/** @param passed gets the name of a known loss that was met
+ *  @returns what went wrong */
+export const judged = async (steps: Step[], appOn: (world: World) => Subject, passed = new Set<string>()): Promise<string[]> => {
   const wrong = new Set<string>();
   /** what the person has changed or taken back since they last deleted it, copies of the meeting too */
   const kept = new Set<string>();
   /** what they have deleted and not taken back */
   const pressed = new Set<string>();
+  /** where the deleted ones were at the press, and the meetings of those that were not there at some moment since */
+  const places = new Map<string, string>();
+  const cameBack = new Set<string>();
+  const placeOf = ({ calendar, raw }: There) => [calendar, raw.id, JSON.stringify(raw.originalStartTime)].join(" ");
   /** deleted while the other account did not show its copy */
   const silent = new Set<string>();
   const meetingOf = ({ meeting, day }: Pick<There, "meeting" | "day">) => `${meeting} ${day}`;
   const world: World = googleOfTwo(({ gone, by, overtaken, followed }) => {
     if (by !== "deletion" || !world.shows(gone)) return;
-    // the two losses the rule leaves (section 7 of the design): a change in the split second between the read and the request,
-    // and a copy in an account that did not answer when the person deleted
+    // the losses the rule leaves (section 7 of the design): a change in the split second between the read and the request; a
+    // copy in an account that did not answer when the person deleted; an event that became another one and came back while
+    // the deletion waited
     if (overtaken || (followed && silent.has(meetingOf(gone)))) return;
+    if (cameBack.has(meetingOf(gone)) && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (kept.has(meetingOf(gone))) wrong.add(`kept, yet deleted: ${nameOf(gone)}`);
-    else if (app.sees().some((seen) => nameOf(seen) === nameOf(gone))) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
+    // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
+    else if (!(followed && pressed.has(meetingOf(gone))) && app.sees().some((seen) => nameOf(seen) === nameOf(gone))) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
   });
   const app = appOn(world);
   world.held = [];
@@ -252,13 +260,16 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject): P
       const event = found(s);
       if (!event) return;
       const scope = s.following && event.day ? "following" : "this";
-      const chosen = world.present().filter((e) => e.meeting === event.meeting && (e.day === event.day || (scope === "following" && e.day > event.day)));
+      // what the person sees may be other at Google by now
+      const chosen = [...world.present(), ...app.sees()].filter((e) => e.meeting === event.meeting && (e.day === event.day || (scope === "following" && e.day > event.day)));
       const seen = new Set(app.sees().map(nameOf));
       if (!app.delete(event, scope)) return;
       for (const e of chosen) {
         kept.delete(meetingOf(e));
         silent.delete(meetingOf(e));
         pressed.add(meetingOf(e));
+        cameBack.delete(meetingOf(e));
+        places.set(placeOf(e), meetingOf(e));
       }
       for (const e of chosen) if (!seen.has(nameOf(e))) silent.add(meetingOf(e));
     },
@@ -291,6 +302,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject): P
     for (const e of app.sees()) lastSeen.set(nameOf(e), e);
     await play[s.does](s as never);
     await settle();
+    const there = new Set(world.present().map(placeOf));
+    for (const [place, meeting] of places) if (!there.has(place)) cameBack.add(meeting);
   }
 
   world.network = true;
