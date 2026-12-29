@@ -62,7 +62,7 @@ export const withoutDeleted = (
   const isElsewhere = (day: EventTime) => isEdited && !(rule && isRuleDay(rule, to, wallInstant(day, zone) as Date));
 
   // the other days take the clock of the first one: it may be an added date, or a day the clocks skip the series' time
-  const clockOf = (time: EventTime, of: string) => (time.date ? "all day" : toTimeKey(wallInstant(time, of) as Date));
+  const clockOf = (time: EventTime, of: string) => (time.date ? null : toTimeKey(wallInstant(time, of) as Date));
   if (isSameZone && at(from) === at(start) && clockOf(start, startZone) === clockOf(master.start as EventTime, zone)) {
     // the meeting saved in the form is there, though another device left it out meanwhile
     const isOther = (day: EventTime) => at(day) !== at(start);

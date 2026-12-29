@@ -161,18 +161,21 @@ describe("real request handlers", () => {
     expect(scope.getState($actionError)).toBeNull();
   });
 
-  it("the days of a failed save are forgotten with its account, and not told when it is signed in again", async () => {
+  it.each([
+    ["are forgotten with its account, and not told when it is signed in again", "third@x", false],
+    ["stay when another account signs out", splitRef(base.calendarId).account, true],
+  ])("the days of a failed save %s", async (_, left, isTold) => {
     const account = splitRef(base.calendarId).account;
     vi.mocked(saveEditedEvent).mockRejectedValueOnce({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: addDays(new Date(), 3).toISOString() }] } });
     const scope = await signedIn(account);
     await allSettled(draftOpened, { scope, params: base });
     await allSettled(saveFx, { scope, params: { draft: base, scope: "following" } });
-    for (const now of [["third@x"], [account, "third@x"]]) {
+    for (const now of [[left, "fourth@x"], [account, "third@x"]]) {
       accountsNow = now;
       await allSettled(fetchStatusFx, { scope });
     }
     await allSettled(editorClosed, { scope });
-    expect(scope.getState($actionError)).toBeNull();
+    expect(scope.getState($actionError) !== null).toBe(isTold);
   });
 
   it("sent again and refused, the save still tells the days of the first try once its form is gone", async () => {

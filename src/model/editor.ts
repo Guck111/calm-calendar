@@ -435,11 +435,16 @@ const daysInWords = (days: Date[]): string => {
   return ahead.slice(0, NAMED).join(", ") + (ahead.length > NAMED ? ` +${ahead.length - NAMED}` : "");
 };
 type Doubts = { draft: EventDraft; days: Date[] };
+const doubtsOf = (draft: EventDraft, error: AppError): Doubts => {
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day
+  const days = { ...draft, ...error.draft }.mayBeBack ?? [];
+  return { draft, days: days.map((day) => instant(day) as Date) };
+};
+const isSignedIn = (accounts: { email: string }[], draft: EventDraft): boolean => accounts.some(({ email }) => email === splitRef(draft.calendarId).account);
 /** a failed save may have reached Google: its days are told by the one sent again, or once its form is gone */
 const $doubts = createStore<Doubts | null>(null)
-  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day
-  .on(saveFx.fail, (_, { params: { draft }, error }) => ({ draft, days: ({ ...draft, ...error.draft }.mayBeBack ?? []).map((day) => instant(day) as Date) }))
-  .on($accounts, (doubts, accounts) => (accounts.some(({ email }) => email === splitRef(doubts?.draft.calendarId ?? "").account) ? doubts : null))
+  .on(saveFx.fail, (_, { params, error }) => doubtsOf(params.draft, error))
+  .on($accounts, (doubts, accounts) => (doubts && isSignedIn(accounts, doubts.draft) ? doubts : null))
   .reset(saveFx.done);
 const mayBeBack = sample({
   clock: merge([
@@ -449,7 +454,7 @@ const mayBeBack = sample({
   ]),
   source: $accounts,
   // the answer may come after the sign-out
-  filter: (accounts, { draft }) => accounts.some(({ email }) => email === splitRef(draft.calendarId).account),
+  filter: (accounts, { draft }) => isSignedIn(accounts, draft),
   fn: (_, { draft, days }) => ({ account: splitRef(draft.calendarId).account, title: titleOf(draft), dates: daysInWords(days) }),
 }).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
 $doubts.reset(mayBeBack);
