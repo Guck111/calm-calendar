@@ -419,6 +419,15 @@ describe("a deleted event", () => {
     expect(titles()).toEqual(["Trip to Gdynia"]);
   });
 
+  it("the same invitation in the calendar of someone else stays", async () => {
+    const theirs = { ...dentist, key: "theirs", title: "Dentist of Ann", calendarId: `${WORK}\u0000ann@example.com`, account: WORK };
+    const { remove, sendNow } = await searchOf([dentist, theirs]);
+    await type("den");
+    await remove(dentist);
+    await sendNow();
+    expect(titles()).toEqual(["Dentist of Ann"]);
+  });
+
   it("is found again when it was brought back in Google since", async () => {
     const { remove, sendNow } = await searchOf([dentist, trip]);
     await remove(dentist);
