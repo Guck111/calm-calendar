@@ -263,6 +263,7 @@
     "src/shared/lib/ics/expand.ts",
     "src/shared/lib/ics/parse.ts",
     "src/ui/FeedbackForm.tsx",
+    "src/ui/HelpLinks.tsx",
     "src/ui/useDraggable.ts",
     "src/shared/lib/quick-zh.ts",
     "src/shared/lib/quick-bn.ts",

@@ -30,6 +30,7 @@
     "src/ui/FreeSlots.tsx",
     "src/ui/GiveAccess.tsx",
     "src/ui/GuestsField.tsx",
+    "src/ui/HelpLinks.tsx",
     "src/ui/HintCard.tsx",
     "src/ui/KoreanHint.tsx",
     "src/ui/MissingCalendarAccess.tsx",
