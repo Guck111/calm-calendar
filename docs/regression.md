@@ -584,7 +584,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ## Added by release
 
-- Unreleased: the widget after Show Desktop with a replacement taskbar (Desktop widget); windows on top or not after a crash (Errors and the log).
+- 0.21.4: the widget after Show Desktop with a replacement taskbar (Desktop widget); windows on top or not after a crash (Errors and the log).
 - 0.21.3: windows whose page or engine crashed, a window refused once (Errors and the log); the widget after a slow start (Desktop widget); days deleted from a series that is changed whole or split, a series given another time zone (Recurring events).
 - 0.21.2: whole journeys of a person, with Quit, a new start and several windows (Events, Recurring events); a new event started before the calendars came (Events).
 - 0.21.1: a meeting between two of your accounts moved, its waiting deletion and its reminder, a guest added in Google who hears of a move and of a cancellation (Events, Recurring events); large and old subscriptions, laid out ahead of time (Calendar subscriptions); the account list and the settings files after a power cut (Accounts).
