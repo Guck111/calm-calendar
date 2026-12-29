@@ -779,6 +779,20 @@ describe("a deleted day is a date", () => {
     expect(named(await save(there, opened("2026-11-09")))).toEqual(["2026-11-10"]);
   });
 
+  it("to a zone in the east with the date and the clock kept: the saved day, deleted meanwhile on another device, is there and is not named", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"], start: at("2026-11-02", "23:15"), end: at("2026-11-02", "23:45") });
+    const form = opened("2026-11-09");
+    remove("2026-11-09", "2026-11-23");
+    expect(named(await save({ timeZone: "Asia/Tokyo" }, form))).toEqual(["2026-11-23"]);
+  });
+
+  it("the clocks change right after the saved day, so in the other zone the deleted next one has its date: it is named", async () => {
+    put({ recurrence: ["RRULE:FREQ=DAILY"], start: at("2027-03-20", "16:30"), end: at("2027-03-20", "17:00") });
+    events.push({ id: "gone", iCalUID: "s@google.com", recurringEventId: "s", status: "cancelled", originalStartTime: at("2027-03-28", "16:30") });
+    const there = { timeZone: "Asia/Tokyo", startDate: "2027-03-28", endDate: "2027-03-28", startTime: "00:30", endTime: "01:00" };
+    expect(named(await save(there, opened("2027-03-27")))).toEqual(["2027-03-28"]);
+  });
+
   it("a change Google refuses at once leaves nothing to name either", async () => {
     put({ organizer: { email: "ann@x" } });
     remove("2026-11-12");

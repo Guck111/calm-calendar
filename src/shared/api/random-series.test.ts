@@ -293,6 +293,7 @@ const deletedWrong = ({ isOwn, old, from, hasOtherDays }: Case, { now, shown, ne
     ...later.filter((at) => hasOtherDays && isLaidOut(at) && !mayBeBack.includes(at) && isKept && !hasDate(at)).map((at) => ({ what: "not named with other days", at })),
     ...later.filter((at) => mayBeBack.includes(at) && isKept && hasDate(at)).map((at) => ({ what: "named though its date is certain", at })),
     ...mayBeBack.filter((at) => !gone.includes(at)).map((at) => ({ what: "named though not deleted", at })),
+    ...mayBeBack.filter((at) => at === from && date(at) <= now.start).map((at) => ({ what: "the saved day named", at })),
   ];
 };
 
