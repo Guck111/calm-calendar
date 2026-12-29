@@ -200,7 +200,7 @@ impl Watch {
         Ok(cover.is_none() && covered.is_none_or(|covered| overlap(covered, self.widget)))
     }
 
-    /// Never changes whether the widget is on top. A replacement taskbar raises itself while the watch reads the order, and
+    /// Never puts the widget on top. A replacement taskbar raises itself while the watch reads the order, and
     /// a window put between two windows on top is on top from then on. Taken off it, the widget is in front of all the others
     fn move_behind(&self, front: HWND) -> Result<(), Error> {
         let on_top = is_on_top(self.widget);
@@ -295,6 +295,8 @@ fn icon_holder(classes: &[PCWSTR]) -> Option<HWND> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+    use proptest::test_runner::TestRunner;
     use std::sync::{Mutex, MutexGuard};
     use windows_sys::Win32::Foundation::TRUE;
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
@@ -690,6 +692,29 @@ mod tests {
         put_on_top(screen.widget.0).unwrap();
         assert!(is_on_top(screen.widget.0));
         assert!(put_on_top(null_mut()).is_err());
+    }
+
+    #[test]
+    fn a_move_behind_any_window_in_any_order_never_puts_the_widget_on_top() {
+        let screen = Screen::new();
+        let [low, high] = two_windows_on_top();
+        let input = input_window_left_on_top(&screen.widget);
+        let others = [low.0, high.0, screen.cover.0, screen.behind.0, screen.desktop.0, input.0];
+        let fronts = [others.as_slice(), &[HWND_TOP, HWND_TOPMOST, HWND_NOTOPMOST]].concat();
+        let moves = prop::collection::vec((prop::sample::select(others.to_vec()), prop::sample::select(fronts)), 0..8);
+        let config = ProptestConfig { cases: 200, failure_persistence: None, ..ProptestConfig::default() };
+        TestRunner::new(config)
+            .run(&(moves, prop::sample::select(others.to_vec()), any::<bool>()), |(moves, front, on_top)| {
+                for (window, place) in moves.into_iter().filter(|(window, place)| window != place) {
+                    place_behind(window, place).unwrap();
+                }
+                place_behind(screen.widget.0, if on_top { HWND_TOPMOST } else { HWND_NOTOPMOST }).unwrap();
+                let front_on_top = is_on_top(front);
+                screen.watch.move_behind(front).unwrap();
+                prop_assert_eq!(is_on_top(screen.widget.0), on_top && front_on_top);
+                Ok(())
+            })
+            .unwrap();
     }
 
     #[test]
