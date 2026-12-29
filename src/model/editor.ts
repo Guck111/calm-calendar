@@ -14,8 +14,7 @@ import { type Day, loadSeriesOf, type SeriesInfo } from "@/shared/api/series/rea
 import { keepWindowWhile } from "@/shared/api/session";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
-import { formatDayMonth, startOfDay } from "@/shared/lib/date";
-import { dateFormat } from "@/shared/lib/date-format";
+import { formatDayMonth, formatDayMonthYear, startOfDay } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
@@ -24,6 +23,7 @@ import { accountsListed, $calendarById, $writableCalendars } from "./calendars";
 import { applyChange, draftStart, duplicateDraft, fromEvent, newDraft, nextHalfHour, seriesEndsBeforeStart, validate } from "./event-draft";
 import {
   actionFailed,
+  actionRecovered,
   actionStarted,
   calendarsTouched,
   changePutIn,
@@ -428,8 +428,7 @@ sample({
 });
 /** days deleted from the series that the save could not keep away for certain: the nearest ones ahead are named */
 const NAMED = 3;
-const inWords = (day: Date): string =>
-  (day.getFullYear() === new Date().getFullYear() ? formatDayMonth : dateFormat({ day: "numeric", month: "long", year: "numeric" }).format)(day);
+const inWords = (day: Date): string => (day.getFullYear() === new Date().getFullYear() ? formatDayMonth : formatDayMonthYear)(day);
 const daysInWords = (days: Date[]): string => {
   const today = startOfDay(new Date());
   const ahead = [...new Set(days.filter((day) => day >= today).sort((a, b) => a.getTime() - b.getTime()).map(inWords))];
@@ -441,9 +440,18 @@ const mayBeBack = sample({
   // the answer may come after the sign-out
   filter: (accounts, { params }) => accounts.some(({ email }) => email === splitRef(params.draft.calendarId).account),
   // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
-  fn: (_, { params, result: { mayBeBack: days = [] } = {} }) => ({ title: titleOf(params.draft), dates: daysInWords(days) }),
-}).filterMap(({ title, dates }) => (dates ? t.errors.deletedMayBeBack(title, dates) : undefined));
-sample({ clock: mayBeBack, target: actionFailed });
+  fn: (_, { params, result: { mayBeBack: days = [] } = {} }) => ({ account: splitRef(params.draft.calendarId).account, title: titleOf(params.draft), dates: daysInWords(days) }),
+}).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
+sample({ clock: mayBeBack, fn: ({ message }) => message, target: actionFailed });
+// signed out, the account may still be in the list when the answer comes
+const $named = createStore<{ account: string; message: string } | null>(null).on(mayBeBack, (_, named) => named);
+sample({
+  clock: $accounts,
+  source: $named,
+  filter: (named, accounts) => named !== null && !accounts.some(({ email }) => email === named.account),
+  fn: (named) => [(named as { message: string }).message],
+  target: actionRecovered,
+});
 // on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again
 // by itself (model/undo.ts), so nothing failed yet
 export const deleteFailure = (e: AppError): string => {

@@ -15,7 +15,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Settings, quick add, the tray agenda and the reminder window are tried again** when Windows refuses to open them the first time on a busy computer.
 - **A day you deleted from a series stays deleted when you change the series**: after you gave a series another time or repeat, Google brought the deleted days back, without a word. Now they stay deleted, the ones deleted on your phone too, and your guests get no extra email about them.
 - **When you move a series to another day or time zone, deleted days may come back, and the app now says which ones**: which day of the moved series is the deleted one can only be guessed. "This and following events" used to guess, and sometimes took away a meeting nobody had deleted. The same goes for a series someone else organizes and for some series made in other programs.
-- **"This and following events" from the middle of a series** is saved faster when many of its days were deleted. If the series was cut or changed while you had it open, the app says so and saves nothing; before, the form could close as if it was saved.
+- **"This and following events" from the middle of a series** is saved faster when many of its days were deleted. If that day was cut off, or the repeat you are changing was changed elsewhere, while you had the event open, the app says so and saves nothing; before, the form could close as if it was saved.
 
 ## 0.21.2 — 2026-12-28
 

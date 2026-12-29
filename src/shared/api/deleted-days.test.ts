@@ -286,6 +286,7 @@ describe("a day deleted from a series stays deleted when the whole series is mov
     it.each([
       ["left out twice", [counted, "EXDATE;TZID=Europe/Warsaw:20261104T080000", "EXDATE:20261104T070000Z"], "COUNT=4"],
       ["of a rule the form cannot follow", [`${WEEKDAYS};BYSETPOS=1,2,3,4,5;COUNT=10`, "EXDATE;TZID=Europe/Warsaw:20261104T080000"], "COUNT=4"],
+      ["of such a rule, with a line from the series it was split from", [`${WEEKDAYS};BYSETPOS=1,2,3,4,5;COUNT=10`, "EXDATE;TZID=Europe/Warsaw:20261030T080000,20261104T080000"], "COUNT=4"],
     ])("%s", async (_, recurrence, left) => {
       put();
       const form = { ...opened("2026-11-10"), recurrence, originalRecurrence: recurrence };
@@ -724,6 +725,28 @@ describe("a deleted day is a date", () => {
     expect(named(outcome)).toEqual(["2026-11-12"]);
   });
 
+  it("as the clock goes back, the second of two equal times stays the one left out", async () => {
+    const night = (clock: string) => at("2026-10-29", clock, "America/New_York");
+    put({ recurrence: ["RRULE:FREQ=DAILY", "RDATE:20261101T063000Z", "EXDATE:20261101T063000Z"], start: night("01:30"), end: night("02:00") });
+    await save({ title: "Diving" }, opened("2026-10-30"));
+    expect(lines()).toEqual(["RRULE:FREQ=DAILY", "RDATE:20261101T063000Z", "EXDATE:20261101T063000Z"]);
+  });
+
+  it("a second meeting of the first day, added and deleted, is named when it may be back", async () => {
+    put({ recurrence: [WEEKDAYS, "RDATE;TZID=Europe/Warsaw:20261102T120000", "EXDATE;TZID=Europe/Warsaw:20261102T120000"] });
+    expect(named(await save(HALF_PAST))).toEqual(["2026-11-02"]);
+  });
+
+  it("a split taken back leaves nothing to name", async () => {
+    put({ recurrence: ["RRULE:FREQ=DAILY"] });
+    remove("2026-11-12");
+    const form = opened("2026-11-09");
+    fails = (method, path) => (method === "PATCH" && path.endsWith("/s") ? { error: { kind: "google", message: "403", status: 403 } } : undefined);
+    const { draft } = (await saveEditedEvent({ ...form, startDate: "2026-11-10", endDate: "2026-11-10" }, "following").catch((e: unknown) => e)) as AppError;
+    expect(draft).toMatchObject({ creation: undefined });
+    expect(draft?.mayBeBack).toBeUndefined();
+  });
+
   it("past the end chosen in the form no day is named", async () => {
     put();
     remove("2026-11-12");
@@ -753,6 +776,25 @@ describe("the repeat edited in a form opened before the series got another rule"
     await deleteOccurrence(opened("2026-11-16"), "following");
     await save(HALF_PAST, form);
     expect(shown("2026-11-11", "2026-11-20")).toEqual(november([11, 12, 13], "08:30"));
+  });
+
+  it("a rule changed on another device after the first try is not overwritten by the second", async () => {
+    put();
+    const form = { ...opened(), recurrence: ["RRULE:FREQ=DAILY"], recurrenceChosen: true };
+    fails = (method) => (method === "PATCH" ? { error: { kind: "network", message: "offline" } } : undefined);
+    const { draft } = (await saveEditedEvent(form, "following").catch((e: unknown) => e)) as AppError;
+    fails = undefined;
+    ask("PATCH", "/s", {}, { recurrence: [`${WEEKDAYS};COUNT=5`] });
+    await expect(saveEditedEvent({ ...form, ...draft }, "following")).rejects.toMatchObject({ kind: "series_changed" });
+  });
+
+  it("the days of the week in another order are no change", async () => {
+    put();
+    const form = opened();
+    ask("PATCH", "/s", {}, { recurrence: ["RRULE:BYDAY=FR,TH,WE,TU,MO;FREQ=WEEKLY"] });
+    googleRequest.mockClear();
+    await save({ recurrence: ["RRULE:FREQ=DAILY"], recurrenceChosen: true }, form);
+    expect(writes()).toHaveLength(1);
   });
 
   it("the same rule in another order is no change", async () => {

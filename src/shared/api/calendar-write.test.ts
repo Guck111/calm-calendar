@@ -2935,19 +2935,19 @@ describe("a save of the whole series repeated after a failure sends the series o
 
   it("a rule with the same numbers in other places is sent", async () => {
     google(weekly({ recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=WE;COUNT=2"] }));
-    await saveEvent({ ...firstOf(weekly()), recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;COUNT=3"], answersBack: [] }, "following");
+    await saveEvent({ ...firstOf(weekly()), originalRecurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=WE;COUNT=2"], recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;COUNT=3"], answersBack: [] }, "following");
     expect(writes()).toHaveLength(1);
   });
 
   it.each([
     ["another rule", { recurrence: ["RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=WE"] }],
     ["no rule", { recurrence: undefined }],
-  ])("a series with %s is sent the rule chosen in the form", async (_, now) => {
+  ])("a series that got %s from someone else meanwhile is not sent the rule chosen in the form", async (_, now) => {
     const series = weekly({ recurrence: ["RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=WE"] });
     google({ ...series, ...now });
     const recurrence = ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"];
-    await saveEvent({ ...firstOf(series), recurrence, answersBack: [] }, "following");
-    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), { recurrence }]]);
+    await expect(saveEvent({ ...firstOf(series), recurrence, answersBack: [] }, "following")).rejects.toMatchObject({ kind: "series_changed" });
+    expect(writes()).toEqual([]);
   });
 
   it.each<[string, Record<string, unknown>, Partial<EventDraft>, Partial<EventDraft>, string[]]>([

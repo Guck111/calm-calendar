@@ -8,8 +8,7 @@ import { loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
 import { splitRef } from "@/shared/api/ref";
 import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
-import { addDays } from "@/shared/lib/date";
-import { dateFormat } from "@/shared/lib/date-format";
+import { addDays, formatDayMonth, formatDayMonthYear } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
@@ -99,13 +98,15 @@ describe("real request handlers", () => {
     expect(vi.mocked(loadSeriesOf)).toHaveBeenCalledWith(occurrence);
   });
 
+  let accountsNow: string[];
   const signedIn = async (email: string) => {
-    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [email, "third@x"].map((one) => ({ email: one, signedIn: true, features: [] })) })]] });
+    accountsNow = [email, "third@x"];
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accountsNow.map((one) => ({ email: one, signedIn: true, features: [] })) })]] });
     await allSettled(fetchStatusFx, { scope });
     return scope;
   };
   const inWords = (day: Date) =>
-    dateFormat({ day: "numeric", month: "long", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" as const }) }).format(day);
+    (day.getFullYear() === new Date().getFullYear() ? formatDayMonth(day) : formatDayMonthYear(day));
   it.each([
     ["past ones are not named", [-9, -1], undefined],
     ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
@@ -120,13 +121,25 @@ describe("real request handlers", () => {
     expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates + (more > 0 ? ` +${more}` : "")) : null);
   });
 
+  it("signed out while the save was on its way: its days are named no longer than the list of accounts has that one", async () => {
+    const account = splitRef(base.calendarId).account;
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [addDays(new Date(), 3)] });
+    const scope = await signedIn(account);
+    await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    expect(scope.getState($actionError)).toContain("Yoga");
+    accountsNow = ["third@x"];
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
   it("such days of another year are named with it, and none once the account has signed out", async () => {
     const day = addDays(new Date(), 400);
-    vi.mocked(saveEditedEvent).mockResolvedValue({ mayBeBack: [day] });
+    
     for (const email of [splitRef(base.calendarId).account, "other@x"]) {
+      vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [day] });
       const scope = await signedIn(email);
       await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
-      const expected = t.errors.deletedMayBeBack("Yoga", dateFormat({ day: "numeric", month: "long", year: "numeric" }).format(day));
+      const expected = t.errors.deletedMayBeBack("Yoga", formatDayMonthYear(day));
       expect(scope.getState($actionError)).toBe(email === "other@x" ? null : expected);
     }
   });

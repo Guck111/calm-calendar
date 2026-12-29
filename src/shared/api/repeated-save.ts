@@ -11,13 +11,18 @@ const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
   return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
 };
 
-/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order; the days taken
- *  out are compared by their time, however it is written */
-const sameRecurrence = (sent: string[], now: string[], zone?: string): boolean => {
+/** The same recurrence but for the days taken out. Google keeps its lines, the parts of a line and the values of a part in
+ *  its own order */
+export const sameRule = (sent: string[], now: string[]): boolean => {
   const values = (part: string) => part.split(/[=,]/).sort().join();
-  const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
+  const parts = (lines: string[]) => withoutExcluded(lines).map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
+  return sameLines(parts(sent), parts(now));
+};
+
+/** the days taken out are compared by their time, however it is written */
+const sameRecurrence = (sent: string[], now: string[], zone?: string): boolean => {
   const excluded = (lines: string[]) => [...new Set(excludedTimes(lines, zone).map((day) => Object.values(day).join()))].sort();
-  return sameLines(parts(withoutExcluded(sent)), parts(withoutExcluded(now))) && sameLines(excluded(sent), excluded(now));
+  return sameRule(sent, now) && sameLines(excluded(sent), excluded(now));
 };
 
 /** Google leaves out what is empty, adds fields of its own and keeps a list, of reminders or files, in its own order */

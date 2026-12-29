@@ -212,14 +212,14 @@ const google = (one: Case) => {
   const asItIs = (at: string) => (at.length === 10 ? { start: { date: at }, end: { date: day(number(at) + 1) } } : { start: timeOf(at, zone), end: timeOf(`${at.slice(0, 10)} ${later(at.slice(11), 30)}`, zone) });
   const own = changed.map(({ at, time }) => ({ id: `s_${stamp(at)}`, recurringEventId: "s", status: "confirmed", summary: "Swimming", location: placeOf(at), originalStartTime: timeOf(at, zone), ...asItIs(time ? `${at.slice(0, 10)} ${time}` : at) }));
   const sent: Sent[] = [];
-  googleRequest.mockImplementation(async (_account: string, method: string, path: string, _query: unknown, body: RawEvent) => {
+  googleRequest.mockImplementation(async (_account: string, method: string, path: string, query: Record<string, string>, body: RawEvent) => {
     if (method !== "GET") {
       sent.push({ method, path, body });
       return { id: "made" };
     }
     if (path.endsWith("/s/instances")) return { items: daysOf("s", old) };
     if (path.endsWith("/instances")) return { items: daysOf("new", saved(sent[0].body, form, old)) };
-    if (path.endsWith("/events")) return { items: [master, ...cancelled, ...own] };
+    if (path.endsWith("/events")) return { items: [master, ...(query.showDeleted === "true" ? cancelled : []), ...own] };
     return master;
   });
   return sent;
@@ -328,13 +328,27 @@ const wrongRequests = (one: Case, sent: Sent[], days: Compared): Wrong[] => {
   ];
 };
 
+const wallOf = (at: EventTime, zone: string) => at.date ?? wall(instant(at) as Date, zone);
+
+/** the repeat chosen in the form and the first day are the ones sent */
+const notAsAsked = ({ old, from, form }: Case, { method, path }: Sent, { now }: Compared): Wrong[] => {
+  const rule = (lines: string[]) => lines.filter((line) => line.startsWith("RRULE")).join();
+  const isStartChosen = form.startDate !== date(form.baseline?.start ? wallOf(JSON.parse(form.baseline.start) as EventTime, old.zone) : from) || form.allDay !== !old.clock;
+  return [
+    ...(form.recurrenceChosen && rule(now.lines) !== rule(form.recurrence) ? [{ what: "another repeat than chosen" }] : []),
+    ...(now.start !== (isStartChosen ? form.startDate : now.start) ? [{ what: "another first day than chosen" }] : []),
+    ...(method === "PATCH" && !path.endsWith("/events/s") ? [{ what: "another event changed" }] : []),
+    ...(!form.recurrenceChosen && now.lines.length === 0 ? [{ what: "the repeat lost" }] : []),
+  ];
+};
+
 /** what is wrong with the days after a save, and how many deleted ones it hid or named */
 const judge = (one: Case, sent: Sent[], mayBeBack: string[]) => {
   const days = compared(one, sent[0].body);
   // all of a series that is only renamed keeps its days, and the deleted ones, at Google
   const isRenamed = !sent[0].body.recurrence && !sent[0].body.start;
   const repeats = days.now.lines.length > 0 && !isRenamed;
-  const wrong = [...(repeats ? livingWrong(one, days) : []), ...(repeats ? deletedWrong(one, days, mayBeBack) : []), ...wrongRequests(one, sent, days)];
+  const wrong = [...(repeats ? livingWrong(one, days) : []), ...(repeats ? deletedWrong(one, days, mayBeBack) : []), ...wrongRequests(one, sent, days), ...notAsAsked(one, sent[0], days)];
   return { wrong, hidden: days.hidden.length, named: mayBeBack.length };
 };
 

@@ -7,11 +7,10 @@ import { alreadyGone, getEvent, invite, notify, notifyOfChange, one } from "@/sh
 import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
-import { notInGoogle } from "@/shared/api/repeated-save";
+import { notInGoogle, sameRule } from "@/shared/api/repeated-save";
 import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { withoutExcluded } from "@/shared/lib/rrule";
 import { withDeleted } from "./hidden-days";
 import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
@@ -118,12 +117,11 @@ const readSeries = async (draft: EventDraft, calendarId: string) => {
 };
 
 /** The form has another repeat, made of a rule the series does not have any more: it was given an end by a deletion, or
- *  changed on another device. A save sent again finds its own change */
+ *  changed on another device. A save sent again may find its own change */
 const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
-  const isSentAgain = Boolean(draft.answersBack ?? draft.splitSeries);
-  // Stryker disable next-line ArrayDeclaration: no lines are the same on both sides either way
-  const [opened, now] = [draft.originalRecurrence, master.recurrence].map((lines = []) => withoutExcluded(lines).sort());
-  return !isSentAgain && recurrenceEdited(draft) && !sameLines(opened, now);
+  // Stryker disable next-line ArrayDeclaration: a line of no rule differs from any rule, like no lines
+  const [opened, now] = [draft.originalRecurrence ?? [], master.recurrence ?? []];
+  return recurrenceEdited(draft) && !sameRule(opened, now) && !sameRule(draft.recurrence, now);
 };
 
 const refuse = async (send: Send, draft: EventDraft): Promise<never> => {
@@ -148,7 +146,9 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<Sa
     return { ...(newSeries ? { newSeries } : {}), ...(days.length ? { mayBeBack: days } : {}) };
   } catch (e) {
     const { draft: progress } = toAppError(e);
-    throw progress && doubts.length ? withProgress(e, { ...progress, mayBeBack: doubts }) : e;
+    // taken back whole, the split has brought no day back
+    const isUndone = progress && "creation" in progress && !progress.creation;
+    throw progress && !isUndone && doubts.length ? withProgress(e, { ...progress, mayBeBack: doubts }) : e;
   }
 };
 

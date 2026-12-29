@@ -6,7 +6,7 @@ import { dateFormat } from "./date-format";
 import { addCalendarDays, addDays, daysBetween, fromDateKey, minutesOfDay, startOfDay, startOfWeek, toDateKey } from "./date";
 import { formatList } from "./own-words";
 import { parseTime as parseIcsTime, toInstant } from "./ics/time";
-import { fromZonedParts, wallClock } from "./tz";
+import { fromWallClock, fromZonedParts, wallClock } from "./tz";
 
 export type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 export const FREQS: Freq[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
@@ -274,12 +274,15 @@ const wallStamp = (d: Date): string => `${dateStamp(toDateKey(d))}T${pad(d.getHo
  *  https://developers.google.com/workspace/calendar/api/concepts/events-calendars#recurrence_rule */
 export const withExcluded = (lines: string[], days: ExcludedTime[], zone: string): string[] => {
   const line = (header: string, values: string[]) => (values.length ? [`${header}:${[...new Set(values)].join(",")}`] : []);
-  // a time in UTC takes no TZID: https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19
-  const [header, stamp] = zone === "UTC" ? ["EXDATE", utcStamp] : [`EXDATE;TZID=${zone}`, (at: Date) => wallStamp(wallClock(at, zone))];
+  const moments = days.flatMap((day) => ("dateTime" in day ? [new Date(day.dateTime)] : []));
+  // a time in UTC takes no TZID: https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.19. The second of two equal
+  // times, as the clock goes back, can be told in UTC alone
+  const isInUtc = (at: Date) => zone === "UTC" || fromWallClock(wallClock(at, zone), zone).getTime() !== at.getTime();
   return [
     ...withoutExcluded(lines),
     ...line("EXDATE;VALUE=DATE", days.flatMap((day) => ("date" in day ? [dateStamp(day.date)] : []))),
-    ...line(header, days.flatMap((day) => ("dateTime" in day ? [stamp(new Date(day.dateTime))] : []))),
+    ...line(`EXDATE;TZID=${zone}`, moments.filter((at) => !isInUtc(at)).map((at) => wallStamp(wallClock(at, zone)))),
+    ...line("EXDATE", moments.filter(isInUtc).map(utcStamp)),
   ];
 };
 
