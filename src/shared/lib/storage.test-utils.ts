@@ -95,8 +95,10 @@ export const computerWith = (disk: Record<string, string> = {}, { refused = fals
     },
     /** something else takes the room, but for so many characters */
     fill: (free = 0) => {
-      arrive();
       const key = "filler";
+      arrive();
+      open().removeItem(key);
+      arrive();
       const room = MOST_CHARACTERS - sizeOf(inEngine) - key.length - free;
       if (room >= 0) open().setItem(key, "x".repeat(room));
       arrive();

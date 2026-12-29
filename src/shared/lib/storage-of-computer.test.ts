@@ -132,6 +132,18 @@ describe("the storage of the tests, like the one of the windows", () => {
     expect(computer.read("b")).toBe("1234");
   });
 
+  it("is filled anew each time, whatever was free before", () => {
+    const computer = computerWith();
+    const page = computer.open();
+    for (const [before, free] of [[10, 0], [0, 100], [100, 1]]) {
+      computer.fill(before);
+      computer.fill(free);
+      expect(() => page.setItem("a", "x".repeat(free))).toThrow(expect.objectContaining({ name: "QuotaExceededError" }));
+      if (free > 0) page.setItem("a", "x".repeat(free - 1));
+      page.removeItem("a");
+    }
+  });
+
   it("when switched off, refuses to read, write and remove", () => {
     const page = computerWith({ a: "1" }, { refused: true }).open();
     for (const use of [() => page.getItem("a"), () => page.setItem("a", "2"), () => page.removeItem("a")]) {
