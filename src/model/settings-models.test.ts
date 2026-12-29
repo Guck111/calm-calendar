@@ -48,14 +48,13 @@ const found = (id: string): CalendarEvent => ({
 describe("search request", () => {
   const searchEvents = vi.mocked(api.searchEvents);
 
-  it("names calendars that didn't answer and returns at most 40 results", async () => {
+  it("names calendars that didn't answer", async () => {
     searchEvents.mockImplementation(async (id) => {
       if (id === "work") throw { kind: "network", message: "offline" };
-      return { events: Array.from({ length: 45 }, (_, i) => found(`e${i}`)) };
+      return { events: [found("e")] };
     });
     const { value } = await allSettled(searchFx, { scope: fork(), params: { query: "e", calendars: [cal("me"), cal("work")], id: 3 } });
-    expect(value).toMatchObject({ id: 3, failed: ["work"] });
-    expect((value as { results: unknown[] }).results).toHaveLength(40);
+    expect(value).toMatchObject({ id: 3, failed: ["work"], results: [found("e")] });
   });
 
   it("nothing answering is a failure with the first error", async () => {

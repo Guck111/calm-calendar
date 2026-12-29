@@ -1,11 +1,15 @@
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { searchEvents, sortByRelevance, type Found } from "@/shared/api/calendar";
 import { firstFailure, pauseOf, toAppError } from "@/shared/api/bridge";
+import { isGone, type Gone } from "@/shared/api/changes";
 import { oneCopyPerMeeting } from "@/shared/api/load";
+import { sameCalendar } from "@/shared/api/ref";
+import { placed } from "@/shared/api/written";
 import { t } from "@/shared/i18n";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { $visibleCalendars } from "./calendars";
 import { signOutFx } from "./auth";
+import { $hidden, eventsChanged, withoutHidden } from "./events";
 import { languageChanged } from "./locale";
 
 const MIN_LENGTH = 2;
@@ -46,7 +50,7 @@ export const searchFx = createEffect<
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
   const byCalendar = Object.fromEntries(calendars.map((c, i) => [c.id, (settled[i] as Partial<PromiseFulfilledResult<Found>>).value]));
-  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
+  return { id, results: sortByRelevance(found, now), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
 });
 
 // an answer on its way at a sign-out may have events of the account gone
@@ -81,9 +85,19 @@ const $current = combine($found, $query, (found, query) =>
   found && query.trim().length >= MIN_LENGTH && found.query === query.trim() ? found : null,
 );
 
+/** what Google has deleted since the text was typed: the calendar hides it no more, but what was found may still have it */
+const $gone = createStore<Gone[]>([])
+  .on(eventsChanged, (gone, { goes }) => [...gone, ...goes])
+  .reset([$query.map((query) => query.trim()).updates, signOutFx.done]);
+const withoutGone = (events: CalendarEvent[], gone: Gone[]) =>
+  events.filter((e) => !gone.some((g) => isGone(g, (id) => sameCalendar(id, e.calendarId), placed(e))));
+
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
- *  results are not shown under the new text, so Enter can't open an event from them */
-export const $results = $current.map((found) => found?.results ?? null);
+ *  results are not shown under the new text, so Enter can't open an event from them. What is deleted
+ *  is not shown either, and takes no place among the 40 */
+export const $results = combine($current, $hidden, $gone, (found, hidden, gone) =>
+  found && withoutGone(withoutHidden(found.results, hidden), gone).slice(0, MAX_RESULTS),
+);
 
 /** why the results may be missing or incomplete; null — the search went through */
 export const $searchProblem = $current.map((found) => found?.problem ?? null);
