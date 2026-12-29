@@ -21,6 +21,7 @@ describe("what waits for Google", () => {
     expect(invoke.mock.calls).toEqual([["mine_write", { put: [["b", '{"id":"b","title":"Dentist"}']], remove: ["a"] }]]);
     invoke.mockResolvedValueOnce([["b", '{"id":"b"}'], ["a", '{"id":"a"}']]);
     expect(await readMine()).toEqual([{ id: "b" }, { id: "a" }]);
+    expect(invoke.mock.lastCall?.[0]).toBe("mine_read");
   });
 
   it("a damaged record is left out, the others are read", async () => {

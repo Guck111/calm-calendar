@@ -38,6 +38,10 @@ describe("a deletion takes", () => {
     expect([11, 25].map((day) => takes(chosen, monday(day)))).toEqual([false, false]);
   });
 
+  it.each(["this", "following"] as const)("no day of another series at the same time: %s", (scope) => {
+    expect(takes(deletion(monday(18), scope), monday(18, { recurringEventId: "other" }))).toBe(false);
+  });
+
   it("no day of a series moved to another time or made all-day, as it is another one now", () => {
     const moved = event("s_new", at(18, 10), { recurringEventId: "s", originalStartTime: at(18, 10) });
     const wholeDay = event("s_20270118", { date: "2027-01-18" }, { recurringEventId: "s", originalStartTime: { date: "2027-01-18" } });
@@ -79,13 +83,25 @@ describe("what is written of a deletion", () => {
     expect(deletion(event("e", at(11, 9, "Asia/Kolkata"))).before.from).toEqual({ at: Date.UTC(2027, 0, 11, 8) });
   });
 
+  it("tells whether the account organizes the meeting, and leaves it open where only Google knows", () => {
+    const alsoIn = [undefined, true, false].map((notifiesGuests, i) => ({ calendarId: WORK, id: `w${i}`, own: true as const, notifiesGuests }));
+    const organizes = (guests: EventDraft["guests"]) => deletion(event("e", at(11)), "this", { guests, alsoIn }).copies.map((copy) => copy.organizes);
+    expect(organizes([])).toEqual([true, undefined, true, false]);
+    expect(organizes(undefined)).toEqual([false, undefined, true, false]);
+  });
+
+  it("names a day for a day of a series only", () => {
+    expect([event("e", at(11)), monday(18)].map((chosen) => "day" in deletion(chosen).copies[0])).toEqual([false, true]);
+  });
+
   it("has neither guests nor a description", () => {
     const chosen = event("e", at(11), { description: "secret", attendees: [{ email: "ann@x" }] });
     expect(JSON.stringify(deletion(chosen))).not.toMatch(/secret|ann@x/);
   });
 
   it("comes back from the disk as it was", () => {
-    for (const chosen of [deletion(event("e", at(11))), deletion(monday(18), "following")]) {
+    const allDay = event("s_20270118", { date: "2027-01-18" }, { recurringEventId: "s", originalStartTime: { date: "2027-01-18" } });
+    for (const chosen of [deletion(event("e", at(11))), deletion(monday(18), "following"), deletion(allDay)]) {
       const back = read(chosen);
       expect(isDeletion(back)).toBe(true);
       expect(back).toEqual(chosen);
@@ -95,6 +111,8 @@ describe("what is written of a deletion", () => {
   const whole = read(deletion(monday(18))) as Json & { copies: Json[] };
   const copy = whole.copies[0];
   const withCopy = (more: Json) => ({ ...whole, copies: [{ ...copy, ...more }] });
+  it.each(["waiting", "needs_you", "done"])("of an address that is %s is whole", (state) => expect(isDeletion(withCopy({ state }))).toBe(true));
+
   it.each<[string, unknown]>([
     ["nothing", null],
     ["a text", "delete"],
