@@ -588,6 +588,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ## Added by release
 
+- 0.21.5: a deleted event and the search, the time of the next Undo line, a series made or unmade before its deletion (Events, Recurring events); the GitHub link in Help (Settings).
 - 0.21.4: the widget after Show Desktop with a replacement taskbar (Desktop widget); windows on top or not after a crash (Errors and the log).
 - 0.21.3: windows whose page or engine crashed, a window refused once (Errors and the log); the widget after a slow start (Desktop widget); days deleted from a series that is changed whole or split, a series given another time zone (Recurring events).
 - 0.21.2: whole journeys of a person, with Quit, a new start and several windows (Events, Recurring events); a new event started before the calendars came (Events).
