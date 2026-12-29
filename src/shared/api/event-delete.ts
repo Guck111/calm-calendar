@@ -34,9 +34,9 @@ const eventIfSeen = async (calendarId: string, id: string): Promise<FullEvent | 
 
 /** The guests the meeting has by then get the email, the ones the app has not seen too, and no one when there are none
  *  https://developers.google.com/workspace/calendar/api/v3/reference/events/delete (sendUpdates)
- *  @param master the series, if Google gives it: it does not tell the organizer of a day it has cancelled */
-const toGuests = async (calendarId: string, draft: EventDraft, isOwn: boolean | undefined, master?: FullEvent): Promise<Record<string, string> | undefined> => {
-  const event = isOwn === undefined ? (master ?? (await eventIfSeen(calendarId, draft.id as string))) : undefined;
+ *  @param inGoogle the event or the series, if Google gives it: it does not tell the organizer of a day it has cancelled */
+const toGuests = async (calendarId: string, draft: EventDraft, isOwn: boolean | undefined, inGoogle?: FullEvent): Promise<Record<string, string> | undefined> => {
+  const event = isOwn === undefined ? (inGoogle ?? (await eventIfSeen(calendarId, draft.id as string))) : undefined;
   return (isOwn ?? (event && organizesIt(event))) ? { sendUpdates: "all" } : undefined;
 };
 
@@ -99,20 +99,31 @@ export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && 
 const deleteCopy = (write: Write, copy: DeletedCopy, scope: Scope): Promise<DeleteResult | undefined> =>
   afterEarlierWritesOf(copy.draft, () => deleteNow(write, copy, scope));
 
+const isCancelled = (e: FullEvent): boolean => e.status === "cancelled";
+
+/** A single event made a series since it was deleted here, or a series made a single event, is another one, and stays. Of an
+ *  event deleted in Google before, its id alone may be told, or all it had */
+const refuseAnotherKind = (draft: EventDraft, inGoogle: FullEvent): void => {
+  const isSeries = Boolean(inGoogle.recurrence?.length);
+  if (isCancelled(inGoogle) || isSeries === Boolean(draft.recurringEventId)) return;
+  throw { kind: "series_changed", message: t.errors[isSeries ? "deleteDroppedAsSeries" : "deleteDroppedAsSingle"](draft.title), otherKind: true } satisfies AppError;
+};
+
 const deleteNow = async (write: Write, { draft, isOwn }: DeletedCopy, scope: Scope): Promise<DeleteResult | undefined> => {
   const calendarId = await currentCalendar(draft);
-  const seriesId = draft.recurringEventId;
-  if (!seriesId) return deleteEvent(write.send, calendarId, draft.id as string, await toGuests(calendarId, draft, isOwn));
-  // told also when Google had nothing left to delete, or has the day by another id now
-  const deleted = scope === "following"
-    ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
-    : { calendarId, id: draft.id as string };
+  const [id, seriesId] = [draft.id as string, draft.recurringEventId];
   try {
-    const result = await deleteInSeries(write.send, calendarId, seriesId, { draft, isOwn }, scope);
-    write.goes(deleted);
+    const inGoogle = await eventIfSeen(calendarId, seriesId ?? id);
+    if (inGoogle) refuseAnotherKind(draft, inGoogle);
+    if (!seriesId) return await deleteEvent(write.send, calendarId, id, await toGuests(calendarId, draft, isOwn, inGoogle));
+    const result = await deleteInSeries(write.send, calendarId, inGoogle, { draft, isOwn }, scope);
+    // told also when Google had nothing left to delete, or has the day by another id now
+    write.goes(scope === "following"
+      ? { calendarId, series: seriesId, from: fromOf(draft.originalStart, draftInstant(draft, "start"), draft.timeZone) }
+      : { calendarId, id });
     return result;
   } finally {
-    // Google was asked what the series is now, and it may be another one than on screen
+    // Google was asked what the event is now, and it may be another one than on screen
     write.touch(calendarId);
   }
 };
@@ -130,27 +141,26 @@ const changedSinceChosen = (draft: EventDraft, master: FullEvent): DeleteResult 
   draft.originalRecurrence && !sameLines(draft.originalRecurrence, master.recurrence ?? []) ? { seriesChanged: true } : undefined;
 
 const deleteInSeries = async (
-  send: Send, calendarId: string, seriesId: string, { draft, isOwn }: DeletedCopy, scope: Scope,
+  send: Send, calendarId: string, master: FullEvent | undefined, { draft, isOwn }: DeletedCopy, scope: Scope,
 ): Promise<DeleteResult | undefined> => {
-  const master = await eventIfSeen(calendarId, seriesId);
   const query = await toGuests(calendarId, draft, isOwn, master);
   if (!master) return deleteEvent(send, calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
-  const by = (queue: Map<string, number>) => (at: Date) => (queue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();
+  const by = (queue: Map<string, number>) => (at: Date) => (queue.get(eventKey(calendarId, master.id)) ?? Infinity) <= at.getTime();
   const cutHereBy = by(cutInQueue);
   const splitHereBy = by(splitInQueue);
   if (scope === "this") {
     const day = await openedDayNow(draft);
     const at = instant(day?.originalStartTime ?? draft.originalStart, zone);
-    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
+    if (!isCancelled(master) && at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
       if (cutHereBy(at)) return;
       throw cutElsewhere(draft, scope, splitHereBy(at));
     }
     return deleteEvent(send, calendarId, day?.id ?? (draft.id as string), query);
   }
+  if (isCancelled(master)) return;
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(send, calendarId, master.id, query).then(() => changedSinceChosen(draft, master));
-  if (!master.recurrence) return;
   const last = await lastFromGoogle(calendarId, master, zone);
   if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone, last)) {
     if (cutHereBy(split)) return;
@@ -159,6 +169,6 @@ const deleteInSeries = async (
   const recurrence = trimBefore(master, split, zone, last);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await send(calendarId, "PATCH", one(master.id), query, { recurrence });
-  cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
+  cutInQueue.set(eventKey(calendarId, master.id), split.getTime());
   return changedSinceChosen(draft, master);
 };

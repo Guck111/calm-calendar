@@ -533,7 +533,7 @@ patchFx.done.watch(() => track("event_changed", {}));
 deleteFx.done.watch(({ result }) => !result?.joined && track("event_deleted", {}));
 deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
 deleteFx.failData
-  .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !toldBySplit(e) })
+  .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !e.otherKind && !toldBySplit(e) })
   .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
 
 sample({

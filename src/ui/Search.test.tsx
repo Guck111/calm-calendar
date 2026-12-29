@@ -320,8 +320,9 @@ describe("a deleted event", () => {
   /** refused: the calendars Google lets nothing be deleted in */
   const searchOf = async (results: CalendarEvent[], { refused = [] as string[], answered = Promise.resolve() } = {}) => {
     const google = vi.mocked(bridge.googleRequest).mockReset();
-    google.mockImplementation(async (account, method) => {
-      if (method === "GET") return series as never;
+    google.mockImplementation(async (account, method, path) => {
+      const id = path.split("/").at(-1);
+      if (method === "GET") return (id === series.id ? series : { id }) as never;
       if (refused.includes(account)) throw { kind: "google", status: 403, message: "Forbidden" };
       return null as never;
     });

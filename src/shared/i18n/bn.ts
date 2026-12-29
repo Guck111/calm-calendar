@@ -86,6 +86,8 @@ export const bn: Dict = {
       `“${title}” এবং পরের ইভেন্টগুলো মোছা হয়নি: সিরিজটি এই দিন বা আগের কোনো দিন থেকে বদলানো হয়েছে। সেগুলো আবার মুছুন`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `“${title}” মোছা হয়নি: সিরিজটি এই দিন বা আগের কোনো দিন থেকে বদলানো হয়েছে। এটি আবার মুছুন`,
+    deleteDroppedAsSeries: (title: string) => `“${title}” মোছা হয়নি: এটিকে পুনরাবৃত্ত ইভেন্ট করা হয়েছে`,
+    deleteDroppedAsSingle: (title: string) => `“${title}” মোছা হয়নি: সিরিজটিকে একটি একক ইভেন্ট করা হয়েছে`,
     accountsFailed: (emails: string) => `এই অ্যাকাউন্টের ক্যালেন্ডার লোড হয়নি: ${emails}`,
   },
   demo: {

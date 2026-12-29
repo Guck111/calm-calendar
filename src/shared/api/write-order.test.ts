@@ -21,17 +21,17 @@ const requests = () => googleRequest.mock.calls as Request[];
 const writes = () => requests().filter(([, method]) => method !== "GET").map(([, method, path]) => `${method} ${decodeURIComponent(path.split("/").slice(-1)[0])}`);
 
 const SERIES = { id: "s", start: { dateTime: "2026-11-02T09:00:00Z", timeZone: "UTC" }, end: { dateTime: "2026-11-02T10:00:00Z", timeZone: "UTC" }, recurrence: ["RRULE:FREQ=DAILY"] };
-const answer = async (_account: string, method: string) => (method === "GET" ? SERIES : { id: "e" });
+const answer = async (_account: string, method: string, path: string) => (method === "GET" && path.endsWith("/s") ? SERIES : { id: "e" });
 
 /** the first request gets no answer until it is let go */
 const holdFirst = () => {
   let answered!: (value: unknown) => void;
   let failed!: (e: AppError) => void;
-  googleRequest.mockImplementationOnce(() => new Promise((resolve, reject) => {
-    answered = resolve;
+  googleRequest.mockImplementationOnce((...asked: [string, string, string]) => new Promise((resolve, reject) => {
+    answered = () => resolve(answer(...asked));
     failed = reject;
   }));
-  return { answer: () => answered({ ...SERIES, id: "e" }), fail: () => failed(TIMEOUT) };
+  return { answer: () => answered(undefined), fail: () => failed(TIMEOUT) };
 };
 const settle = () => new Promise((done) => setTimeout(done));
 
@@ -79,7 +79,7 @@ const inOrder = async (runFirst: () => Promise<unknown>, runSecond: () => Promis
   else held.answer();
   const [outcome] = await Promise.all([first, second]);
   expect(whileHeld).toBe(1);
-  expect(outcome === "timeout").toBe(fails);
+  expect(typeof outcome === "string" ? outcome : "done").toBe(fails ? "timeout" : "done");
   expect(writes().slice(-alone.length)).toEqual(alone);
 };
 
@@ -119,11 +119,11 @@ describe("an event: while the first change has no answer, the second is not sent
     expect(requests().map(([account]) => account)).toEqual([ME, "work@x"]);
   });
 
-  it("a change made alone takes one request and waits for nothing", async () => {
-    for (const change of Object.values(single)) {
+  it("a change made alone takes one request and waits for nothing; a deletion first reads what it deletes", async () => {
+    for (const [kind, change] of Object.entries(single)) {
       googleRequest.mockClear();
       await change();
-      expect(requests()).toHaveLength(1);
+      expect(requests().map(([, method]) => method === "GET")).toEqual(kind === "a deletion" ? [true, false] : [false]);
     }
   });
 
@@ -133,7 +133,7 @@ describe("an event: while the first change has no answer, the second is not sent
     let marked!: () => void;
     googleRequest.mockImplementation(async (_account: string, method: string, path: string) => {
       if (method === "PATCH" && path.endsWith("/copy")) await new Promise<void>((done) => (marked = done));
-      return answer(_account, method);
+      return answer(_account, method, path);
     });
     const saved = saveEditedEvent({ ...meeting, remindInQuiet: true });
     await settle();
