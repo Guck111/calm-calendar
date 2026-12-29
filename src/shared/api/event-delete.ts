@@ -106,7 +106,7 @@ const isCancelled = (e: FullEvent): boolean => e.status === "cancelled";
 const refuseAnotherKind = (draft: EventDraft, inGoogle: FullEvent): void => {
   const isSeries = Boolean(inGoogle.recurrence?.length);
   if (isCancelled(inGoogle) || isSeries === Boolean(draft.recurringEventId)) return;
-  throw { kind: "series_changed", message: t.errors[isSeries ? "deleteDroppedAsSeries" : "deleteDroppedAsSingle"](draft.title) } satisfies AppError;
+  throw { kind: "series_changed", message: t.errors[isSeries ? "deleteDroppedAsSeries" : "deleteDroppedAsSingle"](draft.title), otherKind: true } satisfies AppError;
 };
 
 const deleteNow = async (write: Write, { draft, isOwn }: DeletedCopy, scope: Scope): Promise<DeleteResult | undefined> => {

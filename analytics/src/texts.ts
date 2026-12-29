@@ -449,7 +449,7 @@ const ru: Texts = {
     tasks_state: { none: "открытых нет", "1-9": "открытых 1–9", "10+": "открытых 10 и больше", tasks: "панель на задачах", calendars: "панель на календарях" },
     pending_delete: {
       dropped_after_split: "снято: серию разделили здесь",
-      dropped_series_cut: "снято: в Google там уже другое",
+      dropped_series_cut: "снято: серию обрезали в другом месте",
       sent_to_changed_series: "отправлено в изменённую серию",
     },
     stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
@@ -809,7 +809,7 @@ const en: Texts = {
     tasks_state: { none: "none open", "1-9": "1–9 open", "10+": "10 or more open", tasks: "panel on tasks", calendars: "panel on calendars" },
     pending_delete: {
       dropped_after_split: "dropped: series split here",
-      dropped_series_cut: "dropped: Google has something else there",
+      dropped_series_cut: "dropped: series cut elsewhere",
       sent_to_changed_series: "sent to a changed series",
     },
     stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },

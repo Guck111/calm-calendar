@@ -54,7 +54,7 @@ const chosen = (id: string, day: number, more: Partial<EventDraft> = {}): EventD
 const chosenDay = (day: number): EventDraft =>
   chosen(`s_202611${String(day).padStart(2, "0")}T090000Z`, day, { recurringEventId: "s", originalStart: time(day), recurrence: [MONDAYS], originalRecurrence: [MONDAYS] });
 const sent = () => googleRequest.mock.calls.map(([account, method, path]) => [account, method, path.split("/").at(-1)].join(" "));
-const refused = (message: string) => ({ kind: "series_changed", message });
+const refused = (message: string) => ({ kind: "series_changed", message, otherKind: true });
 
 describe("an event", () => {
   it.each([["a rule", MONDAYS], ["an added date alone", "RDATE:20261120T090000Z"]])("made a series by %s stays, with all its days, and the person is told", async (_, line) => {
