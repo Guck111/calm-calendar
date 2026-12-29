@@ -110,8 +110,6 @@ for (const style of STYLES) {
     test("the main window has no glass", async ({ page }) => {
       await openApp(page);
       await glass(page);
-      await page.evaluate(() => void window.dispatchEvent(new Event("blur")));
-      await expect(page.locator("main header h2"), "the title without the focus").toHaveCSS("opacity", "1");
       const canvas = await system(page, "Canvas");
       for (const part of ["html", "aside", "main header", 'main [class*="_wrap_"]']) {
         await expect(page.locator(part).first(), part).toHaveCSS("background-color", canvas);

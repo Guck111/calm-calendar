@@ -17,8 +17,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, GetForegroundW
 const REGISTERED: u32 = 0xC000;
 const NO_REPAINT: LPARAM = -1;
 
-/// The text of the title bar without the focus: 0.7 of black or white, as --bar-ink in global.css, over the solid color
-/// Windows has for the Acrylic of the theme, #D3D3D3 or #545454
+/// The text of the title bar without the focus: 0.7 of black or white over the solid color Windows has for the
+/// Acrylic of the theme, #D3D3D3 or #545454
 const PALER_ON_LIGHT: COLORREF = 0x3F_3F_3F;
 const PALER_ON_DARK: COLORREF = 0xCC_CC_CC;
 

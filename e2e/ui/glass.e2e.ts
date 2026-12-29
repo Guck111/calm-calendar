@@ -17,17 +17,6 @@ const look = async (page: Page, marks: Record<string, string>) => {
   });
 };
 
-/** How opaque each control and the title of the header is, its parents included */
-const inks = (page: Page) =>
-  page.locator("main header").evaluate(async (header) => {
-    await Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {})));
-    return [...header.querySelectorAll("button, h2, input")].map((el) => {
-      let ink = 1;
-      for (let at: Element | null = el; at; at = at.parentElement) ink *= Number(getComputedStyle(at).opacity);
-      return Math.round(ink * 100) / 100;
-    });
-  });
-
 const opacity = async (card: Locator) => {
   const png = (await card.screenshot({ omitBackground: true })).toString("base64");
   return card.page().evaluate(async (data) => {
@@ -46,7 +35,7 @@ for (const style of STYLES) {
   test.describe(style, () => {
     test.use({ storage: { appearance: { style } } });
 
-    test("the background of the main window is the same with the glass on, in focus or not", async ({ page }) => {
+    test("the main window looks the same with the glass on, in focus or not", async ({ page }) => {
       await openApp(page);
       const plain = await look(page, {});
       const withGlass = await look(page, { glass: "" });
@@ -54,37 +43,6 @@ for (const style of STYLES) {
       else expect(withGlass[1]).toBe("rgba(0, 0, 0, 0) none");
       await page.evaluate(() => window.dispatchEvent(new Event("blur")));
       expect(await look(page, { glass: "" })).toEqual(withGlass);
-    });
-
-    test("without the focus what stands on the header is paler with the glass on, and what opens from it is not", async ({ page, t }) => {
-      await openApp(page);
-      const focus = (event: "focus" | "blur") => page.evaluate((name) => void window.dispatchEvent(new Event(name)), event);
-      const all = async () => [...new Set(await inks(page))];
-      await focus("blur");
-      await look(page, {});
-      expect(await all()).toEqual([1]);
-      await look(page, { glass: "" });
-      const paler = style === "calm" ? 1 : 0.7;
-      expect(await all()).toEqual([paler]);
-      const results = page.locator("main header").getByRole("listbox");
-      await page.keyboard.press("Control+f");
-      await page.keyboard.type("team");
-      await expect(results).toBeVisible();
-      await focus("blur");
-      expect(await all()).toContain(1);
-      expect(await results.getByRole("option").nth(5).evaluate((el) => {
-        const { x, y, width, height } = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-      }), "over the calendar").toBe(true);
-      await page.keyboard.press("Escape");
-      await expect(results).toHaveCount(0);
-      expect(await all()).toEqual([paler]);
-      const period = page.locator("main header h2");
-      const before = await period.innerText();
-      await page.getByRole("button", { name: t.toolbar.forward }).click();
-      await expect(period).not.toHaveText(before);
-      await focus("focus");
-      expect(await all()).toEqual([1]);
     });
 
     test("the main window opens to the glass slowly and closes at once, as Windows puts it late and takes it away first", async ({ page }) => {
