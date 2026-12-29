@@ -112,7 +112,7 @@ type Sent = { method: string; path: string; body: RawEvent };
 type Changed = { at: string; time?: string };
 /** deleted: the day saved may be among them, deleted on another device while the form was open */
 type Case = { kind: Kind; old: Series; deleted: string[]; changed: Changed[]; isOwn: boolean; from: string; form: EventDraft; hasOtherDays: boolean };
-const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "end", "end and date", "repeat", "repeat and date", "no repeat"] as const;
+const CHANGES = ["title", "time", "date", "date and time", "all day or a time", "zone", "zone and time", "zone at the same moment", "end", "end and date", "repeat", "repeat and date", "repeat and time", "no repeat"] as const;
 
 type Random = ReturnType<typeof random>;
 type Change = (typeof CHANGES)[number];
@@ -135,8 +135,8 @@ const withOtherTime = (opened: EventDraft, change: Change, { clock, zone }: Seri
   const [thereDate, thereClock] = wall(instant(timeOf(`${opened.startDate} ${opened.startTime}`, zone)) as Date, there).split(" ");
   const [onDate, atTime] = [{ startDate: movedTo, endDate: movedTo }, { startTime: time, endTime: later(time, 30) }];
   const changes: Partial<Record<Change, Partial<EventDraft>>> = {
-    title: { title: "Diving" }, time: atTime, date: onDate, "date and time": { ...onDate, ...atTime }, "end and date": onDate, "repeat and date": onDate,
-    "all day or a time": { allDay: Boolean(clock), timeZone: zone }, zone: { timeZone: there }, "zone and time": { timeZone: there, ...atTime },
+    title: { title: "Diving" }, time: atTime, date: onDate, "date and time": { ...onDate, ...atTime }, "end and date": onDate, "repeat and date": onDate, "repeat and time": atTime,
+    "all day or a time": { allDay: Boolean(clock), timeZone: clock ? zone : there }, zone: { timeZone: there }, "zone and time": { timeZone: there, ...atTime },
     "zone at the same moment": { timeZone: there, startDate: thereDate, endDate: thereDate, startTime: thereClock, endTime: later(thereClock, 30) },
   };
   return changes[change] ?? {};
@@ -150,7 +150,9 @@ const withOtherRepeat = (kind: Kind, form: EventDraft, change: Change, { below, 
   const sameDays = kind.rule.replace(/^(WEEKLY(?:;INTERVAL=2)?)(?:;BYDAY=..)?$/, `$1${weekly.slice(6)}`);
   // the form sets the end only of a rule the app can read, and shows the 2nd Tuesday moved to a Wednesday as another rule
   const canSetEnd = kind.isRead && !/BYDAY=(2|-1)/.test(kind.rule);
-  const other = () => pick(["DAILY", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly, "MONTHLY", `MONTHLY;BYDAY=${Math.min(4, Math.ceil(dateOf(form.startDate) / 7))}${weekly.slice(13)}`]);
+  // the form offers the fifth one of a month as the last
+  const nth = Math.ceil(dateOf(form.startDate) / 7);
+  const other = () => pick(["DAILY", "WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly, "MONTHLY", `MONTHLY;BYDAY=${nth > 4 ? -1 : nth}${weekly.slice(13)}`]);
   if (change === "no repeat") return { recurrence: [], hasOtherDays: true };
   if (change.startsWith("end")) {
     const rule = canSetEnd ? sameDays : other();
@@ -167,8 +169,9 @@ const caseOf = (seed: number): Case => {
   const [kind, zone] = [pick(KINDS), pick([ZONES[0], ZONES[0], "UTC", "Pacific/Auckland", "America/New_York"])];
   const clock = pick(["08:00", "08:00", "00:15", "23:15", ""]);
   const at = (date: string, time = clock) => (time ? `${date} ${time}` : date);
-  const lastDay = day(number(kind.start) + 24).replaceAll("-", "");
-  const end = pick(["", "", ";COUNT=9", clock ? `;UNTIL=${lastDay}T225959Z` : `;UNTIL=${lastDay}`]);
+  const lastDay = day(number(kind.start) + 24);
+  const lastMoment = fromZoned(lastDay, "23:59", zone).toISOString().replace(/[-:]|\.000/g, "");
+  const end = pick(["", "", ";COUNT=9", `;UNTIL=${clock ? lastMoment : lastDay.replaceAll("-", "")}`]);
   const [exdate, rdate] = ["EXDATE", "RDATE"].map((name) => (list: string[]) => (list.length ? [`${name};${clock ? `TZID=${zone}` : "VALUE=DATE"}:${list.map(stamp)}`] : []));
   const added = kind.rule.startsWith("WEEKLY") && !below(3) ? [at(day(number(kind.start) + 3 + below(25)), clock && pick([clock, "12:00", "15:00"]))] : [];
   const whole: Series = { start: kind.start, clock, zone, lines: [`RRULE:FREQ=${kind.rule}${end}`, ...rdate(added)] };
@@ -179,12 +182,13 @@ const caseOf = (seed: number): Case => {
   const live = near.filter((time) => !gone.includes(time) && !added.includes(time));
   // a line left from an earlier time of the series, on a day that is there
   const stale = clock && !below(4) ? live.slice(0, 3).map((time) => at(time.slice(0, 10), "07:00")) : [];
-  const old = { ...whole, lines: [...whole.lines, ...exdate([...excluded, ...stale])] };
   const from = below(2) ? first : (pick(live) ?? first);
+  // the day saved may be left out by a line meanwhile
+  const old = { ...whole, lines: [...whole.lines, ...exdate([...excluded, ...stale, ...(below(8) ? [] : [from])])] };
   const changed = near.filter((time) => time !== from && !gone.includes(time) && !added.includes(time) && !below(4)).map((time) => ({ at: time, ...(clock && below(2) ? { time: "13:30" } : {}) }));
   const isMovedAlone = Boolean(clock) && !below(8);
   // a whole day has no time and no zone to change
-  const change = isMovedAlone ? pick(["title", "time"] as Change[]) : pick(CHANGES.filter((name) => clock || !/time$|zone/.test(name) || name === "all day or a time"));
+  const change = isMovedAlone ? pick(["title", "time"] as Change[]) : pick(CHANGES.filter((name) => clock || !/time$|zone/.test(name) || /^(all day or a time|repeat and time)$/.test(name)));
   const opened = openedForm(old, from, isMovedAlone);
   const moved = { ...opened, baseline: bodyBaseline(opened), ...withOtherTime(opened, change, old, numbers) };
   const { recurrence, hasOtherDays } = withOtherRepeat(kind, moved, change, numbers);
@@ -239,10 +243,11 @@ const compared = ({ old, deleted, from, form }: Case, body: RawEvent) => {
   const ruleAlone = (series: Series) => layOut({ ...series, lines: series.lines.filter((line) => line.startsWith("RRULE")) });
   const [oldRule, newRule, all] = [ruleAlone(old), ruleAlone(now), layOut({ ...old, lines: old.lines.filter((line) => !line.startsWith("EXDATE")) })];
   const isThere = (at: string) => !deleted.includes(at) || at === from;
-  const alive = layOut(old).filter(isThere);
+  const shownBefore = layOut(old);
+  const alive = [...new Set([...shownBefore, from])].sort().filter(isThere);
   const before = alive.filter((at) => at >= from);
   // a line at another time takes nothing out
-  const gone = all.filter((at) => at >= from && (deleted.includes(at) || !alive.includes(at)));
+  const gone = all.filter((at) => at >= from && (deleted.includes(at) || !shownBefore.includes(at)));
   // an added date keeps its moment, seen by the new clock
   const added = values(old.lines, "RDATE", old);
   const isAdded = (at: string) => added.includes(at) && !oldRule.includes(at);
@@ -250,13 +255,13 @@ const compared = ({ old, deleted, from, form }: Case, body: RawEvent) => {
   const isSameZone = old.zone === now.zone || !old.clock || !now.clock;
   // the first day is on the date Google plans it, so every day of the rule keeps its date
   const keepsDates = now.start === date(from) && isSameZone;
-  return { now, shown, hidden, newRule, alive, before, gone, added, isAdded, byNewClock, keepsDates };
+  return { now, shown, hidden, newRule, all, alive, before, gone, added, isAdded, byNewClock, keepsDates };
 };
 type Compared = ReturnType<typeof compared>;
 
 /** no living meeting is hidden, or missing where its date is certain */
-const livingWrong = ({ form, hasOtherDays, isOwn, deleted }: Case, days: Compared): Wrong[] => {
-  const { now, shown, hidden, newRule, before, gone, isAdded, byNewClock, keepsDates } = days;
+const livingWrong = ({ kind, old, form, hasOtherDays, isOwn, deleted }: Case, days: Compared): Wrong[] => {
+  const { now, shown, hidden, newRule, all, before, gone, isAdded, byNewClock, keepsDates } = days;
   const living = before.filter((at) => !isAdded(at)).map(date);
   const isWrong = (at: string) => !(keepsDates && gone.includes(at)) && (living.includes(date(at)) || before.map(byNewClock).includes(at) || !keepsDates || !gone.some((d) => date(d) === date(at)));
   // someone else's series: the day may be gone from the guest's own calendar alone
@@ -264,7 +269,9 @@ const livingWrong = ({ form, hasOtherDays, isOwn, deleted }: Case, days: Compare
   const isEndChosen = form.recurrenceChosen && form.recurrence[0].includes("COUNT=");
   const last = isEndChosen ? date(newRule[newRule.length - 1]) : day(number(now.start) + 190);
   const isLost = (at: string) => (isAdded(at) ? !shown.includes(byNewClock(at)) : keepsDates && !hasOtherDays && date(at) <= last && !shown.some((d) => date(d) === date(at)));
-  return [...hidden.filter((at) => isWrong(at) || isOnlyMine(at)).map((at) => ({ what: "hidden", at })), ...before.filter(isLost).map((at) => ({ what: "lost", at }))];
+  const horizon = day(number(old.start) + REACH[kind.rule.split(";")[0]] - 1);
+  const isExtra = (at: string) => keepsDates && !form.recurrenceChosen && date(at) <= horizon && !all.some((d) => date(d) === date(at));
+  return [...shown.filter(isExtra).map((at) => ({ what: "extra", at })), ...hidden.filter((at) => isWrong(at) || isOnlyMine(at)).map((at) => ({ what: "hidden", at })), ...before.filter(isLost).map((at) => ({ what: "lost", at }))];
 };
 
 /** a deleted day is out on its date, or it is named; nothing else is named */
@@ -339,8 +346,8 @@ it("no living meeting is ever hidden, and no deleted one is back without a word"
     forgetMovesOfOthers([]);
     const one = caseOf(seed);
     // the form does not save a start past the end of its series
-    const until = /UNTIL=(\d{8})/.exec(one.old.lines[0])?.[1];
-    if (until && stamp(one.form.startDate) >= until) continue;
+    const until = /UNTIL=([^;]+)/.exec(one.old.lines[0])?.[1];
+    if (until && one.form.startDate > values([`X:${until}`], "X", one.old)[0].slice(0, 10)) continue;
     const sent = google(one);
     const outcome = await saveEditedEvent(one.form, "following").catch((error: unknown) => ({ error }));
     const body = sent[0]?.body;

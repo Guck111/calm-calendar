@@ -51,7 +51,7 @@ export const withoutDeleted = (
   const added = new Set(rdateInstants(old, zone).map(Number));
   const isAtItsTime = atTimeOf(master, zone);
   const isLeftOut = (day: EventTime) => hasSeveralADay(old) || isAtItsTime(day) || added.has(at(day));
-  // the meeting saved in the form is there, though another device deleted it meanwhile
+  // the first day of the changed series is the meeting saved in the form
   const deleted = [...excludedTimes(old, zone), ...cancelled]
     .filter((day) => isLeftOut(day) && at(day) >= at(from) && daysBetween(to, wallInstant(day, zone) as Date) > 0);
   const { rule } = parseRecurrence(lines, to, startZone);
@@ -59,10 +59,13 @@ export const withoutDeleted = (
   const isElsewhere = (day: EventTime) => isEdited && !(rule && isRuleDay(rule, to, wallInstant(day, zone) as Date));
 
   if (isSameZone && at(from) === at(start) && Boolean(from.date) === Boolean(start.date)) {
-    const others = cancelled.filter((day) => at(day) !== at(start));
-    // a form with another repeat has the lines of the series it was opened with
-    const known = isEdited ? [...withoutExcluded(lines), ...old.filter((line) => !withoutExcluded([line]).length)] : lines;
-    return isOwn ? { recurrence: withDeleted(known, others, zone), mayBeBack: deleted.filter(isElsewhere) } : { recurrence: known, mayBeBack: others };
+    // the meeting saved in the form is there, though another device left it out meanwhile
+    const isOther = (day: EventTime) => at(day) !== at(start);
+    const excluded = [...excludedTimes(old, zone).filter(isOther), ...(isOwn ? cancelled.filter(isOther) : [])];
+    return {
+      recurrence: withExcluded(lines, excluded.map((day) => asExcluded(day, zone)), zone),
+      mayBeBack: isOwn ? deleted.filter(isElsewhere) : cancelled.filter(isOther),
+    };
   }
   const isOnItsDate = isOwn && isSameZone && daysBetween(first, to) === 0 && !added.size && !hasSeveralADay(old);
   if (!isOnItsDate) return { recurrence: withoutExcluded(lines), mayBeBack: deleted };

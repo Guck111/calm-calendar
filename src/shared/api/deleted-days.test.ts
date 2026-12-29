@@ -696,6 +696,25 @@ describe("a deleted day is a date", () => {
     expect(writes()[1].body.recurrence[1]).toBe("EXDATE;TZID=Asia/Tokyo:20261112T090000");
   });
 
+  it("the day saved, deleted meanwhile, is there also when the shortening was not confirmed and it is saved again", async () => {
+    put();
+    const form = { ...opened("2026-11-11"), title: "Diving" };
+    remove("2026-11-11", "2026-11-13");
+    fails = (method, path) => (method !== "POST" && path.endsWith("/s") && writes().length ? { error: { kind: "network", message: "offline" } } : undefined);
+    const { draft } = (await saveEditedEvent(form, "following").catch((e: unknown) => e)) as AppError;
+    fails = undefined;
+    await saveEditedEvent({ ...form, ...draft }, "following");
+    expect(shown("2026-11-09", "2026-11-16")).toEqual(november([9, 10, 11, 12, 16], "08:00"));
+  });
+
+  it("the day saved is there, though a line of the series has left it out meanwhile", async () => {
+    put();
+    const form = opened("2026-11-09");
+    put({ recurrence: [WEEKDAYS, "EXDATE;TZID=Europe/Warsaw:20261109T080000,20261112T080000"] });
+    await save({ title: "Diving" }, form);
+    expect(shown("2026-11-09", "2026-11-13")).toEqual(november([9, 10, 11, 13], "08:00"));
+  });
+
   it("past the end chosen in the form no day is named", async () => {
     put();
     remove("2026-11-12");
