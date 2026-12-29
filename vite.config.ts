@@ -57,6 +57,8 @@ export default defineConfig(() => ({
       reporter: ["text-summary", "json-summary"],
     },
     exclude: [...configDefaults.exclude, "analytics/**"],
+    // the slow machines of GitHub took up to 5.4 s for healthy tests, and the default is 5 s
+    testTimeout: 30_000,
     alias: { "promo-dictionary": "/promo/dictionaries/ja.ts" },
     css: { include: [/(styles|global|(EventEditor|FindTime|ScheduleView|TaskChip|Settings|Popup|CommandMenu|Search|Welcome|AuthScreen|App|ErrorBoundary|Shortcuts|FreeSlots|Button|SignInActions|Rise|QuickAdd|TimeField|DateField)\.module)\.css/] },
   },
