@@ -1,12 +1,13 @@
 // "Undo" edge cases: timers, the bar's token, undoing a move, the deletion log and sign-out during a deletion
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/api/event-save";
 import type { EventsChanged, Moment } from "@/shared/api/changes";
 import { DEMO } from "@/shared/api/demo";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
+import { computerWith } from "@/shared/lib/storage.test-utils";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { fromEvent } from "./event-draft";
@@ -20,7 +21,13 @@ vi.mock("@/shared/api/event-save", async (original) => ({
   moveEvent: vi.fn(async () => undefined),
 }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
+let computer: ReturnType<typeof computerWith>;
+beforeEach(() => {
+  computer = computerWith();
+  vi.stubGlobal("localStorage", computer.open());
+});
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
   vi.useRealTimers();
 });
@@ -70,7 +77,7 @@ describe("the bar's timer", () => {
     const deleted: Change[] = [];
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
-      handlers: [[undoTimerFx, timers.handler], [deleteFx, (c: Change) => void deleted.push(c)], [persistDeleteFx, () => undefined]],
+      handlers: [[undoTimerFx, timers.handler], [deleteFx, (c: Change) => void deleted.push(c)]],
     });
     scopeBind(deleteRequested, { scope })(request(dentist));
     const [first] = timers.tokens();
@@ -102,7 +109,6 @@ describe("an event deleted while its save to another calendar was on its way", (
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [undoTimerFx, () => new Promise<number>(() => {})],
-        [persistDeleteFx, () => undefined],
         [fetchEventsFx, () => new Promise(() => {})],
         [fetchCalendarsFx, () => new Promise(() => {})],
         [copiesLagFx, () => undefined],
@@ -131,7 +137,6 @@ describe("an event deleted while its save to another calendar was on its way", (
       handlers: [
         [deleteFx, ({ draft }: Change) => (sent.push(draft.movingTo), sent.length === 1 ? Promise.reject({ kind: "network", message: "offline" }) : undefined)],
         [undoTimerFx, () => new Promise<number>(() => {})],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [me] })],
         [fetchEventsFx, () => new Promise(() => {})],
         [fetchCalendarsFx, () => new Promise(() => {})],
@@ -157,7 +162,6 @@ describe("an event deleted while its save to another calendar was on its way", (
     const scope = fork({ handlers: [
       [saveFx, () => new Promise((_done, fail) => setTimeout(() => fail(failure)))],
       [undoTimerFx, () => new Promise<number>(() => {})],
-      [persistDeleteFx, () => undefined],
       [fetchEventsFx, () => new Promise(() => {})],
       [fetchCalendarsFx, () => new Promise(() => {})],
     ] });
@@ -267,7 +271,7 @@ describe("deletion log edge cases", () => {
   const scopeWith = (values: { left?: Change[]; journal?: Change[] } = {}, deleteHandler: (c: Change) => unknown = () => undefined) =>
     fork({
       values: [[$events, [dentist, lunch]], [$leftoverDeletes, values.left ?? []], [$deleteJournal, values.journal ?? []]],
-      handlers: [[deleteFx, deleteHandler], [persistDeleteFx, () => undefined], [undoTimerFx, () => -1],
+      handlers: [[deleteFx, deleteHandler], [undoTimerFx, () => -1],
         // an expired sign-in makes the app re-read who is signed in: nobody, so nothing is resent in a loop
         [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [] })], [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [dentist], failed: [], lost: false, id })]],
     });
@@ -300,7 +304,7 @@ describe("deletion log edge cases", () => {
       const deleted: Change[] = [];
       const scope = fork({
         values: [[$leftoverDeletes, left], [$deleteJournal, journal]],
-        handlers: [[deleteFx, (c: Change) => void deleted.push(c)], [persistDeleteFx, () => undefined],
+        handlers: [[deleteFx, (c: Change) => void deleted.push(c)],
           [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })]],
       });
       await allSettled(fetchStatusFx, { scope });
@@ -334,7 +338,6 @@ describe("deletion log edge cases", () => {
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
         [retryFx, async () => Promise.reject(new Error("no retry here"))],
         [deleteFx, deleted],
-        [persistDeleteFx, () => undefined],
       ],
     });
     await allSettled(fetchStatusFx, { scope });
@@ -359,7 +362,6 @@ describe("deletion log edge cases", () => {
         [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
         [deleteFx, deleted],
-        [persistDeleteFx, () => undefined],
       ],
     });
     await allSettled(fetchStatusFx, { scope });
@@ -393,7 +395,6 @@ describe("deletion log edge cases", () => {
           [fetchEventsFx, read],
           [retryFx, async () => Promise.reject(new Error("no retry here"))],
           [undoTimerFx, () => -1],
-          [persistDeleteFx, () => undefined],
           [saveFx, async () => undefined],
           [patchFx, async () => undefined],
           [moveFx, async () => undefined],
@@ -622,7 +623,6 @@ describe("deletion log edge cases", () => {
               [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [], temporarilyFailed: [] })],
               [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [host], failed: [], lost: false, id })],
               [undoTimerFx, () => new Promise<number>(() => {})],
-              [persistDeleteFx, () => undefined],
               [deleteFx, ({ draft, scope: days }: Change) => new Promise<void>((done) => {
                 sent.push(`${draft.id} ${days}`);
                 if (draft.id === "lunch") release.push(done);
@@ -786,7 +786,6 @@ describe("deletion log edge cases", () => {
         [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
         [deleteFx, deleted],
-        [persistDeleteFx, () => undefined],
       ],
     });
     await allSettled(fetchStatusFx, { scope });
@@ -803,7 +802,7 @@ describe("deletion log edge cases", () => {
     const status = async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] });
     const scope = fork({
       values: [[$leftoverDeletes, [change(dentist)]], [$deleteJournal, [change(dentist)]]],
-      handlers: [[deleteFx, deleted], [persistDeleteFx, () => undefined], [fetchStatusFx, status], [signInFx, async () => "me@example.com"],
+      handlers: [[deleteFx, deleted], [fetchStatusFx, status], [signInFx, async () => "me@example.com"],
         [fetchCalendarsFx, async () => ({ calendars: [], failed: ["me@example.com"], lost: [] })]],
     });
     await allSettled(fetchStatusFx, { scope });
@@ -819,7 +818,6 @@ describe("deletion log edge cases", () => {
     const scope = fork({
       values: [[$leftoverDeletes, [change(dentist)]], [$deleteJournal, [change(dentist)]]],
       handlers: [[deleteFx, () => (++attempts < 5 ? Promise.reject({ kind: "not_signed_in", message: "401" }) : undefined)],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })]],
     });
     await allSettled(fetchStatusFx, { scope });
@@ -836,7 +834,7 @@ describe("deletion log edge cases", () => {
           deleted.push(c);
           return Promise.reject({ kind: "not_signed_in", message: "401" });
         }],
-        [persistDeleteFx, () => undefined], [fetchStatusFx, status], [signInFx, async () => "ME@example.com"]],
+        [fetchStatusFx, status], [signInFx, async () => "ME@example.com"]],
     });
     await allSettled(fetchStatusFx, { scope });
     await allSettled(signInFx, { scope, params: undefined });
@@ -852,10 +850,11 @@ describe("deletion log edge cases", () => {
   });
 
   it("an empty log that can't be written is not reported, a log with a deletion is, and the failure is logged", async () => {
+    computer.fill();
     const failed = vi.fn();
     const scope = fork({
       values: [[$events, [dentist]]],
-      handlers: [[persistDeleteFx, () => Promise.reject(new Error("quota"))], [undoTimerFx, () => -1], [deleteFx, () => undefined]],
+      handlers: [[undoTimerFx, () => -1], [deleteFx, () => undefined]],
     });
     createWatch({ unit: persistDeleteFx.fail, fn: ({ params }) => failed(params.length), scope });
     const reported = watch(scope, actionFailed);
@@ -883,7 +882,6 @@ describe("sign-out during a deletion", () => {
         [fetchStatusFx, () => null],
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [meeting, { ...lunch, calendarId: WORK_CAL }], failed: [], lost: false, id })],
         [deleteFx, (c: Change) => void deleted.push(c)],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, timers.handler],
       ],
     });
@@ -912,7 +910,6 @@ describe("sign-out during a deletion", () => {
         [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
         [deleteFx, (c: Change) => void deleted.push(c)],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
       ],
     });
@@ -950,7 +947,6 @@ describe("sign-out during a deletion", () => {
         [signOutFx, signedOut],
         [fetchStatusFx, () => null],
         [deleteFx, () => new Promise<void>((done) => answers.push(done))],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
       ],
     });
@@ -982,7 +978,6 @@ describe("sign-out during a deletion", () => {
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [deleteFx, (c: Change) => (c.draft.id === "dentist" ? new Promise<void>((done) => (finish = done)) : undefined)],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
         [signOutFx, async () => undefined],
       ],

@@ -1,6 +1,6 @@
 // "Undo" after move and delete: deletion goes to Google not immediately, but when the "Undo" bar has disappeared
 import { allSettled, createWatch, fork, scopeBind, type Scope as AppScope } from "effector";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 
 type Change = { draft: EventDraft; scope: Scope };
@@ -13,7 +13,15 @@ import { t } from "@/shared/i18n";
 import { $visibility, fetchCalendarsFx } from "./calendars";
 import { nextClicked } from "./view";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
+import { computerWith } from "@/shared/lib/storage.test-utils";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo";
+
+let computer: ReturnType<typeof computerWith>;
+beforeEach(() => {
+  computer = computerWith();
+  vi.stubGlobal("localStorage", computer.open());
+});
+afterEach(() => vi.unstubAllGlobals());
 
 const make = (id: string, summary: string, start: string, end: string, extra: object = {}) =>
   toCalendarEvent("me@example.com\u0000primary", {
@@ -48,7 +56,6 @@ const setup = (events: CalendarEvent[] = [dentist, lunch]) => {
       [restoreMoveFx, (r: { event: CalendarEvent; start: Date; end: Date }) => void restored.push(r)],
       // the timer doesn't fire by itself: the test decides when "Undo" disappears
       [undoTimerFx, ({ ms }: { ms: number }) => (timers.push(ms), -1)],
-      [persistDeleteFx, () => undefined],
     ],
   });
   const titles = () => scope.getState($events).map((e) => e.title);
@@ -254,7 +261,6 @@ describe("deletion is not lost", () => {
       handlers: [
         [deleteFx, async () => void order.push("delete")],
         [signOutFx, async (account: string) => void order.push(`sign out ${account}`)],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
       ],
     });
@@ -274,15 +280,14 @@ describe("deletion is not lost", () => {
   });
 
   // deletion log on disk: a deletion is erased from it only when Google has responded
-  const journal = (saved: unknown[]) => (saved.at(-1) as Change[] | undefined)?.map((c) => c.draft.id) ?? [];
+  const onDisk = (): Change[] => JSON.parse(computer.read("calm.pendingDeletes") ?? "[]");
+  const journal = () => onDisk().map((c) => c.draft.id);
 
   it.each(["edit", "move", "patch", "rsvp", "undone move"])("a successful %s retires only that event's failed deletion, including on disk", async (action) => {
-    const saved: Change[][] = [];
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
-        [persistDeleteFx, (list: Change[]) => void saved.push(list)],
         [undoTimerFx, () => -1],
         [saveFx, () => undefined],
         [moveFx, () => undefined],
@@ -295,11 +300,11 @@ describe("deletion is not lost", () => {
       await remove(scope, event);
       await allSettled(undoDismissed, { scope });
     }
-    expect(journal(saved)).toEqual(["e1", "e2"]);
+    expect(journal()).toEqual(["e1", "e2"]);
     const draft = { ...fromEvent(dentist), id: dentist.id };
     if (action === "edit") {
       await allSettled(saveFx, { scope, params: { draft, scope: "this" } });
-      expect(journal(saved)).toEqual(["e1", "e2"]); // unchanged form sends nothing
+      expect(journal()).toEqual(["e1", "e2"]); // unchanged form sends nothing
       await allSettled(saveFx, { scope, params: { draft: { ...draft, title: "Keep" }, scope: "this" } });
     } else if (action === "move") {
       await allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
@@ -310,11 +315,11 @@ describe("deletion is not lost", () => {
     } else {
       await allSettled(patchFx, { scope, params: { draft: { ...draft, originalCalendarId: undefined, colorId: "2" }, patch: { colorId: "2" } } });
     }
-    expect(journal(saved)).toEqual(["e2"]);
-    expect(scope.getState($deleteJournal)).toEqual(saved.at(-1));
-    expect(scope.getState($leftoverDeletes)).toEqual(saved.at(-1));
+    expect(journal()).toEqual(["e2"]);
+    expect(JSON.parse(JSON.stringify(scope.getState($deleteJournal)))).toEqual(onDisk());
+    expect(scope.getState($leftoverDeletes)).toEqual(scope.getState($deleteJournal));
     await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(lunch), title: "Keep" }, scope: "this" } });
-    expect(journal(saved)).toEqual([]);
+    expect(journal()).toEqual([]);
     expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 
@@ -327,7 +332,6 @@ describe("deletion is not lost", () => {
         [$deleteJournal, [series]],
       ],
       handlers: [
-        [persistDeleteFx, () => undefined],
         [saveFx, () => undefined],
         [moveFx, () => undefined],
         [patchFx, () => undefined],
@@ -356,7 +360,7 @@ describe("deletion is not lost", () => {
         [$leftoverDeletes, [single]],
         [$deleteJournal, [single]],
       ],
-      handlers: [[persistDeleteFx, () => undefined], [saveFx, () => undefined]],
+      handlers: [[saveFx, () => undefined]],
     });
     await allSettled(saveFx, { scope, params: { draft: fromEvent(occurrence, ["RRULE:FREQ=WEEKLY"]), scope: "following" } });
     expect(scope.getState($deleteJournal)).toEqual([single]);
@@ -371,7 +375,7 @@ describe("deletion is not lost", () => {
         [$leftoverDeletes, [single]],
         [$deleteJournal, [single]],
       ],
-      handlers: [[persistDeleteFx, () => undefined], [saveFx, () => undefined]],
+      handlers: [[saveFx, () => undefined]],
     });
     await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(occurrence), title: "Keep" }, scope: "this" } });
     expect(scope.getState($deleteJournal)).toEqual([]);
@@ -387,7 +391,6 @@ describe("deletion is not lost", () => {
       ],
       handlers: [
         [deleteFx, () => new Promise<void>((_, reject) => (fail = () => reject({ kind: "network", message: "offline" })))],
-        [persistDeleteFx, () => undefined],
         [saveFx, () => undefined],
         [fetchEventsFx, () => ({ events: [], failed: [] })],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
@@ -413,7 +416,6 @@ describe("deletion is not lost", () => {
       handlers: [
         [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
         [saveFx, () => new Promise<undefined>((done) => { finish = () => done(undefined); })],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
         [fetchEventsFx, () => ({ events: [], failed: [] })],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
@@ -437,7 +439,6 @@ describe("deletion is not lost", () => {
       ],
       handlers: [
         [deleteFx, ({ draft }: Change) => new Promise<void>((_, reject) => (fails[draft.id as string] = () => reject({ kind: "network", message: "offline" })))],
-        [persistDeleteFx, () => undefined],
         [saveFx, () => undefined],
         [fetchEventsFx, () => ({ events: [], failed: [] })],
         noCalendars,
@@ -463,7 +464,6 @@ describe("deletion is not lost", () => {
       handlers: [
         [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
         [saveFx, () => new Promise<undefined>((done) => { finish = () => done(undefined); })],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
       ],
     });
@@ -488,8 +488,9 @@ describe("deletion is not lost", () => {
           [$leftoverDeletes, journal],
           [$deleteJournal, journal],
         ],
-        handlers: [[persistDeleteFx, (list: Change[]) => void persisted.push(list)], [saveFx, () => saved]],
+        handlers: [[saveFx, () => saved]],
       });
+      createWatch({ unit: persistDeleteFx.done, scope, fn: ({ params }) => persisted.push(params) });
       return { scope, persisted };
     };
     const saveFollowingFrom = (scope: AppScope, day: number, draft: Partial<EventDraft> = {}) =>
@@ -519,7 +520,6 @@ describe("deletion is not lost", () => {
         values: [[$events, [yoga(2), yoga(4), yoga(5)]]],
         handlers: [
           [deleteFx, (c: Change) => void sent.push(c)],
-          [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
           [saveFx, () => new Promise((done) => { split = () => done({ newSeries: true }); })],
           [fetchEventsFx, async () => ({ events: [yoga(4)], failed: [], lost: false, id: 0 })],
@@ -554,7 +554,6 @@ describe("deletion is not lost", () => {
           handlers: [
             [deleteFx, (c: Change) => void sent.push(c)],
             [moveFx, () => undefined],
-            [persistDeleteFx, () => undefined],
             [undoTimerFx, () => -1],
             [saveFx, () => ({ newSeries: true })],
           ],
@@ -681,7 +680,6 @@ describe("deletion is not lost", () => {
         ],
         handlers: [
           [deleteFx, () => new Promise<void>((_, reject) => (fail = () => reject({ kind: "network", message: "offline" })))],
-          [persistDeleteFx, () => undefined],
           [saveFx, () => ({ newSeries: true })],
           [fetchEventsFx, () => ({ events: [], failed: [] })],
           [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
@@ -710,7 +708,6 @@ describe("deletion is not lost", () => {
           [moveFx, () => undefined],
           [restoreMoveFx, () => undefined],
           [saveFx, () => undefined],
-          [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
           [fetchEventsFx, async () => ({ events: [], failed: [], lost: false, id: 0 })],
           noCalendars,
@@ -845,39 +842,35 @@ describe("deletion is not lost", () => {
   });
 
   it("deletion is in the log until Google responds; undo erases it", async () => {
-    const saved: unknown[] = [];
     let answer = () => {};
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [deleteFx, () => new Promise<void>((r) => (answer = r))],
-        [persistDeleteFx, (c: unknown) => void saved.push(c)],
         [undoTimerFx, () => -1],
       ],
     });
     await remove(scope, dentist);
-    expect(journal(saved)).toEqual(["e1"]);
+    expect(journal()).toEqual(["e1"]);
     await allSettled(undoClicked, { scope });
-    expect(journal(saved)).toEqual([]);
+    expect(journal()).toEqual([]);
 
     await remove(scope, lunch);
     const sending = allSettled(undoDismissed, { scope });
     await Promise.resolve();
     // request still in flight: close the app now — the deletion goes out on the next sign-in
-    expect(journal(saved)).toEqual(["e2"]);
+    expect(journal()).toEqual(["e2"]);
     answer();
     await sending;
-    expect(journal(saved)).toEqual([]);
+    expect(journal()).toEqual([]);
   });
 
   it("a response to an old deletion doesn't erase a new one from the log", async () => {
-    const saved: unknown[] = [];
     const answers: (() => void)[] = [];
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [deleteFx, () => new Promise<void>((r) => answers.push(r))],
-        [persistDeleteFx, (c: unknown) => void saved.push(c)],
         [undoTimerFx, () => -1],
       ],
     });
@@ -887,42 +880,38 @@ describe("deletion is not lost", () => {
     removeNow(scope, lunch);
     answers[0]();
     await first;
-    expect(journal(saved)).toEqual(["e2"]);
+    expect(journal()).toEqual(["e2"]);
   });
 
   it("a network failure keeps the deletion in the log, a Google refusal for good removes it", async () => {
-    const saved: unknown[] = [];
     let error: AppError = { kind: "network", message: "нет сети" };
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [deleteFx, () => Promise.reject(error)],
-        [persistDeleteFx, (c: unknown) => void saved.push(c)],
         [undoTimerFx, () => -1],
       ],
     });
     await remove(scope, dentist);
     await allSettled(undoDismissed, { scope });
-    expect(journal(saved)).toEqual(["e1"]);
+    expect(journal()).toEqual(["e1"]);
     error = { kind: "google", message: "403: Forbidden", status: 403 };
     await remove(scope, lunch);
     await allSettled(undoDismissed, { scope });
-    expect(journal(saved)).toEqual(["e1"]);
+    expect(journal()).toEqual(["e1"]);
   });
 
   it.each(["rateLimitExceeded", "userRateLimitExceeded"])("a 403 for a rate limit (%s) keeps the deletion in the log", async (reason) => {
-    const saved: unknown[] = [];
     const scope = fork({
       values: [[$events, [dentist]]],
       handlers: [
         [deleteFx, () => Promise.reject({ kind: "google", message: "403: Rate Limit Exceeded", status: 403, reason })],
-        [persistDeleteFx, (c: unknown) => void saved.push(c)],
         [undoTimerFx, () => -1],
       ],
     });
     await remove(scope, dentist);
     await allSettled(undoDismissed, { scope });
-    expect(journal(saved)).toEqual(["e1"]);
+    expect(journal()).toEqual(["e1"]);
   });
 
   it("after a restart the deletion is resent when signed in to exactly its account", async () => {
@@ -940,7 +929,6 @@ describe("deletion is not lost", () => {
       ],
       handlers: [
         [deleteFx, (c: Deleted) => (deleted.push(c), fail ? Promise.reject(fail) : undefined)],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({ clientSource: "file", accounts })],
       ],
     });
@@ -982,7 +970,6 @@ describe("deletion is not lost", () => {
       handlers: [
         // after a few refusals Google takes it, so resending in a loop fails the check below instead of hanging
         [deleteFx, (c: Deleted) => (deleted.push(c), workSignedIn || deleted.length > 3 ? undefined : Promise.reject({ kind: "not_signed_in", message: "" }))],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({
           clientSource: "file",
           accounts: [{ email: "me@example.com", signedIn: true, features: [] }, { email: work, signedIn: workSignedIn, features: [] }],
@@ -1013,7 +1000,6 @@ describe("deletion is not lost", () => {
       values: [[$events, [dentist, sharedLunch]]],
       handlers: [
         [deleteFx, () => (online ? undefined : Promise.reject(offline))],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
         [fetchEventsFx, () => ({ events: [], failed: [] })],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: accounts() })],
@@ -1043,7 +1029,7 @@ describe("deletion is not lost", () => {
       { kind: "network", message: "offline", account: "work@example.com" },
       null,
     ];
-    const scope = fork({ handlers: [[deleteFx, () => { const a = answers.shift(); return a ? Promise.reject(a) : undefined; }], [persistDeleteFx, () => undefined]] });
+    const scope = fork({ handlers: [[deleteFx, () => { const a = answers.shift(); return a ? Promise.reject(a) : undefined; }]] });
     const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
     for (let i = 0; i < 4; i++) await allSettled(deleteFx, { scope, params: change });
     expect(scope.getState($actionError)).toBeNull();
@@ -1055,7 +1041,6 @@ describe("deletion is not lost", () => {
     const scope = fork({
       handlers: [
         [deleteFx, () => (fail ? Promise.reject(offline) : undefined)],
-        [persistDeleteFx, () => undefined],
         [signOutFx, async () => undefined],
         [fetchEventsFx, () => ({ events: [], failed: [] })],
       ],
@@ -1099,7 +1084,6 @@ describe("deletion is not lost", () => {
       ],
       handlers: [
         [deleteFx, () => Promise.reject(offline)],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn, features: [] }] })],
       ],
     });
@@ -1118,7 +1102,7 @@ describe("deletion is not lost", () => {
     const other: Change = { ...change, draft: { ...change.draft, id: "e2" } };
     const scope = fork({
       values: [[$deleteJournal, [change, other]]],
-      handlers: [[deleteFx, () => Promise.reject({ kind: "google", message: "403", status: 403 })], [persistDeleteFx, () => undefined]],
+      handlers: [[deleteFx, () => Promise.reject({ kind: "google", message: "403", status: 403 })]],
     });
     await allSettled(deleteFx, { scope, params: change });
     expect(scope.getState($leftoverDeletes)).toEqual([]);
@@ -1136,7 +1120,6 @@ describe("deletion is not lost", () => {
       ],
       handlers: [
         [deleteFx, (c: Deleted) => new Promise<void>((done) => (answers.push(done), deleted.push(c)))],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
       ],
     });
@@ -1167,7 +1150,6 @@ describe("deletion is not lost", () => {
       ],
       handlers: [
         [deleteFx, (c: Deleted) => new Promise<void>((done) => ((answer = done), deleted.push(c)))],
-        [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [signedIn("me@example.com"), signedIn("work@example.com")] })],
       ],
     });
@@ -1190,7 +1172,6 @@ describe("moves and deletions mixed", () => {
       handlers: [
         [moveFx, () => new Promise<void>((r) => (saved = r))],
         [deleteFx, (c: Deleted) => void deleted.push(c)],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
       ],
     });
@@ -1254,7 +1235,6 @@ describe("deletion log: each deletion on its own", () => {
       values: [[$events, [mine, work]]],
       handlers: [
         [deleteFx, () => new Promise<void>((r) => answers.push(r))],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
         [fetchEventsFx, async () => ({ events: [mine, work], failed: [], lost: false, id: 0 })],
       ],
@@ -1281,7 +1261,6 @@ describe("deletion log: each deletion on its own", () => {
       values: [[$events, [dentist, lunch]]],
       handlers: [
         [deleteFx, (c: Deleted) => (deleted.push(c), fail ? Promise.reject(fail) : undefined)],
-        [persistDeleteFx, () => undefined],
         [undoTimerFx, () => -1],
         [fetchStatusFx, () => ({ clientSource: "file", accounts })],
       ],
@@ -1306,34 +1285,31 @@ describe("deletion log: each deletion on its own", () => {
 
 describe("deletion log that doesn't fit on disk", () => {
   const change = { draft: { id: "e1", calendarId: "c" } as EventDraft, scope: "this" as Scope };
-  /** storage that has room only after the old log is removed, or none at all */
-  const stubStorage = (room: "after-remove" | "none") => {
-    const data = new Map<string, string>([["calm.pendingDeletes", "[old]"]]);
+  const LOG = "calm.pendingDeletes";
+
+  it("the old copy is dropped and the log written again", async () => {
+    // the engine never does so: a new log that does not fit in place of the old one does not fit without it either
+    const data = new Map([[LOG, "[old]"]]);
     vi.stubGlobal("localStorage", {
-      getItem: (k: string) => data.get(k) ?? null,
       setItem: (k: string, v: string) => {
-        if (room === "none" || data.has(k)) throw new Error("QuotaExceededError");
+        if (data.has(k)) throw new Error("QuotaExceededError");
         data.set(k, v);
       },
       removeItem: (k: string) => void data.delete(k),
     });
-    return data;
-  };
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("the old copy is dropped and the log written again", async () => {
-    const data = stubStorage("after-remove");
     const scope = fork();
     await allSettled(persistDeleteFx, { scope, params: [change] });
-    expect(JSON.parse(data.get("calm.pendingDeletes") ?? "null")).toEqual([change]);
+    expect(JSON.parse(data.get(LOG) ?? "null")).toEqual([change]);
     expect(scope.getState($actionError)).toBeNull();
   });
 
   it("no room at all: the person is told, and an undone deletion doesn't stay on disk", async () => {
-    const data = stubStorage("none");
+    computer = computerWith({ [LOG]: "[]" });
+    vi.stubGlobal("localStorage", computer.open());
+    computer.fill();
     const scope = fork();
     await allSettled(persistDeleteFx, { scope, params: [change] });
     expect(scope.getState($actionError)).toBe(t.errors.deleteNotSaved);
-    expect(data.has("calm.pendingDeletes")).toBe(false);
+    expect(computer.read(LOG)).toBeNull();
   });
 });
