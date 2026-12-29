@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $opened, deleteClicked, deleteFx, eventOpened, loadSeriesFx, scopeChosen } from "@/model/editor";
 import { $query, queryChanged, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
 import "@/model/undo";
-import { undoClicked, undoTimerFx } from "@/model/undo-bar";
+import { undoClicked, undoDismissed, undoTimerFx } from "@/model/undo-bar";
 import { $cursor, $view } from "@/model/view";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -299,7 +299,7 @@ describe("getting to the search", () => {
   });
 });
 
-describe("what is deleted while the Undo bar is shown", () => {
+describe("a deleted event", () => {
   const lesson = (day: number) =>
     event({
       key: `y${day}`,
@@ -311,9 +311,8 @@ describe("what is deleted while the Undo bar is shown", () => {
       end: new Date(2027, 0, day, 8),
       originalStart: new Date(2027, 0, day, 7),
     });
-  const searchOf = async (results: CalendarEvent[]) => {
-    const search = vi.fn(async ({ id }: { id: number }) => ({ id, results, failed: [] }));
-    const deleted = vi.fn();
+  const searchOf = async (results: CalendarEvent[], deleted = vi.fn(async () => {}), answered = Promise.resolve()) => {
+    const search = vi.fn(({ id }: { id: number }) => answered.then(() => ({ id, results, failed: [] })));
     const scope = await appScope({
       handlers: [[searchFx, search], [deleteFx, deleted], [loadSeriesFx, () => new Promise(() => {})], [undoTimerFx, () => -1]],
     });
@@ -325,7 +324,8 @@ describe("what is deleted while the Undo bar is shown", () => {
         askToDelete();
         if (following) choose("following");
       });
-    return { search, deleted, remove, undo: () => act(async () => scopeBind(undoClicked, { scope })()) };
+    const press = (button: typeof undoClicked) => () => act(async () => scopeBind(button, { scope })());
+    return { search, deleted, remove, undo: press(undoClicked), sendNow: press(undoDismissed) };
   };
   const titles = () => screen.queryAllByRole("option").map((o) => o.lastElementChild?.textContent);
 
@@ -361,5 +361,43 @@ describe("what is deleted while the Undo bar is shown", () => {
     await remove({ ...dentist, alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true }] });
     await type("den");
     expect(titles()).toEqual(["Trip to Gdynia"]);
+  });
+
+  it("does not come back into the open results once Google has deleted it", async () => {
+    const { remove, sendNow, deleted, search } = await searchOf([lesson(4), lesson(11), lesson(18)]);
+    await type("yoga");
+    await remove(lesson(11), true);
+    await sendNow();
+    expect(deleted).toHaveBeenCalledTimes(1);
+    expect(titles()).toEqual(["Yoga 4"]);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not in an answer Google gave before the deletion and that comes after it", async () => {
+    let answer = () => {};
+    const { remove, sendNow } = await searchOf([dentist, trip], undefined, new Promise((done) => (answer = done)));
+    await type("den");
+    await remove(dentist);
+    await sendNow();
+    await act(async () => answer());
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+  });
+
+  it("is found again when it was brought back in Google since", async () => {
+    const { remove, sendNow } = await searchOf([dentist, trip]);
+    await remove(dentist);
+    await sendNow();
+    await type("den");
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+  });
+
+  it("is back in the open results when Google refused to delete it", async () => {
+    const { remove, sendNow, deleted } = await searchOf([dentist, trip], vi.fn(() => Promise.reject({ kind: "forbidden", message: "Forbidden" })));
+    await type("den");
+    await remove(dentist);
+    expect(titles()).toEqual(["Trip to Gdynia"]);
+    await sendNow();
+    expect(deleted).toHaveBeenCalledTimes(1);
+    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
   });
 });
