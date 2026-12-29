@@ -198,7 +198,7 @@ describe("more matches than the list shows", () => {
   const home = { id: "home", account: "me@x", name: "home", accessRole: "owner", selected: true } as Calendar;
   const day = (i: number, more: Partial<CalendarEvent> = {}) =>
     ({ key: `${i}`, id: `${i}`, calendarId: "home", account: "me@x", title: "Planning", start: new Date(2030, 0, i, 10), end: new Date(2030, 0, i, 11), ...more }) as CalendarEvent;
-  const series = Array.from({ length: 60 }, (_, i) => day(i + 1, { recurring: true, recurringEventId: "s", originalStart: new Date(2030, 0, i + 1, 10) }));
+  const series = Array.from({ length: 60 }, (_, i) => day(i + 1, { recurring: true, recurringEventId: "s", originalStart: { dateTime: new Date(2030, 0, i + 1, 10).toISOString() } }));
 
   it("gives the 40 best results", async () => {
     vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: series });
