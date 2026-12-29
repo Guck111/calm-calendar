@@ -228,7 +228,8 @@ describe("the copy on screen is still the first one that can be edited", () => {
       const items = [{ ...google[HOST][0], organizer: { email: place === TEAM ? TEAM : HOST, self: place === TEAM } }];
       googleRequest.mockImplementation(async (account: string, method: string, path: string, ...rest: unknown[]) => {
         if (!path.includes(encodeURIComponent(place))) return answer(account, method, path, ...rest);
-        return method === "GET" ? { items } : {};
+        if (path.endsWith("/events")) return { items };
+        return method === "GET" ? items[0] : {};
       });
     };
 

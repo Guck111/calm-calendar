@@ -113,6 +113,8 @@ export const ru = {
       `«${title}» и следующие события не удалены: серию изменили с этого или более раннего дня. Удалите их ещё раз`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `Событие «${title}» не удалено: серию изменили с этого или более раннего дня. Удалите его ещё раз`,
+    deleteDroppedAsSeries: (title: string) => `Событие «${title}» не удалено: его сделали повторяющимся`,
+    deleteDroppedAsSingle: (title: string) => `Событие «${title}» не удалено: серию сделали одним событием`,
     accountsFailed: (emails: string) => `Не загрузились календари аккаунта: ${emails}`,
   },
   demo: {

@@ -30,7 +30,7 @@ const offline = async () => Promise.reject(OFFLINE);
 const online = (events: Google) => async (_account: string, method: string, path: string) => {
   if (method !== "GET") return {};
   const id = decodeURIComponent(path.split("/").at(-1) as string);
-  return events[id] ?? { items: [] };
+  return events[id] ?? (["events", "instances"].includes(id) ? { items: [] } : { id });
 };
 const writes = () =>
   googleRequest.mock.calls.filter(([, method]) => method !== "GET").map(([, method, path, , body]) => [method, path.split("/").at(-1), body]);

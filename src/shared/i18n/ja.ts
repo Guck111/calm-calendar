@@ -80,6 +80,8 @@ export const ja: Dict = {
       `「${title}」とそれ以降の予定は削除されませんでした。この日またはそれより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `「${title}」は削除されませんでした。この日またはそれより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,
+    deleteDroppedAsSeries: (title: string) => `「${title}」は削除されませんでした。繰り返しの予定に変更されたためです`,
+    deleteDroppedAsSingle: (title: string) => `「${title}」は削除されませんでした。繰り返しの予定が単独の予定に変更されたためです`,
     accountsFailed: (emails: string) => `次のアカウントのカレンダーを読み込めませんでした: ${emails}`,
   },
   demo: {

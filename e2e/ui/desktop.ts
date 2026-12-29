@@ -163,6 +163,11 @@ export class Desktop {
     return this.taken.filter(isWrite);
   }
 
+  /** what Google refused of an event, a read before its change too */
+  refusals(id: string): Request[] {
+    return this.taken.filter((r) => r.refused && eventIdOf(r) === id);
+  }
+
   /** the changes Google made, without those it refused */
   accepted(): Request[] {
     return this.changes().filter((r) => !r.refused);
@@ -272,9 +277,10 @@ export class Desktop {
 
   private async askGoogle(r: Request): Promise<Answer> {
     const limited = this.limited.has(r.account) && r.path.startsWith("/calendar/v3/");
-    if (limited && !isWrite(r)) return { error: PAUSED };
+    // a read of one event is asked for all the same
+    if (limited && !isWrite(r) && !eventIdOf(r)) return { error: PAUSED };
     this.taken.push(r);
-    const refusal = (limited && TOO_MANY) || (this.silent.has(r.account) && BUSY);
+    const refusal = (limited && (isWrite(r) ? TOO_MANY : PAUSED)) || (this.silent.has(r.account) && BUSY);
     const answer = refusal ? { error: refusal } : await this.ask("google_request", r);
     if (answer.error) r.refused = true;
     // with an expired sign-in Rust has no token to go to Google with
