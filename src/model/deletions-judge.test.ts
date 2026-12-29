@@ -220,6 +220,9 @@ const [refresh, ok, busy]: Step[] = [{ does: "refresh" }, { does: "answer", whic
 const recolor = (what: typeof solo | ReturnType<typeof monday>): Step => ({ does: "recolor", ...what, stale: false });
 const remove = (what: typeof solo | ReturnType<typeof monday>): Step => ({ does: "delete", ...what, following: false });
 
+/** The seed and the chain of a run that failed outlive its output: a failure nobody can repeat is a real bug until shown
+ *  otherwise. In .gitignore */
+const FAILURES = "judge-failures.log";
 /** ms. A run out of time tells so with its seed; the limit of the test itself would only cut it off */
 const LIMIT = 100_000;
 const LOSSES: [Old, string, Step[]][] = [
@@ -270,5 +273,10 @@ describe("the judge of deletions", () => {
     await expect(holds(old, 3000, 1, "kept, yet deleted")).rejects.toMatchObject({ cause: { message: expect.stringContaining("kept, yet deleted") as string } });
   });
 
-  it("has nothing against the new rule and the code that sends by it", () => holds(undefined, 1500), LIMIT + 10_000);
+  it("has nothing against the new rule and the code that sends by it", () =>
+    holds(undefined, 1500).catch(async (e: unknown) => {
+      const { appendFileSync } = await vi.importActual<{ appendFileSync: (file: string, text: string) => void }>("node:fs");
+      appendFileSync(FAILURES, `${new Date().toISOString()} ${String(e)}\n\n`);
+      throw e;
+    }), LIMIT + 10_000);
 });
