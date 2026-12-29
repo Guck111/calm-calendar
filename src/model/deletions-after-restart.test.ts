@@ -38,8 +38,7 @@ const writes = () =>
 /** the app started anew: only what the previous run left in the storage is there. It was closed, unless told otherwise */
 const start = async (emails: string[] = [ME], endOfPrevious = computer.quit) => {
   endOfPrevious();
-  const page = computer.open();
-  vi.stubGlobal("localStorage", page);
+  vi.stubGlobal("localStorage", computer.open());
   vi.resetModules();
   const [undo, bar, editor, events, auth, calendars, google] = await Promise.all([
     import("./undo"), import("./undo-bar"), import("./editor"), import("./events"), import("./auth"), import("./calendars"), import("@/shared/api/google-events"),
@@ -60,7 +59,6 @@ const start = async (emails: string[] = [ME], endOfPrevious = computer.quit) => 
     if (event.recurring) await allSettled(editor.scopeChosen, { scope, params: chosen });
   };
   return {
-    page,
     choose,
     dismiss: () => allSettled(bar.undoDismissed, { scope }),
     undo: () => allSettled(bar.undoClicked, { scope }),
@@ -124,14 +122,14 @@ describe("the previous run did not end by itself", () => {
   it("the page crashed right after the deletion was chosen: it goes at the next start", async () => {
     const app = await start();
     await app.choose(dentist, "this");
-    expect(await restarted(() => computer.crash(app.page))).toEqual([["DELETE", "e", undefined]]);
+    expect(await restarted(computer.crash)).toEqual([["DELETE", "e", undefined]]);
   });
 
   it("the page crashed right after Undo: nothing goes", async () => {
     const app = await start();
     await app.choose(dentist, "this");
     await app.undo();
-    expect(await restarted(() => computer.crash(app.page))).toEqual([]);
+    expect(await restarted(computer.crash)).toEqual([]);
   });
 
   it("the engine was killed once the deletion was on the disk: it goes at the next start", async () => {
