@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { occurrences, parseRecurrence, type Rule } from "./rrule";
 import { shiftRule } from "./rule-shift";
 import { fromDateKey, toDateKey } from "./date";
+
+vi.mock("./rrule", { spy: true });
 
 const read = (rule: string, from: string): Rule => parseRecurrence([`RRULE:FREQ=${rule}`], fromDateKey(from), "UTC").rule as Rule;
 const days = (rule: Rule, from: string, until: string) => occurrences(rule, fromDateKey(from), fromDateKey(until)).map(toDateKey);
@@ -28,10 +30,12 @@ describe("a repeat on other dates of another zone", () => {
     expect(shiftRule(read(rule, "2026-11-02"), fromDateKey("2026-11-02"), 1)).not.toHaveProperty("weekStartsOn");
   });
 
-  it.each([["MONTHLY;INTERVAL=12", "2026-11-02"], ["YEARLY;INTERVAL=10", "2027-03-05"], ["YEARLY;INTERVAL=1000", "2027-03-05"]])("a rare repeat, %s, is told in no time", (rule, from) => {
-    const start = performance.now();
+  it.each([["MONTHLY;INTERVAL=12", "2026-11-02"], ["YEARLY;INTERVAL=10", "2027-03-05"], ["YEARLY;INTERVAL=1000", "2027-03-05"]])("a rare repeat, %s, is compared for a century at most", (rule, from) => {
+    vi.mocked(occurrences).mockClear();
     expect(shiftRule(read(rule, from), fromDateKey(from), 1)).not.toBeNull();
-    expect(performance.now() - start).toBeLessThan(500);
+    // every day of these years is looked at: the years are the time it takes, on any computer
+    const years = vi.mocked(occurrences).mock.calls.map(([, start, before]) => before.getFullYear() - start.getFullYear());
+    expect(years).toEqual([100, 100]);
   });
 
   it("days of every second week stay the same days", () => {
