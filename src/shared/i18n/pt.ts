@@ -81,6 +81,9 @@ export const pt: Dict = {
     seriesNotConfirmed: "O Google não confirmou que a série antiga foi encurtada: a partir deste dia, os eventos dela podem aparecer duas vezes",
     answersNotBack: "A série foi alterada, mas as respostas dos convidados a alguns dias não foram restauradas: salvar de novo as restaura",
     seriesNotTakenBack: "Não foi possível remover a nova série: a partir deste dia, os eventos podem aparecer duas vezes",
+    seriesChanged: "A série mudou depois que você abriu o evento. Nada foi salvo: feche o evento e abra-o de novo",
+    deletedMayBeBack: (title: string, dates: string) =>
+      `Dias que você excluiu de “${title}” podem ter voltado: ${dates}. Confira-os`,
     deleteNotSaved: "Não foi possível salvar a exclusão no disco. Mantenha o app aberto até ela chegar ao Google",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-os de novo`,

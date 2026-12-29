@@ -81,6 +81,9 @@ export const fr: Dict = {
     seriesNotConfirmed: "Google n’a pas confirmé que l’ancienne série a été raccourcie : à partir de ce jour, ses événements peuvent s’afficher deux fois",
     answersNotBack: "La série a été modifiée, mais les réponses des invités à certains jours n’ont pas été rétablies : enregistrer à nouveau les rétablira",
     seriesNotTakenBack: "Impossible de retirer la nouvelle série : à partir de ce jour, des événements peuvent s’afficher deux fois",
+    seriesChanged: "La série a changé depuis l’ouverture de l’événement. Rien n’a été enregistré : fermez l’événement et rouvrez-le",
+    deletedMayBeBack: (title: string, dates: string) =>
+      `Des jours supprimés de « ${title} » sont peut-être revenus : ${dates}. Vérifiez-les`,
     deleteNotSaved: "Impossible d’enregistrer la suppression sur le disque. Gardez l’application ouverte jusqu’à ce que la suppression parvienne à Google",
     deleteDroppedBySplit: (title: string) =>
       `« ${title} » et les événements suivants n’ont pas été supprimés : la série a été modifiée à partir de ce jour ou d’un jour antérieur. Supprimez-les à nouveau`,

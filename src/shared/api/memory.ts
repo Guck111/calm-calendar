@@ -92,7 +92,8 @@ const expand = (master: Json, before?: Date): Json[] => {
   const starts = dates.map((day, i) => zone
     ? fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), clock.getHours(), clock.getMinutes(), clock.getSeconds(), zone, i ? undefined : +start)
     : day);
-  const all = new Set([...starts, ...rdateInstants(lines, zone)].map(Number));
+  const inRule = starts.filter((at) => !utcEnd || utcStamp(at) <= utcEnd);
+  const all = new Set([...inRule, ...rdateInstants(lines, zone)].map(Number));
   return [...all].sort((a, b) => a - b).map((time) => {
     const at = new Date(time);
     return {
@@ -103,7 +104,7 @@ const expand = (master: Json, before?: Date): Json[] => {
       start: t(at),
       end: t(allDay ? addDays(at, days) : new Date(at.getTime() + duration), (master.end as Time).timeZone ?? zone),
     };
-  }).filter((e) => (!utcEnd || utcStamp(startOf(e)) <= utcEnd) && !excluded.has(+startOf(e)));
+  }).filter((e) => !excluded.has(+startOf(e)));
 };
 
 /** calendar events with expanded series, including deleted occurrences */

@@ -5,10 +5,12 @@ import { respondToEvent } from "@/shared/api/attendance";
 import { deleteOccurrence } from "@/shared/api/event-delete";
 import { saveEditedEvent } from "@/shared/api/event-save";
 import { loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
+import { splitRef } from "@/shared/api/ref";
 import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
+import { addDays, formatDayMonth, formatDayMonthYear } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
-import { fetchStatusFx, sessionLost, signInFx } from "./auth";
+import { $accounts, fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import {
   $askScope,
@@ -43,7 +45,7 @@ import {
   slotClicked,
 } from "./editor";
 import { applyChange, duplicateDraft, fromEvent, validate } from "./event-draft";
-import { $actionError, actionFailed, calendarsTouched, fetchEventsFx, rereadRequested } from "./events";
+import { $actionError, actionErrorClosed, actionFailed, calendarsTouched, fetchEventsFx, rereadRequested } from "./events";
 
 vi.mock("@/shared/api/event-save", async (original) => ({
   ...(await original<typeof import("@/shared/api/event-save")>()),
@@ -94,6 +96,129 @@ describe("real request handlers", () => {
     expect(vi.mocked(deleteOccurrence)).toHaveBeenCalledWith(base, "following");
     expect(vi.mocked(respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
     expect(vi.mocked(loadSeriesOf)).toHaveBeenCalledWith(occurrence);
+  });
+
+  let accountsNow: string[];
+  const signedIn = async (email: string) => {
+    accountsNow = [email, "third@x"];
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accountsNow.map((one) => ({ email: one, signedIn: true, features: [] })) })]] });
+    await allSettled(fetchStatusFx, { scope });
+    return scope;
+  };
+  const inWords = (day: Date) =>
+    (day.getFullYear() === new Date().getFullYear() ? formatDayMonth(day) : formatDayMonthYear(day));
+  it.each([
+    ["past ones are not named", [-9, -1], undefined],
+    ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
+    ["today counts, of many the first three are named, and how many more there are", [0, 4, 1, 3, 2], [0, 1, 2]],
+  ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
+    const day = (n: number) => addDays(new Date(new Date().setHours(0, 0, 0, 0)), n);
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [...days, ...days].map(day) });
+    const scope = await signedIn(splitRef(base.calendarId).account);
+    await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    const dates = named?.map((n) => (inWords(day(n)))).join(", ");
+    const more = new Set(days.filter((n) => n >= 0)).size - 3;
+    expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates + (more > 0 ? ` +${more}` : "")) : null);
+  });
+
+  it("signed out while the save was on its way: its days are named no longer than the list of accounts has that one", async () => {
+    const account = splitRef(base.calendarId).account;
+    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [addDays(new Date(), 3)] });
+    const scope = await signedIn(account);
+    await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    expect(scope.getState($actionError)).toContain("Yoga");
+    accountsNow = [account, "fourth@x"];
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toContain("Yoga");
+    accountsNow = ["fourth@x"];
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it.each([
+    ["closed while the save was on its way", true],
+    ["closed after the save failed", false],
+  ])("the days a failed save may have brought back are named once its form is gone: %s", async (_, isClosedBefore) => {
+    const day = addDays(new Date(new Date().setHours(0, 0, 0, 0)), 3);
+    let fail = (_e: unknown) => {};
+    vi.mocked(saveEditedEvent).mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const scope = await signedIn(splitRef(base.calendarId).account);
+    await allSettled(draftOpened, { scope, params: { ...base, title: "Yoga" } });
+    const saving = allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    if (isClosedBefore) void allSettled(editorClosed, { scope });
+    fail({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: day.toISOString() }] } });
+    await saving;
+    const expected = t.errors.deletedMayBeBack("Yoga", inWords(day));
+    if (!isClosedBefore) {
+      expect(scope.getState($actionError)).toBeNull();
+      await allSettled(editorClosed, { scope });
+    }
+    expect(scope.getState($actionError)).toContain(expected);
+    // said once: not again with every form closed later
+    await allSettled(actionErrorClosed, { scope });
+    await allSettled(draftOpened, { scope, params: base });
+    await allSettled(editorClosed, { scope });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it.each([
+    ["are forgotten with its account, and not told when it is signed in again", "third@x", false],
+    ["stay when another account signs out", splitRef(base.calendarId).account, true],
+  ])("the days of a failed save %s", async (_, left, isTold) => {
+    const account = splitRef(base.calendarId).account;
+    vi.mocked(saveEditedEvent).mockRejectedValueOnce({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: addDays(new Date(), 3).toISOString() }] } });
+    const scope = await signedIn(account);
+    await allSettled(draftOpened, { scope, params: base });
+    await allSettled(saveFx, { scope, params: { draft: base, scope: "following" } });
+    for (const now of [[left, "fourth@x"], [account, "third@x"]]) {
+      accountsNow = now;
+      await allSettled(fetchStatusFx, { scope });
+    }
+    await allSettled(editorClosed, { scope });
+    expect(scope.getState($actionError) !== null).toBe(isTold);
+  });
+
+  it("a save that fails after its account has signed out tells no days, then or later", async () => {
+    const account = splitRef(base.calendarId).account;
+    let fail = (_e: unknown) => {};
+    vi.mocked(saveEditedEvent).mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const scope = await signedIn(account);
+    await allSettled(draftOpened, { scope, params: base });
+    const saving = allSettled(saveFx, { scope, params: { draft: base, scope: "following" } });
+    void allSettled(editorClosed, { scope });
+    accountsNow = ["third@x"];
+    void allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(scope.getState($accounts)).toHaveLength(1));
+    fail({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: addDays(new Date(), 3).toISOString() }] } });
+    await saving;
+    accountsNow = [account];
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(actionErrorClosed, { scope });
+    await allSettled(draftOpened, { scope, params: base });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("sent again and refused, the save still tells the days of the first try once its form is gone", async () => {
+    const mayBeBack = [{ dateTime: addDays(new Date(), 3).toISOString() }];
+    vi.mocked(saveEditedEvent).mockRejectedValueOnce({ kind: "series_changed", message: "changed" });
+    const scope = await signedIn(splitRef(base.calendarId).account);
+    const draft = { ...base, title: "Yoga", mayBeBack };
+    await allSettled(draftOpened, { scope, params: draft });
+    await allSettled(saveFx, { scope, params: { draft, scope: "following" } });
+    await allSettled(editorClosed, { scope });
+    expect(scope.getState($actionError)).toBe(t.errors.deletedMayBeBack("Yoga", inWords(addDays(new Date(), 3))));
+  });
+
+  it("such days of another year are named with it, and none once the account has signed out", async () => {
+    const day = addDays(new Date(), 400);
+    
+    for (const email of [splitRef(base.calendarId).account, "other@x"]) {
+      vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [day] });
+      const scope = await signedIn(email);
+      await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+      const expected = t.errors.deletedMayBeBack("Yoga", formatDayMonthYear(day));
+      expect(scope.getState($actionError)).toBe(email === "other@x" ? null : expected);
+    }
   });
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {

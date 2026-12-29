@@ -187,6 +187,7 @@ export const formatMonthShort = (d: Date): string => {
 export const formatWeekdayShort = fmt({ weekday: "short" });
 export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: "long" })(d));
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });
+export const formatDayMonthYear = (d: Date): string => dropYearSuffix(fmt({ day: "numeric", month: "long", year: "numeric" })(d));
 /** Korean writes the month, then the day, then the weekday; the parts the app joins itself follow that order there */
 const inKorean = (): boolean => lang === "ko";
 /** The date under the widget's clock: «Среда, 4 ноября», «11월 4일 수요일» */

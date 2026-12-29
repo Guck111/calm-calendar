@@ -6,7 +6,7 @@ import { fromOf } from "@/shared/api/changes";
 import { deleteOccurrence, type DeleteResult, onlyCopiesFailed } from "@/shared/api/event-delete";
 import { alreadyGone } from "@/shared/api/event-requests";
 import { moveEvent, patchEvent, saveEditedEvent, type SaveOutcome, sendsNothing } from "@/shared/api/event-save";
-import { movedTo } from "@/shared/api/google-events";
+import { instant, movedTo } from "@/shared/api/google-events";
 import { type CopyNotMarked, deletedCopies } from "@/shared/api/meeting-copies";
 import { splitRef } from "@/shared/api/ref";
 import { laterOccurrence, recurrenceEdited } from "@/shared/api/series/plan";
@@ -14,13 +14,16 @@ import { type Day, loadSeriesOf, type SeriesInfo } from "@/shared/api/series/rea
 import { keepWindowWhile } from "@/shared/api/session";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
+import { formatDayMonth, formatDayMonthYear, startOfDay } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
+import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
-import { $activeAccounts, sessionLost, signInFx } from "./auth";
+import { $accounts, $activeAccounts, sessionLost, signInFx } from "./auth";
 import { accountsListed, $calendarById, $writableCalendars } from "./calendars";
 import { applyChange, draftStart, duplicateDraft, fromEvent, newDraft, nextHalfHour, seriesEndsBeforeStart, validate } from "./event-draft";
 import {
   actionFailed,
+  actionRecovered,
   actionStarted,
   calendarsTouched,
   changePutIn,
@@ -234,7 +237,7 @@ sample({
 
 /** what earlier saves left in Google: the form needs it, whatever is typed there */
 const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
-  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack } : {};
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack, mayBeBack: d.mayBeBack, sentRecurrences: d.sentRecurrences } : {};
 
 // "Cancel" in the form of an existing event restores the original values
 sample({
@@ -422,6 +425,51 @@ sample({
   clock: copiesNotMarked,
   fn: notMarkedText,
   target: actionFailed,
+});
+/** days deleted from the series that the save could not keep away for certain: the nearest ones ahead are named */
+const NAMED = 3;
+const inWords = (day: Date): string => (day.getFullYear() === new Date().getFullYear() ? formatDayMonth : formatDayMonthYear)(day);
+const daysInWords = (days: Date[]): string => {
+  const today = startOfDay(new Date());
+  const ahead = [...new Set(days.filter((day) => day >= today).sort((a, b) => a.getTime() - b.getTime()).map(inWords))];
+  return ahead.slice(0, NAMED).join(", ") + (ahead.length > NAMED ? ` +${ahead.length - NAMED}` : "");
+};
+type Doubts = { draft: EventDraft; days: Date[] };
+const doubtsOf = (draft: EventDraft, error: AppError): Doubts => {
+  // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no day
+  const days = { ...draft, ...error.draft }.mayBeBack ?? [];
+  return { draft, days: days.map((day) => instant(day) as Date) };
+};
+const isSignedIn = (accounts: { email: string }[], draft: EventDraft): boolean => accounts.some(({ email }) => email === splitRef(draft.calendarId).account);
+/** a failed save may have reached Google: its days are told by the one sent again, or once its form is gone */
+const $doubts = createStore<Doubts | null>(null)
+  .on(saveFx.fail, (_, { params, error }) => doubtsOf(params.draft, error))
+  .on($accounts, (doubts, accounts) => (doubts && isSignedIn(accounts, doubts.draft) ? doubts : null))
+  .reset(saveFx.done);
+/** told now or never: by the time of another form the account may have signed out and in again */
+const doubtsOver = sample({ clock: saveOver, source: $doubts });
+const mayBeBack = sample({
+  clock: merge([
+    // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is before any day
+    saveFx.done.map(({ params, result: { mayBeBack: days = [] } = {} }): Doubts => ({ draft: params.draft, days })),
+    doubtsOver.filterMap((doubts) => doubts ?? undefined),
+  ]),
+  source: $accounts,
+  // the answer may come after the sign-out
+  filter: (accounts, { draft }) => isSignedIn(accounts, draft),
+  fn: (_, { draft, days }) => ({ account: splitRef(draft.calendarId).account, title: titleOf(draft), dates: daysInWords(days) }),
+}).filterMap(({ account, title, dates }) => (dates ? { account, message: t.errors.deletedMayBeBack(title, dates) } : undefined));
+$doubts.reset(doubtsOver);
+sample({ clock: mayBeBack, fn: ({ message }) => message, target: actionFailed });
+// signed out, the account may still be in the list when the answer comes
+// Stryker disable next-line StringLiteral,ObjectLiteral: until a day is named there is no such account and no such message
+const $named = createStore({ account: "", message: "" }).on(mayBeBack, (_, named) => named);
+sample({
+  clock: $accounts,
+  source: $named,
+  filter: ({ account }, accounts) => !accounts.some(({ email }) => email === account),
+  fn: ({ message }) => [message],
+  target: actionRecovered,
 });
 // on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again
 // by itself (model/undo.ts), so nothing failed yet

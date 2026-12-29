@@ -12,7 +12,7 @@ import { splitRef } from "./ref";
 import { notInGoogle } from "./repeated-save";
 import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
-import { giveAnswersBack, saveFollowing } from "./series/save";
+import { giveAnswersBack, type SavedFollowing, saveFollowing } from "./series/save";
 import type { CalendarEvent, EventDraft, Scope } from "./types";
 import { afterEarlierWritesOf, asWrite, noteMove } from "./write-queue";
 
@@ -67,7 +67,7 @@ export const moveEvent = (draft: EventDraft & { id: string }): Promise<CalendarE
   patchDay(draft, ["startDate"], async (calendarId, id) =>
     id === draft.id ? undefined : (toCalendarEvent(calendarId, await getEvent(calendarId, id)) ?? undefined));
 
-export type SaveOutcome = { newSeries?: true; notMarked?: CopyNotMarked[] };
+export type SaveOutcome = SavedFollowing & { notMarked?: CopyNotMarked[] };
 
 // Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
@@ -75,7 +75,7 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 };
 
 /** a save that failed after Google was only asked found something else there than on screen */
-const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> =>
+const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> =>
   (draft.id ? afterEarlierWritesOf(draft, () => onDayNow(write, draft, (now) => saveShown(write, now, scope))) : asWrite(() => saveShown(write, draft, scope))).catch((e: unknown) => {
     write.touch(draft.originalCalendarId ?? draft.calendarId);
     throw e;
@@ -87,19 +87,20 @@ const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<boo
 // Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
 export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promise<SaveOutcome | undefined> =>
   inOneMessage(api, async (write) => {
-    if (await saveAndTell(write, draft, scope)) return { newSeries: true };
-    const notMarked = await markCopies(write.send, draft, scope);
-    return notMarked && { notMarked };
+    const saved = await saveAndTell(write, draft, scope);
+    const notMarked = saved.newSeries ? undefined : await markCopies(write.send, draft, scope);
+    const outcome = { ...saved, ...(notMarked ? { notMarked } : {}) };
+    return Object.keys(outcome).length ? outcome : undefined;
   });
 
-const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<boolean> => {
+const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> => {
   const { send } = write;
-  if (draft.recurringEventId && scope === "following") return !sendsNothing(draft, scope) && saveFollowing(write, draft);
+  if (draft.recurringEventId && scope === "following") return sendsNothing(draft, scope) ? {} : saveFollowing(write, draft);
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft));
-    return false;
+    return {};
   }
   // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
   if (draft.creation && !draft.splitSeries) await removeCreated(send, draft.creation, notify(draft));
@@ -122,7 +123,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   }
   const changed = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
-  if (!Object.keys(changed).length) return false;
+  if (!Object.keys(changed).length) return {};
   const day = await openedDayNow(draft);
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
@@ -134,7 +135,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   await sendChanged().catch((e: unknown) => {
     throw stays ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
-  return false;
+  return {};
 };
 
 const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;

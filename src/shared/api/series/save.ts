@@ -3,15 +3,16 @@ import { isTransient, toAppError } from "@/shared/api/bridge";
 import { fromOf, type Write } from "@/shared/api/changes";
 import { answerLost, removeCreated, type Send, withProgress } from "@/shared/api/create-once";
 import { createFromDraft } from "@/shared/api/event-create";
-import { alreadyGone, getEvent, invite, notifyOfChange, one } from "@/shared/api/event-requests";
-import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant } from "@/shared/api/google-events";
+import { alreadyGone, getEvent, invite, notify, notifyOfChange, one } from "@/shared/api/event-requests";
+import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
 import { eventKey } from "@/shared/api/ref";
-import { notInGoogle } from "@/shared/api/repeated-save";
-import type { Attendee, DayAnswers, EventDraft } from "@/shared/api/types";
+import { notInGoogle, sameRule } from "@/shared/api/repeated-save";
+import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
 import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
-import { type CarriedDay, type FollowingPlan, hasCount, isMovedFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
+import { withDeleted } from "./hidden-days";
+import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
 const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
@@ -34,10 +35,8 @@ const emailOutsideGoogle = { sendUpdates: "externalOnly" };
 /** @returns the changed day in the new series; undefined when it has none */
 const carryDay = async (send: Send, calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<FullEvent | undefined> => {
   const day = await occurrenceAt(calendarId, seriesId, instant(original) as Date);
-  if (!day) return undefined;
-  if (patch) await send(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
-  else await send(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
-  return patch && day;
+  if (day) await send(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
+  return day;
 };
 
 /** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
@@ -82,7 +81,9 @@ const changeWhole = async (send: Send, calendarId: string, draft: EventDraft, ma
   if (Object.keys(patch).length) {
     await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
       (e: unknown) => {
-        throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days] }) : e;
+        // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the rule of no series
+        const sentRecurrences = [...(draft.sentRecurrences ?? []), ...(patch.recurrence ? [patch.recurrence as string[]] : [])];
+        throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days], sentRecurrences }) : e;
       },
     );
   }
@@ -96,10 +97,9 @@ const needsEveryDay = (draft: EventDraft, master: FullEvent, zone: string): bool
   return "attendees" in edited || ("start" in edited && isMovedFrom(master.start, draft, zone)) || recurrenceEdited(draft);
 };
 
-/** true when a new series was started: from the first occurrence the whole series is changed instead */
-export const saveFollowing = async (write: Write, draft: EventDraft): Promise<boolean> => {
-  const { send, goes, split: tellSplit, leaveOut } = write;
-  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+/** what a save reads of the series right before it
+ *  @returns days: the ones changed or deleted one by one, those the plan needs; none for a split saved again, which has carried them */
+const readSeries = async (draft: EventDraft, calendarId: string) => {
   // Stryker disable next-line StringLiteral: the only caller comes here with the id of the series
   const read = await getEvent(calendarId, draft.recurringEventId ?? "");
   const master = draft.splitSeries ? { ...read, recurrence: draft.splitSeries } : read;
@@ -110,16 +110,65 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
-  const carriedBefore = Boolean(draft.splitSeries);
   const from = split ?? (needsEveryDay(draft, master, zone) ? NO_OCCURRENCE : undefined);
-  const days = from && !carriedBefore ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
+  const days = from && !draft.splitSeries ? await changedDaysFrom(calendarId, master, from, zone) : [];
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? countBeforeDay(starts as Date[], master, zone, split as Date) : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
+  return { master, zone, split, days, countBefore, last };
+};
+
+/** The form has another repeat, made of a rule the series does not have any more: it was given an end by a deletion, or
+ *  changed on another device. A save sent again may find what an earlier one has sent. A split sent again has cut the
+ *  series itself, or may have: refused now, it would leave neither the old days nor the new ones */
+const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
+  // Stryker disable next-line ArrayDeclaration: a line of no rule differs from any rule, like no lines
+  const [opened, now] = [draft.originalRecurrence ?? [], master.recurrence ?? []];
+  return !draft.splitSeries && recurrenceEdited(draft) && ![opened, draft.recurrence, ...(draft.sentRecurrences ?? [])].some((known) => sameRule(known, now));
+};
+
+const refuse = async (send: Send, calendarId: string, draft: EventDraft): Promise<never> => {
+  const error: AppError = { kind: "series_changed", message: t.errors.seriesChanged };
+  // the form is to be closed: the answers an earlier try took from the days go back first
+  await giveAnswersBack(send, calendarId, draft, [], {});
+  if (!draft.creation) throw error;
+  // the new series an earlier try may have made is not wanted either
+  await removeCreated(send, draft.creation, notify(draft));
+  throw withProgress(error, { creation: undefined });
+};
+
+/** newSeries: from the first occurrence the whole series is changed instead; mayBeBack: when each day deleted from the
+ *  series that may be in it again was */
+export type SavedFollowing = { newSeries?: true; mayBeBack?: Date[] };
+
+/** a save sent again after a lost answer finds the series changed and no trace of its deleted days: what the earlier one
+ *  could not keep away for certain is told by the one that ends well */
+export const saveFollowing = async (write: Write, draft: EventDraft): Promise<SavedFollowing> => {
+  const doubts = [...(draft.mayBeBack ?? [])];
+  try {
+    const { newSeries } = await changeOrSplit(write, draft, doubts);
+    const days = [...new Set(doubts.map((day) => Number(instant(day))))].map((day) => new Date(day));
+    return { ...(newSeries ? { newSeries } : {}), ...(days.length ? { mayBeBack: days } : {}) };
+  } catch (e) {
+    const { draft: progress } = toAppError(e);
+    // taken back whole, the split has brought no day back, and neither has the one before it
+    const isUndone = progress && "creation" in progress && !progress.creation;
+    throw progress && doubts.length ? withProgress(e, { ...progress, mayBeBack: isUndone ? undefined : doubts }) : e;
+  }
+};
+
+const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[]): Promise<SavedFollowing> => {
+  const { send, goes, split: tellSplit, leaveOut } = write;
+  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  const { master, zone, split, days, countBefore, last } = await readSeries(draft, calendarId);
+  // a deletion of this day and the later ones, sent before the save, has cut the series
+  const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
+  if (isCutOff || isRuleChanged(draft, master)) await refuse(send, calendarId, draft);
   const plan = planFollowing(draft, master, countBefore, days, last);
+  doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {
     await changeWhole(send, calendarId, draft, master, plan);
-    return false;
+    return {};
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
@@ -136,7 +185,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     seen.set(place.getTime(), day);
     return day;
   };
-  const splitDone = (): true => {
+  const splitDone = (): SavedFollowing => {
     splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
     if (repeats) {
       tellSplit({ ...old, into });
@@ -152,14 +201,14 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
       });
     } else goes(old);
     carried.forEach((id) => goes({ calendarId, id }));
-    return true;
+    return { newSeries: true };
   };
   try {
     // an event that does not repeat has no days
     for (const day of repeats ? plan.days : []) {
       const inNew = await withRetries(() => carryDay(send, calendarId, into, day));
       if (!inNew) continue;
-      carried.push(day.id as string);
+      carried.push(day.id);
       seen.set(Number(instant(day.original)), inNew);
     }
   } catch (e) {
@@ -185,7 +234,7 @@ export const saveFollowing = async (write: Write, draft: EventDraft): Promise<bo
     if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
     leaveOut(calendarId, into);
     // an occurrence shown twice is seen, a lost one is not: the new series stays
-    throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
+    throw withProgress(e, { creation: created.creation, splitSeries: withDeleted(master.recurrence as string[], organizesIt(master) ? deletedOf(days) : [], zone) }, t.errors.seriesNotConfirmed);
   }
   return splitDone();
 };
