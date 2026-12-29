@@ -3,7 +3,7 @@
 import { wallInstant } from "@/shared/api/event-time";
 import { type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import type { EventTime } from "@/shared/api/types";
-import { daysBetween, toDateKey } from "@/shared/lib/date";
+import { daysBetween, toDateKey, toTimeKey } from "@/shared/lib/date";
 import { type ExcludedTime, excludedTimes, isRuleDay, parseRecurrence, rdateInstants, withExcluded, withoutExcluded } from "@/shared/lib/rrule";
 import { fromZonedParts, sameZone } from "@/shared/lib/tz";
 import { atTimeOf } from "./left-out";
@@ -28,7 +28,7 @@ export const withDeleted = (lines: string[], deleted: EventTime[], zone: string)
 
 /** Google forgets the deletions of a series given another time or rule (checked live), and a new series has none. Named in
  *  the rule by the same request (EXDATE), the days are never there in between, and no guest hears of them.
- *  - Nothing moved: the same moments are left out.
+ *  - Nothing moved, the first day is at its moment and at the clock of the series: the same moments are left out.
  *  - The first day keeps its date, and the zone is the same: so does every other day, and on the date of a deleted one the
  *    series had no other meeting. That date is left out, at the new time.
  *  - Another first day or zone, someone else's series (a guest may have taken a day off their own calendar alone), dates
@@ -61,7 +61,9 @@ export const withoutDeleted = (
   // other days of the repeat may have the meeting on another date: the 2nd of a month is its first Monday
   const isElsewhere = (day: EventTime) => isEdited && !(rule && isRuleDay(rule, to, wallInstant(day, zone) as Date));
 
-  if (isSameZone && at(from) === at(start) && Boolean(from.date) === Boolean(start.date)) {
+  // the other days take the clock of the first one: it may be an added date, or a day the clocks skip the series' time
+  const isAtSeriesClock = toTimeKey(to) === toTimeKey(wallInstant(master.start, zone) as Date);
+  if (isSameZone && isAtSeriesClock && at(from) === at(start) && Boolean(from.date) === Boolean(start.date)) {
     // the meeting saved in the form is there, though another device left it out meanwhile
     const isOther = (day: EventTime) => at(day) !== at(start);
     const excluded = [...excludedTimes(old, zone).filter(isOther), ...(isOwn ? cancelled.filter(isOther) : [])];

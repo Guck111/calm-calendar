@@ -745,6 +745,19 @@ describe("a deleted day is a date", () => {
     expect(shown("2026-11-12", "2026-11-12")).toContain("2026-11-12 08:30");
   });
 
+  it("from an added date at another time, only its length changed: the later days take its time, so the deleted one is named", async () => {
+    put({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", "RDATE;TZID=Europe/Warsaw:20261112T130500"] });
+    remove("2026-11-23");
+    expect(named(await save({ endTime: "14:00" }, opened("2026-11-12")))).toEqual(["2026-11-23"]);
+  });
+
+  it("from the day the clocks skip the time of the series: the later days take the time after it, and the deleted one stays out", async () => {
+    put({ recurrence: ["RRULE:FREQ=MONTHLY", "EXDATE;TZID=Europe/Warsaw:20270628T023000"], start: at("2026-12-28", "02:30"), end: at("2026-12-28", "03:00") });
+    const outcome = await save({ endTime: "04:30" }, opened("2027-03-28"));
+    expect(lines()).toEqual(["RRULE:FREQ=MONTHLY", "EXDATE;TZID=Europe/Warsaw:20270628T033000"]);
+    expect(named(outcome)).toEqual([]);
+  });
+
   it("a change Google refuses at once leaves nothing to name either", async () => {
     put({ organizer: { email: "ann@x" } });
     remove("2026-11-12");
