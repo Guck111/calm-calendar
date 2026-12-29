@@ -1,14 +1,16 @@
 // A save of a series and the deletions of its days Google has not taken yet
 import { allSettled, createWatch, fork, type Scope as AppScope } from "effector";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, EventDraft, Scope } from "@/shared/api/types";
 import { calendarRef } from "@/shared/api/ref";
+import { computerWith } from "@/shared/lib/storage.test-utils";
 import { fetchStatusFx, signInFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import "./deletions-first";
 import { deleteFx, deleteRequested, editorClosed, saveFx, slotClicked } from "./editor";
 import { $hidden, fetchEventsFx, rereadRequested } from "./events";
-import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
+import { $deleteJournal, $leftoverDeletes } from "./undo";
+import { $undo, undoTimerFx } from "./undo-bar";
 
 type Change = { draft: EventDraft; scope: Scope };
 const saved = vi.hoisted(() => vi.fn());
@@ -25,12 +27,15 @@ const OFFLINE: AppError = { kind: "network", message: "offline" };
 /** what goes to Google, in its order */
 let sent: string[];
 beforeEach(() => {
+  vi.stubGlobal("localStorage", computerWith().open());
   sent = [];
   saved.mockReset();
   saved.mockImplementation(async ({ id }: EventDraft) => void sent.push(`save ${id}`));
 });
+afterEach(() => vi.unstubAllGlobals());
 
 const app = (journal: Change[], fails: (c: Change) => AppError | undefined = () => undefined) => {
+  localStorage.setItem("calm.pendingDeletes", JSON.stringify(journal));
   const scope = fork({
     values: [[$deleteJournal, journal], [$leftoverDeletes, journal]],
     handlers: [
@@ -40,7 +45,6 @@ const app = (journal: Change[], fails: (c: Change) => AppError | undefined = () 
         if (error) throw error;
       }],
       [undoTimerFx, () => -1],
-      [persistDeleteFx, () => undefined],
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
       [signInFx, async () => "me@x"],
       [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],

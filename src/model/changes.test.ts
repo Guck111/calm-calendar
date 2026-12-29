@@ -120,7 +120,7 @@ const started = async () => {
   mocks.broadcast.mockClear();
   mocks.invoke.mockClear();
   const [auth, model, editor, undo, sync, view, schedule, locale] = await Promise.all([
-    import("./auth"), import("./events"), import("./editor"), import("./undo"), import("./sync"), import("./view"), import("./schedule"), import("./locale"), import("./reminders"),
+    import("./auth"), import("./events"), import("./editor"), import("./undo-bar"), import("./sync"), import("./view"), import("./schedule"), import("./locale"), import("./reminders"), import("./undo"),
   ]);
   sync.retryFx.use(() => new Promise(() => {}));
   view.viewChanged("week");

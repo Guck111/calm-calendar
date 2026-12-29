@@ -7,7 +7,7 @@ import { quickCreateFx } from "./quick";
 import { $tasks } from "./tasks";
 import { completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "./tasks-changes";
 import type { Task } from "@/shared/api/tasks";
-import { restoreMoveFx } from "./undo";
+import { restoreMoveFx } from "./undo-move";
 import "./tasks-reading";
 import "./tasks-shared";
 

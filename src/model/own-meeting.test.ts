@@ -12,7 +12,8 @@ import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
 import { deleteClicked, deleteRequested, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
 import { fromEvent } from "./event-draft";
 import { buildReminders, remindedOnce } from "./reminders";
-import { undoDismissed, undoTimerFx } from "./undo";
+import "./undo";
+import { undoDismissed, undoTimerFx } from "./undo-bar";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
