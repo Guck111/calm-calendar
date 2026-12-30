@@ -21,6 +21,10 @@ exclude_re = [
   # a window of a test never has the focus
   '^src/kept_glass\.rs:.*replace has_focus -> bool with false$',
   '^src/logging\.rs:.*(replace|in) (plugin|install_panic_hook|open_folder)( |$)',
+  # the folder of the running app; that it is called before the windows open is checked in lib.rs
+  '^src/mine\.rs:.*(replace|in) setup( |$)',
+  # the flags of SQLite have disjoint bits
+  '^src/mine\.rs:.*replace \| with \^ in opened$',
   '^src/oauth\.rs:.*(replace|in) (keyring_entry|stored_refresh_token|forget_refresh_token|delete_refresh_token|migrate_legacy|Auth::(new|reopen_sign_in|http|accounts|has_feature|post_token|sign_in|exchange_code|access_token|sign_out))( |$)',
   '^src/reminders\.rs:.*(replace|in) (now_ms|Reminders::fire_due|notification_failed|show_toast|demo_alert|start)( |$)',
   # the Windows media player, the "Open file" dialog and the quiet state Windows reports
