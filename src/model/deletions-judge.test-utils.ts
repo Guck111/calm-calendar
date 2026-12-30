@@ -304,6 +304,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     for (const e of app.sees().filter((one) => !before.has(nameOf(one)))) {
       kept.set(oneOf(e), "undo");
       pressed.delete(oneOf(e));
+      if (e.account === A) whole.delete(meetingOf(e));
     }
   };
   const part = (meeting: Meeting) => {
@@ -373,7 +374,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       const before = new Set(app.sees().map(nameOf));
       if (!(await app.undo())) return;
       // it is seen once that is written, and is not to go from now on
-      if (world.isDiskFull) for (const it of lastChosen) kept.set(it, "undo");
+      if (world.isDiskFull) for (const it of lastChosen) {
+        kept.set(it, "undo");
+        whole.delete(it.split(" in ")[0]);
+      }
       seenAgain(before);
     },
     restore: async ({ which: n }) => {

@@ -354,6 +354,14 @@ describe("the judge of deletions", () => {
     expect(await judged([inA, outOfB, inB, busy, { does: "restore", which: 0 }, inA, ok, ok, refresh, ok, ok], theApp)).toEqual([]);
   });
 
+  // one chain of some 90,000 had it
+  it("forgets that the meeting was deleted with its copy once that is taken back: the copy's own deletion goes on", async () => {
+    const standup = (day: 4 | 18, of: "a@x" | "b@x", following: boolean): Step => ({ does: "delete", meeting: "Standup", day, of, following });
+    const steps = [standup(18, A, false), outOfB, standup(18, "b@x", true), standup(4, A, true)];
+    expect(await judged([...steps, { does: "undo" }], theApp)).toEqual([]);
+    expect(await judged([...steps, { does: "disk", isFull: true }, { does: "undo" }], theApp)).toEqual([]);
+  });
+
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
       const wrong = await judged(steps, old ? sketch(old) : theApp);
