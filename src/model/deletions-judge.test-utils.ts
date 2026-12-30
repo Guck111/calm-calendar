@@ -259,7 +259,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const signedInAgain = new Set<string>();
   const meetingOf = ({ meeting, day }: Pick<There, "meeting" | "day">) => `${meeting} ${day}`;
   /** a loss the design names too, as with an account that was silent */
-  const isCopySeenAgain = (gone: There) => signedInAgain.has(meetingOf(gone)) && kept.get(meetingOf(gone)) === "edit";
+  const isCopySeenAgain = (gone: There) => signedInAgain.has(meetingOf(gone)) && kept.get(meetingOf(gone)) === "edit"
+    && (gone.account === B || !app.sees().some((seen) => nameOf(seen) === nameOf(gone)));
   const judgeSignOut = ({ gone, by, overtaken, followed }: Taken) => {
     if (by === "deletion" && !followed && !overtaken && lost.has(nameOf(gone))) wrong.add(`signed out, yet deleted: ${nameOf(gone)}`);
   };
@@ -270,7 +271,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     // the losses the rule leaves (section 7 of the design): a change in the split second between the read and the request; a
     // copy in an account that did not answer when the person deleted; an event that became another one and came back while
     // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
-    if (overtaken || (followed && silent.has(meetingOf(gone))) || isCopySeenAgain(gone)) return;
+    if (overtaken || (followed && [silent, signedInAgain].some((meetings) => meetings.has(meetingOf(gone)))) || isCopySeenAgain(gone)) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
     if (cameBack.has(meetingOf(gone)) && kept.get(meetingOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
@@ -322,6 +323,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       if (!app.delete(event, scope)) return;
       // it does not wait then: tried once, it may come back on the screen
       if (world.isDiskFull) touched.add(s.meeting);
+      // the guest's copy, seen again after a sign-out, is deleted by itself
+      if (chosen.some((e) => signedInAgain.has(meetingOf(e)))) touched.add(s.meeting);
       lastChosen = chosen.map(meetingOf).filter((it) => !pressed.has(it));
       for (const e of chosen) {
         kept.delete(meetingOf(e));
@@ -375,16 +378,13 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       }
       if (!(await signingOut)) return;
       await settle();
-      if (of === B) for (const it of pressed) {
-        signedInAgain.add(it);
-        silent.add(it);
-      }
+      if (of === B) for (const it of pressed) signedInAgain.add(it);
       for (const e of world.present().filter((there) => pressed.has(meetingOf(there)))) {
         const isWhole = whole.has(meetingOf(e));
         // without the organizer's address the whole deletion ends; without the guest's it goes on
         if (of === A ? e.account === A || isWhole : e.account === B && !isWhole) lost.add(nameOf(e));
-        // from now on a copy may be deleted by itself
-        touched.add(e.meeting);
+        // without the guest's account the organizer's event still has to go
+        if (of === A) touched.add(e.meeting);
       }
     },
     restart: () => app.restart?.(),
@@ -423,7 +423,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   }
   for (const e of world.present()) {
     const its = meetingOf(e);
-    const isUntouched = !touched.has(e.meeting) && !world.refused.has(e.meeting) && !kept.has(its) && !silent.has(its);
+    const isSeenAgain = e.account === B && signedInAgain.has(its);
+    const isUntouched = !isSeenAgain && !touched.has(e.meeting) && !world.refused.has(e.meeting) && !kept.has(its) && !silent.has(its);
     if (isUntouched && pressed.has(its) && places.has(placeOf(e))) wrong.add(`deleted, yet there: ${nameOf(e)}`);
   }
   if (app.waits() > 0) wrong.add("a deletion still waits");
