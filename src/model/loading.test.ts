@@ -46,7 +46,7 @@ import {
   reloadRequested,
   rereadRequested,
 } from "./events";
-import { $lang } from "./locale";
+import { $lang, localeChanged } from "./locale";
 import { deletionAnswered, deletionChosen, deletionTakenBack } from "./deletions";
 import { deletionFor } from "./deletions.test-utils";
 import "./deletions-send";
@@ -202,8 +202,8 @@ describe("what the events store shows", () => {
   });
 
   it("the events of a calendar that another language does not have go before the new ones are read", async () => {
-    const scope = fork({ values: [[$loadedEvents, [a]]], handlers: [noRetry, [fetchEventsFx, () => new Promise(() => {})]] });
-    void allSettled($lang, { scope, params: "en" });
+    const scope = fork({ values: [[$loadedEvents, [a]], [$lang, "en"]], handlers: [noRetry, [fetchEventsFx, () => new Promise(() => {})]] });
+    scopeBind(localeChanged, { scope })();
     expect(scope.getState($events)).toEqual([]);
   });
 
