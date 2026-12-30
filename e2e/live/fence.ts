@@ -57,7 +57,9 @@ export const fenced = (asked: GoogleCall, scope: Scope): GoogleCall => {
   if (!write || !calendars.has(write.calendar)) {
     throw new Error(`live checks write only to the test calendars: ${call.method} ${call.path}`);
   }
-  if (call.method === "POST" ? write.series && !scope.events.has(write.series) : !write.series || !scope.events.has(write.series)) {
+  // only a new event has no id yet
+  const isNew = call.method === "POST" && write.event === undefined;
+  if (!isNew && !scope.events.has(write.series ?? "")) {
     throw new Error(`live checks change only events this run created: ${call.method} ${call.path}`);
   }
   const destinations = (call.query ?? []).filter(([key]) => key === "destination").map(([, value]) => value);

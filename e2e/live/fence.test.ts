@@ -116,8 +116,10 @@ describe("the fence of live Google checks", () => {
     ["an event behind encoded dots", "DELETE", events("a@test", "/abc_%2F..%2Fold")],
     ["an event with a query in its path", "DELETE", events("a@test", "/abc?sendUpdates=all")],
     ["an event with a space", "DELETE", events("a@test", "/abc_%20old")],
+    ["an event whose id begins with an underscore", "POST", events("a@test", "/_60q30c1g/move")],
+    ["an event whose id begins with an underscore", "DELETE", events("a@test", "/_60q30c1g")],
   ])("refuses a write to %s by %s %s", (_, method, path) => {
-    expect(() => fenced({ account: "a@test", method, path }, scope)).toThrow(/^live checks/);
+    expect(() => fenced({ account: "a@test", method, path, query: [["destination", "team@group.calendar.google.com"]] }, scope)).toThrow(/^live checks/);
   });
 
   describe("in a check of two accounts", () => {
