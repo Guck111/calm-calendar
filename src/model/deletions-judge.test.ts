@@ -362,9 +362,17 @@ describe("the judge of deletions", () => {
     expect(await judged([...steps, { does: "disk", isFull: true }, { does: "undo" }], theApp)).toEqual([]);
   });
 
+  it.each<[string, Step[]]>([
+    ["the guest's account, and the organizer's meeting still goes", [inA, outOfB, refresh, ok, ok]],
+    ["the guest's account, and the meeting deleted anew and taken back stays", [inA, outOfB, { does: "undo" }, inA, { does: "undo" }, refresh, ok, ok]],
+    ["the organizer's account, and nothing more goes", [{ does: "network", is: false }, inA, { does: "signOut", of: A, confirms: true }, { does: "network", is: true }, refresh, ok, ok]],
+  ])("is content with a sign-out while a meeting of both accounts waits to be deleted: %s", async (_, steps) => {
+    expect(await judged(steps, theApp)).toEqual([]);
+  });
+
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
-      const wrong = await judged(steps, old ? sketch(old) : theApp);
+      const wrong = await judged(steps, old ? sketch(old) : theApp, undefined, true);
       if (wrong.some((what) => what.includes(said))) throw new Error(wrong.join("; "));
     }), { numRuns, seed, plugins: [fc.interruptAfterTimeLimit(LIMIT, { failOnInterrupt: true })] });
 

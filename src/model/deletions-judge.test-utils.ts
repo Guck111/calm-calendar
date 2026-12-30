@@ -235,8 +235,11 @@ export const settle = async (): Promise<void> => {
 };
 
 /** @param passed gets the name of a known loss that was met
+ *  @param isAtRandom nobody signs out while a deletion of a meeting that both accounts have waits. From then on its copies are
+ *  deleted and taken back each by itself, which the judge, holding most by the meeting, does not tell in every chain: the cases
+ *  written by hand play that
  *  @returns what went wrong */
-export const judged = async (steps: Step[], appOn: (world: World) => Subject, passed = new Set<string>()): Promise<string[]> => {
+export const judged = async (steps: Step[], appOn: (world: World) => Subject, passed = new Set<string>(), isAtRandom = false): Promise<string[]> => {
   const wrong = new Set<string>();
   /** what the person has changed or taken back since they last deleted it, copies of the meeting too */
   const kept = new Map<string, "edit" | "undo">();
@@ -373,8 +376,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     undo: async () => {
       const before = new Set(app.sees().map(nameOf));
       if (!(await app.undo())) return;
-      // it is seen once that is written, and is not to go from now on
-      if (world.isDiskFull) for (const it of lastChosen) {
+      // all that press took is not to go from now on, also what a full disk has not brought back yet
+      for (const it of lastChosen) {
         kept.set(it, "undo");
         whole.delete(it.split(" in ")[0]);
       }
@@ -388,6 +391,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     },
     signOut: async ({ of, confirms }) => {
       if (!app.signOut) return;
+      if (isAtRandom && world.present().some((e) => e.meeting !== "Solo" && pressed.has(oneOf(e)))) return;
       const signingOut = app.signOut(of, confirms);
       // it waits for what is on its way
       for (let i = 0; i < 8; i++) {
