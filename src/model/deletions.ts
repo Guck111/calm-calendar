@@ -6,6 +6,7 @@ import { draftInstant } from "@/shared/api/google-events";
 import { readMine, writeMine } from "@/shared/api/mine";
 import { splitRef } from "@/shared/api/ref";
 import type { AppError, CalendarEvent, EventDraft } from "@/shared/api/types";
+import { onQuit } from "@/shared/api/quit";
 import { t } from "@/shared/i18n";
 import { addDays } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
@@ -137,18 +138,15 @@ sample({ clock: [erasedAgain, accountsLeft], source: $behind, filter: (list) => 
 const $toErase = $waiting.map((list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id));
 sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed, accountsLeft], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
 sample({ clock: erasedAgain, source: $toErase, filter: (ids) => ids.length > 0, target: eraseAgainFx });
-// not only when Google answers: at the start, after days with the app closed, and without a network
-sample({
-  clock: [readDeletionsFx.done, minuteTicked],
-  source: $waiting,
-  filter: (list) => list.some(({ deletion, leaves }) => !leaves && isOld(deletion)),
-  fn: () => undefined,
-  target: erasedAgain,
-});
+// not only when Google answers: at the start, each minute and at Quit. What was taken back and is not written would go at
+// the next start
+sample({ clock: [readDeletionsFx.done, minuteTicked], fn: () => undefined, target: erasedAgain });
+onQuit(() => erasedAgain());
 // how it ended may be lost with the app; what is only half done is asked of Google again, and that is no loss
 const endNotWritten = noteFx.fail.filter({ fn: ({ params }) => params.over !== undefined });
 sample({ clock: [keepFx.fail, eraseFx.fail, endNotWritten], fn: () => t.errors.notWritten, target: notWritten });
-for (const fx of [keepFx, noteFx, noteAgainFx, eraseFx, eraseAgainFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
+// not of what is tried again: a full disk would get a line each minute
+for (const fx of [keepFx, noteFx, eraseFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
 
 /** The main window takes no change of what is deleted, wherever it was asked for: in a form opened before, in the widget,
  *  by "Undo" of an old move */

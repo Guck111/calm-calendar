@@ -408,6 +408,27 @@ describe("the disk", () => {
     expect(mocks.mineWrite).toHaveBeenCalledTimes(written);
   });
 
+  it("with room again, what it did not take is written within a minute, with no network: the event taken back is seen, and never goes", async () => {
+    const app = await start();
+    const chosen = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    for (const one of chosen) await app.remove(one);
+    const tick = () => app.run(app.view.minuteTicked, new Date());
+    diskFails = { write: true };
+    await app.run(app.deletions.deletionTakenBack, app.rows().unsent[0].id);
+    await app.run(app.events.actionErrorClosed);
+    await tick();
+    // the person has been told once, and so has the log
+    expect([app.shown(), app.error(), records().length, mocks.logError.mock.calls.length]).toEqual([[], null, 2, 1]);
+    diskFails = {};
+    await tick();
+    expect([app.shown(), records().length]).toEqual([["Dentist 9"], 1]);
+    isOnline = true;
+    const next = await start();
+    await next.refresh();
+    expect([next.shown(), writes()]).toEqual([["Dentist 9"], ["DELETE l of a@x"]]);
+  });
+
   it("that is not read is not written to either: a deletion goes at once, and the list of an earlier version stays for the next start", async () => {
     diskFails = { read: true };
     const before = [{ draft: { ...draftBefore, id: "l", title: "Lunch" }, scope: "this" }];
@@ -651,23 +672,16 @@ describe("how a deletion ended", () => {
     expect([await endedAs(app), disk.size]).toEqual([[], 0]);
   });
 
-  it("each minute only what is old goes, and a disk that is full is not asked again", async () => {
+  it("each minute only what is old goes", async () => {
     const app = await ended(() => void (google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"]));
     onTestFinished(() => void vi.useRealTimers());
-    const tick = () => app.run(app.view.minuteTicked, new Date());
     const lunch = app.find("Lunch");
     google[A][1].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     vi.setSystemTime(Date.now() + 6 * 24 * 3_600_000);
-    await app.choose(lunch);
-    diskFails = { write: true };
-    await app.dismiss();
-    const asked = mocks.mineWrite.mock.calls.length;
-    await tick();
-    expect(mocks.mineWrite.mock.calls.length).toBe(asked);
-    diskFails = {};
+    await app.remove(lunch);
     vi.setSystemTime(Date.now() + 2 * 24 * 3_600_000);
-    await tick();
-    expect((await endedAs(app)).length).toBe(1);
+    await app.run(app.view.minuteTicked, new Date());
+    expect([(await endedAs(app)).length, disk.size]).toEqual([1, 1]);
   });
 
   it("deleted though it had been moved in Google: a line says where to, and nothing is reported as a failure", async () => {
