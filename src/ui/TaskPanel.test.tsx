@@ -1329,6 +1329,7 @@ describe("a collapsed list", () => {
     expect(within(list("My Tasks")).queryByText("4")).toBeNull();
     await fold();
     expect(arrow("My Tasks 4").getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(arrow("My Tasks 4"));
     const block = within(list("My Tasks"));
     expect(block.getByText("4")).toBeTruthy();
     expect(block.queryByRole("button", { name: "Fix the tap" })).toBeNull();
