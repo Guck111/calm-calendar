@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SITE = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
@@ -255,5 +256,18 @@ describe("website: the tag of the address goes into the Store links", () => {
   ])("%s changes nothing", (_, search) => {
     const before = openWith("index.html", search);
     expect(hrefs()).toEqual(before);
+  });
+
+  it("whatever the address says, every Store link gets exactly that tag or nothing changes", async () => {
+    const tags = fc.oneof(fc.stringMatching(/^[a-z0-9-]{1,40}$/, { size: "max" }), fc.string({ unit: "grapheme", maxLength: 40 }));
+    await fc.assert(
+      fc.property(tags, (tag) => {
+        const before = openWith("index.html", `?cid=${encodeURIComponent(tag)}`);
+        const valid = /^[a-z0-9-]{1,32}$/.test(tag);
+        const tagged = `https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=${tag}`;
+        expect(hrefs()).toEqual(before.map((href) => (valid && isStore(href) ? tagged : href)));
+      }),
+      { numRuns: 100 },
+    );
   });
 });
