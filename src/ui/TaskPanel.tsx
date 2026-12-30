@@ -451,7 +451,8 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
           className={s.fold}
           onClick={(e) => {
             // leaving an editor saves it; one that had lost the focus before would be hidden unsaved
-            const editor = e.currentTarget.closest("[data-task-list]")?.querySelector<HTMLFormElement>("[data-task-editor]");
+            const block = e.currentTarget.closest("[data-task-list]") as HTMLElement;
+            const editor = block.querySelector<HTMLFormElement>("[data-task-editor]");
             if (editor && !editor.contains(document.activeElement) && editor.checkValidity()) editor.requestSubmit();
             // an editor closed by this click has taken the focus back to its task, which is about to be hidden
             e.currentTarget.focus();
