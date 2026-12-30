@@ -118,7 +118,7 @@ const theApp = (world: World): Subject => {
       press(calendarsRequested)();
       await settle();
     },
-    waits: () => scope.getState($waiting).length,
+    waits: () => scope.getState($waiting).filter(({ deletion, leaves }) => leaves ?? deletion.copies.some(({ state }) => state === "waiting")).length,
   };
 };
 
@@ -274,6 +274,13 @@ describe("the judge of deletions", () => {
       { does: "signedIn", accounts: ["b@x"] }, { does: "delete", meeting: "Standup", day: 4, of: A, following: false },
       { does: "phone", meeting: "Standup", change: "an hour later" }, refresh, { does: "delete", meeting: "Standup", day: 4, of: "b@x", following: true }, refresh,
     ];
+    expect(await judged(steps, theApp)).toEqual([]);
+  });
+
+  // the rules of the switch had it on paper: tried again, the deletion went on without the organizer's address
+  it("lets the copy of a meeting live whose organizer's calendar has refused the deletion", async () => {
+    const dentist = { meeting: "Dentist", day: 11, of: A } as const;
+    const steps: Step[] = [{ does: "delete", ...dentist, following: false }, { does: "forbidden", accounts: [A] }, refresh, ok, { does: "forbidden", accounts: [] }, refresh, ok, refresh, ok];
     expect(await judged(steps, theApp)).toEqual([]);
   });
 

@@ -4,6 +4,7 @@ import { allSettled, createWatch, type EventCallable, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryEvents } from "@/shared/api/memory";
 import type { RawEvent } from "@/shared/api/google-events";
+import { mineOn } from "@/shared/api/mine.test-utils";
 import type { AppError, Calendar, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { computerWith } from "@/shared/lib/storage.test-utils";
 
@@ -54,12 +55,11 @@ beforeEach(() => {
   });
   mocks.mineRead.mockImplementation(async () => {
     if (diskFails.read) throw { kind: "other", message: "26" } satisfies AppError;
-    return [...disk];
+    return mineOn(disk).mineRead();
   });
   mocks.mineWrite.mockImplementation(async (put: [string, string][], remove: string[]) => {
     if (diskFails.write) throw { kind: "other", message: "13" } satisfies AppError;
-    for (const [id, body] of put) disk.set(id, body);
-    for (const id of remove) disk.delete(id);
+    return mineOn(disk).mineWrite(put, remove);
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -278,6 +278,10 @@ describe("the disk", () => {
     expect([app.shown(), app.error()]).toEqual([["Lunch 10"], app.t.errors.notWritten]);
     await app.refresh();
     expect([app.shown(), writes(), records().length]).toEqual([["Lunch 10"], [], 1]);
+    // told once, not at every refresh; pressed again, the person is answered again
+    await app.run(app.events.actionErrorClosed);
+    await app.refresh();
+    expect(app.error()).toBeNull();
     diskFails = {};
     await app.refresh();
     expect([app.shown(), writes(), records()]).toEqual([["Dentist 9", "Lunch 10"], [], []]);
@@ -347,6 +351,16 @@ describe("the disk", () => {
     isOnline = true;
     expect((await start()).shown()).toEqual(["Lunch 10"]);
     expect([writes(), records()]).toEqual([["DELETE d of a@x"], []]);
+  });
+
+  it("takes over long names too: a day of a team calendar, of a series that was split before", async () => {
+    const id = `${"b".repeat(26)}_R20300107T090000_20300109T090000Z`;
+    const team = `anna.kowalska@example.com\u0000c_${"0123456789abcdef".repeat(4)}@group.calendar.google.com`;
+    computer = computerWith({ "calm.pendingDeletes": JSON.stringify([{ draft: { ...draftBefore, id, calendarId: team, recurringEventId: id.slice(0, 44) }, scope: "following" }, { draft: draftBefore, scope: "this" }]) });
+    isOnline = false;
+    await start();
+    computer.quit();
+    expect([computer.read("calm.pendingDeletes"), records().length]).toEqual([null, 2]);
   });
 
   it("a damaged record hides nothing and is not sent, the others are", async () => {
@@ -584,6 +598,32 @@ describe("a save of a series", () => {
     isOnline = true;
     expect([google[A][0].start, records().length]).toEqual([time(7), 1]);
     expect(app.scope.getState(app.editor.$editorError)).toBe("offline");
+  });
+
+  it("one chosen on the copy of another account goes before it too, and holds it back", async () => {
+    google[A] = [yoga({ organizer: { email: "boss@x" } })];
+    google[B] = [event("w", "Yoga", 7, { recurrence, organizer: { email: "boss@x" } })];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    const save = () => app.save(first, { title: "Later", recurrence, originalRecurrence: recurrence }, "following");
+    isOnline = false;
+    await app.remove({ ...app.find("Yoga", 14, B), alsoIn: [{ calendarId: CALENDARS[0].id, id: idOf(14), recurringEventId: "s", own: true }] });
+    await save();
+    isOnline = true;
+    expect(google[A][0].summary).toBe("Yoga");
+    await save();
+    expect(writes()).toContain(`DELETE ${idOf(14)} of a@x`);
+    expect(writes().at(-1)).toBe("PATCH s of a@x");
+  });
+
+  it("is not made while the deletion waits for the sign-in of the organizer's account, and says so", async () => {
+    google[A] = [yoga({ organizer: { email: B } })];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    await app.signIn(A);
+    await app.remove({ ...app.find("Yoga", 14), organizerSelf: false, alsoIn: [{ calendarId: CALENDARS[2].id, id: idOf(14), recurringEventId: "s", own: true, notifiesGuests: true }] });
+    await app.save(first, { title: "Later", recurrence, originalRecurrence: recurrence }, "following");
+    expect([writes(), app.scope.getState(app.editor.$editorError)]).toEqual([[], app.t.errors.deleteCopyFailed(B, app.t.errors.notSignedIn)]);
   });
 
   it("is made when only a copy of the meeting in another account still waits", async () => {

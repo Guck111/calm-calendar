@@ -28,7 +28,7 @@ export const erasedAgain = createEvent();
 const LIST_BEFORE = "calm.pendingDeletes";
 /** The list of an earlier version is erased once it is in mine.db; until then the next start takes it over */
 const takenOver = async (): Promise<Deletion[]> => {
-  const before = deletionsBefore(readJson<unknown>(LIST_BEFORE, null));
+  const before = await deletionsBefore(readJson<unknown>(LIST_BEFORE, null));
   try {
     if (before.length) await writeMine(before, []);
     removeJson(LIST_BEFORE);
@@ -53,6 +53,8 @@ const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).on(readD
 const keepFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
 const noteFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
 const eraseFx = createEffect((ids: string[]) => writeMine([], ids));
+/** tried again by the app itself: the person has been told */
+const eraseAgainFx = createEffect((ids: string[]) => writeMine([], ids));
 
 const isOf = (id: string) => ({ deletion }: Waiting): boolean => deletion.id === id;
 /** @param now what becomes of it; undefined: it leaves the list */
@@ -73,7 +75,7 @@ export const $waiting = createStore<Waiting[]>([])
   .on(deletionTakenBack, (list, id) => changed(list, id, leaving("taken back")))
   .on(deletionAnswered, (list, { id, left }) =>
     changed(list, id, left ? (one) => (one.isKept ? { ...one, deletion: left } : undefined) : leaving("over")))
-  .on(eraseFx.done, (list, { params: ids }) => list.filter((one) => !(one.leaves && ids.includes(one.deletion.id))));
+  .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter((one) => !(one.leaves && ids.includes(one.deletion.id))));
 
 /** what is hidden */
 export const $deletions = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves === "over" ? [] : [deletion])));
@@ -89,14 +91,11 @@ const changedOnDisk = sample({
   fn: (list, { left }) => list.find(({ deletion }) => deletion === left)?.deletion,
 }).filterMap((left) => left);
 sample({ clock: changedOnDisk, target: noteFx });
-const toErase = sample({
-  clock: [deletionTakenBack, deletionAnswered, erasedAgain],
-  source: $waiting,
-  fn: (list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id),
-}).filterMap((ids) => (ids.length ? ids : undefined));
-sample({ clock: toErase, target: eraseFx });
+const $toErase = $waiting.map((list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id));
+sample({ clock: [deletionTakenBack, deletionAnswered], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
+sample({ clock: erasedAgain, source: $toErase, filter: (ids) => ids.length > 0, target: eraseAgainFx });
 sample({ clock: [keepFx.fail, eraseFx.fail], fn: () => t.errors.notWritten, target: notWritten });
-for (const fx of [keepFx, noteFx, eraseFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
+for (const fx of [keepFx, noteFx, eraseFx, eraseAgainFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
 
 /** The main window takes no change of what is deleted, wherever it was asked for: in a form opened before, in the widget,
  *  by "Undo" of an old move */

@@ -3,6 +3,7 @@ import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, CalendarEvent, Scope } from "@/shared/api/types";
 import type { RawEvent } from "@/shared/api/google-events";
+import { mineOn } from "@/shared/api/mine.test-utils";
 import { computerWith } from "@/shared/lib/storage.test-utils";
 
 const [googleRequest, mineWrite] = vi.hoisted(() => [vi.fn(), vi.fn()]);
@@ -26,10 +27,7 @@ beforeEach(() => {
   [computer, disk] = [computerWith(), new Map()];
   googleRequest.mockReset();
   logError.mockReset();
-  mineWrite.mockReset().mockImplementation(async (put: [string, string][], remove: string[]) => {
-    for (const [id, body] of put) disk.set(id, body);
-    for (const id of remove) disk.delete(id);
-  });
+  mineWrite.mockReset().mockImplementation(mineOn(disk).mineWrite);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -163,7 +161,7 @@ describe("the previous run did not end by itself", () => {
     mineWrite.mockRejectedValue({ kind: "other", message: "killed" } satisfies AppError);
     await app.dismiss();
     expect(writes()).toEqual([["DELETE", "e", undefined]]);
-    mineWrite.mockReset().mockImplementation(async (_, remove: string[]) => remove.forEach((id) => disk.delete(id)));
+    mineWrite.mockReset().mockImplementation(mineOn(disk).mineWrite);
     googleRequest.mockReset().mockRejectedValue({ kind: "google", status: 410, message: "410: Resource has been deleted" } satisfies AppError);
     const next = await start([ME], computer.kill);
     await next.signIn();

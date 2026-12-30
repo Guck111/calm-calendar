@@ -55,7 +55,10 @@ const nowFx = attach({
   source: $waiting,
   effect: (list, id: string) => list.find(({ deletion, leaves }) => deletion.id === id && !leaves && isWaiting(deletion)),
 });
-type Outcome = { deletion: Deletion; left?: Deletion; isDeleted: boolean; other?: Other; refused?: { error: AppError; account?: string }; errors: AppError[] };
+/** account: named when the meeting is in several */
+type Failure = { error: AppError; account?: string };
+/** why: it waits, if it does */
+type Outcome = { deletion: Deletion; left?: Deletion; isDeleted: boolean; other?: Other; refused?: Failure; errors: AppError[]; why: Failure };
 const attemptFx = attach({
   source: { active: $activeAccounts, calendars: $calendarById },
   effect: async ({ active, calendars }, id: string): Promise<Outcome | undefined> => {
@@ -73,12 +76,15 @@ const attemptFx = attach({
     });
     const { left, other } = afterSending(deletion, sent);
     const [refusal] = sent.refused;
+    // nothing failed: Google was not asked, for want of a sign-in
+    const silent = splitRef((sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0]).calendarId).account;
+    const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: silent };
     return {
-      deletion, left, other, errors,
+      deletion, left, other, errors, why,
       isDeleted: !other && (sent.ends !== undefined || sent.done.length > 0),
       ...(refusal ? { refused: { error: refusal.error, account: deletion.copies.length > 1 ? splitRef(refusal.address.calendarId).account : undefined } } : {}),
       // without the file it does not wait: what did not go is seen again
-      ...(!isKept && left && !refusal ? { refused: { error: errors[0] ?? { kind: "network", message: t.errors.network } } } : {}),
+      ...(!isKept && left && !refusal ? { refused: why } : {}),
     };
   },
 });
@@ -90,7 +96,7 @@ const whyNot = ({ before: { title }, scope }: Deletion, { why }: Other): string 
   if (why === "series") return t.errors.deleteDroppedAsSeries(title);
   return (why === "single" ? t.errors.deleteDroppedAsSingle : changedInGoogle(scope))(title);
 };
-const refusedText = ({ error: { message }, account }: NonNullable<Outcome["refused"]>): string =>
+const refusedText = ({ error: { message }, account }: Failure): string =>
   account ? t.errors.deleteCopyFailed(account, message) : t.errors.deleteFailed(message);
 sample({
   clock: answered.filterMap(({ deletion, other, refused }) => (other ? whyNot(deletion, other) : refused && refusedText(refused))),
@@ -165,7 +171,7 @@ const sendDeletionsOf = async (series: EventDraft): Promise<void> => {
     barTaken(id);
     const outcome = await attemptFx(id);
     const stillWaits = await dueInFx(series);
-    if (stillWaits.some((deletion) => deletion.id === id)) throw outcome?.errors[0] ?? ({ kind: "network", message: t.errors.network } satisfies AppError);
+    if (outcome && stillWaits.some((deletion) => deletion.id === id)) throw { ...outcome.why.error, message: outcome.why.account ? refusedText(outcome.why) : outcome.why.error.message } satisfies AppError;
   }
 };
 saveFx.use(async ({ draft, scope }) => {

@@ -19,11 +19,7 @@ vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>())
 vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<object>()),
   googleRequest: mocks.google,
-  mineRead: async () => [...mocks.disk],
-  mineWrite: async (put: [string, string][], remove: string[]) => {
-    for (const [id, body] of put) mocks.disk.set(id, body);
-    for (const id of remove) mocks.disk.delete(id);
-  },
+  ...(await import("@/shared/api/mine.test-utils")).mineOn(mocks.disk),
   signOut: async (account: string) => {
     mocks.accounts = mocks.accounts.filter((a) => a !== account);
     (await import("@/shared/api/cache")).clearCache(account);

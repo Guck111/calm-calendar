@@ -19,8 +19,8 @@ const draft = {
 beforeEach(() => void logError.mockReset());
 
 describe("the list of an earlier version", () => {
-  it("becomes records: where the event was, the moment of its day, the copies deleted with it", () => {
-    const [record, ...others] = deletionsBefore([{ draft, scope: "following" }]);
+  it("becomes records: where the event was, the moment of its day, the copies deleted with it", async () => {
+    const [record, ...others] = await deletionsBefore([{ draft, scope: "following" }]);
     const day = { from: { at: Date.UTC(2026, 10, 4, 9) }, zone: "Europe/Warsaw" };
     expect(others).toEqual([]);
     expect(isDeletion(JSON.parse(JSON.stringify(record)))).toBe(true);
@@ -33,17 +33,17 @@ describe("the list of an earlier version", () => {
     });
   });
 
-  it("read twice gives the same records, as the app may close before the list is erased; each of its deletions has an id of its own", () => {
+  it("read twice gives the same records, as the app may close before the list is erased; each of its deletions has an id of its own", async () => {
     const list = [{ draft, scope: "following" }, { draft, scope: "this" }, { draft: { ...draft, id: "other" }, scope: "this" }, { draft: { ...draft, originalCalendarId: WORK }, scope: "this" }];
-    const ids = () => deletionsBefore(list).map(({ id }) => id);
-    expect(ids()).toEqual(ids());
-    expect(new Set(ids()).size).toBe(4);
+    const ids = async () => (await deletionsBefore(list)).map(({ id }) => id);
+    expect(await ids()).toEqual(await ids());
+    expect(new Set(await ids()).size).toBe(4);
   });
 
-  it("that is damaged gives the deletions that are whole", () => {
-    expect(deletionsBefore([null, { draft: { ...draft, id: "" }, scope: "this" }, { draft, scope: "this" }])).toHaveLength(1);
+  it("that is damaged gives the deletions that are whole", async () => {
+    expect(await deletionsBefore([null, { draft: { ...draft, id: "" }, scope: "this" }, { draft, scope: "this" }])).toHaveLength(1);
     expect(logError).toHaveBeenCalledOnce();
-    expect([null, {}, "x"].map(deletionsBefore)).toEqual([[], [], []]);
+    expect(await Promise.all([null, {}, "x"].map(deletionsBefore))).toEqual([[], [], []]);
   });
 
   const copy = { calendarId: "work@example.com\u0000primary", id: "w", own: true };
@@ -99,8 +99,8 @@ describe("the list of an earlier version", () => {
     ["with damaged answers to give back", { draft: { ...draft, answersBack: "false" }, scope: "following" }],
     ["with a damaged answer to give back", { draft: { ...draft, answersBack: [null] }, scope: "following" }],
     ["with a copy that says nothing of it", { draft: { ...draft, alsoIn: [copy, { ...copy, notifiesGuests: null }] }, scope: "this" }],
-  ])("loses only an entry that is no deletion: %s", (_, damaged) => {
-    expect(deletionsBefore([damaged, { draft, scope: "following" }])).toEqual(deletionsBefore([{ draft, scope: "following" }]));
+  ])("loses only an entry that is no deletion: %s", async (_, damaged) => {
+    expect(await deletionsBefore([damaged, { draft, scope: "following" }])).toEqual(await deletionsBefore([{ draft, scope: "following" }]));
     expect(logError.mock.calls).toEqual([["a waiting deletion is damaged and is not sent"]]);
   });
 });

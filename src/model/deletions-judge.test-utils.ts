@@ -26,6 +26,7 @@ export type There = { meeting: Meeting; day: number; calendar: string; account: 
 const nameOf = ({ meeting, day, calendar }: There): string => `${meeting}${day ? ` ${day}` : ""} in ${calendar}`;
 
 const OFFLINE: AppError = { kind: "network", message: "offline" };
+const FORBIDDEN: AppError = { kind: "google", status: 403, message: "403" };
 const FAILURES = { offline: OFFLINE, busy: { kind: "google", status: 503, message: "503" } } satisfies Record<string, AppError>;
 type How = "ok" | "lost" | keyof typeof FAILURES;
 
@@ -98,6 +99,10 @@ const googleOfTwo = (taken: (what: Taken) => void) => {
     /** nothing can be written to it */
     isDiskFull: false,
     signedIn: [A, B] as Account[],
+    /** Google lets nothing be deleted in their calendars */
+    forbidden: [] as Account[],
+    /** the meetings of which it has refused a deletion */
+    refused: new Set<string>(),
     /** requests that wait for their answer; undefined: each is answered at once */
     held: undefined as Held[] | undefined,
     present,
@@ -134,6 +139,10 @@ const googleOfTwo = (taken: (what: Taken) => void) => {
       const asItLeft = new Map(changes);
       const reach = (): unknown => {
         const before = present();
+        if (by === "deletion" && method !== "GET" && world.forbidden.includes(account as Account)) {
+          for (const { meeting, raw } of before) if ([raw.id, raw.recurringEventId].includes(decodeURIComponent(parts[2]))) world.refused.add(meeting);
+          throw FORBIDDEN;
+        }
         const organized = copyOf(organizing());
         try {
           const answer = memoryEvents(calendars, calendar, parts, () => `made${n}`, method, query, body);
@@ -186,7 +195,7 @@ export type Subject = {
   undo: () => boolean | Promise<boolean>;
   /** Google is read again, and what waits is tried */
   refresh: () => Promise<void> | void;
-  /** deletions that may still go */
+  /** deletions that may still go: not the ones Google has refused for good */
   waits: () => number;
 };
 
@@ -205,6 +214,7 @@ const anyStep = fc.oneof(
   step(4, "phone", { meeting: which.meeting, change }),
   step(1, "network", { is: fc.boolean() }),
   step(1, "disk", { isFull: fc.boolean() }),
+  step(1, "forbidden", { accounts: fc.subarray<Account>([A, B]) }),
   step(1, "signedIn", { accounts: fc.subarray<Account>([A, B]) }),
 );
 export type Step = typeof anyStep extends fc.Arbitrary<infer S> ? S : never;
@@ -330,6 +340,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     },
     network: (s) => (world.network = s.is),
     disk: (s) => (world.isDiskFull = s.isFull),
+    forbidden: (s) => (world.forbidden = s.accounts),
     signedIn: (s) => (world.signedIn = s.accounts),
   };
   for (const s of steps) {
@@ -345,6 +356,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
 
   world.network = true;
   world.isDiskFull = false;
+  world.forbidden = [];
   world.signedIn = [A, B];
   for (let i = 0; i < 6; i++) {
     const held = world.held?.splice(0) ?? [];
@@ -355,7 +367,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   }
   for (const e of world.present()) {
     const its = meetingOf(e);
-    const isUntouched = !touched.has(e.meeting) && !kept.has(its) && !silent.has(its);
+    const isUntouched = !touched.has(e.meeting) && !world.refused.has(e.meeting) && !kept.has(its) && !silent.has(its);
     if (isUntouched && pressed.has(its) && places.has(placeOf(e))) wrong.add(`deleted, yet there: ${nameOf(e)}`);
   }
   if (app.waits() > 0) wrong.add("a deletion still waits");
