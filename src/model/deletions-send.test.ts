@@ -155,7 +155,7 @@ const start = async (accounts: string[] = [A, B]) => {
     /** the words of the bar over the calendar */
     told: () => Object.values(scope.getState(unsent.$unsentList).words).filter(Boolean),
     rows: () => scope.getState(unsent.$unsentList),
-    putAway: () => run(unsent.barPutAway),
+    hideBar: () => run(unsent.barHidden),
     dismiss: () => run(bar.undoDismissed),
     undo: () => run(bar.undoClicked),
     /** chosen, and the bar is gone */
@@ -590,7 +590,7 @@ describe("how a deletion ended", () => {
     await app.undo();
     await app.save(app.find("Dentist", 9), { title: "Surgeon" });
     expect(app.shown()).toContain("Surgeon 9");
-    await app.run(app.deletions.lineClosed, [app.scope.getState(app.deletions.$ended)[0].id]);
+    await app.run(app.deletions.lineClosed, app.scope.getState(app.deletions.$ended)[0].id);
     expect([await endedAs(app), disk.size]).toEqual([[], 0]);
   });
 
@@ -1133,27 +1133,27 @@ describe("the list of what is not sent", () => {
     Object.assign(google[A][1], { start: time(12), end: time(12, 10) });
     await app.remove(dentist);
     expect(app.told()).toEqual([`${app.t.unsent.notDeleted("1")}. ${app.t.unsent.deletedThoughMoved("1")}`]);
-    await app.run(app.deletions.lineClosed, app.rows().ended.map(({ id }) => id));
+    for (const { id } of app.rows().ended) await app.run(app.deletions.lineClosed, id);
     expect([app.told(), app.rows().ended, disk.size]).toEqual([[], [], 0]);
   });
 
-  it("put away with the cross, the bar comes back only with something new, and what waits goes as before", async () => {
+  it("hidden with the cross, the bar comes back with one more row, with a refusal and after a start, and what waits goes as before", async () => {
     google[A].push(event("w", "Walk", 11));
     const app = await start();
     const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
     isOnline = false;
     await app.remove(dentist);
-    await app.putAway();
+    await app.hideBar();
     expect([app.told(), app.shown(), records().length]).toEqual([[], ["Lunch 10", "Walk 11"], 1]);
     await app.refresh();
     expect(app.told()).toEqual([]);
     await app.remove(lunch);
     expect(app.told()).toEqual([app.t.unsent.notSent("2")]);
-    await app.putAway();
+    await app.hideBar();
     [isOnline, refusals] = [true, { d: FORBIDDEN }];
     await app.refresh();
     expect([app.told(), google[A].map(({ id }) => id)]).toEqual([[app.t.unsent.notSent("1"), app.t.unsent.refusedNamed("Dentist")], ["d", "w"]]);
-    await app.putAway();
+    await app.hideBar();
     await app.refresh();
     expect(app.told()).toEqual([]);
     const again = await start();
@@ -1165,22 +1165,44 @@ describe("the list of what is not sent", () => {
     const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
     isOnline = false;
     await app.remove(dentist);
-    await app.putAway();
+    await app.hideBar();
     await app.remove(lunch);
     await app.run(app.deletions.deletionTakenBack, app.rows().unsent[1].id);
     expect(app.told()).toEqual([app.t.unsent.notSent("1")]);
-    await app.putAway();
+    await app.hideBar();
     expect(app.told()).toEqual([]);
   });
 
-  it("put away with the cross, those that ended are closed for good", async () => {
+  it("the cross settles no row: the list has them all when the bar is back, also those that ended", async () => {
     const app = await start();
-    const dentist = app.find("Dentist");
+    const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     await app.remove(dentist);
     expect(app.told()).toEqual([app.t.errors.deleteDroppedAsSeries("Dentist")]);
-    await app.putAway();
-    expect([app.told(), disk.size]).toEqual([[], 0]);
+    await app.hideBar();
+    expect([app.told(), app.rows().ended.length, disk.size]).toEqual([[], 1, 1]);
+    await app.refresh();
+    expect(app.told()).toEqual([]);
+    isOnline = false;
+    await app.remove(lunch);
+    expect([app.told(), app.rows().unsent.length, app.rows().ended.length]).toEqual([[app.t.unsent.notSent("1"), app.t.unsent.notDeleted("1")], 1, 1]);
+    await app.hideBar();
+    const again = await start();
+    expect(again.told()).toEqual([again.t.errors.deleteDroppedAsSeries("Dentist")]);
+  });
+
+  it("hidden with the cross, the bar is back when one that waited ends as not deleted, and not when it is deleted", async () => {
+    const app = await start();
+    const chosen = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    for (const one of chosen) await app.remove(one);
+    await app.hideBar();
+    [isOnline, refusals] = [true, { l: BUSY }];
+    await app.refresh();
+    expect([writes(), app.told()]).toEqual([["DELETE d of a@x", "DELETE l of a@x"], []]);
+    google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    await app.refresh();
+    expect(app.told()).toEqual([app.t.errors.deleteDroppedAsSeries("Lunch")]);
   });
 
   it("one Google has refused is not written to the disk again each time Google answers", async () => {

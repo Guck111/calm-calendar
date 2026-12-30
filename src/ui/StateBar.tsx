@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { $offlineText } from "@/model/connection";
 import { $loadError, $loading } from "@/model/events";
 import { retryClicked } from "@/model/sync";
-import { $unsentList, barPutAway } from "@/model/unsent";
+import { $unsentList, barHidden } from "@/model/unsent";
 import { t } from "@/shared/i18n";
 import { cx } from "./Button";
 import { Close } from "./icons";
@@ -23,7 +23,7 @@ const Retry = () => {
 };
 
 export const StateBar = () => {
-  const [loadError, offline, { words }, putAway] = useUnit([$loadError, $offlineText, $unsentList, barPutAway]);
+  const [loadError, offline, { words }, hide] = useUnit([$loadError, $offlineText, $unsentList, barHidden]);
   const [isOpen, setOpen] = useState(false);
   const show = useRef<HTMLButtonElement>(null);
   const trouble = loadError ?? offline;
@@ -47,7 +47,7 @@ export const StateBar = () => {
         )}
         {trouble && <Retry />}
         {hasList && (
-          <button type="button" className={cx(s.action, s.close)} onClick={() => putAway()} aria-label={`${t.common.close}: ${told.join(". ")}`}>
+          <button type="button" className={cx(s.action, s.close)} onClick={() => hide()} aria-label={`${t.common.close}: ${told.join(". ")}`}>
             <Close />
           </button>
         )}

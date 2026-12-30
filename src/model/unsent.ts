@@ -10,7 +10,7 @@ import { $activeAccounts } from "./auth";
 import { $offlineSince } from "./connection";
 import type { Deletion } from "./deletion";
 import { inWords, overText } from "./deletion-text";
-import { $deletions, $ended, lineClosed, readDeletionsFx } from "./deletions";
+import { $deletions, $ended, readDeletionsFx } from "./deletions";
 import { $sending, answered, barEnded } from "./deletions-send";
 import { $lang, $uses12h } from "./locale";
 
@@ -82,17 +82,17 @@ const $words = combine($unsent, $ended, $endedRows, (unsent, ended, rows) => {
   return words;
 });
 
-/** The cross of the bar: what it says now is read. Nothing is deleted or taken back by it, and what waits goes on waiting */
-export const barPutAway = createEvent();
-/** What waits, as it was then, by id; until the app quits. It is told of again once Google refuses it */
-const $putAway = createStore<Record<string, { isRefused: boolean }>>({});
-sample({ clock: barPutAway, source: $unsent, fn: (rows) => Object.fromEntries(rows.map(({ id, isRefused }) => [id, { isRefused }])), target: $putAway });
-sample({ clock: barPutAway, source: $ended, fn: (ended) => ended.map(({ id }) => id), target: lineClosed });
-const $isTold = combine($unsent, $ended, $putAway, (unsent, ended, putAway) =>
-  ended.length > 0 || unsent.some(({ id, isRefused }) => putAway[id]?.isRefused !== isRefused));
-
-// the bar is back and counts all of them: the list does not close over one that was put away before
-sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => ({}), target: $putAway });
+/** The cross of the bar hides the bar and nothing else: every row stays in the list */
+export const barHidden = createEvent();
+/** how each row stood, by id */
+const $standing = combine($unsent, $ended, (unsent, ended): Record<string, string> =>
+  Object.fromEntries([...unsent.map(({ id, isRefused }) => [id, isRefused ? "refused" : "waits"]), ...ended.map(({ id }) => [id, "ended"])]));
+/** what the bar was hidden with, until the app quits. It is back with another row, and when one of these is refused or ends */
+const $hiddenWith = createStore<Record<string, string>>({});
+sample({ clock: barHidden, source: $standing, target: $hiddenWith });
+const $isTold = combine($standing, $hiddenWith, (standing, hiddenWith) => Object.entries(standing).some(([id, how]) => hiddenWith[id] !== how));
+// the bar is back with all of them: the list does not close over one it was hidden with
+sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => ({}), target: $hiddenWith });
 
 /** words: none while there is nothing new to tell */
 export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

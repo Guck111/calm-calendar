@@ -193,7 +193,7 @@ test.describe("an event deleted", () => {
     expect(desktop.writes()).toEqual([]);
   });
 
-  test("the bar is put away by keyboard: the focus stays in the page, and what waits goes once the network is back", async ({ desktop, t }) => {
+  test("the bar is hidden by keyboard: the focus stays in the page, and what waits goes once the network is back", async ({ desktop, t }) => {
     const main = await desktop.open();
     desktop.offline = true;
     await pressDelete(main, t, "Dentist");

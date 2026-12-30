@@ -27,7 +27,7 @@ export const deletionAnswered = createEvent<{ id: string; left?: Deletion }>();
 /** why: for the person */
 export const notWritten = createEvent<string>();
 /** the person has read how it ended */
-export const lineClosed = createEvent<string[]>();
+export const lineClosed = createEvent<string>();
 /** what could not be erased is tried again */
 export const erasedAgain = createEvent();
 
@@ -113,7 +113,7 @@ export const $waiting = createStore<Waiting[]>([])
     if (deletion === one.deletion) return one;
     return deletion ? { ...one, deletion, isBehind: true } : { ...one, leaves: "over" as const };
   }))
-  .on(lineClosed, (list, ids) => list.flatMap((one) => (ids.includes(one.deletion.id) ? (leaving("over")(one) ?? []) : [one])))
+  .on(lineClosed, (list, id) => changed(list, id, leaving("over")))
   .on(erasedAgain, (list) => list.map((one) => (isOld(one.deletion) ? { ...one, leaves: "over" as const } : one)))
   .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter(({ deletion }) => !ids.includes(deletion.id)));
 
