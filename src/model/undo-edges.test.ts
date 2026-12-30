@@ -196,6 +196,24 @@ describe("undoing a move", () => {
     expect(deleted).toEqual([]);
   });
 
+  it("the bar of a move stays until the next move is saved, or it could not be undone if that one fails", async () => {
+    let fail = () => {};
+    const { scope, move } = setup();
+    await move(dentist);
+    const slow = fork({
+      values: [[$loadedEvents, [lunch, dentist]]],
+      handlers: [[undoTimerFx, () => -1], [moveFx, ({ event: e }: { event: CalendarEvent }) => (e === dentist ? undefined : new Promise((_, no) => (fail = () => no({ kind: "network", message: "" }))))]],
+    });
+    const to = { start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) };
+    await allSettled(eventMoved, { scope: slow, params: { event: dentist, ...to } });
+    const second = allSettled(eventMoved, { scope: slow, params: { event: lunch, ...to } });
+    await new Promise((done) => setTimeout(done));
+    fail();
+    await second;
+    expect(slow.getState($undo)).toMatchObject({ kind: "moved", title: "dentist" });
+    expect(scope.getState($undo)).toMatchObject({ kind: "moved" });
+  });
+
   it("a failed undo is reported, and logged when it is a failure of the app itself", async () => {
     const { scope, move } = setup({ kind: "other", message: "bug" });
     await move(dentist);
@@ -346,6 +364,6 @@ describe("sign-out during a deletion", () => {
     const scope = fork({ values: [[$loadedEvents, [dentist]]], handlers: [[moveFx, async () => undefined], [undoTimerFx, () => -1], [signOutFx, signedOut]] });
     await allSettled(moveFx, { scope, params: { event: dentist, start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) } });
     await allSettled(signOutClicked, { scope, params: "me@example.com" });
-    expect(signedOut).toHaveBeenCalledWith("me@example.com");
+    expect(signedOut.mock.calls).toEqual([["me@example.com"]]);
   });
 });

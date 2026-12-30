@@ -8,7 +8,7 @@ import { DEMO } from "@/shared/api/demo";
 import { type Other, sendDeletion } from "@/shared/api/deletion-send";
 import { saveEditedEvent, sendsNothing } from "@/shared/api/event-save";
 import { sameCalendar, splitRef } from "@/shared/api/ref";
-import type { AppError, EventDraft } from "@/shared/api/types";
+import type { AppError } from "@/shared/api/types";
 import { changesOf } from "@/shared/api/write-queue";
 import { placed } from "@/shared/api/written";
 import { t } from "@/shared/i18n";
@@ -16,7 +16,7 @@ import { logError } from "@/shared/lib/log";
 import { track } from "@/shared/telemetry";
 import { $activeAccounts, $signOutHeld, sessionLost, signOutClicked, signOutResumed } from "./auth";
 import { $calendarById, accountsAnswered } from "./calendars";
-import { afterSending, type Deletion, deletionOf, takes } from "./deletion";
+import { afterSending, type Deletion, deletionOf, type Placed, takes } from "./deletion";
 import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
@@ -30,6 +30,7 @@ const toDelete = sample({
   fn: ({ prev, token, deletions }, { draft, scope, event }) => {
     if (deletions.some((deletion) => takes(deletion, event))) return {};
     // the day is of the new series by now, and the screen does not know it yet: the old one has no such day to delete
+    // Stryker disable next-line StringLiteral: a single event is in no series
     const isSplitOff = changesOf(event.calendarId, event.recurringEventId ?? "").some((change) => "into" in change && isFrom(change.from, placed(event)));
     if (isSplitOff) return { refused: changedInGoogle(scope)(event.title) };
     const deletion = deletionOf({ draft: { ...draft, title: event.title }, scope }, crypto.randomUUID());
@@ -40,6 +41,7 @@ const toDelete = sample({
 sample({ clock: toDelete.filterMap(({ deletion }) => deletion), target: deletionChosen });
 sample({ clock: toDelete.filterMap(({ bar }) => bar), target: started });
 sample({ clock: merge([toDelete.filterMap(({ refused }) => refused), notWritten]), target: actionFailed });
+// Stryker disable next-line ConditionalExpression: a move has no id of a deletion
 sample({ clock: undone.filterMap((p) => (p.kind === "deleted" ? p.id : undefined)), target: deletionTakenBack });
 
 // a new move: the deletion before it goes right away
@@ -64,6 +66,7 @@ const attemptFx = attach({
   effect: async ({ active, calendars }, id: string): Promise<Outcome | undefined> => {
     const isStillWaiting = scopeBind(nowFx, { safe: true });
     const now = await nowFx(id);
+    // Stryker disable next-line ConditionalExpression: an error here ends the attempt just the same
     if (!now) return undefined;
     const { deletion, isKept } = now;
     const errors: AppError[] = [];
@@ -155,18 +158,15 @@ sample({ clock: allSent, target: rereadRequested });
  *  ids, and one that comes later finds nothing to delete. The earliest "this and following" settles the later days */
 const dueInFx = attach({
   source: $waiting,
-  effect: (waiting, { recurringEventId, originalCalendarId, calendarId }: EventDraft): Deletion[] => {
+  effect: (waiting, { recurringEventId, calendarId }: Placed): Deletion[] => {
     const isInSeries = ({ state, day, ...copy }: Deletion["copies"][number]) =>
-      state === "waiting" && day?.series === recurringEventId && sameCalendar(copy.calendarId, originalCalendarId ?? calendarId);
-    const from = ({ copies: [{ day }] }: Deletion): number => {
-      const { at, day: date } = day?.from as { at?: number; day?: string };
-      return at ?? Date.parse(date as string);
-    };
+      state === "waiting" && day?.series === recurringEventId && sameCalendar(copy.calendarId, calendarId);
+    const from = ({ copies: [{ day }] }: Deletion): number => Number(new Date(Object.values((day as NonNullable<typeof day>).from)[0] as string | number));
     const later = ({ scope }: Deletion): number => Number(scope !== "following");
     return waiting.flatMap(({ deletion, leaves }) => (!leaves && deletion.copies.some(isInSeries) ? [deletion] : [])).sort((a, b) => later(a) - later(b) || from(a) - from(b));
   },
 });
-const sendDeletionsOf = async (series: EventDraft): Promise<void> => {
+const sendDeletionsOf = async (series: Placed): Promise<void> => {
   for (const { id } of await dueInFx(series)) {
     barTaken(id);
     const outcome = await attemptFx(id);
@@ -177,7 +177,7 @@ const sendDeletionsOf = async (series: EventDraft): Promise<void> => {
 saveFx.use(async ({ draft, scope }) => {
   const event = ofDraft(draft);
   if (event) await unlessDeleted(event);
-  if (draft.recurringEventId && scope === "following" && !sendsNothing(draft, scope)) await sendDeletionsOf(draft);
+  if (event?.recurringEventId && scope === "following" && !sendsNothing(draft, scope)) await sendDeletionsOf(event);
   return saveEditedEvent(draft, scope);
 });
 
@@ -188,6 +188,7 @@ $signOutHeld.on($pending, (_, p) => p?.kind === "deleted");
 const signOutWithDelete = sample({
   clock: signOutClicked,
   source: $pending,
+  // Stryker disable next-line OptionalChaining: an error in a step takes nobody out
   fn: (p, account) => (p?.kind === "deleted" ? { account, id: p.id } : undefined),
 }).filterMap((held) => held);
 $pending.reset(signOutWithDelete);

@@ -310,6 +310,11 @@ describe("the app is told what the reading has found", () => {
     expect(await toldOf(() => send([single]))).toEqual([{ goes: [{ calendarId, id: "e" }], touched }]);
     expect(await toldOf(() => send([day(18)]))).toEqual([{ goes: [{ calendarId, id: idOf(18) }], touched }]);
     answers = {};
+    const cancelled = { id: idOf(18), status: "cancelled", recurringEventId: "s", originalStartTime: time(18), start: time(18), end: time(18, 10) };
+    google[A] = [series(), cancelled];
+    expect(await toldOf(() => send([day(18)]))).toEqual([{ goes: [{ calendarId, id: idOf(18) }], touched }]);
+    google[A] = [series({ recurrence: [`${MONDAYS};UNTIL=20270117T235959Z`] }), cancelled];
+    expect(await toldOf(() => send([day(18)], "following"))).toEqual([{ goes: [{ calendarId, series: "s", from: at(18) }], touched }]);
     google[A] = [series({ recurrence: [`${MONDAYS};UNTIL=20270117T235959Z`] })];
     expect(await toldOf(() => send([day(18)], "following"))).toEqual([{ goes: [{ calendarId, series: "s", from: at(18) }], touched }]);
   });

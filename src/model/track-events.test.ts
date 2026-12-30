@@ -89,6 +89,8 @@ it("an example deleted, with Undo or without it, writes nothing to the disk", as
   await remove();
   await allSettled(undoDismissed, { scope });
   expect(sendDeletion).toHaveBeenCalledTimes(1);
+  const { isReached, isWanted } = sendDeletion.mock.calls[0][0] as { isReached: (account: string) => boolean; isWanted: () => Promise<boolean> };
+  expect([isReached("demo"), isReached("me@example.com"), await isWanted()]).toEqual([true, false, false]);
   expect(mineWrite).not.toHaveBeenCalled();
 });
 

@@ -75,7 +75,7 @@ export const $waiting = createStore<Waiting[]>([])
   .on(deletionTakenBack, (list, id) => changed(list, id, leaving("taken back")))
   .on(deletionAnswered, (list, { id, left }) =>
     changed(list, id, left ? (one) => (one.isKept ? { ...one, deletion: left } : undefined) : leaving("over")))
-  .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter((one) => !(one.leaves && ids.includes(one.deletion.id))));
+  .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter(({ deletion }) => !ids.includes(deletion.id)));
 
 /** what is hidden */
 export const $deletions = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves === "over" ? [] : [deletion])));
@@ -102,6 +102,7 @@ for (const fx of [keepFx, noteFx, eraseFx, eraseAgainFx]) fx.failData.watch((e) 
 export const unlessDeleted = attach({
   source: $deletions,
   effect: (deletions, event: Placed): void => {
+    // Stryker disable next-line StringLiteral: the person sees the words alone
     if (deletions.some((deletion) => takes(deletion, event))) throw { kind: "deleted", message: t.errors.deletedHere } satisfies AppError;
   },
 });

@@ -181,9 +181,12 @@ describe("a deletion", () => {
     const app = await start();
     const dentist = app.find("Dentist");
     isOnline = false;
+    const [reread, lost] = [app.count(app.events.rereadRequested), app.count(app.auth.sessionLost)];
     await app.remove(dentist);
     await app.refresh();
-    expect([app.shown(), app.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"].slice(1)]);
+    expect([app.shown(), app.error(), writes()]).toEqual([["Lunch 10"], null, []]);
+    // nothing has changed in Google, and nobody has to sign in
+    expect([reread.mock.calls, lost.mock.calls]).toEqual([[], []]);
     isOnline = true;
     await app.refresh();
     expect([app.shown(), app.error(), writes(), records()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"], []]);
@@ -198,6 +201,9 @@ describe("a deletion", () => {
     isOnline = true;
     const next = await start();
     expect([next.shown(), writes(), records()]).toEqual([["Lunch 10"], ["DELETE d of a@x"], []]);
+    expect(mocks.logError).not.toHaveBeenCalled();
+    // of each write: how many records are put, how many are erased
+    expect(mocks.mineWrite.mock.calls.map(([put, remove]) => [put.length, remove.length])).toEqual([[1, 0], [1, 0], [0, 1]]);
   });
 
   it("the app ends while the bar is shown: it goes at the next start", async () => {
@@ -232,6 +238,18 @@ describe("a deletion", () => {
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     await app.remove(dentist);
     expect([app.shown(), app.error(), writes(), records()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], app.t.errors.deleteDroppedAsSeries("Dentist"), [], []]);
+  });
+
+  it.each<[string, () => void, "this" | "following", (t: Awaited<ReturnType<typeof start>>["t"]) => string]>([
+    ["made a single event", () => void delete google[A][0].recurrence, "this", (t) => t.errors.deleteDroppedAsSingle("Yoga")],
+    ["at another hour", () => void Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) }), "following", (t) => t.errors.deleteDroppedBySplit("Yoga")],
+  ])("of a series that is %s by now ends, with the reason", async (_, change, days, why) => {
+    google[A] = [yoga()];
+    const app = await start();
+    const day = app.find("Yoga", 14);
+    change();
+    await app.remove(day, days);
+    expect([app.error(), writes(), records()]).toEqual([why(app.t), [], []]);
   });
 
   it("an expired sign-in met on the way asks for a new one; the deletion waits for it", async () => {
@@ -276,6 +294,7 @@ describe("the disk", () => {
     diskFails = { write: true };
     await app.undo();
     expect([app.shown(), app.error()]).toEqual([["Lunch 10"], app.t.errors.notWritten]);
+    expect(mocks.logError).toHaveBeenCalledWith("a deletion is not written", { kind: "other", message: "13" });
     await app.refresh();
     expect([app.shown(), writes(), records().length]).toEqual([["Lunch 10"], [], 1]);
     // told once, not at every refresh; pressed again, the person is answered again
@@ -341,13 +360,22 @@ describe("the disk", () => {
     computer = computerWith({ "calm.pendingDeletes": JSON.stringify([{ draft: draftBefore, scope: "this" }]) });
     isOnline = false;
     diskFails = { write: true };
-    await start();
+    const full = await start();
     computer.quit();
-    expect(computer.read("calm.pendingDeletes")).not.toBeNull();
+    expect(full.scope.getState(full.deletions.$waiting)).toEqual([]);
+    expect(mocks.logError).toHaveBeenCalledWith("the deletions of an earlier version stay where they are", { kind: "other", message: "13" });
+    const list = computer.read("calm.pendingDeletes");
+    expect(list).not.toBeNull();
     diskFails = {};
     await start();
     computer.quit();
     expect([computer.read("calm.pendingDeletes"), records().map(({ before }) => before.title)]).toEqual([null, ["Dentist"]]);
+    // the app fell over before the disk heard that the list is erased, and something else waits by now
+    disk.set("other", [...disk.values()][0].replace(/"id":"[0-9a-f]{64}"/, '"id":"other"').replaceAll('"id":"d"', '"id":"l"'));
+    computer = computerWith({ "calm.pendingDeletes": list as string });
+    const twice = await start();
+    expect([records().length, twice.scope.getState(twice.deletions.$waiting).length]).toEqual([2, 2]);
+    disk.delete("other");
     isOnline = true;
     expect((await start()).shown()).toEqual(["Lunch 10"]);
     expect([writes(), records()]).toEqual([["DELETE d of a@x"], []]);
@@ -379,6 +407,7 @@ describe("the disk", () => {
 describe("what is deleted takes no change", () => {
   it.each<[string, (app: Awaited<ReturnType<typeof start>>, e: CalendarEvent) => Promise<unknown>]>([
     ["a save of a form opened before", (app, e) => app.save(e, { title: "Surgeon" })],
+    ["a save to another calendar", (app, e) => app.save(e, { calendarId: CALENDARS[1].id })],
     ["a drag", (app, event) => app.run(app.editor.eventMoved, { event, start: event.end, end: new Date(+event.end + 60_000) })],
     ["a color", (app, event) => app.run(app.editor.eventPatched, { event, patch: { colorId: "5" } })],
     ["an answer", (app, event) => allSettled(app.editor.rsvpFx, { scope: app.scope, params: { event, status: "declined" } })],
@@ -421,6 +450,7 @@ describe("what is deleted takes no change", () => {
     const app = await start();
     await app.choose(app.find("Dentist"));
     await app.save(app.find("Lunch"), { title: "Late lunch" });
+    expect([app.scope.getState(app.bar.$undo)?.title, writes()]).toEqual(["Dentist", ["PATCH l of a@x"]]);
     await app.save(app.find("Lunch") ?? app.find("Late lunch"), { id: undefined, originalCalendarId: undefined, title: "New" });
     expect(app.shown()).toEqual(["Late lunch 10", "New 10"]);
   });
@@ -444,6 +474,9 @@ describe("a deletion right after a save the screen does not show yet", () => {
     expect(app.shown()).toEqual(["Yoga 7", "Yoga at the park 14", "Yoga at the park 21", "Yoga at the park 28"]);
     await app.remove(late);
     expect([app.shown().length, app.error(), records()]).toEqual([4, app.t.errors.occurrenceDeleteDroppedBySplit("Yoga"), []]);
+    // the days before stay in the old series
+    await app.remove(app.find("Yoga", 7));
+    expect(app.shown()).toEqual(["Yoga at the park 14", "Yoga at the park 21", "Yoga at the park 28"]);
   });
 });
 
@@ -527,8 +560,15 @@ describe("a meeting of two accounts", () => {
     const app = await start();
     const meeting = app.find("Planning");
     await app.signIn(A);
+    // another one waits before it on the disk
+    isOnline = false;
+    google[A].push(event("d", "Dentist", 11));
+    await app.remove({ ...meeting, key: "d", id: "d", title: "Dentist" });
+    isOnline = true;
+    refusals = { d: BUSY };
     await app.remove({ ...meeting, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
-    expect([writes(), records()[0].copies.map(({ state }) => state)]).toEqual([["DELETE m of a@x"], ["done", "waiting"]]);
+    expect([writes(), records()[1].copies.map(({ state }) => state)]).toEqual([["DELETE m of a@x"], ["done", "waiting"]]);
+    refusals = {};
     // the invitation is accepted again on the phone: the deletion will never go there
     meet("boss@x");
     await app.refresh();
@@ -588,8 +628,30 @@ describe("a save of a series", () => {
     await save();
     expect([app.scope.getState(app.bar.$undo), writes()[0]]).toEqual([null, `DELETE ${idOf(14)} of a@x`]);
     await app.choose(app.find("Lunch"));
-    await save();
-    expect(app.scope.getState(app.bar.$undo)?.title).toBe("Lunch");
+    await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
+    expect([app.scope.getState(app.bar.$undo)?.title, google[A][0].summary]).toEqual(["Lunch", "Yoga at the park"]);
+  });
+
+  it("a save of one day sends no deletion of the others", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    await app.choose(app.find("Yoga", 14));
+    await app.save(first, { title: "Yoga at the park" });
+    expect([app.scope.getState(app.bar.$undo)?.title, writes()]).toEqual(["Yoga", [`PATCH ${idOf(7)} of a@x`]]);
+  });
+
+  it.each([["timed", yoga()], ["all-day", yoga({ start: { date: "2030-01-07" }, end: { date: "2030-01-08" } })]])("of two with the following days the earliest goes first, and nothing is left for the other: %s", async (_, series) => {
+    google[A] = [series];
+    const app = await start();
+    const first = app.find("Yoga", 7) ?? app.find("Yoga");
+    const [early, late] = [1, 2].map((i) => app.scope.getState(app.events.$events)[i]);
+    isOnline = false;
+    await app.remove(late, "following");
+    await app.remove(early, "following");
+    isOnline = true;
+    await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
+    expect(writes()).toEqual(["PATCH s of a@x", "PATCH s of a@x"]);
   });
 
   it("is not made when one of them cannot go, and says why", async () => {
@@ -738,6 +800,29 @@ describe("the statistics", () => {
     const app = await start();
     await app.remove({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
     expect(counted()).toEqual([["event_deleted", {}]]);
+  });
+
+  it("count one that was deleted on the phone too, and one of two accounts once, however late the second answers", async () => {
+    google[A] = [event("d", "Dentist", 9), event("m", "Planning", 10, { organizer: { email: "boss@x" } })];
+    google[B] = [event("m", "Planning", 10, { organizer: { email: "boss@x" } })];
+    const app = await start();
+    const [dentist, meeting] = [app.find("Dentist"), app.find("Planning")];
+    google[A][0] = { id: "d", status: "cancelled" };
+    await app.remove(dentist);
+    expect(counted()).toEqual([["event_deleted", {}]]);
+    await app.signIn(A);
+    await app.remove({ ...meeting, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
+    await app.signIn(A, B);
+    expect([counted().length, google[B]]).toEqual([2, []]);
+  });
+
+  it("count one that would have to be cut at another place, as dates were added before it", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    google[A][0].recurrence = [...(google[A][0].recurrence as string[]), "RDATE:20300102T090000Z"];
+    await app.remove(first, "following");
+    expect([counted(), writes()]).toEqual([[["pending_delete", { outcome: "dropped_series_cut" }]], []]);
   });
 
   it("count a deletion that met a series changed since, with nothing of the event", async () => {

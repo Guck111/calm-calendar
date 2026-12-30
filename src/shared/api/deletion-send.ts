@@ -62,6 +62,7 @@ const standsAt = async (address: Address, asked: How): Promise<Stands> => {
   const { calendarId, id, day } = address;
   if (day) return dayStandsAt(address, day, asked);
   const event = await read(calendarId, id, asked.isListed);
+  // Stryker disable next-line StringLiteral: any word but "empty"
   if (!isAlive(event)) return event ? "empty" : "not found";
   return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event, asked.until);
 };
@@ -75,6 +76,7 @@ const dayStandsAt = async (address: Address, { series: id, from, zone: before }:
   const isThere = chosen?.recurringEventId === id;
   // the account may be invited to this day alone and not see the series
   if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen, until);
+  // Stryker disable next-line StringLiteral: any word but "empty"
   if (!isAlive(series)) return series ? "empty" : "not found";
   const zone = knownZone((series.start as EventTime).timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));

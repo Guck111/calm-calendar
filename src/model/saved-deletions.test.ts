@@ -38,6 +38,7 @@ describe("the list of an earlier version", () => {
     const ids = async () => (await deletionsBefore(list)).map(({ id }) => id);
     expect(await ids()).toEqual(await ids());
     expect(new Set(await ids()).size).toBe(4);
+    for (const id of await ids()) expect(id).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("that is damaged gives the deletions that are whole", async () => {
