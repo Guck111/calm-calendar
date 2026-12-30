@@ -8,6 +8,12 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **A link to GitHub in Settings → Help**: "Problems and ideas on GitHub" opens the list of issues of the project in your browser.
 
+### Changed
+
+- **What you delete stays off the screen, also without a connection**: an event deleted offline used to come back until the network did, and it looked as if nothing had been deleted. Now it is gone at once and leaves Google when it can, also after you restart the app or the computer. Such an event takes no changes until you bring it back with "Undo".
+- **If an event has become a different one in Google, it is not deleted**: for example, you deleted Monday's lesson offline, and on your phone the lessons were moved to another hour. The app leaves it, shows it and says why.
+- **No cancellation emails about meetings that are over**: when you delete a past meeting, its guests are not written to.
+
 ### Fixed
 
 - **Search no longer finds an event you have just deleted**: while the "Undo" bar was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and "Undo" puts it back.
