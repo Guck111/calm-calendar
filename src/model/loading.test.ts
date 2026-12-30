@@ -46,6 +46,7 @@ import {
   reloadRequested,
   rereadRequested,
 } from "./events";
+import { $lang } from "./locale";
 import { deletionAnswered, deletionChosen, deletionTakenBack } from "./deletions";
 import { deletionFor } from "./deletions.test-utils";
 import "./deletions-send";
@@ -189,6 +190,21 @@ describe("what the events store shows", () => {
     await allSettled(deletionTakenBack, { scope, params: "a" });
     await load(scope);
     expect(scope.getState($events).map((e) => e.key)).toEqual(["a"]);
+  });
+
+  it("gone in Google together with others, it does not come back when its deletion is over", async () => {
+    const scope = scopeWith([a, copy]);
+    await choose(scope, a);
+    await load(scope);
+    await allSettled(eventsChanged, { scope, params: deleted({ calendarId: a.calendarId, id: a.id }, { calendarId: "c", id: "other" }) });
+    await allSettled(deletionAnswered, { scope, params: { id: "a" } });
+    expect(scope.getState($events)).toEqual([copy]);
+  });
+
+  it("the events of a calendar that another language does not have go before the new ones are read", async () => {
+    const scope = fork({ values: [[$loadedEvents, [a]]], handlers: [noRetry, [fetchEventsFx, () => new Promise(() => {})]] });
+    void allSettled($lang, { scope, params: "en" });
+    expect(scope.getState($events)).toEqual([]);
   });
 
   it("when the deletion is over, the list is taken as is", async () => {

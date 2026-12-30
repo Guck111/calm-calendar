@@ -470,12 +470,12 @@ describe("what is deleted takes no change", () => {
 
 describe("a deletion right after a save the screen does not show yet", () => {
   it("of an event taken to another calendar goes from there, though nothing can be read since", async () => {
-    google[A] = [event("d", "Dentist", 9)];
+    google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)];
     const app = await start();
     areEventsRead = false;
     await app.save(app.find("Dentist"), { calendarId: CALENDARS[1].id });
     await app.remove(app.find("Dentist"));
-    expect([app.shown(), google.sport, app.error()]).toEqual([[], [], null]);
+    expect([app.shown(), app.find("Lunch").calendarId, google.sport, app.error()]).toEqual([["Lunch 10"], CALENDARS[0].id, [], null]);
   });
 
   it("of a day that went to the new series is not taken: the day is of another series now, and the person is told to delete it again", async () => {
@@ -671,6 +671,18 @@ describe("a save of a series", () => {
     isOnline = true;
     await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
     expect(writes()).toEqual(["PATCH s of a@x", "PATCH s of a@x"]);
+  });
+
+  it("the bar of another event stays when one that waited before is sent", async () => {
+    google[A] = [yoga(), event("l", "Lunch", 10)];
+    const app = await start();
+    const [first, day, lunch] = [app.find("Yoga", 7), app.find("Yoga", 14), app.find("Lunch")];
+    isOnline = false;
+    await app.remove(day);
+    await app.choose(lunch);
+    isOnline = true;
+    await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
+    expect([app.scope.getState(app.bar.$undo)?.title, writes()[0]]).toEqual(["Lunch", `DELETE ${idOf(14)} of a@x`]);
   });
 
   it("is not made when one of them cannot go, and says why", async () => {
