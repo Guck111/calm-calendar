@@ -237,7 +237,8 @@ describe("a deletion", () => {
     const lost = app.count(app.auth.sessionLost);
     refusals = { d: { kind: "not_signed_in", message: "" } };
     await app.remove(app.find("Dentist"));
-    expect([lost.mock.calls.length, app.shown(), records().length]).toEqual([1, ["Lunch 10"], 1]);
+    // the account counts as signed in all the same: it is not asked in a circle
+    expect([lost.mock.calls.length, app.shown(), records().length, writes().length]).toEqual([1, ["Lunch 10"], 1, 1]);
   });
 
   it("before Google has listed the calendars nothing is asked: a calendar not known yet would look like a lost one", async () => {
@@ -597,6 +598,43 @@ describe("a save of a series", () => {
   });
 });
 
+describe("a calendar two accounts have", () => {
+  const TEAM = [A, B].map((account) => calendar(account, "team"));
+  beforeEach(() => {
+    CALENDARS.push(...TEAM);
+    google.team = [yoga(), event("d", "Dentist", 9)];
+  });
+  afterEach(() => void CALENDARS.splice(-TEAM.length));
+  const seen = (app: Awaited<ReturnType<typeof start>>) => app.shown().filter((title) => title.startsWith("Dentist"));
+
+  it("an event deleted in one is hidden in the other too, also once the first has signed out, and Undo shows it in both", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    expect(seen(app)).toEqual([]);
+    await app.undo();
+    expect(seen(app)).toEqual(["Dentist 9", "Dentist 9 of b@x"]);
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    isOnline = true;
+    await app.signIn(B);
+    expect([seen(app), writes()]).toEqual([[], []]);
+    await app.signIn(A, B);
+    expect([seen(app), writes()]).toEqual([[], ["DELETE d of a@x"]]);
+  });
+
+  it("a series is saved through one after the deletion of its day through the other has gone; a form in which nothing was changed sends nothing", async () => {
+    const app = await start();
+    const [first, day] = [app.find("Yoga", 7, B), app.find("Yoga", 14)];
+    await app.choose(day);
+    const recurrence = google.team[0].recurrence as string[];
+    await app.save(first, { recurrence, originalRecurrence: recurrence }, "following");
+    expect([writes(), app.scope.getState(app.bar.$undo)?.title]).toEqual([[], "Yoga"]);
+    await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
+    expect(writes()[0]).toBe(`DELETE ${idOf(14)} of a@x`);
+  });
+});
+
 describe("a sign-out", () => {
   beforeEach(() => void (google[A] = [event("d", "Dentist", 9)]));
 
@@ -639,6 +677,15 @@ describe("the statistics", () => {
     isOnline = true;
     await app.refresh();
     await app.refresh();
+    expect(counted()).toEqual([["event_deleted", {}]]);
+  });
+
+  it("count a meeting that is gone though its copy in another account was refused", async () => {
+    const meeting = event("m", "Planning", 9, { organizer: { email: "boss@x" } });
+    [google[A], google[B]] = [[meeting], [{ ...meeting }]];
+    refusals = { "m of b@x": FORBIDDEN };
+    const app = await start();
+    await app.remove({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
     expect(counted()).toEqual([["event_deleted", {}]]);
   });
 
