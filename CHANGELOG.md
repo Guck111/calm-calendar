@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **You see at once why a file was not uploaded**: when "Upload from computer" failed, for example without internet, the message was hidden behind the bar with "Save" until you scrolled the form. Now it is in that bar, always in view.
+
 ## 0.21.5 — 2026-12-30
 
 ### Added

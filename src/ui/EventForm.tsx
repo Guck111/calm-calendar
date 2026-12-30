@@ -17,7 +17,7 @@ import {
   $sharedOccurrence,
 } from "@/model/editor";
 import { remindInQuietChange } from "@/model/event-draft";
-import { $askShare, saveRequested, $uploading } from "@/model/upload";
+import { $askShare, saveRequested, $uploadError, $uploading } from "@/model/upload";
 import { DEMO } from "@/shared/api/demo";
 import { draftInstant, draftZone } from "@/shared/api/google-events";
 import { splitRef } from "@/shared/api/ref";
@@ -216,7 +216,7 @@ const usesMore = (d: EventDraft): boolean =>
 export const EventForm = () => {
   // "More" was expanded or collapsed manually: remember it for this event while the form is open
   const [toggled, setToggled] = useState<{ key: string; open: boolean } | null>(null);
-  const [draft, error, busy, writable, byId, ask, series, askShare, uploading, onlyThis, shared] = useUnit([
+  const [draft, error, busy, writable, byId, ask, series, askShare, uploading, uploadError, onlyThis, shared] = useUnit([
     $draft,
     $editorError,
     $busy,
@@ -226,6 +226,7 @@ export const EventForm = () => {
     $series,
     $askShare,
     $uploading,
+    $uploadError,
     $onlyThisOccurrence,
     $sharedOccurrence,
   ]);
@@ -395,9 +396,10 @@ export const EventForm = () => {
         </div>
       )}
 
-      {/* pinned to the bottom of the form window: "Save" is visible no matter how many fields are open */}
+      {/* pinned to the bottom of the form window: "Save" and the errors are visible no matter how many fields are open */}
       <div className={s.footer}>
         {error && <p className={s.error} role="alert">{error}</p>}
+        {uploadError && <p className={s.error} role="alert">{uploadError}</p>}
         {askShare ? (
           <SharePrompt />
         ) : ask ? (
