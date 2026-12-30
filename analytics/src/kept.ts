@@ -56,7 +56,9 @@ export async function kept<T>(db: Reader, key: string, now: number, count: (db: 
   const { reader, rowsRead } = metered(db);
   const numbers = await count(reader);
   try {
-    await db.prepare("UPDATE pages SET rows_read = ?2, numbers = ?3 WHERE rowid = ?1").bind(reserved.id, rowsRead(), JSON.stringify(numbers)).run();
+    // the rows first and on their own: they are spent even when the numbers are too large to keep
+    await db.prepare("UPDATE pages SET rows_read = ?2 WHERE rowid = ?1").bind(reserved.id, rowsRead()).run();
+    await db.prepare("UPDATE pages SET numbers = ?2 WHERE rowid = ?1").bind(reserved.id, JSON.stringify(numbers)).run();
   } catch (error) {
     console.error("statistics: the numbers of a page were not kept", error);
   }

@@ -1,3 +1,4 @@
+import { waitUntil } from "cloudflare:workers";
 import { hasAccess } from "./access";
 import { ALERTS_CRON, checkAlerts, forgetOldAlerts } from "./alerts";
 import { renderDashboard, sectionOf } from "./dashboard";
@@ -130,7 +131,10 @@ async function dashboard(request: Request, env: Env, section: Section): Promise<
   }
   if (!(await hasAccess(request, env))) return new Response(null, { status: 403 });
   const url = new URL(request.url);
-  const html = await renderDashboard(env, url, section, Date.now());
+  const rendering = renderDashboard(env, url, section, Date.now());
+  // a visitor who leaves or reloads does not cut the count short: its rows would be spent for nothing
+  waitUntil(rendering);
+  const html = await rendering;
   if (html === null) {
     const { spent } = TEXTS[parseLang(url.searchParams.get("lang"))];
     return new Response(spent, { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });

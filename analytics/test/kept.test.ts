@@ -73,6 +73,15 @@ describe("the numbers of a page", () => {
     error.mockRestore();
   });
 
+  it("write down the rows read even when the numbers could not be kept", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await active("a");
+    const db: Reader = { prepare: (sql) => env.DB.prepare(sql.replace("SET numbers", "SET nothing")), batch: env.DB.batch.bind(env.DB) };
+    expect(await kept(db, "overview", NOON, countEvents)).toEqual({ numbers: 1, countedAt: NOON });
+    expect(await spent()).toBeLessThan(10);
+    error.mockRestore();
+  });
+
   it("leave the rows spent when the count failed, and the numbers before it shown", async () => {
     await read(NOON);
     const failing = () => kept(env.DB, "overview", NOON + KEPT_MS, () => Promise.reject(new Error("D1 is away")));
