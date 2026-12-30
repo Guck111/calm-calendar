@@ -626,10 +626,24 @@ fn every_click_on_a_reminder_notification_is_queued_and_opens_the_day_of_its_eve
 }
 
 #[test]
-fn a_link_with_a_day_counts_as_a_click_on_a_notification_and_any_other_start_only_shows_the_window() {
+fn a_start_handed_over_with_a_wrong_link_does_nothing() {
+    let app = FakeApp::new("link-refused");
+    for args in crate::link::tests::refused() {
+        assert!(!crate::link::handed_over(&app, &args, || panic!("a waiting quit was called off")));
+    }
+    app.work();
+    assert!(app.shown_days().is_empty());
+    assert!(app.queued().is_empty());
+}
+
+#[test]
+fn a_start_handed_over_with_a_day_counts_as_a_click_on_a_notification_and_any_other_only_shows_the_window() {
     let app = FakeApp::new("link-opened");
-    crate::link::opened(&app, Some("2026-11-05".into()));
-    crate::link::opened(&app, None);
+    let mut called_off = 0;
+    for args in [&["calmcalendar:open?day=2026-11-05"], &["--hidden"]] {
+        assert!(crate::link::handed_over(&app, &crate::link::tests::started_with(args), || called_off += 1));
+    }
+    assert_eq!(called_off, 2);
     app.work();
     assert_eq!(app.shown_days(), [Some("2026-11-05".into()), None]);
     assert_eq!(app.queued(), ["notification_clicked"]);

@@ -642,6 +642,8 @@ fn webview2_ready() -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // first of all: nothing may read what a wrong link brought
+    let Ok(asked_day) = link::launch() else { return };
     logging::install_panic_hook();
     #[cfg(windows)]
     if store::is_store_build() && !webview2_ready() {
@@ -652,12 +654,12 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.manage(pages::Pages::default()).plugin(pages::plugin());
     builder
+        .manage(link::without_link(tauri::Env::default(), asked_day.as_deref()))
         // a second launch (e.g. from a shortcut) doesn't create a second instance, but shows the window
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            quit::call_off(app);
-            let launch = link::read(args);
-            link::opened(app, launch.day);
-            updater::started_again(app, launch.args);
+            if link::handed_over(app, &args, || quit::call_off(app)) {
+                updater::started_again(app, args);
+            }
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -682,7 +684,7 @@ pub fn run() {
         .manage(held::Held::default())
         .manage(mine::Mine::default())
         .manage(resent::Unheard::default())
-        .setup(|app| {
+        .setup(move |app| {
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
             logging::lifecycle(logging::Lifecycle::Started, &details);
             app.manage(Auth::new(app.config().identifier.clone()));
@@ -693,8 +695,7 @@ pub fn run() {
             let first_run = config::is_first_run(app.handle());
             app.manage(FirstRun(first_run));
             let restarted = updater::restarted_after_update(app.handle());
-            let launch = link::launch();
-            let start = windowing::start(launch.args.into_iter(), autostart::launched_at_startup(), restarted);
+            let start = windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);
             // statistics read the autostart switch of this run and count its failure once they are set up
             let autostart = autostart::setup(app.handle());
             link::register(app.handle());
@@ -712,9 +713,8 @@ pub fn run() {
             mine::setup(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
-            // an update starts the app with the arguments it had: that day was opened then
-            if let Some(day) = launch.day.filter(|_| !restarted) {
-                link::opened(app.handle(), Some(day));
+            if asked_day.is_some() {
+                link::opened(app.handle(), asked_day);
             }
             #[cfg(windows)]
             if autostart::is_packaged(app.handle()) {
@@ -1090,23 +1090,18 @@ mod tests {
     fn a_start_handed_over_to_the_running_app_brings_the_update_that_did_not_install() {
         let run = run_source();
         let another_start = &run[run.find("tauri_plugin_single_instance::init(|app, args, _cwd| {").unwrap()..];
-        assert!(another_start[..another_start.find("}))").unwrap()].contains("updater::started_again(app, launch.args);"));
+        assert!(another_start[..another_start.find("}))").unwrap()].contains("updater::started_again(app, args);"));
     }
 
     #[test]
-    fn a_start_by_a_link_opens_its_day_once_the_windows_are_there_and_not_again_after_an_update() {
+    fn a_start_with_a_wrong_link_ends_before_anything_else_and_a_right_one_opens_its_day_once_the_windows_are_there() {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        let first = run.split_once("pub fn run() {").unwrap().1.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with("//"));
+        assert_eq!(first, Some("let Ok(asked_day) = link::launch() else { return };"));
+        assert!(run.contains(".manage(link::without_link(tauri::Env::default(), asked_day.as_deref()))"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("link::register(app.handle());"));
-        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("if let Some(day) = launch.day.filter(|_| !restarted) {\n                link::opened(app.handle(), Some(day));"));
-    }
-
-    #[test]
-    fn no_other_code_reads_the_arguments_a_link_may_have_brought() {
-        for source in [include_str!("lib.rs"), include_str!("updater.rs"), include_str!("windowing.rs"), include_str!("desktop.rs"), include_str!("restart.rs")] {
-            let code = source.split("\nmod tests {").next().unwrap();
-            assert!(!code.contains("env::args"));
-        }
+        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("link::opened(app.handle(), asked_day);"));
     }
 
     #[test]
@@ -1114,7 +1109,7 @@ mod tests {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(run.contains("let restarted = updater::restarted_after_update(app.handle());"));
-        assert!(run.contains("windowing::start(launch.args.into_iter(), autostart::launched_at_startup(), restarted);"));
+        assert!(run.contains("windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("telemetry::setup(app.handle()"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
         assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
@@ -1144,7 +1139,7 @@ mod tests {
         for back in ["show_tray(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {
             assert!(put_back.contains(back), "{back}");
         }
-        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            let launch = link::read(args);\n            link::opened(app, launch.day);"));
+        assert!(run_source().contains("init(|app, args, _cwd| {\n            if link::handed_over(app, &args, || quit::call_off(app)) {"));
         assert!(run_source().contains("\n            quit_ready,\n"));
         assert!(function_source(include_str!("lib.rs"), "\nfn quit_ready(").contains("quit.answered(window.label());"));
     }

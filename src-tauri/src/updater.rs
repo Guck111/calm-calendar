@@ -314,7 +314,7 @@ fn young(age: Duration) -> bool {
 /// that did not install
 pub fn restarted_after_update(app: &AppHandle) -> bool {
     let marked = crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir, now()));
-    shows_window(marked, &NotInstalled::from_args(crate::link::launch().args))
+    shows_window(marked, &NotInstalled::from_args(std::env::args()))
 }
 
 fn shows_window(marked: bool, not_installed: &NotInstalled) -> bool {
@@ -329,7 +329,7 @@ fn now() -> i64 {
 }
 
 pub fn start(app: &AppHandle) {
-    let not_installed = NotInstalled::from_args(crate::link::launch().args);
+    let not_installed = NotInstalled::from_args(std::env::args());
     let code = not_installed.code();
     let source = enabled(&app.config().identifier, crate::autostart::is_packaged(app), crate::store::is_store_build());
     app.manage(Found::<Offer>::default());
@@ -540,7 +540,7 @@ async fn install_found(app: &AppHandle) -> Result<()> {
     if after_install(app, &app.state::<Closing>(), &app.state::<CheckNow>().0, &result) {
         log::warn!("the installer did not start after the app got ready to close: restarting");
         let mut env = app.env();
-        env.args_os = restart_args(crate::link::launch().args.into_iter().map(Into::into).collect(), &update.version);
+        env.args_os = restart_args(env.args_os, &update.version);
         tauri::process::restart(&env);
     }
     result
@@ -593,7 +593,7 @@ async fn install_msi(app: &AppHandle, update: &Update) -> Result<()> {
     let msi = write_installer(&std::env::temp_dir(), &app.package_info().name, &update.version, &bytes)?;
     let exe = std::env::current_exe()?;
     let folder = exe.parent().ok_or_else(|| Error::other("the app has no folder".into()))?;
-    let hidden = crate::link::launch().args.iter().any(|arg| arg == crate::windowing::HIDDEN_ARG);
+    let hidden = std::env::args().any(|arg| arg == crate::windowing::HIDDEN_ARG);
     prepare_exit(app);
     let download = msi.parent().unwrap_or(&msi);
     let app_args = not_installed_args(hidden, &update.version);
@@ -879,7 +879,7 @@ mod tests {
         let install = &install[..install.find("\n}\n").unwrap()];
         let at = |line: &str| install.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(at("let result = ") < at("if after_install(app, &app.state::<Closing>(), &app.state::<CheckNow>().0, &result) {"));
-        assert!(install.contains("env.args_os = restart_args(crate::link::launch().args.into_iter().map(Into::into).collect(), &update.version);\n        tauri::process::restart(&env);"));
+        assert!(install.contains("env.args_os = restart_args(env.args_os, &update.version);\n        tauri::process::restart(&env);"));
     }
 
     #[test]

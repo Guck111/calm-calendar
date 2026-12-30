@@ -61,7 +61,7 @@ To check in a package: Settings → Help → "Open log folder". Expected: Explor
 
 ## Notification link
 
-A click on a notification opens a link of the app (`src-tauri/src/link.rs`). The package names it in its manifest: `calmcalendar-store`, with the link as the only argument ([Start your application by using a protocol](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/desktop-to-uwp-extensions)). The version from GitHub registers its own one, `calmcalendar`, by [the rules for link names](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/aa767914(v=vs.85)).
+A click on a reminder opens a link of the app (`src-tauri/src/link.rs`). The package names it in its manifest: `calmcalendar-store`, with the link as the only argument ([Start your application by using a protocol](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/desktop-to-uwp-extensions)). The versions from GitHub register their own, `calmcalendar` for the .exe and `calmcalendar-msi` for the .msi, as [Registering an Application to a URI Scheme](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/aa767914(v=vs.85)) asks.
 
 Why a link: Windows keeps notifications for days, so by [Microsoft's page](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/win32_tile_badge_notif/respond-to-toast-activations) the app cannot count on being there for the click and needs something Windows can start: a COM server, or a link. Before, the app had neither and heard only the pop-up. That this was the cause is not proven until the check below passes.
 
@@ -70,10 +70,13 @@ Only on a built app can it be seen that the click arrives. For each of the .exe,
 1. Turn on Do not disturb, wait for a reminder of an event on another day than today (an all-day event of tomorrow with a reminder will do), click it in the notification center while the calendar is in the tray. Expected: the calendar opens on the day of the event, one window, no question of Windows.
 2. The same with the app quit from the tray after the reminder has come. Expected: the app starts and opens on that day.
 3. The same with the pop-up, Do not disturb off. "Join" in the notification opens the call and not the calendar.
-4. Started as administrator: a click on the pop-up works as before; one in the notification center is not expected to.
-5. Win+R, `calmcalendar:open?day=2026-02-30`, then `calmcalendar:open?day=2026-12-31&x=1`, then `calmcalendar:x" --hidden` (`calmcalendar-store:` for the Store version). Expected: the calendar only shows, on the day it was on, and the statistics count no click.
-6. The .exe and the Store version both installed: Windows does not ask which one to open.
-7. Uninstall the .exe, then the .msi. Expected: no `HKCU\Software\Classes\calmcalendar` left. For another person of the same computer who used the .msi the key stays until they remove it: Windows Installer clears only the one who uninstalls.
+4. Started as administrator with a confirmation of Windows: a click on the pop-up works as before; one in the notification center is not expected to. Note what happens under the built-in Administrator of Server 2025, where Windows does not ask.
+5. Win+R, with the app running and again with it quit: `calmcalendar:open?day=2026-02-30`, `calmcalendar:open?day=2026-12-31&x=1`, `calmcalendar:x" --hidden` (`calmcalendar-msi:` and `calmcalendar-store:` for the other versions). Expected: nothing opens and nothing changes.
+6. Two versions installed side by side: Windows does not ask which one to open, and after one is uninstalled the reminders of the other still open.
+7. An update of the .exe installed in a run that a click on a reminder has started: the new version opens as after any update, not on the day of that reminder.
+8. After uninstalling: no `calmcalendar` (.exe) and no `calmcalendar-msi` (.msi) in `HKCU\Software\Classes`. For another person of the same computer who used the .msi the key stays: Windows Installer clears only the one who uninstalls.
+
+The notification about a main window that keeps crashing has no day and so no link: only its pop-up can be clicked.
 
 ## Data after an uninstall
 

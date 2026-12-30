@@ -1,47 +1,51 @@
-//! The link of a notification: `calmcalendar:open?day=2026-12-31` opens the calendar on that day.
+//! The link of a reminder's notification: `calmcalendar:open?day=2026-12-31` opens the calendar on that day.
 //!
 //! A click in the notification center does not reach the running app: Windows needs something registered in advance, and
 //! a link is the smallest such thing. Windows starts the app with the link as its argument, and that start hands it over
 //! to the running app (single-instance), or opens the calendar itself.
 //!
-//! Any program and any web page can open the link too, so nothing in it is trusted: only a day in the exact form is
-//! taken, and a start with a link has no other arguments, whatever came with it.
+//! Any program and any web page can open the link too, so nothing in it is trusted: a day in the exact form, alone, opens
+//! the calendar, and a start with any other link ends at once. With the right one the app runs as if it had no arguments.
 
 use crate::desktop::{MainWindow, show_main};
-use tauri::{AppHandle, Runtime};
-use tauri_plugin_log::TimezoneStrategy;
+use tauri::utils::{config::BundleType, platform::bundle_type};
+use tauri::{AppHandle, Env, Runtime};
 
-/// The installers register the first one, the package the second: with both on a computer, Windows would ask each time
-/// which app opens a shared one
-const INSTALLED: &str = "calmcalendar";
-const PACKAGED: &str = "calmcalendar-store";
-const SCHEMES: [&str; 2] = [INSTALLED, PACKAGED];
+/// Each way of installing the app has a link of its own: with several on a computer, none takes or removes the link of
+/// another, and Windows does not ask which one to open. The uninstallers and the manifest name them too
+const EXE: &str = "calmcalendar";
+const MSI: &str = "calmcalendar-msi";
+const PACKAGE: &str = "calmcalendar-store";
+const SCHEMES: [&str; 3] = [EXE, MSI, PACKAGE];
 const OPEN_DAY: &str = ":open?day=";
 
-/// What a start of the app was asked for
+/// A link that is not one of ours, or came with something else
 #[derive(Debug, PartialEq)]
-pub struct Launch {
-    pub args: Vec<String>,
-    /// the day the link of a notification opens
-    pub day: Option<String>,
-}
+pub struct Refused;
 
-pub fn read(args: impl IntoIterator<Item = String>) -> Launch {
-    let mut args: Vec<String> = args.into_iter().collect();
-    if !args.iter().skip(1).any(|arg| is_link(arg)) {
-        return Launch { args, day: None };
+/// The day the arguments of a start ask for, None without a link
+pub fn asked(args: &[String]) -> Result<Option<String>, Refused> {
+    match args {
+        [_, rest @ ..] if rest.iter().any(|arg| is_link(arg)) => match rest {
+            [link] => day_of(link).map(Some).ok_or(Refused),
+            _ => Err(Refused),
+        },
+        _ => Ok(None),
     }
-    let day = match &args[1..] {
-        [link] => day_of(link),
-        _ => None,
-    };
-    args.truncate(1);
-    Launch { args, day }
 }
 
-/// This process. A link may hold what is no Unicode, which `std::env::args` would end the app for
-pub fn launch() -> Launch {
-    read(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()))
+/// What this process was started for. A link may hold what is no Unicode, which `std::env::args` would end the app for
+pub fn launch() -> Result<Option<String>, Refused> {
+    asked(&std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()).collect::<Vec<_>>())
+}
+
+/// What Tauri and its plugins take for the arguments of this process, the updater for the start of the next version too:
+/// a day already opened is not opened again
+pub fn without_link(mut env: Env, day: Option<&str>) -> Env {
+    if day.is_some() {
+        env.args_os.truncate(1);
+    }
+    env
 }
 
 /// Windows takes the name of a link in any case, so one written another way is a link too, though not one of ours
@@ -54,7 +58,7 @@ fn day_of(link: &str) -> Option<String> {
     is_day(day).then(|| day.to_owned())
 }
 
-/// A date of this century as the interface writes it, "2026-12-31"
+/// A date as the interface writes it, "2026-12-31", of this century: a reminder comes at most weeks before its event
 fn is_day(text: &str) -> bool {
     let bytes = text.as_bytes();
     let shaped = bytes.len() == 10
@@ -68,25 +72,40 @@ fn is_in_calendar(text: &str) -> Option<time::Date> {
     time::Date::from_calendar_date(text[..4].parse().ok()?, month, text[8..].parse().ok()?).ok()
 }
 
-/// The link for a notification about this day, without one about today. None: Windows would not bring it to this run of
-/// the app, and only a click on the pop-up can be heard, as `toast::show` does without a link
+/// The link of this copy of the app; a build that is not installed has none
+fn scheme_of(bundle: Option<BundleType>, packaged: bool) -> Option<&'static str> {
+    match bundle {
+        _ if packaged => Some(PACKAGE),
+        Some(BundleType::Nsis) => Some(EXE),
+        Some(BundleType::Msi) => Some(MSI),
+        _ => None,
+    }
+}
+
+fn own_scheme<R: Runtime>(app: &AppHandle<R>) -> Option<&'static str> {
+    scheme_of(bundle_type(), crate::autostart::has_manifest(app))
+}
+
+/// The link for a notification about this day. None: Windows would not bring it to this run of the app, and only a click
+/// on the pop-up can be heard (`toast::show`)
 pub fn to<R: Runtime>(app: &AppHandle<R>, day: Option<&str>) -> Option<String> {
-    let scheme = if crate::autostart::has_manifest(app) { PACKAGED } else { INSTALLED };
-    if !windows_side::reaches_this_run(scheme) {
-        return None;
-    }
-    let today = TimezoneStrategy::UseLocal.get_now().date();
-    Some(link(scheme, day, today))
+    let scheme = own_scheme(app).filter(|scheme| windows_side::reaches_this_run(scheme))?;
+    link(scheme, day?)
 }
 
-fn link(scheme: &str, day: Option<&str>, today: time::Date) -> String {
-    match day.filter(|day| is_day(day)) {
-        Some(day) => format!("{scheme}{OPEN_DAY}{day}"),
-        None => format!("{scheme}{OPEN_DAY}{:04}-{:02}-{:02}", today.year(), u8::from(today.month()), today.day()),
-    }
+fn link(scheme: &str, day: &str) -> Option<String> {
+    is_day(day).then(|| format!("{scheme}{OPEN_DAY}{day}"))
 }
 
-/// A start of the app was handed over to this run, or this run was started by a link
+/// A later start handed its arguments over to this run. With a wrong link nothing happens, `before` neither, and false
+pub fn handed_over(app: &impl MainWindow, args: &[String], before: impl FnOnce()) -> bool {
+    let Ok(day) = asked(args) else { return false };
+    before();
+    opened(app, day);
+    true
+}
+
+/// A day is there only when a notification was clicked, or another program opened the same link
 pub fn opened(app: &impl MainWindow, day: Option<String>) {
     if day.is_some() {
         crate::telemetry::record(app, crate::telemetry::Fact::NotificationOpened);
@@ -94,14 +113,10 @@ pub fn opened(app: &impl MainWindow, day: Option<String>) {
     show_main(app, day);
 }
 
-/// The installed release makes itself the app that opens the link, instead of another copy too. The package has it in
-/// its manifest; other builds leave the link alone
+/// The installed app registers its link at each start; the package has it in its manifest
 pub fn register<R: Runtime>(app: &AppHandle<R>) {
-    let release = crate::updater::release_build(&app.config().identifier, cfg!(debug_assertions));
-    if !release || crate::autostart::is_packaged(app) {
-        return;
-    }
-    if let Err(e) = windows_side::register(INSTALLED) {
+    let Some(scheme) = own_scheme(app).filter(|scheme| *scheme != PACKAGE) else { return };
+    if let Err(e) = windows_side::register(scheme) {
         log::warn!("the link of the notifications was not registered: {e}");
     }
 }
@@ -117,8 +132,12 @@ mod windows_side {
         Ok(format!("\"{}\" \"%1\"", std::env::current_exe()?.display()))
     }
 
+    /// Windows takes the key for a link only with the mark "URL Protocol"
     fn is_ours(scheme: &str) -> bool {
-        let registered = CURRENT_USER.open(format!(r"Software\Classes\{scheme}\shell\open\command")).and_then(|key| key.get_string(""));
+        let registered = CURRENT_USER.open(format!(r"Software\Classes\{scheme}")).and_then(|key| {
+            key.get_string("URL Protocol")?;
+            key.open(r"shell\open\command")?.get_string("")
+        });
         own_command().is_ok_and(|own| registered.is_ok_and(|registered| registered.eq_ignore_ascii_case(&own)))
     }
 
@@ -154,7 +173,7 @@ mod windows_side {
     }
 
     pub fn reaches_this_run(scheme: &str) -> bool {
-        (scheme == super::PACKAGED || is_ours(scheme)) && !has_more_rights_than_the_taskbar()
+        (scheme == super::PACKAGE || is_ours(scheme)) && !has_more_rights_than_the_taskbar()
     }
 }
 
@@ -170,32 +189,21 @@ mod windows_side {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
 
-    const EXE: &str = r"C:\Calm\calm-calendar.exe";
+    const APP: &str = r"C:\Calm\calm-calendar.exe";
+    const DAY: &str = "calmcalendar:open?day=2026-12-31";
 
-    fn started_with(args: &[&str]) -> Launch {
-        read(std::iter::once(EXE).chain(args.iter().copied()).map(str::to_owned))
+    pub(crate) fn started_with(args: &[&str]) -> Vec<String> {
+        std::iter::once(APP).chain(args.iter().copied()).map(str::to_owned).collect()
     }
 
-    fn launch_of(args: &[&str], day: Option<&str>) -> Launch {
-        Launch { args: args.iter().map(|arg| (*arg).to_owned()).collect(), day: day.map(str::to_owned) }
-    }
-
-    #[test]
-    fn a_link_with_a_day_opens_that_day() {
-        for link in ["calmcalendar:open?day=2026-12-31", "calmcalendar-store:open?day=2026-12-31"] {
-            assert_eq!(started_with(&[link]), launch_of(&[EXE], Some("2026-12-31")), "{link}");
-        }
-        assert_eq!(started_with(&["calmcalendar:open?day=2028-02-29"]).day.as_deref(), Some("2028-02-29"));
-    }
-
-    #[test]
-    fn a_link_with_anything_else_is_a_start_without_arguments() {
-        let long = format!("calmcalendar:open?day=2026-12-31{}", "0".repeat(100_000));
-        for link in [
+    /// The arguments of starts that must do nothing
+    pub(crate) fn refused() -> Vec<Vec<String>> {
+        let long = format!("{DAY}{}", "0".repeat(100_000));
+        let links = [
             "calmcalendar:",
             "calmcalendar:open",
             "calmcalendar:open?day=",
@@ -210,14 +218,14 @@ mod tests {
             "calmcalendar:open?day=2026-12-31 ",
             "calmcalendar:open?day=2026-12-31\0",
             "calmcalendar:open?day=2026-12-31T10:00",
-            // no such day
+            // no such day, or none a reminder has
             "calmcalendar:open?day=2026-02-29",
             "calmcalendar:open?day=2026-13-01",
             "calmcalendar:open?day=2026-00-10",
             "calmcalendar:open?day=2026-12-00",
             "calmcalendar:open?day=0000-00-00",
             "calmcalendar:open?day=1999-12-31",
-            "calmcalendar:open?day=9999-12-31",
+            "calmcalendar:open?day=2100-01-01",
             // another form
             "calmcalendar:open?day=2026-1-1",
             "calmcalendar:open?day=20261231",
@@ -227,81 +235,108 @@ mod tests {
             "calmcalendar:open?day=2026-+1-31",
             // digits of other alphabets, in ten bytes too
             "calmcalendar:open?day=20٢٦-2-3",
-            "calmcalendar:open?day=20٢٦-12-31",
             "calmcalendar:open?day=２０２６-12-31",
-            // encoded
+            // encoded, or in another case
             "calmcalendar:open?day=2026%2D12%2D31",
             "calmcalendar:open%3Fday=2026-12-31",
             "CalmCalendar:open?day=2026-12-31",
             "calmcalendar:open?DAY=2026-12-31",
+            "calmcalendar-msi:x",
+            "calmcalendar-store:x",
             long.as_str(),
-        ] {
-            assert_eq!(started_with(&[link]), launch_of(&[EXE], None), "{}", &link[..link.len().min(60)]);
-        }
-    }
-
-    /// Windows puts the link between quotes, and a quote inside of it begins arguments of its own
-    #[test]
-    fn arguments_that_came_with_a_link_are_dropped_with_its_day() {
-        let day = "calmcalendar:open?day=2026-12-31";
-        for args in [
-            [day, "--hidden"],
-            ["--hidden", day],
+        ];
+        // Windows puts the link between quotes, and a quote inside of it begins arguments of its own
+        let with_more = [
+            [DAY, "--hidden"],
+            ["--hidden", DAY],
             ["calmcalendar:", "--update-not-installed=9.9.9:1602"],
             ["CALMCALENDAR:x", "--in-tray"],
-            [day, day],
-            [day, ""],
-        ] {
-            assert_eq!(started_with(&args), launch_of(&[EXE], None), "{args:?}");
+            [DAY, DAY],
+            [DAY, ""],
+        ];
+        links.iter().map(|link| started_with(&[link])).chain(with_more.iter().map(|args| started_with(args))).collect()
+    }
+
+    #[test]
+    fn a_link_with_a_day_opens_that_day() {
+        for scheme in SCHEMES {
+            assert_eq!(asked(&started_with(&[&format!("{scheme}:open?day=2026-12-31")])), Ok(Some("2026-12-31".into())), "{scheme}");
+        }
+        assert_eq!(asked(&started_with(&["calmcalendar:open?day=2028-02-29"])), Ok(Some("2028-02-29".into())));
+    }
+
+    #[test]
+    fn a_link_with_anything_else_or_more_arguments_is_refused() {
+        for args in refused() {
+            assert_eq!(asked(&args), Err(Refused), "{:.200}", format!("{args:?}"));
         }
     }
 
     #[test]
-    fn a_start_without_a_link_keeps_its_arguments() {
+    fn a_start_without_a_link_is_an_ordinary_one() {
         for args in [&[][..], &["--hidden"], &["--hidden", "--update-not-installed=0.20.0:1602"], &["calmcalendar"], &["https://calmcalendar.co.uk/"]] {
-            assert_eq!(started_with(args), launch_of(&[&[EXE], args].concat(), None), "{args:?}");
+            assert_eq!(asked(&started_with(args)), Ok(None), "{args:?}");
         }
-        assert_eq!(read([]), launch_of(&[], None));
+        assert_eq!(asked(&[]), Ok(None));
         // the path of the app is not an argument, however it is named
-        assert_eq!(read(["calmcalendar:x".to_owned(), "--hidden".to_owned()]).args.len(), 2);
+        assert_eq!(asked(&["calmcalendar:x".to_owned(), "--hidden".to_owned()]), Ok(None));
+    }
+
+    #[test]
+    fn the_updater_and_other_plugins_do_not_see_the_link() {
+        let env = |args: &[&str]| {
+            let mut env = Env::default();
+            env.args_os = started_with(args).into_iter().map(Into::into).collect();
+            env
+        };
+        assert_eq!(without_link(env(&[DAY]), Some("2026-12-31")).args_os, [APP]);
+        assert_eq!(without_link(env(&["--hidden"]), None).args_os, [APP, "--hidden"]);
+    }
+
+    prop_compose! {
+        fn dates()(year in 2000..=2099i32, ordinal in 1..=366u16) -> String {
+            let date = time::Date::from_ordinal_date(year, ordinal).or_else(|_| time::Date::from_ordinal_date(year, 365)).unwrap();
+            date.to_string()
+        }
     }
 
     proptest! {
         #[test]
-        fn whatever_a_link_holds_only_a_day_of_the_calendar_comes_out(rest in ".{0,40}", more in proptest::collection::vec(".{0,20}", 0..3)) {
-            let mut args = vec![format!("calmcalendar:{rest}")];
-            args.extend(more);
-            let launch = read(std::iter::once(EXE.to_owned()).chain(args));
-            prop_assert_eq!(launch.args, [EXE]);
-            if let Some(day) = launch.day {
-                prop_assert_eq!(rest, format!("open?day={day}"));
-                prop_assert!(is_in_calendar(&day).is_some());
-            }
+        fn whatever_a_link_holds_only_a_day_alone_is_taken(rest in ".{0,40}") {
+            prop_assert_eq!(asked(&started_with(&[&format!("calmcalendar:{rest}")])), Err(Refused));
         }
 
         #[test]
-        fn the_link_made_for_a_day_opens_that_day(year in 2000..=2099i32, day_of_year in 1..=365u16, packaged: bool) {
-            let date = time::Date::from_ordinal_date(year, day_of_year).unwrap();
-            let day = format!("{:04}-{:02}-{:02}", date.year(), u8::from(date.month()), date.day());
-            let scheme = if packaged { PACKAGED } else { INSTALLED };
-            let other = time::macros::date!(2026 - 01 - 02);
-            prop_assert_eq!(started_with(&[&link(scheme, Some(&day), other)]).day, Some(day.clone()));
-            prop_assert_eq!(started_with(&[&link(scheme, None, date)]).day, Some(day));
+        fn the_link_made_for_a_day_opens_that_day_and_nothing_put_into_it_does(
+            day in dates(), scheme in proptest::sample::select(&SCHEMES[..]), added in "[ -~]", at in any::<proptest::sample::Index>()
+        ) {
+            let link = link(scheme, &day).unwrap();
+            prop_assert_eq!(asked(&started_with(&[&link])), Ok(Some(day)));
+            // after the name of the link: another name is no link of ours
+            let at = scheme.len() + 1 + at.index(link.len() - scheme.len());
+            prop_assert_eq!(asked(&started_with(&[&format!("{}{added}{}", &link[..at], &link[at..])])), Err(Refused));
         }
     }
 
     #[test]
-    fn a_day_the_interface_wrote_wrong_does_not_get_into_the_link() {
-        let today = time::macros::date!(2026 - 01 - 02);
-        assert_eq!(link(INSTALLED, Some("2026-12-31\" x=\""), today), "calmcalendar:open?day=2026-01-02");
+    fn a_day_written_wrong_gets_no_link() {
+        assert_eq!(link(EXE, "2026-12-31\" x=\""), None);
     }
 
     #[test]
-    fn the_package_and_the_uninstallers_name_the_same_links() {
+    fn each_way_of_installing_the_app_has_a_link_of_its_own_and_a_build_that_is_not_installed_has_none() {
+        assert_eq!(scheme_of(Some(BundleType::Nsis), false), Some("calmcalendar"));
+        assert_eq!(scheme_of(Some(BundleType::Msi), false), Some("calmcalendar-msi"));
+        assert_eq!(scheme_of(None, true), Some("calmcalendar-store"));
+        assert_eq!(scheme_of(None, false), None);
+    }
+
+    #[test]
+    fn the_uninstallers_and_the_package_name_the_link_of_their_own_copy() {
+        assert!(include_str!("../nsis/hooks.nsh").contains(&format!(r#"DeleteRegKey HKCU "Software\Classes\{EXE}""#)));
+        assert!(include_str!("../wix/install-dir.wxs").contains(&format!(r#"Key="Software\Classes\{MSI}""#)));
         let manifest = include_str!("../msix/AppxManifest.xml");
-        assert!(manifest.contains(&format!("<uap3:Protocol Name=\"{PACKAGED}\" Parameters=\"&quot;%1&quot;\" />")));
-        assert!(include_str!("../nsis/hooks.nsh").contains(&format!(r#"HKCU "Software\Classes\{INSTALLED}""#)));
-        assert!(include_str!("../wix/install-dir.wxs").contains(&format!(r#"Key="Software\Classes\{INSTALLED}""#)));
+        assert!(manifest.contains(&format!("<uap3:Protocol Name=\"{PACKAGE}\" Parameters=\"&quot;%1&quot;\" />")));
     }
 
     /// A link registered for a test, removed at its end
@@ -317,19 +352,26 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn the_registered_link_starts_this_copy_of_the_app_and_is_taken_from_another_one() {
+    fn the_app_registers_its_link_and_mends_a_broken_entry() {
         let test = TestLink(format!("calmcalendar-test-{}", std::process::id()));
-        let classes = format!(r"Software\Classes\{}", test.0);
-        assert!(!windows_side::reaches_this_run(&test.0));
-        let command = windows_registry::CURRENT_USER.create(format!(r"{classes}\shell\open\command")).unwrap();
-        command.set_string("", "\"C:\\Elsewhere\\calm-calendar.exe\" \"%1\"").unwrap();
-        assert!(!windows_side::reaches_this_run(&test.0));
-
+        let reached = || windows_side::reaches_this_run(&test.0);
+        let reachable = !windows_side::has_more_rights_than_the_taskbar();
+        assert!(!reached());
         windows_side::register(&test.0).unwrap();
-        let exe = std::env::current_exe().unwrap();
-        assert_eq!(command.get_string("").unwrap(), format!("\"{}\" \"%1\"", exe.display()));
-        assert_eq!(windows_side::reaches_this_run(&test.0), !windows_side::has_more_rights_than_the_taskbar());
-        assert_eq!(windows_side::reaches_this_run(PACKAGED), !windows_side::has_more_rights_than_the_taskbar());
-        assert_eq!(windows_registry::CURRENT_USER.open(&classes).unwrap().get_string("URL Protocol").unwrap(), "");
+        assert_eq!(reached(), reachable);
+
+        let key = windows_registry::CURRENT_USER.create(format!(r"Software\Classes\{}", test.0)).unwrap();
+        let command = key.create(r"shell\open\command").unwrap();
+        assert_eq!(command.get_string("").unwrap(), format!("\"{}\" \"%1\"", std::env::current_exe().unwrap().display()));
+        key.remove_value("URL Protocol").unwrap();
+        assert!(!reached());
+        windows_side::register(&test.0).unwrap();
+        assert_eq!(key.get_string("URL Protocol").unwrap(), "");
+
+        command.set_string("", "\"C:\\Gone\\calm-calendar.exe\" \"%1\"").unwrap();
+        assert!(!reached());
+        windows_side::register(&test.0).unwrap();
+        assert_eq!(reached(), reachable);
+        assert_eq!(windows_side::reaches_this_run(PACKAGE), reachable);
     }
 }
