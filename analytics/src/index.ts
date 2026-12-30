@@ -51,7 +51,7 @@ async function store(db: D1Database, batch: Batch, counts: D1PreparedStatement[]
          AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER))`,
   );
   const writes = batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson));
-  await db.batch([...counts, ...writes, ...writeInstallDays(db, batch, country)]);
+  await db.batch([...counts, ...writes, writeInstallDays(db, batch)]);
   await noteRejected(db, today, batch.rejected);
 }
 

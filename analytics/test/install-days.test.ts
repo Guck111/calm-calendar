@@ -39,7 +39,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "install_days", "usage", "rejections", "install_days"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("the days of an install", () => {
@@ -64,8 +64,8 @@ describe("the days of an install", () => {
     let state = 5;
     const random = (below: number) => (state = (state * 48_271) % 2_147_483_647) % below;
     const pick = <T>(values: T[]) => values[random(values.length)];
-    for (let i = 0; i < 40; i++) {
-      const events = Array.from({ length: 1 + random(6) }, () => ({ name: pick(["app_started", "sign_in_ok", "stats_off"]), at: NOW - random(4 * DAY_MS), version: pick(["0.20.0", "0.21.0"]), pkg: pick(["store", "store", "installer"]) }));
+    for (let i = 0; i < 120; i++) {
+      const events = Array.from({ length: 1 + random(6) }, () => ({ name: pick(["app_started", "sign_in_ok", "stats_off"]), at: random(2) ? NOW - random(4 * DAY_MS) : NOW - random(8) * (DAY_MS / 2), version: pick(["0.20.0", "0.21.0"]), pkg: pick(["store", "store", "installer"]) }));
       const country = pick(["PL", "DE", "unknown"]);
       const install = pick([INSTALL, OTHER]);
       expect((await send(events, country, install)).status).toBe(200);
@@ -75,6 +75,12 @@ describe("the days of an install", () => {
     await countInstallDays();
     expect(await rows()).toEqual(written);
     expect(written.length).toBeGreaterThan(10);
+  });
+
+  it("keep the version of an event that came first, as the events do", async () => {
+    await send([{ at: NOW - 1000, version: "0.20.0" }]);
+    await send([{ at: NOW - 1000, version: "0.21.0" }]);
+    expect((await rows()).map((r) => r.version)).toEqual(["0.20.0"]);
   });
 
   it("are written with the events or not at all", async () => {
