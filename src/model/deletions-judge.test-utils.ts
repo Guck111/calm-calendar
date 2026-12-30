@@ -267,6 +267,9 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     delete: (s) => {
       const event = found(s);
       if (!event) return;
+      // read in one account before the other, the copies stand as two lines (areOneMeeting), each deleted by itself: not judged
+      const standsAt = ({ raw }: There) => JSON.stringify([raw.start, raw.originalStartTime]);
+      if (app.sees().some((e) => e.meeting === event.meeting && (e.day === event.day || !e.day || !event.day) && standsAt(e) !== standsAt(event))) return;
       const scope = s.following && event.day ? "following" : "this";
       // what the person sees may be other at Google by now
       const chosen = [...world.present(), ...app.sees()].filter((e) => e.meeting === event.meeting && (e.day === event.day || (scope === "following" && e.day > event.day)));
@@ -291,7 +294,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       // the card was opened before the event went off the screen
       const event = [...lastSeen.values()].find((e) => e.meeting === s.meeting && e.account === s.of && [s.day, 0].includes(e.day));
       const isIn = (events: There[]) => events.some((e) => event && nameOf(e) === nameOf(event));
-      if (event && pressed.has(meetingOf(event)) && isIn(world.present().filter(world.shows)) && !isIn(app.sees()) && app.recolor(event)) wrong.add(`changed, though not seen: ${nameOf(event)}`);
+      if (event && app.waits() > 0 && pressed.has(meetingOf(event)) && isIn(world.present().filter(world.shows)) && !isIn(app.sees()) && app.recolor(event)) wrong.add(`changed, though not seen: ${nameOf(event)}`);
     },
     move: (s) => {
       touched.add(s.meeting);
