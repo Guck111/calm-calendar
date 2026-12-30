@@ -9,7 +9,7 @@ vi.mock(import("@/shared/api/bridge"), async (importOriginal) => ({
 }));
 
 const { TRAVEL_KEY, toCalendarEvent } = await import("@/shared/api/google-events");
-const { deleteOccurrence } = await import("@/shared/api/event-delete");
+const { deleteNow } = await import("@/shared/api/deletion-send.test-utils");
 const { planFollowing } = await import("@/shared/api/series/plan");
 const { saveEditedEvent, saveEvent } = await import("@/shared/api/event-save");
 const { applyChange, duplicateDraft, fromEvent, remindInQuietChange } = await import("./event-draft");
@@ -208,7 +208,7 @@ describe("guests", () => {
     expect(call("POST")?.[3]).toEqual({ sendUpdates: "all" });
     googleRequest.mockClear();
     googleRequest.mockResolvedValue({ id: "e" });
-    await deleteOccurrence(fromEvent(meeting()), "this");
+    await deleteNow(fromEvent(meeting()), "this");
     expect(call("DELETE")?.[3]).toEqual({ sendUpdates: "all" });
   });
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "@/shared/api/cache";
 import { forgetFeeds } from "@/shared/api/feeds";
 import { comingDays, gridOf, received, type SharedSchedule } from "@/shared/api/schedule";
-import type { AppError } from "@/shared/api/types";
+import type { AppError, CalendarEvent } from "@/shared/api/types";
 import { saveFormatSetting } from "@/shared/i18n";
 import { addDays, localTimeZone, startOfDay, startOfMonth, type DateRange } from "@/shared/lib/date";
 import { appStarted, sessionLost, signOutFx } from "./auth";
@@ -14,7 +14,9 @@ import { calendarToggled } from "./calendars";
 import { connectionChanged } from "./connection";
 import { feedAdded } from "./display";
 import { localeChanged } from "./locale";
-import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, refreshRequested, rereadRequested, type Hidden } from "./events";
+import { deletionChosen, deletionTakenBack } from "./deletions";
+import { deletionFor } from "./deletions.test-utils";
+import { calendarsTouched, copiesLagFx, eventsChanged, refreshRequested, rereadRequested } from "./events";
 import { retryFx } from "./sync";
 import { $now, $today, dateSelected, minuteTicked } from "./view";
 import { scheduleAsked, windowsShown } from "./schedule";
@@ -259,10 +261,10 @@ describe("events for the small windows", () => {
 
   it("go without the one whose deletion waits for Undo, and with it again after Undo", async () => {
     const scope = await started();
-    const hidden: Hidden = { key: "k", copies: [], calendarId: id("team"), id: "Standup" };
-    scopeBind(eventsHidden, { scope })([hidden]);
+    const deletion = deletionFor((last().events ?? []).find((e) => e.title === "Standup") as CalendarEvent);
+    scopeBind(deletionChosen, { scope })(deletion);
     expect(titles(last().events)).toEqual(["Dinner"]);
-    scopeBind(eventsRestored, { scope })({ hidden, events: [] });
+    await allSettled(deletionTakenBack, { scope, params: deletion.id });
     expect(titles(last().events)).toEqual(["Dinner", "Standup"]);
   });
 

@@ -158,7 +158,7 @@ describe("series occurrence", () => {
     expect(calls.del).toHaveLength(0);
     await allSettled(deleteClicked, { scope });
     await allSettled(scopeChosen, { scope, params: "this" });
-    expect(calls.del).toMatchObject([{ scope: "this", draft: { id: "w_20261111" } }]);
+    expect(calls.del).toMatchObject([{ scope: "this", event: { id: "w_20261111" } }]);
   });
 
   it("a changed rule is detected", async () => {
