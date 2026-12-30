@@ -51,6 +51,7 @@ $pending.reset(movedOverDelete);
 
 // --- one attempt ---
 
+// Stryker disable next-line ConditionalExpression: one that waits nowhere has nothing to send, this only spares a walk
 const isWaiting = ({ copies }: Deletion): boolean => copies.some(({ state }) => state === "waiting");
 /** the deletion as it is now, if it still may go */
 const nowFx = attach({
@@ -81,6 +82,7 @@ const attemptFx = attach({
     const [refusal] = sent.refused;
     // nothing failed: Google was not asked, for want of a sign-in
     const silent = splitRef((sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0]).calendarId).account;
+    // Stryker disable next-line StringLiteral: the words are what the person sees
     const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: silent };
     return {
       deletion, left, other, errors, why,
@@ -111,7 +113,8 @@ answered.watch(({ errors }) => {
 });
 /** counted once, when the first of its copies is gone */
 answered.filter({ fn: ({ deletion, isDeleted }) => isDeleted && !deletion.copies.some(({ state }) => state === "done") }).watch(() => track("event_deleted", {}));
-answered.filter({ fn: ({ other }) => other?.why === "moved" || other?.why === "changed" }).watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
+// Stryker disable next-line OptionalChaining: an error in a step counts nothing either
+answered.filterMap(({ other }) => other?.why).filter({ fn: (why) => why !== "series" && why !== "single" }).watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
 
 // --- one after another ---
 
@@ -126,9 +129,9 @@ sample({ clock: accountsAnswered, fn: () => undefined, target: erasedAgain });
 const $queue = createStore<string[]>([])
   // the person has just let it go: it does not wait for the ones from before
   .on(barEnded, (queue, id) => [id, ...queue])
-  .on(calendarsCame, (queue, due) => [...queue, ...due.map(({ id }) => id).filter((id) => !queue.includes(id))])
+  .on(calendarsCame, (queue, due) => [...new Set([...queue, ...due.map(({ id }) => id)])])
   // Google asks for a pause: the others wait for the next time as well
-  .on(answered.filter({ fn: ({ errors }) => errors.some(overLimit) }), () => []);
+  .reset(answered.filter({ fn: ({ errors }) => errors.some(overLimit) }));
 const queuedFx = attach({ effect: attemptFx });
 const $isBusy = createStore(false).reset(queuedFx.finally);
 const next = sample({

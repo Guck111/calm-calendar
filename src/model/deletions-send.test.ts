@@ -238,6 +238,7 @@ describe("a deletion", () => {
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     await app.remove(dentist);
     expect([app.shown(), app.error(), writes(), records()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], app.t.errors.deleteDroppedAsSeries("Dentist"), [], []]);
+    expect(mocks.track).not.toHaveBeenCalledWith("pending_delete", expect.anything());
   });
 
   it.each<[string, () => void, "this" | "following", (t: Awaited<ReturnType<typeof start>>["t"]) => string]>([
@@ -250,6 +251,7 @@ describe("a deletion", () => {
     change();
     await app.remove(day, days);
     expect([app.error(), writes(), records()]).toEqual([why(app.t), [], []]);
+    expect(mocks.track.mock.calls.filter(([name]) => name === "pending_delete")).toHaveLength(days === "following" ? 1 : 0);
   });
 
   it("an expired sign-in met on the way asks for a new one; the deletion waits for it", async () => {
@@ -374,7 +376,8 @@ describe("the disk", () => {
     disk.set("other", [...disk.values()][0].replace(/"id":"[0-9a-f]{64}"/, '"id":"other"').replaceAll('"id":"d"', '"id":"l"'));
     computer = computerWith({ "calm.pendingDeletes": list as string });
     const twice = await start();
-    expect([records().length, twice.scope.getState(twice.deletions.$waiting).length]).toEqual([2, 2]);
+    expect(twice.scope.getState(twice.deletions.$waiting).map(({ deletion }) => deletion.id).sort()).toEqual([...disk.keys()].sort());
+    expect(disk.size).toBe(2);
     disk.delete("other");
     isOnline = true;
     expect((await start()).shown()).toEqual(["Lunch 10"]);
@@ -503,6 +506,13 @@ describe("several that wait", () => {
     const reread = app.count(app.events.rereadRequested);
     await app.refresh();
     expect([writes(), most, app.shown(), records()]).toEqual([["DELETE d of a@x", "DELETE l of a@x", "DELETE w of a@x"], 1, [], []]);
+    expect(reread).toHaveBeenCalledTimes(1);
+    // the next one gets no answer: there is nothing new to read
+    google[A] = [event("t", "Tea", 12)];
+    await app.refresh();
+    const tea = app.find("Tea");
+    isOnline = false;
+    await app.remove(tea);
     expect(reread).toHaveBeenCalledTimes(1);
   });
 

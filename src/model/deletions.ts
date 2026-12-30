@@ -30,6 +30,7 @@ const LIST_BEFORE = "calm.pendingDeletes";
 const takenOver = async (): Promise<Deletion[]> => {
   const before = await deletionsBefore(readJson<unknown>(LIST_BEFORE, null));
   try {
+    // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the id of no record
     if (before.length) await writeMine(before, []);
     removeJson(LIST_BEFORE);
     return before;
@@ -88,6 +89,7 @@ sample({ clock: chosen, filter: ({ isKept }) => isKept, fn: ({ deletion }) => de
 const changedOnDisk = sample({
   clock: deletionAnswered,
   source: $waiting,
+  // Stryker disable next-line OptionalChaining: an error in a step writes nothing either
   fn: (list, { left }) => list.find(({ deletion }) => deletion === left)?.deletion,
 }).filterMap((left) => left);
 sample({ clock: changedOnDisk, target: noteFx });
