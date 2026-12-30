@@ -50,7 +50,7 @@ const isAlive = (event: FullEvent | undefined): event is FullEvent => event !== 
 /** by the clock of the series, not of the computer */
 const dateOf = (from: From, zone: string): string => ("day" in from ? from.day : toDateKey(wallClock(new Date(from.at), zone)));
 
-const isSeries = (event: FullEvent): boolean => event.recurrence !== undefined && event.recurrence.length > 0;
+const isSeries = (event: FullEvent): boolean => (event.recurrence?.length ?? 0) > 0;
 const emailsOf = ({ organizes }: Address, event: FullEvent) => ((organizes ?? organizesIt(event)) ? { sendUpdates: "all" } : undefined);
 /** nobody is written to about a meeting that is over, for the person when they deleted it and in Google now */
 // Stryker disable next-line EqualityOperator: one millisecond of all

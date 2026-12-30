@@ -212,6 +212,8 @@ describe("one day of a series", () => {
   it("of a series made a single event is another one", async () => {
     google[A] = [event(18, { id: "s" })];
     expect(await send([day(18)])).toEqual({ ...done(), ends: { other: { why: "single" } } });
+    google[A][0].recurrence = null;
+    expect(await send([day(18)])).toEqual({ ...done(), ends: { other: { why: "single" } } });
   });
 
   it("whose series the account does not see is deleted by itself", async () => {
