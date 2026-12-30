@@ -2,7 +2,7 @@
 // the bar with "Undo" waits for its end; the others go each time Google answers for the calendars of the accounts, one
 // after another.
 import { attach, createEffect, createEvent, createStore, merge, sample, scopeBind } from "effector";
-import { overLimit } from "@/shared/api/bridge";
+import { isTransient, overLimit } from "@/shared/api/bridge";
 import { isFrom } from "@/shared/api/changes";
 import { DEMO } from "@/shared/api/demo";
 import { sendDeletion } from "@/shared/api/deletion-send";
@@ -163,7 +163,7 @@ const dueInFx = attach({
   effect: (waiting, { recurringEventId, calendarId }: Placed): Deletion[] => {
     const isInSeries = ({ state, day, ...copy }: Deletion["copies"][number]) =>
       state === "waiting" && day?.series === recurringEventId && sameCalendar(copy.calendarId, calendarId);
-    const from = ({ copies: [{ day }] }: Deletion): number => Number(new Date(Object.values((day as NonNullable<typeof day>).from)[0] as string | number));
+    const from = ({ copies }: Deletion): number => Number(new Date(Object.values(copies.find(isInSeries)?.day?.from ?? {})[0] as string | number));
     const later = ({ scope }: Deletion): number => Number(scope !== "following");
     return waiting.flatMap(({ deletion, leaves }) => (!leaves && !deletion.over && deletion.copies.some(isInSeries) ? [deletion] : [])).sort((a, b) => later(a) - later(b) || from(a) - from(b));
   },
@@ -185,24 +185,31 @@ saveFx.use(async ({ draft, scope }) => {
 
 // --- a sign-out ---
 
-/** what would be lost with the account: the titles of what is deleted here and not in Google yet */
-const unsentIn = (deletions: Deletion[], account: string | void): string[] =>
-  deletions.filter(({ copies, over }) => !over && copies.some(({ calendarId, state }) => state !== "done" && (!account || isSameAccount(splitRef(calendarId).account, account))))
-    .map(({ before }) => titleOf(before));
+const isOf = (account: string | void) => ({ calendarId }: Deletion["copies"][number]): boolean => !account || isSameAccount(splitRef(calendarId).account, account);
+/** What would be lost with the account: it is deleted here and not in Google yet, and no organizer's address of another
+ *  account is about to delete it for all */
+const isLostWith = (account: string | void) => ({ copies, over }: Deletion): boolean =>
+  !over && copies.some((copy) => copy.state !== "done" && isOf(account)(copy)) && !copies.some((copy) => copy.organizes && copy.state === "waiting" && !isOf(account)(copy));
 
-// one under the bar is sent first: it may be all there is to lose
+// all that waits in the account is sent first, the one under the bar before the others: it may go at once
 const askedToSignOut = sample({
   clock: signOutClicked,
-  source: $pending,
-  fn: (pending, account) => ({ account, id: pending?.kind === "deleted" ? pending.id : undefined }),
+  source: { pending: $pending, deletions: $deletions },
+  fn: ({ pending, deletions }, account) => {
+    const barId = pending?.kind === "deleted" ? pending.id : undefined;
+    const waiting = deletions.filter((deletion) => deletion.id === barId || (isWaiting(deletion) && isLostWith(account)(deletion))).map(({ id }) => id);
+    return { account, barId, ids: waiting.sort((a, b) => Number(b === barId) - Number(a === barId)) };
+  },
 });
-sample({ clock: askedToSignOut.filterMap(({ id }) => id), target: barTaken });
-const beforeSignOutFx = attach({ effect: createEffect(async ({ id }: { account: string | void; id: string | undefined }) => void (id && (await attemptFx(id)))) });
-sample({ clock: askedToSignOut, target: beforeSignOutFx });
+sample({ clock: askedToSignOut.filterMap(({ barId }) => barId), target: barTaken });
+const beforeSignOutFx = createEffect(async ({ ids }: { account: string | void; ids: string[] }) => {
+  for (const id of ids) if ((await attemptFx(id))?.errors.some(isTransient)) return;
+});
+sample({ clock: askedToSignOut, fn: ({ account, ids }) => ({ account, ids }), target: beforeSignOutFx });
 const readyToSignOut = sample({
   clock: beforeSignOutFx.finally,
   source: $deletions,
-  fn: (deletions, { params: { account } }) => ({ account, titles: unsentIn(deletions, account) }),
+  fn: (deletions, { params: { account } }) => ({ account, titles: deletions.filter(isLostWith(account)).map(({ before }) => titleOf(before)) }),
 });
 sample({ clock: readyToSignOut.filter({ fn: ({ titles }) => titles.length === 0 }), fn: ({ account }) => account, target: signOutFx });
 
@@ -210,7 +217,11 @@ export const signOutConfirmed = createEvent();
 export const signOutCancelled = createEvent();
 /** the question before a sign-out that would lose something; account: none when it is of all */
 export const $signOutQuestion = createStore<{ account: string | void; titles: string[] } | null>(null)
-  .on(readyToSignOut, (_, question) => (question.titles.length ? question : null));
+  // ready to sign out of one account, the question about another stays open
+  .on(readyToSignOut, (open, next) => {
+    if (next.titles.length) return next;
+    return open?.account === next.account ? null : open;
+  });
 const confirmed = sample({ clock: signOutConfirmed, source: $signOutQuestion }).filterMap((question) => question ?? undefined);
-$signOutQuestion.reset([confirmed, signOutCancelled, signOutFx.done]);
+$signOutQuestion.reset([confirmed, signOutCancelled]);
 sample({ clock: confirmed, fn: ({ account }) => account, target: signOutFx });

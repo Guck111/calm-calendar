@@ -872,6 +872,25 @@ describe("a save of a series", () => {
     expect(writes().at(-1)).toBe("PATCH s of a@x");
   });
 
+  it("is made after a sign-out of the account the days were deleted in, the earliest day first, also with the address of a single day before it", async () => {
+    const recurrence = ["RRULE:FREQ=WEEKLY;COUNT=4"];
+    google[A] = [yoga({ organizer: { email: "boss@x" } })];
+    google[B] = [event("w", "Yoga", 7, { recurrence, organizer: { email: "boss@x" } })];
+    const app = await start();
+    const first = app.find("Yoga", 7, B);
+    const chosen = [21, 14].map((day) => app.find("Yoga", day));
+    isOnline = false;
+    for (const [i, day] of [21, 14].entries()) {
+      const copy = { own: true as const, notifiesGuests: false };
+      await app.remove({ ...chosen[i], organizerSelf: false, alsoIn: [{ ...copy, calendarId: "c@x\u0000c@x", id: `one${day}` }, { ...copy, calendarId: CALENDARS[2].id, id: `w_203001${day}T090000Z`, recurringEventId: "w" }] });
+    }
+    await app.run(app.auth.signOutClicked, A);
+    await app.run(app.sending.signOutConfirmed);
+    isOnline = true;
+    const saved = await app.save(first, { title: "Later", recurrence, originalRecurrence: recurrence }, "following");
+    expect([saved.status, writes()]).toEqual(["done", ["DELETE w_20300114T090000Z of b@x", "DELETE w_20300121T090000Z of b@x", "PATCH w of b@x"]]);
+  });
+
   it("is not made when one of them cannot go, and says why", async () => {
     const { app, saveAll } = await waitsFor([[14, "this"]]);
     await saveAll();
@@ -1004,6 +1023,74 @@ describe("a sign-out", () => {
     isOnline = true;
     await app.signIn(A);
     expect([app.shown(), writes()]).toEqual([["Dentist 9"], []]);
+  });
+
+  it("sends what waits first: nothing is asked with the network back, or while the request is on its way", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    isOnline = true;
+    await app.run(app.auth.signOutClicked, A);
+    expect([question(app), writes(), disk.size]).toEqual([null, ["DELETE d of a@x"], 0]);
+
+    google[A] = [event("l", "Lunch", 10)];
+    const other = await start();
+    await other.choose(other.find("Lunch"));
+    const answers = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let answer!: () => void;
+    const slow = new Promise<void>((done) => (answer = done));
+    mocks.google.mockImplementation(async (...args) => {
+      if (args[1] === "DELETE") await slow;
+      return answers(...args);
+    });
+    const gone = other.dismiss();
+    await vi.waitFor(() => expect(writes()).toContain("DELETE l of a@x"));
+    const signedOut = other.run(other.auth.signOutClicked, A);
+    expect(question(other)).toBeNull();
+    answer();
+    await Promise.all([gone, signedOut]);
+    expect([question(other), writes().slice(1), disk.size]).toEqual([null, ["DELETE l of a@x"], 0]);
+  });
+
+  it("without a network asks Google about the first alone", async () => {
+    google[A].push(event("l", "Lunch", 10));
+    const app = await start();
+    const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    await app.remove(dentist);
+    await app.remove(lunch);
+    mocks.google.mockClear();
+    await app.run(app.auth.signOutClicked, A);
+    expect([question(app)?.titles, mocks.google.mock.calls.length]).toEqual([["Dentist", "Lunch"], 1]);
+  });
+
+  it("is not asked about a meeting whose organizer's account stays: it goes from there for all", async () => {
+    [google[A], google[B]] = [[event("m", "Planning", 11, { organizer: { email: B } })], [event("m", "Planning", 11)]];
+    const app = await start();
+    const meeting = app.find("Planning");
+    isOnline = false;
+    await app.remove({ ...meeting, organizerSelf: false, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: true }] });
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)).toBeNull();
+    isOnline = true;
+    await app.refresh();
+    expect([writes(), disk.size]).toEqual([["DELETE m of b@x"], 0]);
+  });
+
+  it("of another account leaves the open question as it is", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.run(app.auth.signOutClicked, A);
+    await app.run(app.auth.signOutClicked, B);
+    expect(question(app)).toEqual({ account: A, titles: ["Dentist"] });
+    await app.run(app.sending.signOutCancelled);
+    await app.run(app.auth.signOutClicked, A);
+    isOnline = true;
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)).toBeNull();
   });
 
   it("asks about one Google has refused too, and not about another account's or how others ended", async () => {

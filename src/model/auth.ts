@@ -12,8 +12,8 @@ export const sessionLost = createEvent();
 export const signInClicked = createEvent();
 /** "Give access": the same sign-in for an account that lacks an optional permission, from the place of that feature */
 export const accessRequested = createEvent<{ account: string; feature: Feature }>();
-/** sign out of one account; without email — of all */
-/** the sign-out itself follows in model/deletions-send.ts: something deleted here may have to reach Google first */
+/** Sign out of one account; without email, of all. The sign-out itself follows in model/deletions-send.ts: something
+ *  deleted here may have to reach Google first */
 export const signOutClicked = createEvent<string | void>();
 export const clientSubmitted = createEvent<{ clientId: string; clientSecret: string }>();
 export const clientEditRequested = createEvent();
