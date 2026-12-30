@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, type TestContext } from "vitest";
+import { mineOn } from "@/shared/api/mine.test-utils";
 import { directGoogle } from "./direct";
 import { calendarOf, fenced, type GoogleCall, type Scope } from "./fence";
 import { limitOf } from "./limits";
@@ -19,6 +20,22 @@ export const scope: Scope = {
   calendars: new Set(),
   guests: new Set((env("CALM_LIVE_GUESTS") ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)),
   events: new Set(),
+  others: new Map(),
+  readOnly: new Set(),
+};
+
+/** only the build has the sign-ins of all test accounts: a token in CI is of one */
+export const hasAllAccounts = !env("CALM_LIVE_REFRESH_TOKEN");
+
+/** The computer of a check: what Rust answers beside Google. Nothing here is asked of the real app, a sign-out least of all */
+export const computer = {
+  accounts: [] as string[],
+  /** mine.db */
+  disk: new Map<string, string>(),
+  isOnline: true,
+  /** The zone Google answers a read of events in; without it, the one of the calendar
+   *  (developers.google.com/workspace/calendar/api/v3/reference/events/get, timeZone) */
+  zone: undefined as string | undefined,
 };
 
 const throughApp = async (): Promise<Send> => {
@@ -64,8 +81,23 @@ export const google = async <T>(call: GoogleCall): Promise<T> => {
   return answer as T;
 };
 
+/** as the app asks: through the network of the computer of the check */
+const throughNetwork = async (call: GoogleCall): Promise<unknown> => {
+  if (!computer.isOnline) throw { kind: "network", message: "the network of the check is off" };
+  const isRead = call.method.toUpperCase() === "GET" && calendarOf(call.path) !== undefined;
+  return google(isRead && computer.zone ? { ...call, query: [...(call.query ?? []), ["timeZone", computer.zone]] } : call);
+};
+const mine = mineOn(computer.disk);
+const COMMANDS: Record<string, (args: never) => unknown> = {
+  google_request: throughNetwork,
+  auth_status: () => ({ client_source: "file", accounts: computer.accounts.map((email) => ({ email, signed_in: true, features: [] })) }),
+  mine_read: mine.mineRead,
+  mine_write: ({ put, remove }: { put: [string, string][]; remove: string[] }) => mine.mineWrite(put, remove),
+  sign_out: ({ account }: { account?: string }) => void (computer.accounts = computer.accounts.filter((email) => account && email !== account)),
+};
+
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
-  invoke: (cmd: string, args: GoogleCall) => (cmd === "google_request" ? google(args) : Promise.resolve(undefined)),
+  invoke: async (cmd: string, args: unknown) => COMMANDS[cmd]?.(args as never),
   transformCallback: () => 0,
   unregisterCallback: () => {},
 };
