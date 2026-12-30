@@ -93,6 +93,11 @@ export const es: Dict = {
       `El evento «${title}» no se eliminó: la serie se cambió desde este día o uno anterior. Vuelve a eliminarlo`,
     deleteDroppedAsSeries: (title: string) => `El evento «${title}» no se eliminó: se convirtió en un evento periódico`,
     deleteDroppedAsSingle: (title: string) => `El evento «${title}» no se eliminó: la serie se convirtió en un solo evento`,
+    deleteDroppedAsMoved: (title: string, when: string) => `El evento «${title}» no se eliminó: la serie se movió (${when})`,
+    deleteDroppedAsChanged: (title: string) => `El evento «${title}» no se eliminó: la serie se cambió en Google`,
+    deleteDroppedToCalendar: (title: string) => `El evento «${title}» no se eliminó: se movió a otro calendario`,
+    deletedInPart: (title: string, done: string, left: string) => `El evento «${title}» se eliminó en ${done}, pero no en ${left}: Google no lo permitió`,
+    deletedThoughMoved: (title: string, when: string) => `El evento «${title}» se eliminó. En Google se había movido: ${when}`,
     accountsFailed: (emails: string) => `No se cargaron los calendarios de: ${emails}`,
   },
   demo: {

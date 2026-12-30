@@ -5,10 +5,10 @@ import { attach, createStore, merge, sample, scopeBind } from "effector";
 import { overLimit } from "@/shared/api/bridge";
 import { isFrom } from "@/shared/api/changes";
 import { DEMO } from "@/shared/api/demo";
-import { type Other, sendDeletion } from "@/shared/api/deletion-send";
+import { sendDeletion } from "@/shared/api/deletion-send";
 import { saveEditedEvent, sendsNothing } from "@/shared/api/event-save";
 import { sameCalendar, splitRef } from "@/shared/api/ref";
-import type { AppError } from "@/shared/api/types";
+import type { AppError, EventTime } from "@/shared/api/types";
 import { changesOf } from "@/shared/api/write-queue";
 import { placed } from "@/shared/api/written";
 import { t } from "@/shared/i18n";
@@ -17,6 +17,7 @@ import { track } from "@/shared/telemetry";
 import { $activeAccounts, $signOutHeld, sessionLost, signOutClicked, signOutResumed } from "./auth";
 import { $calendarById, accountsAnswered } from "./calendars";
 import { afterSending, type Deletion, deletionOf, type Placed, takes } from "./deletion";
+import { type Ended, overText } from "./deletion-text";
 import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
@@ -52,7 +53,7 @@ $pending.reset(movedOverDelete);
 
 // --- one attempt ---
 
-const isWaiting = ({ copies }: Deletion): boolean => copies.some(({ state }) => state === "waiting");
+const isWaiting = ({ copies, over }: Deletion): boolean => !over && copies.some(({ state }) => state === "waiting");
 /** the deletion as it is now, if it still may go */
 const nowFx = attach({
   source: $waiting,
@@ -61,7 +62,7 @@ const nowFx = attach({
 /** account: named when the meeting is in several */
 type Failure = { error: AppError; account?: string };
 /** why: it waits, if it does */
-type Outcome = { deletion: Deletion; left?: Deletion; isDeleted: boolean; other?: Other; refused?: Failure; errors: AppError[]; why: Failure };
+type Outcome = { deletion: Deletion; left?: Deletion; isDeleted: boolean; refused?: Failure; errors: AppError[]; why: Failure };
 const attemptFx = attach({
   source: { active: $activeAccounts, calendars: $calendarById },
   effect: async ({ active, calendars }, id: string): Promise<Outcome | undefined> => {
@@ -70,25 +71,27 @@ const attemptFx = attach({
     if (!now) return undefined;
     const { deletion, isKept } = now;
     const errors: AppError[] = [];
+    const starts: EventTime[] = [];
     const sent = await sendDeletion({
       copies: deletion.copies.filter(({ state }) => state === "waiting"), scope: deletion.scope, until: deletion.before.until,
       isListed: (calendarId) => calendars.has(calendarId),
       isReached: (account) => account === DEMO || active.includes(account),
       isWanted: async () => (await isStillWaiting(id)) !== undefined,
       onFailure: (error) => errors.push(error),
+      onDeleted: (start) => starts.push(start),
     });
-    const { left, other } = afterSending(deletion, sent);
+    const { left } = afterSending(deletion, sent, starts[0]);
     const [refusal] = sent.refused;
     // nothing failed: Google was not asked, for want of a sign-in
     const silent = sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0];
     const nameOf = ({ calendarId }: { calendarId: string }) => (deletion.copies.length > 1 ? splitRef(calendarId).account : undefined);
     const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: nameOf(silent) };
     return {
-      deletion, left, other, errors, why,
-      isDeleted: !other && (sent.ends !== undefined || sent.done.length > 0),
+      deletion, left, errors, why,
+      isDeleted: !sent.ends?.other && (sent.ends !== undefined || sent.done.length > 0),
       ...(refusal ? { refused: { error: refusal.error, account: nameOf(refusal.address) } } : {}),
       // without the file it does not wait: what did not go is seen again
-      ...(!isKept && left && !refusal ? { refused: why } : {}),
+      ...(!isKept && left && !left.over && !refusal ? { refused: why } : {}),
     };
   },
 });
@@ -96,14 +99,14 @@ const answered = attemptFx.doneData.filterMap((outcome) => outcome);
 sample({ clock: answered, fn: ({ deletion: { id }, left }) => ({ id, left }), target: deletionAnswered });
 
 const changedInGoogle = (scope: Deletion["scope"]) => (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit);
-const whyNot = ({ before: { title }, scope }: Deletion, { why }: Other): string => {
-  if (why === "series") return t.errors.deleteDroppedAsSeries(title);
-  return (why === "single" ? t.errors.deleteDroppedAsSingle : changedInGoogle(scope))(title);
-};
 const refusedText = ({ error: { message }, account }: Failure): string =>
   account ? t.errors.deleteCopyFailed(account, message) : t.errors.deleteFailed(message);
 sample({
-  clock: answered.filterMap(({ deletion, other, refused }) => (other ? whyNot(deletion, other) : refused && refusedText(refused))),
+  // that it had been moved is no failure: it is told in the list alone
+  clock: answered.filterMap(({ left, refused }) => {
+    if (left?.over) return left.over.why === "rescheduled" ? undefined : overText(left as Ended);
+    return refused && refusedText(refused);
+  }),
   target: actionFailed,
 });
 sample({ clock: answered.filter({ fn: ({ errors }) => errors.some(({ kind }) => kind === "not_signed_in") }), fn: () => undefined, target: sessionLost });
@@ -112,8 +115,7 @@ answered.watch(({ errors }) => {
 });
 /** counted once, when the first of its copies is gone */
 answered.filter({ fn: ({ deletion, isDeleted }) => isDeleted && !deletion.copies.some(({ state }) => state === "done") }).watch(() => track("event_deleted", {}));
-// Stryker disable next-line OptionalChaining: an error in a step counts nothing either
-answered.filterMap(({ other }) => other?.why).filter({ fn: (why) => why !== "series" && why !== "single" }).watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
+answered.filter({ fn: ({ left }) => left?.over?.why === "moved" || left?.over?.why === "changed" }).watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
 
 // --- one after another ---
 
@@ -143,7 +145,7 @@ $queue.on(next, ([, ...queue]) => queue);
 sample({ clock: next, target: queuedFx });
 
 /** the events are read again once, after the last one */
-const $isToRead = createStore(false).on(answered.filter({ fn: ({ isDeleted, other }) => isDeleted || other !== undefined }), () => true);
+const $isToRead = createStore(false).on(answered.filter({ fn: ({ isDeleted, left }) => isDeleted || left?.over !== undefined }), () => true);
 const allSent = sample({
   clock: queuedFx.finally,
   // the next one has been taken from the queue by now

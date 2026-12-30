@@ -20,9 +20,9 @@ import { wallClock } from "@/shared/lib/tz";
 /** day: of a series, zone: of its time at the press; organizes: not there when only Google can tell */
 export type Address = { calendarId: string; id: string; day?: { series: string; from: From; zone?: string }; organizes?: boolean };
 /** Why it is another event. to: where the series has its day of that date now */
-export type Other = { why: "series" | "single" | "changed" } | { why: "moved"; to: EventTime };
+export type Other = { why: "series" | "single" | "changed" | "calendar" } | { why: "moved"; to: EventTime };
 /** not found: empty too, but it may be the account that has lost its access */
-type Stands = "empty" | "not found" | { other: Other } | { remove: (write: Write) => Promise<unknown> };
+type Stands = "empty" | "not found" | { other: Other } | { remove: (write: Write) => Promise<unknown>; start?: EventTime };
 type IsListed = (calendarId: string) => boolean;
 /** until: when the event was to end, as the person saw it, ms */
 type How = { scope: Scope; until?: number; isListed: IsListed };
@@ -45,6 +45,13 @@ const read = async (calendarId: string, id: string, isListed: IsListed): Promise
   if (event !== undefined && !event.id) throw notTold();
   return event;
 };
+/** What Google gives in a calendar an event was moved from: seen live, not promised in its documentation. A deleted one
+ *  keeps its title and time. Without this mark the deletion ends without a word, and nothing is deleted either */
+const isMovedAway = (event: FullEvent): boolean => event.summary === undefined && event.start?.dateTime?.startsWith("2000-01-01") === true;
+const goneOf = (event: FullEvent | undefined): Stands => {
+  if (!event) return "not found";
+  return isMovedAway(event) ? { other: { why: "calendar" } } : "empty";
+};
 const isAlive = (event: FullEvent | undefined): event is FullEvent => event !== undefined && event.status !== "cancelled";
 
 /** by the clock of the series, not of the computer */
@@ -56,13 +63,13 @@ const emailsOf = ({ organizes }: Address, event: FullEvent) => ((organizes ?? or
 // Stryker disable next-line EqualityOperator: one millisecond of all
 const isOver = (event: FullEvent, until = Infinity): boolean => Math.max(until, eventTimes(event)?.end.getTime() ?? Infinity) < Date.now();
 const wholeOf = (address: Address, event: FullEvent, until?: number): Stands =>
-  ({ remove: ({ send }) => send(address.calendarId, "DELETE", one(event.id), isOver(event, until) ? undefined : emailsOf(address, event)) });
+  ({ start: event.start, remove: ({ send }) => send(address.calendarId, "DELETE", one(event.id), isOver(event, until) ? undefined : emailsOf(address, event)) });
 
 const standsAt = async (address: Address, asked: How): Promise<Stands> => {
   const { calendarId, id, day } = address;
   if (day) return dayStandsAt(address, day, asked);
   const event = await read(calendarId, id, asked.isListed);
-  if (!isAlive(event)) return event ? "empty" : "not found";
+  if (!isAlive(event)) return goneOf(event);
   return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event, asked.until);
 };
 
@@ -75,7 +82,7 @@ const dayStandsAt = async (address: Address, { series: id, from, zone: before }:
   const isThere = chosen?.recurringEventId === id;
   // the account may be invited to this day alone and not see the series
   if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen, until);
-  if (!isAlive(series)) return series ? "empty" : "not found";
+  if (!isAlive(series)) return goneOf(series);
   const zone = knownZone(series.start?.timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
   const to = await sameDate(calendarId, series, from, zone, scope);
@@ -118,7 +125,7 @@ const cutAt = async (calendarId: string, series: FullEvent, from: From, zone: st
 };
 
 /** ends: for all addresses; it is over, with the reason or without a word. waits: these addresses, to be tried again */
-export type Sent = { ends?: { other?: Other }; done: Address[]; refused: { address: Address; error: AppError }[]; waits: Address[] };
+export type Sent = { ends?: { other?: Other }; done: Address[]; refused: { address: Address; error: AppError }[]; waits: Address[]; };
 type Asked = How & {
   copies: Address[];
   /** the account is in the app and signed in */
@@ -127,6 +134,8 @@ type Asked = How & {
   isWanted: () => boolean | Promise<boolean>;
   /** why an address waits, or was refused */
   onFailure?: (error: AppError) => void;
+  /** start: where the event stood by then; not told of a series that was cut */
+  onDeleted?: (start: EventTime) => void;
 };
 
 /** Behind the earlier writes of all its events. The copies of a meeting often have one id: each is entered once and always
@@ -143,7 +152,7 @@ const tellOf = ({ calendarId, id, day }: Address, stands: Stands, scope: Scope, 
   if (typeof stands === "string" || "other" in stands) write.touch(calendarId);
 };
 
-const sendNow = async (write: Write, { copies, scope, until, isListed, isReached, isWanted, onFailure }: Asked): Promise<Sent> => {
+const sendNow = async (write: Write, { copies, scope, until, isListed, isReached, isWanted, onFailure, onDeleted }: Asked): Promise<Sent> => {
   const sent: Sent = { done: [], refused: [], waits: [] };
   const isOrganizer = ({ organizes }: Address) => organizes === true;
   const inOrder = [...copies].sort((a, b) => Number(isOrganizer(b)) - Number(isOrganizer(a)));
@@ -181,6 +190,7 @@ const sendNow = async (write: Write, { copies, scope, until, isListed, isReached
         isGone = true;
       });
       if (isGone && isOrganizer(address)) return { ...sent, ends: {} };
+      if (!isGone && typeof stands !== "string" && stands.start) onDeleted?.(stands.start);
       sent.done.push(address);
     } catch (e) {
       failed(address, e);

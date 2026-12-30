@@ -118,7 +118,7 @@ const theApp = (world: World): Subject => {
       press(calendarsRequested)();
       await settle();
     },
-    waits: () => scope.getState($waiting).filter(({ deletion, leaves }) => leaves ?? deletion.copies.some(({ state }) => state === "waiting")).length,
+    waits: () => scope.getState($waiting).filter(({ deletion, leaves }) => leaves ?? (!deletion.over && deletion.copies.some(({ state }) => state === "waiting"))).length,
   };
 };
 

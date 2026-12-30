@@ -83,6 +83,11 @@ export const zh: Dict = {
       `“${title}”未删除：重复活动已从这一天或更早的一天起被更改。请重新删除`,
     deleteDroppedAsSeries: (title: string) => `“${title}”未删除：它已被改为周期性活动`,
     deleteDroppedAsSingle: (title: string) => `“${title}”未删除：该重复活动已被改为单个活动`,
+    deleteDroppedAsMoved: (title: string, when: string) => `“${title}”未删除：该重复活动已被移动（${when}）`,
+    deleteDroppedAsChanged: (title: string) => `“${title}”未删除：该重复活动已在 Google 中被更改`,
+    deleteDroppedToCalendar: (title: string) => `“${title}”未删除：它已被移到其他日历`,
+    deletedInPart: (title: string, done: string, left: string) => `“${title}”已在 ${done} 中删除，但未在 ${left} 中删除：Google 不允许`,
+    deletedThoughMoved: (title: string, when: string) => `“${title}”已删除。它在 Google 中曾被移动：${when}`,
     accountsFailed: (emails: string) => `以下账号的日历未能加载：${emails}`,
   },
   demo: {

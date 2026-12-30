@@ -86,6 +86,11 @@ export const ko: Dict = {
       `‘${title}’ 일정이 삭제되지 않았습니다. 이날 또는 그 이전 날짜부터 반복 일정이 변경되었기 때문입니다. 다시 삭제하세요`,
     deleteDroppedAsSeries: (title: string) => `‘${title}’ 일정이 삭제되지 않았습니다. 반복 일정으로 변경되었기 때문입니다`,
     deleteDroppedAsSingle: (title: string) => `‘${title}’ 일정이 삭제되지 않았습니다. 반복 일정이 단일 일정으로 변경되었기 때문입니다`,
+    deleteDroppedAsMoved: (title: string, when: string) => `‘${title}’ 일정이 삭제되지 않았습니다. 반복 일정이 이동되었기 때문입니다(${when})`,
+    deleteDroppedAsChanged: (title: string) => `‘${title}’ 일정이 삭제되지 않았습니다. Google에서 반복 일정이 변경되었기 때문입니다`,
+    deleteDroppedToCalendar: (title: string) => `‘${title}’ 일정이 삭제되지 않았습니다. 다른 캘린더로 이동되었기 때문입니다`,
+    deletedInPart: (title: string, done: string, left: string) => `‘${title}’ 일정이 ${done}에서는 삭제되었지만 ${left}에서는 Google이 허용하지 않아 삭제되지 않았습니다`,
+    deletedThoughMoved: (title: string, when: string) => `‘${title}’ 일정을 삭제했습니다. Google에서 이동된 일정이었습니다: ${when}`,
     accountsFailed: (emails: string) => `다음 계정의 캘린더를 불러오지 못했습니다: ${emails}`,
   },
   demo: {

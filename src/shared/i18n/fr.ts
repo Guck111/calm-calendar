@@ -93,6 +93,11 @@ export const fr: Dict = {
       `L’événement « ${title} » n’a pas été supprimé : la série a été modifiée à partir de ce jour ou d’un jour antérieur. Supprimez-le à nouveau`,
     deleteDroppedAsSeries: (title: string) => `L’événement « ${title} » n’a pas été supprimé : il a été transformé en événement périodique`,
     deleteDroppedAsSingle: (title: string) => `L’événement « ${title} » n’a pas été supprimé : la série a été transformée en un seul événement`,
+    deleteDroppedAsMoved: (title: string, when: string) => `L’événement « ${title} » n’a pas été supprimé : la série a été déplacée (${when})`,
+    deleteDroppedAsChanged: (title: string) => `L’événement « ${title} » n’a pas été supprimé : la série a été modifiée dans Google`,
+    deleteDroppedToCalendar: (title: string) => `L’événement « ${title} » n’a pas été supprimé : il a été déplacé dans un autre agenda`,
+    deletedInPart: (title: string, done: string, left: string) => `L’événement « ${title} » a été supprimé dans ${done}, mais pas dans ${left} : Google ne l’a pas autorisé`,
+    deletedThoughMoved: (title: string, when: string) => `L’événement « ${title} » a été supprimé. Il avait été déplacé dans Google : ${when}`,
     accountsFailed: (emails: string) => `Les agendas de ce compte n’ont pas été chargés : ${emails}`,
   },
   demo: {

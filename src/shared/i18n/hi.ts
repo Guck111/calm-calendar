@@ -91,6 +91,11 @@ export const hi: Dict = {
       `“${title}” नहीं हटाया गया: शृंखला को इसी दिन या किसी पहले के दिन से बदला गया था। इसे फिर से हटाएँ`,
     deleteDroppedAsSeries: (title: string) => `“${title}” नहीं हटाया गया: इसे दोहराया जाने वाला इवेंट बना दिया गया था`,
     deleteDroppedAsSingle: (title: string) => `“${title}” नहीं हटाया गया: शृंखला को एक ही इवेंट बना दिया गया था`,
+    deleteDroppedAsMoved: (title: string, when: string) => `“${title}” नहीं हटाया गया: शृंखला का समय बदल दिया गया था (${when})`,
+    deleteDroppedAsChanged: (title: string) => `“${title}” नहीं हटाया गया: शृंखला को Google में बदल दिया गया था`,
+    deleteDroppedToCalendar: (title: string) => `“${title}” नहीं हटाया गया: इसे दूसरे कैलेंडर में ले जाया गया था`,
+    deletedInPart: (title: string, done: string, left: string) => `“${title}” ${done} में हटा दिया गया, लेकिन ${left} में नहीं: Google ने अनुमति नहीं दी`,
+    deletedThoughMoved: (title: string, when: string) => `“${title}” हटा दिया गया। Google में इसका समय बदला गया था: ${when}`,
     accountsFailed: (emails: string) => `इस खाते के कैलेंडर लोड नहीं हुए: ${emails}`,
   },
   demo: {

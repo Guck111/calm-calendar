@@ -1,11 +1,12 @@
 // What the person sees of a deletion from the press to its end, what goes to Google and what is on the disk meanwhile.
 // Google keeps its events here, the disk keeps its records over a new start and may refuse to write
 import { allSettled, createWatch, type EventCallable, fork } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { memoryEvents } from "@/shared/api/memory";
 import type { RawEvent } from "@/shared/api/google-events";
 import { mineOn } from "@/shared/api/mine.test-utils";
 import type { AppError, Calendar, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import { formatTime, formatWeekdayAndDateShort } from "@/shared/lib/date";
 import { computerWith } from "@/shared/lib/storage.test-utils";
 
 const mocks = vi.hoisted(() => ({ google: vi.fn(), mineRead: vi.fn(), mineWrite: vi.fn(), logError: vi.fn(), track: vi.fn() }));
@@ -74,9 +75,19 @@ const calendar = (account: string, googleId: string) =>
   ({ id: `${account}\u0000${googleId}`, googleId, account, name: googleId, selected: true, primary: googleId === account, accessRole: "owner" }) as Calendar;
 const CALENDARS = [calendar(A, A), calendar(A, "sport"), calendar(B, B)];
 
+const whenOf = (day: number, hour: number) => {
+  const at = new Date(Date.UTC(2030, 0, day, hour));
+  return `${formatWeekdayAndDateShort(at)}, ${formatTime(at)}`;
+};
+/** where the day of the 14th of a series moved to 12:00 stands */
+const WHEN = whenOf(14, 12);
 const writes = () =>
   mocks.google.mock.calls.filter(([, method]) => method !== "GET").map(([account, method, path]) => `${method} ${(path as string).split("/").at(-1)} of ${account}`);
-const records = () => [...disk.values()].map((body) => JSON.parse(body) as { before: { title: string }; copies: { state: string }[] });
+const all = () => [...disk.values()].map((body) => JSON.parse(body) as { before: { title: string }; copies: { state: string }[]; over?: { why: string } });
+/** what may still go, on the disk */
+const records = () => all().filter(({ over }) => !over);
+/** how others ended */
+const lines = () => all().flatMap(({ over }) => over?.why ?? []);
 
 /** the main window, started as main.tsx does: with all the disk has, the network as it is */
 const start = async (accounts: string[] = [A, B]) => {
@@ -238,12 +249,13 @@ describe("a deletion", () => {
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     await app.remove(dentist);
     expect([app.shown(), app.error(), writes(), records()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], app.t.errors.deleteDroppedAsSeries("Dentist"), [], []]);
+    expect(lines()).toEqual(["series"]);
     expect(mocks.track).not.toHaveBeenCalledWith("pending_delete", expect.anything());
   });
 
   it.each<[string, () => void, "this" | "following", (t: Awaited<ReturnType<typeof start>>["t"]) => string]>([
     ["made a single event", () => void delete google[A][0].recurrence, "this", (t) => t.errors.deleteDroppedAsSingle("Yoga")],
-    ["at another hour", () => void Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) }), "following", (t) => t.errors.deleteDroppedBySplit("Yoga")],
+    ["at another hour", () => void Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) }), "following", (t) => t.errors.deleteDroppedAsMoved("Yoga", WHEN)],
   ])("of a series that is %s by now ends, with the reason", async (_, change, days, why) => {
     google[A] = [yoga()];
     const app = await start();
@@ -345,17 +357,19 @@ describe("the disk", () => {
     expect(app.error()).toBe(`${app.t.errors.notWritten} · ${app.t.errors.deleteFailed(app.t.errors.notSignedIn)}`);
   });
 
-  it("full when the deletion is over: the event Google has changed is seen, and its record is erased later", async () => {
+  it("full when the deletion is over: the event Google has changed is seen, and that it is over is written later", async () => {
     const app = await start();
-    const dentist = app.find("Dentist");
-    await app.choose(dentist);
+    await app.choose(app.find("Dentist"));
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     diskFails = { write: true };
     await app.dismiss();
-    expect([app.shown(), records().length]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], 1]);
+    expect([app.shown(), records().length, app.error()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], 1, `${app.t.errors.deleteDroppedAsSeries("Dentist")} · ${app.t.errors.notWritten}`]);
     diskFails = {};
     await app.refresh();
-    expect(records()).toEqual([]);
+    expect([records(), lines()]).toEqual([[], ["series"]]);
+    const written = mocks.mineWrite.mock.calls.length;
+    await app.refresh();
+    expect(mocks.mineWrite).toHaveBeenCalledTimes(written);
   });
 
   it("that is not read is not written to either: a deletion goes at once, and the list of an earlier version stays for the next start", async () => {
@@ -502,6 +516,90 @@ describe("a deletion right after a save the screen does not show yet", () => {
   });
 });
 
+describe("how a deletion ended", () => {
+  beforeEach(() => void (google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)]));
+  /** @returns the line as the list shows it */
+  const endedAs = async (app: Awaited<ReturnType<typeof start>>) => {
+    const { overText } = await import("./deletion-text");
+    return app.scope.getState(app.deletions.$ended).map(overText);
+  };
+  /** Google has another event there by the time the network is back */
+  const ended = async (change: () => void, title = "Dentist") => {
+    const app = await start();
+    const chosen = app.find(title);
+    isOnline = false;
+    await app.remove(chosen);
+    change();
+    isOnline = true;
+    await app.refresh();
+    return app;
+  };
+  const madeSeries = () => void (google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"]);
+
+  it("is read after a new start too, hides nothing there and sends nothing, until it is closed", async () => {
+    await ended(madeSeries);
+    const app = await start();
+    expect([await endedAs(app), app.shown(), writes(), app.error()]).toEqual([[app.t.errors.deleteDroppedAsSeries("Dentist")], ["Dentist 16", "Dentist 9", "Lunch 10"], [], null]);
+    await app.save(app.find("Dentist", 9), { title: "Surgeon" });
+    expect(app.shown()).toContain("Surgeon 9");
+    await app.run(app.deletions.lineClosed, app.scope.getState(app.deletions.$ended)[0].id);
+    expect([await endedAs(app), disk.size]).toEqual([[], 0]);
+  });
+
+  it("a line nobody closes goes by itself after seven days", async () => {
+    const app = await ended(madeSeries);
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(Date.now() + 6.9 * 24 * 3_600_000);
+    await app.refresh();
+    expect(disk.size).toBe(1);
+    vi.setSystemTime(Date.now() + 0.2 * 24 * 3_600_000);
+    await app.refresh();
+    expect([await endedAs(app), disk.size]).toEqual([[], 0]);
+  });
+
+  it("deleted though it had been moved in Google: a line says where to, and nothing is reported as a failure", async () => {
+    const app = await ended(() => void Object.assign(google[A][0], { start: time(14, 12), end: time(14, 13) }));
+    expect([app.shown(), app.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"]]);
+    expect(await endedAs(app)).toEqual([app.t.errors.deletedThoughMoved("Dentist", whenOf(14, 12))]);
+  });
+
+  it("deleted as it was, or on another device before: no line", async () => {
+    expect(await endedAs(await ended(() => {}))).toEqual([]);
+    expect(await endedAs(await ended(() => void (google[A] = [{ id: "l", status: "cancelled", summary: "Lunch", start: time(10), end: time(10, 10) }]), "Lunch"))).toEqual([]);
+    expect(disk.size).toBe(0);
+  });
+
+  /** what Google gives in the calendar an event has left, seen live on 2026-12-29 */
+  const left = { id: "d", status: "cancelled", start: { dateTime: "2000-01-01T00:00:00Z" }, end: { dateTime: "2000-01-01T00:00:00Z" } };
+  it("moved to another calendar: the line says so, and nothing is deleted", async () => {
+    const app = await ended(() => {
+      google.sport = [google[A][0]];
+      google[A] = [left];
+    });
+    expect([await endedAs(app), app.shown(), writes()]).toEqual([[app.t.errors.deleteDroppedToCalendar("Dentist")], ["Dentist 9"], []]);
+  });
+
+  it.each<[string, Json]>([["a title", { summary: "Dentist" }], ["the time it had", { start: time(9), end: time(9, 10) }], ["no time", { start: undefined, end: undefined }]])(
+    "moved, and Google no longer marks it as before (%s): nothing is said, and nothing is deleted either", async (_, more) => {
+      const app = await ended(() => {
+        google.sport = [google[A][0]];
+        google[A] = [{ ...left, ...more }];
+      });
+      expect([await endedAs(app), app.shown(), writes(), disk.size]).toEqual([[], ["Dentist 9"], [], 0]);
+    });
+
+  it("a series whose dates were changed so that it cannot be cut there, and one made all-day", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    google[A][0].recurrence = [...(google[A][0].recurrence as string[]), "RDATE:20300102T090000Z"];
+    await app.remove(first, "following");
+    google[A] = [yoga({ start: { date: "2030-01-07" }, end: { date: "2030-01-08" } })];
+    await app.remove({ ...first, id: idOf(14), originalStart: time(14), start: new Date(time(14).dateTime), end: new Date(time(14, 10).dateTime) });
+    expect(await endedAs(app)).toEqual([app.t.errors.deleteDroppedAsChanged("Yoga"), app.t.errors.deleteDroppedAsMoved("Yoga", `${formatWeekdayAndDateShort(new Date(2030, 0, 14))}, ${app.t.common.allDay}`)]);
+  });
+});
+
 describe("several that wait", () => {
   beforeEach(() => void (google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10), event("w", "Walk", 11)]));
   const waiting = async (...titles: string[]) => {
@@ -613,7 +711,7 @@ describe("a meeting of two accounts", () => {
     await app.choose({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
     diskFails = { write: true };
     await app.dismiss();
-    expect([app.shown(), app.error()]).toEqual([["Planning 9 of b@x"], `${app.t.errors.deleteCopyFailed(B, "403: Forbidden")} · ${app.t.errors.notWritten}`]);
+    expect([app.shown(), app.error()]).toEqual([["Planning 9 of b@x"], `${app.t.errors.deletedInPart("Planning", A, B)} · ${app.t.errors.notWritten}`]);
   });
 
   it("refused by the organizer's calendar stays in the other one, however often Google answers", async () => {
@@ -874,7 +972,7 @@ describe("the statistics", () => {
     const day = app.find("Yoga", 14);
     Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) });
     await app.remove(day);
-    expect([counted(), app.error()]).toEqual([[["pending_delete", { outcome: "dropped_series_cut" }]], app.t.errors.occurrenceDeleteDroppedBySplit("Yoga")]);
+    expect([counted(), app.error()]).toEqual([[["pending_delete", { outcome: "dropped_series_cut" }]], app.t.errors.deleteDroppedAsMoved("Yoga", WHEN)]);
     expect(app.shown()).toContain("Yoga 14");
   });
 });

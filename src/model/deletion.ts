@@ -3,10 +3,10 @@
 import { fromOf, isFrom, type From } from "@/shared/api/changes";
 import { notifyOfChange } from "@/shared/api/event-requests";
 import { draftInstant } from "@/shared/api/google-events";
-import type { Other, Sent } from "@/shared/api/deletion-send";
+import type { Sent } from "@/shared/api/deletion-send";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { sameCalendar } from "@/shared/api/ref";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { type Check, type Checked, either, fields, isBoolean, isNumber, isString, isText, listOf, maybe, oneOf } from "@/shared/lib/checks";
 import { addDays, fromDateKey } from "@/shared/lib/date";
 import { draftStart, validDate } from "./event-draft";
@@ -34,8 +34,11 @@ export const isDeletion = fields({
   /** what it was and when, wherever its day is planned: for the person, and to notice that it was moved */
   before: fields({ title: isString, from: isFromHere, /** its end, ms */ until: maybe(isMoment) }),
   copies: listOf(isAddress),
+  /** it goes no more and hides nothing: a line for the person, with how it ended. to: where the event or its series was moved */
+  over: maybe(fields({ at: isMoment, why: oneOf("series", "single", "changed", "calendar", "moved", "partly", "rescheduled"), to: maybe(isFromHere) })),
 });
 export type Deletion = Checked<typeof isDeletion>;
+type Over = NonNullable<Deletion["over"]>;
 type Address = Deletion["copies"][number];
 
 /** @param id made up by the window where it was chosen: asked for twice, it is still one */
@@ -62,8 +65,8 @@ export const deletionOf = ({ draft, scope }: { draft: EventDraft; scope: Scope }
 export type Placed = Pick<CalendarEvent, "id" | "calendarId" | "recurringEventId" | "originalStart" | "start" | "timeZone" | "allDay">;
 /** Whether the deletion takes the event: one that is hidden, and that no change is accepted of. What is deleted already and
  *  came back, as an invitation accepted again, is seen: the deletion does not go there any more */
-export const takes = ({ scope, copies }: Deletion, event: Placed): boolean =>
-  copies.some((copy) => copy.state !== "done" && sameCalendar(copy.calendarId, event.calendarId) && isAt(copy, scope, event));
+export const takes = ({ scope, copies, over }: Deletion, event: Placed): boolean =>
+  !over && copies.some((copy) => copy.state !== "done" && sameCalendar(copy.calendarId, event.calendarId) && isAt(copy, scope, event));
 
 const isAt = ({ id, day }: Address, scope: Scope, event: Placed): boolean => {
   if (!day) return event.id === id;
@@ -76,12 +79,16 @@ const isSameMoment = (from: From, { originalStart, start, timeZone, allDay }: Pl
   return "day" in from ? "day" in own && own.day === from.day : "at" in own && own.at === from.at;
 };
 
-/** left: it still hides what it takes; without it the deletion is over. other, refused: why, for the person */
-export type After = { left?: Deletion; other?: Other; refused?: AppError };
+/** left: it still hides what it takes, or has `over` and is a line for the person; without it nothing is left */
+export type After = { left?: Deletion; refused?: AppError };
+const isSame = (a: From, b: From): boolean => JSON.stringify(a) === JSON.stringify(b);
+const placeOf = (time: EventTime): From => fromOf(time, new Date(NaN));
 /** Deleted anywhere and waiting nowhere, it is over: a copy that was refused is seen again. Refused everywhere, it stays
- *  hidden and goes no more */
-export const afterSending = (deletion: Deletion, { ends, done, refused, waits }: Sent): After => {
-  if (ends) return ends;
+ *  hidden and goes no more
+ *  @param stood where the event was when Google deleted it */
+export const afterSending = (deletion: Deletion, { ends, done, refused, waits }: Sent, stood?: EventTime): After => {
+  const ended = (why: Over["why"], to?: EventTime): Deletion => ({ ...deletion, over: { at: Date.now(), why, ...(to ? { to: placeOf(to) } : {}) } });
+  if (ends) return ends.other ? { left: ended(ends.other.why, ends.other.why === "moved" ? ends.other.to : undefined) } : {};
   const stateNow = (copy: Address): Address["state"] => {
     if (copy.state !== "waiting") return copy.state;
     if (done.includes(copy)) return "done";
@@ -90,6 +97,10 @@ export const afterSending = (deletion: Deletion, { ends, done, refused, waits }:
   };
   const [first, ...others] = deletion.copies.map((copy) => ({ ...copy, state: stateNow(copy) }));
   const copies: Deletion["copies"] = [first, ...others];
-  const isOver = copies.some(({ state }) => state === "done") && !copies.some(({ state }) => state === "waiting");
-  return { ...(isOver ? {} : { left: { ...deletion, copies } }), ...(refused.length ? { refused: refused[0].error } : {}) };
+  const told = refused.length ? { refused: refused[0].error } : {};
+  const isAny = (state: Address["state"]): boolean => copies.some((copy) => copy.state === state);
+  if (isAny("waiting") || !isAny("done")) return { left: { ...deletion, copies }, ...told };
+  if (isAny("needs_you")) return { left: { ...ended("partly"), copies }, ...told };
+  // the person sees where the event was that they have deleted
+  return stood && !isSame(placeOf(stood), deletion.before.from) ? { left: { ...ended("rescheduled", stood), copies } } : {};
 };

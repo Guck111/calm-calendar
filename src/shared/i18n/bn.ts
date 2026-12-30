@@ -89,6 +89,11 @@ export const bn: Dict = {
       `“${title}” মোছা হয়নি: সিরিজটি এই দিন বা আগের কোনো দিন থেকে বদলানো হয়েছে। এটি আবার মুছুন`,
     deleteDroppedAsSeries: (title: string) => `“${title}” মোছা হয়নি: এটিকে পুনরাবৃত্ত ইভেন্ট করা হয়েছে`,
     deleteDroppedAsSingle: (title: string) => `“${title}” মোছা হয়নি: সিরিজটিকে একটি একক ইভেন্ট করা হয়েছে`,
+    deleteDroppedAsMoved: (title: string, when: string) => `“${title}” মোছা হয়নি: সিরিজটি সরানো হয়েছে (${when})`,
+    deleteDroppedAsChanged: (title: string) => `“${title}” মোছা হয়নি: সিরিজটি Google-এ পরিবর্তন করা হয়েছে`,
+    deleteDroppedToCalendar: (title: string) => `“${title}” মোছা হয়নি: এটিকে অন্য ক্যালেন্ডারে সরানো হয়েছে`,
+    deletedInPart: (title: string, done: string, left: string) => `“${title}” ${done}-এ মোছা হয়েছে, কিন্তু ${left}-এ নয়: Google অনুমতি দেয়নি`,
+    deletedThoughMoved: (title: string, when: string) => `“${title}” মোছা হয়েছে। Google-এ এটি সরানো হয়েছিল: ${when}`,
     accountsFailed: (emails: string) => `এই অ্যাকাউন্টের ক্যালেন্ডার লোড হয়নি: ${emails}`,
   },
   demo: {

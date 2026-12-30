@@ -93,6 +93,11 @@ export const pt: Dict = {
       `O evento “${title}” não foi excluído: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-o de novo`,
     deleteDroppedAsSeries: (title: string) => `O evento “${title}” não foi excluído: ele foi transformado em evento recorrente`,
     deleteDroppedAsSingle: (title: string) => `O evento “${title}” não foi excluído: a série foi transformada em um único evento`,
+    deleteDroppedAsMoved: (title: string, when: string) => `O evento “${title}” não foi excluído: a série foi movida (${when})`,
+    deleteDroppedAsChanged: (title: string) => `O evento “${title}” não foi excluído: a série foi alterada no Google`,
+    deleteDroppedToCalendar: (title: string) => `O evento “${title}” não foi excluído: ele foi movido para outra agenda`,
+    deletedInPart: (title: string, done: string, left: string) => `O evento “${title}” foi excluído em ${done}, mas não em ${left}: o Google não permitiu`,
+    deletedThoughMoved: (title: string, when: string) => `O evento “${title}” foi excluído. Ele tinha sido movido no Google: ${when}`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },
   demo: {

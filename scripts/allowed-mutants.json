@@ -113,7 +113,7 @@
     "why": "the form is drawn only with a draft; the types need the check"
   },
   {
-    "line": "const isWaiting = ({ copies }: Deletion): boolean => copies.some(({ state }) => state === \"waiting\");",
+    "line": "const isWaiting = ({ copies, over }: Deletion): boolean => !over && copies.some(({ state }) => state === \"waiting\");",
     "mutator": "ConditionalExpression",
     "original": "state === \"waiting\"",
     "replacement": "true",

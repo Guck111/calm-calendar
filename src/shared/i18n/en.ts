@@ -91,6 +91,11 @@ export const en: Dict = {
       `“${title}” wasn't deleted: the series was changed from this day or an earlier one. Delete it again`,
     deleteDroppedAsSeries: (title: string) => `“${title}” wasn't deleted: it was made a repeating event`,
     deleteDroppedAsSingle: (title: string) => `“${title}” wasn't deleted: the series was made a single event`,
+    deleteDroppedAsMoved: (title: string, when: string) => `“${title}” wasn't deleted: the series was moved (${when})`,
+    deleteDroppedAsChanged: (title: string) => `“${title}” wasn't deleted: the series was changed in Google`,
+    deleteDroppedToCalendar: (title: string) => `“${title}” wasn't deleted: it was moved to another calendar`,
+    deletedInPart: (title: string, done: string, left: string) => `“${title}” was deleted in ${done}, not in ${left}: Google didn't allow it`,
+    deletedThoughMoved: (title: string, when: string) => `“${title}” was deleted. It had been moved in Google: ${when}`,
     accountsFailed: (emails: string) => `Couldn't load the calendars of: ${emails}`,
   },
   demo: {

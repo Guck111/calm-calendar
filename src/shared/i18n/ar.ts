@@ -108,6 +108,11 @@ export const ar: Dict = {
       `لم يُحذف «${title}»: تم تغيير السلسلة بدءًا من هذا اليوم أو يوم سابق. احذفه مرة أخرى`,
     deleteDroppedAsSeries: (title: string) => `لم يُحذف «${title}»: تم تحويله إلى حدث متكرر`,
     deleteDroppedAsSingle: (title: string) => `لم يُحذف «${title}»: تم تحويل السلسلة إلى حدث واحد`,
+    deleteDroppedAsMoved: (title: string, when: string) => `لم يُحذف «${title}»: تم نقل السلسلة (${when})`,
+    deleteDroppedAsChanged: (title: string) => `لم يُحذف «${title}»: تم تغيير السلسلة في Google`,
+    deleteDroppedToCalendar: (title: string) => `لم يُحذف «${title}»: تم نقله إلى تقويم آخر`,
+    deletedInPart: (title: string, done: string, left: string) => `حُذف «${title}» في ${done} ولم يُحذف في ${left}: لم يسمح Google بذلك`,
+    deletedThoughMoved: (title: string, when: string) => `حُذف «${title}». وكان قد نُقل في Google: ${when}`,
     accountsFailed: (emails: string) => `تعذّر تحميل تقويمات الحساب: ${emails}`,
   },
   demo: {

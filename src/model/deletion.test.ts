@@ -83,7 +83,8 @@ describe("what is left of a deletion after Google was asked", () => {
     const those = (sign: string) => asked.filter((_, i) => what[i] === sign);
     return afterSending(before, { done: those("+"), refused: those("x").map((address) => ({ address, error: forbidden })), waits: those("-") });
   };
-  const states = ({ left }: ReturnType<typeof after>) => left?.copies.map(({ state }) => state);
+  /** of one that may still go or be taken back */
+  const states = ({ left }: ReturnType<typeof after>) => (left?.over ? undefined : left?.copies.map(({ state }) => state));
 
   it.each<[string, string, string[] | undefined, boolean]>([
     ["deleted in both accounts: nothing", "++", undefined, false],
@@ -104,12 +105,12 @@ describe("what is left of a deletion after Google was asked", () => {
   });
 
   it("the last one that waited is deleted after another was refused: it is over", () => {
-    expect(after("+", after("x-").left)).toEqual({});
+    expect(after("+", after("x-").left).left?.over).toMatchObject({ why: "partly" });
   });
 
   it("another event stands there: it is over, with the reason", () => {
     const other = { why: "series" as const };
-    expect(afterSending(deletion(event("e", at(11))), { ends: { other }, done: [], refused: [], waits: [] })).toEqual({ other });
+    expect(afterSending(deletion(event("e", at(11))), { ends: { other }, done: [], refused: [], waits: [] })).toMatchObject({ left: { over: { why: "series", at: expect.any(Number) } } });
   });
 });
 
@@ -176,6 +177,8 @@ describe("what is written of a deletion", () => {
     ["no id", { ...whole, id: "" }],
     ["another word for how much", { ...whole, scope: "all" }],
     ["a damaged end", { ...whole, before: { ...(whole.before as Json), until: "2027" } }],
+    ["an end nobody knows", { ...whole, over: { at: 1, why: "eaten" } }],
+    ["an end without its time", { ...whole, over: { why: "series" } }],
     ["no title", { ...whole, before: { from: { at: 1 } } }],
     ["no address", { ...whole, copies: [] }],
     ["an address without its event", withCopy({ id: undefined })],
