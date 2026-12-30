@@ -408,6 +408,19 @@ describe("the disk", () => {
     expect(mocks.mineWrite).toHaveBeenCalledTimes(written);
   });
 
+  it("full at the deletion, and an account signed out meanwhile: what was never written is not written later, and Undo leaves nothing behind", async () => {
+    const meeting = event("m", "Planning", 11, { organizer: { email: "boss@x" } });
+    [google[A], google[B]] = [[meeting], [{ ...meeting }]];
+    const app = await start();
+    diskFails = { write: true };
+    await app.choose({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
+    await app.run(app.auth.signOutFx as never, B);
+    diskFails = {};
+    await app.run(app.view.minuteTicked, new Date());
+    await app.undo();
+    expect([app.shown(), disk.size]).toEqual([["Planning 11"], 0]);
+  });
+
   it("with room again, what it did not take is written within a minute, with no network: the event taken back is seen, and never goes", async () => {
     const app = await start();
     const chosen = [app.find("Dentist"), app.find("Lunch")];
