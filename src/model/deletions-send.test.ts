@@ -326,6 +326,15 @@ describe("the disk", () => {
     expect([app.shown(), writes()]).toEqual([["Lunch 10"], ["DELETE d of a@x"]]);
   });
 
+  it("full, and the account is signed out: the event is back, and the person hears that a sign-in is needed", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    await app.signIn(B);
+    diskFails = { write: true };
+    await app.remove(dentist);
+    expect(app.error()).toBe(`${app.t.errors.notWritten} · ${app.t.errors.deleteFailed(app.t.errors.notSignedIn)}`);
+  });
+
   it("full when the deletion is over: the event Google has changed is seen, and its record is erased later", async () => {
     const app = await start();
     const dentist = app.find("Dentist");
@@ -694,8 +703,10 @@ describe("a save of a series", () => {
     const first = app.find("Yoga", 7);
     await app.signIn(A);
     await app.remove({ ...app.find("Yoga", 14), organizerSelf: false, alsoIn: [{ calendarId: CALENDARS[2].id, id: idOf(14), recurringEventId: "s", own: true, notifiesGuests: true }] });
+    const lost = app.count(app.auth.sessionLost);
     await app.save(first, { title: "Later", recurrence, originalRecurrence: recurrence }, "following");
     expect([writes(), app.scope.getState(app.editor.$editorError)]).toEqual([[], app.t.errors.deleteCopyFailed(B, app.t.errors.notSignedIn)]);
+    expect(lost).toHaveBeenCalledTimes(1);
   });
 
   it("is made when only a copy of the meeting in another account still waits", async () => {

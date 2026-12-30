@@ -14,6 +14,7 @@ export type Pending =
   /** id: of the deletion in the list (src/model/deletions.ts) */
   | { kind: "deleted"; token: number; title: string; id: string; account: string }
   | { kind: "moved"; token: number; title: string; event: CalendarEvent };
+export type Deleted = Extract<Pending, { kind: "deleted" }>;
 export type Moved = Extract<Pending, { kind: "moved" }>;
 
 export const undoClicked = createEvent();

@@ -20,7 +20,7 @@ import { afterSending, type Deletion, deletionOf, type Placed, takes } from "./d
 import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
-import { $pending, $token, barTaken, committed, started, undone, type Pending } from "./undo-bar";
+import { $pending, $token, barTaken, committed, started, undone, type Deleted, type Pending } from "./undo-bar";
 
 // --- chosen and taken back ---
 
@@ -41,8 +41,8 @@ const toDelete = sample({
 sample({ clock: toDelete.filterMap(({ deletion }) => deletion), target: deletionChosen });
 sample({ clock: toDelete.filterMap(({ bar }) => bar), target: started });
 sample({ clock: merge([toDelete.filterMap(({ refused }) => refused), notWritten]), target: actionFailed });
-// Stryker disable next-line ConditionalExpression: a move has no id of a deletion
-sample({ clock: undone.filterMap((p) => (p.kind === "deleted" ? p.id : undefined)), target: deletionTakenBack });
+// a move has no id of a deletion
+sample({ clock: undone.filterMap((p) => (p as Partial<Deleted>).id), target: deletionTakenBack });
 
 // a new move: the deletion before it goes right away
 const movedOverDelete = sample({ clock: eventMoved, source: $pending, filter: (p) => p?.kind === "deleted" });
@@ -51,7 +51,6 @@ $pending.reset(movedOverDelete);
 
 // --- one attempt ---
 
-// Stryker disable next-line ConditionalExpression: one that waits nowhere has nothing to send, this only spares a walk
 const isWaiting = ({ copies }: Deletion): boolean => copies.some(({ state }) => state === "waiting");
 /** the deletion as it is now, if it still may go */
 const nowFx = attach({
@@ -67,7 +66,6 @@ const attemptFx = attach({
   effect: async ({ active, calendars }, id: string): Promise<Outcome | undefined> => {
     const isStillWaiting = scopeBind(nowFx, { safe: true });
     const now = await nowFx(id);
-    // Stryker disable next-line ConditionalExpression: an error here ends the attempt just the same
     if (!now) return undefined;
     const { deletion, isKept } = now;
     const errors: AppError[] = [];
@@ -81,13 +79,13 @@ const attemptFx = attach({
     const { left, other } = afterSending(deletion, sent);
     const [refusal] = sent.refused;
     // nothing failed: Google was not asked, for want of a sign-in
-    const silent = splitRef((sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0]).calendarId).account;
-    // Stryker disable next-line StringLiteral: the words are what the person sees
-    const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: silent };
+    const silent = sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0];
+    const nameOf = ({ calendarId }: { calendarId: string }) => (deletion.copies.length > 1 ? splitRef(calendarId).account : undefined);
+    const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: nameOf(silent) };
     return {
       deletion, left, other, errors, why,
       isDeleted: !other && (sent.ends !== undefined || sent.done.length > 0),
-      ...(refusal ? { refused: { error: refusal.error, account: deletion.copies.length > 1 ? splitRef(refusal.address.calendarId).account : undefined } } : {}),
+      ...(refusal ? { refused: { error: refusal.error, account: nameOf(refusal.address) } } : {}),
       // without the file it does not wait: what did not go is seen again
       ...(!isKept && left && !refusal ? { refused: why } : {}),
     };
