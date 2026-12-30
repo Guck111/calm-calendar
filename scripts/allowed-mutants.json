@@ -126,7 +126,7 @@
     "original": "!now",
     "replacement": "false",
     "times": 1,
-    "why": "without the record the next line ends the attempt with an error, and nothing is sent either"
+    "why": "without the record the next line ends the attempt with an error, and nothing is sent either; only a save of its series would fail, if the record went between two steps"
   },
   {
     "line": "if (!isAlive(event)) return event ? \"empty\" : \"not found\";",
