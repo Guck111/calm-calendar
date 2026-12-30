@@ -1205,7 +1205,7 @@ describe("the list of what is not sent", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       const again = await start();
-      expect(again.rows().unsent.map(({ title, isRefused }) => [title, isRefused])).toEqual([["Lunch", true]]);
+      expect(again.rows().unsent.map(({ title, isRefused, text }) => [title, isRefused, text])).toEqual([["Lunch", true, again.t.unsent.refused]]);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(again.told()).toEqual([again.t.unsent.notSent("2"), again.t.unsent.refusedNamed("Lunch")]);
     } finally {
@@ -1278,10 +1278,12 @@ describe("the list of what is not sent", () => {
     isOnline = false;
     await first.remove(dentist);
     vi.resetModules();
-    const [{ readDeletionsFx }, { $unsentList }, { connectionChanged }, { fetchStatusFx }] = await Promise.all([import("./deletions"), import("./unsent"), import("./connection"), import("./auth")]);
+    const [{ readDeletionsFx }, { $unsentList }, { connectionChanged }, { fetchStatusFx }, { fetchCalendarsFx }] = await Promise.all([import("./deletions"), import("./unsent"), import("./connection"), import("./auth"), import("./calendars")]);
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     onTestFinished(() => void vi.useRealTimers());
     fetchStatusFx.use(async () => ({ clientSource: "file" as const, accounts: [{ email: A, signedIn: true, features: [] }] }));
+    // so nothing is tried, and only the ten seconds tell of it
+    fetchCalendarsFx.use(() => new Promise(() => {}));
     await readDeletionsFx();
     await fetchStatusFx();
     connectionChanged(Date.now());
