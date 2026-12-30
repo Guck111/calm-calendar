@@ -778,11 +778,12 @@ describe("event form", () => {
     it("while the draft had no date, and so the form no repeat field, does not lose the next request", async () => {
       const { fail, scope } = await saved({ field: "repeat" });
       // the date field itself never empties the draft
-      const dated = (startDate: string) => act(() => allSettled(draftChanged, { scope, params: { startDate } }));
-      await dated("");
+      // not awaited: it would wait for the save too
+      const dated = (startDate: string) => act(() => void allSettled(draftChanged, { scope, params: { startDate } }));
+      dated("");
       expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
       await fail();
-      await dated("2026-11-11");
+      dated("2026-11-11");
       fireEvent.click(button("Save"));
       await act(async () => void fireEvent.click(button("This and following events")));
       expect(document.activeElement).toBe(repeat());
