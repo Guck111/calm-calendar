@@ -214,8 +214,8 @@ export const $openTask = createStore<string | null>(null)
 
 // what is opened or comes back must be seen: its list expands
 const askedAgain = sample({ clock: openTaskRequested, source: $openTask });
-$collapsedTaskLists.on([taskOpened, taskResumed, subtaskResumed, askedAgain], (v, key) => {
-  if (key === null) return v;
+const toBeSeen = merge([taskOpened, taskResumed, subtaskResumed, askedAgain]).filterMap((key) => key ?? undefined);
+$collapsedTaskLists.on(toBeSeen, (v, key) => {
   const id = listOfKey(key);
   return v[id] ? { ...v, [id]: false } : v;
 });

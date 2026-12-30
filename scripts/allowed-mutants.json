@@ -111,5 +111,29 @@
     "replacement": "false",
     "times": 1,
     "why": "the form is drawn only with a draft; the types need the check"
+  },
+  {
+    "line": "<span className={cx(side.swatch, s.swatch, visible && s.on)} />",
+    "mutator": "ConditionalExpression",
+    "original": "visible && s.on",
+    "replacement": "true",
+    "times": 1,
+    "why": "only the fill of the list's square, a class name; the checkbox says the same and is tested"
+  },
+  {
+    "line": "<span className={cx(side.swatch, s.swatch, visible && s.on)} />",
+    "mutator": "ConditionalExpression",
+    "original": "visible && s.on",
+    "replacement": "false",
+    "times": 1,
+    "why": "only the fill of the list's square, a class name; the checkbox says the same and is tested"
+  },
+  {
+    "line": "<span className={cx(side.swatch, s.swatch, visible && s.on)} />",
+    "mutator": "LogicalOperator",
+    "original": "visible && s.on",
+    "replacement": "visible || s.on",
+    "times": 1,
+    "why": "only the fill of the list's square, a class name; the checkbox says the same and is tested"
   }
 ]

@@ -1372,8 +1372,11 @@ describe("a collapsed list", () => {
   it("is expanded when one of its tasks is opened from its day", async () => {
     const { scope } = await show();
     await fold();
+    await click(arrow(/^Home/));
     renderIn(scope, <TaskChip task={tap} />);
     await click(button("Fix the tap"));
+    // the other list stays collapsed
+    expect(arrow(/^Home/).getAttribute("aria-expanded")).toBe("false");
     expect(arrow().getAttribute("aria-expanded")).toBe("true");
     expect(within(list("My Tasks")).getByRole("textbox", { name: "Title" })).toBeTruthy();
   });
