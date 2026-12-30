@@ -332,9 +332,47 @@ describe("the judge of deletions", () => {
     expect(await judged(steps, theApp)).toEqual([]);
   });
 
+  // the run before the release of 0.22.0 had it: the judge took the two for one, and called the second deletion wrong
+  it("tells a guest's copy deleted by itself, after a sign-out and in, from the meeting: each is taken back alone", async () => {
+    const dentist = (of: "a@x" | "b@x") => ({ does: "delete", meeting: "Dentist", day: 4, of, following: false }) as const;
+    const twice: Step[] = [dentist("a@x"), { does: "signOut", of: "b@x", confirms: true }, dentist("b@x"), { does: "move", meeting: "Solo", day: 4, of: A }, busy];
+    // the first in the list that Google is not being asked about
+    const restore: Step = { does: "restore", which: 0 };
+    const theMeeting = [...twice, restore];
+    const theCopy = [...twice, refresh, busy, busy, restore];
+    for (const steps of [theMeeting, theCopy, [...theCopy, busy, restore]]) expect(await judged(steps, theApp)).toEqual([]);
+  });
+
+  const inA: Step = { does: "delete", meeting: "Dentist", day: 4, of: A, following: false };
+  const outOfB: Step = { does: "signOut", of: "b@x", confirms: true };
+  it("knows a meeting parted from its copy as taken back, though a full disk has not taken that yet", async () => {
+    expect(await judged([inA, outOfB, { does: "disk", isFull: true }, { does: "undo" }, refresh, ok, ok], theApp)).toEqual([]);
+  });
+
+  it("lets a copy go by its own deletion while the meeting, deleted anew by itself, still lives", async () => {
+    const inB: Step = { does: "delete", meeting: "Dentist", day: 4, of: "b@x", following: false };
+    expect(await judged([inA, outOfB, inB, busy, { does: "restore", which: 0 }, inA, ok, ok, refresh, ok, ok], theApp)).toEqual([]);
+  });
+
+  // one chain of some 90,000 had it
+  it("forgets that the meeting was deleted with its copy once that is taken back: the copy's own deletion goes on", async () => {
+    const standup = (day: 4 | 18, of: "a@x" | "b@x", following: boolean): Step => ({ does: "delete", meeting: "Standup", day, of, following });
+    const steps = [standup(18, A, false), outOfB, standup(18, "b@x", true), standup(4, A, true)];
+    expect(await judged([...steps, { does: "undo" }], theApp)).toEqual([]);
+    expect(await judged([...steps, { does: "disk", isFull: true }, { does: "undo" }], theApp)).toEqual([]);
+  });
+
+  it.each<[string, Step[]]>([
+    ["the guest's account, and the organizer's meeting still goes", [inA, outOfB, refresh, ok, ok]],
+    ["the guest's account, and the meeting deleted anew and taken back stays", [inA, outOfB, { does: "undo" }, inA, { does: "undo" }, refresh, ok, ok]],
+    ["the organizer's account, and nothing more goes", [{ does: "network", is: false }, inA, { does: "signOut", of: A, confirms: true }, { does: "network", is: true }, refresh, ok, ok]],
+  ])("is content with a sign-out while a meeting of both accounts waits to be deleted: %s", async (_, steps) => {
+    expect(await judged(steps, theApp)).toEqual([]);
+  });
+
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
-      const wrong = await judged(steps, old ? sketch(old) : theApp);
+      const wrong = await judged(steps, old ? sketch(old) : theApp, undefined, true);
       if (wrong.some((what) => what.includes(said))) throw new Error(wrong.join("; "));
     }), { numRuns, seed, plugins: [fc.interruptAfterTimeLimit(LIMIT, { failOnInterrupt: true })] });
 

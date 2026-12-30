@@ -588,6 +588,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ## Added by release
 
+- 0.22.0: deletions that wait, the bar and the list of what is not sent, reasons and "Restore", a sign-out with waiting deletions (Events, Recurring events, Sign-in).
 - 0.21.5: a deleted event and the search, the time of the next Undo line, a series made or unmade before its deletion (Events, Recurring events); the GitHub link in Help (Settings); the glass of the calendar without the focus.
 - 0.21.4: the widget after Show Desktop with a replacement taskbar (Desktop widget); windows on top or not after a crash (Errors and the log).
 - 0.21.3: windows whose page or engine crashed, a window refused once (Errors and the log); the widget after a slow start (Desktop widget); days deleted from a series that is changed whole or split, a series given another time zone (Recurring events).

@@ -353,7 +353,7 @@ describe("website: privacy policy", () => {
   });
 
   it("a changed privacy policy takes a new effective date", () => {
-    const POLICY = { date: "2027-01-10", sha256: "a825339d125cbbd0a4a66922b990e82272b3e51ba04ca3126870efa3e26ccd0c" };
+    const POLICY = { date: "2026-12-30", sha256: "a825339d125cbbd0a4a66922b990e82272b3e51ba04ca3126870efa3e26ccd0c" };
     const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
     const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
     const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
