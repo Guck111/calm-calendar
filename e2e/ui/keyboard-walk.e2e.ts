@@ -98,6 +98,13 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("textbox", { name: t.tasks.newSubtask })).toBeFocused();
     },
   },
+  "a collapsed task list": {
+    within: "aside",
+    open: async (page, t) => {
+      await tasks(page, t);
+      await page.locator("aside").getByRole("button", { name: "Home", exact: true }).click();
+    },
+  },
   "completed tasks": {
     within: "aside",
     open: async (page, t) => {

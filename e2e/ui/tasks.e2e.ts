@@ -647,3 +647,24 @@ test("a completed task stays where it is", async ({ page }) => {
   await page.mouse.up();
   expect(await dayOfBlock(page, chip(page, "Pay rent"))).toBe("9");
 });
+
+test("a collapsed list shows its open tasks as a number, after a restart too; the calendar keeps them", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const arrow = mine.getByRole("button", { name: /^My Tasks/ });
+  await arrow.focus();
+  await page.keyboard.press("Enter");
+  await expect(arrow).toHaveAttribute("aria-expanded", "false");
+  await expect(mine.getByText("6", { exact: true })).toBeVisible();
+  await expect(row(mine, "Call the bank")).toBeHidden();
+  await expect(mine.getByRole("textbox", { name: t.tasks.add })).toBeHidden();
+  await expect(chip(page, "Call the bank")).toBeVisible();
+
+  await page.reload();
+  await expect(arrow).toHaveAttribute("aria-expanded", "false");
+  await expect(row(mine, "Call the bank")).toBeHidden();
+  // a click on its task in the calendar brings the list back
+  await chip(page, "Call the bank").getByRole("button", { name: "Call the bank" }).click();
+  await expect(arrow).toHaveAttribute("aria-expanded", "true");
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toBeVisible();
+});

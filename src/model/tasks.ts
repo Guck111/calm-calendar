@@ -1,9 +1,10 @@
 // Google Tasks of every account that gave the "tasks" permission: the lists and tasks on screen, what is open and
 // hidden, and what became of the last reading. Reading is in tasks-reading.ts, changing in tasks-changes.ts.
 import { combine, createEvent, createStore, merge, sample, type Effect } from "effector";
-import { TASK_VISIBILITY_KEY, type Task, type TaskList } from "@/shared/api/tasks";
+import { TASK_COLLAPSED_KEY, TASK_VISIBILITY_KEY, listOfKey, type Task, type TaskList } from "@/shared/api/tasks";
 import type { AppError } from "@/shared/api/types";
 import { DEMO } from "@/shared/api/demo";
+import { splitRef } from "@/shared/api/ref";
 import { t } from "@/shared/i18n";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { mergeTasks } from "@/shared/lib/tasks";
@@ -171,14 +172,22 @@ export const $tasksError = createStore<string | null>(null)
 
 export const $reading = combine(fetchTasksFx.pending, syncTasksFx.pending, (whole, changes) => whole || changes);
 
+/** a choice made per task list, kept over restarts; the preview's lists are not saved */
+const keptPerList = (key: string) => {
+  const $choice = createStore<Record<string, boolean>>(readJson(key, {}) ?? {});
+  $choice.updates.watch((v) => writeJson(key, Object.fromEntries(Object.entries(v).filter(([id]) => !id.startsWith(DEMO + "\u0000")))));
+  return $choice;
+};
+
 /** lists switched off in the calendar; a list not mentioned is on */
-export const $taskListVisibility = createStore<Record<string, boolean>>(readJson(TASK_VISIBILITY_KEY, {})).on(
-  taskListToggled,
-  (v, id) => ({ ...v, [id]: v[id] === false }),
-);
-$taskListVisibility.updates.watch((v) => writeJson(TASK_VISIBILITY_KEY, Object.fromEntries(
-  Object.entries(v).filter(([id]) => !id.startsWith(DEMO + "\u0000")),
-)));
+export const $taskListVisibility = keptPerList(TASK_VISIBILITY_KEY).on(taskListToggled, (v, id) => ({ ...v, [id]: v[id] === false }));
+
+/** collapse or expand a list in the side panel */
+export const taskListFolded = createEvent<string>();
+/** lists collapsed in the side panel; the calendar, the widget and the tray agenda show their tasks all the same */
+export const $collapsedTaskLists = keptPerList(TASK_COLLAPSED_KEY)
+  .on(taskListFolded, (v, id) => ({ ...v, [id]: !v[id] }))
+  .on(accountGone, (v, gone) => Object.fromEntries(Object.entries(v).filter(([id]) => !isGone(splitRef(id), gone))));
 
 /** tasks shown in Week, Day, Month and Schedule */
 export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibility) =>
@@ -202,6 +211,14 @@ export const $openTask = createStore<string | null>(null)
   .on(tasksRemoved, closedIfRemoved)
   .on([tasksLoaded, tasksMerged], closedIfNotRead)
   .reset(tasksEmptied);
+
+// what is opened or comes back must be seen: its list expands
+const askedAgain = sample({ clock: openTaskRequested, source: $openTask });
+$collapsedTaskLists.on([taskOpened, taskResumed, subtaskResumed, askedAgain], (v, key) => {
+  if (key === null) return v;
+  const id = listOfKey(key);
+  return v[id] ? { ...v, [id]: false } : v;
+});
 
 // --- reading ---
 
