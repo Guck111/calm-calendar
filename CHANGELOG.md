@@ -13,7 +13,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **No cancellation emails about meetings that are over**: deleting a past meeting or one past day of a series writes to nobody. "This and following events" still sends the guests the cancellation.
 - **Signing out asks first when a deletion has not reached Google**: the app names the events, and you can stay signed in until they are gone. If you sign out anyway, they stay in Google, and nothing about them is left on the computer. Before, such a deletion waited for your next sign-in; one still waiting that way when you update is forgotten, and its event stays in Google.
 - **A meeting in two of your accounts**, deleted in one and changed in the other: the app now names both accounts.
-- **The privacy policy says what is kept about a deletion**: the title, the time and the identifiers of the event and its calendar, without guests and description, until the deletion reaches Google or you undo it. A note that an event was not deleted, or had been moved, stays until you close it, for seven days at most.
+- **The privacy policy says what is kept about a deletion**: the title, the time and the identifiers of the event and its calendar, without guests and description, until the deletion reaches Google or you undo it. A note that an event was not deleted, or had been moved, stays until you close it, or for seven days.
 
 ## 0.21.5 — 2026-12-30
 
