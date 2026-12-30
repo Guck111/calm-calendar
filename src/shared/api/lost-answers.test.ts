@@ -677,7 +677,7 @@ describe("a move to another calendar when an answer is lost", () => {
     const next = await left(renamed());
     log = [];
     await deleteOccurrence({ ...next, alsoIn: [{ calendarId: ELSEWHERE, id: "copy", own: true, notifiesGuests: false }] as EventDraft["alsoIn"] }, "this");
-    expect([...log].sort()).toEqual([`DELETE ${from}`, "DELETE office", "GET sport"].sort());
+    expect([...log].sort()).toEqual([`DELETE ${from}`, "DELETE office", "GET sport", `GET ${from}`, "GET office"].sort());
     expect([titles("home"), titles("sport"), titles("office")]).toEqual([[], [], []]);
   });
 
@@ -787,7 +787,7 @@ describe("a move to another calendar when an answer is lost", () => {
       setCurrent(null);
       log = [];
       await deleteOccurrence(seen(), "this").catch(() => undefined);
-      expect(log).toEqual(["DELETE home"]);
+      expect(log).toEqual(["GET home", "DELETE home"]);
     });
 
     it("of an account signed out nothing is remembered", async () => {
@@ -795,11 +795,12 @@ describe("a move to another calendar when an answer is lost", () => {
       forgetMovesOfOthers([ME]);
       log = [];
       await deleteOccurrence(seen(), "this");
-      expect(log).toEqual(["GET sport", "DELETE sport"]);
+      // looked for where the move took it, then read before it is deleted
+      expect(log).toEqual(["GET sport", "GET sport", "DELETE sport"]);
       forgetMovesOfOthers([]);
       log = [];
       await deleteOccurrence(seen(), "this").catch(() => undefined);
-      expect(log).toEqual(["DELETE home"]);
+      expect(log).toEqual(["GET home", "DELETE home"]);
     });
   });
 });

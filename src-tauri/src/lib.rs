@@ -12,6 +12,8 @@ mod feeds;
 mod google;
 mod held;
 mod i18n;
+#[cfg(windows)]
+mod kept_glass;
 mod logging;
 mod mine;
 mod oauth;
@@ -992,6 +994,7 @@ mod tests {
             (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
             (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.widget_glass());\n"),
             (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
+            (desktop, "\npub fn apply_main_glass(", "\n        #[cfg(windows)]\n        keep_main_glass(&w);\n"),
             (desktop, "\npub fn set_tray_palette(", " tray.set_icon(Some(tray_mark::image(palette, tray_px())));\n"),
         ] {
             assert!(function_source(file, function).contains(call), "{call}");

@@ -42,6 +42,29 @@ test.describe("an event deleted", () => {
     expect(desktop.writes()).toEqual(["DELETE review"]);
   });
 
+  test("without a network, and made a weekly one on another device: it stays in every window with all its days, and is not deleted later, made a single one again", async ({ desktop, t }) => {
+    await putReview(desktop);
+    const main = await desktop.open();
+    const widget = await desktop.open("widget");
+    desktop.offline = true;
+    await pressDelete(main, t, "Budget review");
+    await closeUndo(main, t);
+    await desktop.change(ME, "review", { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TH"] });
+    desktop.offline = false;
+    await refresh(main, t);
+    await expect(main.getByText(t.errors.deleteDroppedAsSeries("Budget review"))).toBeVisible();
+    await expect(eventBlock(main, "Budget review")).toBeVisible();
+    await expect(widget.getByRole("button", { name: /Budget review/ })).toBeVisible();
+    await main.getByRole("button", { name: t.toolbar.forward }).click();
+    await blockOn(main, "Budget review", 19);
+
+    await desktop.change(ME, "review", { recurrence: null });
+    const again = await restart(desktop);
+    await blockOn(again, "Budget review", 12);
+    expect((await desktop.titles(ME)).filter((title) => title === "Budget review")).toHaveLength(1);
+    expect(desktop.writes()).toEqual([]);
+  });
+
   test("after a move, with a guest added in Google meanwhile, then Quit: it is gone, and the guest gets an email of each", async ({ desktop, t }) => {
     await putReview(desktop);
     const main = await desktop.open();
@@ -161,7 +184,7 @@ test.describe("an event deleted", () => {
     desktop.limited.add(ME);
     await pressDelete(main, t, "Dentist");
     await closeUndo(main, t);
-    await expect.poll(() => desktop.writes()).toEqual(["DELETE p1"]);
+    await expect.poll(() => desktop.refusals("p1")).toHaveLength(1);
     await desktop.quiet();
     await expect(eventBlock(main, "Dentist")).toHaveCount(0);
     const paused = await restart(desktop);
@@ -169,7 +192,8 @@ test.describe("an event deleted", () => {
     await expect(eventBlock(paused, "Dentist")).toHaveCount(0);
     expect(await desktop.titles(ME)).toContain("Dentist");
     // at most one more try at the start, not one after another
-    expect(desktop.writes().length).toBeLessThanOrEqual(2);
+    expect(desktop.refusals("p1").length).toBeLessThanOrEqual(2);
+    expect(desktop.writes()).toEqual([]);
 
     desktop.limited.clear();
     await expect.poll(() => desktop.writes(desktop.accepted())).toEqual(["DELETE p1"]);
@@ -193,7 +217,8 @@ test.describe("a meeting between two accounts of the person, deleted", () => {
       await desktop.quiet();
       await restart(desktop);
       await desktop.quit();
-      expect(desktop.changes().some((r) => r.account === silent && r.refused)).toBe(true);
+      expect(desktop.refusals("shared1").map((r) => r.account)).toContain(silent);
+      expect(desktop.changes().filter((r) => r.account === silent)).toEqual([]);
 
       desktop.silent.clear();
       const again = await desktop.open();
@@ -254,6 +279,22 @@ test.describe("a series", () => {
     await expectDays(again, t, [9, 10], []);
     expect(await swimsInGoogle(desktop)).toEqual(EIGHT([9, 10]));
     expect(desktop.writes()).toEqual(["PATCH swim"]);
+  });
+
+  test("this and following deleted without a network, and the series made one event on a later day elsewhere: that event stays", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await deleteDay(main, t, 11, t.scope.following);
+    await closeUndo(main, t);
+    await desktop.change(ME, "swim", { recurrence: null, start: { dateTime: "2026-11-13T13:00:00.000Z" }, end: { dateTime: "2026-11-13T13:30:00.000Z" } });
+    desktop.offline = false;
+    await refresh(main, t);
+    await expect(main.getByText(t.errors.deleteDroppedAsSingle("Swimming"))).toBeVisible();
+
+    const again = await restart(desktop);
+    await expectDays(again, t, [13], []);
+    expect(await swimsInGoogle(desktop)).toEqual(["13 14:00 Swimming"]);
+    expect(desktop.writes()).toEqual([]);
   });
 
   test("one day deleted without a network, then this and following deleted from an earlier one, then Quit: the days before stay", async ({ desktop, t }) => {

@@ -34,11 +34,13 @@ const event: EventDraft = {
 const settle = () => new Promise((done) => setTimeout(done));
 
 /** the answers of Google wait for the test */
+const SERIES = { id: "s", recurrence: ["RRULE:FREQ=DAILY"], start: { dateTime: "2026-11-03T09:00:00Z", timeZone: "UTC" } };
 let waiting: { answer: () => void; fail: () => void }[];
 beforeEach(() => {
   waiting = [];
   mocks.invoke.mockClear();
-  mocks.google.mockReset().mockImplementation(() => new Promise((done, fail) => waiting.push({ answer: () => done({ id: "e" }), fail: () => fail(OFFLINE) })));
+  mocks.google.mockReset().mockImplementation((_account: string, method: string, path: string) =>
+    new Promise((done, fail) => waiting.push({ answer: () => done(method === "GET" && path.endsWith("/s") ? SERIES : { id: "e" }), fail: () => fail(OFFLINE) })));
   answerQuit();
 });
 const quit = async () => {

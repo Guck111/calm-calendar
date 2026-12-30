@@ -161,6 +161,8 @@ export const be: Dict = {
       `«${title}» і наступныя падзеі не выдалены: серыю змянілі з гэтага або больш ранняга дня. Выдаліце іх яшчэ раз`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `Падзея «${title}» не выдалена: серыю змянілі з гэтага або больш ранняга дня. Выдаліце яе яшчэ раз`,
+    deleteDroppedAsSeries: (title: string) => `Падзея «${title}» не выдалена: яе зрабілі паўтаральнай`,
+    deleteDroppedAsSingle: (title: string) => `Падзея «${title}» не выдалена: серыю зрабілі адной падзеяй`,
     accountsFailed: (emails: string) => `Не загрузіліся календары ўліковага запісу: ${emails}`,
   },
   demo: {

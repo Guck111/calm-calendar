@@ -80,6 +80,8 @@ export const zh: Dict = {
       `“${title}”及之后的活动未删除：重复活动已从这一天或更早的一天起被更改。请重新删除`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
       `“${title}”未删除：重复活动已从这一天或更早的一天起被更改。请重新删除`,
+    deleteDroppedAsSeries: (title: string) => `“${title}”未删除：它已被改为周期性活动`,
+    deleteDroppedAsSingle: (title: string) => `“${title}”未删除：该重复活动已被改为单个活动`,
     accountsFailed: (emails: string) => `以下账号的日历未能加载：${emails}`,
   },
   demo: {
