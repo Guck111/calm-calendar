@@ -332,6 +332,17 @@ describe("the judge of deletions", () => {
     expect(await judged(steps, theApp)).toEqual([]);
   });
 
+  // the run before the release of 0.22.0 had it: the judge took the two for one, and called the second deletion wrong
+  it("tells a guest's copy deleted by itself, after a sign-out and in, from the meeting: each is taken back alone", async () => {
+    const dentist = (of: "a@x" | "b@x") => ({ does: "delete", meeting: "Dentist", day: 4, of, following: false }) as const;
+    const twice: Step[] = [dentist("a@x"), { does: "signOut", of: "b@x", confirms: true }, dentist("b@x"), { does: "move", meeting: "Solo", day: 4, of: A }, busy];
+    // the first in the list that Google is not being asked about
+    const restore: Step = { does: "restore", which: 0 };
+    const theMeeting = [...twice, restore];
+    const theCopy = [...twice, refresh, busy, busy, restore];
+    for (const steps of [theMeeting, theCopy, [...theCopy, busy, restore]]) expect(await judged(steps, theApp)).toEqual([]);
+  });
+
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
       const wrong = await judged(steps, old ? sketch(old) : theApp);
