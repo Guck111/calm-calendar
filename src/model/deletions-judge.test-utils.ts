@@ -235,9 +235,9 @@ export const settle = async (): Promise<void> => {
 };
 
 /** @param passed gets the name of a known loss that was met
- *  @param isAtRandom nobody signs out while a deletion of a meeting that both accounts have waits. From then on its copies are
- *  deleted and taken back each by itself, which the judge, holding most by the meeting, does not tell in every chain: the cases
- *  written by hand play that
+ *  @param isAtRandom nobody signs out while a meeting that both accounts have is deleted by the person and still at Google: the
+ *  deletion waits, or was refused, or ended another way. After a sign-out its copies are deleted and taken back each by itself,
+ *  which the judge, holding most by the meeting, does not tell in every chain: the cases written by hand play that
  *  @returns what went wrong */
 export const judged = async (steps: Step[], appOn: (world: World) => Subject, passed = new Set<string>(), isAtRandom = false): Promise<string[]> => {
   const wrong = new Set<string>();
