@@ -398,8 +398,7 @@ export const EventForm = () => {
 
       {/* pinned to the bottom of the form window: "Save" and the errors are visible no matter how many fields are open */}
       <div className={s.footer}>
-        {error && <p className={s.error} role="alert">{error}</p>}
-        {uploadError && <p className={s.error} role="alert">{uploadError}</p>}
+        {[...new Set([error, uploadError])].map((text) => text && <p key={text} className={s.error} role="alert">{text}</p>)}
         {askShare ? (
           <SharePrompt />
         ) : ask ? (

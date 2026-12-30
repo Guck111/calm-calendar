@@ -108,6 +108,36 @@ describe("upload from the computer", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("the error of an upload that failed while a question was open goes away when the answer saves the event", async () => {
+    const uploads = [async () => report, () => Promise.reject({ kind: "network", message: "No connection" })];
+    await show({
+      opened: draft({ guests: [{ email: "anna@example.com" }] }),
+      upload: () => (uploads.shift() as () => Promise<Attachment>)(),
+      save: () => new Promise(() => {}),
+    });
+    await click(button("Upload from computer"));
+    await click(button("Save"));
+    await click(button("Upload from computer"));
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    await click(button("Don't share"));
+    expect(button("Saving…").disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a save and an upload that failed for one reason say it once, for two reasons both", async () => {
+    const reasons = ["No connection", "The file is larger than 100 MB"];
+    await show({
+      save: () => Promise.reject({ kind: "network", message: "No connection" }),
+      upload: () => Promise.reject({ kind: "network", message: reasons.shift() }),
+    });
+    const said = () => screen.getAllByRole("alert").map((alert) => alert.textContent);
+    await click(button("Save"));
+    await click(button("Upload from computer"));
+    expect(said()).toEqual(["No connection"]);
+    await click(button("Upload from computer"));
+    expect(said()).toEqual(["No connection", "The file is larger than 100 MB"]);
+  });
+
   it("an account without the permission is asked for it when the button is pressed", async () => {
     const { sent } = await show({ allowed: false });
     expect(screen.queryByRole("button", { name: "Give access" })).toBeNull();
