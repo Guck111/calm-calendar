@@ -1,6 +1,7 @@
-// Urgent alerts: what we can fix ourselves, told within minutes, an error within an hour, instead of the next morning's digest. Each problem
-// is told once (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
-// Crashes and sign-ins are looked at every 10 minutes, errors once an hour: they are most of what a check reads.
+// Urgent alerts: what we can fix ourselves, told within minutes, an error within half an hour, instead of the next
+// morning's digest. A connection error on the rise is left to that digest. Each problem is told once
+// (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
+// Crashes and sign-ins are looked at every 10 minutes, errors every half hour: they are most of what a check reads.
 // Every check reads only the latest events of a few names (index events_name_day): what was seen before is kept in
 // the signatures table.
 import { crashLine, type ErrorSignature, errorLine } from "./names";
@@ -24,8 +25,8 @@ const SIGN_IN_FAILED_INSTALLS = 3;
 /** sign-ins the person ended: closed the window, declined, or left calendar access unticked */
 const SIGN_IN_CHOICES = "'cancelled', 'denied', 'missing_scope'";
 const ALERTS_KEPT_DAYS = 2;
-/** errors are looked at by the last check of an hour: the one before midnight still sees nearly the whole day */
-export const ERRORS_FROM_MINUTE = 50;
+/** the last check of each half hour: the one before midnight still sees nearly the whole day */
+export const looksForErrors = (now: number) => new Date(now).getUTCMinutes() % 30 >= 20;
 
 const prop = (key: string) => `json_extract(e.props_json, '$.${key}')`;
 const withoutLine = (place: string) => `CASE WHEN instr(${place}, ':') > 0 THEN substr(${place}, 1, instr(${place}, ':') - 1) ELSE ${place} END`;
@@ -146,7 +147,7 @@ async function findErrors(db: D1Database, now: number): Promise<Found> {
       .prepare(
         `WITH that_day AS (
            SELECT ${SIGNATURE} AS signature, ${EXAMPLE} AS example, COUNT(DISTINCT e.install_id) AS installs
-           FROM events AS e WHERE e.name = 'error' AND e.day = ?1
+           FROM events AS e WHERE e.name = 'error' AND e.day = ?1 AND ${prop("kind")} <> 'network'
            GROUP BY signature HAVING installs >= ?3),
          week AS (
            SELECT ${SIGNATURE} AS signature, COUNT(DISTINCT e.install_id || ' ' || e.day) AS install_days
@@ -180,7 +181,7 @@ async function findErrors(db: D1Database, now: number): Promise<Found> {
 
 export async function findProblems(db: D1Database, now: number): Promise<Found> {
   const urgent = await findCrashesAndSignIns(db, now);
-  if (new Date(now).getUTCMinutes() < ERRORS_FROM_MINUTE) return urgent;
+  if (!looksForErrors(now)) return urgent;
   const errors = await findErrors(db, now);
   return {
     problems: [...urgent.problems, ...errors.problems],
