@@ -149,6 +149,11 @@ export const signOut = async (account?: string): Promise<void> => {
   clearCache(account);
 };
 
+/** what waits for Google, by id, in the order it was first written (src-tauri/src/mine.rs); used through mine.ts */
+export type KeptText = [id: string, body: string];
+export const mineRead = (): Promise<KeptText[]> => call<KeptText[]>("mine_read");
+export const mineWrite = (put: KeptText[], remove: string[]): Promise<void> => call<void>("mine_write", { put, remove });
+
 /** the file as Google Drive saved it */
 export type UploadedFile = { id: string; name: string; mime_type: string; web_view_link: string };
 

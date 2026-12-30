@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
-import { hiddenFor } from "./editor";
-import { fromEvent } from "./event-draft";
-import { eventsChanged, eventsHidden, fetchEventsFx } from "./events";
+import { deletionChosen } from "./deletions";
+import { deletionFor } from "./deletions.test-utils";
+import { eventsChanged, fetchEventsFx } from "./events";
 import { $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
 import { t } from "@/shared/i18n";
 import { searchEvents } from "@/shared/api/calendar";
@@ -209,7 +209,7 @@ describe("more matches than the list shows", () => {
   it("the days of a series just deleted take no room from the other matches", async () => {
     vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: [...series, day(300)] });
     const { scope, shown } = await shownFrom([home]);
-    await allSettled(eventsHidden, { scope, params: [hiddenFor({ draft: fromEvent(series[1]), scope: "following" })] });
+    await allSettled(deletionChosen, { scope, params: deletionFor(series[1], "following") });
     expect(shown().map((e) => e.id)).toEqual(["1", "300"]);
   });
 });

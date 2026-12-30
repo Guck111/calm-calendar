@@ -1,0 +1,52 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 16px;
+  font-size: var(--state-size);
+  font-weight: var(--text-weight);
+  background: color-mix(in srgb, #f0a030 12%, var(--surface));
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+.bar > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trouble {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--danger);
+}
+
+.refused {
+  color: var(--danger);
+}
+
+/* the action of a state is a link: "Retry", "Show" */
+.action {
+  padding: var(--text-button-pad);
+  border: 0;
+  border-radius: var(--row-radius);
+  background: transparent;
+  /* the plain color of links is too pale on a tinted bar */
+  color: color-mix(in srgb, var(--link) 75%, var(--text));
+  font: inherit;
+  cursor: pointer;
+}
+
+/* at the end of the bar, and Retry after it */
+.show {
+  margin-inline-start: auto;
+}
+
+.close {
+  display: inline-flex;
+}
+
+.action:hover:not(:disabled) {
+  background: var(--text-button-hover-bg);
+  text-decoration: var(--text-button-hover-line);
+}

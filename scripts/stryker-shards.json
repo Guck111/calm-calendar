@@ -92,7 +92,7 @@
     "src/model/events.ts",
     "src/shared/lib/log.ts",
     "src/shared/api/bridge.ts",
-    "src/shared/api/event-delete.ts",
+    "src/shared/api/deletion-send.ts",
     "src/shared/lib/date-format.ts",
     "src/ui/GuestsField.tsx",
     "src/alert/AlertWindow.tsx",
@@ -254,7 +254,7 @@
     "src/shared/api/schedule.ts"
   ],
   [
-    "src/model/undo.ts",
+    "src/model/deletions-send.ts",
     "src/shared/api/series/plan.ts",
     "src/shared/api/invoke.ts",
     "src/shared/api/series/save.ts",

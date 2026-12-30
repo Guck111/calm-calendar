@@ -1,7 +1,7 @@
 // Two changes of one event, or of one task, reach Google in the order the person made them
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { respondToEvent } from "./attendance";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { moveEvent, patchEvent, saveEditedEvent, saveEvent } from "./event-save";
 import { bodyBaseline } from "./google-events";
 import { calendarRef } from "./ref";
@@ -21,7 +21,13 @@ const requests = () => googleRequest.mock.calls as Request[];
 const writes = () => requests().filter(([, method]) => method !== "GET").map(([, method, path]) => `${method} ${decodeURIComponent(path.split("/").slice(-1)[0])}`);
 
 const SERIES = { id: "s", start: { dateTime: "2026-11-02T09:00:00Z", timeZone: "UTC" }, end: { dateTime: "2026-11-02T10:00:00Z", timeZone: "UTC" }, recurrence: ["RRULE:FREQ=DAILY"] };
-const answer = async (_account: string, method: string, path: string) => (method === "GET" && path.endsWith("/s") ? SERIES : { id: "e" });
+const answer = async (_account: string, method: string, path: string) => {
+  const id = path.split("/").at(-1) as string;
+  if (method !== "GET") return { id: "e" };
+  if (id === "s") return SERIES;
+  const [, day] = /^s_202611(\d\d)T/.exec(id) ?? [];
+  return { id, ...(day ? { recurringEventId: "s", originalStartTime: { dateTime: `2026-11-${day}T09:00:00Z` } } : {}) };
+};
 
 /** the first request gets no answer until it is let go */
 const holdFirst = () => {
@@ -59,7 +65,7 @@ const kindsOf = (day: Partial<EventDraft> & { id: string }): Kinds => {
     "a color by Ctrl+K": () => patchEvent({ ...opened, colorId: "5" }, ["colorId"]),
     "a save of the form": () => saveEditedEvent(changed),
     "an answer to the invitation": () => respondToEvent(invitation, "accepted"),
-    "a deletion": () => deleteOccurrence(opened, "this"),
+    "a deletion": () => deleteNow(opened, "this"),
   };
 };
 const pairsOf = (first: Kinds, second = first) =>
@@ -92,7 +98,7 @@ describe("an event: while the first change has no answer, the second is not sent
   const ofDay = kindsOf(day);
   const following: Kinds = {
     "\"This and following\"": () => saveEvent({ ...draftOf(day), title: "Dentist, room 5" }, "following"),
-    "a deletion of this and following": () => deleteOccurrence(draftOf(day), "following"),
+    "a deletion of this and following": () => deleteNow(draftOf(day), "following"),
   };
   it.each([...pairsOf(ofDay), ...pairsOf(ofDay, following), ...pairsOf(following, ofDay)])("a day of a series: %s, then %s", (_a, _b, first, second) =>
     inOrder(first, second, false));
@@ -137,9 +143,9 @@ describe("an event: while the first change has no answer, the second is not sent
     });
     const saved = saveEditedEvent({ ...meeting, remindInQuiet: true });
     await settle();
-    const deleted = deleteOccurrence(meeting, "this");
+    const deleted = deleteNow(meeting, "this");
     await settle();
-    expect(writes()).toEqual(["PATCH e", "PATCH copy", "DELETE e"]);
+    expect(writes()).toEqual(["PATCH e", "PATCH copy"]);
     marked();
     await Promise.all([saved, deleted]);
     expect(writes()).toEqual(["PATCH e", "PATCH copy", "DELETE e", "DELETE copy"]);

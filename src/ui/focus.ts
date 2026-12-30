@@ -8,7 +8,7 @@ import { isOnList, topWindow } from "./layers";
 import { FIELD_POPUP } from "./useFieldPopup";
 
 /** a window that holds the focus; the attribute is for one that is not a dialog */
-const MODAL = '[role="dialog"][aria-modal="true"], [data-holds-focus]';
+const MODAL = '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], [data-holds-focus]';
 const STOPS = "button, a[href], input, select, textarea, summary, [tabindex]";
 /** the view of the calendar, whose content is another after a turn of the page: nothing in it stands for what is gone */
 const VIEW = "[data-focus-view]";
