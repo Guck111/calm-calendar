@@ -30,6 +30,16 @@ type Answered = Record<string, Found | undefined>;
 // Stryker disable next-line UpdateOperator: an id only has to be another one than before
 const next = (query: string, calendars: Calendar[], answered?: Answered) => ({ query: query.trim(), calendars, id: ++lastId, answered });
 
+const withoutGone = (events: CalendarEvent[], gone: Gone[]) =>
+  events.filter((e) => !gone.some((g) => isGone(g, (id) => sameCalendar(id, e.calendarId), placed(e))));
+const endOf = (answers: Found[]): number => Math.min(...answers.map((a) => a.completeBefore?.getTime() ?? Infinity));
+/** gone: left out before the copies of a meeting become one, so a living copy takes the place of the deleted one */
+const merged = (answers: Found[], calendars: Calendar[], gone: Gone[] = []): CalendarEvent[] => {
+  const end = endOf(answers);
+  const events = answers.flatMap((a) => a.events.filter((e) => e.start.getTime() < end));
+  return sortByRelevance(oneCopyPerMeeting(withoutGone(events, gone), calendars), new Date());
+};
+
 export const searchFx = createEffect<
   /** answered: what the calendars that need not be asked again have given for the same text */
   { query: string; calendars: Calendar[]; id: number; answered?: Answered },
@@ -44,14 +54,9 @@ export const searchFx = createEffect<
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
   if (errors.length && errors.length === settled.length) throw firstFailure(errors);
   const answers = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-  const completeBefore = Math.min(...answers.map((a) => a.completeBefore?.getTime() ?? Infinity));
-  const found = oneCopyPerMeeting(
-    answers.flatMap((a) => a.events.filter((e) => e.start.getTime() < completeBefore)),
-    calendars,
-  );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
   const byCalendar = Object.fromEntries(calendars.map((c, i) => [c.id, (settled[i] as Partial<PromiseFulfilledResult<Found>>).value]));
-  return { id, results: sortByRelevance(found, now), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: completeBefore < Infinity };
+  return { id, results: merged(answers, calendars), failed, retryIn: pauseOf(errors), answered: byCalendar, cut: endOf(answers) < Infinity };
 });
 
 // an answer on its way at a sign-out may have events of the account gone
@@ -63,7 +68,7 @@ export const $query = createStore("")
 
 /** Results of the latest search together with the text they were found for;
  *  problem — the search failed, or some calendars didn't answer; answered: for the same search after a pause */
-const $found = createStore<{ query: string; results: CalendarEvent[]; problem: string | null; answered?: Answered } | null>(null)
+const $found = createStore<{ query: string; results: CalendarEvent[]; problem: string | null; answered?: Answered; calendars?: Calendar[] } | null>(null)
   .on(searchFx.done, (state, { params, result }) =>
     result.id === lastId
       ? {
@@ -74,6 +79,7 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
               .filter(Boolean)
               .join(" · ") || null,
           answered: result.answered,
+          calendars: params.calendars,
         }
       : state,
   )
@@ -90,15 +96,16 @@ const $current = combine($found, $query, (found, query) =>
 const $gone = createStore<Gone[]>([])
   .on(eventsChanged, (gone, { goes }) => [...gone, ...goes])
   .reset([$query.map((query) => query.trim()).updates, signOutFx.done]);
-const withoutGone = (events: CalendarEvent[], gone: Gone[]) =>
-  events.filter((e) => !gone.some((g) => isGone(g, (id) => sameCalendar(id, e.calendarId), placed(e))));
 
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
  *  results are not shown under the new text, so Enter can't open an event from them. What is deleted
  *  is not shown either, and takes no place among the 40 */
-export const $results = combine($current, $deletions, $gone, (found, deletions, gone) =>
-  found && withoutGone(withoutDeleted(found.results, deletions), gone).slice(0, MAX_RESULTS),
-);
+export const $results = combine($current, $deletions, $gone, (found, deletions, gone) => {
+  if (!found) return null;
+  const { results, answered, calendars } = found;
+  const left = answered && calendars ? merged(calendars.flatMap((c) => answered[c.id] ?? []), calendars, gone) : withoutGone(results, gone);
+  return withoutDeleted(left, deletions).slice(0, MAX_RESULTS);
+});
 
 /** why the results may be missing or incomplete; null — the search went through */
 export const $searchProblem = $current.map((found) => found?.problem ?? null);

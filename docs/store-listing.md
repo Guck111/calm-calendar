@@ -132,8 +132,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - The desktop widget no longer gets stuck above other windows after Win+D.
-> - A window that comes back after a crash is on top or not, as your settings say.
+> - The next “Undo” message no longer closes too early.
+> - Search no longer finds an event you have just deleted.
+> - An event you made repeating on your phone is no longer lost to an earlier deletion, and the app says why it stays.
+> - The glass effect no longer changes when a window loses focus.
+> - Settings, Help now has a link to GitHub for problems and ideas.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -239,8 +242,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Виджет на рабочем столе больше не застревает поверх других окон после Win+D.
-> - Окно, вернувшееся после сбоя, стоит поверх остальных или нет, как задано в ваших настройках.
+> - Следующее сообщение с кнопкой «Отменить» больше не закрывается раньше времени.
+> - Поиск больше не находит только что удалённое событие.
+> - Событие, которое вы сделали повторяющимся на телефоне, больше не пропадает из-за более раннего удаления, и приложение объясняет, почему оно осталось.
+> - Эффект стекла больше не меняется, когда окно теряет фокус.
+> - В настройках, в разделе «Помощь», появилась ссылка на GitHub для ошибок и идей.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -346,8 +352,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджет на робочому столі більше не застрягає поверх інших вікон після Win+D.
-> - Вікно, що повернулося після збою, стоїть поверх інших чи ні, як задано у ваших налаштуваннях.
+> - Наступне повідомлення з кнопкою «Скасувати» більше не закривається передчасно.
+> - Пошук більше не знаходить щойно видалену подію.
+> - Подія, яку ви зробили повторюваною на телефоні, більше не зникає через попереднє видалення, і застосунок пояснює, чому вона залишилася.
+> - Ефект скла більше не змінюється, коли вікно втрачає фокус.
+> - У налаштуваннях, у розділі «Допомога», з’явилося посилання на GitHub для помилок та ідей.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -453,8 +462,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджэт на працоўным стале больш не захрасае па-над іншымі вокнамі пасля Win+D.
-> - Акно, якое вярнулася пасля збою, стаіць па-над іншымі ці не, як зададзена ў вашых наладах.
+> - Наступнае паведамленне з кнопкай «Адмяніць» больш не закрываецца заўчасна.
+> - Пошук больш не знаходзіць толькі што выдаленую падзею.
+> - Падзея, якую вы зрабілі паўтаральнай на тэлефоне, больш не знікае з-за ранейшага выдалення, і праграма тлумачыць, чаму яна засталася.
+> - Эфект шкла больш не мяняецца, калі акно траціць фокус.
+> - У наладах, у раздзеле «Дапамога», з’явілася спасылка на GitHub для памылак і ідэй.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -560,8 +572,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - El widget de escritorio ya no se queda atascado por encima de otras ventanas tras Win+D.
-> - Una ventana que vuelve tras un fallo queda encima o no, según tus ajustes.
+> - El siguiente mensaje con «Deshacer» ya no se cierra antes de tiempo.
+> - La búsqueda ya no encuentra un evento que acabas de eliminar.
+> - Un evento que convertiste en periódico en el teléfono ya no se pierde por una eliminación anterior, y la aplicación explica por qué se queda.
+> - El efecto de cristal ya no cambia cuando una ventana pierde el foco.
+> - En Ajustes, Ayuda, hay ahora un enlace a GitHub para problemas e ideas.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -667,8 +682,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Le widget de bureau ne reste plus bloqué au-dessus des autres fenêtres après Win+D.
-> - Une fenêtre qui revient après un plantage reste au premier plan ou non, selon vos réglages.
+> - Le message suivant avec « Annuler » ne se ferme plus trop tôt.
+> - La recherche ne trouve plus un événement que vous venez de supprimer.
+> - Un événement que vous avez rendu récurrent sur votre téléphone n’est plus perdu à cause d’une suppression antérieure, et l’application explique pourquoi il reste.
+> - L’effet de verre ne change plus quand une fenêtre perd le focus.
+> - Les paramètres, rubrique Aide, proposent un lien vers GitHub pour les problèmes et les idées.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -774,8 +792,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - O widget da área de trabalho não fica mais preso acima das outras janelas depois de Win+D.
-> - Uma janela que volta após uma falha fica no topo ou não, conforme as suas configurações.
+> - A próxima mensagem com “Desfazer” não fecha mais antes da hora.
+> - A pesquisa não encontra mais um evento que você acabou de excluir.
+> - Um evento que você tornou recorrente no celular não se perde mais por uma exclusão anterior, e o aplicativo explica por que ele fica.
+> - O efeito de vidro não muda mais quando uma janela perde o foco.
+> - Em Configurações, Ajuda, agora há um link para o GitHub para problemas e ideias.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -881,8 +902,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Das Desktop-Widget bleibt nach Win+D nicht mehr über anderen Fenstern hängen.
-> - Ein Fenster, das nach einem Absturz zurückkommt, liegt im Vordergrund oder nicht, wie du es eingestellt hast.
+> - Die nächste Meldung mit „Rückgängig“ schließt sich nicht mehr zu früh.
+> - Die Suche findet einen gerade gelöschten Termin nicht mehr.
+> - Ein Termin, den du am Handy zur Serie gemacht hast, geht nicht mehr durch ein früheres Löschen verloren, und die App sagt, warum er bleibt.
+> - Der Glaseffekt ändert sich nicht mehr, wenn ein Fenster den Fokus verliert.
+> - Unter Einstellungen, Hilfe gibt es jetzt einen Link zu GitHub für Probleme und Ideen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -988,8 +1012,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D の後、デスクトップ ウィジェットがほかのウィンドウより手前に残ったままにならなくなりました。
-> - 異常終了後に戻るウィンドウは、設定に従って常に手前に表示されるかどうかが決まります。
+> - 次に出る「元に戻す」のメッセージが、早く閉じすぎないようになりました。
+> - 削除したばかりの予定が検索に出なくなりました。
+> - スマートフォンで繰り返しの予定にした予定が、それより前の削除で失われなくなりました。残した理由もアプリがお知らせします。
+> - ウィンドウがフォーカスを失っても、ガラス効果が変わらなくなりました。
+> - 設定の「ヘルプ」に、不具合や提案のための GitHub へのリンクを追加しました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1095,8 +1122,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D를 누른 뒤 바탕 화면 위젯이 다른 창 위에 계속 남아 있던 문제를 고쳤습니다.
-> - 오류 후 다시 열리는 창은 설정에 따라 항상 위에 표시되거나 표시되지 않습니다.
+> - 다음에 뜨는 ‘실행 취소’ 메시지가 더 이상 너무 일찍 닫히지 않습니다.
+> - 방금 삭제한 일정이 더 이상 검색되지 않습니다.
+> - 휴대전화에서 반복 일정으로 바꾼 일정이 이전의 삭제 때문에 사라지지 않으며, 앱이 남겨 둔 이유를 알려 줍니다.
+> - 창이 포커스를 잃어도 유리 효과가 더 이상 달라지지 않습니다.
+> - 설정의 도움말에 문제와 제안을 위한 GitHub 링크가 생겼습니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1202,8 +1232,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 按 Win+D 后，桌面小组件不再卡在其他窗口上方。
-> - 崩溃后恢复的窗口是否置顶，以你的设置为准。
+> - 下一条带“撤销”的提示不会再过早关闭。
+> - 搜索不再显示你刚删除的活动。
+> - 你在手机上设为重复的活动，不会再因之前的删除而丢失，应用还会说明它为何保留。
+> - 窗口失去焦点时，玻璃效果不再改变。
+> - “设置”的“帮助”中新增了 GitHub 链接，可反馈问题和建议。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1309,8 +1342,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D के बाद डेस्कटॉप विजेट अब दूसरी विंडो के ऊपर अटका नहीं रहता।
-> - क्रैश के बाद वापस आई विंडो आपकी सेटिंग के मुताबिक सबसे ऊपर रहती है या नहीं रहती।
+> - “पहले जैसा करें” वाला अगला संदेश अब समय से पहले बंद नहीं होता।
+> - खोज में अब वह इवेंट नहीं दिखता जिसे आपने अभी हटाया है।
+> - फ़ोन पर आपने जिस इवेंट को दोहराया जाने वाला बनाया, वह अब पहले की डिलीट की वजह से गायब नहीं होता, और ऐप बताता है कि वह क्यों बचा रहा।
+> - विंडो से फ़ोकस हटने पर काँच का प्रभाव अब नहीं बदलता।
+> - सेटिंग्स के सहायता हिस्से में समस्याओं और सुझावों के लिए GitHub का लिंक है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1416,8 +1452,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - لم تعد أداة سطح المكتب تعلق فوق النوافذ الأخرى بعد الضغط على Win+D.
-> - النافذة التي تعود بعد تعطل تبقى في المقدمة أو لا، حسب إعداداتك.
+> - الرسالة التالية التي فيها «تراجع» لم تعد تُغلق قبل أوانها.
+> - لم يعد البحث يعثر على حدث حذفته للتو.
+> - الحدث الذي جعلته متكررًا على هاتفك لم يعد يضيع بسبب حذف سابق، ويوضح التطبيق سبب بقائه.
+> - لم يعد تأثير الزجاج يتغير عندما تفقد النافذة التركيز.
+> - في الإعدادات، ضمن المساعدة، صار هناك رابط إلى GitHub للمشكلات والأفكار.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1523,8 +1562,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D চাপার পর ডেস্কটপ উইজেট আর অন্য উইন্ডোর ওপরে আটকে থাকে না।
-> - ক্র্যাশের পর ফিরে আসা উইন্ডো সবার ওপরে থাকবে কি না, তা আপনার সেটিংস অনুযায়ী ঠিক হয়।
+> - “ফিরিয়ে আনুন” লেখা পরের বার্তাটি আর আগেভাগে বন্ধ হয় না।
+> - সদ্য মুছে ফেলা ইভেন্ট আর খোঁজে আসে না।
+> - ফোনে যে ইভেন্টটিকে আপনি পুনরাবৃত্ত করেছেন, সেটি আর আগের মুছে ফেলার কারণে হারায় না, আর কেন রয়ে গেল অ্যাপ তা জানায়।
+> - উইন্ডো ফোকাস হারালে কাচের প্রভাব আর বদলায় না।
+> - সেটিংসের সহায়তা অংশে সমস্যা ও পরামর্শের জন্য GitHub-এর লিংক যোগ হয়েছে।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 

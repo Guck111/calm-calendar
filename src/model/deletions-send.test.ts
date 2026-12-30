@@ -24,6 +24,8 @@ const BUSY: AppError = { kind: "google", status: 429, message: "429" };
 /** by calendar */
 let google: Record<string, Json[]>;
 let isOnline: boolean;
+/** Google may be slow with the events alone */
+let areEventsRead: boolean;
 /** what Google answers a write with, by the event it is of */
 let refusals: Record<string, AppError>;
 let disk: Map<string, string>;
@@ -40,7 +42,7 @@ const answerOf = (calendar: string, method: string, path: string, query: Record<
 };
 beforeEach(() => {
   google = { [A]: [], sport: [], [B]: [] };
-  [isOnline, refusals, disk, diskFails] = [true, {}, new Map(), {}];
+  [isOnline, areEventsRead, refusals, disk, diskFails] = [true, true, {}, new Map(), {}];
   computer = computerWith();
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.google.mockImplementation(async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
@@ -100,7 +102,7 @@ const start = async (accounts: string[] = [A, B]) => {
         return { calendars: listed(), failed: [], lost: [] };
       }],
       [events.fetchEventsFx, async ({ id }: { id: number }) => {
-        if (!isOnline) throw OFFLINE;
+        if (!isOnline || !areEventsRead) throw OFFLINE;
         return { events: inGoogle(), failed: [], lost: false, id };
       }],
     ],
@@ -411,6 +413,15 @@ describe("what is deleted takes no change", () => {
 });
 
 describe("a deletion right after a save the screen does not show yet", () => {
+  it("of an event taken to another calendar goes from there, though nothing can be read since", async () => {
+    google[A] = [event("d", "Dentist", 9)];
+    const app = await start();
+    areEventsRead = false;
+    await app.save(app.find("Dentist"), { calendarId: CALENDARS[1].id });
+    await app.remove(app.find("Dentist"));
+    expect([app.shown(), google.sport, app.error()]).toEqual([[], [], null]);
+  });
+
   it("of a day that went to the new series is not taken: the day is of another series now, and the person is told to delete it again", async () => {
     google[A] = [yoga()];
     const app = await start();

@@ -5,6 +5,7 @@ import type { TouchedCalendars } from "@/shared/api/event-requests";
 import { isGone, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged } from "@/shared/api/changes";
 import { keepInSaved, savedEvent } from "@/shared/api/saved-events";
 import { onSameDays } from "@/shared/api/event-time";
+import { movedTo } from "@/shared/api/google-events";
 import { forgetFeeds } from "@/shared/api/feeds";
 import { changeEvents, covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "@/shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
@@ -222,6 +223,8 @@ const turnedToKept = sample({
 /** what the screen has, the deleted ones too: "Undo" shows them again at once */
 export const $loadedEvents = createStore<CalendarEvent[]>([])
   .on(eventShifted, shifted)
+  // a deletion chosen before the screen is read again goes by the calendar the event is in now
+  .on(savedElsewhere, (list, { was, calendarId }) => list.map((e) => (e.key === was ? movedTo(e, calendarId) : e)))
   .on(daysKept, (list, keep) => keep(list))
   .on([loaded, turnedToKept], (_, events) => events)
   // no answer came to replace the events of a calendar hidden meanwhile

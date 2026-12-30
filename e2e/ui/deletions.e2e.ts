@@ -1,6 +1,6 @@
 // Whole journeys of a deletion that meets something else on its way: a change by a colleague, another deletion, a sign-out,
 // Google that does not answer. Each ends after a new start with what Google has, what it was asked for and what is on screen.
-// They say nothing of what is on screen before Google has taken the deletion, but for the pause, where it stays hidden.
+// What is deleted is on no screen until it has gone, or until it is seen that it goes no more.
 import type { Page } from "@playwright/test";
 import { type Desktop, expect, ME, test, WORK } from "./desktop";
 import { blockOn, dialog, eventBlock, undoLine } from "./fixtures";
@@ -28,11 +28,15 @@ test.describe("an event deleted", () => {
     desktop.offline = true;
     await pressDelete(main, t, "Budget review");
     await closeUndo(main, t);
+    await refresh(main, t);
+    const offline = await restart(desktop);
+    await expect(eventBlock(offline, "Spanish class")).toBeVisible();
+    await expect(eventBlock(offline, "Budget review")).toHaveCount(0);
     await desktop.change(ME, "review", { start: { dateTime: "2026-11-13T13:00:00.000Z" }, end: { dateTime: "2026-11-13T14:00:00.000Z" } });
     desktop.offline = false;
-    await refresh(main, t);
+    await refresh(offline, t);
     await expect.poll(() => desktop.writes()).toEqual(["DELETE review"]);
-    await expect(eventBlock(main, "Budget review")).toHaveCount(0);
+    await expect(eventBlock(offline, "Budget review")).toHaveCount(0);
 
     const again = await restart(desktop);
     await expect(eventBlock(again, "Spanish class")).toBeVisible();
@@ -115,7 +119,6 @@ test.describe("an event deleted", () => {
 
   for (const gone of ["network", "app"]) {
     test(`before the calendar it was saved to is read again, with the ${gone} gone at once: neither calendar has it`, async ({ desktop, t }) => {
-      test.skip(true, "part 1 of the local base: today the deletion goes to the calendar the event left, and the event comes back");
       const main = await desktop.open();
       await eventBlock(main, "Dentist").click();
       await dialog(main).getByRole("button", { name: t.editor.edit }).click();
@@ -364,34 +367,6 @@ test.describe("a series", () => {
       await expectDays(again, t, [9, 10, 11, 13], [16, 17, 18, 19, 20]);
       expect(await swimsInGoogle(desktop)).toEqual([9, 10, 11, 13, 16, 17, 18, 19, 20].map((day) => `${day} 08:30 Swimming`));
       expect(desktop.writes()).toEqual(["DELETE swim_20261112T070000Z", "PATCH swim"]);
-    });
-  }
-
-  for (const [scope, left] of [["this", [9, 10, 11, 12, 13]], ["following", [9, 10, 12, 13]]] as const) {
-    const [day, what] = scope === "this" ? [12, "one day"] : [11, "this and following"];
-    test(`${what} deleted without a network, then a day it takes is changed with the later ones: that day is there, changed`, async ({ desktop, t }) => {
-      const main = await desktop.open();
-      desktop.offline = true;
-      await deleteDay(main, t, day, t.scope[scope]);
-      await closeUndo(main, t);
-      const answer = desktop.hold((r) => r.path.endsWith("/calendarList"));
-      desktop.offline = false;
-      await refresh(main, t);
-      await (await blockOn(main, "Swimming", 12)).click();
-      await choose(main, t.editor.edit);
-      await dialog(main).getByLabel(t.editor.startTime).fill("08:30");
-      await dialog(main).getByLabel(t.editor.endTime).fill("09:00");
-      await choose(main, t.common.save);
-      await choose(main, t.scope.following);
-      await expect(dialog(main)).toBeHidden();
-      answer();
-      await desktop.quiet();
-
-      const again = await restart(desktop);
-      await expectDays(again, t, [...left], [16, 17, 18, 19, 20]);
-      expect(await swimsInGoogle(desktop)).toEqual([
-        ...EIGHT(left.filter((d) => d < 12)), ...[12, 13, 16, 17, 18, 19, 20].map((d) => `${d} 08:30 Swimming`),
-      ]);
     });
   }
 

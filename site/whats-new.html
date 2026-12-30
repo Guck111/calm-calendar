@@ -69,6 +69,22 @@
         </p>
       </header>
 
+      <section class="release" id="v0.21.5">
+        <h2>0.21.5 <time datetime="2026-12-30">30 December 2026</time></h2>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>A link to GitHub in Settings → Help</strong>: &quot;Problems and ideas on GitHub&quot; opens the list of issues of the project in your browser.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>The background of the calendar no longer jumps when you open Settings or another program</strong>: with the glass effect on, the calendar turned opaque, almost white or almost black, each time its window lost the focus. Now the glass stays as it is. On Windows 11 the paler text of the title bar shows that another window has the focus.</li>
+          <li><strong>Search no longer finds an event you have just deleted</strong>: while the &quot;Undo&quot; message was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and &quot;Undo&quot; puts it back.</li>
+          <li><strong>The next &quot;Undo&quot; message no longer closes too early</strong>: if you had moved the mouse over the message and then deleted or moved another event at once, the next message could close after 4 seconds or less, and the deletion went to Google. It also stays while the mouse is over it when both events have the same name.</li>
+          <li><strong>&quot;Moved: …&quot; no longer appears for an account you have just signed out of</strong>, when Google confirmed the move only after the sign-out.</li>
+          <li><strong>An event made a series on your phone is no longer lost to an earlier deletion</strong>: you deleted a single event, and it was made a repeating one on another device before the deletion reached Google, for example while you were offline. The whole series was deleted. It could also happen the other way round: you deleted a day of a series with the following ones, the series was made a single event on a later day, and that event was deleted. Now it stays, and the app says why it was not deleted.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.21.4">
         <h2>0.21.4 <time datetime="2026-12-29">29 December 2026</time></h2>
         <h3>Fixed</h3>
