@@ -604,6 +604,16 @@ describe("how a deletion ended", () => {
     expect([await endedAs(app), disk.size]).toEqual([[], 0]);
   });
 
+  it.each(["at a start", "while the app runs"])("an old line goes without a network too: %s", async (when) => {
+    onTestFinished(() => void vi.useRealTimers());
+    let app = await ended(() => void (google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"]));
+    isOnline = false;
+    vi.setSystemTime(Date.now() + 14 * 24 * 3_600_000);
+    if (when === "at a start") app = await start();
+    else await app.run((await import("./view")).minuteTicked, new Date());
+    expect([await endedAs(app), disk.size]).toEqual([[], 0]);
+  });
+
   it("deleted though it had been moved in Google: a line says where to, and nothing is reported as a failure", async () => {
     const app = await ended(() => void Object.assign(google[A][0], { start: time(14, 12), end: time(14, 13) }));
     expect([app.shown(), app.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"]]);
@@ -1198,6 +1208,16 @@ describe("a sign-out", () => {
     isOnline = true;
     await app.refresh();
     expect([writes(), disk.size]).toEqual([["DELETE m of b@x"], 0]);
+  });
+
+  it("is asked about a meeting the organizer's account that stays was refused to delete", async () => {
+    [google[A], google[B]] = [[event("m", "Planning", 11, { organizer: { email: B } })], [event("m", "Planning", 11)]];
+    refusals = { "m of b@x": FORBIDDEN };
+    const app = await start();
+    const meeting = app.find("Planning");
+    await app.remove({ ...meeting, organizerSelf: false, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: true }] });
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)?.titles).toEqual(["Planning"]);
   });
 
   it("of another account leaves the open question as it is", async () => {

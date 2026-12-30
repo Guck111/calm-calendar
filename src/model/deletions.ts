@@ -14,6 +14,7 @@ import { fetchStatusFx, signOutFx } from "./auth";
 import { type Deletion, isDeletion, isSameAccount, type Placed, takes, withoutAccounts } from "./deletion";
 import type { Ended } from "./deletion-text";
 import { deletionsBefore } from "./saved-deletions";
+import { minuteTicked } from "./view";
 
 /** isKept: on the disk, or on its way there. leaves: it goes no more and only has to be erased; what the person has taken
  *  back is hidden until then, as the next start would delete it */
@@ -136,6 +137,14 @@ sample({ clock: [erasedAgain, accountsLeft], source: $behind, filter: (list) => 
 const $toErase = $waiting.map((list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id));
 sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed, accountsLeft], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
 sample({ clock: erasedAgain, source: $toErase, filter: (ids) => ids.length > 0, target: eraseAgainFx });
+// not only when Google answers: at the start, after days with the app closed, and without a network
+sample({
+  clock: [readDeletionsFx.done, minuteTicked],
+  source: $waiting,
+  filter: (list) => list.some(({ deletion, leaves }) => !leaves && isOld(deletion)),
+  fn: () => undefined,
+  target: erasedAgain,
+});
 // how it ended may be lost with the app; what is only half done is asked of Google again, and that is no loss
 const endNotWritten = noteFx.fail.filter({ fn: ({ params }) => params.over !== undefined });
 sample({ clock: [keepFx.fail, eraseFx.fail, endNotWritten], fn: () => t.errors.notWritten, target: notWritten });
