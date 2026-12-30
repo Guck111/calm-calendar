@@ -43,10 +43,11 @@ beforeEach(() => {
   [isOnline, refusals, disk, diskFails] = [true, {}, new Map(), {}];
   computer = computerWith();
   for (const mock of Object.values(mocks)) mock.mockReset();
-  mocks.google.mockImplementation(async (_account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
+  mocks.google.mockImplementation(async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
     const [, calendar, id] = PATH.exec(path) as RegExpExecArray;
     if (!isOnline) throw OFFLINE;
-    if (method !== "GET" && refusals[id]) throw refusals[id];
+    const refusal = refusals[`${id} of ${account}`] ?? refusals[id];
+    if (method !== "GET" && refusal) throw refusal;
     return answerOf(decodeURIComponent(calendar), method, path, query, body);
   });
   mocks.mineRead.mockImplementation(async () => {
@@ -508,6 +509,16 @@ describe("a meeting of two accounts", () => {
     expect(app.shown()).toEqual(["Planning 9"]);
     await app.signIn(A, B);
     expect([app.shown(), google[B], records()]).toEqual([["Planning 9"], [], []]);
+  });
+
+  it("refused in one after it has gone from the other is over: that copy is seen, with the reason, also when its record could not be erased", async () => {
+    meet("boss@x");
+    refusals = { "m of b@x": FORBIDDEN };
+    const app = await start();
+    await app.choose({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
+    diskFails = { write: true };
+    await app.dismiss();
+    expect([app.shown(), app.error()]).toEqual([["Planning 9 of b@x"], `${app.t.errors.deleteCopyFailed(B, "403: Forbidden")} · ${app.t.errors.notWritten}`]);
   });
 
   it("refused by the organizer's calendar stays in the other one, however often Google answers", async () => {
