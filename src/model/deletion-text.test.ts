@@ -7,7 +7,7 @@ const ended = (over: Omit<Ended["over"], "at">, title = "Dentist", states: ("don
   overText({ id: "1", kind: "delete", scope: "this", before: { title, from: { day: "2027-01-11" } }, copies: states.map((state, i) => copy(`${"abc"[i]}@x`, state)) as Ended["copies"], over: { at: 1, ...over } } as Ended);
 
 describe("how a deletion ended, in words", () => {
-  beforeAll(() => setLang("en"));
+  beforeAll(() => setLang("en", "en-GB"));
   afterAll(() => setLang("ru"));
 
   it("names the accounts where it was deleted and where not", () => {

@@ -19,6 +19,7 @@ const TOLD_AFTER_MS = 10_000;
 /** what is told later: it is no part of the step that started it */
 const longWaited = createEvent<string[]>();
 const toTellFx = createEffect((ids: string[]) => {
+  // safe: the app itself runs outside of a scope
   const tell = scopeBind(longWaited, { safe: true });
   setTimeout(() => tell(ids), TOLD_AFTER_MS);
 });
@@ -97,7 +98,7 @@ const $isTold = combine($hasRows, $troubles, $hiddenWith, (hasRows, troubles, hi
 sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => null, target: $hiddenWith });
 
 // with no row left there is nothing hidden any more
-sample({ clock: $hasRows.updates.filter({ fn: (hasRows) => !hasRows }), fn: () => null, target: $hiddenWith });
+sample({ clock: $hasRows.updates, fn: () => null, target: $hiddenWith });
 
 /** words: none while there is nothing new to tell */
 export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

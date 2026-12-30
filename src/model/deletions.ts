@@ -135,7 +135,7 @@ const changedOnDisk = sample({
   fn: (list, { id }) => list.find((one) => isOf(id)(one) && one.isKept && !one.leaves)?.deletion,
 }).filterMap((left) => left);
 sample({ clock: changedOnDisk, target: noteFx });
-const $behind = $waiting.map((list) => list.filter(({ isBehind, leaves }) => isBehind && !leaves).map(({ deletion }) => deletion));
+const $behind = $waiting.map((list) => list.filter(({ isBehind, isKept, leaves }) => isBehind && isKept && !leaves).map(({ deletion }) => deletion));
 sample({ clock: [erasedAgain, accountsLeft], source: $behind, filter: (list) => list.length > 0, target: noteAgainFx });
 const $toErase = $waiting.map((list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id));
 sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed, accountsLeft], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
