@@ -672,6 +672,19 @@ describe("how a deletion ended", () => {
     expect([await endedAs(app), disk.size]).toEqual([[], 0]);
   });
 
+  it("a minute with nothing old changes nothing: the calendar is not counted anew", async () => {
+    const app = await ended(() => void (google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"]));
+    const counted = app.count(app.deletions.$deletions.updates);
+    await app.run(app.view.minuteTicked, new Date());
+    expect([(await endedAs(app)).length, counted.mock.calls.length]).toEqual([1, 0]);
+    // nor with an old one that a full disk does not let go
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(Date.now() + 8 * 24 * 3_600_000);
+    diskFails = { write: true };
+    for (let i = 0; i < 3; i++) await app.run(app.view.minuteTicked, new Date());
+    expect([await endedAs(app), disk.size, counted.mock.calls.length]).toEqual([[], 1, 1]);
+  });
+
   it("each minute only what is old goes", async () => {
     const app = await ended(() => void (google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"]));
     onTestFinished(() => void vi.useRealTimers());

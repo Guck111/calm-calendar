@@ -73,6 +73,7 @@ const changed = (list: Waiting[], id: string, now: (one: Waiting) => Waiting | u
 const LINE_DAYS = 7;
 // Stryker disable next-line EqualityOperator: one millisecond of all
 const isOld = ({ over }: Deletion): boolean => (over?.at ?? Infinity) < addDays(new Date(), -LINE_DAYS).getTime();
+const isOldLine = ({ deletion, leaves }: Waiting): boolean => !leaves && isOld(deletion);
 const leaving = (leaves: "taken back" | "over") => (one: Waiting) => (one.isKept ? { ...one, leaves } : undefined);
 
 /** which accounts are not here any more */
@@ -115,7 +116,8 @@ export const $waiting = createStore<Waiting[]>([])
     return deletion ? { ...one, deletion, isBehind: true } : { ...one, leaves: "over" as const };
   }))
   .on(lineClosed, (list, id) => changed(list, id, leaving("over")))
-  .on(erasedAgain, (list) => list.map((one) => (isOld(one.deletion) ? { ...one, leaves: "over" as const } : one)))
+  // each minute: a new list would have the whole calendar counted anew
+  .on(erasedAgain, (list) => (list.some(isOldLine) ? list.map((one) => (isOldLine(one) ? { ...one, leaves: "over" as const } : one)) : list))
   .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter(({ deletion }) => !ids.includes(deletion.id)));
 
 /** what is hidden */
