@@ -69,6 +69,21 @@
         </p>
       </header>
 
+      <section class="release" id="v0.22.0">
+        <h2>0.22.0 <time datetime="2027-01-10">10 January 2027</time></h2>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>What you delete stays off the screen, also without a connection</strong>: an event deleted offline used to come back until the network did, as if nothing had been deleted. Now it is gone at once and leaves Google when it can, also after a restart. Until then nothing changes it, unless you bring it back.</li>
+          <li><strong>You see what has not reached Google</strong>: a bar over the calendar counts the deletions that wait, and &quot;Show&quot; lists them with the reason: no network, an account to sign in to, or Google did not allow it. &quot;Restore&quot; brings an event back. × hides the bar: it returns at the next start if something is still in the list, or as soon as one more deletion does not go through.</li>
+          <li><strong>An event Google does not let you delete no longer comes back by itself</strong>: it stays hidden, named in red in that bar, until you restore it.</li>
+          <li><strong>An event that has become a different one in Google is not deleted</strong>: for example, you deleted Monday's lesson offline, and on your phone the lessons were moved to another hour. The app shows the lesson and says why.</li>
+          <li><strong>No cancellation emails about meetings that are over</strong>: deleting a past meeting or one past day of a series writes to nobody. &quot;This and following events&quot; still sends the guests the cancellation.</li>
+          <li><strong>Signing out asks first when a deletion has not reached Google</strong>: the app names the events, and you can stay signed in until they are gone. If you sign out anyway, they stay in Google, and nothing about them is left on the computer. Before, such a deletion waited for your next sign-in; one still waiting that way when you update is forgotten, and its event stays in Google.</li>
+          <li><strong>A meeting in two of your accounts</strong>, deleted in one and changed in the other: the app now names both accounts.</li>
+          <li><strong>The privacy policy says what is kept about a deletion</strong>: the title, the time and the identifiers of the event and its calendar, without guests and description, until the deletion reaches Google or you undo it.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.21.5">
         <h2>0.21.5 <time datetime="2026-12-30">30 December 2026</time></h2>
         <h3>Added</h3>

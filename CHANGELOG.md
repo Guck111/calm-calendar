@@ -4,15 +4,18 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+## 0.22.0 — 2027-01-10
+
 ### Changed
 
-- **What you delete stays off the screen, also without a connection**: an event deleted offline used to come back until the network did, and it looked as if nothing had been deleted. Now it is gone at once and leaves Google when it can, also after you restart the app or the computer. Such an event takes no changes until you bring it back with "Undo".
-- **You see what has not been sent yet**: a bar over the calendar says how many deletions still wait, and "Show" lists them with the reason: no network, an account to sign in to, or Google did not allow it. "Restore" brings an event back, and × hides the bar until there is something new.
-- **If an event has become a different one in Google, it is not deleted**: for example, you deleted Monday's lesson offline, and on your phone the lessons were moved to another hour. The app leaves it, shows it and says why.
-- **No cancellation emails about meetings that are over**: when you delete a past meeting or one past day of a series, its guests are not written to. "This and following events" still sends them the cancellation.
-- **Signing out asks first when a deletion has not reached Google**: the app names the events, and you can stay signed in until they are gone. If you sign out anyway, they stay in Google, and nothing about them is left on the computer. Before, such a deletion waited on the computer for your next sign-in; one that still waits so when you update is forgotten, and its event stays in Google.
-- **A meeting in two of your accounts**: if it was deleted in one of them and had been changed in the other, the app now names both accounts.
-- **The privacy policy says what is kept about a deletion**: the title, the time and the identifiers of the event and its calendar, without the guests and the description, until the deletion reaches Google.
+- **What you delete stays off the screen, also without a connection**: an event deleted offline used to come back until the network did, as if nothing had been deleted. Now it is gone at once and leaves Google when it can, also after a restart. Until then nothing changes it, unless you bring it back.
+- **You see what has not reached Google**: a bar over the calendar counts the deletions that wait, and "Show" lists them with the reason: no network, an account to sign in to, or Google did not allow it. "Restore" brings an event back. × hides the bar: it returns at the next start if something is still in the list, or as soon as one more deletion does not go through.
+- **An event Google does not let you delete no longer comes back by itself**: it stays hidden, named in red in that bar, until you restore it.
+- **An event that has become a different one in Google is not deleted**: for example, you deleted Monday's lesson offline, and on your phone the lessons were moved to another hour. The app shows the lesson and says why.
+- **No cancellation emails about meetings that are over**: deleting a past meeting or one past day of a series writes to nobody. "This and following events" still sends the guests the cancellation.
+- **Signing out asks first when a deletion has not reached Google**: the app names the events, and you can stay signed in until they are gone. If you sign out anyway, they stay in Google, and nothing about them is left on the computer. Before, such a deletion waited for your next sign-in; one still waiting that way when you update is forgotten, and its event stays in Google.
+- **A meeting in two of your accounts**, deleted in one and changed in the other: the app now names both accounts.
+- **The privacy policy says what is kept about a deletion**: the title, the time and the identifiers of the event and its calendar, without guests and description, until the deletion reaches Google or you undo it.
 
 ## 0.21.5 — 2026-12-30
 
