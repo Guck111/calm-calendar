@@ -30,6 +30,7 @@ $fontLicenses = 'FONT-LICENSES.txt'
 $manufacturerKey = "Software\$($config.bundle.publisher)"
 $productKey = "$manufacturerKey\$product"
 $runKey = 'Software\Microsoft\Windows\CurrentVersion\Run'
+$linkKey = 'Software\Classes\calmcalendar'
 $settings = @(Join-Path $env:APPDATA $config.identifier; Join-Path $env:LOCALAPPDATA $config.identifier)
 
 $nsisDir = Join-Path $env:LOCALAPPDATA $product
@@ -155,6 +156,7 @@ function Reset-Computer {
     }
     foreach ($root in $hkcu, $hklm) { $root.DeleteSubKeyTree($manufacturerKey, $false) }
     Remove-Value $runKey $product
+    $hkcu.DeleteSubKeyTree($linkKey, $false)
 }
 
 function Test-Case([string]$Name, [scriptblock]$Body) {
@@ -201,6 +203,12 @@ function Set-Autostart([string]$Dir, [switch]$Unquoted) {
     $path = Join-Path $Dir $binary
     if (-not $Unquoted) { $path = "`"$path`"" }
     Set-Value $runKey $product "$path --hidden"
+}
+
+# As the app does at its start (src-tauri/src/link.rs)
+function Set-Link([string]$Dir) {
+    Set-Value $linkKey 'URL Protocol' ''
+    Set-Value "$linkKey\shell\open\command" '' "`"$(Join-Path $Dir $binary)`" `"%1`""
 }
 
 function Add-Settings {
@@ -365,6 +373,31 @@ foreach ($unquoted in $false, $true) {
         Uninstall-Nsis
         Assert-That 'the autostart of the .exe copy is removed' ($null -eq (Get-Value $runKey $product)) (Get-Value $runKey $product)
     }
+}
+
+Test-Case '(d) an .exe uninstall removes the link of the notifications of its own copy' {
+    Install-Nsis
+    Set-Link $nsisDir
+    Uninstall-Nsis
+    Assert-That "HKCU\$linkKey is gone" (-not (Test-Key $linkKey))
+}
+
+Test-Case '(d) an .exe uninstall leaves the link to the .msi copy, and one for an update to the next version' {
+    Install-Both
+    Set-Link $programFilesDir
+    Uninstall-Nsis
+    Assert-That "HKCU\$linkKey is kept for the .msi copy" (Test-Key $linkKey)
+    Install-Nsis
+    Set-Link $nsisDir
+    Uninstall-Nsis '/UPDATE'
+    Assert-That "HKCU\$linkKey is kept for the update" (Test-Key $linkKey)
+}
+
+Test-Case '(e) an .msi uninstall removes the link of the notifications' {
+    Install-Msi
+    Set-Link $programFilesDir
+    Invoke-Msi "/x `"$Msi`""
+    Assert-That "HKCU\$linkKey is gone" (-not (Test-Key $linkKey))
 }
 
 foreach ($nsis in $false, $true) {

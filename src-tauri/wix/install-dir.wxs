@@ -8,15 +8,17 @@
      HKLM, where only an x86 MSI writes: we never made one.
      AppSearch runs in both sequences and writes the registry folder over INSTALLDIR, also over the one chosen in the
      setup dialog or given on the command line: that one is kept aside before AppSearch and put back after it.
-     The app itself registers the link of its notifications in HKCU (src-tauri/src/link.rs), so the .msi only takes it
-     away. A copy that stays, of the .exe or of the next version, registers it again when it starts. The value in HKLM is
-     there because a component needs one of its own. -->
+     The app registers the link of its notifications in HKCU at each start (src-tauri/src/link.rs). The .msi writes
+     the same values so that they go with it; a copy that stays registers the link again when it starts. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
     <ComponentGroup Id="MachineInstallDir">
       <Component Id="NotificationLink" Directory="INSTALLDIR" Guid="8F6D040B-004B-4A6B-B1D8-E770253602DA">
-        <RegistryValue Root="HKLM" Key="Software\Arseni\Calm Calendar" Name="Notification Link" Type="integer" Value="1" KeyPath="yes" />
-        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\calmcalendar" Action="removeOnUninstall" />
+        <RegistryKey Root="HKCU" Key="Software\Classes\calmcalendar" ForceDeleteOnUninstall="yes">
+          <RegistryValue Type="string" Value="URL:Calm Calendar" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLDIR]calm-calendar.exe&quot; &quot;%1&quot;" KeyPath="yes" />
+        </RegistryKey>
       </Component>
     </ComponentGroup>
     <Property Id="NSISINSTALLDIR">
