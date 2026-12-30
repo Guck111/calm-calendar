@@ -15,6 +15,7 @@ mod i18n;
 #[cfg(windows)]
 mod kept_glass;
 mod logging;
+mod mine;
 mod oauth;
 #[cfg(windows)]
 mod pages;
@@ -611,6 +612,18 @@ async fn schedule_reminders(
     Ok(())
 }
 
+/// What has not reached Google yet, as the main window saved it. Not on the main thread: the disk may take its time. The
+/// page waits for one answer before it writes again, or the later write may come first
+#[tauri::command(async)]
+fn mine_read(window: tauri::WebviewWindow, mine: State<'_, mine::Mine>) -> Result<Vec<(String, String)>> {
+    mine.of_window(window.label())?.read()
+}
+
+#[tauri::command(async)]
+fn mine_write(window: tauri::WebviewWindow, mine: State<'_, mine::Mine>, put: Vec<(String, String)>, remove: Vec<String>) -> Result<()> {
+    mine.of_window(window.label())?.write(&put, &remove)
+}
+
 #[cfg(windows)]
 fn webview2_ready() -> bool {
     use windows::ApplicationModel::Package;
@@ -665,6 +678,7 @@ pub fn run() {
         .manage(desktop::AgendaHidden::default())
         .manage(quit::Quit::default())
         .manage(held::Held::default())
+        .manage(mine::Mine::default())
         .manage(resent::Unheard::default())
         .setup(|app| {
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
@@ -691,6 +705,7 @@ pub fn run() {
             }
             updater::start(app.handle());
             held::watch(app.handle());
+            mine::setup(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
             #[cfg(windows)]
@@ -802,13 +817,15 @@ pub fn run() {
             set_usage_stats,
             stats_notice,
             stats_notice_answered,
-            quit_ready
+            quit_ready,
+            mine_read,
+            mine_write
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                exit::prepare(app, &app.state::<Auth>());
+                exit::prepare(app, &app.state::<mine::Mine>(), &app.state::<Auth>());
             }
             // only a quit ends the app, and it has a code: no window may be left while they are made anew (pages.rs)
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
@@ -1029,6 +1046,7 @@ mod tests {
         let handlers = &handlers[..handlers.find("])").unwrap()];
         let registered: Vec<&str> = handlers.lines().skip(1).map(|line| line.trim().trim_end_matches(',')).filter(|name| !name.is_empty()).collect();
         let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let source = source.replace("\n#[tauri::command(async)]\n", "\n#[tauri::command]\n");
         let commands: Vec<&str> = source
             .split("\n#[tauri::command]\n")
             .skip(1)
@@ -1103,8 +1121,17 @@ mod tests {
             assert!(put_back.contains(back), "{back}");
         }
         assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
-        assert!(run_source().contains("\n            quit_ready\n"));
+        assert!(run_source().contains("\n            quit_ready,\n"));
         assert!(function_source(include_str!("lib.rs"), "\nfn quit_ready(").contains("quit.answered(window.label());"));
+    }
+
+    #[test]
+    fn the_file_of_what_waits_for_google_is_open_before_the_windows_and_answers_the_main_one_alone() {
+        let run = run_source();
+        assert!(run.find("mine::setup(app.handle());").unwrap() < run.find("desktop::setup(app.handle(), start.hidden)?;").unwrap());
+        for command in [command!(mine_read), command!(mine_write)] {
+            assert!(function_source(include_str!("lib.rs"), &format!("\nfn {command}(")).contains("mine.of_window(window.label())?"));
+        }
     }
 
     #[test]
@@ -1112,7 +1139,7 @@ mod tests {
         assert!(run_source().contains("app.manage(Auth::new(app.config().identifier.clone()));\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
         let exit = include_str!("exit.rs").replace("\r\n", "\n");
         assert!(exit.contains(
-            "        || prepare(app, &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
+            "        || prepare(app, &app.state::<Mine>(), &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
         ));
     }
 
@@ -1186,9 +1213,9 @@ mod tests {
 
     #[test]
     fn both_exits_take_the_sign_in_link_off_before_they_wait_for_the_statistics() {
-        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<Auth>());\n            }"));
+        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<mine::Mine>(), &app.state::<Auth>());\n            }"));
         let updater = include_str!("updater.rs").replace("\r\n", "\n");
-        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());"));
+        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::mine::Mine>(), &app.state::<crate::oauth::Auth>());"));
         let mut waiting: Vec<_> = sources(&src()).into_iter().filter(|(path, app, _)| app.contains("save_waiting(") && !path.ends_with("wiring_tests.rs")).map(|(path, ..)| path).collect();
         waiting.sort();
         assert_eq!(waiting, [src().join("exit.rs"), src().join("telemetry").join("mod.rs")]);

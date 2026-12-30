@@ -80,7 +80,7 @@ pub(crate) fn config_dir(app: &impl ConfigHome) -> Result<PathBuf> {
 }
 
 #[track_caller]
-fn existing_dir(dir: tauri::Result<PathBuf>) -> Result<PathBuf> {
+pub(crate) fn existing_dir(dir: tauri::Result<PathBuf>) -> Result<PathBuf> {
     let dir = match dir {
         Ok(dir) => dir,
         Err(e) => return Err(Error::other(e.to_string())),

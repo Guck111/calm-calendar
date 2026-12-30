@@ -98,14 +98,19 @@ fn names_and_code(error: &str) -> String {
 
 /// WebView2 lost the page of a window: codes only
 pub fn page_failed(window: &str, what: &str) {
-    page_line(format!("page of {}: {what}", crate::telemetry::window_label(window)));
+    coded_line(format!("page of {}: {what}", crate::telemetry::window_label(window)));
 }
 
 pub fn windows_made_anew(what: &str) {
-    page_line(format!("windows made anew: {what}"));
+    coded_line(format!("windows made anew: {what}"));
 }
 
-fn page_line(diagnostic: String) {
+/// The file of what has not reached Google yet: codes only
+pub fn base_file(what: &str) {
+    coded_line(format!("mine.db {what}"));
+}
+
+fn coded_line(diagnostic: String) {
     log::warn!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{diagnostic}");
 }
 

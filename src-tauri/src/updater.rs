@@ -443,7 +443,7 @@ fn built<R: Runtime>(app: &AppHandle<R>, endpoints: Option<Vec<url::Url>>, befor
 
 fn prepare_exit(app: &AppHandle) {
     app.state::<Closing>().let_go(app, || {
-        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());
+        crate::exit::prepare(app, &app.state::<crate::mine::Mine>(), &app.state::<crate::oauth::Auth>());
         if let Err(e) = crate::config::config_dir(app).and_then(|dir| mark_restart(&dir, now())) {
             log::warn!("the window will not show after the update: {e}");
         }
