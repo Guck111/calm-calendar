@@ -1,4 +1,4 @@
-import { IN_WINDOW, NOT_STATS_OFF, type Row } from "./common";
+import { ACTIVE, IN_WINDOW, type Row } from "./common";
 
 export const TASKS_SINCE = "0.20.1";
 
@@ -16,21 +16,24 @@ export interface TaskUse {
   countries: (TaskCounts & { value: string })[];
 }
 
-/** ?3 is the number of TASKS_SINCE: older versions send none of these events */
+/** ?3 is the number of TASKS_SINCE: older versions send none of these events. IN and not a join: SQLite reads every pair
+ *  of rows of two WITH tables it joins */
 export const TASK_USE = (versionNumber: string) => `
   WITH recent AS (
-    SELECT install_id, name, at, country, props_json FROM events WHERE ${IN_WINDOW} AND ${NOT_STATS_OFF} AND ${versionNumber} >= ?3
+    SELECT install_id, name, at, props_json FROM events
+    WHERE name IN ('tasks_state', 'task_created', 'task_completed', 'task_changed', 'tasks_panel_opened') AND ${IN_WINDOW} AND ${versionNumber} >= ?3
   ), active AS (
-    -- next to MAX(at), SQLite takes the country from the row of the last time
-    SELECT install_id, COALESCE(country, '') AS value, MAX(at) FROM recent GROUP BY install_id
+    -- next to MAX(active_at), SQLite takes the country from the row of the last time
+    SELECT install_id, COALESCE(country, '') AS value, MAX(active_at) FROM install_days
+    WHERE ${IN_WINDOW} AND ${ACTIVE} AND ${versionNumber} >= ?3 GROUP BY install_id
   ), acted AS (
     SELECT DISTINCT install_id FROM recent WHERE name IN ('task_created', 'task_completed', 'task_changed', 'tasks_panel_opened')
   ), latest AS (
     SELECT install_id, json_extract(props_json, '$.open') AS open, MAX(at) FROM recent WHERE name = 'tasks_state' GROUP BY install_id
   )
-  SELECT a.value AS value, COUNT(*) AS active, COUNT(c.install_id) AS acted, COUNT(CASE WHEN l.open <> 'none' THEN 1 END) AS open
-  FROM active a LEFT JOIN acted c ON c.install_id = a.install_id LEFT JOIN latest l ON l.install_id = a.install_id
-  GROUP BY a.value ORDER BY active DESC, a.value`;
+  SELECT value, COUNT(*) AS active, SUM(install_id IN (SELECT install_id FROM acted)) AS acted,
+    SUM(install_id IN (SELECT install_id FROM latest WHERE open <> 'none')) AS open
+  FROM active GROUP BY value ORDER BY active DESC, value`;
 
 export function taskUse(rows: Row[]): TaskUse {
   const countries = rows.map((r) => ({ value: String(r.value), active: Number(r.active), acted: Number(r.acted), open: Number(r.open) }));

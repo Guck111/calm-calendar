@@ -44,7 +44,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM install_days"), env.DB.prepare("DELETE FROM usage")]);
 });
 
 const INDEXES_ON_EVENTS = /CREATE (UNIQUE )?INDEX (IF NOT EXISTS )?\w+ ON events\b|UNIQUE \(install_id, name, at\)/g;
@@ -57,11 +57,12 @@ describe("daily limits", () => {
   });
 
   it("fit the free plan of the database even when every batch carries one event", () => {
-    // an event is a written row of the table and one of each of its indexes, a batch up to three counter rows
+    // an event is a written row of the table and one of each of its indexes, a batch up to three counter rows.
+    // An event may also be the first of its install that day: a row of install_days, which has no other index
     const migrations = Object.values(import.meta.glob<string>("../migrations/*.sql", { query: "?raw", import: "default", eager: true }));
     const indexes = migrations.join("\n").match(INDEXES_ON_EVENTS) ?? [];
     expect(indexes.length).toBeGreaterThanOrEqual(2);
-    expect(LIMITS.dayEvents * (1 + indexes.length + 3)).toBeLessThanOrEqual(100_000);
+    expect(LIMITS.dayEvents * (1 + indexes.length + 3 + 1)).toBeLessThanOrEqual(90_000);
   });
 
   it("count every accepted batch against the install and the day", async () => {

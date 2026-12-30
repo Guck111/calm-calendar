@@ -14,7 +14,7 @@ const NOON = Date.parse(`${TODAY}T12:00:00Z`);
 const HOUR = 60 * 60 * 1000;
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections", "pages"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections", "pages"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 const spend = (rows: number, at: number) =>

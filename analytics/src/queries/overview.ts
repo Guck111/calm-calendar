@@ -1,6 +1,7 @@
 import type { Reader } from "../kept";
 import { addDays, daysIn, everyDay, mondayOf, type Period, type Span, type Window } from "../period";
 import {
+  ACTIVE,
   bound,
   breakdown,
   byVersion,
@@ -15,7 +16,6 @@ import {
   numbers,
   results,
   type Row,
-  NOT_STATS_OFF,
 } from "./common";
 import { TASK_USE, TASKS_SINCE, type TaskUse, taskUse } from "./tasks";
 
@@ -117,7 +117,7 @@ const SUMMARY = `
     WHERE install_id IN (SELECT install_id FROM launches) AND name IN ('sign_in_started', 'sign_in_ok', 'event_created') AND day <= ?1
     GROUP BY install_id
   )
-  SELECT (SELECT COUNT(DISTINCT install_id) FROM events WHERE ${IN_WINDOW} AND ${NOT_STATS_OFF}) AS active,
+  SELECT (SELECT COUNT(DISTINCT install_id) FROM install_days WHERE ${IN_WINDOW} AND ${ACTIVE}) AS active,
     (SELECT COUNT(*) FROM launches) AS launched,
     COALESCE(SUM(started), 0) AS started,
     COALESCE(SUM(signed_in), 0) AS signedIn,
@@ -127,15 +127,15 @@ const SUMMARY = `
 const WEEKS = `
   SELECT CAST((julianday(?1) - julianday(day)) / 7 AS INTEGER) AS block, COUNT(DISTINCT install_id) AS weekly,
     COUNT(DISTINCT install_id || ' ' || day) AS daily
-  FROM events WHERE ${IN_WINDOW} AND ${NOT_STATS_OFF} GROUP BY block`;
+  FROM install_days WHERE ${IN_WINDOW} AND ${ACTIVE} GROUP BY block`;
 
 const DAILY = `
   WITH fresh AS (
     SELECT install_id, MIN(day) AS day FROM events WHERE name = 'first_launch' AND ${IN_WINDOW} GROUP BY install_id
   )
   SELECT e.day AS day, COUNT(DISTINCT e.install_id) AS installs, COUNT(DISTINCT f.install_id) AS fresh
-  FROM events e LEFT JOIN fresh f ON f.install_id = e.install_id AND f.day = e.day
-  WHERE e.day BETWEEN ?2 AND ?1 AND ${NOT_STATS_OFF} GROUP BY e.day`;
+  FROM install_days e LEFT JOIN fresh f ON f.install_id = e.install_id AND f.day = e.day
+  WHERE e.day BETWEEN ?2 AND ?1 AND ${ACTIVE} GROUP BY e.day`;
 
 // an install counts for day N once that day is over: today's part of the day would drag the share down
 const still = (days: number) => `
@@ -146,16 +146,18 @@ const still = (days: number) => `
 // and the comparison below leaves them out
 const COHORTS = `
   WITH seen AS (
-    SELECT install_id, MIN(CASE WHEN name = 'first_launch' THEN day END) AS first_day, MAX(day) AS last_day
-    FROM events WHERE day <= ?1 GROUP BY install_id
+    SELECT install_id, MIN(first_day) AS first_day, MAX(last_day) AS last_day FROM (
+      SELECT install_id, day AS first_day, day AS last_day FROM events WHERE name = 'first_launch' AND day <= ?1
+      UNION ALL SELECT install_id, NULL, day FROM install_days WHERE day <= ?1
+    ) GROUP BY install_id
   )
   SELECT ${MONDAY("first_day")} AS week, COUNT(*) AS installs, ${still(1)}, ${still(7)}, ${still(30)}
   FROM seen WHERE first_day BETWEEN ?2 AND ?1 GROUP BY week ORDER BY week DESC`;
 
 const COUNTRIES = `
   WITH active AS (
-    -- next to MAX(at), SQLite takes the country from the row of the last time
-    SELECT install_id, COALESCE(country, '') AS value, MAX(at) FROM events WHERE ${IN_WINDOW} AND ${NOT_STATS_OFF} GROUP BY install_id
+    -- next to MAX(active_at), SQLite takes the country from the row of the last time
+    SELECT install_id, COALESCE(country, '') AS value, MAX(active_at) FROM install_days WHERE ${IN_WINDOW} AND ${ACTIVE} GROUP BY install_id
   ), launched AS (
     SELECT install_id, MIN(day) AS day FROM events
     WHERE name = 'first_launch' AND install_id IN (SELECT install_id FROM active) GROUP BY install_id
@@ -186,7 +188,7 @@ const SIGN_IN = eventCounts("name IN ('demo_closed', 'demo_used', 'sign_in_start
 // an install is updated on a version that is not the first it was seen on. Reads the whole history, like COHORTS
 const UPDATES = `
   WITH seen AS (
-    SELECT install_id, version, MIN(at) AS first_at, MIN(day) AS first_day FROM events WHERE day <= ?1 GROUP BY install_id, version
+    SELECT install_id, version, MIN(first_at) AS first_at, MIN(day) AS first_day FROM install_days WHERE day <= ?1 GROUP BY install_id, version
   ), ordered AS (
     SELECT install_id, version, first_day, ROW_NUMBER() OVER (PARTITION BY install_id ORDER BY first_at) AS step FROM seen
   ), released AS (
@@ -203,12 +205,13 @@ const installsWhere = (condition: string) => `COUNT(DISTINCT CASE WHEN ${conditi
 
 const NEW_EVENTS = `
   WITH recent AS (
-    SELECT * FROM events WHERE ${IN_WINDOW} AND ${NOT_STATS_OFF} AND ${VERSION_NUMBER} >= ?3
+    SELECT * FROM events WHERE name IN ('window_opened', 'app_started', 'notification_clicked', 'event_changed', 'event_deleted')
+      AND ${IN_WINDOW} AND ${VERSION_NUMBER} >= ?3
   ), autostart AS (
     SELECT install_id, ${prop("autostart")} AS autostart, MAX(at) FROM recent
     WHERE name = 'app_started' AND ${prop("autostart")} IS NOT NULL GROUP BY install_id
   )
-  SELECT COUNT(DISTINCT install_id) AS installs,
+  SELECT (SELECT COUNT(DISTINCT install_id) FROM install_days WHERE ${IN_WINDOW} AND ${ACTIVE} AND ${VERSION_NUMBER} >= ?3) AS installs,
     ${installsWhere("name = 'window_opened'")} AS windowOpened,
     (SELECT COUNT(*) FROM autostart WHERE autostart = 'on') AS autostartOn,
     ${times(`name = 'app_started' AND ${prop("launch")} = 'startup'`)} AS startupLaunches,
@@ -287,7 +290,7 @@ export async function loadOverview(db: Reader, today: string, period: Period): P
   const span = await loadSpan(db, today, period);
   const { current, previous } = span;
   const cohortsFrom = cohortStart(span);
-  const now = [SUMMARY, WEEKS, DAILY, COUNTRIES, breakdown("version", NOT_STATS_OFF), breakdown("pkg", NOT_STATS_OFF), SIGN_IN, PREVIEW, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
+  const now = [SUMMARY, WEEKS, DAILY, COUNTRIES, breakdown("version", "install_days", ACTIVE), breakdown("pkg", "install_days", ACTIVE), SIGN_IN, PREVIEW, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
   const before = previous ? [SUMMARY, WEEKS].map((sql) => bound(db, sql, previous)) : [];
   const [cohorts, tasks, totals, weeks, daily, countries, versions, packages, signIn, demo, updates, counted, waits, ...earlier] = await results(db, [
     bound(db, COHORTS, { from: cohortsFrom, to: current.to }),

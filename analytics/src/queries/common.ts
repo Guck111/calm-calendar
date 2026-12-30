@@ -21,9 +21,12 @@ export const NOT_STATS_OFF = "name <> 'stats_off'";
 
 export const COUNTED = "COALESCE(CAST(json_extract(props_json, '$.count') AS INTEGER), 1)";
 
-export const breakdown = (column: string, where = "1") => `
+/** in install_days: what NOT_STATS_OFF is in the events */
+export const ACTIVE = "active_at IS NOT NULL";
+
+export const breakdown = (column: string, from = "events", where = "1") => `
   SELECT COALESCE(${column}, '') AS value, COUNT(DISTINCT install_id) AS installs
-  FROM events WHERE ${IN_WINDOW} AND ${where} GROUP BY value ORDER BY installs DESC, value LIMIT 20`;
+  FROM ${from} WHERE ${IN_WINDOW} AND ${where} GROUP BY value ORDER BY installs DESC, value LIMIT 20`;
 
 export const eventCounts = (where = "1") => `
   SELECT name, props_json AS props, COUNT(*) AS count, COUNT(DISTINCT install_id) AS installs

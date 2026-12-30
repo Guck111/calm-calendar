@@ -47,7 +47,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM install_days"), env.DB.prepare("DELETE FROM usage")]);
 });
 
 describe("POST /v1/events", () => {
