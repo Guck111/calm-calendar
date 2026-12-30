@@ -60,7 +60,7 @@ export default defineConfig(() => ({
     // the slow machines of GitHub took up to 5.4 s for healthy tests, and the default is 5 s
     testTimeout: 30_000,
     alias: { "promo-dictionary": "/promo/dictionaries/ja.ts" },
-    css: { include: [/(styles|global|(EventEditor|FindTime|ScheduleView|TaskChip|Settings|Popup|CommandMenu|Search|Welcome|AuthScreen|App|ErrorBoundary|Shortcuts|FreeSlots|Button|SignInActions|Rise|QuickAdd|TimeField|DateField)\.module)\.css/] },
+    css: { include: [/(styles|global|(EventEditor|FindTime|ScheduleView|TaskChip|Settings|Popup|CommandMenu|Search|Welcome|AuthScreen|App|ErrorBoundary|Shortcuts|FreeSlots|Button|SignInActions|Rise|QuickAdd|TimeField|DateField|TaskPanel)\.module)\.css/] },
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

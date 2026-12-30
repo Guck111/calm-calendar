@@ -16,6 +16,7 @@ import { formatShortDate } from "@/shared/lib/date";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskChip } from "./TaskChip";
 import { TaskPanel, dueText } from "./TaskPanel";
+import s from "./TaskPanel.module.css";
 import { tasksRequested } from "@/model/tasks-reading";
 import "@/model/tasks-shared";
 
@@ -1317,6 +1318,15 @@ it("names the list of the preview as an example, not by its inner account", asyn
   renderIn(scope, <TaskPanel />);
   expect(screen.getByRole("group", { name: t.demo.label }).textContent).toContain(t.demo.label);
   expect(screen.queryByText("demo")).toBeNull();
+});
+
+it("fills the square of a list only while its tasks are in the calendar", async () => {
+  await show();
+  const box = check("Show the tasks of “My Tasks” in the calendar");
+  const filled = () => box.nextElementSibling!.classList.contains(s.on);
+  expect(filled()).toBe(true);
+  await click(box);
+  expect(filled()).toBe(false);
 });
 
 describe("a collapsed list", () => {

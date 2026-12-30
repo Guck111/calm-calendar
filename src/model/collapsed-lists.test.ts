@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { allSettled, fork } from "effector";
 import { afterEach, expect, it, vi } from "vitest";
-import { TASK_COLLAPSED_KEY } from "@/shared/api/tasks";
 
+// spelled out: under another name, what is already saved on a computer would be lost
+const TASK_COLLAPSED_KEY = "calm.taskListCollapsed";
 const ME = "me@example.com";
 const WORK = "me@work.com";
 const home = `${ME}\u0000home`;
