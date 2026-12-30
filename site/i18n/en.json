@@ -365,7 +365,7 @@
   "of_point_h_2": "Works: calendars by link",
   "of_point_p_2": "A calendar added by its .ics link shows its last saved copy, up to 1.5 MB.",
   "of_point_h_3": "Does not work: other changes",
-  "of_point_p_3": "A deleted event leaves the screen at once and is deleted in Google when the connection is back. Creating, moving or editing an event and changing a task need a connection. A change that fails says why.",
+  "of_point_p_3": "Creating, moving or editing an event and changing a task need a connection. A change that fails says why. A deleted event is different: it leaves the screen at once and is deleted in Google when the connection is back.",
   "of_point_h_4": "Does not work: weeks never opened",
   "of_point_p_4": "Weeks the app has not loaded stay empty. The saved weeks are cleared at sign-in and sign-out.",
   "of_q_1": "Does Google Calendar itself work offline?",

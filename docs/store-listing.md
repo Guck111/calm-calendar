@@ -354,9 +354,9 @@ Expected rating: 3+ / Everyone.
 
 > - Видалена подія більше не повертається на екран, навіть без мережі, і видаляється в Google, коли це можливо.
 > - Над календарем видно, що ще не надіслано і чому. Звідти подію можна повернути.
-> - Подія, яка в Google стала іншою, не видаляється, і програма пояснює чому.
+> - Подія, яка в Google стала іншою, не видаляється, і застосунок пояснює чому.
 > - Видалення минулої зустрічі чи одного минулого дня серії більше не надсилає листів про скасування.
-> - Перед виходом з облікового запису програма запитає, якщо щось видалене ще не дійшло до Google.
+> - Перед виходом з облікового запису застосунок запитає, якщо щось видалене ще не дійшло до Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -466,7 +466,7 @@ Expected rating: 3+ / Everyone.
 > - Над календаром відаць, што яшчэ не адпраўлена і чаму. Адтуль падзею можна вярнуць.
 > - Падзея, якая ў Google стала іншай, не выдаляецца, і праграма тлумачыць чаму.
 > - Выдаленне мінулай сустрэчы ці аднаго мінулага дня серыі больш не рассылае лістоў пра адмену.
-> - Перад выхадам з акаўнта праграма спытае, калі нешта выдаленае яшчэ не дайшло да Google.
+> - Перад выхадам з уліковага запісу праграма спытае, калі нешта выдаленае яшчэ не дайшло да Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -903,9 +903,9 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Ein gelöschter Termin kommt nicht mehr auf den Bildschirm zurück, auch offline, und wird in Google gelöscht, sobald es geht.
-> - Über dem Kalender sehen Sie, was noch nicht gesendet ist und warum. Dort können Sie einen Termin wiederherstellen.
+> - Über dem Kalender siehst du, was noch nicht gesendet ist und warum. Dort kannst du einen Termin wiederherstellen.
 > - Ein Termin, der in Google ein anderer geworden ist, wird nicht gelöscht, und die App sagt, warum.
-> - Wenn Sie ein vergangenes Treffen oder einen vergangenen Tag einer Serie löschen, gehen keine Absage-E-Mails mehr raus.
+> - Wenn du ein vergangenes Treffen oder einen vergangenen Tag einer Serie löschst, gehen keine Absage-E-Mails mehr raus.
 > - Vor dem Abmelden fragt die App nach, wenn etwas Gelöschtes noch nicht bei Google angekommen ist.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -1236,7 +1236,7 @@ Expected rating: 3+ / Everyone.
 > - 日历上方会显示尚未发送的删除及原因，你可以在那里恢复活动。
 > - 在 Google 中已变成另一项的活动不会被删除，应用会说明原因。
 > - 删除已结束的会议或重复活动中已过去的某一天时，不再发送取消邮件。
-> - 如果删除的内容还没有送达 Google，退出账号前会先询问你。
+> - 如果删除的内容还没有送达 Google，退出登录前会先询问你。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1345,7 +1345,7 @@ Expected rating: 3+ / Everyone.
 > - हटाया गया इवेंट अब स्क्रीन पर वापस नहीं आता, इंटरनेट के बिना भी, और मौका मिलते ही Google से हट जाता है।
 > - कैलेंडर के ऊपर दिखता है कि क्या अभी नहीं भेजा गया और क्यों, और वहीं से इवेंट वापस ला सकते हैं।
 > - जो इवेंट Google में कुछ और बन गया है, वह नहीं हटाया जाता, और ऐप कारण बताता है।
-> - बीत चुकी मीटिंग या सीरीज़ का बीता हुआ एक दिन हटाने पर अब रद्द होने के ईमेल नहीं जाते।
+> - बीत चुकी मीटिंग या शृंखला का बीता हुआ एक दिन हटाने पर अब रद्द होने के ईमेल नहीं जाते।
 > - अगर हटाई गई कोई चीज़ अभी Google तक नहीं पहुँची, तो साइन आउट से पहले ऐप पूछता है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
