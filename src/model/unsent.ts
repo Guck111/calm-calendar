@@ -96,5 +96,8 @@ const $isTold = combine($standing, $hiddenWith, (standing, hiddenWith) =>
 // the bar is back with all of them: the list does not close over one it was hidden with
 sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => null, target: $hiddenWith });
 
+// with no row left there is nothing hidden any more
+sample({ clock: $standing.updates.filter({ fn: (standing) => Object.keys(standing).length === 0 }), fn: () => null, target: $hiddenWith });
+
 /** words: none while there is nothing new to tell */
 export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

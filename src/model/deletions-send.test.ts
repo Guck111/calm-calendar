@@ -1225,6 +1225,20 @@ describe("the list of what is not sent", () => {
     expect((await start()).told()).toEqual([app.t.unsent.deletedThoughMoved("2")]);
   });
 
+  it("the cross holds no longer than the rows it was pressed over", async () => {
+    const app = await start();
+    const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    await app.remove(dentist);
+    await app.hideBar();
+    isOnline = true;
+    await app.refresh();
+    expect(app.rows()).toMatchObject({ unsent: [], ended: [] });
+    Object.assign(google[A][0], { start: time(13, 12), end: time(13, 13) });
+    await app.remove(lunch);
+    expect(app.told()).toEqual([app.t.errors.deletedThoughMoved("Lunch", whenOf(13, 12))]);
+  });
+
   it("one Google has refused is not written to the disk again each time Google answers", async () => {
     refusals = { d: FORBIDDEN };
     const app = await start();
