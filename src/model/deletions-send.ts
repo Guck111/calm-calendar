@@ -34,6 +34,7 @@ const toDelete = sample({
     const isSplitOff = changesOf(event.calendarId, event.recurringEventId ?? "").some((change) => "into" in change && isFrom(change.from, placed(event)));
     if (isSplitOff) return { refused: changedInGoogle(scope)(event.title) };
     const deletion = deletionOf({ draft: { ...draft, title: event.title }, scope }, crypto.randomUUID());
+    if (scope === "following" && event.recurringEventId && !deletion.copies[0].day) return { refused: t.scope.unreadableDate };
     const next: Pending = { kind: "deleted", token: token + 1, title: event.title, id: deletion.id, account: event.account };
     return { deletion, bar: { prev, next } };
   },

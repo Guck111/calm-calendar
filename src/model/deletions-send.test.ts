@@ -277,6 +277,16 @@ describe("a deletion", () => {
     expect([writes(), records(), app.error()]).toEqual([["DELETE d of a@x"], [], null]);
   });
 
+  it("of a day whose place in the series cannot be read: that day alone goes, the later ones with it are refused", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const day = { ...app.find("Yoga", 14), originalStart: { dateTime: "unreadable" } };
+    await app.remove(day, "following");
+    expect([app.shown().length, app.error(), records(), writes()]).toEqual([4, app.t.scope.unreadableDate, [], []]);
+    await app.remove(day);
+    expect([app.shown(), records(), writes()]).toEqual([["Yoga 21", "Yoga 28", "Yoga 7"], [], [`DELETE ${idOf(14)} of a@x`]]);
+  });
+
   it("a day of a series or it and the later ones", async () => {
     google[A] = [yoga()];
     const app = await start();

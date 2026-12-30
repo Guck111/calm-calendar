@@ -235,6 +235,40 @@ describe("this and following", () => {
     expect(writes()).toEqual([`${A} PATCH s`]);
   });
 
+  const rule = (more: string) => `${MONDAYS};${more}`;
+  const allDay = (more: Json = {}) => ({ start: { date: "2027-01-04", ...more }, end: { date: "2027-01-05", ...more } });
+  /** a rule the app cannot follow: Google is asked where it ends */
+  const third = rule("BYSETPOS=1;COUNT=2");
+  const named = (n: number) => ({ id: idOf(n), recurringEventId: "s", originalStartTime: time(n) });
+  it.each<[string, Json, number | string, string[], Record<string, unknown>?]>([
+    ["ended by a count after the day", { recurrence: [rule("COUNT=10")] }, 25, [rule("UNTIL=20270125T085959Z")]],
+    ["ended by a count, from a date added after it: no new days appear", { recurrence: [rule("COUNT=2"), "RDATE:20270125T090000Z"] }, 25, [rule("COUNT=2")]],
+    ["all-day: by the day before", allDay(), "2027-01-18", [rule("UNTIL=20270117")]],
+    ["all-day, counted, in a zone far west of the computer's: from its last day", { ...allDay({ timeZone: "Pacific/Pago_Pago" }), recurrence: [rule("COUNT=3")] }, "2027-01-18", [rule("UNTIL=20270117")],
+      { "GET s_20270118": { id: "s_20270118", recurringEventId: "s", originalStartTime: { date: "2027-01-18" } } }],
+    ["of a rule the app cannot follow", { recurrence: [third] }, 11, [rule("BYSETPOS=1;UNTIL=20270111T085959Z")], { [`GET ${idOf(11)}`]: named(11), "GET s/instances": { items: [named(4), { id: "broken" }, named(11)] } }],
+    ["of such a rule with every day excluded: the added dates go, the rule stays", { recurrence: [third, "EXDATE:20270104T090000Z,20270111T090000Z", "RDATE:20270125T090000Z"] }, 25,
+      [third, "EXDATE:20270104T090000Z,20270111T090000Z"], { [`GET ${idOf(25)}`]: named(25), "GET s/instances": { items: [] } }],
+  ])("cuts a series %s", async (_, more, from, cut, instead = {}) => {
+    google[A] = [series(more)];
+    answers = instead;
+    const chosen = typeof from === "number" ? day(from) : inCalendar(A, { id: `s_${from.replaceAll("-", "")}`, day: { series: "s", from: { day: from } } });
+    expect(await send([chosen], "following")).toEqual(done(chosen));
+    expect(googleRequest.mock.calls.filter(([, method]) => method === "PATCH").map(([, , , , body]) => body as Json)).toEqual([{ recurrence: cut }]);
+  });
+
+  it.each(["this", "following"] as const)("ended by a count before the day: it is not made longer, %s", async (scope) => {
+    google[A] = [series({ recurrence: [rule("COUNT=2")] })];
+    expect(await send([day(25)], scope)).toEqual({ ...done(), ends: {} });
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([["without its start", undefined], ["with a start that is no time", { dateTime: "2027-13-45T99:00:00Z" }]])("of a series Google gives %s is left alone, and does not wait for ever", async (_, start) => {
+    answers = { "GET s": { ...series(), start }, [`GET ${idOf(18)}`]: named(18) };
+    expect(await send([day(18)], "following")).toEqual({ ...done(), ends: { other: { why: "changed" } } });
+    expect(writes()).toEqual([]);
+  });
+
   it("from the first day deletes all of it", async () => {
     google[A] = [series()];
     await send([day(4)], "following");

@@ -76,7 +76,7 @@ const dayStandsAt = async (address: Address, { series: id, from, zone: before }:
   // the account may be invited to this day alone and not see the series
   if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen, until);
   if (!isAlive(series)) return series ? "empty" : "not found";
-  const zone = knownZone((series.start as EventTime).timeZone) ?? knownZone(before) ?? "UTC";
+  const zone = knownZone(series.start?.timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
   const to = await sameDate(calendarId, series, from, zone, scope);
   return to ? { other: { why: "moved", to } } : "empty";
@@ -100,7 +100,9 @@ const sameDate = async (calendarId: string, series: FullEvent, from: From, zone:
 
 const cutAt = async (calendarId: string, series: FullEvent, from: From, zone: string, emails: Record<string, string> | undefined): Promise<Stands> => {
   const at = instant("day" in from ? { date: from.day } : { dateTime: new Date(from.at).toISOString() }, zone) as Date;
-  const first = instant(series.start, zone) as Date;
+  const first = instant(series.start, zone);
+  // where it would be cut cannot be told
+  if (!first || Number.isNaN(first.getTime())) return { other: { why: "changed" } };
   const lines = series.recurrence as string[];
   const isFirst = at <= first && !rdateInstants(lines, zone).some((added) => added < at);
   if (isFirst) return { remove: ({ send }) => send(calendarId, "DELETE", one(series.id), emails) };

@@ -44,9 +44,11 @@ export const deletionOf = ({ draft, scope }: { draft: EventDraft; scope: Scope }
   const start = draft.allDay ? draftStart(draft) : (draft.originalTimes?.start ?? draftInstant(draft, "start"));
   const from = fromOf(draft.originalStart, start, draft.timeZone, draft.allDay);
   const until = Number(draft.allDay ? addDays(fromDateKey(draft.endDate), 1) : (draft.originalTimes?.end ?? draftInstant(draft, "end")));
+  // without its moment a day is told by its id alone: it can go, but not the later ones with it
+  const isReadable = isFromHere(from);
   const zone = "at" in from && draft.timeZone ? { zone: draft.timeZone } : {};
   const at = (calendarId: string, eventId: string, series: string | undefined, organizes: boolean | undefined): Address =>
-    ({ calendarId, id: eventId, ...(series ? { day: { series, from, ...zone } } : {}), organizes, state: "waiting" });
+    ({ calendarId, id: eventId, ...(series && isReadable ? { day: { series, from, ...zone } } : {}), organizes, state: "waiting" });
   return {
     id, kind: "delete", scope, before: { title: draft.title, from: fromOf(undefined, start, undefined, draft.allDay), ...(isMoment(until) ? { until } : {}) },
     copies: [

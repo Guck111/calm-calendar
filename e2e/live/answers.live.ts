@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { deleteOccurrence } from "@/shared/api/event-delete";
+import { deleteNow } from "@/shared/api/deletion-send.test-utils";
 import { saveEditedEvent } from "@/shared/api/event-save";
 import type { RawEvent } from "@/shared/api/google-events";
 import { applyChange } from "@/model/event-draft";
@@ -104,7 +104,7 @@ describe("“This and following” from the first day gives back the answers giv
     await saveEditedEvent(applyChange(edited, { location: "Room 2" }), "this");
     expect(byPlannedDay(await instances(series)).map((d) => d.location), "the place of each day").toEqual(["Room 2", undefined, undefined]);
 
-    await deleteOccurrence(edited, "this");
+    await deleteNow(edited, "this");
     expect((await timeline(series)).map((e) => e.at)).toEqual(["2027-01-13T13:00:00.000Z", "2027-01-20T13:00:00.000Z"]);
   });
 });
