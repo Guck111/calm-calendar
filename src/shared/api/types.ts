@@ -234,6 +234,8 @@ export type AuthStatus = {
 };
 
 type AppErrorKind =
+  /** what was to be changed has been deleted here */
+  | "deleted"
   | "not_configured"
   | "not_signed_in"
   | "denied"

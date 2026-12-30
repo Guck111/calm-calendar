@@ -1,19 +1,28 @@
 // The judge judged: it finds the three ways the list of decisions (stopped on 2026-12-29) deleted a meeting the person had
 // kept, and has nothing to say against the four lines of the new rule.
+import { type EventCallable, fork, scopeBind, type Unit } from "effector";
 import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
-import { sendDeletion } from "@/shared/api/deletion-send";
 import { type RawEvent, toCalendarEvent } from "@/shared/api/google-events";
 import { afterEarlierWrites } from "@/shared/api/write-queue";
-import type { AppError, CalendarEvent } from "@/shared/api/types";
-import { afterSending, type Deletion, deletionOf, takes } from "./deletion";
+import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
+import { fetchStatusFx } from "./auth";
+import { calendarsRequested, fetchCalendarsFx } from "./calendars";
+import { $deletions, $waiting, withoutDeleted } from "./deletions";
+import "./deletions-send";
+import { deleteRequested } from "./editor";
 import { fromEvent } from "./event-draft";
+import { copiesLagFx, fetchEventsFx } from "./events";
+import { $undo, undoClicked, undoDismissed, undoTimerFx } from "./undo-bar";
 import { A, anyChain, judged, settle, type Step, type Subject, type There, type World } from "./deletions-judge.test-utils";
 
 const google = vi.hoisted(() => ({ world: undefined as World | undefined }));
 vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<typeof import("@/shared/api/bridge")>()),
   googleRequest: (...asked: [string, string, string]) => google.world?.request("deletion", ...asked),
+  mineWrite: async () => {
+    if (google.world?.isDiskFull) throw { kind: "other", message: "13" } satisfies AppError;
+  },
 }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
@@ -60,52 +69,56 @@ const pressesOn = (world: World, isTaken: (e: There) => boolean, takeBack: (e: T
   };
 };
 
-/** The new rule with the code of the app: the record, what it takes, and what is sent */
+const account = (email: string, signedIn: boolean) => ({ email, signedIn, features: [] });
+/** The new rule in the app itself, but for its screen: the bar with "Undo", the list, the disk and the sending */
 const theApp = (world: World): Subject => {
   google.world = world;
-  let list: Deletion[] = [];
-  const busy = new Set<Deletion>();
-  /** its request has left: too late to take it back */
-  const left = new Set<Deletion>();
-  const eventOf = ({ account, calendar, raw }: There) => toCalendarEvent(`${account}\u0000${calendar}`, raw as RawEvent) as CalendarEvent;
-  const presses = pressesOn(world, (e) => list.some((w) => takes(w, eventOf(e))), () => {});
-  const send = async (w: Deletion) => {
-    if (busy.has(w)) return;
-    busy.add(w);
-    const sent = await sendDeletion({
-      copies: w.copies.filter(({ state }) => state === "waiting"), scope: w.scope, isListed: () => true,
-      isReached: (account) => world.signedIn.some((email) => email === account), isWanted: () => list.includes(w) && left.add(w).has(w),
-    });
-    busy.delete(w);
-    left.delete(w);
-    // what was taken back meanwhile is not in the list
-    const { left: now } = afterSending(w, sent);
-    list = list.flatMap((other) => (other !== w ? [other] : (now ?? [])));
-  };
+  const accounts = () => ["a@x", "b@x"].map((email) => account(email, world.signedIn.some((active) => active === email)));
+  const listed = Object.entries({ "a@x": ["a@x", "sport"], "b@x": ["b@x"] }).flatMap(([email, ids]) =>
+    ids.map((googleId) => ({ id: `${email}\u0000${googleId}`, googleId, account: email, name: googleId, selected: true, accessRole: "owner" }) as Calendar));
+  const scope = fork({
+    handlers: [
+      [undoTimerFx, () => -1],
+      [copiesLagFx, () => undefined],
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accounts() })],
+      [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
+      [fetchCalendarsFx, async ({ accounts: asked }: { accounts: string[] }) => {
+        if (!world.network) throw { kind: "network", message: "offline" } satisfies AppError;
+        return { calendars: listed.filter((c) => asked.includes(c.account)), failed: [], lost: [] };
+      }],
+    ],
+  });
+  const press = <T,>(event: Unit<T>) => scopeBind(event as EventCallable<T>, { scope });
+  const eventOf = ({ account: email, calendar, raw }: There) => toCalendarEvent(`${email}\u0000${calendar}`, raw as RawEvent) as CalendarEvent;
+  const presses = pressesOn(world, (e) => withoutDeleted([eventOf(e)], scope.getState($deletions)).length === 0, () => {});
   return {
     ...presses,
     sees: presses.seen,
-    delete: (e, scope) => {
+    delete: (e, days) => {
       if (presses.isMoving(e)) return false;
       const alsoIn = presses.seen().filter((c) => c.meeting === e.meeting && c.day === e.day && c.calendar !== e.calendar).map((c) => {
         const { id, calendarId, recurringEventId, organizerSelf } = eventOf(c);
         return { id, calendarId, recurringEventId, own: true as const, notifiesGuests: organizerSelf !== false };
       });
       const event = eventOf(e);
-      list.push(deletionOf({ draft: { ...fromEvent(event), guests: event.organizerSelf === false ? undefined : [], alsoIn }, scope }, String(list.length)));
+      press(deleteRequested)({ draft: { ...fromEvent(event), guests: event.organizerSelf === false ? undefined : [], alsoIn }, scope: days, event });
       return true;
     },
-    undo: () => {
-      const last = list.filter((w) => !left.has(w)).at(-1);
-      list = list.filter((w) => w !== last);
-      return last !== undefined;
+    undo: async () => {
+      const isShown = scope.getState($undo) !== null;
+      press(undoClicked)();
+      await settle();
+      return isShown;
     },
     refresh: async () => {
       presses.read();
-      for (const w of list) void send(w);
+      press(undoDismissed)();
+      press(fetchStatusFx)();
+      await settle();
+      press(calendarsRequested)();
       await settle();
     },
-    waits: () => list.length,
+    waits: () => scope.getState($waiting).length,
   };
 };
 
@@ -275,7 +288,7 @@ describe("the judge of deletions", () => {
   });
 
   it("has nothing against the new rule and the code that sends by it", () =>
-    holds(undefined, 1500).catch(async (e: unknown) => {
+    holds(undefined, 1000).catch(async (e: unknown) => {
       const { appendFileSync } = await vi.importActual<{ appendFileSync: (file: string, text: string) => void }>("node:fs");
       appendFileSync(FAILURES, `${new Date().toISOString()} ${String(e)}\n\n`);
       throw e;

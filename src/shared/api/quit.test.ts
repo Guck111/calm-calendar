@@ -2,10 +2,11 @@
 // Quit in the tray menu: a page answers once its changes have reached Google
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchStatusFx } from "@/model/auth";
 import { deleteClicked, draftChanged, draftOpened, eventOpened, scopeChosen } from "@/model/editor";
 import { $taskLists, $tasks } from "@/model/tasks";
 import { taskChanged, taskMoved } from "@/model/tasks-changes";
-import "@/model/undo";
+import "@/model/deletions-send";
 import { $undo, undoClicked } from "@/model/undo-bar";
 import { saveRequested, shareAnswered, uploadClicked } from "@/model/upload";
 import { moveEvent, saveEvent } from "./event-save";
@@ -35,12 +36,16 @@ const settle = () => new Promise((done) => setTimeout(done));
 
 /** the answers of Google wait for the test */
 const SERIES = { id: "s", recurrence: ["RRULE:FREQ=DAILY"], start: { dateTime: "2026-11-03T09:00:00Z", timeZone: "UTC" } };
+const answerTo = (method: string, id: string) => {
+  if (method !== "GET") return { id: "e" };
+  return id === "s" ? SERIES : { id, ...(id.startsWith("s_") ? { recurringEventId: "s" } : {}) };
+};
 let waiting: { answer: () => void; fail: () => void }[];
 beforeEach(() => {
   waiting = [];
   mocks.invoke.mockClear();
   mocks.google.mockReset().mockImplementation((_account: string, method: string, path: string) =>
-    new Promise((done, fail) => waiting.push({ answer: () => done(method === "GET" && path.endsWith("/s") ? SERIES : { id: "e" }), fail: () => fail(OFFLINE) })));
+    new Promise((done, fail) => waiting.push({ answer: () => done(answerTo(method, path.split("/").at(-1) as string)), fail: () => fail(OFFLINE) })));
   answerQuit();
 });
 const quit = async () => {
@@ -115,6 +120,10 @@ describe("a quit", () => {
     } as CalendarEvent;
     const day = { ...lunch, key: "me@x\u0000primary\u0000s_2", id: "s_2", recurringEventId: "s", originalStart: { dateTime: "2026-11-04T09:00:00Z" } } as CalendarEvent;
     const remove = async (shown: CalendarEvent) => {
+      fetchStatusFx.use(async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] }));
+      await fetchStatusFx();
+      waiting.splice(0);
+      mocks.google.mockClear();
       eventOpened(shown);
       deleteClicked();
       if (shown.recurringEventId) scopeChosen("this");

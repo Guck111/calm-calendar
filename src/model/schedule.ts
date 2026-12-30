@@ -12,7 +12,8 @@ import { fromDateKey, type DateRange } from "@/shared/lib/date";
 import { $activeAccounts, sessionLost, signOutFx } from "./auth";
 import { $missingAccounts, $visibleCalendars, accountsListed, calendarsFailed } from "./calendars";
 import { $cachedCalendarsAt, $offlineSince, oldest } from "./connection";
-import { $hidden, affected, affectedDuring, changeSaved, daysKept, changed, changesDuring, eventsIn, outdated, reloadRequested, rereadRequested, withoutHidden } from "./events";
+import { affected, affectedDuring, changeSaved, daysKept, changed, changesDuring, eventsIn, outdated, reloadRequested, rereadRequested } from "./events";
+import { $deletions, withoutDeleted } from "./deletions";
 import { $weekStart } from "./locale";
 import { $today } from "./view";
 
@@ -105,9 +106,9 @@ const keptEvents = ($period: Store<DateRange | null>, $shown: Store<boolean>, $n
   sample({ clock: loaded, filter: (r) => r.lost, fn: () => undefined, target: sessionLost });
 
   // an answer for a little less than the period, as on a new day, is better than none until the next one comes
-  const $events = combine($answers, $visibleCalendars, $period, $hidden, (answers, calendars, range, hidden) =>
+  const $events = combine($answers, $visibleCalendars, $period, $deletions, (answers, calendars, range, deletions) =>
     // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is in no period, so the filter drops it
-    range ? withoutHidden(oneCopyPerMeeting(calendars.flatMap(({ id }) => answers[id]?.events ?? []), calendars).filter(isIn(range)), hidden) : [],
+    range ? withoutDeleted(oneCopyPerMeeting(calendars.flatMap(({ id }) => answers[id]?.events ?? []), calendars).filter(isIn(range)), deletions) : [],
   );
   const $savedAt = createStore<LoadedEvents["cachedAt"]>({})
     .on(loaded, (_, { cachedAt = {} }) => cachedAt)

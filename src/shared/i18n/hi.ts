@@ -83,7 +83,8 @@ export const hi: Dict = {
     repeatNotInZone: "कुछ भी सहेजा नहीं गया: नए समय क्षेत्र में मीटिंग किसी और दिन पड़ती हैं और दोहराव को ठीक वैसा ही नहीं ले जाया जा सकता। दोहराव फिर से चुनें",
     deletedMayBeBack: (title: string, dates: string) =>
       `“${title}” से हटाए गए दिन वापस आ सकते हैं: ${dates}। उन्हें जाँच लें`,
-    deleteNotSaved: "हटाना डिस्क पर सहेजा नहीं जा सका। Google तक पहुँचने तक ऐप खुला रखें",
+    notWritten: "सहेजा नहीं गया: डिस्क पर जगह जाँचें",
+    deletedHere: "यह इवेंट पहले ही हटाया जा चुका है",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” और उसके बाद के इवेंट नहीं हटाए गए: शृंखला को इसी दिन या किसी पहले के दिन से बदला गया था। उन्हें फिर से हटाएँ`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

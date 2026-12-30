@@ -81,7 +81,8 @@ export const bn: Dict = {
     repeatNotInZone: "কিছুই সংরক্ষণ করা হয়নি: নতুন টাইম জোনে মিটিংগুলো অন্য দিনে পড়ে, আর পুনরাবৃত্তিটি হুবহু সরানো যায় না। পুনরাবৃত্তি আবার বেছে নিন",
     deletedMayBeBack: (title: string, dates: string) =>
       `“${title}” থেকে আপনার মুছে ফেলা দিনগুলো ফিরে আসতে পারে: ${dates}। সেগুলো দেখে নিন`,
-    deleteNotSaved: "মোছার কাজটি ডিস্কে সংরক্ষণ করা যায়নি। সেটি Google-এ না পৌঁছানো পর্যন্ত অ্যাপটি খোলা রাখুন",
+    notWritten: "সংরক্ষণ হয়নি: ডিস্কে জায়গা দেখে নিন",
+    deletedHere: "এই ইভেন্টটি আগেই মোছা হয়েছে",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” এবং পরের ইভেন্টগুলো মোছা হয়নি: সিরিজটি এই দিন বা আগের কোনো দিন থেকে বদলানো হয়েছে। সেগুলো আবার মুছুন`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

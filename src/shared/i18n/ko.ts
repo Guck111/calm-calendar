@@ -78,7 +78,8 @@ export const ko: Dict = {
     repeatNotInZone: "아무것도 저장되지 않았습니다. 새 시간대에서는 일정이 다른 날이 되어 반복을 정확히 옮길 수 없습니다. 반복을 다시 선택하세요",
     deletedMayBeBack: (title: string, dates: string) =>
       `“${title}”에서 삭제한 날짜가 다시 나타났을 수 있습니다: ${dates}. 확인하세요`,
-    deleteNotSaved: "대기 중인 삭제를 디스크에 저장하지 못했습니다. Google에 전달될 때까지 앱을 닫지 마세요",
+    notWritten: "저장하지 못했습니다. 디스크 공간을 확인하세요",
+    deletedHere: "이미 삭제된 일정입니다",
     deleteDroppedBySplit: (title: string) =>
       `‘${title}’ 및 향후 일정이 삭제되지 않았습니다. 이날 또는 그 이전 날짜부터 반복 일정이 변경되었기 때문입니다. 다시 삭제하세요`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

@@ -1,23 +1,19 @@
 // The "Undo" bar after a move and a deletion: one bar for both, the newer action takes the place of the older one.
-// What "Undo" does and what goes to Google afterwards is told by src/model/undo-move.ts and src/model/undo.ts
+// What "Undo" does and what goes to Google afterwards is told by src/model/undo-move.ts and src/model/deletions-send.ts
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { onQuit } from "@/shared/api/quit";
-import { splitRef } from "@/shared/api/ref";
-import type { CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import type { CalendarEvent } from "@/shared/api/types";
 import { signOutFx } from "./auth";
-import type { Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
 /** after the mouse left the bar or focus left it */
 export const UNDO_RESUME_MS = 4000;
 
-export type Change = { draft: EventDraft; scope: Scope };
-
 export type Pending =
-  | { kind: "deleted"; token: number; title: string; change: Change; hidden: Hidden; removed: CalendarEvent[] }
+  /** id: of the deletion in the list (src/model/deletions.ts) */
+  | { kind: "deleted"; token: number; title: string; id: string; account: string }
   | { kind: "moved"; token: number; title: string; event: CalendarEvent };
-export type Deleted = Extract<Pending, { kind: "deleted" }>;
 export type Moved = Extract<Pending, { kind: "moved" }>;
 
 export const undoClicked = createEvent();
@@ -42,8 +38,7 @@ const $bar = createStore(0);
 /** "Undo" bar: id changes with each new timer, bar with each new action */
 export const $undo = combine($pending, $bar, (p, bar) => (p ? { id: p.token, bar, kind: p.kind, title: p.title } : null));
 
-const eventAccount = (p: Pending): string =>
-  p.kind === "moved" ? p.event.account : splitRef(p.hidden.calendarId).account;
+const eventAccount = (p: Pending): string => (p.kind === "moved" ? p.event.account : p.account);
 
 /** the action can no longer be undone: a newer one took its bar, or the bar is gone */
 export const committed = createEvent<Pending | null>();
@@ -91,8 +86,12 @@ sample({
   target: undoTimerFx,
 });
 
+/** a save of the series has sent the deletion: there is nothing to undo any more */
+export const barTaken = createEvent<string>();
+$pending.on(barTaken, (p, id) => (p?.kind === "deleted" && p.id === id ? null : p));
+
 /** the bar goes with its account */
-export const barSignedOut = sample({
+const barSignedOut = sample({
   clock: signOutFx.done,
   source: $pending,
   fn: (p, { params: account }) => (p && (!account || eventAccount(p) === account) ? p : undefined),

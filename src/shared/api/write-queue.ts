@@ -36,12 +36,13 @@ export const asWrite = <T>(create: () => Promise<T>): Promise<T> =>
   afterEarlierWrites(`new ${++created}`, create);
 
 /** Once no write of this window is on its way or waits for another, the ones that failed too. The answer to a write may
- *  start the next one, as when completed tasks are deleted one by one: it is there by the next task */
+ *  start the next one, as when completed tasks are deleted one by one: it is there by the next task. So is one that the end
+ *  of the app itself has just let go */
 export const changesSent = async (): Promise<void> => {
-  while (lastWriteByEvent.size) {
+  do {
     await Promise.allSettled(lastWriteByEvent.values());
     await nextTask();
-  }
+  } while (lastWriteByEvent.size);
 };
 
 /** A day waits with its series: "This and following" takes the days changed before it along */

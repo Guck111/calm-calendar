@@ -85,7 +85,8 @@ export const de: Dict = {
     repeatNotInZone: "Es wurde nichts gespeichert: In der neuen Zeitzone fallen die Termine auf einen anderen Tag, und die Wiederholung lässt sich nicht genau übertragen. Wähle die Wiederholung neu",
     deletedMayBeBack: (title: string, dates: string) =>
       `In „${title}“ sind möglicherweise gelöschte Tage wieder da: ${dates}. Prüfe sie`,
-    deleteNotSaved: "Das Löschen konnte nicht auf dem Datenträger gespeichert werden. Lass die App offen, bis es bei Google ankommt",
+    notWritten: "Nicht gespeichert: Prüfe den freien Speicherplatz auf dem Datenträger",
+    deletedHere: "Dieser Termin ist bereits gelöscht",
     deleteDroppedBySplit: (title: string) =>
       `„${title}“ und die folgenden Termine wurden nicht gelöscht: Die Serie wurde ab diesem oder einem früheren Tag geändert. Lösche sie noch einmal`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

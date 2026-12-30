@@ -1,0 +1,113 @@
+// What was deleted here and may still go to Google: the list of the page and the same one on the disk (mine.db). The list
+// alone tells what is hidden, what may go and what takes no change. When they go: src/model/deletions-send.ts
+import { attach, createEffect, createEvent, createStore, sample } from "effector";
+import { DEMO } from "@/shared/api/demo";
+import { draftInstant } from "@/shared/api/google-events";
+import { readMine, writeMine } from "@/shared/api/mine";
+import { splitRef } from "@/shared/api/ref";
+import type { AppError, CalendarEvent, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
+import { readJson, removeJson } from "@/shared/lib/storage";
+import { type Deletion, isDeletion, type Placed, takes } from "./deletion";
+import { deletionsBefore } from "./saved-deletions";
+
+/** isKept: on the disk, or on its way there. leaves: it goes no more and only has to be erased; what the person has taken
+ *  back is hidden until then, as the next start would delete it */
+export type Waiting = { deletion: Deletion; isKept: boolean; leaves?: "taken back" | "over" };
+
+export const deletionChosen = createEvent<Deletion>();
+export const deletionTakenBack = createEvent<string>();
+/** Google was asked; left: what still waits or was refused, nothing when it is over */
+export const deletionAnswered = createEvent<{ id: string; left?: Deletion }>();
+/** why: for the person */
+export const notWritten = createEvent<string>();
+/** what could not be erased is tried again */
+export const erasedAgain = createEvent();
+
+const LIST_BEFORE = "calm.pendingDeletes";
+/** The list of an earlier version is erased once it is in mine.db; until then the next start takes it over */
+const takenOver = async (): Promise<Deletion[]> => {
+  const before = deletionsBefore(readJson<unknown>(LIST_BEFORE, null));
+  try {
+    if (before.length) await writeMine(before, []);
+    removeJson(LIST_BEFORE);
+    return before;
+  } catch (e) {
+    logError("the deletions of an earlier version stay where they are", e);
+    return [];
+  }
+};
+/** Before anything is on the screen: an event of the list is never seen, so it is never changed */
+export const readDeletionsFx = createEffect(async (): Promise<Deletion[]> => {
+  const read = await readMine();
+  const whole = read.filter(isDeletion);
+  if (whole.length < read.length) logError("a waiting deletion is damaged and is not sent");
+  const before = await takenOver();
+  return [...whole.filter(({ id }) => !before.some((one) => one.id === id)), ...before];
+});
+readDeletionsFx.failData.watch((e) => logError("mine.db is not read", e));
+/** without the file a deletion goes at once and is tried once */
+const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).on(readDeletionsFx.done, () => false);
+
+const keepFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
+const noteFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
+const eraseFx = createEffect((ids: string[]) => writeMine([], ids));
+
+const isOf = (id: string) => ({ deletion }: Waiting): boolean => deletion.id === id;
+/** @param now what becomes of it; undefined: it leaves the list */
+const changed = (list: Waiting[], id: string, now: (one: Waiting) => Waiting | undefined): Waiting[] =>
+  list.flatMap((one) => (isOf(id)(one) ? (now(one) ?? []) : [one]));
+const leaving = (leaves: "taken back" | "over") => (one: Waiting) => (one.isKept ? { ...one, leaves } : undefined);
+
+const chosen = sample({
+  clock: deletionChosen,
+  source: $isShut,
+  // examples never leave the memory
+  fn: (isShut, deletion): Waiting => ({ deletion, isKept: !isShut && splitRef(deletion.copies[0].calendarId).account !== DEMO }),
+});
+export const $waiting = createStore<Waiting[]>([])
+  .on(readDeletionsFx.doneData, (list, read) => [...read.map((deletion) => ({ deletion, isKept: true })), ...list])
+  .on(chosen, (list, one) => [...list, one])
+  .on(keepFx.fail, (list, { params: { id } }) => changed(list, id, (one) => (one.leaves ? undefined : { ...one, isKept: false })))
+  .on(deletionTakenBack, (list, id) => changed(list, id, leaving("taken back")))
+  .on(deletionAnswered, (list, { id, left }) =>
+    changed(list, id, left ? (one) => (one.isKept ? { ...one, deletion: left } : undefined) : leaving("over")))
+  .on(eraseFx.done, (list, { params: ids }) => list.filter((one) => !(one.leaves && ids.includes(one.deletion.id))));
+
+/** what is hidden */
+export const $deletions = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves === "over" ? [] : [deletion])));
+export const withoutDeleted = (events: CalendarEvent[], deletions: Deletion[]): CalendarEvent[] =>
+  events.filter((e) => !deletions.some((deletion) => takes(deletion, e)));
+
+sample({ clock: chosen, filter: ({ isKept }) => isKept, fn: ({ deletion }) => deletion, target: keepFx });
+
+// asked again of an account that has deleted it, Google answers the same: it is no loss when this is not written
+const changedOnDisk = sample({
+  clock: deletionAnswered,
+  source: $waiting,
+  fn: (list, { left }) => list.find(({ deletion }) => deletion === left)?.deletion,
+}).filterMap((left) => left);
+sample({ clock: changedOnDisk, target: noteFx });
+const toErase = sample({
+  clock: [deletionTakenBack, deletionAnswered, erasedAgain],
+  source: $waiting,
+  fn: (list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id),
+}).filterMap((ids) => (ids.length ? ids : undefined));
+sample({ clock: toErase, target: eraseFx });
+sample({ clock: [keepFx.fail, eraseFx.fail], fn: () => t.errors.notWritten, target: notWritten });
+for (const fx of [keepFx, noteFx, eraseFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
+
+/** The main window takes no change of what is deleted, wherever it was asked for: in a form opened before, in the widget,
+ *  by "Undo" of an old move */
+export const unlessDeleted = attach({
+  source: $deletions,
+  effect: (deletions, event: Placed): void => {
+    if (deletions.some((deletion) => takes(deletion, event))) throw { kind: "deleted", message: t.errors.deletedHere } satisfies AppError;
+  },
+});
+/** the event of the form, where it was when the form opened */
+export const ofDraft = (draft: EventDraft): Placed | undefined => draft.id ? {
+  id: draft.id, calendarId: draft.originalCalendarId ?? draft.calendarId, recurringEventId: draft.recurringEventId, originalStart: draft.originalStart,
+  start: draftInstant(draft, "start"), timeZone: draft.timeZone, allDay: draft.allDay,
+} : undefined;

@@ -1,0 +1,643 @@
+// What the person sees of a deletion from the press to its end, what goes to Google and what is on the disk meanwhile.
+// Google keeps its events here, the disk keeps its records over a new start and may refuse to write
+import { allSettled, createWatch, type EventCallable, fork } from "effector";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memoryEvents } from "@/shared/api/memory";
+import type { RawEvent } from "@/shared/api/google-events";
+import type { AppError, Calendar, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import { computerWith } from "@/shared/lib/storage.test-utils";
+
+const mocks = vi.hoisted(() => ({ google: vi.fn(), mineRead: vi.fn(), mineWrite: vi.fn(), logError: vi.fn(), track: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({
+  ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest: mocks.google, mineRead: mocks.mineRead, mineWrite: mocks.mineWrite,
+}));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: mocks.logError }));
+vi.mock("@/shared/telemetry", async (original) => ({ ...(await original<typeof import("@/shared/telemetry")>()), track: mocks.track }));
+
+type Json = Record<string, unknown>;
+const [A, B] = ["a@x", "b@x"];
+const PATH = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/instances|\/move)?$/;
+const OFFLINE: AppError = { kind: "network", message: "offline" };
+const FORBIDDEN: AppError = { kind: "google", status: 403, message: "403: Forbidden" };
+const BUSY: AppError = { kind: "google", status: 429, message: "429" };
+
+/** by calendar */
+let google: Record<string, Json[]>;
+let isOnline: boolean;
+/** what Google answers a write with, by the event it is of */
+let refusals: Record<string, AppError>;
+let disk: Map<string, string>;
+let diskFails: { read?: true; write?: true };
+let computer: ReturnType<typeof computerWith>;
+
+const answerOf = (calendar: string, method: string, path: string, query: Record<string, string>, body?: Json) => {
+  const parts = PATH.exec(path) as RegExpExecArray;
+  try {
+    return memoryEvents(google, calendar, parts, () => "made", method, query, body);
+  } catch (e) {
+    throw { ...(e as AppError), status: Number((e as AppError).message.slice(0, 3)) };
+  }
+};
+beforeEach(() => {
+  google = { [A]: [], sport: [], [B]: [] };
+  [isOnline, refusals, disk, diskFails] = [true, {}, new Map(), {}];
+  computer = computerWith();
+  for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.google.mockImplementation(async (_account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
+    const [, calendar, id] = PATH.exec(path) as RegExpExecArray;
+    if (!isOnline) throw OFFLINE;
+    if (method !== "GET" && refusals[id]) throw refusals[id];
+    return answerOf(decodeURIComponent(calendar), method, path, query, body);
+  });
+  mocks.mineRead.mockImplementation(async () => {
+    if (diskFails.read) throw { kind: "other", message: "26" } satisfies AppError;
+    return [...disk];
+  });
+  mocks.mineWrite.mockImplementation(async (put: [string, string][], remove: string[]) => {
+    if (diskFails.write) throw { kind: "other", message: "13" } satisfies AppError;
+    for (const [id, body] of put) disk.set(id, body);
+    for (const id of remove) disk.delete(id);
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const time = (day: number, hour = 9) => ({ dateTime: new Date(Date.UTC(2030, 0, day, hour)).toISOString(), timeZone: "UTC" });
+const event = (id: string, title: string, day: number, more: Json = {}): Json =>
+  ({ id, iCalUID: id, summary: title, start: time(day), end: time(day, 10), organizer: { self: true }, ...more });
+/** at 9:00 on the Mondays from 7 January 2030 */
+const yoga = (more: Json = {}) => event("s", "Yoga", 7, { recurrence: ["RRULE:FREQ=WEEKLY;COUNT=4"], ...more });
+const idOf = (day: number) => `s_203001${String(day).padStart(2, "0")}T090000Z`;
+const calendar = (account: string, googleId: string) =>
+  ({ id: `${account}\u0000${googleId}`, googleId, account, name: googleId, selected: true, primary: googleId === account, accessRole: "owner" }) as Calendar;
+const CALENDARS = [calendar(A, A), calendar(A, "sport"), calendar(B, B)];
+
+const writes = () =>
+  mocks.google.mock.calls.filter(([, method]) => method !== "GET").map(([account, method, path]) => `${method} ${(path as string).split("/").at(-1)} of ${account}`);
+const records = () => [...disk.values()].map((body) => JSON.parse(body) as { before: { title: string }; copies: { state: string }[] });
+
+/** the main window, started as main.tsx does: with all the disk has, the network as it is */
+const start = async (accounts: string[] = [A, B]) => {
+  vi.stubGlobal("localStorage", computer.open());
+  vi.resetModules();
+  const [{ t }, google_, auth, calendars, events, editor, bar, deletions, changes] = await Promise.all([
+    import("@/shared/i18n"), import("@/shared/api/google-events"), import("./auth"), import("./calendars"), import("./events"), import("./editor"), import("./undo-bar"),
+    import("./deletions"), import("@/shared/api/changes"), import("./deletions-send"), import("./undo-move"),
+  ]);
+  let signedIn = accounts;
+  const listed = () => CALENDARS.filter((c) => signedIn.includes(c.account));
+  const inGoogle = () => listed().flatMap(({ id, googleId }) =>
+    (answerOf(googleId, "GET", `/calendar/v3/calendars/${googleId}/events`, { timeMin: "2030-01-01T00:00:00Z", timeMax: "2030-02-01T00:00:00Z" }) as { items: RawEvent[] })
+      .items.map((raw) => google_.toCalendarEvent(id, raw) as CalendarEvent));
+  const scope = fork({
+    handlers: [
+      [bar.undoTimerFx, () => -1],
+      [events.copiesLagFx, () => undefined],
+      [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accounts.map((email) => ({ email, signedIn: signedIn.includes(email), features: [] })) })],
+      [auth.signOutFx, async (account?: string) => void (signedIn = signedIn.filter((email) => email !== account))],
+      [calendars.fetchCalendarsFx, async () => {
+        if (!isOnline) throw OFFLINE;
+        return { calendars: listed(), failed: [], lost: [] };
+      }],
+      [events.fetchEventsFx, async ({ id }: { id: number }) => {
+        if (!isOnline) throw OFFLINE;
+        return { events: inGoogle(), failed: [], lost: false, id };
+      }],
+    ],
+  });
+  const run = <T,>(unit: EventCallable<T>, params?: T) => allSettled(unit as EventCallable<unknown>, { scope, params }) as Promise<unknown>;
+  const count = (unit: Parameters<typeof createWatch>[0]["unit"]) => {
+    const fn = vi.fn();
+    createWatch({ unit, scope, fn });
+    return fn;
+  };
+  createWatch({ unit: events.eventsChanged, scope, fn: () => {} });
+  changes.onEventsChanged((change) => void run(events.eventsChanged, change));
+  const screen = () => scope.getState(events.$events);
+  const find = (title: string, day?: number, account = A) =>
+    screen().find((e) => e.title === title && e.account === account && (day === undefined || e.start.getUTCDate() === day)) as CalendarEvent;
+  const choose = async (chosen: CalendarEvent, days: Scope = "this") => {
+    await run(editor.eventOpened, chosen);
+    await run(editor.deleteClicked);
+    if (chosen.recurring) await run(editor.scopeChosen, days);
+  };
+  await allSettled(deletions.readDeletionsFx, { scope });
+  const app = {
+    t, scope, run, count, find, choose, auth, calendars, events, editor, bar, deletions,
+    refresh: () => run(events.refreshRequested),
+    shown: () => screen().map((e) => `${e.title} ${e.start.getUTCDate()}${e.account === A ? "" : ` of ${e.account}`}`).sort(),
+    error: () => scope.getState(events.$actionError),
+    dismiss: () => run(bar.undoDismissed),
+    undo: () => run(bar.undoClicked),
+    /** chosen, and the bar is gone */
+    remove: async (chosen: CalendarEvent, days: Scope = "this") => {
+      await choose(chosen, days);
+      await run(bar.undoDismissed);
+    },
+    signIn: (...now: string[]) => {
+      signedIn = now;
+      return allSettled(auth.fetchStatusFx, { scope });
+    },
+    save: (chosen: CalendarEvent, patch: Partial<EventDraft>, days: Scope = "this") =>
+      allSettled(editor.saveFx, { scope, params: { draft: { ...google_draft(chosen), ...patch }, scope: days } }),
+  };
+  await allSettled(auth.fetchStatusFx, { scope });
+  return app;
+};
+const google_draft = (e: CalendarEvent): EventDraft => draftOf(e);
+let draftOf: (e: CalendarEvent) => EventDraft;
+beforeEach(async () => {
+  draftOf = (await import("./event-draft")).fromEvent;
+});
+
+describe("a deletion", () => {
+  beforeEach(() => void (google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)]));
+
+  it("is off the screen and on the disk at once, and goes when the bar does", async () => {
+    const app = await start();
+    const reread = app.count(app.events.fetchEventsFx);
+    await app.choose(app.find("Dentist"));
+    expect([app.shown(), writes(), records().map(({ before }) => before.title)]).toEqual([["Lunch 10"], [], ["Dentist"]]);
+    await app.refresh();
+    expect(app.shown()).toEqual(["Lunch 10"]);
+    reread.mockClear();
+    await app.dismiss();
+    expect([app.shown(), writes(), records(), app.error()]).toEqual([["Lunch 10"], ["DELETE d of a@x"], [], null]);
+    expect(reread).toHaveBeenCalledTimes(1);
+  });
+
+  it("taken back, it is on the screen at once, also of what was read meanwhile, and never goes", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    await app.refresh();
+    await app.undo();
+    await app.refresh();
+    expect([app.shown(), writes(), records()]).toEqual([["Dentist 9", "Lunch 10"], [], []]);
+  });
+
+  it("chosen without a network is not seen again: it goes once Google answers, without a word", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.refresh();
+    expect([app.shown(), app.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"].slice(1)]);
+    isOnline = true;
+    await app.refresh();
+    expect([app.shown(), app.error(), writes(), records()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"], []]);
+  });
+
+  it("chosen without a network goes after a new start, and is not seen there for a moment", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await start();
+    isOnline = true;
+    const next = await start();
+    expect([next.shown(), writes(), records()]).toEqual([["Lunch 10"], ["DELETE d of a@x"], []]);
+  });
+
+  it("the app ends while the bar is shown: it goes at the next start", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    const next = await start();
+    expect([next.shown(), writes(), records()]).toEqual([["Lunch 10"], ["DELETE d of a@x"], []]);
+  });
+
+  it("the next one sends the one before", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    await app.choose(app.find("Lunch"));
+    expect([app.shown(), writes()]).toEqual([[], ["DELETE d of a@x"]]);
+    await app.undo();
+    expect(app.shown()).toEqual(["Lunch 10"]);
+  });
+
+  it("refused by Google stays hidden, says why once and is not tried again, after a new start either", async () => {
+    refusals = { d: FORBIDDEN };
+    const app = await start();
+    await app.remove(app.find("Dentist"));
+    expect([app.shown(), app.error()]).toEqual([["Lunch 10"], app.t.errors.deleteFailed("403: Forbidden")]);
+    await app.refresh();
+    const next = await start();
+    expect([next.shown(), next.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"]]);
+  });
+
+  it("that finds another event there ends: the event is seen, with the reason", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    await app.remove(dentist);
+    expect([app.shown(), app.error(), writes(), records()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], app.t.errors.deleteDroppedAsSeries("Dentist"), [], []]);
+  });
+
+  it("an expired sign-in met on the way asks for a new one; the deletion waits for it", async () => {
+    const app = await start();
+    const lost = app.count(app.auth.sessionLost);
+    refusals = { d: { kind: "not_signed_in", message: "" } };
+    await app.remove(app.find("Dentist"));
+    expect([lost.mock.calls.length, app.shown(), records().length]).toEqual([1, ["Lunch 10"], 1]);
+  });
+
+  it("before Google has listed the calendars nothing is asked: a calendar not known yet would look like a lost one", async () => {
+    isOnline = false;
+    const app = await start();
+    disk.clear();
+    const { deletionFor } = await import("./deletions.test-utils");
+    const deletion = deletionFor({ ...(await import("@/shared/api/google-events")).toCalendarEvent(CALENDARS[0].id, google[A][0] as RawEvent) as CalendarEvent });
+    disk.set(deletion.id, JSON.stringify(deletion));
+    const next = await start();
+    expect(mocks.google).not.toHaveBeenCalled();
+    isOnline = true;
+    await next.refresh();
+    expect([writes(), records(), app.error()]).toEqual([["DELETE d of a@x"], [], null]);
+  });
+
+  it("a day of a series or it and the later ones", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    await app.remove(app.find("Yoga", 14));
+    expect(app.shown()).toEqual(["Yoga 21", "Yoga 28", "Yoga 7"]);
+    await app.remove(app.find("Yoga", 21), "following");
+    expect([app.shown(), writes(), records()]).toEqual([["Yoga 7"], [`DELETE ${idOf(14)} of a@x`, "PATCH s of a@x"], []]);
+  });
+});
+
+describe("the disk", () => {
+  beforeEach(() => void (google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)]));
+
+  it("full when Undo is pressed: the event stays hidden and does not go, and is seen once that is written", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    diskFails = { write: true };
+    await app.undo();
+    expect([app.shown(), app.error()]).toEqual([["Lunch 10"], app.t.errors.notWritten]);
+    await app.refresh();
+    expect([app.shown(), writes(), records().length]).toEqual([["Lunch 10"], [], 1]);
+    diskFails = {};
+    await app.refresh();
+    expect([app.shown(), writes(), records()]).toEqual([["Dentist 9", "Lunch 10"], [], []]);
+  });
+
+  it("full when the event is deleted: the person hears of it, Undo works at once, and without a network it is not deleted", async () => {
+    diskFails = { write: true };
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    expect([app.shown(), app.error()]).toEqual([["Lunch 10"], app.t.errors.notWritten]);
+    await app.undo();
+    expect(app.shown()).toEqual(["Dentist 9", "Lunch 10"]);
+    await app.choose(app.find("Dentist"));
+    isOnline = false;
+    await app.dismiss();
+    expect([app.shown(), app.error()]).toEqual([["Dentist 9", "Lunch 10"], `${app.t.errors.notWritten} · ${app.t.errors.deleteFailed("offline")}`]);
+    isOnline = true;
+    await app.refresh();
+    expect([app.shown(), writes()]).toEqual([["Dentist 9", "Lunch 10"], []]);
+    await app.remove(app.find("Dentist"));
+    expect([app.shown(), writes()]).toEqual([["Lunch 10"], ["DELETE d of a@x"]]);
+  });
+
+  it("full when the deletion is over: the event Google has changed is seen, and its record is erased later", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    await app.choose(dentist);
+    google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    diskFails = { write: true };
+    await app.dismiss();
+    expect([app.shown(), records().length]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], 1]);
+    diskFails = {};
+    await app.refresh();
+    expect(records()).toEqual([]);
+  });
+
+  it("that is not read is not written to either: a deletion goes at once, and the list of an earlier version stays for the next start", async () => {
+    diskFails = { read: true };
+    const before = [{ draft: { ...draftBefore, id: "l", title: "Lunch" }, scope: "this" }];
+    computer = computerWith({ "calm.pendingDeletes": JSON.stringify(before) });
+    const app = await start();
+    await app.remove(app.find("Dentist"));
+    expect([app.shown(), app.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"]]);
+    expect(mocks.mineWrite).not.toHaveBeenCalled();
+    expect(mocks.logError).toHaveBeenCalledWith("mine.db is not read", expect.anything());
+    computer.quit();
+    diskFails = {};
+    const next = await start();
+    expect([next.shown(), writes().slice(1)]).toEqual([[], ["DELETE l of a@x"]]);
+  });
+
+  const draftBefore = {
+    id: "d", calendarId: `${A}\u0000${A}`, title: "Dentist", allDay: false, startDate: "2030-01-09", startTime: "09:00", endDate: "2030-01-09", endTime: "10:00",
+    timeZone: "UTC", location: "", description: "", recurrence: [],
+  };
+  it("takes over the list of an earlier version: first it is written, then the list is erased", async () => {
+    computer = computerWith({ "calm.pendingDeletes": JSON.stringify([{ draft: draftBefore, scope: "this" }]) });
+    isOnline = false;
+    diskFails = { write: true };
+    await start();
+    computer.quit();
+    expect(computer.read("calm.pendingDeletes")).not.toBeNull();
+    diskFails = {};
+    await start();
+    computer.quit();
+    expect([computer.read("calm.pendingDeletes"), records().map(({ before }) => before.title)]).toEqual([null, ["Dentist"]]);
+    isOnline = true;
+    expect((await start()).shown()).toEqual(["Lunch 10"]);
+    expect([writes(), records()]).toEqual([["DELETE d of a@x"], []]);
+  });
+
+  it("a damaged record hides nothing and is not sent, the others are", async () => {
+    const app = await start();
+    isOnline = false;
+    await app.remove(app.find("Dentist"));
+    const [[id, body]] = disk;
+    disk = new Map([["bad", JSON.stringify({ ...JSON.parse(body) as Json, id: "" })], [id, body]]);
+    isOnline = true;
+    expect((await start()).shown()).toEqual(["Lunch 10"]);
+    expect(writes()).toEqual(["DELETE d of a@x"]);
+    expect(mocks.logError).toHaveBeenCalledWith("a waiting deletion is damaged and is not sent");
+  });
+});
+
+describe("what is deleted takes no change", () => {
+  it.each<[string, (app: Awaited<ReturnType<typeof start>>, e: CalendarEvent) => Promise<unknown>]>([
+    ["a save of a form opened before", (app, e) => app.save(e, { title: "Surgeon" })],
+    ["a drag", (app, event) => app.run(app.editor.eventMoved, { event, start: event.end, end: new Date(+event.end + 60_000) })],
+    ["a color", (app, event) => app.run(app.editor.eventPatched, { event, patch: { colorId: "5" } })],
+    ["an answer", (app, event) => allSettled(app.editor.rsvpFx, { scope: app.scope, params: { event, status: "declined" } })],
+    ["Undo of an old move", async (app, event) => allSettled((await import("./undo-move")).restoreMoveFx, { scope: app.scope, params: { event, start: event.start, end: event.end } })],
+  ])("%s", async (_, change) => {
+    google[A] = [event("d", "Dentist", 9)];
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    isOnline = true;
+    await change(app, dentist);
+    expect(writes().filter((write) => !write.startsWith("DELETE"))).toEqual([]);
+    await app.refresh();
+    expect([app.shown(), writes()]).toEqual([[], ["DELETE d of a@x"]]);
+  });
+
+  it("the person hears why", async () => {
+    google[A] = [event("d", "Dentist", 9)];
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.run(app.editor.eventPatched, { event: dentist, patch: { colorId: "5" } });
+    expect(app.error()).toBe(app.t.errors.changeFailed(app.t.errors.deletedHere));
+  });
+
+  it("deleted once more, from a card opened before, it is still one deletion", async () => {
+    google[A] = [event("d", "Dentist", 9)];
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.choose(dentist);
+    expect([records().length, app.scope.getState(app.bar.$undo)]).toEqual([1, null]);
+  });
+
+  it("another event, or a new one, does", async () => {
+    google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)];
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    await app.save(app.find("Lunch"), { title: "Late lunch" });
+    await app.save(app.find("Lunch") ?? app.find("Late lunch"), { id: undefined, originalCalendarId: undefined, title: "New" });
+    expect(app.shown()).toEqual(["Late lunch 10", "New 10"]);
+  });
+});
+
+describe("a deletion right after a save the screen does not show yet", () => {
+  it("of a day that went to the new series is not taken: the day is of another series now, and the person is told to delete it again", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const [before, late] = [app.find("Yoga", 14), app.find("Yoga", 21)];
+    await app.save(before, { title: "Yoga at the park", originalRecurrence: google[A][0].recurrence as string[], recurrence: google[A][0].recurrence as string[] }, "following");
+    expect(app.shown()).toEqual(["Yoga 7", "Yoga at the park 14", "Yoga at the park 21", "Yoga at the park 28"]);
+    await app.remove(late);
+    expect([app.shown().length, app.error(), records()]).toEqual([4, app.t.errors.occurrenceDeleteDroppedBySplit("Yoga"), []]);
+  });
+});
+
+describe("several that wait", () => {
+  beforeEach(() => void (google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10), event("w", "Walk", 11)]));
+  const waiting = async (...titles: string[]) => {
+    const app = await start();
+    const chosen = titles.map((title) => app.find(title));
+    isOnline = false;
+    for (const e of chosen) await app.remove(e);
+    isOnline = true;
+    return app;
+  };
+
+  it("go one after another, and the events are read again once, after the last", async () => {
+    const app = await waiting("Dentist", "Lunch", "Walk");
+    let [now, most] = [0, 0];
+    const answer = mocks.google.getMockImplementation() as (...asked: unknown[]) => Promise<unknown>;
+    mocks.google.mockImplementation(async (...asked: unknown[]) => {
+      most = Math.max(most, ++now);
+      await Promise.resolve();
+      return answer(...asked).finally(() => now--);
+    });
+    const reread = app.count(app.events.rereadRequested);
+    await app.refresh();
+    expect([writes(), most, app.shown(), records()]).toEqual([["DELETE d of a@x", "DELETE l of a@x", "DELETE w of a@x"], 1, [], []]);
+    expect(reread).toHaveBeenCalledTimes(1);
+  });
+
+  it("Google asks for a pause: the rest waits for its next answer, hidden and without an error", async () => {
+    refusals = { d: BUSY };
+    const app = await waiting("Dentist", "Lunch");
+    await app.refresh();
+    expect([writes(), app.shown(), app.error()]).toEqual([["DELETE d of a@x"], ["Walk 11"], null]);
+    refusals = {};
+    await app.refresh();
+    expect([writes().slice(1), app.shown()]).toEqual([["DELETE d of a@x", "DELETE l of a@x"], ["Walk 11"]]);
+  });
+
+  it("the one whose bar has just closed goes before the ones from before", async () => {
+    const app = await waiting("Dentist", "Lunch");
+    const walk = app.find("Walk");
+    await app.choose(walk);
+    let release = () => {};
+    const answer = mocks.google.getMockImplementation() as (...asked: unknown[]) => Promise<unknown>;
+    mocks.google.mockImplementationOnce(async (...asked: unknown[]) => {
+      await new Promise<void>((done) => (release = done));
+      return answer(...asked);
+    });
+    const refreshed = app.refresh();
+    await vi.waitFor(() => expect(mocks.google.mock.lastCall?.[2]).toContain("/d"));
+    const dismissed = app.dismiss();
+    release();
+    await Promise.all([refreshed, dismissed]);
+    expect(writes()).toEqual(["DELETE d of a@x", "DELETE w of a@x", "DELETE l of a@x"]);
+  });
+
+  it("two of the same day: taking back the later one leaves the earlier", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const [first, day] = [app.find("Yoga", 14), app.find("Yoga", 21)];
+    isOnline = false;
+    await app.remove(day);
+    await app.choose(first, "following");
+    expect(app.shown()).toEqual(["Yoga 7"]);
+    await app.undo();
+    isOnline = true;
+    await app.refresh();
+    expect(app.shown()).toEqual(["Yoga 14", "Yoga 28", "Yoga 7"]);
+  });
+});
+
+describe("a meeting of two accounts", () => {
+  const meet = (organizer = A) => {
+    const seenBy = (me: string) => event("m", "Planning", 9, { organizer: { email: organizer, ...(me === organizer ? { self: true } : {}) }, attendees: [{ email: A }, { email: B }] });
+    [google[A], google[B]] = [[seenBy(A)], [seenBy(B)]];
+  };
+
+  it("goes from both, and one that waits for a sign-in is hidden there alone", async () => {
+    meet("boss@x");
+    const app = await start();
+    const meeting = app.find("Planning");
+    await app.signIn(A);
+    await app.remove({ ...meeting, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
+    expect([writes(), records()[0].copies.map(({ state }) => state)]).toEqual([["DELETE m of a@x"], ["done", "waiting"]]);
+    // the invitation is accepted again on the phone: the deletion will never go there
+    meet("boss@x");
+    await app.refresh();
+    expect(app.shown()).toEqual(["Planning 9"]);
+    await app.signIn(A, B);
+    expect([app.shown(), google[B], records()]).toEqual([["Planning 9"], [], []]);
+  });
+
+  it("refused by the organizer's calendar stays in the other one, however often Google answers", async () => {
+    meet();
+    refusals = { m: FORBIDDEN };
+    const app = await start();
+    await app.remove({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
+    refusals = {};
+    await app.refresh();
+    await start();
+    expect([google[B].length, writes()]).toEqual([1, ["DELETE m of a@x"]]);
+    expect(app.error()).toBe(app.t.errors.deleteCopyFailed(A, "403: Forbidden"));
+  });
+});
+
+describe("a save of a series", () => {
+  const recurrence = yoga().recurrence as string[];
+  const waitsFor = async (days: [number, Scope][]) => {
+    google[A] = [yoga()];
+    const app = await start();
+    const [first, ...chosen] = [app.find("Yoga", 7), ...days.map(([day]) => app.find("Yoga", day))];
+    isOnline = false;
+    for (const [i, e] of chosen.entries()) await app.remove(e, days[i][1]);
+    return { app, saveAll: () => app.save(first, { startTime: "10:00", endTime: "11:00", recurrence, originalRecurrence: recurrence }, "following") };
+  };
+
+  it("sends the deletions of its days first, the one of the later days before the others, or they would be back at the new time", async () => {
+    const { app, saveAll } = await waitsFor([[14, "this"], [21, "following"]]);
+    isOnline = true;
+    await saveAll();
+    expect(writes().slice(0, 2)).toEqual(["PATCH s of a@x", `DELETE ${idOf(14)} of a@x`]);
+    expect([app.shown(), records()]).toEqual([["Yoga 7"], []]);
+  });
+
+  it("one under the bar goes too, and its bar with it; one of another event stays", async () => {
+    google[A] = [yoga(), event("l", "Lunch", 10)];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    const save = () => app.save(first, { startTime: "10:00", endTime: "11:00", recurrence, originalRecurrence: recurrence }, "following");
+    await app.choose(app.find("Yoga", 14));
+    await save();
+    expect([app.scope.getState(app.bar.$undo), writes()[0]]).toEqual([null, `DELETE ${idOf(14)} of a@x`]);
+    await app.choose(app.find("Lunch"));
+    await save();
+    expect(app.scope.getState(app.bar.$undo)?.title).toBe("Lunch");
+  });
+
+  it("is not made when one of them cannot go, and says why", async () => {
+    const { app, saveAll } = await waitsFor([[14, "this"]]);
+    await saveAll();
+    isOnline = true;
+    expect([google[A][0].start, records().length]).toEqual([time(7), 1]);
+    expect(app.scope.getState(app.editor.$editorError)).toBe("offline");
+  });
+
+  it("is made when only a copy of the meeting in another account still waits", async () => {
+    google[A] = [yoga({ organizer: { email: "boss@x" } })];
+    const app = await start([A]);
+    const first = app.find("Yoga", 7);
+    await app.remove({ ...app.find("Yoga", 14), alsoIn: [{ calendarId: CALENDARS[2].id, id: "w_14", recurringEventId: "w", own: true }] });
+    expect(records().length).toBe(1);
+    await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
+    expect(app.shown()).toContain("Yoga at the park 7");
+  });
+
+  it("one taken back that could not be erased neither goes nor holds the save", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const first = app.find("Yoga", 7);
+    await app.choose(app.find("Yoga", 14));
+    diskFails = { write: true };
+    await app.undo();
+    await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
+    expect(writes().filter((write) => write.startsWith("DELETE"))).toEqual([]);
+    expect(app.shown()).toContain("Yoga at the park 7");
+  });
+});
+
+describe("a sign-out", () => {
+  beforeEach(() => void (google[A] = [event("d", "Dentist", 9)]));
+
+  it("waits for the deletion under the bar", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    const signedOut = app.count(app.auth.signOutFx);
+    signedOut.mockImplementation(() => expect(google[A]).toEqual([]));
+    await app.run(app.auth.signOutClicked, A);
+    expect([signedOut.mock.calls, app.scope.getState(app.bar.$undo), records()]).toEqual([[[A]], null, []]);
+  });
+
+  it("happens without a network too: the deletion waits for the next sign-in", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    isOnline = false;
+    const signedOut = app.count(app.auth.signOutFx);
+    await app.run(app.auth.signOutClicked, A);
+    expect([signedOut.mock.calls.length, records().length]).toEqual([1, 1]);
+    isOnline = true;
+    await app.signIn(A);
+    expect([app.shown(), writes()]).toEqual([[], ["DELETE d of a@x"]]);
+  });
+});
+
+describe("the statistics", () => {
+  const counted = () => mocks.track.mock.calls.filter(([name]) => name === "event_deleted" || name === "pending_delete");
+
+  it("count what is gone once, and nothing that was taken back, waits or was refused", async () => {
+    google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)];
+    refusals = { l: FORBIDDEN };
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    await app.undo();
+    await app.remove(app.find("Lunch"));
+    isOnline = false;
+    const dentist = app.find("Dentist");
+    await app.remove(dentist);
+    expect(counted()).toEqual([]);
+    isOnline = true;
+    await app.refresh();
+    await app.refresh();
+    expect(counted()).toEqual([["event_deleted", {}]]);
+  });
+
+  it("count a deletion that met a series changed since, with nothing of the event", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const day = app.find("Yoga", 14);
+    Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) });
+    await app.remove(day);
+    expect([counted(), app.error()]).toEqual([[["pending_delete", { outcome: "dropped_series_cut" }]], app.t.errors.occurrenceDeleteDroppedBySplit("Yoga")]);
+    expect(app.shown()).toContain("Yoga 14");
+  });
+});

@@ -7,7 +7,6 @@ import type { Other, Sent } from "@/shared/api/deletion-send";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { sameCalendar } from "@/shared/api/ref";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
-import { placed } from "@/shared/api/written";
 import { type Check, type Checked, either, fields, isBoolean, isNumber, isString, isText, listOf, maybe, oneOf } from "@/shared/lib/checks";
 import { addDays, fromDateKey } from "@/shared/lib/date";
 import { draftStart, validDate } from "./event-draft";
@@ -32,7 +31,7 @@ export const isDeletion = fields({
   id: isText,
   kind: oneOf("delete"),
   scope: oneOf("this", "following"),
-  /** what it was, for the person and to notice that it was moved */
+  /** what it was and when, wherever its day is planned: for the person, and to notice that it was moved */
   before: fields({ title: isString, from: isFromHere, /** its end, ms */ until: maybe(isMoment) }),
   copies: listOf(isAddress),
 });
@@ -41,14 +40,15 @@ type Address = Deletion["copies"][number];
 
 /** @param id made up by the window where it was chosen: asked for twice, it is still one */
 export const deletionOf = ({ draft, scope }: { draft: EventDraft; scope: Scope }, id: string): Deletion => {
-  const start = draft.allDay ? draftStart(draft) : draftInstant(draft, "start");
+  // as it was on the screen, not as it is typed in the form
+  const start = draft.allDay ? draftStart(draft) : (draft.originalTimes?.start ?? draftInstant(draft, "start"));
   const from = fromOf(draft.originalStart, start, draft.timeZone, draft.allDay);
   const until = Number(draft.allDay ? addDays(fromDateKey(draft.endDate), 1) : (draft.originalTimes?.end ?? draftInstant(draft, "end")));
   const zone = "at" in from && draft.timeZone ? { zone: draft.timeZone } : {};
   const at = (calendarId: string, eventId: string, series: string | undefined, organizes: boolean | undefined): Address =>
     ({ calendarId, id: eventId, ...(series ? { day: { series, from, ...zone } } : {}), organizes, state: "waiting" });
   return {
-    id, kind: "delete", scope, before: { title: draft.title, from, ...(isMoment(until) ? { until } : {}) },
+    id, kind: "delete", scope, before: { title: draft.title, from: fromOf(undefined, start, undefined, draft.allDay), ...(isMoment(until) ? { until } : {}) },
     copies: [
       at(draft.originalCalendarId ?? draft.calendarId, draft.id as string, draft.recurringEventId, notifyOfChange(draft) !== undefined),
       ...deletedCopies(draft).map((copy) => at(copy.calendarId, copy.id, copy.recurringEventId, copy.notifiesGuests)),
@@ -56,17 +56,20 @@ export const deletionOf = ({ draft, scope }: { draft: EventDraft; scope: Scope }
   };
 };
 
-/** Whether the deletion takes the event: one that is hidden, and that no change is accepted of */
-export const takes = ({ scope, copies }: Deletion, event: CalendarEvent): boolean =>
-  copies.some((copy) => sameCalendar(copy.calendarId, event.calendarId) && isAt(copy, scope, event));
+/** what tells which event it is, on the screen or in a form */
+export type Placed = Pick<CalendarEvent, "id" | "calendarId" | "recurringEventId" | "originalStart" | "start" | "timeZone" | "allDay">;
+/** Whether the deletion takes the event: one that is hidden, and that no change is accepted of. What is deleted already and
+ *  came back, as an invitation accepted again, is seen: the deletion does not go there any more */
+export const takes = ({ scope, copies }: Deletion, event: Placed): boolean =>
+  copies.some((copy) => copy.state !== "done" && sameCalendar(copy.calendarId, event.calendarId) && isAt(copy, scope, event));
 
-const isAt = ({ id, day }: Address, scope: Scope, event: CalendarEvent): boolean => {
+const isAt = ({ id, day }: Address, scope: Scope, event: Placed): boolean => {
   if (!day) return event.id === id;
   if (event.recurringEventId !== day.series) return false;
-  return scope === "following" ? isFrom(day.from, placed(event)) : isSameMoment(day.from, event);
+  return scope === "following" ? isFrom(day.from, { id: event.id, planned: event.originalStart, start: event.start, allDay: event.allDay, zone: event.timeZone }) : isSameMoment(day.from, event);
 };
 
-const isSameMoment = (from: From, { originalStart, start, timeZone, allDay }: CalendarEvent): boolean => {
+const isSameMoment = (from: From, { originalStart, start, timeZone, allDay }: Placed): boolean => {
   const own = fromOf(originalStart, start, timeZone, allDay);
   return "day" in from ? "day" in own && own.day === from.day : "at" in own && own.at === from.at;
 };

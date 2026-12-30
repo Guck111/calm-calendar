@@ -108,7 +108,8 @@ export const ru = {
     repeatNotInZone: "Ничего не сохранено: в новом поясе встречи приходятся на другой день, и повтор нельзя перенести точно. Выберите повтор заново",
     deletedMayBeBack: (title: string, dates: string) =>
       `В «${title}» могли вернуться дни, которые вы удалили: ${dates}. Проверьте их`,
-    deleteNotSaved: "Не удалось сохранить удаление на диске. Не закрывайте приложение, пока оно не дойдёт до Google",
+    notWritten: "Не записалось: проверьте место на диске",
+    deletedHere: "Это событие уже удалено",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» и следующие события не удалены: серию изменили с этого или более раннего дня. Удалите их ещё раз`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

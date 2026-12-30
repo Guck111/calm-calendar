@@ -85,7 +85,8 @@ export const es: Dict = {
     repeatNotInZone: "No se guardó nada: en la nueva zona horaria las reuniones caen en otro día y la repetición no se puede trasladar con exactitud. Vuelve a elegir la repetición",
     deletedMayBeBack: (title: string, dates: string) =>
       `Es posible que hayan vuelto días que eliminaste de «${title}»: ${dates}. Compruébalos`,
-    deleteNotSaved: "No se pudo guardar la eliminación en el disco. No cierres la app hasta que llegue a Google",
+    notWritten: "No se guardó: comprueba el espacio en el disco",
+    deletedHere: "Este evento ya está eliminado",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» y los eventos siguientes no se eliminaron: la serie se cambió desde este día o uno anterior. Vuelve a eliminarlos`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

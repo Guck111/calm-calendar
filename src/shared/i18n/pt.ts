@@ -85,7 +85,8 @@ export const pt: Dict = {
     repeatNotInZone: "Nada foi salvo: no novo fuso horário as reuniões caem em outro dia, e a repetição não pode ser transferida com exatidão. Escolha a repetição de novo",
     deletedMayBeBack: (title: string, dates: string) =>
       `Dias que você excluiu de “${title}” podem ter voltado: ${dates}. Confira-os`,
-    deleteNotSaved: "Não foi possível salvar a exclusão no disco. Mantenha o app aberto até ela chegar ao Google",
+    notWritten: "Não foi salvo: verifique o espaço no disco",
+    deletedHere: "Este evento já foi excluído",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-os de novo`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

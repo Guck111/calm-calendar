@@ -95,6 +95,8 @@ const googleOfTwo = (taken: (what: Taken) => void) => {
   type Held = { by: string; answer: (how: How) => void };
   const world = {
     network: true,
+    /** nothing can be written to it */
+    isDiskFull: false,
     signedIn: [A, B] as Account[],
     /** requests that wait for their answer; undefined: each is answered at once */
     held: undefined as Held[] | undefined,
@@ -181,7 +183,7 @@ export type Subject = {
   /** false: not now, as while its move to another calendar is on the way */
   delete: (event: There, scope: "this" | "following") => boolean;
   /** takes back the last deletion that can be; the ones it was of */
-  undo: () => boolean;
+  undo: () => boolean | Promise<boolean>;
   /** Google is read again, and what waits is tried */
   refresh: () => Promise<void> | void;
   /** deletions that may still go */
@@ -202,6 +204,7 @@ const anyStep = fc.oneof(
   step(7, "answer", { which: fc.nat(3), how: fc.constantFrom<How>("ok", "ok", "ok", "lost", "offline", "busy") }),
   step(4, "phone", { meeting: which.meeting, change }),
   step(1, "network", { is: fc.boolean() }),
+  step(1, "disk", { isFull: fc.boolean() }),
   step(1, "signedIn", { accounts: fc.subarray<Account>([A, B]) }),
 );
 export type Step = typeof anyStep extends fc.Arbitrary<infer S> ? S : never;
@@ -245,6 +248,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
     else if (!(followed && pressed.has(meetingOf(gone))) && app.sees().some((seen) => nameOf(seen) === nameOf(gone))) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
   });
+  /** what the last deletion took and no earlier one had */
+  let lastChosen: string[] = [];
   const app = appOn(world);
   world.held = [];
   const refresh = async () => {
@@ -276,6 +281,9 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       const seen = new Set(app.sees().map(nameOf));
       const isOfOrganizer = app.sees().some((e) => e.meeting === event.meeting && e.day === event.day && e.account === A);
       if (!app.delete(event, scope)) return;
+      // it does not wait then: tried once, it may come back on the screen
+      if (world.isDiskFull) touched.add(s.meeting);
+      lastChosen = chosen.map(meetingOf).filter((it) => !pressed.has(it));
       for (const e of chosen) {
         kept.delete(meetingOf(e));
         silent.delete(meetingOf(e));
@@ -304,9 +312,12 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       const event = found(s);
       if (event && event.day > 0 && event.account === A) changed(event, app.rename, (e) => e.day >= event.day);
     },
-    undo: () => {
+    undo: async () => {
       const before = new Set(app.sees().map(nameOf));
-      if (app.undo()) for (const e of app.sees()) if (!before.has(nameOf(e))) {
+      if (!(await app.undo())) return;
+      // it is seen once that is written, and is not to go from now on
+      if (world.isDiskFull) for (const it of lastChosen) kept.set(it, "undo");
+      for (const e of app.sees()) if (!before.has(nameOf(e))) {
         kept.set(meetingOf(e), "undo");
         pressed.delete(meetingOf(e));
       }
@@ -318,6 +329,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       world.phone(s.meeting, s.change);
     },
     network: (s) => (world.network = s.is),
+    disk: (s) => (world.isDiskFull = s.isFull),
     signedIn: (s) => (world.signedIn = s.accounts),
   };
   for (const s of steps) {
@@ -332,6 +344,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   }
 
   world.network = true;
+  world.isDiskFull = false;
   world.signedIn = [A, B];
   for (let i = 0; i < 6; i++) {
     const held = world.held?.splice(0) ?? [];

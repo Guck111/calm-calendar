@@ -83,7 +83,8 @@ export const en: Dict = {
     repeatNotInZone: "Nothing was saved: in the new time zone the meetings fall on another day, and the repeat cannot be moved exactly. Choose the repeat again",
     deletedMayBeBack: (title: string, dates: string) =>
       `Days you deleted from “${title}” may be back: ${dates}. Check them`,
-    deleteNotSaved: "Couldn't save the pending deletion to disk. Keep the app open until it reaches Google",
+    notWritten: "Not saved: check the space on the disk",
+    deletedHere: "This event is already deleted",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” and following events weren't deleted: the series was changed from this day or an earlier one. Delete them again`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

@@ -9,7 +9,9 @@ import { t } from "@/shared/i18n";
 import { formatTimeRange, localTimeZone } from "@/shared/lib/date";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { calendarToggled, fetchCalendarsFx } from "./calendars";
-import { calendarsTouched, copiesLagFx, eventsChanged, eventsHidden, eventsRestored, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
+import { deletionChosen, deletionTakenBack } from "./deletions";
+import { deletionFor } from "./deletions.test-utils";
+import { calendarsTouched, copiesLagFx, eventsChanged, fetchEventsFx, refreshRequested, reloadRequested, rereadRequested } from "./events";
 import { localeChanged } from "./locale";
 import { minuteTicked, nextClicked, todayClicked, viewChanged } from "./view";
 import { retryFx } from "./sync";
@@ -527,16 +529,17 @@ describe("schedule sent to the app", () => {
 
   it("an event being deleted is not reminded of, 'Undo' brings the reminder back, and a deleted one stays off without a reload", async () => {
     const { scope, sent } = await twoAccounts();
-    const hidden = { key: "k", calendarId: WORK, id: "e", copies: [] };
-    await allSettled(eventsHidden, { scope, params: [hidden] });
+    const place = { calendarId: WORK, id: "e" };
+    const deletion = deletionFor({ ...place, key: "e", title: "Call", start: new Date(), end: new Date() } as CalendarEvent);
+    await allSettled(deletionChosen, { scope, params: deletion });
     expect(sent()).toEqual([ME]);
     await allSettled(reloadRequested, { scope });
     expect(sent()).toEqual([ME]);
     await allSettled(localeChanged, { scope });
     expect(sent()).toEqual([ME]);
-    await allSettled(eventsRestored, { scope, params: { hidden, events: [] } });
+    await allSettled(deletionTakenBack, { scope, params: deletion.id });
     expect(sent()).toEqual([ME, WORK]);
-    await allSettled(eventsChanged, { scope, params: deleted(hidden) });
+    await allSettled(eventsChanged, { scope, params: deleted(place) });
     await allSettled(localeChanged, { scope });
     expect(sent()).toEqual([ME]);
   });

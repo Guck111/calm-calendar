@@ -156,7 +156,8 @@ export const be: Dict = {
     repeatNotInZone: "Нічога не захавана: у новым поясе сустрэчы прыпадаюць на іншы дзень, і паўтор нельга перанесці дакладна. Выберыце паўтор зноў",
     deletedMayBeBack: (title: string, dates: string) =>
       `У «${title}» маглі вярнуцца дні, якія вы выдалілі: ${dates}. Праверце іх`,
-    deleteNotSaved: "Не ўдалося захаваць выдаленне на дыску. Не закрывайце праграму, пакуль яно не дойдзе да Google",
+    notWritten: "Не запісалася: праверце месца на дыску",
+    deletedHere: "Гэтая падзея ўжо выдалена",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» і наступныя падзеі не выдалены: серыю змянілі з гэтага або больш ранняга дня. Выдаліце іх яшчэ раз`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

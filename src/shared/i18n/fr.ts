@@ -85,7 +85,8 @@ export const fr: Dict = {
     repeatNotInZone: "Rien n’a été enregistré : dans le nouveau fuseau horaire, les réunions tombent un autre jour et la répétition ne peut pas être déplacée exactement. Choisissez de nouveau la répétition",
     deletedMayBeBack: (title: string, dates: string) =>
       `Des jours supprimés de « ${title} » sont peut-être revenus : ${dates}. Vérifiez-les`,
-    deleteNotSaved: "Impossible d’enregistrer la suppression sur le disque. Gardez l’application ouverte jusqu’à ce que la suppression parvienne à Google",
+    notWritten: "Non enregistré : vérifiez l’espace disponible sur le disque",
+    deletedHere: "Cet événement est déjà supprimé",
     deleteDroppedBySplit: (title: string) =>
       `« ${title} » et les événements suivants n’ont pas été supprimés : la série a été modifiée à partir de ce jour ou d’un jour antérieur. Supprimez-les à nouveau`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

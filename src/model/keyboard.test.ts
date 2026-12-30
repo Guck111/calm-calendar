@@ -7,7 +7,7 @@ import { holidayCalendar } from "@/shared/lib/holidays";
 import { $status } from "./auth";
 import { $holidayRegion } from "./display";
 import { fetchCalendarsFx } from "./calendars";
-import { $events, fetchEventsFx } from "./events";
+import { $loadedEvents, fetchEventsFx } from "./events";
 import { $deleteArmed, $draft, $mode, $opened, editorClosed, eventOpened } from "./editor";
 import { eventKeyPressed } from "./keyboard";
 
@@ -29,11 +29,11 @@ const calendar = (id: string, accessRole: Calendar["accessRole"]): Calendar => (
 });
 const calendars = [calendar(MINE, "owner"), calendar("me@example.com\u0000team", "writer"), calendar(OTHERS, "reader")];
 
-const scope = () => fork({ values: [[$events, [dentist]]] });
+const scope = () => fork({ values: [[$loadedEvents, [dentist]]] });
 
 const withCalendars = async (list = calendars) => {
   const s = fork({
-    values: [[$events, [dentist, meeting]]],
+    values: [[$loadedEvents, [dentist, meeting]]],
     handlers: [
       [fetchCalendarsFx, async () => ({ calendars: list, failed: [], lost: [] })],
       [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [dentist, meeting], failed: [], lost: false, id })],
@@ -86,7 +86,7 @@ describe("keys on an event", () => {
     const { id } = holidayCalendar("PL", ["me@example.com"], []) as Calendar;
     const holiday = toCalendarEvent(id, { id: "h1", summary: "Independence Day", start: { date: "2026-11-11" } }) as CalendarEvent;
     const s = fork({
-      values: [[$events, [holiday]], [$status, status], [$holidayRegion, "PL"]],
+      values: [[$loadedEvents, [holiday]], [$status, status], [$holidayRegion, "PL"]],
       handlers: [
         [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })],
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [holiday], failed: [], lost: false, id })],

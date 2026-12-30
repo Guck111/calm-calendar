@@ -100,7 +100,8 @@ export const ar: Dict = {
     repeatNotInZone: "لم يُحفظ شيء: في المنطقة الزمنية الجديدة تقع الاجتماعات في يوم آخر، ولا يمكن نقل التكرار بدقة. اختر التكرار من جديد",
     deletedMayBeBack: (title: string, dates: string) =>
       `قد تكون أيام حذفتها من «${title}» قد عادت: ${dates}. تحقّق منها`,
-    deleteNotSaved: "تعذّر حفظ الحذف على القرص. أبقِ التطبيق مفتوحًا حتى يصل إلى Google",
+    notWritten: "لم يتم الحفظ: تحقّق من المساحة على القرص",
+    deletedHere: "هذا الحدث محذوف بالفعل",
     deleteDroppedBySplit: (title: string) =>
       `لم يُحذف «${title}» والأحداث التالية: تم تغيير السلسلة بدءًا من هذا اليوم أو يوم سابق. احذفها مرة أخرى`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

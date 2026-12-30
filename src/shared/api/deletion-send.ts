@@ -21,7 +21,8 @@ import { wallClock } from "@/shared/lib/tz";
 export type Address = { calendarId: string; id: string; day?: { series: string; from: From; zone?: string }; organizes?: boolean };
 /** Why it is another event. to: where the series has its day of that date now */
 export type Other = { why: "series" | "single" | "changed" } | { why: "moved"; to: EventTime };
-type Stands = "empty" | { other: Other } | { remove: (write: Write) => Promise<unknown> };
+/** not found: empty too, but it may be the account that has lost its access */
+type Stands = "empty" | "not found" | { other: Other } | { remove: (write: Write) => Promise<unknown> };
 type IsListed = (calendarId: string) => boolean;
 /** until: when the event was to end, as the person saw it, ms */
 type How = { scope: Scope; until?: number; isListed: IsListed };
@@ -61,7 +62,7 @@ const standsAt = async (address: Address, asked: How): Promise<Stands> => {
   const { calendarId, id, day } = address;
   if (day) return dayStandsAt(address, day, asked);
   const event = await read(calendarId, id, asked.isListed);
-  if (!isAlive(event)) return "empty";
+  if (!isAlive(event)) return event ? "empty" : "not found";
   return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event, asked.until);
 };
 
@@ -74,7 +75,7 @@ const dayStandsAt = async (address: Address, { series: id, from, zone: before }:
   const isThere = chosen?.recurringEventId === id;
   // the account may be invited to this day alone and not see the series
   if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen, until);
-  if (!isAlive(series)) return "empty";
+  if (!isAlive(series)) return series ? "empty" : "not found";
   const zone = knownZone((series.start as EventTime).timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
   const to = await sameDate(calendarId, series, from, zone, scope);
@@ -121,7 +122,9 @@ type Asked = How & {
   /** the account is in the app and signed in */
   isReached: (account: string) => boolean;
   /** asked right before each request: the person may have taken the deletion back */
-  isWanted: () => boolean;
+  isWanted: () => boolean | Promise<boolean>;
+  /** why an address waits, or was refused */
+  onFailure?: (error: AppError) => void;
 };
 
 /** Behind the earlier writes of all its events. The copies of a meeting often have one id: each is entered once and always
@@ -135,15 +138,16 @@ export const sendDeletion = (asked: Asked): Promise<Sent> =>
 /** With no request that would tell it, an event that is gone would come back on the screen once its deletion has ended */
 const tellOf = ({ calendarId, id, day }: Address, stands: Stands, scope: Scope, write: Write): void => {
   if (stands === "empty") write.goes({ calendarId, ...(day && scope === "following" ? { series: day.series, from: day.from } : { id }) });
-  if (stands === "empty" || "other" in stands) write.touch(calendarId);
+  if (typeof stands === "string" || "other" in stands) write.touch(calendarId);
 };
 
-const sendNow = async (write: Write, { copies, scope, until, isListed, isReached, isWanted }: Asked): Promise<Sent> => {
+const sendNow = async (write: Write, { copies, scope, until, isListed, isReached, isWanted, onFailure }: Asked): Promise<Sent> => {
   const sent: Sent = { done: [], refused: [], waits: [] };
   const isOrganizer = ({ organizes }: Address) => organizes === true;
   const inOrder = [...copies].sort((a, b) => Number(isOrganizer(b)) - Number(isOrganizer(a)));
   const failed = (address: Address, e: unknown): void => {
     const error = toAppError(e);
+    onFailure?.(error);
     if (triedAgainLater(error)) sent.waits.push(address);
     else sent.refused.push({ address, error });
   };
@@ -163,14 +167,14 @@ const sendNow = async (write: Write, { copies, scope, until, isListed, isReached
   for (const [address, stands] of found) tellOf(address, stands, scope, write);
   const same = new Map<Address, Exclude<Stands, { other: Other }>>();
   for (const [address, stands] of found) {
-    if (stands !== "empty" && "other" in stands) return { ...sent, ends: { other: stands.other } };
+    if (typeof stands !== "string" && "other" in stands) return { ...sent, ends: { other: stands.other } };
     same.set(address, stands);
   }
   for (const [address, stands] of same) {
-    if (!isWanted()) return sent;
+    if (!(await isWanted())) return sent;
     try {
-      let isGone = stands === "empty";
-      if (stands !== "empty") await stands.remove(write).catch((e: unknown) => {
+      let isGone = typeof stands === "string";
+      if (typeof stands !== "string") await stands.remove(write).catch((e: unknown) => {
         unlessGone(address.calendarId, isListed)(e);
         isGone = true;
       });

@@ -9,7 +9,8 @@ import { t } from "@/shared/i18n";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { $visibleCalendars } from "./calendars";
 import { signOutFx } from "./auth";
-import { $hidden, eventsChanged, withoutHidden } from "./events";
+import { eventsChanged } from "./events";
+import { $deletions, withoutDeleted } from "./deletions";
 import { languageChanged } from "./locale";
 
 const MIN_LENGTH = 2;
@@ -95,8 +96,8 @@ const withoutGone = (events: CalendarEvent[], gone: Gone[]) =>
 /** Results only for the text in the input now. While the next search waits for a pause in typing, the previous
  *  results are not shown under the new text, so Enter can't open an event from them. What is deleted
  *  is not shown either, and takes no place among the 40 */
-export const $results = combine($current, $hidden, $gone, (found, hidden, gone) =>
-  found && withoutGone(withoutHidden(found.results, hidden), gone).slice(0, MAX_RESULTS),
+export const $results = combine($current, $deletions, $gone, (found, deletions, gone) =>
+  found && withoutGone(withoutDeleted(found.results, deletions), gone).slice(0, MAX_RESULTS),
 );
 
 /** why the results may be missing or incomplete; null — the search went through */

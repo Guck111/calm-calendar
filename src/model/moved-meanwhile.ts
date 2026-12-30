@@ -1,15 +1,15 @@
-// An event a save took to another calendar while something else still names the old one: a deletion that waits for Google,
-// or the card opened again before the answer came.
+// An event a save took to another calendar while the card opened again before the answer came
+// still names the old one.
 import { movedTo } from "@/shared/api/google-events";
 import type { EventDraft } from "@/shared/api/types";
-import { $draft, $opened, deletionKey, saveFx } from "./editor";
+import { $draft, $opened, saveFx } from "./editor";
 import { deleteKey, savedElsewhere } from "./events";
 
 type Moved = { was: string; calendarId: string };
 
 /** no answer to the move came: Google is asked for the event in both calendars */
-export const maybeMoved = saveFx.fail.filterMap(({ params, error: { draft } }): Moved | undefined =>
-  draft?.movingTo ? { was: deletionKey(params), calendarId: draft.movingTo } : undefined);
+const maybeMoved = saveFx.fail.filterMap(({ params, error: { draft } }): Moved | undefined =>
+  draft?.movingTo ? { was: deleteKey(params.draft.originalCalendarId ?? params.draft.calendarId, params.draft.id as string), calendarId: draft.movingTo } : undefined);
 
 const isOf = ({ was }: Moved, draft: EventDraft): boolean => deleteKey(draft.originalCalendarId as string, draft.id as string) === was;
 

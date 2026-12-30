@@ -35,7 +35,7 @@ const isDraft = has({
 const isDeletion = has({ draft: isDraft, scope: (v) => v === "this" || v === "following" });
 
 type Saved = FromJson<{ draft: EventDraft; scope: Scope }>;
-export const wholeDeletions = (saved: unknown): Saved[] => {
+const wholeDeletions = (saved: unknown): Saved[] => {
   if (!Array.isArray(saved)) return [];
   const whole = saved.filter(isDeletion) as Saved[];
   if (whole.length < saved.length) logError("a waiting deletion is damaged and is not sent");

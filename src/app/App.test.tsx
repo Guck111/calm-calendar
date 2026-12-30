@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
 import { fetchCalendarsFx } from "@/model/calendars";
 import { connectionChanged, offlineText } from "@/model/connection";
-import { $draft, deleteFx, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
+import { deletionAnswered } from "@/model/deletions";
+import { fromEvent } from "@/model/event-draft";
+import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
 import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
 import { quickFocusRequested } from "@/model/quick";
@@ -1144,12 +1146,12 @@ describe("hotkeys", () => {
 });
 
 it("a deletion goes to Google once its bar is closed: the bar alone, without what sends it, would lose it", async () => {
-  const sent = vi.fn(async () => undefined);
   const lunch = event({ id: "lunch", title: "Lunch" });
-  const scope = await appScope({ events: [lunch], handlers: [[deleteFx, sent]] });
+  const scope = await appScope({ events: [lunch] });
+  const sent = vi.fn();
+  createWatch({ unit: deletionAnswered, scope, fn: sent });
   show(scope);
-  const draft = { id: lunch.id, calendarId: lunch.calendarId, title: lunch.title } as EventDraft;
-  await act(async () => void allSettled(deleteRequested, { scope, params: { draft, scope: "this", event: lunch } }));
+  await act(async () => void allSettled(deleteRequested, { scope, params: { draft: fromEvent(lunch), scope: "this", event: lunch } }));
   expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: lunch.title });
   expect(sent).not.toHaveBeenCalled();
   await act(async () => void allSettled(undoDismissed, { scope }));

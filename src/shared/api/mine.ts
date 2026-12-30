@@ -2,6 +2,7 @@
 // them as texts under their ids.
 import { logError } from "@/shared/lib/log";
 import { mineRead, mineWrite } from "./bridge";
+import { asWrite } from "./write-queue";
 
 let last: Promise<unknown> = Promise.resolve();
 /** Two writes sent at once may land in the other order: each waits for the answer to the one before */
@@ -22,6 +23,6 @@ export const readMine = async (): Promise<unknown[]> =>
     }
   });
 
-/** All of it or nothing */
+/** All of it or nothing. The end of the app waits for it, as for a request to Google */
 export const writeMine = (put: { id: string }[], remove: string[]): Promise<void> =>
-  inTurn(() => mineWrite(put.map((record) => [record.id, JSON.stringify(record)]), remove));
+  asWrite(() => inTurn(() => mineWrite(put.map((record) => [record.id, JSON.stringify(record)]), remove)));

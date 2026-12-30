@@ -10,7 +10,7 @@ import { forgetFeeds } from "@/shared/api/feeds";
 import { FEED_ACCOUNT } from "@/shared/lib/feeds";
 import type { Task } from "@/shared/api/tasks";
 import type { WrittenEvent } from "@/shared/api/event-requests";
-import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
+import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { localTimeZone, type DateRange } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
@@ -30,6 +30,7 @@ import { $feeds, $holidayRegion } from "./display";
 import {
   $conflicts,
   $events,
+  $loadedEvents,
   $eventsRequestId,
   $actionError,
   $loadError,
@@ -40,21 +41,19 @@ import {
   calendarsTouched,
   eventShifted,
   eventsChanged,
-  eventsHidden,
-  eventsRestored,
   fetchEventsFx,
-  hidingEnded,
   refreshRequested,
   reloadRequested,
   rereadRequested,
-  type Hidden,
 } from "./events";
-import { deleteFx, deleteRequested } from "./editor";
+import { deletionAnswered, deletionChosen, deletionTakenBack } from "./deletions";
+import { deletionFor } from "./deletions.test-utils";
+import "./deletions-send";
+import { deleteRequested } from "./editor";
 import { fromEvent } from "./event-draft";
 import { $query, $results, queryChanged, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
-import { $deleteJournal, $leftoverDeletes, persistDeleteFx } from "./undo";
 import { $undo, undoTimerFx } from "./undo-bar";
 import { $now, $range, dateSelected, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
 import "./tasks-reading";
@@ -171,37 +170,34 @@ describe("what the events store shows", () => {
     fork({ handlers: [noRetry, signedOut, [fetchEventsFx, ({ id }: { id: number }) => ({ events, failed: [], lost: false, id })], [signOutFx, async () => undefined]] });
   const a = ev("a", "c", "me@x");
   const copy = ev("a-copy", "d", "me@x", 9, { id: "a" });
-  const hidden: Hidden = { key: "del", calendarId: "c", id: "a", copies: [] };
+  const choose = (scope: Scope, event: CalendarEvent) => allSettled(deletionChosen, { scope, params: deletionFor(event) });
 
   it("an event deleted on screen stays hidden in a new load until restored, only in its own calendar", async () => {
     const scope = scopeWith([a, copy]);
-    await allSettled(eventsHidden, { scope, params: [hidden] });
+    await choose(scope, a);
     await load(scope);
     expect(scope.getState($events).map((e) => e.key)).toEqual(["a-copy"]);
-    await allSettled(eventsRestored, { scope, params: { hidden, events: [a] } });
-    await load(scope);
+    await allSettled(deletionTakenBack, { scope, params: "a" });
     expect(scope.getState($events).map((e) => e.key)).toEqual(["a", "a-copy"]);
   });
 
   it("restoring one deletion keeps the other hidden", async () => {
     const b = ev("b", "c", "me@x", 11);
-    const other: Hidden = { key: "del-b", calendarId: "c", id: "b", copies: [] };
     const scope = scopeWith([a, b]);
-    await allSettled(eventsHidden, { scope, params: [hidden] });
-    await allSettled(eventsHidden, { scope, params: [other] });
-    await allSettled(eventsRestored, { scope, params: { hidden, events: [a] } });
+    await choose(scope, a);
+    await choose(scope, b);
+    await allSettled(deletionTakenBack, { scope, params: "a" });
     await load(scope);
     expect(scope.getState($events).map((e) => e.key)).toEqual(["a"]);
   });
 
-  it("when the deletion reached Google, the list is taken as is", async () => {
+  it("when the deletion is over, the list is taken as is", async () => {
     const scope = scopeWith([a]);
-    await allSettled(eventsHidden, { scope, params: [hidden] });
-    await allSettled(hidingEnded, { scope, params: ["other"] });
+    await choose(scope, a);
+    await allSettled(deletionAnswered, { scope, params: { id: "other" } });
     await load(scope);
     expect(scope.getState($events)).toEqual([]);
-    await allSettled(hidingEnded, { scope, params: ["del"] });
-    await load(scope);
+    await allSettled(deletionAnswered, { scope, params: { id: "a" } });
     expect(scope.getState($events)).toEqual([a]);
   });
 
@@ -373,21 +369,25 @@ describe("a calendar Google refuses for a while", () => {
   const loadedOnce = async () => {
     const refused = new Set<string>();
     /** as the real one: what Google has deleted is told before the deletion ends */
-    const deletion = vi.fn(async ({ calendarId, id = "" }: EventDraft): Promise<void> => scopeBind(eventsChanged, { scope })(deleted({ calendarId, id })));
+    const remove = async (event: CalendarEvent) => {
+      const deletion = deletionFor(event);
+      await allSettled(deletionChosen, { scope, params: deletion });
+      await allSettled(eventsChanged, { scope, params: deleted({ calendarId: event.calendarId, id: event.id }) });
+      await allSettled(deletionAnswered, { scope, params: { id: deletion.id } });
+    };
     const accounts = new Set(["me@x", "work@x"]);
     listAllCalendars.mockImplementation(async () => ({ calendars: [mine, team].filter((c) => accounts.has(c.account)), failed: [], lost: [] }));
     listEvents.mockImplementation(async (id) => {
       if (refused.has(id)) throw busy;
       return id === mine.id ? [lunch] : [standup];
     });
-    const scope = fork({ handlers: [noRetry, [persistDeleteFx, () => undefined], [undoTimerFx, () => -1],
+    const scope = fork({ handlers: [noRetry, [undoTimerFx, () => -1],
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [...accounts].map((email) => ({ email, signedIn: true, features: [] })) })],
-      [signOutFx, async (account?: string) => void (account ? accounts.delete(account) : accounts.clear())],
-      [deleteFx, ({ draft }: { draft: EventDraft }) => deletion(draft)]] });
+      [signOutFx, async (account?: string) => void (account ? accounts.delete(account) : accounts.clear())]] });
     await allSettled(fetchStatusFx, { scope });
     const shown = () => scope.getState($events).map((e) => e.key).sort();
     expect(shown()).toEqual(["lunch", "standup"]);
-    return { scope, refused, shown, deletion };
+    return { scope, refused, shown, remove };
   };
 
   it("keeps its events on screen through every refusal, and is named", async () => {
@@ -536,32 +536,17 @@ describe("a calendar Google refuses for a while", () => {
     expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(team.name));
   });
 
-  it("the event itself stays deleted when its copy could not be deleted, for good or for a while", async () => {
-    const { scope, refused, shown, deletion } = await loadedOnce();
-    refused.add(team.id);
-    const draft: EventDraft = { ...fromEvent(standup), id: standup.id, alsoIn: [{ calendarId: mine.id, id: lunch.id, own: true }] };
-    const failing = async (error: object, gone: { calendarId: string; id: string }[]) => {
-      deletion.mockImplementationOnce(async () => {
-        scopeBind(eventsChanged, { scope })(deleted(...gone));
-        throw { kind: "google", message: "", status: 403, ...error };
-      });
-      await allSettled(deleteFx, { scope, params: { draft, scope: "this" } });
-    };
-    await failing({}, []);
-    expect(shown()).toEqual(["lunch", "standup"]);
-    await failing({ account: "me@x", kind: "network" }, [{ calendarId: team.id, id: standup.id }]);
-    expect(shown()).toEqual(["lunch"]);
-  });
-
   describe("an old deletion that goes again while the events are being read", () => {
-    const leftover = (e: CalendarEvent) => ({ draft: { ...fromEvent(e), id: e.id, originalCalendarId: e.calendarId }, scope: "this" as const });
-
     it.each([false, true])("is not brought back by the answer from before it (the next read is refused: %s)", async (refusedAfter) => {
       const [a, b, c] = ["a", "b", "c"].map((id) => ev(id, mine.id, "me@x", 9, today));
       let there = [a, b, c];
       let refuse = false;
       const gates: (() => void)[] = [];
-      const sent: (() => void)[] = [];
+      const send = async (e: CalendarEvent) => {
+        there = there.filter((other) => other !== e);
+        await allSettled(eventsChanged, { scope, params: deleted({ calendarId: mine.id, id: e.id }) });
+        scopeBind(deletionAnswered, { scope })({ id: e.key });
+      };
       listAllCalendars.mockResolvedValue({ calendars: [mine], failed: [], lost: [] });
       listEvents.mockImplementation(async () => {
         if (refuse) throw busy;
@@ -570,32 +555,28 @@ describe("a calendar Google refuses for a while", () => {
         return answer;
       });
       const scope = fork({
-        values: [[$leftoverDeletes, [a, b].map(leftover)], [$deleteJournal, [a, b].map(leftover)]],
-        handlers: [noRetry, [persistDeleteFx, () => undefined], [undoTimerFx, () => -1], [fetchStatusFx, async () => signedIn],
-          [deleteFx, ({ draft }: { draft: EventDraft }) => new Promise<void>((done) => sent.push(() => {
-            there = there.filter((e) => e.id !== draft.id);
-            scopeBind(eventsChanged, { scope })(deleted({ calendarId: mine.id, id: draft.id as string }));
-            done();
-          }))]],
+        handlers: [noRetry, [undoTimerFx, () => -1], [fetchStatusFx, async () => signedIn],
+          [fetchCalendarsFx, async () => ({ calendars: [mine], failed: [], lost: [] })]],
       });
       const shown = () => scope.getState($events).map((e) => e.id);
+      for (const e of [a, b]) await allSettled(deletionChosen, { scope, params: deletionFor(e) });
       const all = allSettled(fetchStatusFx, { scope });
-      await vi.waitFor(() => expect([gates.length, sent.length]).toEqual([1, 1]));
-      sent[0]();
-      await vi.waitFor(() => expect(sent).toHaveLength(2));
+      await vi.waitFor(() => expect(gates).toHaveLength(1));
+      scopeBind(eventsChanged, { scope })(deleted({ calendarId: mine.id, id: a.id }));
+      scopeBind(deletionAnswered, { scope })({ id: a.key });
+      there = [b, c];
       gates[0]();
       await vi.waitFor(() => expect(shown()).toEqual(["c"]));
       refuse = refusedAfter;
-      sent[1]();
-      await all;
+      await Promise.all([send(b), all]);
       expect(shown()).toEqual(["c"]);
     });
   });
 
   it("does not bring back an event deleted meanwhile", async () => {
-    const { scope, refused, shown } = await loadedOnce();
+    const { scope, refused, shown, remove } = await loadedOnce();
     refused.add(team.id);
-    await allSettled(deleteFx, { scope, params: { draft: { ...fromEvent(standup), id: standup.id }, scope: "this" } });
+    await remove(standup);
     await allSettled(reloadRequested, { scope });
     expect(shown()).toEqual(["lunch"]);
   });
@@ -626,7 +607,7 @@ describe("turning the pages", () => {
       return weekly(range, id);
     };
     listEvents.mockImplementation(answer);
-    const scope = fork({ handlers: [noRetry, [fetchStatusFx, async () => signedIn], [persistDeleteFx, () => undefined], [undoTimerFx, () => -1],
+    const scope = fork({ handlers: [noRetry, [fetchStatusFx, async () => signedIn], [undoTimerFx, () => -1],
       [signOutFx, () => Promise.reject({ kind: "unavailable", message: "locked" })]] });
     scopeBind(todayClicked, { scope })();
     scopeBind(viewChanged, { scope })(view);
@@ -1181,16 +1162,16 @@ describe("turning the pages", () => {
       it("a deleted event does not come back from the other account, neither while it waits nor after", async () => {
         const { scope, wait, read, touched, reread, events, shown } = await holding("m");
         expect(shown()).toEqual([["m", family[0].id]]);
-        const hidden: Hidden = { key: "k", calendarId: family[0].id, id: "m", copies: [] };
-        scopeBind(eventsHidden, { scope })([hidden]);
+        const deletion = deletionFor(scope.getState($events)[0]);
+        scopeBind(deletionChosen, { scope })(deletion);
         expect(shown()).toEqual([]);
         scopeBind(calendarToggled, { scope })(family[0].id);
         await wait(0);
         expect(shown()).toEqual([]);
         scopeBind(calendarToggled, { scope })(family[0].id);
         await wait(0);
-        scopeBind(eventsChanged, { scope })(deleted({ calendarId: hidden.calendarId, id: "m" }));
-        scopeBind(hidingEnded, { scope })(["k"]);
+        scopeBind(eventsChanged, { scope })(deleted({ calendarId: family[0].id, id: "m" }));
+        scopeBind(deletionAnswered, { scope })({ id: deletion.id });
         expect(shown()).toEqual([]);
         events.clear();
         read();
@@ -1306,30 +1287,17 @@ describe("turning the pages", () => {
     it("a deletion taken back shows the event of another week too, without a request", async () => {
       const { scope, next, wait, right, read, reread } = await changing(team.slice(0, 1));
       const [event] = scope.getState($events);
-      const hidden: Hidden = { key: "k", calendarId: team[0].id, id: event.id, copies: [] };
-      scopeBind(eventsHidden, { scope })([hidden]);
+      const deletion = deletionFor(event);
+      scopeBind(deletionChosen, { scope })(deletion);
       next();
       await wait(1_000);
       read();
-      scopeBind(eventsRestored, { scope })({ hidden, events: [] });
+      scopeBind(deletionTakenBack, { scope })(deletion.id);
       scopeBind(prevClicked, { scope })();
       reread();
       await wait(1_000);
       expect(read()).toEqual([]);
       right();
-    });
-
-    it("a deletion names the calendars of the meeting's copies in other accounts, also when it failed", async () => {
-      for (const answer of [async () => undefined, () => Promise.reject({ kind: "google", status: 500, message: "" })]) {
-        const scope = fork({ handlers: [noRetry, [deleteFx, answer]] });
-        const touched = vi.fn();
-        const off = createWatch({ unit: calendarsTouched, scope, fn: touched });
-        const alsoIn = [{ calendarId: "work@x", id: "copy" }];
-        await allSettled(deleteFx, { scope, params: { draft: { ...fromEvent(ev("e", team[0].id, "me@x")), id: "e", alsoIn }, scope: "this" } });
-        await allSettled(deleteFx, { scope, params: { draft: { ...fromEvent(ev("e", team[0].id, "me@x")), id: "e" }, scope: "this" } });
-        off();
-        expect(touched.mock.calls).toEqual([[{ calendarIds: ["work@x"] }], [{ calendarIds: [] }]]);
-      }
     });
   });
 
@@ -1462,7 +1430,7 @@ describe("turning the pages", () => {
     next();
     await wait(1_000);
     const [gone] = scope.getState($events);
-    scopeBind(eventsHidden, { scope })([{ key: "k", calendarId: gone.calendarId, id: gone.id, copies: [] }]);
+    scopeBind(deletionChosen, { scope })(deletionFor(gone));
     prev();
     await wait(1_000);
     expect(scope.getState($events)).toHaveLength(1);
@@ -1670,16 +1638,16 @@ describe("calendar list", () => {
     const task = { key: "k", account: "me@x" } as Task;
     const [lunch, late] = ["lunch", "late lunch"].map((id) => ev(id, "owner", "me@x"));
     const scope = fork({
-      values: [[$events, [lunch]]],
+      values: [[$loadedEvents, [lunch]]],
       handlers: [noRetry, [signOutFx, () => Promise.reject({ kind: "unavailable", message: "locked" })], [fetchStatusFx, () => null],
         [fetchCalendarsFx, () => new Promise(() => {})],
         [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id, cachedAt: { "me@x": 5 } })], [searchFx, async ({ id }: { id: number }) => ({ id, results: [late], failed: [] })],
-        [persistDeleteFx, () => undefined], [undoTimerFx, () => -1]],
+        [undoTimerFx, () => -1]],
     });
     await allSettled(queryChanged, { scope, params: "lunch" });
     await allSettled(searchRequested, { scope });
     await allSettled(taskDragStarted, { scope, params: task });
-    await allSettled(deleteRequested, { scope, params: { draft: { id: "lunch", calendarId: "owner", title: "lunch" } as EventDraft, scope: "this", event: lunch } });
+    await allSettled(deleteRequested, { scope, params: { draft: fromEvent(lunch), scope: "this", event: lunch } });
     void allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id: 1 } });
     await vi.waitFor(() => expect(scope.getState($cachedEventsAt)).toBe(5));
     for (const params of ["me@x", undefined]) {

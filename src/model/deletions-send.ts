@@ -1,0 +1,190 @@
+// When the deletions of the list (src/model/deletions.ts) go to Google, and what the person hears of it. One that is under
+// the bar with "Undo" waits for its end; the others go each time Google answers for the calendars of the accounts, one
+// after another.
+import { attach, createStore, merge, sample, scopeBind } from "effector";
+import { overLimit } from "@/shared/api/bridge";
+import { isFrom } from "@/shared/api/changes";
+import { DEMO } from "@/shared/api/demo";
+import { type Other, sendDeletion } from "@/shared/api/deletion-send";
+import { saveEditedEvent, sendsNothing } from "@/shared/api/event-save";
+import { sameCalendar, splitRef } from "@/shared/api/ref";
+import type { AppError, EventDraft } from "@/shared/api/types";
+import { changesOf } from "@/shared/api/write-queue";
+import { placed } from "@/shared/api/written";
+import { t } from "@/shared/i18n";
+import { logError } from "@/shared/lib/log";
+import { track } from "@/shared/telemetry";
+import { $activeAccounts, $signOutHeld, sessionLost, signOutClicked, signOutResumed } from "./auth";
+import { $calendarById, accountsAnswered } from "./calendars";
+import { afterSending, type Deletion, deletionOf, takes } from "./deletion";
+import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
+import { deleteRequested, eventMoved, saveFx } from "./editor";
+import { actionFailed, rereadRequested } from "./events";
+import { $pending, $token, barTaken, committed, started, undone, type Pending } from "./undo-bar";
+
+// --- chosen and taken back ---
+
+const toDelete = sample({
+  clock: deleteRequested,
+  source: { prev: $pending, token: $token, deletions: $deletions },
+  fn: ({ prev, token, deletions }, { draft, scope, event }) => {
+    if (deletions.some((deletion) => takes(deletion, event))) return {};
+    // the day is of the new series by now, and the screen does not know it yet: the old one has no such day to delete
+    const isSplitOff = changesOf(event.calendarId, event.recurringEventId ?? "").some((change) => "into" in change && isFrom(change.from, placed(event)));
+    if (isSplitOff) return { refused: changedInGoogle(scope)(event.title) };
+    const deletion = deletionOf({ draft: { ...draft, title: event.title }, scope }, crypto.randomUUID());
+    const next: Pending = { kind: "deleted", token: token + 1, title: event.title, id: deletion.id, account: event.account };
+    return { deletion, bar: { prev, next } };
+  },
+});
+sample({ clock: toDelete.filterMap(({ deletion }) => deletion), target: deletionChosen });
+sample({ clock: toDelete.filterMap(({ bar }) => bar), target: started });
+sample({ clock: merge([toDelete.filterMap(({ refused }) => refused), notWritten]), target: actionFailed });
+sample({ clock: undone.filterMap((p) => (p.kind === "deleted" ? p.id : undefined)), target: deletionTakenBack });
+
+// a new move: the deletion before it goes right away
+const movedOverDelete = sample({ clock: eventMoved, source: $pending, filter: (p) => p?.kind === "deleted" });
+sample({ clock: movedOverDelete, target: committed });
+$pending.reset(movedOverDelete);
+
+// --- one attempt ---
+
+const isWaiting = ({ copies }: Deletion): boolean => copies.some(({ state }) => state === "waiting");
+/** the deletion as it is now, if it still may go */
+const nowFx = attach({
+  source: $waiting,
+  effect: (list, id: string) => list.find(({ deletion, leaves }) => deletion.id === id && !leaves && isWaiting(deletion)),
+});
+type Outcome = { deletion: Deletion; left?: Deletion; isDeleted: boolean; other?: Other; refused?: { error: AppError; account?: string }; errors: AppError[] };
+const attemptFx = attach({
+  source: { active: $activeAccounts, calendars: $calendarById },
+  effect: async ({ active, calendars }, id: string): Promise<Outcome | undefined> => {
+    const isStillWaiting = scopeBind(nowFx, { safe: true });
+    const now = await nowFx(id);
+    if (!now) return undefined;
+    const { deletion, isKept } = now;
+    const errors: AppError[] = [];
+    const sent = await sendDeletion({
+      copies: deletion.copies.filter(({ state }) => state === "waiting"), scope: deletion.scope, until: deletion.before.until,
+      isListed: (calendarId) => calendars.has(calendarId),
+      isReached: (account) => account === DEMO || active.includes(account),
+      isWanted: async () => (await isStillWaiting(id)) !== undefined,
+      onFailure: (error) => errors.push(error),
+    });
+    const { left, other } = afterSending(deletion, sent);
+    const [refusal] = sent.refused;
+    return {
+      deletion, left, other, errors,
+      isDeleted: !other && (sent.ends !== undefined || sent.done.length > 0),
+      ...(refusal ? { refused: { error: refusal.error, account: deletion.copies.length > 1 ? splitRef(refusal.address.calendarId).account : undefined } } : {}),
+      // without the file it does not wait: what did not go is seen again
+      ...(!isKept && left && !refusal ? { refused: { error: errors[0] ?? { kind: "network", message: t.errors.network } } } : {}),
+    };
+  },
+});
+const answered = attemptFx.doneData.filterMap((outcome) => outcome);
+sample({ clock: answered, fn: ({ deletion: { id }, left }) => ({ id, left }), target: deletionAnswered });
+
+const changedInGoogle = (scope: Deletion["scope"]) => (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit);
+const whyNot = ({ before: { title }, scope }: Deletion, { why }: Other): string => {
+  if (why === "series") return t.errors.deleteDroppedAsSeries(title);
+  return (why === "single" ? t.errors.deleteDroppedAsSingle : changedInGoogle(scope))(title);
+};
+const refusedText = ({ error: { message }, account }: NonNullable<Outcome["refused"]>): string =>
+  account ? t.errors.deleteCopyFailed(account, message) : t.errors.deleteFailed(message);
+sample({
+  clock: answered.filterMap(({ deletion, other, refused }) => (other ? whyNot(deletion, other) : refused && refusedText(refused))),
+  target: actionFailed,
+});
+sample({ clock: answered.filter({ fn: ({ errors }) => errors.some(({ kind }) => kind === "not_signed_in") }), fn: () => undefined, target: sessionLost });
+answered.watch(({ errors }) => {
+  for (const e of errors) if (e.kind === "other") logError("delete event failed", e);
+});
+/** counted once, when the first of its copies is gone */
+answered.filter({ fn: ({ deletion, isDeleted }) => isDeleted && !deletion.copies.some(({ state }) => state === "done") }).watch(() => track("event_deleted", {}));
+answered.filter({ fn: ({ other }) => other?.why === "moved" || other?.why === "changed" }).watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
+
+// --- one after another ---
+
+const barEnded = committed.filterMap((p) => (p?.kind === "deleted" ? p.id : undefined));
+const calendarsCame = sample({
+  clock: accountsAnswered,
+  source: { deletions: $deletions, pending: $pending },
+  fn: ({ deletions, pending }) => deletions.filter((d) => isWaiting(d) && !(pending?.kind === "deleted" && pending.id === d.id)),
+});
+sample({ clock: accountsAnswered, fn: () => undefined, target: erasedAgain });
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the id of no deletion
+const $queue = createStore<string[]>([])
+  // the person has just let it go: it does not wait for the ones from before
+  .on(barEnded, (queue, id) => [id, ...queue])
+  .on(calendarsCame, (queue, due) => [...queue, ...due.map(({ id }) => id).filter((id) => !queue.includes(id))])
+  // Google asks for a pause: the others wait for the next time as well
+  .on(answered.filter({ fn: ({ errors }) => errors.some(overLimit) }), () => []);
+const queuedFx = attach({ effect: attemptFx });
+const $isBusy = createStore(false).reset(queuedFx.finally);
+const next = sample({
+  clock: [$queue, $isBusy],
+  source: { queue: $queue, isBusy: $isBusy },
+  fn: ({ queue, isBusy }) => (isBusy ? undefined : queue[0]),
+}).filterMap((id) => id);
+$isBusy.on(next, () => true);
+$queue.on(next, ([, ...queue]) => queue);
+sample({ clock: next, target: queuedFx });
+
+/** the events are read again once, after the last one */
+const $isToRead = createStore(false).on(answered.filter({ fn: ({ isDeleted, other }) => isDeleted || other !== undefined }), () => true);
+const allSent = sample({
+  clock: queuedFx.finally,
+  // the next one has been taken from the queue by now
+  source: { isBusy: $isBusy, isToRead: $isToRead },
+  filter: ({ isBusy, isToRead }) => isToRead && !isBusy,
+  fn: () => undefined,
+});
+$isToRead.reset(allSent);
+sample({ clock: allSent, target: rereadRequested });
+
+// --- a save of a series ---
+
+/** The deletions of its days go before a save of a series: Google gives the days of a series moved to another time new
+ *  ids, and one that comes later finds nothing to delete. The earliest "this and following" settles the later days */
+const dueInFx = attach({
+  source: $waiting,
+  effect: (waiting, { recurringEventId, originalCalendarId, calendarId }: EventDraft): Deletion[] => {
+    const isInSeries = ({ state, day, ...copy }: Deletion["copies"][number]) =>
+      state === "waiting" && day?.series === recurringEventId && sameCalendar(copy.calendarId, originalCalendarId ?? calendarId);
+    const from = ({ copies: [{ day }] }: Deletion): number => {
+      const { at, day: date } = day?.from as { at?: number; day?: string };
+      return at ?? Date.parse(date as string);
+    };
+    const later = ({ scope }: Deletion): number => Number(scope !== "following");
+    return waiting.flatMap(({ deletion, leaves }) => (!leaves && deletion.copies.some(isInSeries) ? [deletion] : [])).sort((a, b) => later(a) - later(b) || from(a) - from(b));
+  },
+});
+const sendDeletionsOf = async (series: EventDraft): Promise<void> => {
+  for (const { id } of await dueInFx(series)) {
+    barTaken(id);
+    const outcome = await attemptFx(id);
+    const stillWaits = await dueInFx(series);
+    if (stillWaits.some((deletion) => deletion.id === id)) throw outcome?.errors[0] ?? ({ kind: "network", message: t.errors.network } satisfies AppError);
+  }
+};
+saveFx.use(async ({ draft, scope }) => {
+  const event = ofDraft(draft);
+  if (event) await unlessDeleted(event);
+  if (draft.recurringEventId && scope === "following" && !sendsNothing(draft, scope)) await sendDeletionsOf(draft);
+  return saveEditedEvent(draft, scope);
+});
+
+// --- a sign-out ---
+
+// One under the bar goes first: without the sign-in it would wait for the next one
+$signOutHeld.on($pending, (_, p) => p?.kind === "deleted");
+const signOutWithDelete = sample({
+  clock: signOutClicked,
+  source: $pending,
+  fn: (p, account) => (p?.kind === "deleted" ? { account, id: p.id } : undefined),
+}).filterMap((held) => held);
+$pending.reset(signOutWithDelete);
+const beforeSignOutFx = attach({ effect: attemptFx, mapParams: ({ id }: { account: string | void; id: string }) => id });
+sample({ clock: signOutWithDelete, target: beforeSignOutFx });
+sample({ clock: beforeSignOutFx.finally, fn: ({ params: { account } }) => account, target: signOutResumed });

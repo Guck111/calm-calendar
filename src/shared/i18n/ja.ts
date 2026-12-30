@@ -75,7 +75,8 @@ export const ja: Dict = {
     repeatNotInZone: "何も保存されていません。新しいタイムゾーンでは予定が別の日になり、繰り返しを正確に移せません。繰り返しを選び直してください",
     deletedMayBeBack: (title: string, dates: string) =>
       `「${title}」から削除した日が戻っている可能性があります: ${dates}。ご確認ください`,
-    deleteNotSaved: "削除をディスクに保存できませんでした。Google に届くまでアプリを閉じないでください",
+    notWritten: "保存できませんでした。ディスクの空き容量を確認してください",
+    deletedHere: "この予定はすでに削除されています",
     deleteDroppedBySplit: (title: string) =>
       `「${title}」とそれ以降の予定は削除されませんでした。この日またはそれより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,
     occurrenceDeleteDroppedBySplit: (title: string) =>

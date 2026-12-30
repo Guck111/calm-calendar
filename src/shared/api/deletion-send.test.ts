@@ -304,10 +304,17 @@ describe("the app is told what the reading has found", () => {
   const touched = [{ calendarIds: [calendarId] }];
 
   it("deleted elsewhere: the event is gone, or a waiting deletion that ends would bring it back on the screen", async () => {
+    answers = { "GET e": { id: "e", status: "cancelled" }, "GET s": { id: "s", status: "cancelled" } };
     expect(await toldOf(() => send([single]))).toEqual([{ goes: [{ calendarId, id: "e" }], touched }]);
     expect(await toldOf(() => send([day(18)]))).toEqual([{ goes: [{ calendarId, id: idOf(18) }], touched }]);
+    answers = {};
     google[A] = [series({ recurrence: [`${MONDAYS};UNTIL=20270117T235959Z`] })];
     expect(await toldOf(() => send([day(18)], "following"))).toEqual([{ goes: [{ calendarId, series: "s", from: at(18) }], touched }]);
+  });
+
+  it("not found: only its calendar is read again, as another account may still have it there", async () => {
+    expect(await toldOf(() => send([single]))).toEqual([{ goes: [], touched }]);
+    expect(await toldOf(() => send([day(18)]))).toEqual([{ goes: [], touched }]);
   });
 
   it("another event stands there: its calendar is read again", async () => {

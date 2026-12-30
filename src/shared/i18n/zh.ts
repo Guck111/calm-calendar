@@ -75,7 +75,8 @@ export const zh: Dict = {
     repeatNotInZone: "未保存任何内容：在新时区中，活动会落在另一天，无法准确迁移重复规则。请重新选择重复",
     deletedMayBeBack: (title: string, dates: string) =>
       `您从“${title}”中删除的日期可能又出现了：${dates}。请检查`,
-    deleteNotSaved: "无法将删除保存到磁盘。请保持应用打开，直到删除同步到 Google",
+    notWritten: "未能保存：请检查磁盘空间",
+    deletedHere: "此活动已删除",
     deleteDroppedBySplit: (title: string) =>
       `“${title}”及之后的活动未删除：重复活动已从这一天或更早的一天起被更改。请重新删除`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
