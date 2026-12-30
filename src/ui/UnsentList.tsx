@@ -43,7 +43,7 @@ export const UnsentList = ({ button, onClose }: { button: RefObject<HTMLButtonEl
           {ended.map((row) => (
             <li key={row.id} className={s.row}>
               <div className={s.words}>{row.text}</div>
-              <Button variant="ghost" icon onClick={() => close(row.id)} aria-label={`${t.common.close}: ${row.text}`}>
+              <Button variant="ghost" icon onClick={() => close([row.id])} aria-label={`${t.common.close}: ${row.text}`}>
                 <Close />
               </Button>
             </li>

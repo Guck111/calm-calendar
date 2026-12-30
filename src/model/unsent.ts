@@ -10,7 +10,7 @@ import { $activeAccounts } from "./auth";
 import { $offlineSince } from "./connection";
 import type { Deletion } from "./deletion";
 import { inWords, overText } from "./deletion-text";
-import { $deletions, $ended, readDeletionsFx } from "./deletions";
+import { $deletions, $ended, lineClosed, readDeletionsFx } from "./deletions";
 import { $sending, answered, barEnded } from "./deletions-send";
 import { $lang, $uses12h } from "./locale";
 
@@ -74,11 +74,22 @@ const $words = combine($unsent, $ended, $endedRows, (unsent, ended, rows) => {
     ended.length > moved && t.unsent.notDeleted(countOf(ended.length - moved)),
     moved > 0 && t.unsent.deletedThoughMoved(countOf(moved)),
   ].filter(Boolean);
-  return {
+  const words: { unsent?: string; refused?: string; ended?: string } = {
     unsent: unsent.length ? t.unsent.notSent(countOf(unsent.length)) : undefined,
     refused: refused.length ? t.unsent.refusedNamed(namesOf(refused)) : undefined,
     ended: !unsent.length && rows.length === 1 ? rows[0].text : counted.join(". ") || undefined,
   };
+  return words;
 });
 
-export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words });
+/** The cross of the bar: what it says now is read. Nothing is deleted or taken back by it, and what waits goes on waiting */
+export const barPutAway = createEvent();
+/** What waits, as it was then, by id; until the app quits. It is told of again once Google refuses it */
+const $putAway = createStore<Record<string, { isRefused: boolean }>>({});
+sample({ clock: barPutAway, source: $unsent, fn: (rows) => Object.fromEntries(rows.map(({ id, isRefused }) => [id, { isRefused }])), target: $putAway });
+sample({ clock: barPutAway, source: $ended, fn: (ended) => ended.map(({ id }) => id), target: lineClosed });
+const $isTold = combine($unsent, $ended, $putAway, (unsent, ended, putAway) =>
+  ended.length > 0 || unsent.some(({ id, isRefused }) => putAway[id]?.isRefused !== isRefused));
+
+/** words: none while there is nothing new to tell */
+export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

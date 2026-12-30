@@ -19,7 +19,7 @@ import { $activeAccounts, sessionLost, signOutClicked, signOutFx } from "./auth"
 import { $calendarById, accountsAnswered } from "./calendars";
 import { afterSending, type Deletion, deletionOf, isSameAccount, type Placed, takes } from "./deletion";
 import { type Ended, overText } from "./deletion-text";
-import { $deletions, $ended, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
+import { $deletions, $ended, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted, type Waiting } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
 import { $pending, $token, barTaken, committed, started, undone, type Deleted, type Pending } from "./undo-bar";
@@ -64,36 +64,38 @@ const nowFx = attach({
 type Failure = { error: AppError; account?: string };
 /** why: it waits, if it does */
 type Outcome = { deletion: Deletion; left?: Deletion; isDeleted: boolean; /** there is something new to read */ isToRead: boolean; refused?: Failure; errors: AppError[]; why: Failure };
+type Reach = { active: string[]; calendars: ReadonlyMap<string, unknown> };
+const attempted = async ({ deletion, isKept }: Waiting, { active, calendars }: Reach, isWanted: () => Promise<boolean>): Promise<Outcome> => {
+  const errors: AppError[] = [];
+  let stood: EventTime | undefined;
+  const sent = await sendDeletion({
+    copies: deletion.copies.filter(({ state }) => state === "waiting"), scope: deletion.scope, until: deletion.before.until,
+    isListed: (calendarId) => calendars.has(calendarId),
+    isReached: (account) => account === DEMO || active.includes(account),
+    isWanted,
+    onFailure: (error) => errors.push(error),
+    onDeleted: (start) => void (stood ??= start),
+  });
+  const { left } = afterSending(deletion, sent, stood);
+  const end = left?.over;
+  const isDeleted = !sent.ends?.other && (sent.ends !== undefined || sent.done.length > 0);
+  const [refusal] = sent.refused;
+  // nothing failed: Google was not asked, for want of a sign-in
+  const silent = sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0];
+  const nameOf = ({ calendarId }: { calendarId: string }) => (deletion.copies.length > 1 ? splitRef(calendarId).account : undefined);
+  const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: nameOf(silent) };
+  return {
+    deletion, left, errors, why, isDeleted, isToRead: isDeleted || end !== undefined,
+    // without the file it does not wait: what did not go is seen again. One that is kept has its row (src/model/unsent.ts)
+    ...(!isKept && left && !end ? { refused: refusal ? { error: refusal.error, account: nameOf(refusal.address) } : why } : {}),
+  };
+};
 const attemptFx = attach({
   source: { active: $activeAccounts, calendars: $calendarById },
-  effect: async ({ active, calendars }, id: string): Promise<Outcome | undefined> => {
+  effect: async (reach, id: string): Promise<Outcome | undefined> => {
     const isStillWaiting = scopeBind(nowFx, { safe: true });
     const now = await nowFx(id);
-    if (!now) return undefined;
-    const { deletion, isKept } = now;
-    const errors: AppError[] = [];
-    let stood: EventTime | undefined;
-    const sent = await sendDeletion({
-      copies: deletion.copies.filter(({ state }) => state === "waiting"), scope: deletion.scope, until: deletion.before.until,
-      isListed: (calendarId) => calendars.has(calendarId),
-      isReached: (account) => account === DEMO || active.includes(account),
-      isWanted: async () => (await isStillWaiting(id)) !== undefined,
-      onFailure: (error) => errors.push(error),
-      onDeleted: (start) => void (stood ??= start),
-    });
-    const { left } = afterSending(deletion, sent, stood);
-    const end = left?.over;
-    const isDeleted = !sent.ends?.other && (sent.ends !== undefined || sent.done.length > 0);
-    const [refusal] = sent.refused;
-    // nothing failed: Google was not asked, for want of a sign-in
-    const silent = sent.waits.find(({ calendarId }) => !active.includes(splitRef(calendarId).account)) ?? deletion.copies[0];
-    const nameOf = ({ calendarId }: { calendarId: string }) => (deletion.copies.length > 1 ? splitRef(calendarId).account : undefined);
-    const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: nameOf(silent) };
-    return {
-      deletion, left, errors, why, isDeleted, isToRead: isDeleted || end !== undefined,
-      // without the file it does not wait: what did not go is seen again. One that is kept has its row (src/model/unsent.ts)
-      ...(!isKept && left && !end ? { refused: refusal ? { error: refusal.error, account: nameOf(refusal.address) } : why } : {}),
-    };
+    return now && attempted(now, reach, async () => (await isStillWaiting(id)) !== undefined);
   },
 });
 /** those Google is asked about now: to take one back would come too late */

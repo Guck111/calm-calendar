@@ -7,7 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Changed
 
 - **What you delete stays off the screen, also without a connection**: an event deleted offline used to come back until the network did, and it looked as if nothing had been deleted. Now it is gone at once and leaves Google when it can, also after you restart the app or the computer. Such an event takes no changes until you bring it back with "Undo".
-- **You see what has not been sent yet**: a bar over the calendar says how many deletions still wait, and "Show" lists them with the reason: no network, an account to sign in to, or Google did not allow it. "Restore" brings an event back.
+- **You see what has not been sent yet**: a bar over the calendar says how many deletions still wait, and "Show" lists them with the reason: no network, an account to sign in to, or Google did not allow it. "Restore" brings an event back, and × hides the bar until there is something new.
 - **If an event has become a different one in Google, it is not deleted**: for example, you deleted Monday's lesson offline, and on your phone the lessons were moved to another hour. The app leaves it, shows it and says why.
 - **No cancellation emails about meetings that are over**: when you delete a past meeting, its guests are not written to.
 - **Signing out asks first when a deletion has not reached Google**: the app names the events, and you can stay signed in until they are gone. If you sign out anyway, they stay in Google, and nothing about them is left on the computer. Before, such a deletion waited on the computer for your next sign-in.

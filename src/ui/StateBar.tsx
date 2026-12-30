@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import { $offlineText } from "@/model/connection";
 import { $loadError, $loading } from "@/model/events";
 import { retryClicked } from "@/model/sync";
-import { $unsentList } from "@/model/unsent";
+import { $unsentList, barPutAway } from "@/model/unsent";
 import { t } from "@/shared/i18n";
 import { cx } from "./Button";
+import { Close } from "./icons";
 import { UnsentList } from "./UnsentList";
 import s from "./StateBar.module.css";
 
@@ -22,11 +23,12 @@ const Retry = () => {
 };
 
 export const StateBar = () => {
-  const [loadError, offline, { unsent, ended, words }] = useUnit([$loadError, $offlineText, $unsentList]);
+  const [loadError, offline, { words }, putAway] = useUnit([$loadError, $offlineText, $unsentList, barPutAway]);
   const [isOpen, setOpen] = useState(false);
   const show = useRef<HTMLButtonElement>(null);
   const trouble = loadError ?? offline;
-  const hasList = unsent.length + ended.length > 0;
+  const told = Object.values(words).filter(Boolean);
+  const hasList = told.length > 0;
   // the last row is gone, and so is the list: the next one does not open it
   if (isOpen && !hasList) setOpen(false);
   const isShown = !!trouble || hasList;
@@ -44,6 +46,11 @@ export const StateBar = () => {
           </button>
         )}
         {trouble && <Retry />}
+        {hasList && (
+          <button type="button" className={cx(s.action, s.close)} onClick={() => putAway()} aria-label={`${t.common.close}: ${told.join(". ")}`}>
+            <Close />
+          </button>
+        )}
       </div>
       {isOpen && hasList && <UnsentList button={show} onClose={() => setOpen(false)} />}
     </>

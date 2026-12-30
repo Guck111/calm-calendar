@@ -193,6 +193,20 @@ test.describe("an event deleted", () => {
     expect(desktop.writes()).toEqual([]);
   });
 
+  test("the bar is put away by keyboard: the focus stays in the page, and what waits goes once the network is back", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await pressDelete(main, t, "Dentist");
+    await closeUndo(main, t);
+    await main.getByRole("button", { name: `${t.common.close}: ${t.unsent.notSent("1")}` }).press("Enter");
+    await expect(main.getByRole("button", { name: t.unsent.show })).toBeHidden();
+    await expect.poll(() => main.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    await expect(eventBlock(main, "Dentist")).toHaveCount(0);
+    desktop.offline = false;
+    await main.getByRole("button", { name: t.toolbar.refresh }).click();
+    await expect.poll(() => desktop.writes().length).toBe(1);
+  });
+
   test("then the account signed out and in again: it does not come back", async ({ desktop, t }) => {
     const main = await desktop.open();
     await pressDelete(main, t, "Dentist");

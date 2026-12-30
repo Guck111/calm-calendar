@@ -101,3 +101,13 @@ it("does not give back one Google is being asked about", async () => {
   const button = (name: RegExp) => within(list()).getByRole("button", { name }) as HTMLButtonElement;
   expect([button(/^Restore: Dentist/).disabled, button(/^Restore: Lunch/).disabled]).toEqual([true, false]);
 });
+
+it("is put away with the cross: offline stays, and nothing is taken back", async () => {
+  const scope = await show([refused("d", "Dentist"), ended("l", "Lunch")]);
+  const since = new Date(2026, 10, 11, 9, 5).getTime();
+  await act(() => allSettled(connectionChanged, { scope, params: since }));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close: Not sent: 1. Google didn't allow deleting: Dentist. Not deleted: 1" })));
+  expect([bar().textContent, scope.getState($deletions).map(({ id }) => id)]).toEqual([`${offlineText(since)}Retry`, ["d"]]);
+  await act(() => allSettled(connectionChanged, { scope, params: null }));
+  expect(bar().textContent).toBe("");
+});

@@ -155,6 +155,7 @@ const start = async (accounts: string[] = [A, B]) => {
     /** the words of the bar over the calendar */
     told: () => Object.values(scope.getState(unsent.$unsentList).words).filter(Boolean),
     rows: () => scope.getState(unsent.$unsentList),
+    putAway: () => run(unsent.barPutAway),
     dismiss: () => run(bar.undoDismissed),
     undo: () => run(bar.undoClicked),
     /** chosen, and the bar is gone */
@@ -589,7 +590,7 @@ describe("how a deletion ended", () => {
     await app.undo();
     await app.save(app.find("Dentist", 9), { title: "Surgeon" });
     expect(app.shown()).toContain("Surgeon 9");
-    await app.run(app.deletions.lineClosed, app.scope.getState(app.deletions.$ended)[0].id);
+    await app.run(app.deletions.lineClosed, [app.scope.getState(app.deletions.$ended)[0].id]);
     expect([await endedAs(app), disk.size]).toEqual([[], 0]);
   });
 
@@ -1114,8 +1115,50 @@ describe("the list of what is not sent", () => {
     Object.assign(google[A][1], { start: time(12), end: time(12, 10) });
     await app.remove(dentist);
     expect(app.told()).toEqual([`${app.t.unsent.notDeleted("1")}. ${app.t.unsent.deletedThoughMoved("1")}`]);
-    for (const { id } of app.rows().ended) await app.run(app.deletions.lineClosed, id);
+    await app.run(app.deletions.lineClosed, app.rows().ended.map(({ id }) => id));
     expect([app.told(), app.rows().ended, disk.size]).toEqual([[], [], 0]);
+  });
+
+  it("put away with the cross, the bar comes back only with something new, and what waits goes as before", async () => {
+    google[A].push(event("w", "Walk", 11));
+    const app = await start();
+    const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    await app.remove(dentist);
+    await app.putAway();
+    expect([app.told(), app.shown(), records().length]).toEqual([[], ["Lunch 10", "Walk 11"], 1]);
+    await app.refresh();
+    expect(app.told()).toEqual([]);
+    await app.remove(lunch);
+    expect(app.told()).toEqual([app.t.unsent.notSent("2")]);
+    await app.putAway();
+    [isOnline, refusals] = [true, { d: FORBIDDEN }];
+    await app.refresh();
+    expect([app.told(), google[A].map(({ id }) => id)]).toEqual([[app.t.unsent.notSent("1"), app.t.unsent.refusedNamed("Dentist")], ["d", "w"]]);
+    await app.putAway();
+    await app.refresh();
+    expect(app.told()).toEqual([]);
+    const again = await start();
+    expect(again.told()).toEqual([again.t.unsent.notSent("1"), again.t.unsent.refusedNamed("Dentist")]);
+  });
+
+  it("put away with the cross, those that ended are closed for good", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    await app.remove(dentist);
+    expect(app.told()).toEqual([app.t.errors.deleteDroppedAsSeries("Dentist")]);
+    await app.putAway();
+    expect([app.told(), disk.size]).toEqual([[], 0]);
+  });
+
+  it("one Google has refused is not written to the disk again each time Google answers", async () => {
+    refusals = { d: FORBIDDEN };
+    const app = await start();
+    await app.remove(app.find("Dentist"));
+    const written = mocks.mineWrite.mock.calls.length;
+    await app.refresh();
+    expect(mocks.mineWrite.mock.calls.length).toBe(written);
   });
 });
 

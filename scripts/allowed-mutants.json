@@ -111,21 +111,5 @@
     "replacement": "false",
     "times": 1,
     "why": "the form is drawn only with a draft; the types need the check"
-  },
-  {
-    "line": "const isWaiting = ({ copies, over }: Deletion): boolean => !over && copies.some(({ state }) => state === \"waiting\");",
-    "mutator": "ConditionalExpression",
-    "original": "state === \"waiting\"",
-    "replacement": "true",
-    "times": 1,
-    "why": "a deletion that waits nowhere has nothing to send: the check only spares a walk"
-  },
-  {
-    "line": "if (!now) return undefined;",
-    "mutator": "ConditionalExpression",
-    "original": "!now",
-    "replacement": "false",
-    "times": 1,
-    "why": "without the record the next line ends the attempt with an error, and nothing is sent either; only a save of its series would fail, if the record went between two steps"
   }
 ]
