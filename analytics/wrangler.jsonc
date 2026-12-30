@@ -15,6 +15,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  "version_metadata": { "binding": "BUILD" },
   // Cloudflare Access in front of /dashboard; while either value is empty the dashboard answers 403
   "vars": {
     // https://<team name>.cloudflareaccess.com
