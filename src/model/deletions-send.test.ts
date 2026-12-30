@@ -259,6 +259,15 @@ describe("a deletion", () => {
     expect([next.shown(), next.told(), writes()]).toEqual([["Lunch 10"], [app.t.unsent.notSent("1"), app.t.unsent.refusedNamed("Dentist")], ["DELETE d of a@x"]]);
   });
 
+  it("refused by Google is not written to the disk again each time Google answers", async () => {
+    refusals = { d: FORBIDDEN };
+    const app = await start();
+    await app.remove(app.find("Dentist"));
+    const written = mocks.mineWrite.mock.calls.length;
+    await app.refresh();
+    expect(mocks.mineWrite.mock.calls.length).toBe(written);
+  });
+
   it("that finds another event there ends: the event is seen, with the reason", async () => {
     const app = await start();
     const dentist = app.find("Dentist");
@@ -1237,15 +1246,6 @@ describe("the list of what is not sent", () => {
     Object.assign(google[A][0], { start: time(13, 12), end: time(13, 13) });
     await app.remove(lunch);
     expect(app.told()).toEqual([app.t.errors.deletedThoughMoved("Lunch", whenOf(13, 12))]);
-  });
-
-  it("one Google has refused is not written to the disk again each time Google answers", async () => {
-    refusals = { d: FORBIDDEN };
-    const app = await start();
-    await app.remove(app.find("Dentist"));
-    const written = mocks.mineWrite.mock.calls.length;
-    await app.refresh();
-    expect(mocks.mineWrite.mock.calls.length).toBe(written);
   });
 });
 
