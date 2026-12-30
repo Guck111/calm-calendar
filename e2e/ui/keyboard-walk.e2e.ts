@@ -1,7 +1,7 @@
 // Every screen by keyboard: see walker.ts for what is checked. A new screen is one more line of SCREENS.
 import type { Page } from "@playwright/test";
 import type { en } from "@/shared/i18n/en";
-import { test, expect, openApp, command, eventBlock, dialog, showMore, windowsLanguages } from "./fixtures";
+import { test, expect, openApp, command, eventBlock, dialog, showMore, undoLine, windowsLanguages } from "./fixtures";
 import { walk } from "./walker";
 
 // a full Month is a hundred stops: 16 seconds on a machine of CI
@@ -24,6 +24,13 @@ const card = async (page: Page, title: string) => {
   await eventBlock(page, title).focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();
+};
+const deletedOffline = async (page: Page, t: Dict) => {
+  await card(page, "Dentist");
+  await mock(page, { outage: "network" });
+  await dialog(page).getByRole("button", { name: t.editor.delete }).click();
+  await undoLine(page).getByRole("button", { name: t.common.close }).click();
+  await expect(page.getByRole("button", { name: t.unsent.show })).toBeVisible();
 };
 const form = async (page: Page, t: Dict, title = "Design sync") => {
   await openApp(page);
@@ -275,6 +282,14 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("button", { name: t.editor.undo })).toBeVisible();
     },
   },
+  "what is not sent": {
+    open: async (page, t) => {
+      await deletedOffline(page, t);
+      await page.getByRole("button", { name: t.unsent.show }).press("Enter");
+      await expect(page.getByRole("dialog", { name: t.unsent.title })).toBeVisible();
+    },
+  },
+  "the bar of what is not sent": { open: (page, t) => deletedOffline(page, t), within: "main [role=status]" },
   "the question at a sign-out": {
     within: '[role="alertdialog"]',
     open: async (page, t) => {

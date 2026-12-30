@@ -2,7 +2,6 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { t } from "@/shared/i18n";
 import { moment } from "@/shared/api/changes.test-utils";
 import { flatten, memoryEvents } from "@/shared/api/memory";
 import type { SharedSchedule } from "@/shared/api/schedule";
@@ -839,7 +838,8 @@ describe("this and following", () => {
     app.undo.undoDismissed();
     await wait();
     expect(requests).toEqual([]);
-    expect(app.model.$actionError.getState()).toBe(t.errors.deleteDroppedAsSingle("Daily"));
+    const { $ended } = await import("./deletions");
+    expect($ended.getState().map(({ over }) => over.why)).toEqual(["single"]);
     expect(app.screen()).toEqual(days(9));
     expect(app.widget()).toEqual(days(9));
   });

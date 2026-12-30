@@ -193,6 +193,8 @@ export type Subject = {
   delete: (event: There, scope: "this" | "following") => boolean;
   /** takes back the last deletion that can be; the ones it was of */
   undo: () => boolean | Promise<boolean>;
+  /** takes one back that waits in the list, or that Google has refused */
+  restore?: (which: number) => boolean | Promise<boolean>;
   /** Google is read again, and what waits is tried */
   refresh: () => Promise<void> | void;
   /** deletions that may still go: not the ones Google has refused for good */
@@ -209,6 +211,7 @@ const anyStep = fc.oneof(
   step(2, "move", which),
   step(2, "rename", which),
   step(2, "undo", {}),
+  step(2, "restore", { which: fc.nat(3) }),
   step(6, "refresh", {}),
   step(7, "answer", { which: fc.nat(3), how: fc.constantFrom<How>("ok", "ok", "ok", "lost", "offline", "busy") }),
   step(4, "phone", { meeting: which.meeting, change }),
@@ -327,6 +330,15 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       if (!(await app.undo())) return;
       // it is seen once that is written, and is not to go from now on
       if (world.isDiskFull) for (const it of lastChosen) kept.set(it, "undo");
+      for (const e of app.sees()) if (!before.has(nameOf(e))) {
+        kept.set(meetingOf(e), "undo");
+        pressed.delete(meetingOf(e));
+      }
+    },
+    restore: async ({ which: n }) => {
+      const before = new Set(app.sees().map(nameOf));
+      // on a full disk it is not taken back yet, and the person is told so
+      if (world.isDiskFull || !(await app.restore?.(n))) return;
       for (const e of app.sees()) if (!before.has(nameOf(e))) {
         kept.set(meetingOf(e), "undo");
         pressed.delete(meetingOf(e));

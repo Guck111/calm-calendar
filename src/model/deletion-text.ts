@@ -6,7 +6,7 @@ import { formatTime, formatWeekdayAndDateShort, fromDateKey } from "@/shared/lib
 import { titleOf } from "@/shared/lib/title";
 import type { Deletion } from "./deletion";
 
-const inWords = (from: From): string =>
+export const inWords = (from: From): string =>
   ("day" in from ? `${formatWeekdayAndDateShort(fromDateKey(from.day))}, ${t.common.allDay}` : `${formatWeekdayAndDateShort(new Date(from.at))}, ${formatTime(new Date(from.at))}`);
 
 export type Ended = Deletion & { over: NonNullable<Deletion["over"]> };

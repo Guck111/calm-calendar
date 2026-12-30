@@ -8,12 +8,13 @@ import { afterEarlierWrites } from "@/shared/api/write-queue";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
-import { $deletions, $waiting, withoutDeleted } from "./deletions";
+import { $deletions, $waiting, deletionTakenBack, withoutDeleted } from "./deletions";
 import "./deletions-send";
 import { deleteRequested } from "./editor";
 import { fromEvent } from "./event-draft";
 import { copiesLagFx, fetchEventsFx } from "./events";
 import { $undo, undoClicked, undoDismissed, undoTimerFx } from "./undo-bar";
+import { $unsentList } from "./unsent";
 import { A, anyChain, judged, settle, type Step, type Subject, type There, type World } from "./deletions-judge.test-utils";
 
 const google = vi.hoisted(() => ({ world: undefined as World | undefined }));
@@ -109,6 +110,13 @@ const theApp = (world: World): Subject => {
       press(undoClicked)();
       await settle();
       return isShown;
+    },
+    restore: async (which) => {
+      const { unsent } = scope.getState($unsentList);
+      const row = unsent.filter(({ canReturn, isSending }) => canReturn && !isSending)[which];
+      if (row) press(deletionTakenBack)(row.id);
+      await settle();
+      return row !== undefined;
     },
     refresh: async () => {
       presses.read();

@@ -169,6 +169,30 @@ test.describe("an event deleted", () => {
     expect(desktop.writes()).toEqual([]);
   });
 
+  test("the bar over the calendar tells of it, and its list gives it back by keyboard", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    for (const title of ["Dentist", "Spanish class"]) {
+      await pressDelete(main, t, title);
+      await closeUndo(main, t);
+    }
+    const bar = main.getByRole("status").filter({ hasText: t.unsent.notSent("2") });
+    await bar.getByRole("button", { name: t.unsent.show }).press("Enter");
+    const list = main.getByRole("dialog", { name: t.unsent.title });
+    await expect(list.getByRole("listitem")).toHaveText([/^Dentist.*Waiting for the network/, /^Spanish class.*Waiting for the network/]);
+    await list.getByRole("button", { name: /^Restore: Dentist/ }).press("Enter");
+    await expect(eventBlock(main, "Dentist")).toBeVisible();
+    await expect(list.getByRole("button", { name: /^Restore: Spanish class/ })).toBeFocused();
+    await main.keyboard.press("Enter");
+    await expect(list).toBeHidden();
+    await expect(eventBlock(main, "Spanish class")).toBeVisible();
+    await expect(main.getByText(t.unsent.notSent("1"))).toBeHidden();
+    await expect.poll(() => main.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    desktop.offline = false;
+    await restart(desktop);
+    expect(desktop.writes()).toEqual([]);
+  });
+
   test("then the account signed out and in again: it does not come back", async ({ desktop, t }) => {
     const main = await desktop.open();
     await pressDelete(main, t, "Dentist");

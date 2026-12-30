@@ -102,9 +102,9 @@ const lines = () => all().flatMap(({ over }) => over?.why ?? []);
 const start = async (accounts: string[] = [A, B]) => {
   vi.stubGlobal("localStorage", computer.open());
   vi.resetModules();
-  const [{ t }, google_, auth, calendars, events, editor, bar, deletions, changes, sending] = await Promise.all([
+  const [{ t }, google_, auth, calendars, events, editor, bar, deletions, changes, sending, unsent] = await Promise.all([
     import("@/shared/i18n"), import("@/shared/api/google-events"), import("./auth"), import("./calendars"), import("./events"), import("./editor"), import("./undo-bar"),
-    import("./deletions"), import("@/shared/api/changes"), import("./deletions-send"), import("./undo-move"),
+    import("./deletions"), import("@/shared/api/changes"), import("./deletions-send"), import("./unsent"), import("./undo-move"),
   ]);
   let signedIn = accounts;
   const listed = () => CALENDARS.filter((c) => signedIn.includes(c.account));
@@ -152,6 +152,9 @@ const start = async (accounts: string[] = [A, B]) => {
     refresh: () => run(events.refreshRequested),
     shown: () => screen().map((e) => `${e.title} ${e.start.getUTCDate()}${e.account === A ? "" : ` of ${e.account}`}`).sort(),
     error: () => scope.getState(events.$actionError),
+    /** the words of the bar over the calendar */
+    told: () => Object.values(scope.getState(unsent.$unsentList).words).filter(Boolean),
+    rows: () => scope.getState(unsent.$unsentList),
     dismiss: () => run(bar.undoDismissed),
     undo: () => run(bar.undoClicked),
     /** chosen, and the bar is gone */
@@ -249,10 +252,10 @@ describe("a deletion", () => {
     refusals = { d: FORBIDDEN };
     const app = await start();
     await app.remove(app.find("Dentist"));
-    expect([app.shown(), app.error()]).toEqual([["Lunch 10"], app.t.errors.deleteFailed("403: Forbidden")]);
+    expect([app.shown(), app.told(), app.error()]).toEqual([["Lunch 10"], [app.t.unsent.notSent("1"), app.t.unsent.refusedNamed("Dentist")], null]);
     await app.refresh();
     const next = await start();
-    expect([next.shown(), next.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"]]);
+    expect([next.shown(), next.told(), writes()]).toEqual([["Lunch 10"], [app.t.unsent.notSent("1"), app.t.unsent.refusedNamed("Dentist")], ["DELETE d of a@x"]]);
   });
 
   it("that finds another event there ends: the event is seen, with the reason", async () => {
@@ -260,7 +263,7 @@ describe("a deletion", () => {
     const dentist = app.find("Dentist");
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     await app.remove(dentist);
-    expect([app.shown(), app.error(), writes(), records()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], app.t.errors.deleteDroppedAsSeries("Dentist"), [], []]);
+    expect([app.shown(), app.told(), writes(), records()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], [app.t.errors.deleteDroppedAsSeries("Dentist")], [], []]);
     expect(lines()).toEqual(["series"]);
     expect(mocks.track).not.toHaveBeenCalledWith("pending_delete", expect.anything());
   });
@@ -274,7 +277,7 @@ describe("a deletion", () => {
     const day = app.find("Yoga", 14);
     change();
     await app.remove(day, days);
-    expect([app.error(), writes(), records()]).toEqual([why(app.t), [], []]);
+    expect([app.told(), writes(), records()]).toEqual([[why(app.t)], [], []]);
     expect(mocks.track.mock.calls.filter(([name]) => name === "pending_delete")).toHaveLength(days === "following" ? 1 : 0);
   });
 
@@ -379,7 +382,7 @@ describe("the disk", () => {
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     diskFails = { write: true };
     await app.dismiss();
-    expect([app.shown(), records().length, app.error()]).toEqual([["Dentist 16", "Dentist 9"], 2, `${app.t.errors.deleteDroppedAsSeries("Dentist")} · ${app.t.errors.notWritten}`]);
+    expect([app.shown(), records().length, app.told().at(-1), app.error()]).toEqual([["Dentist 16", "Dentist 9"], 2, app.t.unsent.notDeleted("1"), app.t.errors.notWritten]);
     // told once
     await app.run(app.events.actionErrorClosed);
     await app.refresh();
@@ -778,7 +781,7 @@ describe("a meeting of two accounts", () => {
     await app.choose({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
     diskFails = { write: true };
     await app.dismiss();
-    expect([app.shown(), app.error()]).toEqual([["Planning 9 of b@x"], `${app.t.errors.deletedInPart("Planning", A, B)} · ${app.t.errors.notWritten}`]);
+    expect([app.shown(), app.told(), app.error()]).toEqual([["Planning 9 of b@x"], [app.t.errors.deletedInPart("Planning", A, B)], app.t.errors.notWritten]);
   });
 
   it("refused by the organizer's calendar stays in the other one, however often Google answers", async () => {
@@ -790,7 +793,7 @@ describe("a meeting of two accounts", () => {
     await app.refresh();
     await start();
     expect([google[B].length, writes()]).toEqual([1, ["DELETE m of a@x"]]);
-    expect(app.error()).toBe(app.t.errors.deleteCopyFailed(A, "403: Forbidden"));
+    expect(app.rows().unsent.map(({ text }) => text)).toEqual([app.t.unsent.refusedIn(`${A}, ${B}`)]);
   });
 });
 
@@ -984,6 +987,125 @@ describe("a calendar two accounts have", () => {
     expect([writes(), app.scope.getState(app.bar.$undo)?.title]).toEqual([[], "Yoga"]);
     await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
     expect(writes()[0]).toBe(`DELETE ${idOf(14)} of a@x`);
+  });
+});
+
+describe("the list of what is not sent", () => {
+  beforeEach(() => void (google[A] = [event("d", "Dentist", 9), event("l", "Lunch", 10)]));
+  const whenShort = (day: number, hour = 9) => whenOf(day, hour);
+
+  it("has no deletion that goes at once, nor one under the bar with Undo", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    isOnline = false;
+    expect(app.rows().unsent).toEqual([]);
+    isOnline = true;
+    await app.dismiss();
+    expect([app.rows().unsent, app.told()]).toEqual([[], []]);
+  });
+
+  it("tells after ten seconds of one Google does not answer about", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const app = await start();
+      await app.choose(app.find("Dentist"));
+      const answers = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      let answer!: () => void;
+      const slow = new Promise<void>((done) => (answer = done));
+      mocks.google.mockImplementation(async (...args) => {
+        await slow;
+        return answers(...args);
+      });
+      const gone = app.dismiss();
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(app.rows().unsent).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(app.rows().unsent).toMatchObject([{ title: "Dentist", text: app.t.unsent.waits, canReturn: true, isSending: true }]);
+      answer();
+      await gone;
+      expect(app.rows().unsent).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names the event, its time and the reason, and gives it back", async () => {
+    const app = await start();
+    const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    await app.remove(dentist);
+    await app.remove(lunch);
+    expect(app.told()).toEqual([app.t.unsent.notSent("2")]);
+    expect(app.rows().unsent).toMatchObject([
+      { title: "Dentist", when: whenShort(9), text: app.t.unsent.waitsForNetwork, isRefused: false, canReturn: true, isSending: false },
+      { title: "Lunch", when: whenShort(10), text: app.t.unsent.waitsForNetwork },
+    ]);
+    await app.run(app.deletions.deletionTakenBack, app.rows().unsent[0].id);
+    expect([app.shown(), app.told(), records().length]).toEqual([["Dentist 9"], [app.t.unsent.notSent("1")], 1]);
+    isOnline = true;
+    await app.refresh();
+    expect([app.shown(), app.told(), writes()]).toEqual([["Dentist 9"], [], ["DELETE l of a@x"]]);
+  });
+
+  it("is there after a new start: at once with one that was refused, after ten seconds with one that waits", async () => {
+    refusals = { l: FORBIDDEN };
+    const app = await start();
+    const dentist = app.find("Dentist");
+    await app.remove(app.find("Lunch"));
+    isOnline = false;
+    await app.remove(dentist);
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const again = await start();
+      expect(again.rows().unsent.map(({ title, isRefused }) => [title, isRefused])).toEqual([["Lunch", true]]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(again.told()).toEqual([again.t.unsent.notSent("2"), again.t.unsent.refusedNamed("Lunch")]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says that Google asked for a pause, and which account is to be signed in", async () => {
+    const app = await start();
+    refusals = { d: { ...BUSY, message: app.t.errors.paused } };
+    const lunch = app.find("Lunch");
+    await app.remove(app.find("Dentist"));
+    expect(app.rows().unsent[0].text).toBe(app.t.errors.paused);
+    await app.signIn(B);
+    await app.remove(lunch);
+    expect(app.rows().unsent.map(({ text }) => text)).toEqual([app.t.unsent.waitsForSignIn(A), app.t.unsent.waitsForSignIn(A)]);
+  });
+
+  it("does not give back what is gone from one account and waits in the other", async () => {
+    const meeting = event("m", "Planning", 11, { organizer: { email: "boss@x" } });
+    [google[A], google[B]] = [[meeting], [{ ...meeting }]];
+    refusals = { "m of b@x": { ...BUSY, message: "later" } };
+    const app = await start();
+    await app.remove({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
+    expect(app.rows().unsent).toMatchObject([{ text: `${app.t.unsent.deletedIn(A)}. later`, canReturn: false }]);
+  });
+
+  it("tells of a day with the following ones", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const day = app.find("Yoga", 14);
+    isOnline = false;
+    await app.remove(day, "following");
+    expect(app.rows().unsent[0].when).toBe(`${whenShort(14)}. ${app.t.scope.following}`);
+  });
+
+  it("keeps how others ended until they are closed; the bar says why of one, and counts more", async () => {
+    google[A] = [yoga(), event("d", "Dentist", 9)];
+    const app = await start();
+    const [day, dentist] = [app.find("Yoga", 14), app.find("Dentist")];
+    Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) });
+    await app.remove(day);
+    expect([app.told(), app.rows().unsent]).toEqual([[app.t.errors.deleteDroppedAsMoved("Yoga", WHEN)], []]);
+    Object.assign(google[A][1], { start: time(12), end: time(12, 10) });
+    await app.remove(dentist);
+    expect(app.told()).toEqual([`${app.t.unsent.notDeleted("1")}. ${app.t.unsent.deletedThoughMoved("1")}`]);
+    for (const { id } of app.rows().ended) await app.run(app.deletions.lineClosed, id);
+    expect([app.told(), app.rows().ended, disk.size]).toEqual([[], [], 0]);
   });
 });
 
@@ -1279,7 +1401,7 @@ describe("the statistics", () => {
     const day = app.find("Yoga", 14);
     Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) });
     await app.remove(day);
-    expect([counted(), app.error()]).toEqual([[["pending_delete", { outcome: "dropped_series_cut" }]], app.t.errors.deleteDroppedAsMoved("Yoga", WHEN)]);
+    expect([counted(), app.told()]).toEqual([[["pending_delete", { outcome: "dropped_series_cut" }]], [app.t.errors.deleteDroppedAsMoved("Yoga", WHEN)]]);
     expect(app.shown()).toContain("Yoga 14");
   });
 });

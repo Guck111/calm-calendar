@@ -18,7 +18,7 @@ import { track } from "@/shared/telemetry";
 import { $activeAccounts, sessionLost, signOutClicked, signOutFx } from "./auth";
 import { $calendarById, accountsAnswered } from "./calendars";
 import { afterSending, type Deletion, deletionOf, isSameAccount, type Placed, takes } from "./deletion";
-import { type Ended, overText } from "./deletion-text";
+import type { Ended } from "./deletion-text";
 import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
@@ -91,21 +91,23 @@ const attemptFx = attach({
     const why: Failure = errors.length ? { error: errors[0] } : { error: { kind: "not_signed_in", message: t.errors.notSignedIn }, account: nameOf(silent) };
     return {
       deletion, left, errors, why, isDeleted, isToRead: isDeleted || end !== undefined,
-      ...(refusal && !end ? { refused: { error: refusal.error, account: nameOf(refusal.address) } } : {}),
-      // without the file it does not wait: what did not go is seen again
-      ...(!isKept && left && !end && !refusal ? { refused: why } : {}),
+      // without the file it does not wait: what did not go is seen again. One that is kept has its row (src/model/unsent.ts)
+      ...(!isKept && left && !end ? { refused: refusal ? { error: refusal.error, account: nameOf(refusal.address) } : why } : {}),
     };
   },
 });
-const answered = attemptFx.doneData.filterMap((outcome) => outcome);
+/** those Google is asked about now: to take one back would come too late */
+export const $sending = createStore<string[]>([])
+  .on(attemptFx, (sending, id) => [...sending, id])
+  .on(attemptFx.finally, (sending, { params: id }) => sending.filter((_, i) => i !== sending.indexOf(id)));
+
+export const answered = attemptFx.doneData.filterMap((outcome) => outcome);
 sample({ clock: answered, fn: ({ deletion: { id }, left }) => ({ id, left }), target: deletionAnswered });
 
 const changedInGoogle = (scope: Deletion["scope"]) => (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit);
 const refusedText = ({ error: { message }, account }: Failure): string =>
   account ? t.errors.deleteCopyFailed(account, message) : t.errors.deleteFailed(message);
 const endedNow = answered.filterMap(({ left }) => left).filter({ fn: (left): left is Ended => left.over !== undefined });
-// that it had been moved is no failure: it is told in the list alone
-sample({ clock: endedNow.filter({ fn: ({ over }) => over.why !== "rescheduled" }), fn: overText, target: actionFailed });
 sample({ clock: answered.filterMap(({ refused }) => refused), fn: refusedText, target: actionFailed });
 sample({ clock: answered.filter({ fn: ({ errors }) => errors.some(({ kind }) => kind === "not_signed_in") }), fn: () => undefined, target: sessionLost });
 answered.watch(({ errors }) => {
@@ -117,7 +119,7 @@ endedNow.filter({ fn: ({ over }) => over.why === "moved" || over.why === "change
 
 // --- one after another ---
 
-const barEnded = committed.filterMap((p) => (p?.kind === "deleted" ? p.id : undefined));
+export const barEnded = committed.filterMap((p) => (p?.kind === "deleted" ? p.id : undefined));
 const calendarsCame = sample({
   clock: accountsAnswered,
   source: { deletions: $deletions, pending: $pending },

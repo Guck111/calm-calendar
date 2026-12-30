@@ -1,0 +1,50 @@
+// The bar over the calendar: it did not load or is offline, and what is deleted here and has not reached Google. One bar
+// for all of it, so that the calendar moves down once
+import { useUnit } from "effector-react";
+import { useRef, useState } from "react";
+import { $offlineText } from "@/model/connection";
+import { $loadError, $loading } from "@/model/events";
+import { retryClicked } from "@/model/sync";
+import { $unsentList } from "@/model/unsent";
+import { t } from "@/shared/i18n";
+import { cx } from "./Button";
+import { UnsentList } from "./UnsentList";
+import s from "./StateBar.module.css";
+
+/** Retry happens on its own anyway after 5 seconds, 15 seconds and a minute (model/sync) */
+const Retry = () => {
+  const [loading, retry] = useUnit([$loading, retryClicked]);
+  return (
+    <button type="button" className={s.action} onClick={() => retry()} disabled={loading}>
+      {loading ? t.sync.retrying : t.sync.retry}
+    </button>
+  );
+};
+
+export const StateBar = () => {
+  const [loadError, offline, { unsent, ended, words }] = useUnit([$loadError, $offlineText, $unsentList]);
+  const [isOpen, setOpen] = useState(false);
+  const show = useRef<HTMLButtonElement>(null);
+  const trouble = loadError ?? offline;
+  const hasList = unsent.length + ended.length > 0;
+  // the last row is gone, and so is the list: the next one does not open it
+  if (isOpen && !hasList) setOpen(false);
+  if (!trouble && !hasList) return null;
+  return (
+    <>
+      <div className={cx(s.bar, !!trouble && s.trouble)} role="status">
+        {trouble && <span>{trouble}</span>}
+        {words.unsent && <span>{words.unsent}</span>}
+        {words.refused && <span className={s.refused}>{words.refused}</span>}
+        {words.ended && <span>{words.ended}</span>}
+        {hasList && (
+          <button ref={show} type="button" className={cx(s.action, s.show)} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+            {t.unsent.show}
+          </button>
+        )}
+        {trouble && <Retry />}
+      </div>
+      {isOpen && hasList && <UnsentList button={show} onClose={() => setOpen(false)} />}
+    </>
+  );
+};
