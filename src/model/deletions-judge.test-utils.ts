@@ -258,15 +258,19 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   /** The guest's account was signed out of and in again: its copy is seen, while the deletion goes on from the organizer's */
   const signedInAgain = new Set<string>();
   const meetingOf = ({ meeting, day }: Pick<There, "meeting" | "day">) => `${meeting} ${day}`;
-  const world: World = googleOfTwo(({ gone, by, overtaken, followed }) => {
+  /** a loss the design names too, as with an account that was silent */
+  const isCopySeenAgain = (gone: There) => signedInAgain.has(meetingOf(gone)) && kept.get(meetingOf(gone)) === "edit";
+  const judgeSignOut = ({ gone, by, overtaken, followed }: Taken) => {
+    if (by === "deletion" && !followed && !overtaken && lost.has(nameOf(gone))) wrong.add(`signed out, yet deleted: ${nameOf(gone)}`);
+  };
+  const world: World = googleOfTwo((deleted) => {
+    const { gone, by, overtaken, followed } = deleted;
+    judgeSignOut(deleted);
     if (by !== "deletion" || !world.shows(gone)) return;
     // the losses the rule leaves (section 7 of the design): a change in the split second between the read and the request; a
     // copy in an account that did not answer when the person deleted; an event that became another one and came back while
     // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
-    if (overtaken || (followed && silent.has(meetingOf(gone)))) return;
-    if (!followed && lost.has(nameOf(gone))) wrong.add(`signed out, yet deleted: ${nameOf(gone)}`);
-    // a loss the design names too, as with an account that was silent
-    if (signedInAgain.has(meetingOf(gone)) && kept.get(meetingOf(gone)) === "edit") return;
+    if (overtaken || (followed && silent.has(meetingOf(gone))) || isCopySeenAgain(gone)) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
     if (cameBack.has(meetingOf(gone)) && kept.get(meetingOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
@@ -378,10 +382,9 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       for (const e of world.present().filter((there) => pressed.has(meetingOf(there)))) {
         const isWhole = whole.has(meetingOf(e));
         // without the organizer's address the whole deletion ends; without the guest's it goes on
-        if (of === A ? e.account === A || isWhole : e.account === B && !isWhole) {
-          lost.add(nameOf(e));
-          touched.add(e.meeting);
-        }
+        if (of === A ? e.account === A || isWhole : e.account === B && !isWhole) lost.add(nameOf(e));
+        // from now on a copy may be deleted by itself
+        touched.add(e.meeting);
       }
     },
     restart: () => app.restart?.(),
