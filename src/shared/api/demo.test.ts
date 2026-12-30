@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { googleRequest } from "./bridge";
 import { calendarRef } from "./ref";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { listEvents } from "./calendar";
 import { loadSeries } from "./series/read";
 import { readWithCache } from "./pages";
@@ -33,7 +33,7 @@ describe("editing examples across reads", () => {
       await saveEvent({ ...fromEvent(sample), ...draft });
     } else await saveEvent(draft);
     const initial = await days();
-    await deleteOccurrence(initial[3], "this");
+    await deleteNow(initial[3], "this");
     await saveEvent({ ...initial[4], startDate: "2027-01-06", endDate: "2027-01-06" });
     await saveEvent({ ...initial[1], title: "Changed" }, "following");
     expect((await days()).map((e) => [e.startDate, e.title])).toEqual([
@@ -64,7 +64,7 @@ describe("editing examples across reads", () => {
     const draft = daily("2027-01-01", 4);
     await saveEvent(draft);
     const [first, second, third] = (await read("2027-01-01", "2027-01-06")).map((e) => fromEvent(e, draft.recurrence));
-    await deleteOccurrence(first, "this");
+    await deleteNow(first, "this");
     await saveEvent({ ...second, startDate: "2027-01-06", endDate: "2027-01-06" });
     await saveEvent({ ...third, title: "Changed" }, "following");
     const events = await read("2027-01-01", "2027-01-08");

@@ -2,9 +2,10 @@ import { combine, createEffect, createEvent, createStore, merge, sample, type St
 import { t } from "@/shared/i18n";
 import { sameCalendar } from "@/shared/api/ref";
 import type { TouchedCalendars } from "@/shared/api/event-requests";
-import { isFrom, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged, type From } from "@/shared/api/changes";
+import { isGone, NO_VERSIONS, onEventsChanged, settled, versionsOf, type Come, type EventsChanged } from "@/shared/api/changes";
 import { keepInSaved, savedEvent } from "@/shared/api/saved-events";
 import { onSameDays } from "@/shared/api/event-time";
+import { movedTo } from "@/shared/api/google-events";
 import { forgetFeeds } from "@/shared/api/feeds";
 import { changeEvents, covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "@/shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
@@ -18,6 +19,8 @@ import { DEMO } from "@/shared/api/demo";
 import { $accounts, $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $calendars, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt, oldest } from "./connection";
+import { takes } from "./deletion";
+import { $deletions, withoutDeleted } from "./deletions";
 import { $lang, languageChanged } from "./locale";
 import { sameClock } from "@/shared/lib/tz";
 import { $range, $view, systemZoneChanged } from "./view";
@@ -52,29 +55,10 @@ type Shift = { key: string; start: Date; end: Date };
 export const eventShifted = createEvent<Shift>();
 const shifted = (list: CalendarEvent[], { key, start, end }: Shift) => list.map((e) => (e.key === key ? { ...e, start, end } : e));
 
-/** Events deleted on screen but not yet in Google (while "Undo" is visible):
- *  a single event or series occurrences from this time on ("this and following") */
-export type Hidden = { key: string; copies: HiddenCopy[] } & HiddenCopy;
-/** in one calendar; the copies of the meeting deleted with it are in others */
-export type HiddenCopy = { calendarId: string } & ({ id: string } | { recurringEventId: string; from: From });
-
-/** Deletion key: calendar and event id. The id alone isn't enough: an invitation has copies in calendars of different
+/** An event by its calendar and id. The id alone isn't enough: an invitation has copies in calendars of different
  *  accounts with the same id */
 export const deleteKey = (calendarId: string, id: string): string => `${calendarId}\u0000${id}`;
 
-export const hides = (h: Hidden, e: CalendarEvent): boolean => [h, ...h.copies].some((copy) => hidesCopy(copy, e));
-
-const hidesCopy = (h: HiddenCopy, e: CalendarEvent): boolean =>
-  sameCalendar(e.calendarId, h.calendarId) &&
-  ("id" in h ? e.id === h.id : e.recurringEventId === h.recurringEventId && isFrom(h.from, placed(e)));
-
-export const withoutHidden = (events: CalendarEvent[], hidden: Hidden[]) => events.filter((e) => !hidden.some((h) => hides(h, e)));
-
-export const eventsHidden = createEvent<Hidden[]>();
-/** "Undo": events return to the screen, no need to hide them anymore */
-export const eventsRestored = createEvent<{ hidden: Hidden; events: CalendarEvent[] }>();
-/** keys of the deletions that reached Google (or won't): from now on take the list as is */
-export const hidingEnded = createEvent<string[]>();
 /** what a write of the user did at Google, made in any window */
 export const eventsChanged = createEvent<EventsChanged>();
 onEventsChanged(eventsChanged);
@@ -164,15 +148,6 @@ export const outdated = (answers: CalendarAnswers, ids: string[]): CalendarAnswe
 export const daysKept = systemZoneChanged.map(onSameDays);
 $answers.on(daysKept, changeEvents);
 
-export const $hidden = createStore<Hidden[]>([])
-  // a deletion sent again hides the same events
-  .on(eventsHidden, (list, hidden) => [...list.filter(({ key }) => !hidden.some((h) => h.key === key)), ...hidden])
-  // deleted here before the answer to its move came: the key stays, as the deletion goes by it
-  .on(savedElsewhere, (list, { was, ...place }) =>
-    list.map((h) => ([h, ...h.copies].some((copy) => "id" in copy && deleteKey(copy.calendarId, copy.id) === was) ? { ...h, copies: [...h.copies, place] } : h)))
-  .on(eventsRestored, (list, { hidden }) => list.filter(({ key }) => key !== hidden.key))
-  .on(hidingEnded, (list, keys) => list.filter(({ key }) => !keys.includes(key)));
-
 /** Number of the latest event request. A response to an older one is not applied: the week was already paged
  *  further, or the person signed out while it was on the way */
 export const $eventsRequestId = createStore(0)
@@ -227,7 +202,7 @@ const $onTheWay = createStore<Record<string, Asked> | null>(null)
   })
   .reset([eventsLoaded, eventsFailed, signOutFx]);
 
-const $forScreen = combine({ hidden: $hidden, range: $range, calendars: $visibleCalendars });
+const $forScreen = combine({ range: $range, calendars: $visibleCalendars });
 // the period may have changed since it was asked for: an answer that does not cover the new one changes nothing on
 // screen, the next one is on its way
 const loaded = sample({
@@ -235,29 +210,34 @@ const loaded = sample({
   source: $forScreen,
   filter: ({ range, calendars }, { answers, range: asked = range }) =>
     !answers || asked === range || calendars.some(({ id }) => hasEventsFor(answers[id], range)),
-  fn: ({ hidden, range, calendars }, { answers, events }) =>
-    withoutHidden(answers ? eventsFor(answers, calendars, range) : events, hidden),
+  fn: ({ range, calendars }, { answers, events }) => (answers ? eventsFor(answers, calendars, range) : events),
 });
 // the kept events are there at the step itself, before the period is read again if it has to be
 const turnedToKept = sample({
   clock: $range.updates,
   source: { answers: $answers, screen: $forScreen },
   filter: ({ answers, screen: { calendars } }, range) => calendars.some(({ id }) => hasEventsFor(answers[id], range)),
-  fn: ({ answers, screen: { hidden, calendars } }, range) => withoutHidden(eventsFor(answers, calendars, range), hidden),
+  fn: ({ answers, screen: { calendars } }, range) => eventsFor(answers, calendars, range),
 });
 
-export const $events = createStore<CalendarEvent[]>([])
+/** what the screen has, the deleted ones too: "Undo" shows them again at once */
+export const $loadedEvents = createStore<CalendarEvent[]>([])
   .on(eventShifted, shifted)
+  // a deletion chosen before the screen is read again goes by the calendar the event is in now
+  .on(savedElsewhere, (list, { was, calendarId }) => list.map((e) => (e.key === was ? movedTo(e, calendarId) : e)))
   .on(daysKept, (list, keep) => keep(list))
   .on([loaded, turnedToKept], (_, events) => events)
   // no answer came to replace the events of a calendar hidden meanwhile
   .on(sample({ clock: eventsFailed, source: $visibleCalendars }), (list, visible) => list.filter((e) => visible.some(({ id }) => id === e.calendarId)))
-  .on(eventsHidden, withoutHidden)
-  .on(eventsRestored, (list, { events }) => [...list, ...events])
+  // Google has deleted it: once its deletion is over, nothing else hides it
+  .on(sample({ clock: changeToPutIn, source: $deletions, fn: (deletions, { goes }) => ({ deletions, goes }) }), (list, { deletions, goes }) =>
+    list.filter((e) => !(goes.some((gone) => isGone(gone, (id) => sameCalendar(id, e.calendarId), placed(e))) && deletions.some((deletion) => takes(deletion, e)))))
   .on(signOutFx.done, (list, { params: account }) => list.filter((e) => account && e.account !== account));
 
 // the holidays of another language are another calendar: the old ones go before the new ones are loaded
-$events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));
+$loadedEvents.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));
+
+export const $events = combine($loadedEvents, $deletions, withoutDeleted);
 
 /** overlaps of events from different accounts: event key → what it overlaps */
 export const $conflicts = $events.map((list): Conflicts => findConflicts(list));
@@ -288,7 +268,7 @@ const $unseenIn = createStore<string[]>([])
   }), (list, { cut, unseen }) => [...list.filter((id) => !cut.includes(id)), ...unseen])
   .on(eventsLoaded, (list, { waiting }) => list.filter((id) => waiting?.includes(id)));
 
-export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.done, languageChanged]);
+const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.done, languageChanged]);
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
 const $actionErrors = createStore<string[]>([])

@@ -5,6 +5,7 @@ import type { AppError, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { signOutFx } from "./auth";
+import { unlessDeleted } from "./deletions";
 import { moveFx } from "./editor";
 import { fromEvent } from "./event-draft";
 import { $events, actionFailed, actionStarted, eventShifted, rereadRequested } from "./events";
@@ -12,7 +13,10 @@ import { $pending, $token, started, undone, type Moved, type Pending } from "./u
 
 /** Undo move: the previous time is saved the same way as a move, but gives no new "Undo" bar */
 export const restoreMoveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, void, AppError>(
-  async ({ event, start, end }) => void (await moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id })),
+  async ({ event, start, end }) => {
+    await unlessDeleted(event);
+    await moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id });
+  },
 );
 
 /** the moves on their way, but those of accounts signed out since: an answer that comes later brings no bar with their title */

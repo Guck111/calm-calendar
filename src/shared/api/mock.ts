@@ -448,6 +448,19 @@ const mockFeed = (url: string): string => {
   ].join("\r\n");
 };
 
+const mine = (): [string, string][] => readJson<[string, string][]>("calm.mockMine", []);
+const SHORT: Record<string, (args: Json) => unknown> = {
+  fetch_feed: ({ url }) => delay(mockFeed(String(url))),
+  mine_read: mine,
+  mine_write: ({ put, remove }) => {
+    const kept = new Map(mine());
+    for (const id of remove as string[]) kept.delete(id);
+    for (const [id, body] of put as [string, string][]) kept.set(id, body);
+    writeJson("calm.mockMine", [...kept]);
+    return null;
+  },
+};
+
 export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown> => {
   switch (cmd) {
     case "auth_status":
@@ -503,9 +516,8 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
     case "upload_attachment":
       if (mockControl.outage === "network") throw { kind: "network", message: "mock: no network" };
       return delay(mockUpload(String(args.account)), 400);
-    case "fetch_feed":
-      return delay(mockFeed(String(args.url)));
     default:
-      throw { kind: "other", message: `mock: unknown command ${cmd}` };
+      if (!Object.hasOwn(SHORT, cmd)) throw { kind: "other", message: `mock: unknown command ${cmd}` };
+      return SHORT[cmd](args);
   }
 };

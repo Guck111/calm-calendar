@@ -819,3 +819,16 @@ describe("a control that is off for a while", () => {
     expect(tab()).toBe(false);
   });
 });
+
+it.each(["dialog", "alertdialog"])("a closed window of the role %s gives the focus back to the button that opened it", async (role) => {
+  await show('<button id="out"></button><button id="next"></button><main><button id="last"></button></main>');
+  goTo("out");
+  document.body.insertAdjacentHTML("beforeend", `<div role="${role}" aria-modal="true" id="question"><button id="yes"></button><button id="stay"></button></div>`);
+  closers.set($("question"), openLayer($("question"), () => {}));
+  $("stay").focus();
+  await settle();
+  key({ key: "Escape" });
+  remove("question");
+  await settle();
+  expect(focused()).toBe("out");
+});

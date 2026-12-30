@@ -3,3 +3,7 @@
 import { t } from "@/shared/i18n";
 
 export const titleOf = (item: { title: string }): string => item.title || t.common.untitled;
+
+const NAMED = 3;
+/** a few of them by name, and how many more there are */
+export const namesOf = (titles: string[]): string => titles.slice(0, NAMED).join(", ") + (titles.length > NAMED ? ` +${titles.length - NAMED}` : "");

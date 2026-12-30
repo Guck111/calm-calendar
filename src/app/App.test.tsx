@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
 import { fetchCalendarsFx } from "@/model/calendars";
 import { connectionChanged, offlineText } from "@/model/connection";
-import { $draft, deleteFx, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
+import { deletionAnswered } from "@/model/deletions";
+import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
 import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
 import { quickFocusRequested } from "@/model/quick";
@@ -380,7 +381,7 @@ describe("an expired sign-in", () => {
     await act(() => allSettled(eventMoved, { scope, params: { event: moved, start: moved.end, end: new Date(+moved.end + 1) } }));
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
-    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+    expect(screen.getAllByRole("status")[0].textContent).toContain("Please sign in again");
   });
 
   it("the form whose save was refused waits with its text and the reason for the new sign-in", async () => {
@@ -448,7 +449,7 @@ describe("an expired sign-in", () => {
     });
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
-    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+    expect(screen.getAllByRole("status")[0].textContent).toContain("Please sign in again");
   });
 });
 
@@ -547,7 +548,7 @@ describe("what the window shows", () => {
     for (const part of PARTS) expect(container.textContent).toContain(part);
     expect(container.querySelector("main")!.textContent).toBe("ToolbarTimeGrid");
     expect(screen.queryByText("AuthScreen")).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("status")?.textContent).toBe("");
   });
 
   it.each([
@@ -1144,14 +1145,14 @@ describe("hotkeys", () => {
 });
 
 it("a deletion goes to Google once its bar is closed: the bar alone, without what sends it, would lose it", async () => {
-  const sent = vi.fn(async () => undefined);
   const lunch = event({ id: "lunch", title: "Lunch" });
-  const scope = await appScope({ events: [lunch], handlers: [[deleteFx, sent]] });
+  const scope = await appScope({ events: [lunch] });
+  const sent = vi.fn();
+  createWatch({ unit: deletionAnswered, scope, fn: sent });
   show(scope);
-  const draft = { id: lunch.id, calendarId: lunch.calendarId, title: lunch.title } as EventDraft;
-  await act(async () => void allSettled(deleteRequested, { scope, params: { draft, scope: "this", event: lunch } }));
+  await act(async () => void allSettled(deleteRequested, { scope, params: { scope: "this", event: lunch } }));
   expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: lunch.title });
   expect(sent).not.toHaveBeenCalled();
   await act(async () => void allSettled(undoDismissed, { scope }));
-  expect(sent).toHaveBeenCalledTimes(1);
+  await act(async () => vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1)));
 });

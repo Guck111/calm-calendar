@@ -65,7 +65,7 @@ const install = () => {
   };
   /** the window a person sees on top: each one covers the rest of the page, so only the middle of this one can be pressed */
   const topWindow = () => {
-    const windows = [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [data-holds-focus]')].filter(isShown);
+    const windows = [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], [data-holds-focus]')].filter(isShown);
     const isSeen = (el: Element) => {
       const { left, right, top, bottom } = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));

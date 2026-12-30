@@ -6,6 +6,7 @@ use crate::logging;
 use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior, config::DbConfig};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -20,7 +21,11 @@ const WAITS_FOR_OTHERS: Duration = Duration::from_secs(2);
 
 /// Without the file until the next start, if it does not open
 #[derive(Default)]
-pub struct Mine(Mutex<Option<Connection>>);
+pub struct Mine {
+    base: Mutex<Option<Connection>>,
+    /// the last write was refused, and the log has it: the page tries again each minute
+    is_refused: AtomicBool,
+}
 
 impl Mine {
     /// Only the main window decides what waits for Google
@@ -37,13 +42,13 @@ impl Mine {
             opened => opened,
         };
         match opened {
-            Ok(base) => *self.0.lock().unwrap() = Some(base),
+            Ok(base) => *self.base.lock().unwrap() = Some(base),
             Err(refusal) => logging::base_file(&format!("not opened: {refusal}")),
         }
     }
 
     pub fn close(&self) {
-        self.0.lock().unwrap().take();
+        self.base.lock().unwrap().take();
     }
 
     /// In the order the records were first saved
@@ -61,16 +66,19 @@ impl Mine {
             return Err(Error::other("mine.db: a record or their number is over the limit".into()));
         }
         self.with(|base| {
-            saved(base, put, remove).map_err(|e| {
-                let refusal = Refusal::from(e);
-                logging::base_file(&format!("not saved: {refusal}"));
+            let result = saved(base, put, remove).map_err(Refusal::from);
+            let was_refused = self.is_refused.swap(result.is_err(), Ordering::Relaxed);
+            result.map_err(|refusal| {
+                if !was_refused {
+                    logging::base_file(&format!("not saved: {refusal}"));
+                }
                 Error::not_saved(format!("mine.db: {refusal}"))
             })
         })
     }
 
     fn with<T>(&self, what: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
-        self.0.lock().unwrap().as_mut().map_or_else(|| Err(Error::unavailable("mine.db is not open".into())), what)
+        self.base.lock().unwrap().as_mut().map_or_else(|| Err(Error::unavailable("mine.db is not open".into())), what)
     }
 }
 
@@ -572,7 +580,7 @@ mod tests {
         let mine = folder.open();
         mine.write(&[record("a", "1")], &[]).unwrap();
         let room = |pages: i64| {
-            let base = mine.0.lock().unwrap();
+            let base = mine.base.lock().unwrap();
             base.as_ref().unwrap().query_row(&format!("PRAGMA max_page_count={pages}"), [], |row| row.get::<_, i64>(0)).unwrap();
         };
         room(1);
@@ -627,6 +635,29 @@ mod tests {
         assert_eq!(release_lines("version 7"), ["WARN mine.db not opened: version 7"]);
     }
 
+    /// the page tries again each minute
+    #[test]
+    fn a_full_disk_gets_one_line_in_the_log_until_something_is_saved() {
+        use crate::test_log::{capture, release_lines};
+        capture();
+        let folder = Folder::new("full-log");
+        let mine = folder.open();
+        let limit = |pages: i64| mine.base.lock().unwrap().as_ref().unwrap().query_row(&format!("PRAGMA max_page_count={pages}"), [], |row| row.get::<_, i64>(0)).unwrap();
+        let big = [record("big", &"x".repeat(100_000))];
+        let lines = || release_lines("not saved").len();
+        let before = lines();
+        limit(1);
+        for _ in 0..3 {
+            assert!(mine.write(&big, &[]).is_err());
+        }
+        assert_eq!(lines() - before, 1);
+        limit(1_000_000);
+        mine.write(&big, &[]).unwrap();
+        limit(1);
+        assert!(mine.write(&[record("more", &"x".repeat(100_000))], &[]).is_err());
+        assert_eq!(lines() - before, 2);
+    }
+
     #[test]
     fn a_failure_names_no_path() {
         let folder = Folder::new("path");
@@ -642,7 +673,7 @@ mod tests {
     fn it_is_written_through_to_the_disk_and_locked_for_others() {
         let folder = Folder::new("mode");
         let mine = folder.open();
-        let base = mine.0.lock().unwrap();
+        let base = mine.base.lock().unwrap();
         let of = |name: &str| base.as_ref().unwrap().query_row(&format!("PRAGMA {name}"), [], |row| Ok(format!("{:?}", row.get_ref(0)?))).unwrap();
         // with NORMAL a power cut takes the last records (synchronous: 2 is FULL)
         assert_eq!(["synchronous", "secure_delete", "user_version"].map(of), ["Integer(2)", "Integer(1)", "Integer(1)"]);

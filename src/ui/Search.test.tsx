@@ -2,10 +2,10 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { $opened, deleteClicked, deleteFx, eventOpened, loadSeriesFx, scopeChosen } from "@/model/editor";
+import { $opened, deleteClicked, eventOpened, loadSeriesFx, scopeChosen } from "@/model/editor";
 import { eventsChanged } from "@/model/events";
 import { $query, queryChanged, searchFocusRequested, searchFx, searchRequested } from "@/model/search";
-import "@/model/undo";
+import "@/model/deletions-send";
 import { undoClicked, undoDismissed, undoTimerFx } from "@/model/undo-bar";
 import { $cursor, $view } from "@/model/view";
 import * as bridge from "@/shared/api/bridge";
@@ -17,7 +17,7 @@ import { appScope, event, ME, renderIn, WORK, WORK_CAL } from "./app-scope.test-
 import { openLayer } from "./layers";
 import { Search } from "./Search";
 
-vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof bridge>()), googleRequest: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof bridge>()), googleRequest: vi.fn(), mineWrite: async () => {} }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -322,7 +322,8 @@ describe("a deleted event", () => {
     const google = vi.mocked(bridge.googleRequest).mockReset();
     google.mockImplementation(async (account, method, path) => {
       const id = path.split("/").at(-1);
-      if (method === "GET") return (id === series.id ? series : { id }) as never;
+      const day = /^y(\d+)$/.exec(id ?? "")?.[1];
+      if (method === "GET") return (id === series.id ? series : { id, ...(day ? { recurringEventId: "y", originalStartTime: lesson(Number(day)).originalStart } : {}) }) as never;
       if (refused.includes(account)) throw { kind: "google", status: 403, message: "Forbidden" };
       return null as never;
     });
@@ -343,8 +344,8 @@ describe("a deleted event", () => {
     const press = (button: typeof undoClicked) => () => act(async () => scopeBind(button, { scope })());
     const sendNow = async () => {
       await press(undoDismissed)();
-      await act(async () => vi.waitFor(() => expect(scope.getState(deleteFx.pending)).toBe(false)));
-      expect(changes()).not.toEqual([]);
+      await act(async () => vi.waitFor(() => expect(changes()).not.toEqual([])));
+      await act(async () => {});
     };
     return { search, changes, remove, undo: press(undoClicked), sendNow };
   };
@@ -437,12 +438,12 @@ describe("a deleted event", () => {
     expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
   });
 
-  it("is back in the open results when Google refused to delete it", async () => {
+  it("stays out of the open results when Google refused to delete it: it is still deleted here", async () => {
     const { remove, sendNow } = await searchOf([dentist, trip], { refused: [ME] });
     await type("den");
     await remove(dentist);
     expect(titles()).toEqual(["Trip to Gdynia"]);
     await sendNow();
-    expect(titles()).toEqual(["Dentist", "Trip to Gdynia"]);
+    expect(titles()).toEqual(["Trip to Gdynia"]);
   });
 });
