@@ -195,6 +195,8 @@ export type Subject = {
   undo: () => boolean | Promise<boolean>;
   /** takes one back that waits in the list, or that Google has refused */
   restore?: (which: number) => boolean | Promise<boolean>;
+  /** Signs out of the account, with this answer to the question if there is one, and in again. false: stayed */
+  signOut?: (account: Account, confirms: boolean) => Promise<boolean>;
   /** The page is gone in the middle of whatever it does, and starts anew with what is on the disk */
   restart?: () => Promise<void>;
   /** Google is read again, and what waits is tried */
@@ -215,6 +217,7 @@ const anyStep = fc.oneof(
   step(2, "undo", {}),
   step(2, "restore", { which: fc.nat(3) }),
   step(2, "restart", {}),
+  step(2, "signOut", { of: fc.constantFrom<Account>(A, B), confirms: fc.constantFrom(true, true, false) }),
   step(6, "refresh", {}),
   step(7, "answer", { which: fc.nat(3), how: fc.constantFrom<How>("ok", "ok", "ok", "lost", "offline", "busy") }),
   step(4, "phone", { meeting: which.meeting, change }),
@@ -250,6 +253,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const whole = new Set<string>();
   /** deleted while the other account did not show its copy */
   const silent = new Set<string>();
+  /** deleted here and not in Google when the person signed out of its account */
+  const lost = new Set<string>();
+  /** The guest's account was signed out of and in again: its copy is seen, while the deletion goes on from the organizer's */
+  const signedInAgain = new Set<string>();
   const meetingOf = ({ meeting, day }: Pick<There, "meeting" | "day">) => `${meeting} ${day}`;
   const world: World = googleOfTwo(({ gone, by, overtaken, followed }) => {
     if (by !== "deletion" || !world.shows(gone)) return;
@@ -257,6 +264,9 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     // copy in an account that did not answer when the person deleted; an event that became another one and came back while
     // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
     if (overtaken || (followed && silent.has(meetingOf(gone)))) return;
+    if (!followed && lost.has(nameOf(gone))) wrong.add(`signed out, yet deleted: ${nameOf(gone)}`);
+    // a loss the design names too, as with an account that was silent
+    if (signedInAgain.has(meetingOf(gone)) && kept.get(meetingOf(gone)) === "edit") return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
     if (cameBack.has(meetingOf(gone)) && kept.get(meetingOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
@@ -284,6 +294,15 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     const seen = app.sees();
     if (event && press(event)) for (const e of seen) if (e.meeting === event.meeting && takes(e) && !kept.has(meetingOf(e))) kept.set(meetingOf(e), "edit");
   };
+  /** Taken back. The guest's copy alone, seen again after a sign-out, is no taking back of the meeting */
+  const seenAgain = (before: Set<string>) => {
+    for (const e of app.sees().filter((one) => !before.has(nameOf(one)))) {
+      const it = meetingOf(e);
+      const isCopyAlone = signedInAgain.has(it) && !app.sees().some((other) => other.account === A && meetingOf(other) === it);
+      kept.set(it, isCopyAlone ? "edit" : "undo");
+      pressed.delete(it);
+    }
+  };
   const play: { [Does in Step["does"]]: (s: Extract<Step, { does: Does }>) => unknown } = {
     delete: (s) => {
       const event = found(s);
@@ -302,6 +321,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       lastChosen = chosen.map(meetingOf).filter((it) => !pressed.has(it));
       for (const e of chosen) {
         kept.delete(meetingOf(e));
+        lost.delete(nameOf(e));
         silent.delete(meetingOf(e));
         whole.delete(meetingOf(e));
         pressed.add(meetingOf(e));
@@ -333,18 +353,35 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       if (!(await app.undo())) return;
       // it is seen once that is written, and is not to go from now on
       if (world.isDiskFull) for (const it of lastChosen) kept.set(it, "undo");
-      for (const e of app.sees()) if (!before.has(nameOf(e))) {
-        kept.set(meetingOf(e), "undo");
-        pressed.delete(meetingOf(e));
-      }
+      seenAgain(before);
     },
     restore: async ({ which: n }) => {
       const before = new Set(app.sees().map(nameOf));
       // on a full disk it is not taken back yet, and the person is told so
       if (world.isDiskFull || !(await app.restore?.(n))) return;
-      for (const e of app.sees()) if (!before.has(nameOf(e))) {
-        kept.set(meetingOf(e), "undo");
-        pressed.delete(meetingOf(e));
+      seenAgain(before);
+    },
+    signOut: async ({ of, confirms }) => {
+      if (!app.signOut) return;
+      const signingOut = app.signOut(of, confirms);
+      // it waits for what is on its way
+      for (let i = 0; i < 8; i++) {
+        world.held?.splice(0).forEach((one) => one.answer("ok"));
+        await settle();
+      }
+      if (!(await signingOut)) return;
+      await settle();
+      if (of === B) for (const it of pressed) {
+        signedInAgain.add(it);
+        silent.add(it);
+      }
+      for (const e of world.present().filter((there) => pressed.has(meetingOf(there)))) {
+        const isWhole = whole.has(meetingOf(e));
+        // without the organizer's address the whole deletion ends; without the guest's it goes on
+        if (of === A ? e.account === A || isWhole : e.account === B && !isWhole) {
+          lost.add(nameOf(e));
+          touched.add(e.meeting);
+        }
       }
     },
     restart: () => app.restart?.(),

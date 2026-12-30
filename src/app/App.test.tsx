@@ -10,7 +10,6 @@ import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, f
 import { fetchCalendarsFx } from "@/model/calendars";
 import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
-import { fromEvent } from "@/model/event-draft";
 import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
 import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
@@ -1151,7 +1150,7 @@ it("a deletion goes to Google once its bar is closed: the bar alone, without wha
   const sent = vi.fn();
   createWatch({ unit: deletionAnswered, scope, fn: sent });
   show(scope);
-  await act(async () => void allSettled(deleteRequested, { scope, params: { draft: fromEvent(lunch), scope: "this", event: lunch } }));
+  await act(async () => void allSettled(deleteRequested, { scope, params: { scope: "this", event: lunch } }));
   expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: lunch.title });
   expect(sent).not.toHaveBeenCalled();
   await act(async () => void allSettled(undoDismissed, { scope }));

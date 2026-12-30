@@ -44,7 +44,7 @@ const event = (id: string, h: number): CalendarEvent => ({
 });
 const dentist = event("dentist", 16);
 const lunch = event("lunch", 13);
-const request = (event: CalendarEvent) => ({ draft: fromEvent(event), scope: "this" as const, event });
+const request = (event: CalendarEvent) => ({ scope: "this" as const, event });
 const watch = (scope: EffectorScope, unit: Parameters<typeof createWatch>[0]["unit"]) => {
   const fn = vi.fn();
   createWatch({ unit, fn, scope });

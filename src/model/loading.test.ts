@@ -51,7 +51,6 @@ import { deletionAnswered, deletionChosen, deletionTakenBack } from "./deletions
 import { deletionFor } from "./deletions.test-utils";
 import "./deletions-send";
 import { deleteRequested } from "./editor";
-import { fromEvent } from "./event-draft";
 import { $query, $results, queryChanged, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
@@ -1663,7 +1662,7 @@ describe("calendar list", () => {
     await allSettled(queryChanged, { scope, params: "lunch" });
     await allSettled(searchRequested, { scope });
     await allSettled(taskDragStarted, { scope, params: task });
-    await allSettled(deleteRequested, { scope, params: { draft: fromEvent(lunch), scope: "this", event: lunch } });
+    await allSettled(deleteRequested, { scope, params: { scope: "this", event: lunch } });
     void allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id: 1 } });
     await vi.waitFor(() => expect(scope.getState($cachedEventsAt)).toBe(5));
     for (const params of ["me@x", undefined]) {

@@ -21,6 +21,7 @@ import { afterSending, type Deletion, deletionOf, isSameAccount, type Placed, ta
 import { type Ended, overText } from "./deletion-text";
 import { $deletions, $ended, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted, type Waiting } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
+import { fromEvent } from "./event-draft";
 import { actionFailed, rereadRequested } from "./events";
 import { $pending, $token, barSignedOut, barTaken, committed, started, undone, type Deleted, type Pending } from "./undo-bar";
 
@@ -29,13 +30,13 @@ import { $pending, $token, barSignedOut, barTaken, committed, started, undone, t
 const toDelete = sample({
   clock: deleteRequested,
   source: { prev: $pending, token: $token, deletions: $deletions },
-  fn: ({ prev, token, deletions }, { draft, scope, event }) => {
+  fn: ({ prev, token, deletions }, { scope, event }) => {
     if (deletions.some((deletion) => takes(deletion, event))) return {};
     // the day is of the new series by now, and the screen does not know it yet: the old one has no such day to delete
     // Stryker disable next-line StringLiteral: a single event is in no series
     const isSplitOff = changesOf(event.calendarId, event.recurringEventId ?? "").some((change) => "into" in change && isFrom(change.from, placed(event)));
     if (isSplitOff) return { refused: changedInGoogle(scope)(event.title) };
-    const deletion = deletionOf({ draft: { ...draft, title: event.title }, scope }, crypto.randomUUID());
+    const deletion = deletionOf({ draft: fromEvent(event), scope }, crypto.randomUUID());
     if (scope === "following" && event.recurringEventId && !deletion.copies[0].day) return { refused: t.scope.unreadableDate };
     const next: Pending = { kind: "deleted", token: token + 1, title: event.title, id: deletion.id, account: event.account };
     return { deletion, bar: { prev, next } };
@@ -95,7 +96,9 @@ const attemptFx = attach({
   effect: async (reach, id: string): Promise<Outcome | undefined> => {
     const isStillWaiting = scopeBind(nowFx, { safe: true });
     const now = await nowFx(id);
-    return now && attempted(now, reach, async () => (await isStillWaiting(id)) !== undefined);
+    const outcome = now && (await attempted(now, reach, async () => (await isStillWaiting(id)) !== undefined));
+    // another attempt has ended it meanwhile, as a sign-out sends one that is on its way: this one has nothing to tell
+    return (await isStillWaiting(id)) && outcome;
   },
 });
 /** those Google is asked about now: to take one back would come too late */

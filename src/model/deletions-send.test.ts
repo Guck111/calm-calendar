@@ -676,6 +676,30 @@ describe("how a deletion ended", () => {
     expect(await endedAs(app)).toEqual([app.t.errors.deletedThoughMoved("Dentist", whenOf(14, 12))]);
   });
 
+  it.each<[string, Json, Partial<EventDraft>]>([
+    ["another day of an all-day one", { start: { date: "2030-01-09" }, end: { date: "2030-01-10" } }, { startDate: "2030-01-20", endDate: "2030-01-20" }],
+    ["All day switched on", {}, { allDay: true, startDate: "2030-01-20", endDate: "2030-01-20" }],
+    ["another hour and zone", {}, { startTime: "18:00", endTime: "19:00", timeZone: "Asia/Tokyo" }],
+  ])("what is typed in the form and not saved is not a move: %s", async (_, times, typed) => {
+    Object.assign(google[A][0], times);
+    const app = await start();
+    const dentist = app.find("Dentist");
+    const delivered = async () => {
+      await app.run(app.editor.eventOpened, dentist);
+      await app.run(app.editor.editClicked);
+      await app.run(app.editor.draftChanged, typed);
+      await app.run(app.editor.deleteClicked);
+      await app.dismiss();
+    };
+    isOnline = false;
+    await delivered();
+    const [{ when }] = app.rows().unsent;
+    expect(when).toBe(times.start ? `${formatWeekdayAndDateShort(new Date(2030, 0, 9))}, ${app.t.common.allDay}` : whenOf(9, 9));
+    isOnline = true;
+    await app.refresh();
+    expect([writes(), app.rows()]).toMatchObject([["DELETE d of a@x"], { unsent: [], ended: [] }]);
+  });
+
   it("deleted as it was, or on another device before: no line", async () => {
     expect(await endedAs(await ended(() => {}))).toEqual([]);
     expect(await endedAs(await ended(() => void (google[A] = [{ id: "l", status: "cancelled", summary: "Lunch", start: time(10), end: time(10, 10) }]), "Lunch"))).toEqual([]);
@@ -1396,6 +1420,57 @@ describe("a sign-out", () => {
     isOnline = true;
     await app.signIn(A);
     expect([app.shown(), writes()]).toEqual([["Dentist 9"], []]);
+  });
+
+  /** the first DELETE is on its way when `next` is pressed, and is answered after it */
+  const whileItGoes = async (app: Awaited<ReturnType<typeof start>>, next: () => Promise<unknown>) => {
+    const answers = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let answer!: () => void;
+    const slow = new Promise<void>((done) => (answer = done));
+    let isHeld = false;
+    mocks.google.mockImplementation(async (...args) => {
+      if (args[1] === "DELETE" && !isHeld) {
+        isHeld = true;
+        await slow;
+      }
+      return answers(...args);
+    });
+    const gone = app.dismiss();
+    await vi.waitFor(() => expect(isHeld).toBe(true));
+    const pressed = next();
+    await new Promise((done) => setTimeout(done, 20));
+    answer();
+    await Promise.all([gone, pressed]);
+  };
+
+  it("pressed while the deletion is on its way does not make it a refused one: deleted, though it had been moved", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    Object.assign(google[A][0], { start: time(10), end: time(10, 10) });
+    await app.choose(dentist);
+    await whileItGoes(app, () => app.run(app.auth.signOutClicked, A));
+    expect([writes(), app.rows().unsent, question(app)]).toEqual([["DELETE d of a@x"], [], { account: A, titles: [], ended: [app.t.errors.deletedThoughMoved("Dentist", whenOf(10, 9))] }]);
+  });
+
+  it("pressed while the deletion is on its way, with the second account refusing: its copy is seen", async () => {
+    [google[A], google[B]] = [[event("m", "Planning", 11)], [event("m", "Planning", 11, { organizer: { email: A } })]];
+    refusals = { "m of b@x": FORBIDDEN };
+    const app = await start();
+    await app.choose({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
+    await whileItGoes(app, () => app.run(app.auth.signOutClicked, A));
+    expect([app.shown(), app.rows().unsent, question(app)?.ended]).toEqual([["Planning 11 of b@x"], [], [app.t.errors.deletedInPart("Planning", A, B)]]);
+  });
+
+  it("nor does a save of its series pressed at that moment", async () => {
+    google[A] = [yoga(), { ...event(idOf(14), "Yoga", 14), start: time(14, 12), end: time(14, 13), recurringEventId: "s", originalStartTime: time(14) }];
+    const app = await start();
+    const [first, day] = [app.find("Yoga", 7), app.find("Yoga", 14)];
+    await app.choose(day);
+    Object.assign(google[A][1], { start: time(15, 12), end: time(15, 13) });
+    const recurrence = yoga().recurrence as string[];
+    await whileItGoes(app, () => app.save(first, { title: "Later", recurrence, originalRecurrence: recurrence }, "following"));
+    expect(app.scope.getState(app.editor.$editorError)).toBeNull();
+    expect([app.rows().unsent, app.rows().ended.length, writes()[0]]).toEqual([[], 1, `DELETE ${idOf(14)} of a@x`]);
   });
 
   it("sends what waits first: nothing is asked with the network back, or while the request is on its way", async () => {

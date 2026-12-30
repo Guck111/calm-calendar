@@ -6,12 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 import { type RawEvent, toCalendarEvent } from "@/shared/api/google-events";
 import { afterEarlierWrites } from "@/shared/api/write-queue";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
-import { fetchStatusFx } from "./auth";
+import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $deletions, $waiting, deletionTakenBack, readDeletionsFx, withoutDeleted } from "./deletions";
-import "./deletions-send";
+import { $signOutQuestion, signOutCancelled, signOutConfirmed } from "./deletions-send";
 import { deleteRequested } from "./editor";
-import { fromEvent } from "./event-draft";
 import { copiesLagFx, fetchEventsFx } from "./events";
 import { $undo, undoClicked, undoDismissed, undoTimerFx } from "./undo-bar";
 import { $unsentList } from "./unsent";
@@ -94,13 +93,15 @@ const theApp = (world: World): Subject => {
   google.world = world;
   google.disk = new Map();
   google.page++;
-  const accounts = () => ["a@x", "b@x"].map((email) => account(email, world.signedIn.some((active) => active === email)));
+  let signedOut: string[] = [];
+  const accounts = () => ["a@x", "b@x"].filter((email) => !signedOut.includes(email)).map((email) => account(email, world.signedIn.some((active) => active === email)));
   const listed = Object.entries({ "a@x": ["a@x", "sport"], "b@x": ["b@x"] }).flatMap(([email, ids]) =>
     ids.map((googleId) => ({ id: `${email}\u0000${googleId}`, googleId, account: email, name: googleId, selected: true, accessRole: "owner" }) as Calendar));
   const started = () => fork({
     handlers: [
       [undoTimerFx, () => -1],
       [copiesLagFx, () => undefined],
+      [signOutFx, async (email: string) => void signedOut.push(email)],
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accounts() })],
       [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
       [fetchCalendarsFx, async ({ accounts: asked }: { accounts: string[] }) => {
@@ -123,7 +124,7 @@ const theApp = (world: World): Subject => {
         return { id, calendarId, recurringEventId, own: true as const, notifiesGuests: organizerSelf !== false };
       });
       const event = eventOf(e);
-      press(deleteRequested)({ draft: { ...fromEvent(event), guests: event.organizerSelf === false ? undefined : [], alsoIn }, scope: days, event });
+      press(deleteRequested)({ scope: days, event: { ...event, alsoIn } });
       return true;
     },
     undo: async () => {
@@ -138,6 +139,17 @@ const theApp = (world: World): Subject => {
       if (row) press(deletionTakenBack)(row.id);
       await settle();
       return row !== undefined;
+    },
+    signOut: async (email, confirms) => {
+      press(signOutClicked)(email);
+      for (let i = 0; i < 12; i++) await settle();
+      if (scope.getState($signOutQuestion)) press(confirms ? signOutConfirmed : signOutCancelled)();
+      await settle();
+      const isOut = signedOut.includes(email);
+      signedOut = [];
+      press(fetchStatusFx)();
+      await settle();
+      return isOut;
     },
     restart: async () => {
       // the design names it as a loss: taken back or over, and the full disk has not taken it
