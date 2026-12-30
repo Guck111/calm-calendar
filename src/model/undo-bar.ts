@@ -92,7 +92,7 @@ export const barTaken = createEvent<string>();
 $pending.on(barTaken, (p, id) => ((p as Partial<Deleted> | null)?.id === id ? null : p));
 
 /** the bar goes with its account */
-const barSignedOut = sample({
+export const barSignedOut = sample({
   clock: signOutFx.done,
   source: $pending,
   fn: (p, { params: account }) => (p && (!account || eventAccount(p) === account) ? p : undefined),

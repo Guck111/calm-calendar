@@ -22,7 +22,7 @@ import { type Ended, overText } from "./deletion-text";
 import { $deletions, $ended, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted, type Waiting } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
-import { $pending, $token, barTaken, committed, started, undone, type Deleted, type Pending } from "./undo-bar";
+import { $pending, $token, barSignedOut, barTaken, committed, started, undone, type Deleted, type Pending } from "./undo-bar";
 
 // --- chosen and taken back ---
 
@@ -122,7 +122,8 @@ endedNow.filter({ fn: ({ over }) => over.why === "moved" || over.why === "change
 
 // --- one after another ---
 
-export const barEnded = committed.filterMap((p) => (p?.kind === "deleted" ? p.id : undefined));
+// a bar that goes with its account ends too: the deletion may go on from another one
+export const barEnded = merge([committed, barSignedOut]).filterMap((p) => (p?.kind === "deleted" ? p.id : undefined));
 const calendarsCame = sample({
   clock: accountsAnswered,
   source: { deletions: $deletions, pending: $pending },

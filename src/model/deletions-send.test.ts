@@ -1529,6 +1529,20 @@ describe("a sign-out", () => {
     expect(question(app)).toEqual({ account: A, titles: [], ended: [app.t.errors.deleteDroppedAsSingle("Yoga")] });
   });
 
+  it("ends the bar of a deletion that goes on from the organizer's account: without a network it has its row", async () => {
+    [google[A], google[B]] = [[event("m", "Planning", 11, { organizer: { email: B } })], [event("m", "Planning", 11)]];
+    const app = await start();
+    const meeting = app.find("Planning");
+    isOnline = false;
+    await app.choose({ ...meeting, organizerSelf: false, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: true }] });
+    await app.run(app.auth.signOutClicked, A);
+    expect([question(app), app.scope.getState(app.bar.$undo)]).toEqual([null, null]);
+    expect(app.rows().unsent).toMatchObject([{ title: "Planning", text: app.t.unsent.waitsForNetwork, canReturn: true }]);
+    isOnline = true;
+    await app.refresh();
+    expect([writes(), app.rows().unsent]).toEqual([["DELETE m of b@x"], []]);
+  });
+
   it("leaves the bar of another account's deletion alone: it can still be undone", async () => {
     google[B] = [event("w", "Walk", 11)];
     const app = await start();
