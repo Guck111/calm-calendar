@@ -71,7 +71,7 @@ fn is_in_calendar(text: &str) -> Option<time::Date> {
 /// The link for a notification about this day, without one about today. None: Windows would not bring it to this run of
 /// the app, and only a click on the pop-up can be heard, as `toast::show` does without a link
 pub fn to<R: Runtime>(app: &AppHandle<R>, day: Option<&str>) -> Option<String> {
-    let scheme = if crate::autostart::is_packaged(app) { PACKAGED } else { INSTALLED };
+    let scheme = if crate::autostart::has_manifest(app) { PACKAGED } else { INSTALLED };
     if !windows_side::reaches_this_run(scheme) {
         return None;
     }
@@ -113,20 +113,12 @@ mod windows_side {
     use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION_TYPE, TOKEN_QUERY, TokenElevationType, TokenElevationTypeFull};
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
-    fn key_of(scheme: &str) -> String {
-        format!(r"Software\Classes\{scheme}")
-    }
-
-    fn command_key(scheme: &str) -> String {
-        format!(r"{}\shell\open\command", key_of(scheme))
-    }
-
     fn own_command() -> std::io::Result<String> {
         Ok(format!("\"{}\" \"%1\"", std::env::current_exe()?.display()))
     }
 
     fn is_ours(scheme: &str) -> bool {
-        let registered = CURRENT_USER.open(command_key(scheme)).and_then(|key| key.get_string(""));
+        let registered = CURRENT_USER.open(format!(r"Software\Classes\{scheme}\shell\open\command")).and_then(|key| key.get_string(""));
         own_command().is_ok_and(|own| registered.is_ok_and(|registered| registered.eq_ignore_ascii_case(&own)))
     }
 
@@ -137,17 +129,17 @@ mod windows_side {
         }
         let own = own_command()?;
         let write = || -> windows_registry::Result<()> {
-            let key = CURRENT_USER.create(key_of(scheme))?;
+            let key = CURRENT_USER.create(format!(r"Software\Classes\{scheme}"))?;
             key.set_string("", "URL:Calm Calendar")?;
             key.set_string("URL Protocol", "")?;
-            CURRENT_USER.create(command_key(scheme))?.set_string("", &own)
+            key.create(r"shell\open\command")?.set_string("", &own)
         };
         write().map_err(|e| crate::error::Error::other(e.to_string()))
     }
 
     /// Windows starts the app of a link with the rights of the taskbar, and does not let it write to one that a person
     /// started as administrator
-    fn has_more_rights_than_the_taskbar() -> bool {
+    pub fn has_more_rights_than_the_taskbar() -> bool {
         let mut token: HANDLE = std::ptr::null_mut();
         let mut kind: TOKEN_ELEVATION_TYPE = 0;
         let mut size = 0;
@@ -336,6 +328,8 @@ mod tests {
         windows_side::register(&test.0).unwrap();
         let exe = std::env::current_exe().unwrap();
         assert_eq!(command.get_string("").unwrap(), format!("\"{}\" \"%1\"", exe.display()));
+        assert_eq!(windows_side::reaches_this_run(&test.0), !windows_side::has_more_rights_than_the_taskbar());
+        assert_eq!(windows_side::reaches_this_run(PACKAGED), !windows_side::has_more_rights_than_the_taskbar());
         assert_eq!(windows_registry::CURRENT_USER.open(&classes).unwrap().get_string("URL Protocol").unwrap(), "");
     }
 }

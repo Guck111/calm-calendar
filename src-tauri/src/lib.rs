@@ -1094,6 +1094,22 @@ mod tests {
     }
 
     #[test]
+    fn a_start_by_a_link_opens_its_day_once_the_windows_are_there_and_not_again_after_an_update() {
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("link::register(app.handle());"));
+        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("if let Some(day) = launch.day.filter(|_| !restarted) {\n                link::opened(app.handle(), Some(day));"));
+    }
+
+    #[test]
+    fn no_other_code_reads_the_arguments_a_link_may_have_brought() {
+        for source in [include_str!("lib.rs"), include_str!("updater.rs"), include_str!("windowing.rs"), include_str!("desktop.rs"), include_str!("restart.rs")] {
+            let code = source.split("\nmod tests {").next().unwrap();
+            assert!(!code.contains("env::args"));
+        }
+    }
+
+    #[test]
     fn the_window_shows_after_an_update_and_the_updater_and_statistics_start_after_autostart_is_known() {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));

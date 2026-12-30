@@ -130,6 +130,11 @@ pub fn is_packaged<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.try_state::<Autostart>().is_none_or(|autostart| packaged_for_updates(autostart.package))
 }
 
+/// Windows said that the process runs from a package, so what its manifest registers is there
+pub fn has_manifest<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.try_state::<Autostart>().is_some_and(|autostart| starts_by_task(autostart.package))
+}
+
 /// Windows' answer to "does this process run from a package"; None: it gave no clear one
 type PackageAnswer = Option<bool>;
 
@@ -434,5 +439,13 @@ mod tests {
         assert!(!is_packaged(app_with(None, Some(false)).handle()));
         assert!(is_packaged(app_with(None, None).handle()));
         assert!(is_packaged(tauri::test::mock_app().handle()));
+    }
+
+    #[test]
+    fn the_manifest_counts_only_when_windows_said_there_is_a_package() {
+        assert!(has_manifest(app_with(None, Some(true)).handle()));
+        for app in [app_with(None, Some(false)), app_with(None, None), tauri::test::mock_app()] {
+            assert!(!has_manifest(app.handle()));
+        }
     }
 }
