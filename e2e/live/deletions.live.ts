@@ -121,67 +121,68 @@ describe("a deletion at once, against real Google", () => {
   });
 });
 
+type Changed = [string, "single" | "moved", Scope];
 describe("deleted without a network and changed in Google meanwhile, against real Google", () => {
   it("a single event moved to another hour goes, and the person is told where it was", async () => {
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled("deletion offline: moved to another hour"));
-    const it = { event: () => stands(own.primary, event.id) };
-    await seen("before", it);
+    const held = { event: () => stands(own.primary, event.id) };
+    await seen("before", held);
     const app = await start(day);
     await deletedOffline(app, app.find(event.id), async () => {
       const at = (hour: number) => ({ dateTime: `${day}T${hour}:00:00`, timeZone: "America/New_York" });
       await patchEvent(own.primary, event.id, { start: at(14), end: at(15) });
-      await seen("moved", it);
+      await seen("moved", held);
     });
-    expect([await seen("after", it), app.ended()]).toEqual([{ event: "cancelled" }, ["rescheduled"]]);
+    expect([await seen("after", held), app.ended()]).toEqual([{ event: "cancelled" }, ["rescheduled"]]);
   });
 
   it("a single event made a series stays, with the reason", async () => {
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled("deletion offline: made a series"));
-    const it = { event: () => stands(own.primary, event.id) };
-    await seen("before", it);
+    const held = { event: () => stands(own.primary, event.id) };
+    await seen("before", held);
     const app = await start(day);
     let changed: unknown;
     await deletedOffline(app, app.find(event.id), async () => {
       await patchEvent(own.primary, event.id, { recurrence: ["RRULE:FREQ=WEEKLY;COUNT=3"] });
-      changed = await seen("made a series", it);
+      changed = await seen("made a series", held);
     });
-    expect([await seen("after", it), app.ended(), app.rows().unsent]).toEqual([changed, ["series"], []]);
+    expect([await seen("after", held), app.ended(), app.rows().unsent]).toEqual([changed, ["series"], []]);
     expect(String((changed as { event: string }).event)).toMatch(/ series$/);
   });
 
-  it.each<[string, "single" | "moved", Scope]>([["made a single event", "single", "this"], ["moved to another hour", "moved", "this"], ["moved to another hour, with the following days", "moved", "following"]])("a day of a series %s stays, with the reason", async (what, why, days) => {
+  it.each<Changed>([["made a single event", "single", "this"], ["moved to another hour", "moved", "this"], ["moved to another hour, with the following days", "moved", "following"]])("a day of a series %s stays, with the reason", async (what, why, days) => {
     const day = nextWeek();
     const series = await weekly(day, `deletion offline: a series ${what}`);
-    const it = { series: () => stands(own.primary, series.id), days: async () => (await instances(series)).filter((e) => e.status !== "cancelled").length };
-    await seen("before", { series: it.series, days: it.days });
+    const held = { series: () => stands(own.primary, series.id), days: async () => (await instances(series)).filter((e) => e.status !== "cancelled").length };
+    await seen("before", { series: held.series, days: held.days });
     const second = (await instances(series))[1].id;
     const app = await start(plus(day, 7));
     let changed: unknown;
     await deletedOffline(app, app.find(second), async () => {
       const at = (hour: number) => ({ dateTime: `${day}T${hour}:00:00`, timeZone: "America/New_York" });
       await patchSeries(series, why === "single" ? { recurrence: [] } : { start: at(13), end: at(14) });
-      changed = await seen("changed", why === "single" ? { series: it.series } : it);
+      changed = await seen("changed", why === "single" ? { series: held.series } : held);
     }, days);
-    expect(await seen("after", why === "single" ? { series: it.series } : it)).toEqual(changed);
+    expect(await seen("after", why === "single" ? { series: held.series } : held)).toEqual(changed);
     expect([app.ended(), app.rows().unsent]).toEqual([[why], []]);
   });
 
   it.each([["as the calendar gives it", undefined], ["by the clock of New York", "America/New_York"], ["by the clock of Tokyo", "Asia/Tokyo"]])("moved to another calendar it stays there, with the reason: %s", async (_, zone) => {
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled("deletion offline: moved to another calendar"));
-    const it = { before: () => stands(own.primary, event.id), team: () => stands(own.team, event.id) };
-    const before = await seen("before", it);
+    const held = { before: () => stands(own.primary, event.id), team: () => stands(own.team, event.id) };
+    const before = await seen("before", held);
     const app = await start(day);
     await deletedOffline(app, app.find(event.id), async () => {
       await moveEvent(own.primary, event.id, own.team);
-      await seen("moved", it);
+      await seen("moved", held);
       computer.zone = zone;
     });
     computer.zone = undefined;
     expect(app.ended()).toEqual(["calendar"]);
-    expect(await seen("after", it)).toEqual({ before: "cancelled", team: before.before });
+    expect(await seen("after", held)).toEqual({ before: "cancelled", team: before.before });
   });
 });
 
@@ -189,8 +190,8 @@ describe("taken back or refused, against real Google", () => {
   it("Restore before the network is back: nothing goes", async () => {
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled("deletion offline: restored"));
-    const it = { event: () => stands(own.primary, event.id) };
-    const before = await seen("before", it);
+    const held = { event: () => stands(own.primary, event.id) };
+    const before = await seen("before", held);
     const app = await start(day);
     await offline(async () => {
       await app.remove(app.find(event.id));
@@ -199,14 +200,14 @@ describe("taken back or refused, against real Google", () => {
     expect(app.isShown(event.id)).toBe(true);
     await app.refresh();
     await (await start(day)).refresh();
-    expect([await seen("after", it), computer.disk.size]).toEqual([before, 0]);
+    expect([await seen("after", held), computer.disk.size]).toEqual([before, 0]);
   });
 
   it("a sign-out that loses the deletion: nothing goes, after a new sign-in either", async () => {
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled("deletion offline: signed out"));
-    const it = { event: () => stands(own.primary, event.id) };
-    const before = await seen("before", it);
+    const held = { event: () => stands(own.primary, event.id) };
+    const before = await seen("before", held);
     const app = await start(day);
     await offline(async () => {
       await app.remove(app.find(event.id));
@@ -218,7 +219,7 @@ describe("taken back or refused, against real Google", () => {
     computer.accounts = [fence.account];
     const again = await start(day);
     await again.refresh();
-    expect([await seen("after", it), again.isShown(event.id)]).toEqual([before, true]);
+    expect([await seen("after", held), again.isShown(event.id)]).toEqual([before, true]);
   });
 
   it("what the account may not delete is refused, hidden with its row, and seen again after Restore", async () => {
@@ -228,14 +229,14 @@ describe("taken back or refused, against real Google", () => {
     const { listEvents } = await import("@/shared/api/calendar");
     const { calendarRef } = await import("@/shared/api/ref");
     const [holiday] = await listEvents(calendarRef(fence.account, holidays), { start: new Date(`${day}T00:00:00`), end: new Date(`${plus(day, 1)}T00:00:00`) });
-    const it = { holiday: () => stands(holidays, holiday.id) };
-    const before = await seen("before", it);
+    const held = { holiday: () => stands(holidays, holiday.id) };
+    const before = await seen("before", held);
     await app.remove(holiday);
     expect(app.rows().unsent).toMatchObject([{ isRefused: true, canReturn: true }]);
     await app.refresh();
     expect(app.rows().unsent).toHaveLength(1);
     await app.restore(app.rows().unsent[0].id);
-    expect([await seen("after", it), app.rows().unsent, computer.disk.size]).toEqual([before, [], 0]);
+    expect([await seen("after", held), app.rows().unsent, computer.disk.size]).toEqual([before, [], 0]);
   });
 });
 
@@ -244,38 +245,38 @@ describe.skipIf(!hasAllAccounts)("a meeting of two test accounts, against real G
     const guestCalendar = await secondAccount();
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled(title), { attendees: [{ email: guestCalendar }, { email: fence.account, responseStatus: "accepted" }] });
-    const it = { organizer: () => stands(own.primary, event.id), guest: () => stands(guestCalendar, event.id, guestCalendar) };
+    const held = { organizer: () => stands(own.primary, event.id), guest: () => stands(guestCalendar, event.id, guestCalendar) };
     // the copy of a guest comes some seconds later
-    await vi.waitFor(async () => expect(await it.guest()).toMatch(/^confirmed/), { timeout: 60_000, interval: 3_000 });
-    return { day, event, guest: guestCalendar, it, before: await seen("before", it) };
+    await vi.waitFor(async () => expect(await held.guest()).toMatch(/^confirmed/), { timeout: 60_000, interval: 3_000 });
+    return { day, event, guest: guestCalendar, held, before: await seen("before", held) };
   };
-  const goneAtGuest = (it: { guest: () => Promise<string> }) => vi.waitFor(async () => expect(await it.guest()).toBe("cancelled"), { timeout: 60_000, interval: 3_000 });
+  const goneAtGuest = (held: { guest: () => Promise<string> }) => vi.waitFor(async () => expect(await held.guest()).toBe("cancelled"), { timeout: 60_000, interval: 3_000 });
 
   it("the organizer deletes it: it goes from both", async () => {
-    const { day, event, it } = await meeting("deletion: a meeting, by its organizer");
+    const { day, event, held } = await meeting("deletion: a meeting, by its organizer");
     const app = await start(day);
     await app.remove(app.find(event.id));
-    await goneAtGuest(it);
-    expect(await seen("after", it)).toEqual({ organizer: "cancelled", guest: "cancelled" });
+    await goneAtGuest(held);
+    expect(await seen("after", held)).toEqual({ organizer: "cancelled", guest: "cancelled" });
   });
 
   it("the guest deletes it: it goes from the guest's calendar alone", async () => {
-    const { day, event, guest, it, before } = await meeting("deletion: a meeting, by its guest");
+    const { day, event, guest, held, before } = await meeting("deletion: a meeting, by its guest");
     computer.accounts = [guest];
     const app = await start(day);
     await app.remove(app.find(event.id, guest));
-    expect(await seen("after", it)).toEqual({ organizer: before.organizer, guest: "cancelled" });
+    expect(await seen("after", held)).toEqual({ organizer: before.organizer, guest: "cancelled" });
   });
 
   it("both accounts are in the app: one deletion takes both copies", async () => {
-    const { day, event, guest, it } = await meeting("deletion: a meeting of two own accounts");
+    const { day, event, guest, held } = await meeting("deletion: a meeting of two own accounts");
     computer.accounts = [guest, fence.account];
     const app = await start(day);
     const shown = app.isShown(event.id) ? [guest, fence.account].flatMap((account) => { try { return [app.find(event.id, account)]; } catch { return []; } }) : [];
     expect(shown.length).toBeGreaterThan(0);
     await app.remove(shown[0]);
-    await goneAtGuest(it);
-    expect(await seen("after", it)).toEqual({ organizer: "cancelled", guest: "cancelled" });
+    await goneAtGuest(held);
+    expect(await seen("after", held)).toEqual({ organizer: "cancelled", guest: "cancelled" });
     expect([app.rows().unsent, computer.disk.size]).toEqual([[], 0]);
   });
 });
