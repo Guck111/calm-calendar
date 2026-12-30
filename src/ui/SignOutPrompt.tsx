@@ -25,7 +25,7 @@ const Question = ({ account, titles, ended }: SignOutQuestion) => {
         </div>
         <div className={s.actions}>
           <Button danger variant="ghost" onClick={() => confirm()}>
-            {t.accounts.signOutAndLose}
+            {titles.length > 0 ? t.accounts.signOutAndLose : t.sidebar.signOut}
           </Button>
           <Button variant="primary" onClick={() => cancel()} autoFocus>
             {t.accounts.staySignedIn}

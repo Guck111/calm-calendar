@@ -64,4 +64,7 @@ it("tells how the deletions sent for it ended, with what is lost or alone", () =
   cleanup();
   ask([], "me@x", ["Yoga stayed"]);
   expect(screen.getByRole("alertdialog").querySelector("#sign-out-text")?.textContent).toBe("Yoga stayed");
+  // nothing is lost by it
+  expect(screen.queryByRole("button", { name: "Sign out anyway" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
 });

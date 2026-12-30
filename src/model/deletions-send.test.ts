@@ -1309,6 +1309,27 @@ describe("a sign-out", () => {
     expect([signedOut.mock.calls, disk.size]).toEqual([[[A]], 0]);
   });
 
+  it("asks though the app itself fails to send", async () => {
+    vi.doMock("@/shared/api/deletion-send", () => ({ sendDeletion: () => Promise.reject(new Error("a bug")) }));
+    onTestFinished(() => void vi.doUnmock("@/shared/api/deletion-send"));
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)).toEqual({ account: A, titles: ["Dentist"], ended: [] });
+  });
+
+  it("tells once of two days that ended with the same words", async () => {
+    google[A] = [yoga()];
+    const app = await start();
+    const days = [14, 21].map((day) => app.find("Yoga", day));
+    isOnline = false;
+    for (const day of days) await app.remove(day);
+    delete google[A][0].recurrence;
+    isOnline = true;
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)).toEqual({ account: A, titles: [], ended: [app.t.errors.deleteDroppedAsSingle("Yoga")] });
+  });
+
   it("does not name what was taken back, though the disk is full", async () => {
     const app = await start();
     const dentist = app.find("Dentist");

@@ -217,7 +217,8 @@ sample({ clock: askedToSignOut.filterMap(({ barId }) => barId), target: barTaken
 const beforeSignOutFx = createEffect(async ({ ids }: { account: string | void; ids: string[] }): Promise<string[]> => {
   const ended: string[] = [];
   for (const id of ids) {
-    const outcome = await attemptFx(id);
+    // an error of the app itself does not keep the person signed in: the question names what still waits
+    const outcome = await attemptFx(id).catch((e: unknown) => logError("a deletion is not sent before a sign-out", e));
     if (outcome?.left?.over) ended.push(id);
     if (outcome?.errors.some(isTransient)) break;
   }
@@ -230,7 +231,8 @@ const readyToSignOut = sample({
   fn: ({ deletions, ended }, { params: { account }, result }): SignOutQuestion => ({
     account,
     titles: deletions.filter(isLostWith(account)).map(({ before }) => titleOf(before)),
-    ended: ended.filter(({ id, copies }) => result.includes(id) && copies.some(isOf(account))).map(overText),
+    // days of one series may have ended with the same words
+    ended: [...new Set(ended.filter(({ id, copies }) => result.includes(id) && copies.some(isOf(account))).map(overText))],
   }),
 });
 const isAsked = ({ titles, ended }: SignOutQuestion): boolean => titles.length + ended.length > 0;
