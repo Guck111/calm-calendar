@@ -774,6 +774,19 @@ describe("event form", () => {
       over.remove();
     });
 
+    it("while the start date was empty, so the form had no repeat field, does not lose the next request", async () => {
+      const fail = await saved({ field: "repeat" });
+      const start = screen.getByLabelText("Start date") as HTMLInputElement;
+      const day = start.value;
+      type(start, "");
+      expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
+      await fail();
+      type(start, day);
+      fireEvent.click(button("Save"));
+      await act(async () => void fireEvent.click(button("This and following events")));
+      expect(document.activeElement).toBe(repeat());
+    });
+
     it("gives the focus to the repeat field once the rule of the series is loaded", async () => {
       let load!: () => void;
       const fail = await saved({ field: "repeat" }, { seriesLater: new Promise<void>((done) => (load = done)) });

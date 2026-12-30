@@ -178,9 +178,11 @@ const useAskedAgain = (field: RefObject<HTMLSelectElement | null>, loading: bool
   const [asked, setAsked] = useState(false);
   useEffect(() => repeatRefused.watch(() => setAsked(true)), []);
   useEffect(() => {
-    const select = field.current;
-    if (!asked || loading || !select) return;
+    if (!asked || loading) return;
     setAsked(false);
+    const select = field.current;
+    // no date, no field
+    if (!select) return;
     select.labels[0].scrollIntoView({ block: "nearest" });
     if (topWindow()?.contains(select) && !isTyping(document.activeElement)) select.focus({ preventScroll: true });
   }, [asked, loading, field]);
