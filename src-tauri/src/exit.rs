@@ -96,16 +96,17 @@ mod tests {
         let link = Copied { app: app.clone(), saved_when_taken_off: saved_when_taken_off.clone() };
         auth.copy_sign_in_link(move |_| Some(Box::new(link) as Box<dyn CopiedLink>));
         crate::counted(&app, telemetry::Op::SettingsSave, &crate::error::Error::Timeout);
-        let worker = app.clone();
-        let working = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            worker.work();
-        });
         let dir = std::env::temp_dir().join(format!("calm-calendar-exit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mine = Mine::default();
         mine.open(&dir);
         assert!(mine.read().is_ok());
+        // from here on it is a matter of time: a slow disk has had its turn
+        let worker = app.clone();
+        let working = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            worker.work();
+        });
         prepare(&app, &mine, &auth);
         assert!(mine.read().is_err());
         std::fs::remove_dir_all(&dir).unwrap();
