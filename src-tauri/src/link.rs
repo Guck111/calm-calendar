@@ -8,8 +8,9 @@
 //! the calendar, and a start with any other link ends at once. With the right one the app runs as if it had no arguments.
 
 use crate::desktop::{MainWindow, show_main};
-use tauri::utils::{config::BundleType, platform::bundle_type};
-use tauri::{AppHandle, Env, Runtime};
+use tauri::Env;
+#[cfg(windows)]
+use tauri::{AppHandle, Runtime, utils::{config::BundleType, platform::bundle_type}};
 
 /// Each way of installing the app has a link of its own: with several on a computer, none takes or removes the link of
 /// another, and Windows does not ask which one to open. The uninstallers and the manifest name them too
@@ -73,6 +74,7 @@ fn is_in_calendar(text: &str) -> Option<time::Date> {
 }
 
 /// The link of this copy of the app; a build that is not installed has none
+#[cfg(windows)]
 fn scheme_of(bundle: Option<BundleType>, packaged: bool) -> Option<&'static str> {
     match bundle {
         _ if packaged => Some(PACKAGE),
@@ -82,17 +84,20 @@ fn scheme_of(bundle: Option<BundleType>, packaged: bool) -> Option<&'static str>
     }
 }
 
+#[cfg(windows)]
 fn own_scheme<R: Runtime>(app: &AppHandle<R>) -> Option<&'static str> {
     scheme_of(bundle_type(), crate::autostart::has_manifest(app))
 }
 
 /// The link for a notification about this day. None: Windows would not bring it to this run of the app, and only a click
 /// on the pop-up can be heard (`toast::show`)
+#[cfg(windows)]
 pub fn to<R: Runtime>(app: &AppHandle<R>, day: Option<&str>) -> Option<String> {
     let scheme = own_scheme(app).filter(|scheme| windows_side::reaches_this_run(scheme))?;
     link(scheme, day?)
 }
 
+#[cfg(windows)]
 fn link(scheme: &str, day: &str) -> Option<String> {
     is_day(day).then(|| format!("{scheme}{OPEN_DAY}{day}"))
 }
@@ -114,6 +119,7 @@ pub fn opened(app: &impl MainWindow, day: Option<String>) {
 }
 
 /// The installed app registers its link at each start; the package has it in its manifest
+#[cfg(windows)]
 pub fn register<R: Runtime>(app: &AppHandle<R>) {
     let Some(scheme) = own_scheme(app).filter(|scheme| *scheme != PACKAGE) else { return };
     if let Err(e) = windows_side::register(scheme) {
@@ -174,17 +180,6 @@ mod windows_side {
 
     pub fn reaches_this_run(scheme: &str) -> bool {
         (scheme == super::PACKAGE || is_ours(scheme)) && !has_more_rights_than_the_taskbar()
-    }
-}
-
-#[cfg(not(windows))]
-mod windows_side {
-    pub fn register(_scheme: &str) -> crate::error::Result<()> {
-        Ok(())
-    }
-
-    pub fn reaches_this_run(_scheme: &str) -> bool {
-        false
     }
 }
 

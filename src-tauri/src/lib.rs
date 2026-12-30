@@ -698,6 +698,7 @@ pub fn run() {
             let start = windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);
             // statistics read the autostart switch of this run and count its failure once they are set up
             let autostart = autostart::setup(app.handle());
+            #[cfg(windows)]
             link::register(app.handle());
             telemetry::setup(app.handle(), first_run, start.at_sign_in);
             if let Err(e) = autostart {
