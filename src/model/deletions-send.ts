@@ -164,7 +164,7 @@ const dueInFx = attach({
       state === "waiting" && day?.series === recurringEventId && sameCalendar(copy.calendarId, calendarId);
     const from = ({ copies: [{ day }] }: Deletion): number => Number(new Date(Object.values((day as NonNullable<typeof day>).from)[0] as string | number));
     const later = ({ scope }: Deletion): number => Number(scope !== "following");
-    return waiting.flatMap(({ deletion, leaves }) => (!leaves && deletion.copies.some(isInSeries) ? [deletion] : [])).sort((a, b) => later(a) - later(b) || from(a) - from(b));
+    return waiting.flatMap(({ deletion, leaves }) => (!leaves && !deletion.over && deletion.copies.some(isInSeries) ? [deletion] : [])).sort((a, b) => later(a) - later(b) || from(a) - from(b));
   },
 });
 const sendDeletionsOf = async (series: Placed): Promise<void> => {

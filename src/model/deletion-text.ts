@@ -12,7 +12,7 @@ const inWords = (from: From): string =>
 export type Ended = Deletion & { over: NonNullable<Deletion["over"]> };
 export const overText = ({ before, copies, over }: Ended): string => {
   const title = titleOf(before);
-  const accountsOf = (state: "done" | "needs_you") => copies.filter((copy) => copy.state === state).map(({ calendarId }) => splitRef(calendarId).account).join(", ");
+  const accountsOf = (isDone: boolean) => copies.filter(({ state }) => (state === "done") === isDone).map(({ calendarId }) => splitRef(calendarId).account).join(", ");
   const when = inWords(over.to ?? before.from);
   const texts: Record<typeof over.why, () => string> = {
     series: () => t.errors.deleteDroppedAsSeries(title),
@@ -20,8 +20,9 @@ export const overText = ({ before, copies, over }: Ended): string => {
     changed: () => t.errors.deleteDroppedAsChanged(title),
     calendar: () => t.errors.deleteDroppedToCalendar(title),
     moved: () => t.errors.deleteDroppedAsMoved(title, when),
-    partly: () => t.errors.deletedInPart(title, accountsOf("done"), accountsOf("needs_you")),
+    partly: () => t.errors.deletedInPart(title, accountsOf(true), accountsOf(false)),
     rescheduled: () => t.errors.deletedThoughMoved(title, when),
   };
-  return texts[over.why]();
+  const isAnother = over.why !== "partly" && over.why !== "rescheduled";
+  return isAnother && copies.some(({ state }) => state === "done") ? t.errors.deletedNotEverywhere(title, accountsOf(true), accountsOf(false)) : texts[over.why]();
 };

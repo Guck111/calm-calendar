@@ -136,6 +136,13 @@ describe("a single event", () => {
     expect(await send([single])).toEqual({ ...done(), ends: {} });
   });
 
+  // seen live on 2026-12-29 as 2000-01-01T01:00:00+01:00: the same moment by the clock of the calendar
+  it.each(["2000-01-01T00:00:00Z", "2000-01-01T01:00:00+01:00", "1999-12-31T16:00:00-08:00"])("moved to another calendar is another one: Google marks it with %s", async (dateTime) => {
+    answers["GET e"] = { id: "e", status: "cancelled", start: { dateTime, timeZone: "UTC" } };
+    expect(await send([single])).toEqual({ ...done(), ends: { other: { why: "calendar" } } });
+    expect(writes()).toEqual([]);
+  });
+
   it("taken back while it was read is not deleted", async () => {
     google[A] = [event(11)];
     expect(await send([single], "this", { isWanted: () => false })).toEqual(done());

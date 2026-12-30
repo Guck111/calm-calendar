@@ -120,6 +120,7 @@ export const uk: Dict = {
     deleteDroppedAsChanged: (title: string) => `Подію «${title}» не видалено: серію змінили в Google`,
     deleteDroppedToCalendar: (title: string) => `Подію «${title}» не видалено: її перенесли в інший календар`,
     deletedInPart: (title: string, done: string, left: string) => `Подію «${title}» видалено в ${done}, але не в ${left}: Google не дозволив`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `Подію «${title}» видалено в ${done}, але не в ${left}: там тепер інша подія`,
     deletedThoughMoved: (title: string, when: string) => `Подію «${title}» видалено. У Google її переносили: ${when}`,
     accountsFailed: (emails: string) => `Не завантажилися календарі облікового запису: ${emails}`,
   },

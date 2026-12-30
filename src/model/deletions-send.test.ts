@@ -627,6 +627,18 @@ describe("how a deletion ended", () => {
       expect([await endedAs(app), app.shown(), writes(), disk.size]).toEqual([[], ["Dentist 9"], [], 0]);
     });
 
+  it("deleted in one account, and another event stands in the other by the time that one answers: the line says where it is gone", async () => {
+    const meeting = event("m", "Planning", 11, { organizer: { email: "boss@x" } });
+    [google[A], google[B]] = [[meeting], [{ ...meeting }]];
+    const app = await start();
+    const chosen = app.find("Planning");
+    await app.signIn(A);
+    await app.remove({ ...chosen, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
+    google[B][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    await app.signIn(A, B);
+    expect(await endedAs(app)).toEqual([app.t.errors.deletedNotEverywhere("Planning", A, B)]);
+  });
+
   it("a series whose dates were changed so that it cannot be cut there, and one made all-day", async () => {
     google[A] = [yoga()];
     const app = await start();
@@ -841,6 +853,18 @@ describe("a save of a series", () => {
     isOnline = true;
     await app.save(first, { title: "Yoga at the park", recurrence, originalRecurrence: recurrence }, "following");
     expect([app.scope.getState(app.bar.$undo)?.title, writes()[0]]).toEqual(["Lunch", `DELETE ${idOf(14)} of a@x`]);
+  });
+
+  it.each<[string, () => void]>([
+    ["moved to another hour", () => void Object.assign(google[A][0], { start: time(7, 12), end: time(7, 13) })],
+    ["left alone, as its deletion is refused", () => void (refusals = { [idOf(14)]: FORBIDDEN })],
+  ])("is made when the deletion of its day has come to an end: %s", async (_, change) => {
+    const { app, saveAll } = await waitsFor([[14, "this"]]);
+    change();
+    isOnline = true;
+    await saveAll();
+    expect(app.scope.getState(app.editor.$editorError)).toBeNull();
+    expect(writes().at(-1)).toBe("PATCH s of a@x");
   });
 
   it("is not made when one of them cannot go, and says why", async () => {

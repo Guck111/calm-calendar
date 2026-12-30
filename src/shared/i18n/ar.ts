@@ -112,6 +112,7 @@ export const ar: Dict = {
     deleteDroppedAsChanged: (title: string) => `لم يُحذف «${title}»: تم تغيير السلسلة في Google`,
     deleteDroppedToCalendar: (title: string) => `لم يُحذف «${title}»: تم نقله إلى تقويم آخر`,
     deletedInPart: (title: string, done: string, left: string) => `حُذف «${title}» في ${done} ولم يُحذف في ${left}: لم يسمح Google بذلك`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `حُذف «${title}» في ${done} ولم يُحذف في ${left}: يوجد هناك الآن حدث آخر`,
     deletedThoughMoved: (title: string, when: string) => `حُذف «${title}». وكان قد نُقل في Google: ${when}`,
     accountsFailed: (emails: string) => `تعذّر تحميل تقويمات الحساب: ${emails}`,
   },

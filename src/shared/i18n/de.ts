@@ -97,6 +97,7 @@ export const de: Dict = {
     deleteDroppedAsChanged: (title: string) => `„${title}“ wurde nicht gelöscht: Die Serie wurde in Google geändert`,
     deleteDroppedToCalendar: (title: string) => `„${title}“ wurde nicht gelöscht: Der Termin wurde in einen anderen Kalender verschoben`,
     deletedInPart: (title: string, done: string, left: string) => `„${title}“ wurde in ${done} gelöscht, nicht in ${left}: Google hat es nicht erlaubt`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `„${title}“ wurde in ${done} gelöscht, nicht in ${left}: Dort steht jetzt ein anderer Termin`,
     deletedThoughMoved: (title: string, when: string) => `„${title}“ wurde gelöscht. Der Termin war in Google verschoben worden: ${when}`,
     accountsFailed: (emails: string) => `Kalender dieses Kontos wurden nicht geladen: ${emails}`,
   },

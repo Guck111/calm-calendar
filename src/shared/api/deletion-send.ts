@@ -53,7 +53,7 @@ const read = async (calendarId: string, id: string, isListed: IsListed): Promise
 };
 /** What Google gives in a calendar an event was moved from: seen live, not promised in its documentation. A deleted one
  *  keeps its title and time. Without this mark the deletion ends without a word, and nothing is deleted either */
-const isMovedAway = (event: FullEvent): boolean => event.summary === undefined && String(event.start?.dateTime).startsWith("2000-01-01");
+const isMovedAway = (event: FullEvent): boolean => event.summary === undefined && Date.parse(String(event.start?.dateTime)) === Date.UTC(2000, 0, 1);
 const goneOf = (event: FullEvent | undefined): Stands => {
   // Stryker disable next-line StringLiteral: any word but "empty"
   if (!event) return "not found";
