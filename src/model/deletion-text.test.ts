@@ -15,7 +15,7 @@ describe("how a deletion ended, in words", () => {
   });
 
   it("another event in one of the accounts: names those where it is gone", () => {
-    expect(ended({ why: "series" }, "Dentist", ["done", "waiting"])).toBe("“Dentist” was deleted in a@x, not in b@x: there is another event there now");
+    expect(ended({ why: "series" }, "Dentist", ["done", "waiting"])).toBe("“Dentist” was deleted in a@x, not in b@x: it was changed there");
     expect(ended({ why: "series" }, "Dentist", ["waiting", "waiting"])).toBe("“Dentist” wasn't deleted: it was made a repeating event");
   });
 

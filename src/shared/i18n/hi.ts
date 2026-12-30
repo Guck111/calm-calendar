@@ -95,7 +95,7 @@ export const hi: Dict = {
     deleteDroppedAsChanged: (title: string) => `“${title}” नहीं हटाया गया: शृंखला को Google में बदल दिया गया था`,
     deleteDroppedToCalendar: (title: string) => `“${title}” नहीं हटाया गया: इसे दूसरे कैलेंडर में ले जाया गया था`,
     deletedInPart: (title: string, done: string, left: string) => `“${title}” ${done} में हटा दिया गया, लेकिन ${left} में नहीं: Google ने अनुमति नहीं दी`,
-    deletedNotEverywhere: (title: string, done: string, left: string) => `“${title}” ${done} में हटा दिया गया, लेकिन ${left} में नहीं: वहाँ अब दूसरा इवेंट है`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `“${title}” ${done} में हटा दिया गया, लेकिन ${left} में नहीं: वहाँ इसे बदल दिया गया था`,
     deletedThoughMoved: (title: string, when: string) => `“${title}” हटा दिया गया। Google में इसका समय बदला गया था: ${when}`,
     accountsFailed: (emails: string) => `इस खाते के कैलेंडर लोड नहीं हुए: ${emails}`,
   },

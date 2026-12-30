@@ -97,7 +97,7 @@ export const fr: Dict = {
     deleteDroppedAsChanged: (title: string) => `L’événement « ${title} » n’a pas été supprimé : la série a été modifiée dans Google`,
     deleteDroppedToCalendar: (title: string) => `L’événement « ${title} » n’a pas été supprimé : il a été déplacé dans un autre agenda`,
     deletedInPart: (title: string, done: string, left: string) => `L’événement « ${title} » a été supprimé dans ${done}, mais pas dans ${left} : Google ne l’a pas autorisé`,
-    deletedNotEverywhere: (title: string, done: string, left: string) => `L’événement « ${title} » a été supprimé dans ${done}, mais pas dans ${left} : il y a maintenant un autre événement`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `L’événement « ${title} » a été supprimé dans ${done}, mais pas dans ${left} : il y a été modifié`,
     deletedThoughMoved: (title: string, when: string) => `L’événement « ${title} » a été supprimé. Il avait été déplacé dans Google : ${when}`,
     accountsFailed: (emails: string) => `Les agendas de ce compte n’ont pas été chargés : ${emails}`,
   },

@@ -168,7 +168,7 @@ export const be: Dict = {
     deleteDroppedAsChanged: (title: string) => `Падзея «${title}» не выдалена: серыю змянілі ў Google`,
     deleteDroppedToCalendar: (title: string) => `Падзея «${title}» не выдалена: яе перанеслі ў іншы каляндар`,
     deletedInPart: (title: string, done: string, left: string) => `Падзея «${title}» выдалена ў ${done}, але не ў ${left}: Google не дазволіў`,
-    deletedNotEverywhere: (title: string, done: string, left: string) => `Падзея «${title}» выдалена ў ${done}, але не ў ${left}: там цяпер іншая падзея`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `Падзея «${title}» выдалена ў ${done}, але не ў ${left}: там яе змянілі`,
     deletedThoughMoved: (title: string, when: string) => `Падзея «${title}» выдалена. У Google яе пераносілі: ${when}`,
     accountsFailed: (emails: string) => `Не загрузіліся календары ўліковага запісу: ${emails}`,
   },

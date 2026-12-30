@@ -87,7 +87,7 @@ export const ja: Dict = {
     deleteDroppedAsChanged: (title: string) => `「${title}」は削除されませんでした。繰り返しの予定が Google で変更されたためです`,
     deleteDroppedToCalendar: (title: string) => `「${title}」は削除されませんでした。別のカレンダーに移動されたためです`,
     deletedInPart: (title: string, done: string, left: string) => `「${title}」は ${done} では削除されましたが、${left} では Google に許可されず削除されませんでした`,
-    deletedNotEverywhere: (title: string, done: string, left: string) => `「${title}」は ${done} では削除されましたが、${left} には別の予定があるため削除されませんでした`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `「${title}」は ${done} では削除されましたが、${left} では変更されていたため削除されませんでした`,
     deletedThoughMoved: (title: string, when: string) => `「${title}」を削除しました。Google で移動されていました: ${when}`,
     accountsFailed: (emails: string) => `次のアカウントのカレンダーを読み込めませんでした: ${emails}`,
   },

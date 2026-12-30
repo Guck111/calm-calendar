@@ -97,7 +97,7 @@ export const pt: Dict = {
     deleteDroppedAsChanged: (title: string) => `O evento “${title}” não foi excluído: a série foi alterada no Google`,
     deleteDroppedToCalendar: (title: string) => `O evento “${title}” não foi excluído: ele foi movido para outra agenda`,
     deletedInPart: (title: string, done: string, left: string) => `O evento “${title}” foi excluído em ${done}, mas não em ${left}: o Google não permitiu`,
-    deletedNotEverywhere: (title: string, done: string, left: string) => `O evento “${title}” foi excluído em ${done}, mas não em ${left}: agora há outro evento lá`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `O evento “${title}” foi excluído em ${done}, mas não em ${left}: ele foi alterado lá`,
     deletedThoughMoved: (title: string, when: string) => `O evento “${title}” foi excluído. Ele tinha sido movido no Google: ${when}`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },

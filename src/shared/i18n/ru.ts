@@ -120,7 +120,7 @@ export const ru = {
     deleteDroppedAsChanged: (title: string) => `Событие «${title}» не удалено: серию изменили в Google`,
     deleteDroppedToCalendar: (title: string) => `Событие «${title}» не удалено: его перенесли в другой календарь`,
     deletedInPart: (title: string, done: string, left: string) => `Событие «${title}» удалено в ${done}, но не в ${left}: Google не разрешил`,
-    deletedNotEverywhere: (title: string, done: string, left: string) => `Событие «${title}» удалено в ${done}, но не в ${left}: там теперь другое событие`,
+    deletedNotEverywhere: (title: string, done: string, left: string) => `Событие «${title}» удалено в ${done}, но не в ${left}: там его изменили`,
     deletedThoughMoved: (title: string, when: string) => `Событие «${title}» удалено. В Google его переносили: ${when}`,
     accountsFailed: (emails: string) => `Не загрузились календари аккаунта: ${emails}`,
   },
