@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/shared/i18n";
 import { draftRule, seriesRule } from "@/shared/api/series/plan";
 import { draftZone } from "@/shared/api/google-events";
@@ -23,6 +23,7 @@ import {
   type RuleEnd,
   type Weekday,
 } from "@/shared/lib/rrule";
+import { repeatRefused } from "@/model/editor";
 import { draftStart } from "@/model/event-draft";
 import { cx } from "./Button";
 import { DateField } from "./DateField";
@@ -169,9 +170,12 @@ type Props = {
   onChange: (recurrence: string[]) => void;
 };
 
-/** "Repeat" field: presets from the start date and a custom rule */
+/** "Repeat" field: presets from the start date and a custom rule. It takes the focus, and so comes into view, when a save
+ *  asks for another repeat */
 export const RepeatField = ({ draft, loading, locked = false, note, onChange }: Props) => {
   const [customOpen, setCustomOpen] = useState(false);
+  const presets = useRef<HTMLSelectElement>(null);
+  useEffect(() => repeatRefused.watch(() => presets.current?.focus()), []);
   const r = t.repeat;
   if (Number.isNaN(draftStart(draft).getTime())) return null;
 
@@ -199,7 +203,7 @@ export const RepeatField = ({ draft, loading, locked = false, note, onChange }: 
     <>
       <label className={s.field}>
         <span>{r.label}</span>
-        <select value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading || locked}>
+        <select ref={presets} value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading || locked}>
           {loading && <option value="loading">{r.loading}</option>}
           <option value="none">{r.none}</option>
           {PRESETS.map((id) => (

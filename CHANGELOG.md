@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **When a save asks you to choose the repeat again, the form takes you to it**: this happens when a series gets another time zone and its repeat cannot be moved exactly. The "Repeat" field could be out of sight above, and you had to look for it. Now the form scrolls to it, and you can choose at once, also with the keyboard.
+
 ## 0.21.5 — 2026-12-30
 
 ### Added

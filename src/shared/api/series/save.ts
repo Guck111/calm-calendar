@@ -169,7 +169,7 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
   // a deletion of this day and the later ones, sent before the save, has cut the series
   const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
   if (isCutOff || isRuleChanged(draft, master)) await refuse(send, calendarId, draft);
-  if (needsRepeatChosen(draft, master)) throw { kind: "other", message: t.errors.repeatNotInZone } satisfies AppError;
+  if (needsRepeatChosen(draft, master)) throw { kind: "other", message: t.errors.repeatNotInZone, field: "repeat" } satisfies AppError;
   const plan = planFollowing(draft, master, countBefore, days, last);
   doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {

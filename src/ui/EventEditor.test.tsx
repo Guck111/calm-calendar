@@ -710,6 +710,19 @@ describe("event form", () => {
     await waitFor(() => expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "following" })));
   });
 
+  it.each([
+    ["a refusal that asks for another repeat gives the focus to the repeat field", { field: "repeat" }, true],
+    ["another error of a save leaves the focus where it is", {}, false],
+  ])("%s", async (_, mark, focused) => {
+    const saving = Promise.reject({ kind: "other", message: "Not saved", ...mark });
+    await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"], saving });
+    fireEvent.click(button("Edit"));
+    fireEvent.click(button("Save"));
+    fireEvent.click(button("This and following events"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Not saved"));
+    expect(document.activeElement === screen.getByRole("combobox", { name: "Repeat" })).toBe(focused);
+  });
+
   it("a changed repeat rule leaves only this and following", async () => {
     await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"] });
     fireEvent.click(button("Edit"));

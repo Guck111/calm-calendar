@@ -33,6 +33,29 @@ test.describe("time zones", () => {
     await expect(dialog(page)).toContainText("New York");
   });
 
+  test("a save that asks to choose the repeat again brings the repeat field into view, with the focus", async ({ page, t }) => {
+    await page.setViewportSize({ width: 1280, height: 540 });
+    await openApp(page);
+    // 19:00 in Warsaw on the second Tuesday is Wednesday in Tokyo, and no rule says "the day after the second Tuesday"
+    const form = await newEvent(page, t, "Book club", "2026-11-10", "19:00", "20:00");
+    await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("monthlyNth");
+    await form.getByRole("button", { name: t.common.save }).click();
+    await expect(form).toBeHidden();
+    await (await blockOn(page, "Book club", 10)).click();
+    await dialog(page).getByRole("button", { name: t.editor.edit }).click();
+    await form.getByLabel(t.editor.startDate).fill("2026-11-11");
+    await showMore(form, t);
+    await form.getByLabel(t.editor.timeZone).selectOption("Asia/Tokyo");
+    await form.getByRole("button", { name: t.editor.upload }).scrollIntoViewIfNeeded();
+    const repeat = form.getByRole("combobox", { name: t.repeat.label, exact: true });
+    await expect(repeat).not.toBeInViewport();
+    await form.getByRole("button", { name: t.common.save }).click();
+    await form.getByRole("button", { name: t.scope.following }).press("Enter");
+    await expect(form.getByText(t.errors.repeatNotInZone)).toBeVisible();
+    await expect(repeat).toBeInViewport({ ratio: 1 });
+    await expect(repeat).toBeFocused();
+  });
+
   test("dragging keeps the event's zone", async ({ page, t }) => {
     await openApp(page);
     const form = await newEvent(page, t, "Tokyo sync", "2026-11-12", "18:00", "19:00");

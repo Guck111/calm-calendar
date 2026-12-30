@@ -257,8 +257,10 @@ type AppErrorKind =
  *  retryIn: Google refused the account for too many requests, its calendars are read again in this many ms;
  *  splitHere: a deletion found its days gone because this app split the series before it, and said so then;
  *  otherKind: a deletion found a series where a single event was, or the other way round;
- *  internal: the app itself broke, Google has not answered */
+ *  internal: the app itself broke, Google has not answered;
+ *  field: the field of the event form to fill in again before the next save */
 export type AppError = {
+  field?: "repeat";
   kind: AppErrorKind; message: string; status?: number; reason?: string; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
   splitHere?: true; otherKind?: true; retryIn?: number; internal?: true;
   /** a deletion in several calendars: the ones that still have the event */
