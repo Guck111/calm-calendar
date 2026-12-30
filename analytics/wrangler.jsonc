@@ -15,6 +15,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  "version_metadata": { "binding": "BUILD" },
   // Cloudflare Access in front of /dashboard; while either value is empty the dashboard answers 403
   "vars": {
     // https://<team name>.cloudflareaccess.com
@@ -30,6 +31,6 @@
   "send_email": [{ "name": "EMAIL" }],
 
   // once a day: events older than 13 months are deleted, and the digest of the day before is mailed;
-  // every 10 minutes: the urgent alerts (src/alerts.ts)
+  // every 10 minutes: the urgent alerts, errors every half hour (src/alerts.ts)
   "triggers": { "crons": ["17 3 * * *", "*/10 * * * *"] }
 }

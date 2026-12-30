@@ -7,7 +7,7 @@ import { loadService } from "../src/queries/service";
 import { COUNTRIES, seed, seedFiveInstalls, TODAY } from "./seed";
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("periods", () => {

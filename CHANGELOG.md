@@ -4,9 +4,13 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
-### Fixed
+### Changed
 
 - **When a save asks you to choose the repeat again, the form takes you to it**: this happens when a series gets another time zone and its repeat cannot be moved exactly. The "Repeat" field could be out of sight above, and you had to look for it. Now the form scrolls to it, and you can choose at once, also with the keyboard.
+
+### Added
+
+- **Task lists can be collapsed**: the arrow next to a list's name in the task panel leaves only the name and the number of open tasks. The calendar still shows those tasks, and the app remembers what you collapsed.
 
 ## 0.22.0 — 2026-12-30
 
