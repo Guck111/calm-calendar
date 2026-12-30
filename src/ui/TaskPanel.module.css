@@ -38,6 +38,11 @@
   min-width: 0;
 }
 
+/* the number stands right after the name, the arrow stays at the end of the line */
+.switch:has(+ .count) {
+  flex: 0 1 auto;
+}
+
 .count {
   flex: none;
   font-size: 12px;
@@ -47,6 +52,7 @@
 
 .fold {
   flex: none;
+  margin-inline-start: auto;
   align-self: stretch;
   width: 24px;
   padding: 0;

@@ -1359,14 +1359,11 @@ describe("a collapsed list", () => {
     expect(field().value).toBe("Water the plants");
   });
 
-  it("keeps what is typed in an open task", async () => {
+  it("a click on the number leaves its tasks in the calendar", async () => {
     await show();
-    await click(button("Fix the tap"));
-    type(screen.getByRole("textbox", { name: "Notes" }), "The one in the kitchen");
     await fold();
-    expect(screen.queryByRole("textbox", { name: "Notes" })).toBeNull();
-    await fold();
-    expect((screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement).value).toBe("The one in the kitchen");
+    await click(within(list("My Tasks")).getByText("4"));
+    expect((check("Show the tasks of “My Tasks” in the calendar") as HTMLInputElement).checked).toBe(true);
   });
 
   it("is expanded when one of its tasks is opened from its day", async () => {
@@ -1387,7 +1384,11 @@ describe("a collapsed list", () => {
     ["a subtask line comes back after a sign-in", subtaskResumed, tap.key],
   ])("is expanded when %s", async (_, event, params) => {
     const { scope } = await show();
-    if (event === openTaskRequested) await click(button("Fix the tap"));
+    if (event === openTaskRequested) {
+      // only a task with a wrong date stays open in a collapsed list
+      await click(button("Fix the tap"));
+      type(screen.getByRole("textbox", { name: "Date" }), "no such day");
+    }
     await fold();
     await act(() => allSettled(event as EventCallable<string | undefined>, { scope, params: params as string | undefined }));
     expect(arrow().getAttribute("aria-expanded")).toBe("true");

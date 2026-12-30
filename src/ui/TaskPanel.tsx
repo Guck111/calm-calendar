@@ -443,12 +443,17 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
           />
           <span className={cx(side.swatch, s.swatch, visible && s.on)} />
           <span className={cx(side.name, s.listName)}>{list.title}</span>
-          {collapsed && <span className={s.count}>{open.length}</span>}
         </label>
+        {/* outside of the label: a click on the number must not switch the list off in the calendar */}
+        {collapsed && <span className={s.count}>{open.length}</span>}
         <button
           type="button"
           className={s.fold}
-          onClick={() => fold(list.id)}
+          onClick={(e) => {
+            // an editor closed by this click has taken the focus back to its task, which is about to be hidden
+            e.currentTarget.focus();
+            fold(list.id);
+          }}
           aria-expanded={!collapsed}
           aria-controls={body}
           aria-label={collapsed ? `${list.title} ${open.length}` : list.title}
@@ -457,7 +462,8 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
           <ChevronRight size={12} />
         </button>
       </div>
-      {/* hidden, not removed: an open task and a new subtask keep their place and go on saving what is typed */}
+      {/* hidden, not removed. Collapsing by hand takes the focus away, so an open task is saved and closed and a typed
+          subtask is added, as by any click elsewhere; a task with a wrong date stays open in here with its text */}
       <div id={body} className={s.body} hidden={collapsed}>
         <ul className={s.list} data-open-tasks="">
           {open.map(({ task, depth }) => (
