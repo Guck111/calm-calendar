@@ -45,6 +45,13 @@ const wholeDeletions = (saved: unknown): Saved[] => {
 const hashOf = async (text: string): Promise<string> =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 /** The id is made of the entry: read again after a crash, it is still one deletion. Short, as mine.db takes no long ones */
-export const deletionsBefore = (saved: unknown): Promise<Deletion[]> =>
-  Promise.all(wholeDeletions(saved).map(async ({ draft, scope }) =>
-    deletionOf({ draft: draftFromJson(draft), scope }, await hashOf(JSON.stringify([draft.originalCalendarId ?? draft.calendarId, draft.id, scope])))));
+export const deletionsBefore = async (saved: unknown): Promise<Deletion[]> =>
+  (await Promise.all(wholeDeletions(saved).map(async ({ draft, scope }) => {
+    try {
+      return [deletionOf({ draft: draftFromJson(draft), scope }, await hashOf(JSON.stringify([draft.originalCalendarId ?? draft.calendarId, draft.id, scope])))];
+    } catch {
+      // one that no record can be made of costs only itself, not the reading of the others
+      logError("a waiting deletion is damaged and is not sent");
+      return [];
+    }
+  }))).flat();

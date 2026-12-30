@@ -1,6 +1,6 @@
 // The judge judged: it finds the three ways the list of decisions (stopped on 2026-12-29) deleted a meeting the person had
 // kept, and has nothing to say against the four lines of the new rule.
-import { type EventCallable, fork, scopeBind, type Unit } from "effector";
+import { allSettled, type EventCallable, fork, scopeBind, type Unit } from "effector";
 import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { type RawEvent, toCalendarEvent } from "@/shared/api/google-events";
@@ -8,7 +8,7 @@ import { afterEarlierWrites } from "@/shared/api/write-queue";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
-import { $deletions, $waiting, deletionTakenBack, withoutDeleted } from "./deletions";
+import { $deletions, $waiting, deletionTakenBack, readDeletionsFx, withoutDeleted } from "./deletions";
 import "./deletions-send";
 import { deleteRequested } from "./editor";
 import { fromEvent } from "./event-draft";
@@ -17,13 +17,31 @@ import { $undo, undoClicked, undoDismissed, undoTimerFx } from "./undo-bar";
 import { $unsentList } from "./unsent";
 import { A, anyChain, judged, settle, type Step, type Subject, type There, type World } from "./deletions-judge.test-utils";
 
-const google = vi.hoisted(() => ({ world: undefined as World | undefined }));
+const google = await vi.hoisted(async () => {
+  type Pages = { run: <T>(page: number, work: () => T) => T; getStore: () => number | undefined };
+  const { AsyncLocalStorage } = await vi.importActual<{ AsyncLocalStorage: new () => Pages }>("node:async_hooks");
+  return { world: undefined as World | undefined, disk: new Map<string, string>(), page: 0, pages: new AsyncLocalStorage() };
+});
+/** what a page that is gone has asked reaches Google, but no answer reaches the page, and it asks and writes nothing more */
+const alive = async <T,>(work: () => T): Promise<T> => {
+  const isGone = () => google.pages.getStore() !== google.page;
+  const gone = { kind: "network", message: "the page is gone" } satisfies AppError;
+  if (isGone()) throw gone;
+  try {
+    return await work();
+  } finally {
+    if (isGone()) throw gone;
+  }
+};
 vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<typeof import("@/shared/api/bridge")>()),
-  googleRequest: (...asked: [string, string, string]) => google.world?.request("deletion", ...asked),
-  mineWrite: async () => {
+  googleRequest: (...asked: [string, string, string]) => alive(() => google.world?.request("deletion", ...asked)),
+  mineRead: async () => [...google.disk],
+  mineWrite: (put: [string, string][], remove: string[]) => alive(() => {
     if (google.world?.isDiskFull) throw { kind: "other", message: "13" } satisfies AppError;
-  },
+    for (const id of remove) google.disk.delete(id);
+    for (const [id, body] of put) google.disk.set(id, body);
+  }),
 }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
@@ -74,10 +92,12 @@ const account = (email: string, signedIn: boolean) => ({ email, signedIn, featur
 /** The new rule in the app itself, but for its screen: the bar with "Undo", the list, the disk and the sending */
 const theApp = (world: World): Subject => {
   google.world = world;
+  google.disk = new Map();
+  google.page++;
   const accounts = () => ["a@x", "b@x"].map((email) => account(email, world.signedIn.some((active) => active === email)));
   const listed = Object.entries({ "a@x": ["a@x", "sport"], "b@x": ["b@x"] }).flatMap(([email, ids]) =>
     ids.map((googleId) => ({ id: `${email}\u0000${googleId}`, googleId, account: email, name: googleId, selected: true, accessRole: "owner" }) as Calendar));
-  const scope = fork({
+  const started = () => fork({
     handlers: [
       [undoTimerFx, () => -1],
       [copiesLagFx, () => undefined],
@@ -89,7 +109,8 @@ const theApp = (world: World): Subject => {
       }],
     ],
   });
-  const press = <T,>(event: Unit<T>) => scopeBind(event as EventCallable<T>, { scope });
+  let scope = started();
+  const press = <T,>(event: Unit<T>) => (value?: T) => google.pages.run(google.page, () => (scopeBind(event as EventCallable<T>, { scope }) as (value?: T) => void)(value));
   const eventOf = ({ account: email, calendar, raw }: There) => toCalendarEvent(`${email}\u0000${calendar}`, raw as RawEvent) as CalendarEvent;
   const presses = pressesOn(world, (e) => withoutDeleted([eventOf(e)], scope.getState($deletions)).length === 0, () => {});
   return {
@@ -117,6 +138,13 @@ const theApp = (world: World): Subject => {
       if (row) press(deletionTakenBack)(row.id);
       await settle();
       return row !== undefined;
+    },
+    restart: async () => {
+      // the design names it as a loss: taken back or over, and the full disk has not taken it
+      if (scope.getState($waiting).some(({ leaves, isKept, isBehind }) => leaves || isBehind || !isKept)) return;
+      google.page++;
+      scope = started();
+      await google.pages.run(google.page, () => allSettled(readDeletionsFx, { scope }));
     },
     refresh: async () => {
       presses.read();

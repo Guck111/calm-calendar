@@ -452,6 +452,18 @@ describe("the disk", () => {
     expect([writes(), records()]).toEqual([["DELETE d of a@x"], []]);
   });
 
+  it("with one entry no record can be made of: the others wait as before, those of mine.db too", async () => {
+    const first = await start();
+    const lunch = first.find("Lunch");
+    isOnline = false;
+    await first.remove(lunch);
+    computer = computerWith({ "calm.pendingDeletes": JSON.stringify([{ draft: { ...draftBefore, id: "x", allDay: true, endDate: null }, scope: "this" }, { draft: draftBefore, scope: "this" }]) });
+    const app = await start();
+    computer.quit();
+    expect(app.scope.getState(app.deletions.$deletions).map(({ before }) => before.title).sort()).toEqual(["Dentist", "Lunch"]);
+    expect([records().length, computer.read("calm.pendingDeletes")]).toEqual([2, null]);
+  });
+
   it("takes over long names too: a day of a team calendar, of a series that was split before", async () => {
     const id = `${"b".repeat(26)}_R20300107T090000_20300109T090000Z`;
     const team = `anna.kowalska@example.com\u0000c_${"0123456789abcdef".repeat(4)}@group.calendar.google.com`;

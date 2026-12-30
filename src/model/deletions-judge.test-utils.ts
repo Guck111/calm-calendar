@@ -195,6 +195,8 @@ export type Subject = {
   undo: () => boolean | Promise<boolean>;
   /** takes one back that waits in the list, or that Google has refused */
   restore?: (which: number) => boolean | Promise<boolean>;
+  /** The page is gone in the middle of whatever it does, and starts anew with what is on the disk */
+  restart?: () => Promise<void>;
   /** Google is read again, and what waits is tried */
   refresh: () => Promise<void> | void;
   /** deletions that may still go: not the ones Google has refused for good */
@@ -212,6 +214,7 @@ const anyStep = fc.oneof(
   step(2, "rename", which),
   step(2, "undo", {}),
   step(2, "restore", { which: fc.nat(3) }),
+  step(2, "restart", {}),
   step(6, "refresh", {}),
   step(7, "answer", { which: fc.nat(3), how: fc.constantFrom<How>("ok", "ok", "ok", "lost", "offline", "busy") }),
   step(4, "phone", { meeting: which.meeting, change }),
@@ -344,6 +347,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
         pressed.delete(meetingOf(e));
       }
     },
+    restart: () => app.restart?.(),
     refresh,
     answer: (s) => world.held?.splice(s.which % Math.max(world.held.length, 1), 1)[0]?.answer(s.how),
     phone: (s) => {
