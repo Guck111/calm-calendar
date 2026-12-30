@@ -99,6 +99,7 @@ const attemptFx = attach({
   },
 });
 /** those Google is asked about now: to take one back would come too late */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the id of no deletion
 export const $sending = createStore<string[]>([])
   .on(attemptFx, (sending, id) => [...sending, id])
   .on(attemptFx.finally, (sending, { params: id }) => sending.filter((_, i) => i !== sending.indexOf(id)));
@@ -202,37 +203,29 @@ const isLostWith = (account: string | void) => ({ copies, over }: Deletion): boo
 /** what the person has taken back is theirs again, also while the disk does not take it */
 const $notTakenBack = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves ? [] : [deletion])));
 
-// all that waits in the account is sent first, the one under the bar before the others: it may go at once
+// all that waits in the account is sent first: it may go at once
 const askedToSignOut = sample({
   clock: signOutClicked,
-  source: { pending: $pending, deletions: $notTakenBack },
-  fn: ({ pending, deletions }, account) => {
-    const barId = pending?.kind === "deleted" ? pending.id : undefined;
-    const waiting = deletions.filter((deletion) => deletion.id === barId || (isWaiting(deletion) && isLostWith(account)(deletion))).map(({ id }) => id);
-    return { account, barId, ids: waiting.sort((a, b) => Number(b === barId) - Number(a === barId)) };
-  },
+  source: $notTakenBack,
+  fn: (deletions, account) => ({ account, ids: deletions.filter((deletion) => isWaiting(deletion) && isLostWith(account)(deletion)).map(({ id }) => id) }),
 });
-sample({ clock: askedToSignOut.filterMap(({ barId }) => barId), target: barTaken });
-/** @returns ids of those that ended in another way than was asked */
-const beforeSignOutFx = createEffect(async ({ ids }: { account: string | void; ids: string[] }): Promise<string[]> => {
-  const ended: string[] = [];
+const beforeSignOutFx = createEffect(async ({ ids }: { account: string | void; ids: string[] }): Promise<void> => {
   for (const id of ids) {
+    barTaken(id);
     // an error of the app itself does not keep the person signed in: the question names what still waits
     const outcome = await attemptFx(id).catch((e: unknown) => logError("a deletion is not sent before a sign-out", e));
-    if (outcome?.left?.over) ended.push(id);
-    if (outcome?.errors.some(isTransient)) break;
+    if (outcome?.errors.some(isTransient)) return;
   }
-  return ended;
 });
-sample({ clock: askedToSignOut, fn: ({ account, ids }) => ({ account, ids }), target: beforeSignOutFx });
+sample({ clock: askedToSignOut, target: beforeSignOutFx });
 const readyToSignOut = sample({
   clock: beforeSignOutFx.done,
   source: { deletions: $notTakenBack, ended: $ended },
-  fn: ({ deletions, ended }, { params: { account }, result }): SignOutQuestion => ({
+  fn: ({ deletions, ended }, { params: { account, ids } }): SignOutQuestion => ({
     account,
     titles: deletions.filter(isLostWith(account)).map(({ before }) => titleOf(before)),
     // days of one series may have ended with the same words
-    ended: [...new Set(ended.filter(({ id, copies }) => result.includes(id) && copies.some(isOf(account))).map(overText))],
+    ended: [...new Set(ended.filter(({ id }) => ids.includes(id)).map(overText))],
   }),
 });
 const isAsked = ({ titles, ended }: SignOutQuestion): boolean => titles.length + ended.length > 0;

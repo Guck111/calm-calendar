@@ -2,7 +2,6 @@
 // than was asked. The words of the bar over the calendar and the rows of its list (src/ui/StateBar.tsx)
 import { combine, createEffect, createEvent, createStore, sample, scopeBind } from "effector";
 import type { AppError } from "@/shared/api/types";
-import { DEMO } from "@/shared/api/demo";
 import { splitRef } from "@/shared/api/ref";
 import { locale, t } from "@/shared/i18n";
 import { namesOf, titleOf } from "@/shared/lib/title";
@@ -40,7 +39,7 @@ const accountsIn = (copies: Copy[], state: Copy["state"]): string => copies.filt
 type Now = { active: string[]; isOffline: boolean; failure?: AppError };
 const reasonOf = ({ copies }: Deletion, { active, isOffline, failure }: Now): string => {
   if (copies.some(({ state }) => state === "needs_you")) return copies.length > 1 ? t.unsent.refusedIn(accountsIn(copies, "needs_you")) : t.unsent.refused;
-  const silent = copies.filter(({ state }) => state === "waiting").map(accountOf).find((account) => account !== DEMO && !active.includes(account));
+  const silent = copies.filter(({ state }) => state === "waiting").map(accountOf).find((account) => !active.includes(account));
   if (silent) return t.unsent.waitsForSignIn(silent);
   if (isOffline || failure?.kind === "network") return t.unsent.waitsForNetwork;
   return failure?.message ?? t.unsent.waits;
@@ -84,20 +83,21 @@ const $words = combine($unsent, $ended, $endedRows, (unsent, ended, rows) => {
 
 /** The cross of the bar hides the bar and nothing else: every row stays in the list */
 export const barHidden = createEvent();
-/** how each row stood, by id */
-const $standing = combine($unsent, $ended, (unsent, ended): Record<string, string> =>
-  Object.fromEntries([...unsent.map(({ id, isRefused }) => [id, isRefused ? "refused" : "waits"]), ...ended.map(({ id, over }) => [id, over.why === "rescheduled" ? "deleted" : "not deleted"])]));
-/** What the bar was hidden with, until the app quits; null: it is not hidden. It is back when one more deletion fails or gets
- *  stuck, and one that went through is no failure */
-const $hiddenWith = createStore<Record<string, string> | null>(null);
-sample({ clock: barHidden, source: $standing, target: $hiddenWith });
-const $isTold = combine($standing, $hiddenWith, (standing, hiddenWith) =>
-  Object.entries(standing).some(([id, how]) => !hiddenWith || (how !== "deleted" && hiddenWith[id] !== how)));
+/** the rows that went wrong or are stuck; one that went through is no failure */
+const $troubles = combine($unsent, $ended, (unsent, ended) =>
+  [...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...ended.filter(({ over }) => over.why !== "rescheduled").map(({ id }) => ({ id, isFailed: true }))]);
+const $hasRows = combine($unsent, $ended, (unsent, ended) => unsent.length + ended.length > 0);
+/** What the bar was hidden with, by id, and whether it had failed, until the app quits; null: it is not hidden. It is back when
+ *  one more deletion fails or gets stuck */
+const $hiddenWith = createStore<Record<string, boolean> | null>(null);
+sample({ clock: barHidden, source: $troubles, fn: (troubles) => Object.fromEntries(troubles.map(({ id, isFailed }) => [id, isFailed])), target: $hiddenWith });
+const $isTold = combine($hasRows, $troubles, $hiddenWith, (hasRows, troubles, hiddenWith) =>
+  (hiddenWith ? troubles.some(({ id, isFailed }) => hiddenWith[id] !== isFailed) : hasRows));
 // the bar is back with all of them: the list does not close over one it was hidden with
 sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => null, target: $hiddenWith });
 
 // with no row left there is nothing hidden any more
-sample({ clock: $standing.updates.filter({ fn: (standing) => Object.keys(standing).length === 0 }), fn: () => null, target: $hiddenWith });
+sample({ clock: $hasRows.updates.filter({ fn: (hasRows) => !hasRows }), fn: () => null, target: $hiddenWith });
 
 /** words: none while there is nothing new to tell */
 export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));
