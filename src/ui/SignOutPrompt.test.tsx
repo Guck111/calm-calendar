@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import { createWatch, fork } from "effector";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { $signOutQuestion } from "@/model/deletions-send";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { $signOutQuestion, signOutConfirmed } from "@/model/deletions-send";
 import { setLang } from "@/shared/i18n";
-import { fork } from "effector";
 import { renderIn } from "./app-scope.test-utils";
 import { SignOutPrompt } from "./SignOutPrompt";
 
@@ -43,4 +43,17 @@ it("a press beside the window, as Escape, stays; one inside of it does not close
   expect(scope.getState($signOutQuestion)).not.toBeNull();
   act(() => void fireEvent.mouseDown(dialog.parentElement as HTMLElement));
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it.each<[string, number, () => void]>([
+  ["Stay", 0, () => fireEvent.click(screen.getByRole("button", { name: "Stay" }))],
+  ["Escape", 0, () => fireEvent.keyDown(window, { key: "Escape" })],
+  ["Sign out anyway", 1, () => fireEvent.click(screen.getByRole("button", { name: "Sign out anyway" }))],
+])("%s closes it", (_, times, press) => {
+  const scope = ask(["Dentist"], "nobody@x");
+  const confirmed = vi.fn();
+  createWatch({ unit: signOutConfirmed, scope, fn: confirmed });
+  act(press);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(confirmed).toHaveBeenCalledTimes(times);
 });

@@ -11,7 +11,7 @@ import { addDays } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { readJson, removeJson } from "@/shared/lib/storage";
 import { fetchStatusFx, signOutFx } from "./auth";
-import { type Deletion, isDeletion, type Placed, takes, withoutAccounts } from "./deletion";
+import { type Deletion, isDeletion, isSameAccount, type Placed, takes, withoutAccounts } from "./deletion";
 import type { Ended } from "./deletion-text";
 import { deletionsBefore } from "./saved-deletions";
 
@@ -75,7 +75,7 @@ const leaving = (leaves: "taken back" | "over") => (one: Waiting) => (one.isKept
 
 /** which accounts are not here any more */
 const accountsLeft = createEvent<(account: string) => boolean>();
-sample({ clock: signOutFx.done, fn: ({ params: out }) => (account: string) => !out || account === out, target: accountsLeft });
+sample({ clock: signOutFx.done, fn: ({ params: out }) => (account: string) => !out || isSameAccount(account, out), target: accountsLeft });
 /** One signed out of while the file could not be written is found at the next start. Later the list of accounts is not
  *  asked: an old answer may come after a new sign-in */
 const $isAsked = createStore(false);
@@ -83,7 +83,7 @@ const firstAccounts = sample({ clock: fetchStatusFx.doneData, source: $isAsked, 
 $isAsked.on(firstAccounts, () => true);
 sample({
   clock: firstAccounts,
-  fn: (accounts) => (account: string) => account !== DEMO && !accounts.some(({ email }) => email === account),
+  fn: (accounts) => (account: string) => !accounts.some(({ email }) => isSameAccount(email, account)),
   target: accountsLeft,
 });
 
@@ -109,7 +109,8 @@ export const $waiting = createStore<Waiting[]>([])
   // what is told of an account goes with it
   .on(accountsLeft, (list, hasLeft) => list.map((one) => {
     const deletion = withoutAccounts(one.deletion, hasLeft);
-    return deletion ? { ...one, deletion, isBehind: one.isBehind || deletion !== one.deletion } : { ...one, leaves: "over" as const };
+    if (deletion === one.deletion) return one;
+    return deletion ? { ...one, deletion, isBehind: true } : { ...one, leaves: "over" as const };
   }))
   .on(lineClosed, (list, id) => changed(list, id, leaving("over")))
   .on(erasedAgain, (list) => list.map((one) => (isOld(one.deletion) ? { ...one, leaves: "over" as const } : one)))

@@ -1012,7 +1012,7 @@ describe("a sign-out", () => {
     await app.remove(app.find("Dentist"));
     await app.run(app.auth.signOutClicked, B);
     expect(question(app)).toBeNull();
-    await app.run(app.auth.signOutClicked, A);
+    await app.run(app.auth.signOutClicked, "A@x");
     expect(question(app)?.titles).toEqual(["Dentist"]);
   });
 
@@ -1066,6 +1066,33 @@ describe("a sign-out", () => {
     expect([again.scope.getState(again.deletions.$deletions).map(({ before }) => before.title), records().length]).toEqual([["Lunch"], 1]);
   });
 
+  it("is not asked about what is gone from its account and waits in another", async () => {
+    const meeting = event("m", "Planning", 11, { organizer: { email: "boss@x" } });
+    [google[A], google[B]] = [[meeting], [{ ...meeting }]];
+    refusals = { "m of b@x": BUSY };
+    const app = await start();
+    await app.remove({ ...app.find("Planning"), alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
+    await app.run(app.auth.signOutClicked, B);
+    expect(question(app)?.titles).toEqual(["Planning"]);
+    await app.run(app.sending.signOutCancelled);
+    await app.run(app.auth.signOutClicked, A);
+    expect([question(app), records().length]).toEqual([null, 1]);
+  });
+
+  it("alone loses what waits: a later list of accounts without one of them does not", async () => {
+    const accounts = [A, B];
+    const app = await start(accounts);
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    accounts.shift();
+    await app.signIn(B);
+    expect(records().length).toBe(1);
+    // the same account, however Google writes its address now
+    await start(["A@x"]);
+    expect(records().length).toBe(1);
+  });
+
   it("that failed loses nothing", async () => {
     const app = await start();
     const dentist = app.find("Dentist");
@@ -1100,6 +1127,7 @@ describe("a sign-out", () => {
     await app.remove({ ...meeting, organizerSelf: organizer === A, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
     await app.run(app.auth.signOutClicked, A);
     await app.run(app.sending.signOutConfirmed);
+    expect([JSON.stringify([...disk.values()]).includes(A), disk.size]).toEqual([false, sent.length]);
     isOnline = true;
     await app.refresh();
     expect([writes(), disk.size]).toEqual([sent, 0]);

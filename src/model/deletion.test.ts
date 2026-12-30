@@ -2,9 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { toCalendarEvent } from "@/shared/api/google-events";
 import type { CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
-import { afterSending, type Deletion, deletionOf, isDeletion, takes } from "./deletion";
+import { afterSending, type Deletion, deletionOf, isDeletion, takes, withoutAccounts } from "./deletion";
 import { fromEvent } from "./event-draft";
 
+type Address = Deletion["copies"][number];
 const [MINE, WORK] = ["me@x\u0000me@x", "work@x\u0000work@x"];
 type Json = Record<string, unknown>;
 const at = (day: number, hour = 9, timeZone = "Europe/Warsaw") => ({ dateTime: new Date(Date.UTC(2027, 0, day, hour - 1)).toISOString(), timeZone });
@@ -196,4 +197,26 @@ describe("what is written of a deletion", () => {
     ["a damaged mark of the organizer", withCopy({ organizes: "yes" })],
     ["one damaged address of two", { ...whole, copies: [copy, { ...copy, id: "" }] }],
   ])("with %s is not whole", (_, damaged) => expect(isDeletion(damaged)).toBe(false));
+});
+
+describe("signed out of an account, a deletion", () => {
+  const copy = (account: string, state: Address["state"], organizes?: true): Address => ({ calendarId: `${account}\u0000${account}`, id: "m", state, ...(organizes ? { organizes } : {}) });
+  const left = (...copies: Address[]) =>
+    withoutAccounts({ ...deletion(event("m", at(11))), copies: copies as Deletion["copies"] }, (account) => account === "me@x")?.copies.map(({ calendarId, state }) => `${calendarId.split("\u0000")[1]} ${state}`);
+
+  it("goes on in the others while one of them has something to send, also one that was refused", () => {
+    expect(left(copy("me@x", "waiting"), copy("work@x", "done"), copy("home@x", "waiting"))).toEqual(["work@x done", "home@x waiting"]);
+    expect(left(copy("me@x", "waiting"), copy("work@x", "needs_you"))).toEqual(["work@x needs_you"]);
+  });
+
+  it("is over with nothing left to send", () => {
+    expect(left(copy("me@x", "waiting"), copy("work@x", "done"))).toBeUndefined();
+    expect(left(copy("me@x", "waiting"))).toBeUndefined();
+  });
+
+  it("goes on after the organizer's only when that one is gone from Google", () => {
+    expect(left(copy("me@x", "done", true), copy("work@x", "waiting"))).toEqual(["work@x waiting"]);
+    expect(left(copy("me@x", "waiting", true), copy("work@x", "waiting"))).toBeUndefined();
+    expect(left(copy("me@x", "waiting"), copy("work@x", "waiting", true))).toEqual(["work@x waiting"]);
+  });
 });

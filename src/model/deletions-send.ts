@@ -15,9 +15,9 @@ import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
-import { $activeAccounts, $signOutHeld, sessionLost, signOutClicked, signOutFx, signOutResumed } from "./auth";
+import { $activeAccounts, sessionLost, signOutClicked, signOutFx } from "./auth";
 import { $calendarById, accountsAnswered } from "./calendars";
-import { afterSending, type Deletion, deletionOf, type Placed, takes } from "./deletion";
+import { afterSending, type Deletion, deletionOf, isSameAccount, type Placed, takes } from "./deletion";
 import { type Ended, overText } from "./deletion-text";
 import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
@@ -187,25 +187,24 @@ saveFx.use(async ({ draft, scope }) => {
 
 /** what would be lost with the account: the titles of what is deleted here and not in Google yet */
 const unsentIn = (deletions: Deletion[], account: string | void): string[] =>
-  deletions.filter(({ copies, over }) => !over && copies.some(({ calendarId, state }) => state !== "done" && (!account || splitRef(calendarId).account === account)))
+  deletions.filter(({ copies, over }) => !over && copies.some(({ calendarId, state }) => state !== "done" && (!account || isSameAccount(splitRef(calendarId).account, account))))
     .map(({ before }) => titleOf(before));
-sample({ source: { pending: $pending, deletions: $deletions }, fn: ({ pending, deletions }) => pending?.kind === "deleted" || deletions.some(({ over }) => !over), target: $signOutHeld });
 
 // one under the bar is sent first: it may be all there is to lose
-const heldSignOut = sample({
+const askedToSignOut = sample({
   clock: signOutClicked,
-  source: { isHeld: $signOutHeld, pending: $pending },
-  fn: ({ isHeld, pending }, account) => (isHeld ? { account, id: pending?.kind === "deleted" ? pending.id : undefined } : undefined),
-}).filterMap((held) => held);
-sample({ clock: heldSignOut.filterMap(({ id }) => id), target: barTaken });
+  source: $pending,
+  fn: (pending, account) => ({ account, id: pending?.kind === "deleted" ? pending.id : undefined }),
+});
+sample({ clock: askedToSignOut.filterMap(({ id }) => id), target: barTaken });
 const beforeSignOutFx = attach({ effect: createEffect(async ({ id }: { account: string | void; id: string | undefined }) => void (id && (await attemptFx(id)))) });
-sample({ clock: heldSignOut, target: beforeSignOutFx });
+sample({ clock: askedToSignOut, target: beforeSignOutFx });
 const readyToSignOut = sample({
   clock: beforeSignOutFx.finally,
   source: $deletions,
   fn: (deletions, { params: { account } }) => ({ account, titles: unsentIn(deletions, account) }),
 });
-sample({ clock: readyToSignOut.filter({ fn: ({ titles }) => titles.length === 0 }), fn: ({ account }) => account, target: signOutResumed });
+sample({ clock: readyToSignOut.filter({ fn: ({ titles }) => titles.length === 0 }), fn: ({ account }) => account, target: signOutFx });
 
 export const signOutConfirmed = createEvent();
 export const signOutCancelled = createEvent();
@@ -214,4 +213,4 @@ export const $signOutQuestion = createStore<{ account: string | void; titles: st
   .on(readyToSignOut, (_, question) => (question.titles.length ? question : null));
 const confirmed = sample({ clock: signOutConfirmed, source: $signOutQuestion }).filterMap((question) => question ?? undefined);
 $signOutQuestion.reset([confirmed, signOutCancelled, signOutFx.done]);
-sample({ clock: confirmed, fn: ({ account }) => account, target: signOutResumed });
+sample({ clock: confirmed, fn: ({ account }) => account, target: signOutFx });

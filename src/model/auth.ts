@@ -13,6 +13,7 @@ export const signInClicked = createEvent();
 /** "Give access": the same sign-in for an account that lacks an optional permission, from the place of that feature */
 export const accessRequested = createEvent<{ account: string; feature: Feature }>();
 /** sign out of one account; without email — of all */
+/** the sign-out itself follows in model/deletions-send.ts: something deleted here may have to reach Google first */
 export const signOutClicked = createEvent<string | void>();
 export const clientSubmitted = createEvent<{ clientId: string; clientSecret: string }>();
 export const clientEditRequested = createEvent();
@@ -185,13 +186,6 @@ sample({ clock: signInStarted, target: signInFx });
 sample({ clock: accessSignInStarted, fn: ({ account }) => account, target: signInFx });
 sample({ clock: signInReopenClicked, target: reopenSignInFx });
 sample({ clock: signInCancelClicked, target: cancelSignInFx });
-/** sign-out is held: something deleted here has not reached Google yet, and would be lost with the account
- *  (model/deletions-send.ts) */
-export const $signOutHeld = createStore(false);
-/** nothing is lost, or the person has agreed to it: the held sign-out continues */
-export const signOutResumed = createEvent<string | void>();
-sample({ clock: signOutClicked, filter: $signOutHeld.map((held) => !held), target: signOutFx });
-sample({ clock: signOutResumed, target: signOutFx });
 sample({ clock: clientSubmitted, target: saveClientFx });
 sample({
   clock: [signInFx.finally, signOutFx.finally, saveClientFx.done],

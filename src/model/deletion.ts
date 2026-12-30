@@ -105,12 +105,15 @@ export const afterSending = (deletion: Deletion, { ends, done, refused, waits }:
   return stood && !isSame(placeOf(stood), deletion.before.from) ? { left: { ...ended("rescheduled", stood), copies } } : {};
 };
 
+/** Google may write the address another way after a new sign-in */
+export const isSameAccount = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 /** What is left of it without the accounts the person has signed out of. It goes from the others all the same, but not when
  *  the organizer's has left before it was sent: there the meeting stays, and it stays for all. A line goes with any of them */
 export const withoutAccounts = (deletion: Deletion, hasLeft: (account: string) => boolean): Deletion | undefined => {
   const isLeaving = ({ calendarId }: Address): boolean => hasLeft(splitRef(calendarId).account);
   if (!deletion.copies.some(isLeaving)) return deletion;
+  const isKeptByOrganizer = deletion.copies.some((copy) => isLeaving(copy) && copy.organizes && copy.state !== "done");
   const [first, ...others] = deletion.copies.filter((copy) => !isLeaving(copy));
-  const isGone = deletion.over || deletion.copies.some((copy) => isLeaving(copy) && copy.organizes && copy.state !== "done");
-  return isGone || ![first, ...others].some((copy?: Address) => copy && copy.state !== "done") ? undefined : { ...deletion, copies: [first, ...others] };
+  const isUnsent = [first, ...others].some((copy?: Address) => copy && copy.state !== "done");
+  return isUnsent && !isKeptByOrganizer && !deletion.over ? { ...deletion, copies: [first, ...others] } : undefined;
 };
