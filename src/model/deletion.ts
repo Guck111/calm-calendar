@@ -88,7 +88,7 @@ const placeOf = (time: EventTime): From => fromOf(time, new Date(NaN));
  *  @param stood where the event was when Google deleted it */
 export const afterSending = (deletion: Deletion, { ends, done, refused, waits }: Sent, stood?: EventTime): After => {
   const ended = (why: Over["why"], to?: EventTime): Deletion => ({ ...deletion, over: { at: Date.now(), why, ...(to ? { to: placeOf(to) } : {}) } });
-  if (ends) return ends.other ? { left: ended(ends.other.why, ends.other.why === "moved" ? ends.other.to : undefined) } : {};
+  if (ends) return ends.other ? { left: ended(ends.other.why, "to" in ends.other ? ends.other.to : undefined) } : {};
   const stateNow = (copy: Address): Address["state"] => {
     if (copy.state !== "waiting") return copy.state;
     if (done.includes(copy)) return "done";

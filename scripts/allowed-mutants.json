@@ -127,21 +127,5 @@
     "replacement": "false",
     "times": 1,
     "why": "without the record the next line ends the attempt with an error, and nothing is sent either; only a save of its series would fail, if the record went between two steps"
-  },
-  {
-    "line": "if (!isAlive(event)) return event ? \"empty\" : \"not found\";",
-    "mutator": "StringLiteral",
-    "original": "\"not found\"",
-    "replacement": "\"\"",
-    "times": 1,
-    "why": "any word but \"empty\" says the same"
-  },
-  {
-    "line": "if (!isAlive(series)) return series ? \"empty\" : \"not found\";",
-    "mutator": "StringLiteral",
-    "original": "\"not found\"",
-    "replacement": "\"\"",
-    "times": 1,
-    "why": "any word but \"empty\" says the same"
   }
 ]

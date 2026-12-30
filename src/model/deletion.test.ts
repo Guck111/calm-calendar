@@ -170,6 +170,9 @@ describe("what is written of a deletion", () => {
   const withCopy = (more: Json) => ({ ...whole, copies: [{ ...copy, ...more }] });
   it.each(["waiting", "needs_you", "done"])("of an address that is %s is whole", (state) => expect(isDeletion(withCopy({ state }))).toBe(true));
 
+  it.each(["series", "single", "changed", "calendar", "moved", "partly", "rescheduled"])("that is over is whole: %s", (why) =>
+    expect([isDeletion({ ...whole, over: { at: 1, why } }), isDeletion({ ...whole, over: { at: 1, why, to: { at: "x" } } })]).toEqual([true, false]));
+
   it.each<[string, unknown]>([
     ["nothing", null],
     ["a text", "delete"],

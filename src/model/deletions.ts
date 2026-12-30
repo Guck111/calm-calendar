@@ -53,12 +53,13 @@ export const readDeletionsFx = createEffect(async (): Promise<Deletion[]> => {
 });
 readDeletionsFx.failData.watch((e) => logError("mine.db is not read", e));
 /** without the file a deletion goes at once and is tried once */
-const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).on(readDeletionsFx.done, () => false);
+const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).reset(readDeletionsFx.done);
 
 const keepFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
-const noteFx = createEffect((deletions: Deletion[]) => writeMine(deletions, []));
+const noteFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
 const eraseFx = createEffect((ids: string[]) => writeMine([], ids));
 /** tried again by the app itself: the person has been told */
+const noteAgainFx = createEffect((deletions: Deletion[]) => writeMine(deletions, []));
 const eraseAgainFx = createEffect((ids: string[]) => writeMine([], ids));
 
 const isOf = (id: string) => ({ deletion }: Waiting): boolean => deletion.id === id;
@@ -67,7 +68,8 @@ const changed = (list: Waiting[], id: string, now: (one: Waiting) => Waiting | u
   list.flatMap((one) => (isOf(id)(one) ? (now(one) ?? []) : [one]));
 /** a line nobody has closed goes by itself */
 const LINE_DAYS = 7;
-const isOld = ({ over }: Deletion): boolean => over !== undefined && over.at < addDays(new Date(), -LINE_DAYS).getTime();
+// Stryker disable next-line EqualityOperator: one millisecond of all
+const isOld = ({ over }: Deletion): boolean => (over?.at ?? Infinity) < addDays(new Date(), -LINE_DAYS).getTime();
 const leaving = (leaves: "taken back" | "over") => (one: Waiting) => (one.isKept ? { ...one, leaves } : undefined);
 
 const chosen = sample({
@@ -83,13 +85,14 @@ export const $waiting = createStore<Waiting[]>([])
   .on(deletionTakenBack, (list, id) => changed(list, id, leaving("taken back")))
   .on(deletionAnswered, (list, { id, left }) =>
     changed(list, id, left ? (one) => (one.isKept || left.over ? { ...one, deletion: left } : undefined) : leaving("over")))
-  .on(noteFx.finally, (list, { params, status }) => list.map((one) => (params.includes(one.deletion) ? { ...one, isBehind: status === "fail" } : one)))
+  .on(noteFx.fail, (list, { params }) => list.map((one) => (one.deletion === params ? { ...one, isBehind: true } : one)))
+  .on(noteAgainFx.done, (list, { params }) => list.map((one) => (params.includes(one.deletion) ? { ...one, isBehind: false } : one)))
   .on(lineClosed, (list, id) => changed(list, id, leaving("over")))
-  .on(erasedAgain, (list) => list.flatMap((one) => (isOld(one.deletion) ? (leaving("over")(one) ?? []) : [one])))
+  .on(erasedAgain, (list) => list.map((one) => (isOld(one.deletion) ? { ...one, leaves: "over" as const } : one)))
   .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter(({ deletion }) => !ids.includes(deletion.id)));
 
 /** what is hidden */
-export const $deletions = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves === "over" || deletion.over ? [] : [deletion])));
+export const $deletions = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves === "over" ? [] : [deletion])));
 /** how others ended, for the person to read */
 export const $ended = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (!leaves && deletion.over ? [deletion as Ended] : [])));
 export const withoutDeleted = (events: CalendarEvent[], deletions: Deletion[]): CalendarEvent[] =>
@@ -100,19 +103,18 @@ sample({ clock: chosen, filter: ({ isKept }) => isKept, fn: ({ deletion }) => de
 const changedOnDisk = sample({
   clock: deletionAnswered,
   source: $waiting,
-  // Stryker disable next-line OptionalChaining: an error in a step writes nothing either
   fn: (list, { left }) => list.find(({ deletion, isKept }) => isKept && deletion === left)?.deletion,
 }).filterMap((left) => left);
-sample({ clock: changedOnDisk, fn: (deletion) => [deletion], target: noteFx });
+sample({ clock: changedOnDisk, target: noteFx });
 const $behind = $waiting.map((list) => list.filter(({ isBehind, leaves }) => isBehind && !leaves).map(({ deletion }) => deletion));
-sample({ clock: erasedAgain, source: $behind, filter: (list) => list.length > 0, target: noteFx });
+sample({ clock: erasedAgain, source: $behind, filter: (list) => list.length > 0, target: noteAgainFx });
 const $toErase = $waiting.map((list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id));
 sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
 sample({ clock: erasedAgain, source: $toErase, filter: (ids) => ids.length > 0, target: eraseAgainFx });
 // how it ended may be lost with the app; what is only half done is asked of Google again, and that is no loss
-const endNotWritten = noteFx.fail.filter({ fn: ({ params }) => params.some(({ over }) => over) });
+const endNotWritten = noteFx.fail.filter({ fn: ({ params }) => params.over !== undefined });
 sample({ clock: [keepFx.fail, eraseFx.fail, endNotWritten], fn: () => t.errors.notWritten, target: notWritten });
-for (const fx of [keepFx, noteFx, eraseFx, eraseAgainFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
+for (const fx of [keepFx, noteFx, noteAgainFx, eraseFx, eraseAgainFx]) fx.failData.watch((e) => logError("a deletion is not written", e));
 
 /** The main window takes no change of what is deleted, wherever it was asked for: in a form opened before, in the widget,
  *  by "Undo" of an old move */

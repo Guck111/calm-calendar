@@ -13,7 +13,7 @@ export type Ended = Deletion & { over: NonNullable<Deletion["over"]> };
 export const overText = ({ before, copies, over }: Ended): string => {
   const title = titleOf(before);
   const accountsOf = (state: "done" | "needs_you") => copies.filter((copy) => copy.state === state).map(({ calendarId }) => splitRef(calendarId).account).join(", ");
-  const when = over.to ? inWords(over.to) : "";
+  const when = inWords(over.to ?? before.from);
   const texts: Record<typeof over.why, () => string> = {
     series: () => t.errors.deleteDroppedAsSeries(title),
     single: () => t.errors.deleteDroppedAsSingle(title),

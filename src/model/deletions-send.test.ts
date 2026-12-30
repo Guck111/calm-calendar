@@ -63,7 +63,14 @@ beforeEach(() => {
     return mineOn(disk).mineWrite(put, remove);
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+/** effector tells of an error in a step only there */
+let stepFails: ReturnType<typeof vi.spyOn>;
+beforeEach(() => void (stepFails = vi.spyOn(console, "error").mockImplementation(() => {})));
+afterEach(() => {
+  expect(stepFails.mock.calls).toEqual([]);
+  stepFails.mockRestore();
+  vi.unstubAllGlobals();
+});
 
 const time = (day: number, hour = 9) => ({ dateTime: new Date(Date.UTC(2030, 0, day, hour)).toISOString(), timeZone: "UTC" });
 const event = (id: string, title: string, day: number, more: Json = {}): Json =>
@@ -358,15 +365,25 @@ describe("the disk", () => {
   });
 
   it("full when the deletion is over: the event Google has changed is seen, and that it is over is written later", async () => {
+    refusals = { l: FORBIDDEN };
     const app = await start();
+    // another record, which is on the disk as it is
+    await app.remove(app.find("Lunch"));
+    await app.run(app.events.actionErrorClosed);
     await app.choose(app.find("Dentist"));
     google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
     diskFails = { write: true };
     await app.dismiss();
-    expect([app.shown(), records().length, app.error()]).toEqual([["Dentist 16", "Dentist 9", "Lunch 10"], 1, `${app.t.errors.deleteDroppedAsSeries("Dentist")} · ${app.t.errors.notWritten}`]);
+    expect([app.shown(), records().length, app.error()]).toEqual([["Dentist 16", "Dentist 9"], 2, `${app.t.errors.deleteDroppedAsSeries("Dentist")} · ${app.t.errors.notWritten}`]);
+    // told once
+    await app.run(app.events.actionErrorClosed);
+    await app.refresh();
+    expect([app.error(), records().length]).toEqual([null, 2]);
     diskFails = {};
     await app.refresh();
-    expect([records(), lines()]).toEqual([[], ["series"]]);
+    expect([records().length, lines()]).toEqual([1, ["series"]]);
+    const [put, remove] = mocks.mineWrite.mock.lastCall as [string[][], string[]];
+    expect([put.length, remove]).toEqual([1, []]);
     const written = mocks.mineWrite.mock.calls.length;
     await app.refresh();
     expect(mocks.mineWrite).toHaveBeenCalledTimes(written);
@@ -425,6 +442,18 @@ describe("the disk", () => {
     await start();
     computer.quit();
     expect([computer.read("calm.pendingDeletes"), records().length]).toEqual([null, 2]);
+  });
+
+  it("full when what was deleted elsewhere is over: brought back in Google, the event is seen", async () => {
+    const app = await start();
+    const dentist = google[A][0];
+    await app.choose(app.find("Dentist"));
+    google[A][0] = { id: "d", status: "cancelled", summary: "Dentist", start: time(9), end: time(9, 10) };
+    diskFails = { write: true };
+    await app.dismiss();
+    google[A][0] = dentist;
+    await app.refresh();
+    expect([app.shown(), writes()]).toEqual([["Dentist 9", "Lunch 10"], []]);
   });
 
   it("a damaged record hides nothing and is not sent, the others are", async () => {
@@ -508,6 +537,8 @@ describe("a deletion right after a save the screen does not show yet", () => {
     const [before, late] = [app.find("Yoga", 14), app.find("Yoga", 21)];
     await app.save(before, { title: "Yoga at the park", originalRecurrence: google[A][0].recurrence as string[], recurrence: google[A][0].recurrence as string[] }, "following");
     expect(app.shown()).toEqual(["Yoga 7", "Yoga at the park 14", "Yoga at the park 21", "Yoga at the park 28"]);
+    await app.remove(late, "following");
+    expect(app.error()).toBe(app.t.errors.deleteDroppedBySplit("Yoga"));
     await app.remove(late);
     expect([app.shown().length, app.error(), records()]).toEqual([4, app.t.errors.occurrenceDeleteDroppedBySplit("Yoga"), []]);
     // the days before stay in the old series
@@ -540,6 +571,14 @@ describe("how a deletion ended", () => {
     await ended(madeSeries);
     const app = await start();
     expect([await endedAs(app), app.shown(), writes(), app.error()]).toEqual([[app.t.errors.deleteDroppedAsSeries("Dentist")], ["Dentist 16", "Dentist 9", "Lunch 10"], [], null]);
+    // it is what was deleted again, and is not deleted now
+    delete google[A][0].recurrence;
+    await app.refresh();
+    expect([app.shown(), writes()]).toEqual([["Dentist 9", "Lunch 10"], []]);
+    // one that waits is no such line
+    await app.choose(app.find("Lunch"));
+    expect((await endedAs(app)).length).toBe(1);
+    await app.undo();
     await app.save(app.find("Dentist", 9), { title: "Surgeon" });
     expect(app.shown()).toContain("Surgeon 9");
     await app.run(app.deletions.lineClosed, app.scope.getState(app.deletions.$ended)[0].id);
@@ -702,6 +741,17 @@ describe("a meeting of two accounts", () => {
     expect(app.shown()).toEqual(["Planning 9"]);
     await app.signIn(A, B);
     expect([app.shown(), google[B], records()]).toEqual([["Planning 9"], [], []]);
+  });
+
+  it("full while one account has deleted it and the other still waits: nothing is said, it is asked again", async () => {
+    meet("boss@x");
+    const app = await start();
+    const meeting = app.find("Planning");
+    await app.signIn(A);
+    await app.choose({ ...meeting, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true }] });
+    diskFails = { write: true };
+    await app.dismiss();
+    expect([app.shown(), app.error(), writes()]).toEqual([[], null, ["DELETE m of a@x"]]);
   });
 
   it("refused in one after it has gone from the other is over: that copy is seen, with the reason, also when its record could not be erased", async () => {
@@ -891,6 +941,13 @@ describe("a calendar two accounts have", () => {
 
 describe("a sign-out", () => {
   beforeEach(() => void (google[A] = [event("d", "Dentist", 9)]));
+
+  it("happens at once when nothing is under the bar", async () => {
+    const app = await start();
+    const signedOut = app.count(app.auth.signOutFx);
+    await app.run(app.auth.signOutClicked, A);
+    expect([signedOut.mock.calls, writes()]).toEqual([[[A]], []]);
+  });
 
   it("waits for the deletion under the bar", async () => {
     const app = await start();
