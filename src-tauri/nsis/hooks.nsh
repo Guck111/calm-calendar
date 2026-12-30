@@ -43,6 +43,7 @@ Var CalmAutostart
 ; deleted too, and an MSI installed later would take that folder. An update leaves them: the version it installs writes
 ; the folder there again, and finds its own by UninstallString (by this value before Tauri CLI 2.13.1).
 ; The key goes only when nothing else is left in it: an MSI of Tauri CLI 2.13.0 or earlier keeps its own values there.
+; The link of the notifications (src-tauri/src/link.rs) goes with the copy it starts; another copy made it its own.
 ; An autostart entry that starts another copy, not the one being removed, is put back. The path in it starts with a
 ; quote since 0.19.2 and without one before (auto-launch 0.6.0)
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -51,6 +52,11 @@ Var CalmAutostart
     DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"
     DeleteRegKey /ifempty SHCTX "${MANUPRODUCTKEY}"
     DeleteRegKey /ifempty SHCTX "${MANUKEY}"
+
+    ReadRegStr $R0 HKCU "Software\Classes\calmcalendar\shell\open\command" ""
+    ${If} $R0 == '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+      DeleteRegKey HKCU "Software\Classes\calmcalendar"
+    ${EndIf}
 
     StrCpy $R0 '"$INSTDIR\'
     StrLen $R1 $R0

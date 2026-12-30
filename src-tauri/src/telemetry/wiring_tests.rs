@@ -626,6 +626,16 @@ fn every_click_on_a_reminder_notification_is_queued_and_opens_the_day_of_its_eve
 }
 
 #[test]
+fn a_link_with_a_day_counts_as_a_click_on_a_notification_and_any_other_start_only_shows_the_window() {
+    let app = FakeApp::new("link-opened");
+    crate::link::opened(&app, Some("2026-11-05".into()));
+    crate::link::opened(&app, None);
+    app.work();
+    assert_eq!(app.shown_days(), [Some("2026-11-05".into()), None]);
+    assert_eq!(app.queued(), ["notification_clicked"]);
+}
+
+#[test]
 fn the_first_load_of_the_calendar_is_queued_once_whatever_the_window_says() {
     let app = FakeApp::new("calendar-loaded");
     record_from_interface(&app, "calendar_loaded", &[]);

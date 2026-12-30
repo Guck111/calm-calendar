@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **A click on a reminder in the notification center of Windows opens the calendar**: it opens on the day of the event, also after you quit the app. Before, only a click on the pop-up worked, so with Do not disturb on, or when the pop-up was gone too soon, the reminder just left the list. An app started as administrator still hears only the pop-up.
+
 ## 0.21.5 — 2026-12-30
 
 ### Added

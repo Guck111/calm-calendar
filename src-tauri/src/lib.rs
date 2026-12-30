@@ -14,6 +14,7 @@ mod held;
 mod i18n;
 #[cfg(windows)]
 mod kept_glass;
+mod link;
 mod logging;
 mod mine;
 mod oauth;
@@ -654,8 +655,9 @@ pub fn run() {
         // a second launch (e.g. from a shortcut) doesn't create a second instance, but shows the window
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             quit::call_off(app);
-            desktop::show_main(app, None);
-            updater::started_again(app, args);
+            let launch = link::read(args);
+            link::opened(app, launch.day);
+            updater::started_again(app, launch.args);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -691,9 +693,11 @@ pub fn run() {
             let first_run = config::is_first_run(app.handle());
             app.manage(FirstRun(first_run));
             let restarted = updater::restarted_after_update(app.handle());
-            let start = windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);
+            let launch = link::launch();
+            let start = windowing::start(launch.args.into_iter(), autostart::launched_at_startup(), restarted);
             // statistics read the autostart switch of this run and count its failure once they are set up
             let autostart = autostart::setup(app.handle());
+            link::register(app.handle());
             telemetry::setup(app.handle(), first_run, start.at_sign_in);
             if let Err(e) = autostart {
                 autostart::failed(app.handle(), &e);
@@ -708,6 +712,10 @@ pub fn run() {
             mine::setup(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
+            // an update starts the app with the arguments it had: that day was opened then
+            if let Some(day) = launch.day.filter(|_| !restarted) {
+                link::opened(app.handle(), Some(day));
+            }
             #[cfg(windows)]
             if autostart::is_packaged(app.handle()) {
                 restart::after_update(app.handle(), start.at_sign_in);
@@ -1082,7 +1090,7 @@ mod tests {
     fn a_start_handed_over_to_the_running_app_brings_the_update_that_did_not_install() {
         let run = run_source();
         let another_start = &run[run.find("tauri_plugin_single_instance::init(|app, args, _cwd| {").unwrap()..];
-        assert!(another_start[..another_start.find("}))").unwrap()].contains("updater::started_again(app, args);"));
+        assert!(another_start[..another_start.find("}))").unwrap()].contains("updater::started_again(app, launch.args);"));
     }
 
     #[test]
@@ -1090,7 +1098,7 @@ mod tests {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(run.contains("let restarted = updater::restarted_after_update(app.handle());"));
-        assert!(run.contains("windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);"));
+        assert!(run.contains("windowing::start(launch.args.into_iter(), autostart::launched_at_startup(), restarted);"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("telemetry::setup(app.handle()"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
         assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
@@ -1120,7 +1128,7 @@ mod tests {
         for back in ["show_tray(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {
             assert!(put_back.contains(back), "{back}");
         }
-        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
+        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            let launch = link::read(args);\n            link::opened(app, launch.day);"));
         assert!(run_source().contains("\n            quit_ready,\n"));
         assert!(function_source(include_str!("lib.rs"), "\nfn quit_ready(").contains("quit.answered(window.label());"));
     }

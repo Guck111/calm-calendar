@@ -395,7 +395,7 @@ pub(crate) fn opener(app: impl crate::desktop::MainWindow, r: &Reminder) -> impl
 #[cfg(windows)]
 fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> crate::error::Result<bool> {
     let opened = opener(app.clone(), r);
-    crate::toast::show(&app.config().identifier, title, body, join_action(r), silent, opened)
+    crate::toast::show(&app.config().identifier, title, body, join_action(r), silent, crate::link::to(app, r.day.as_deref()), opened)
         .map(|()| true)
         .map_err(|e| crate::error::Error::other(e.to_string()))
 }

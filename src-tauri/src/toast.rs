@@ -1,7 +1,7 @@
 //! Windows notification of a reminder. The Tauri notification plugin can't do buttons that open a link
 //! or turn the notification sound off, so we build the notification ourselves. A "Join" button with
 //! activationType="protocol" opens the link via Windows: it works from the Notification Center too,
-//! and when the app is already closed.
+//! and when the app is already closed. A click on the notification itself opens a link of our own the same way (link.rs).
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -31,8 +31,13 @@ fn escape(s: &str) -> String {
 pub type Action<'a> = (&'a str, &'a str);
 
 /// Notification XML: title, text, a button that opens the link. silent — Windows plays no sound with it:
-/// the sound is off in the settings or the app plays its own
-pub fn xml(title: &str, body: &str, action: Option<Action>, silent: bool) -> String {
+/// the sound is off in the settings or the app plays its own. link — what a click on the notification itself opens;
+/// without it the running app hears the click, but only one on the pop-up
+pub fn xml(title: &str, body: &str, action: Option<Action>, silent: bool, link: Option<&str>) -> String {
+    let click = match link {
+        Some(link) => format!("activationType=\"protocol\" launch=\"{}\"", escape(link)),
+        None => format!("launch=\"{OPEN}\""),
+    };
     let actions = action
         .map(|(button, url)| {
             format!(
@@ -44,7 +49,7 @@ pub fn xml(title: &str, body: &str, action: Option<Action>, silent: bool) -> Str
         .unwrap_or_default();
     let audio = if silent { "<audio silent=\"true\"/>" } else { "" };
     format!(
-        "<toast launch=\"{OPEN}\"><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{actions}{audio}</toast>",
+        "<toast {click}><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{actions}{audio}</toast>",
         escape(title),
         escape(body)
     )
@@ -94,9 +99,10 @@ pub fn show(
     body: &str,
     action: Option<Action>,
     silent: bool,
+    link: Option<String>,
     on_open: impl Fn() + Send + Sync + 'static,
 ) -> windows::core::Result<()> {
-    show_as(&app_id(identifier), title, body, action, silent, on_open)
+    show_as(&app_id(identifier), title, body, action, silent, link, on_open)
 }
 
 fn show_as(
@@ -105,10 +111,11 @@ fn show_as(
     body: &str,
     action: Option<Action>,
     silent: bool,
+    link: Option<String>,
     on_open: impl Fn() + Send + Sync + 'static,
 ) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
-    doc.LoadXml(&HSTRING::from(xml(title, body, action, silent)))?;
+    doc.LoadXml(&HSTRING::from(xml(title, body, action, silent, link.as_deref())))?;
     let toast = ToastNotification::CreateToastNotification(&doc)?;
     toast.Activated(&TypedEventHandler::new(move |_, args| on_activated(arguments(args), &on_open)))?;
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
@@ -122,7 +129,7 @@ mod tests {
 
     #[test]
     fn escapes_text_and_link() {
-        let x = xml("Q&A <team>", "In 5 min", Some(("Join", "https://zoom.us/j/1?pwd=a&b=\"c\"")), false);
+        let x = xml("Q&A <team>", "In 5 min", Some(("Join", "https://zoom.us/j/1?pwd=a&b=\"c\"")), false, None);
         assert!(x.contains("<text>Q&amp;A &lt;team&gt;</text>"));
         assert!(x.contains("arguments=\"https://zoom.us/j/1?pwd=a&amp;b=&quot;c&quot;\""));
         assert!(x.contains("activationType=\"protocol\""));
@@ -130,18 +137,25 @@ mod tests {
 
     #[test]
     fn a_notification_without_a_link_has_no_button_and_a_silent_one_tells_windows_so() {
-        let plain = xml("Dentist", "In 10 min", None, false);
+        let plain = xml("Dentist", "In 10 min", None, false, None);
         assert_eq!(
             plain,
             "<toast launch=\"open\"><visual><binding template=\"ToastGeneric\"><text>Dentist</text><text>In 10 min</text></binding></visual></toast>"
         );
-        let silent = xml("Dentist", "In 10 min", None, true);
+        let silent = xml("Dentist", "In 10 min", None, true, None);
         assert!(silent.ends_with("</visual><audio silent=\"true\"/></toast>"));
-        let both = xml("Call", "Now", Some(("Join <now>", "https://meet.google.com/a")), true);
+        let both = xml("Call", "Now", Some(("Join <now>", "https://meet.google.com/a")), true, None);
         assert!(both.ends_with(
             "</visual><actions><action content=\"Join &lt;now&gt;\" activationType=\"protocol\" arguments=\"https://meet.google.com/a\"/></actions><audio silent=\"true\"/></toast>"
         ));
-        assert!(!xml("Call", "Now", Some(("Join", "https://meet.google.com/a")), false).contains("<audio"));
+        assert!(!xml("Call", "Now", Some(("Join", "https://meet.google.com/a")), false, None).contains("<audio"));
+    }
+
+    #[test]
+    fn a_click_on_a_notification_with_a_link_opens_the_link_and_join_stays_its_own() {
+        let x = xml("Call", "Now", Some(("Join", "https://meet.google.com/a")), false, Some("calmcalendar:open?day=2026-12-31"));
+        assert!(x.starts_with("<toast activationType=\"protocol\" launch=\"calmcalendar:open?day=2026-12-31\"><visual>"), "{x}");
+        assert!(x.contains("activationType=\"protocol\" arguments=\"https://meet.google.com/a\"/>"));
     }
 
     #[test]
@@ -183,7 +197,7 @@ mod tests {
     fn a_notification_shown_is_kept_so_that_its_click_is_heard() {
         let app_id = HSTRING::from("calm-calendar-tests");
         let before = SHOWN.lock().unwrap().len();
-        let shown = show_as(&app_id.to_string_lossy(), "Calm Calendar: test", "Never shown", None, true, || {});
+        let shown = show_as(&app_id.to_string_lossy(), "Calm Calendar: test", "Never shown", None, true, None, || {});
         let _ = ToastNotificationManager::History().and_then(|history| history.ClearWithId(&app_id));
         assert_eq!(SHOWN.lock().unwrap().len() > before, shown.is_ok(), "{shown:?}");
     }
@@ -212,6 +226,7 @@ mod tests {
             "Starting now · Join opens calmcalendar.co.uk",
             Some(("Join", "https://calmcalendar.co.uk/")),
             false,
+            None,
             || {},
         )
         .unwrap();
@@ -221,7 +236,7 @@ mod tests {
     #[ignore]
     fn hears_a_click() {
         let (clicked, heard) = std::sync::mpsc::channel();
-        show_as(POWERSHELL_APP_ID, "Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, move || {
+        show_as(POWERSHELL_APP_ID, "Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, None, move || {
             let _ = clicked.send(());
         })
         .unwrap();

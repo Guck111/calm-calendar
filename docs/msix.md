@@ -59,6 +59,22 @@ Windows redirects what a packaged app writes under `%LOCALAPPDATA%` to `%LOCALAP
 
 To check in a package: Settings → Help → "Open log folder". Expected: Explorer opens the folder above with `calm-calendar.log` in it, not "Location is not available". On a computer where the `.exe` or `.msi` version ran before, the log may lie in the usual folder; then that one opens.
 
+## Notification link
+
+A click on a notification opens a link of the app (`src-tauri/src/link.rs`). The package names it in its manifest: `calmcalendar-store`, with the link as the only argument ([Start your application by using a protocol](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/desktop-to-uwp-extensions)). The version from GitHub registers its own one, `calmcalendar`, by [the rules for link names](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/aa767914(v=vs.85)).
+
+Why a link: Windows keeps notifications for days, so by [Microsoft's page](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/win32_tile_badge_notif/respond-to-toast-activations) the app cannot count on being there for the click and needs something Windows can start: a COM server, or a link. Before, the app had neither and heard only the pop-up. That this was the cause is not proven until the check below passes.
+
+Only on a built app can it be seen that the click arrives. For each of the .exe, the .msi and the Store version, on Windows 11 and on Server 2025, with ordinary rights:
+
+1. Turn on Do not disturb, wait for a reminder of an event on another day than today (an all-day event of tomorrow with a reminder will do), click it in the notification center while the calendar is in the tray. Expected: the calendar opens on the day of the event, one window, no question of Windows.
+2. The same with the app quit from the tray after the reminder has come. Expected: the app starts and opens on that day.
+3. The same with the pop-up, Do not disturb off. "Join" in the notification opens the call and not the calendar.
+4. Started as administrator: a click on the pop-up works as before; one in the notification center is not expected to.
+5. Win+R, `calmcalendar:open?day=2026-02-30`, then `calmcalendar:open?day=2026-12-31&x=1`, then `calmcalendar:x" --hidden` (`calmcalendar-store:` for the Store version). Expected: the calendar only shows, on the day it was on, and the statistics count no click.
+6. The .exe and the Store version both installed: Windows does not ask which one to open.
+7. Uninstall the .exe, then the .msi. Expected: no `HKCU\Software\Classes\calmcalendar` left. For another person of the same computer who used the .msi the key stays until they remove it: Windows Installer clears only the one who uninstalls.
+
 ## Data after an uninstall
 
 The app keeps settings, accounts and the statistics file in `%APPDATA%\com.arseni.calmcalendar`, and the log and the storage of the pages (WebView2) in `%LOCALAPPDATA%\com.arseni.calmcalendar`. By [the same page](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) and [Flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization), new files under both go to the folder of the package and are deleted with it, while a file that already lies in the real folder is changed there and stays (since Windows 10 1903; before it Windows changes a copy of the package, and the real file stays as it was). The pages do not say what happens to a new file in a real folder that already exists.
