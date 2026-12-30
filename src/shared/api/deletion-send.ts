@@ -45,6 +45,11 @@ const read = async (calendarId: string, id: string, isListed: IsListed): Promise
   if (event !== undefined && !event.id) throw notTold();
   return event;
 };
+const goneOf = (event: FullEvent | undefined): Stands => {
+  // Stryker disable next-line StringLiteral: any word but "empty"
+  if (!event) return "not found";
+  return "empty";
+};
 const isAlive = (event: FullEvent | undefined): event is FullEvent => event !== undefined && event.status !== "cancelled";
 
 /** by the clock of the series, not of the computer */
@@ -62,7 +67,7 @@ const standsAt = async (address: Address, asked: How): Promise<Stands> => {
   const { calendarId, id, day } = address;
   if (day) return dayStandsAt(address, day, asked);
   const event = await read(calendarId, id, asked.isListed);
-  if (!isAlive(event)) return event ? "empty" : "not found";
+  if (!isAlive(event)) return goneOf(event);
   return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event, asked.until);
 };
 
@@ -75,7 +80,7 @@ const dayStandsAt = async (address: Address, { series: id, from, zone: before }:
   const isThere = chosen?.recurringEventId === id;
   // the account may be invited to this day alone and not see the series
   if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen, until);
-  if (!isAlive(series)) return series ? "empty" : "not found";
+  if (!isAlive(series)) return goneOf(series);
   const zone = knownZone(series.start?.timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
   const to = await sameDate(calendarId, series, from, zone, scope);

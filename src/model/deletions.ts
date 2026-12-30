@@ -49,7 +49,7 @@ export const readDeletionsFx = createEffect(async (): Promise<Deletion[]> => {
 });
 readDeletionsFx.failData.watch((e) => logError("mine.db is not read", e));
 /** without the file a deletion goes at once and is tried once */
-const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).on(readDeletionsFx.done, () => false);
+const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).reset(readDeletionsFx.done);
 
 const keepFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
 const noteFx = createEffect((deletion: Deletion) => writeMine([deletion], []));

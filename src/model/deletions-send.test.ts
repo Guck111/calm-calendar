@@ -232,6 +232,15 @@ describe("a deletion", () => {
     expect([next.shown(), next.error(), writes()]).toEqual([["Lunch 10"], null, ["DELETE d of a@x"]]);
   });
 
+  it("refused by Google is not written to the disk again each time Google answers", async () => {
+    refusals = { d: FORBIDDEN };
+    const app = await start();
+    await app.remove(app.find("Dentist"));
+    const written = mocks.mineWrite.mock.calls.length;
+    await app.refresh();
+    expect(mocks.mineWrite.mock.calls.length).toBe(written);
+  });
+
   it("that finds another event there ends: the event is seen, with the reason", async () => {
     const app = await start();
     const dentist = app.find("Dentist");
