@@ -67,28 +67,6 @@ test.describe("an event deleted", () => {
     expect(await desktop.titles(ME)).toContain("Dentist, bring the X-ray");
   });
 
-  test("without a network, then changed once there is one: the change counts, after a restart too", async ({ desktop, t }) => {
-    const main = await desktop.open();
-    desktop.offline = true;
-    await pressDelete(main, t, "Dentist");
-    await closeUndo(main, t);
-    await expect(eventBlock(main, "Dentist")).toBeVisible();
-    // the person is quicker than the app, which asks for the calendars first and sends what waits after that
-    const answer = desktop.hold((r) => r.path.endsWith("/calendarList"));
-    desktop.offline = false;
-    await main.getByRole("button", { name: t.toolbar.refresh }).click();
-    await expect.poll(() => desktop.waiting).toBeGreaterThan(0);
-    await moveByCommand(main, t, "Dentist", t.commands.hourLater);
-    await expect.poll(() => desktop.writes()).toEqual(["PATCH p1"]);
-    await expect(undoLine(main)).toContainText(t.editor.undoMoved("Dentist"));
-    answer();
-    await desktop.quiet();
-
-    const again = await restart(desktop);
-    await expect(await blockOn(again, "Dentist", 11)).toHaveAttribute("title", /^17:00–17:45 /);
-    expect(desktop.writes()).toEqual(["PATCH p1"]);
-  });
-
   test("with the app ended while Undo is shown: a deletion goes at the next start, one taken back does not", async ({ desktop, t }) => {
     const main = await desktop.open();
     await pressDelete(main, t, "Spanish class");
@@ -145,10 +123,9 @@ test.describe("a meeting between two accounts of the person", () => {
     const main = await desktop.open();
     desktop.offline = true;
     await pressDelete(main, t, "Budget with myself");
-    await closeUndo(main, t);
-    await expect(eventBlock(main, "Budget with myself")).toBeVisible();
-    await pressDelete(main, t, "Budget with myself");
+    await expect(eventBlock(main, "Budget with myself")).toHaveCount(0);
     await undo(main, t);
+    await expect(eventBlock(main, "Budget with myself")).toBeVisible();
     await desktop.quit();
 
     desktop.offline = false;

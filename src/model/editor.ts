@@ -1,13 +1,10 @@
 // The event card and form: what is open, saving, deleting, moving, the answer to an invitation.
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { respondToEvent, type ResponseStatus, withResponse } from "@/shared/api/attendance";
-import { overLimit } from "@/shared/api/bridge";
-import { fromOf } from "@/shared/api/changes";
-import { deleteOccurrence, type DeleteResult, onlyCopiesFailed } from "@/shared/api/event-delete";
 import { alreadyGone } from "@/shared/api/event-requests";
 import { moveEvent, patchEvent, saveEditedEvent, type SaveOutcome, sendsNothing } from "@/shared/api/event-save";
 import { instant, movedTo } from "@/shared/api/google-events";
-import { type CopyNotMarked, deletedCopies } from "@/shared/api/meeting-copies";
+import type { CopyNotMarked } from "@/shared/api/meeting-copies";
 import { splitRef } from "@/shared/api/ref";
 import { laterOccurrence, recurrenceEdited } from "@/shared/api/series/plan";
 import { type Day, loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
@@ -20,17 +17,15 @@ import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
 import { $accounts, $activeAccounts, sessionLost, signInFx } from "./auth";
 import { accountsListed, $calendarById, $writableCalendars } from "./calendars";
-import { applyChange, draftStart, duplicateDraft, fromEvent, newDraft, nextHalfHour, seriesEndsBeforeStart, validate } from "./event-draft";
+import type { Placed } from "./deletion";
+import { ofDraft, unlessDeleted } from "./deletions";
+import { applyChange, duplicateDraft, fromEvent, newDraft, nextHalfHour, seriesEndsBeforeStart, validate } from "./event-draft";
 import {
   actionFailed,
   actionRecovered,
   actionStarted,
-  calendarsTouched,
   changePutIn,
-  deleteKey,
   eventShifted,
-  type Hidden,
-  type HiddenCopy,
   rereadRequested,
 } from "./events";
 import { languageChanged } from "./locale";
@@ -51,9 +46,10 @@ export const scopeChosen = createEvent<Scope>();
 export const scopeCancelled = createEvent();
 /** response to an invitation in the card of someone else's meeting */
 export const rsvpClicked = createEvent<ResponseStatus>();
-export const rsvpFx = createEffect<{ event: CalendarEvent; status: ResponseStatus }, void, AppError>(({ event, status }) =>
-  respondToEvent(event, status),
-);
+export const rsvpFx = createEffect<{ event: CalendarEvent; status: ResponseStatus }, void, AppError>(async ({ event, status }) => {
+  await unlessDeleted(event);
+  return respondToEvent(event, status);
+});
 /** "Duplicate" in the event card */
 export const duplicateClicked = createEvent();
 /** Delete on a selected event: the card opens with the "Press again to delete" button */
@@ -81,20 +77,22 @@ const notMarkedText = (failed: CopyNotMarked[]) => {
 /** dragging in the grid: save the new time right away, without the form; for a series — only this occurrence */
 export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: Date }>();
 export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, CalendarEvent | undefined, AppError>(
-  ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
+  async ({ event, start, end }) => {
+    await unlessDeleted(event);
+    return moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id });
+  },
 );
-/** resent: one of the deletions left from before, sent one after another: the events are read again after the last one;
- *  beforeSave: sent by a save of its series, after which they are read again too */
-type Deletion = Change & { resent?: true; beforeSave?: true };
-export const deleteFx = createEffect<Deletion, DeleteResult | undefined, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
-/** Deletion chosen: the card closes, the event disappears from the screen, and goes to Google
- *  when the "Undo" bar disappears (model/undo.ts) */
-export const deleteRequested = createEvent<Change & { event: CalendarEvent }>();
+/** Deletion chosen, of the event as the screen has it, whatever is typed in the form: the card closes, the event disappears from the screen, and goes to Google
+ *  when the "Undo" bar disappears (model/deletions-send.ts) */
+export const deleteRequested = createEvent<{ event: CalendarEvent; scope: Scope }>();
 
 /** a single field without the form (Ctrl+K menu: Google Meet, color); for a series — only this occurrence */
 export const eventPatched = createEvent<{ event: CalendarEvent; patch: Partial<EventDraft> }>();
 export const patchFx = createEffect<{ draft: EventDraft & { id: string }; patch: Partial<EventDraft> }, void, AppError>(
-  ({ draft, patch }) => patchEvent(draft, Object.keys(patch) as (keyof EventDraft)[]),
+  async ({ draft, patch }) => {
+    await unlessDeleted(ofDraft(draft) as Placed);
+    return patchEvent(draft, Object.keys(patch) as (keyof EventDraft)[]);
+  },
 );
 
 type SeriesAsked = { calendarId: string; id: string; day: Day };
@@ -371,7 +369,7 @@ sample({
   clock: deleteClicked,
   source: { draft: $draft, busy: $busy, event: $opened },
   filter: ({ draft, busy, event }) => Boolean(draft?.id && event && !draft.recurringEventId) && !busy,
-  fn: ({ draft, event }) => ({ draft: draft as EventDraft, scope: "this" as const, event: event as CalendarEvent }),
+  fn: ({ event }) => ({ scope: "this" as const, event: event as CalendarEvent }),
   target: deleteRequested,
 });
 
@@ -397,9 +395,9 @@ sample({
 
 sample({
   clock: scopeChosen,
-  source: { ask: $askScope, draft: $draft, event: $opened },
-  filter: ({ ask, draft, event }) => ask === "delete" && Boolean(draft && event),
-  fn: ({ draft, event }, scope) => ({ draft: draft as EventDraft, scope, event: event as CalendarEvent }),
+  source: { ask: $askScope, event: $opened },
+  filter: ({ ask, event }) => ask === "delete" && event !== null,
+  fn: ({ event }, scope) => ({ scope, event: event as CalendarEvent }),
   target: deleteRequested,
 });
 
@@ -473,41 +471,7 @@ sample({
   fn: ({ message }) => [message],
   target: actionRecovered,
 });
-// on delete error the event returns to the screen after reloading; one Google refused for too many requests goes again
-// by itself (model/undo.ts), so nothing failed yet
-export const deleteFailure = (e: AppError): string => {
-  if (e.kind === "series_changed") return e.account ? t.errors.copySeriesChanged(e.account, e.message) : e.message;
-  return e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
-};
-/** deletion of one event in one calendar: key for the log, retry and hidden-on-screen */
-export const deletionKey = (c: Change): string => deleteKey(c.draft.originalCalendarId ?? c.draft.calendarId, c.draft.id as string);
-
-/** what to hide on screen: a single event or series occurrences from this time on, with the copies deleted along */
-export const hiddenFor = ({ draft, scope }: Change): Hidden => {
-  const inCalendar = (calendarId: string, id: string, recurringEventId?: string): HiddenCopy =>
-    scope === "following" && recurringEventId
-      ? { calendarId, recurringEventId, from: fromOf(draft.originalStart, draftStart(draft), draft.timeZone, draft.allDay) }
-      : { calendarId, id };
-  return {
-    key: deletionKey({ draft, scope }),
-    ...inCalendar(draft.originalCalendarId ?? draft.calendarId, draft.id as string, draft.recurringEventId),
-    copies: [
-      ...deletedCopies(draft).map((copy) => inCalendar(copy.calendarId, copy.id, copy.recurringEventId)),
-      ...(draft.movingTo ? [inCalendar(draft.movingTo, draft.id as string)] : []),
-    ],
-  };
-};
-
-const toldBySplit = (e: AppError): boolean => e.splitHere === true;
-sample({ clock: deleteFx.failData.filter({ fn: (e) => !toldBySplit(e) && !overLimit(e) }), fn: deleteFailure, target: actionFailed });
-// Google may take the copies in the user's other accounts away too, and no event tells of it
-sample({
-  clock: deleteFx.finally,
-  fn: ({ params }) => ({ calendarIds: (params.draft.alsoIn ?? []).map((copy) => copy.calendarId) }),
-  target: calendarsTouched,
-});
-const sentAlone = ({ params, status }: { params: Deletion; status: "done" | "fail" }): boolean => !params.resent && !(params.beforeSave && status === "done");
-sample({ clock: [saveFx.done, deleteFx.finally.filter({ fn: sentAlone }), moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
+sample({ clock: [saveFx.done, moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
 /** a write that failed has changed something before that */
 const $partDone = createStore(false).on(changePutIn, () => true).reset([saveFx, rsvpFx]);
 // a part of the save may be done, or the event is gone in Google
@@ -519,7 +483,7 @@ sample({
   target: rereadRequested,
 });
 // UI errors during save (Rust logs Google responses) go to the log
-for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveFx]] as const) {
+for (const [name, fx] of [["save", saveFx], ["move", moveFx]] as const) {
   fx.failData.watch((e) => e.kind === "other" && logError(`${name} event failed`, e));
 }
 copiesNotMarked.watch((failed) => {
@@ -532,14 +496,9 @@ saveFx.done.watch(({ params }) => {
 });
 moveFx.done.watch(() => track("event_changed", {}));
 patchFx.done.watch(() => track("event_changed", {}));
-deleteFx.done.watch(({ result }) => !result?.joined && track("event_deleted", {}));
-deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
-deleteFx.failData
-  .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !e.otherKind && !toldBySplit(e) })
-  .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
 
 sample({
-  clock: [saveFx.failData, markCopyError, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
+  clock: [saveFx.failData, markCopyError, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
   filter: (e) => e.kind === "not_signed_in",
   target: sessionLost,
 });

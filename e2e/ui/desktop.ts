@@ -50,8 +50,9 @@ const DONE_BY_RUST = new Set([
   "hide_quick", "log_message", "schedule_reminders", "set_language", "set_solid_main", "set_tray_icon", "track",
   "plugin:window|current_monitor", "plugin:window|set_size", "plugin:window|set_theme",
 ]);
-/** answered by the mock; which accounts there are and whether they are signed in the computer knows without a network */
-const MOCKED = new Set(["auth_status", "sign_in", "sign_in_cancel", "sign_out", "fetch_feed"]);
+/** answered by the mock; which accounts there are, whether they are signed in and what lies in mine.db the computer knows
+ *  without a network */
+const MOCKED = new Set(["auth_status", "sign_in", "sign_in_cancel", "sign_out", "fetch_feed", "mine_read", "mine_write"]);
 const NEEDS_NETWORK = new Set(["sign_in", "fetch_feed"]);
 
 /** Runs in every window before its own scripts */

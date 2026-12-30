@@ -6,10 +6,9 @@ import { createFromDraft } from "@/shared/api/event-create";
 import { alreadyGone, getEvent, invite, notify, notifyOfChange, one } from "@/shared/api/event-requests";
 import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
-import { eventKey } from "@/shared/api/ref";
 import { notInGoogle, sameRule } from "@/shared/api/repeated-save";
 import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
-import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
+import { noteSeriesChange } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
 import { withDeleted } from "./hidden-days";
 import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, needsRepeatChosen, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
@@ -192,7 +191,6 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
     return day;
   };
   const splitDone = (): SavedFollowing => {
-    splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
     if (repeats) {
       tellSplit({ ...old, into });
       noteSeriesChange(calendarId, master.id, {
