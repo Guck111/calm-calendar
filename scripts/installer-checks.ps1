@@ -207,9 +207,9 @@ function Set-Autostart([string]$Dir, [switch]$Unquoted) {
 }
 
 # As the .exe copy does at its start (src-tauri/src/link.rs)
-function Set-ExeLink {
+function Set-ExeLink([string]$Dir = $nsisDir) {
     Set-Value $exeLink 'URL Protocol' ''
-    Set-Value "$exeLink\shell\open\command" '' "`"$(Join-Path $nsisDir $binary)`" `"%1`""
+    Set-Value "$exeLink\shell\open\command" '' "`"$(Join-Path $Dir $binary)`" `"%1`""
 }
 
 function Assert-Link([string]$Link, [string]$Dir) {
@@ -391,6 +391,13 @@ Test-Case '(d) an .exe uninstall removes its link of the notifications, not that
     Uninstall-Nsis
     Assert-That "HKCU\$exeLink is gone" (-not (Test-Key $exeLink))
     Assert-Link $msiLink $programFilesDir
+}
+
+Test-Case '(d) an .exe uninstall leaves a link that starts the app in another folder' {
+    Install-Nsis
+    Set-ExeLink $chosenDir
+    Uninstall-Nsis
+    Assert-Link $exeLink $chosenDir
 }
 
 Test-Case '(e) an .msi registers its link of the notifications, keeps it in an update and removes it alone' {
