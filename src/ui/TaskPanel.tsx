@@ -450,6 +450,9 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
           type="button"
           className={s.fold}
           onClick={(e) => {
+            // leaving an editor saves it; one that had lost the focus before would be hidden unsaved
+            const editor = e.currentTarget.closest("[data-task-list]")?.querySelector<HTMLFormElement>("[data-task-editor]");
+            if (editor && !editor.contains(document.activeElement) && editor.checkValidity()) editor.requestSubmit();
             // an editor closed by this click has taken the focus back to its task, which is about to be hidden
             e.currentTarget.focus();
             fold(list.id);
@@ -462,8 +465,8 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
           <ChevronRight size={12} />
         </button>
       </div>
-      {/* hidden, not removed. Collapsing by hand takes the focus away, so an open task is saved and closed and a typed
-          subtask is added, as by any click elsewhere; a task with a wrong date stays open in here with its text */}
+      {/* hidden, not removed. Collapsing by hand saves and closes an open task and adds a typed subtask, as by any click
+          elsewhere; a task with a wrong date stays open in here with its text */}
       <div id={body} className={s.body} hidden={collapsed}>
         <ul className={s.list} data-open-tasks="">
           {open.map(({ task, depth }) => (

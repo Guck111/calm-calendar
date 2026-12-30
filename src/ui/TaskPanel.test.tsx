@@ -1367,6 +1367,19 @@ describe("a collapsed list", () => {
     expect((check("Show the tasks of “My Tasks” in the calendar") as HTMLInputElement).checked).toBe(true);
   });
 
+  it("saves an open task that had lost the focus before", async () => {
+    const { sent } = await show();
+    await click(button("Fix the tap"));
+    type(screen.getByRole("textbox", { name: "Notes" }), "The one in the kitchen");
+    // a click on an empty place leaves the editor open
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(sent.patches).toEqual([]);
+    await fold();
+    expect(sent.patches).toEqual([expect.objectContaining({ notes: "The one in the kitchen" })]);
+    await fold();
+    expect(screen.queryByRole("textbox", { name: "Notes" })).toBeNull();
+  });
+
   it("is expanded when one of its tasks is opened from its day", async () => {
     const { scope } = await show();
     await fold();
