@@ -23,10 +23,9 @@ import { askShownWindowsFx, scheduleAsked, windowsShown, type WindowsShown } fro
 import type { ScheduleAsked } from "@/shared/api/schedule";
 import "@/model/look";
 import "@/model/tasks-telemetry";
-import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
-import { retryClicked } from "@/model/sync";
+import { $actionError, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
+import "@/model/sync";
 import { followDisplay } from "@/model/display";
-import { $offlineText } from "@/model/connection";
 import {
   $view,
   dayOpened,
@@ -52,6 +51,8 @@ import { KoreanHint } from "@/ui/KoreanHint";
 import { UpdateCard } from "@/ui/UpdateCard";
 import { StatsNotice } from "@/ui/StatsNotice";
 import { Shortcuts } from "@/ui/Shortcuts";
+import { SignOutPrompt } from "@/ui/SignOutPrompt";
+import { StateBar } from "@/ui/StateBar";
 import { MonthView } from "@/ui/MonthView";
 import { ScheduleView } from "@/ui/ScheduleView";
 import { Sidebar } from "@/ui/Sidebar";
@@ -199,20 +200,6 @@ const useHotkeys = (signedIn: boolean) => {
   }, [signedIn, prev, next, today, setView, create]);
 };
 
-/** Bar above the calendar: load error or "offline", with a "Retry" button.
- *  Retry happens on its own anyway after 5 seconds, 15 seconds and a minute (model/sync) */
-const Banner = ({ text }: { text: string }) => {
-  const [loading, retry] = useUnit([$loading, retryClicked]);
-  return (
-    <div className={s.banner} role="status">
-      <span>{text}</span>
-      <button type="button" className={s.retry} onClick={() => retry()} disabled={loading}>
-        {loading ? t.sync.retrying : t.sync.retry}
-      </button>
-    </div>
-  );
-};
-
 /** Bar above the calendar: an action failed. Retrying the action is the user's call, so the bar only closes */
 const ActionErrorBar = ({ text }: { text: string }) => {
   const close = useUnit(actionErrorClosed);
@@ -266,14 +253,12 @@ const SavedTold = () => {
 };
 
 const Screen = () => {
-  const [status, statusError, ready, view, actionError, loadError, offline] = useUnit([
+  const [status, statusError, ready, view, actionError] = useUnit([
     $status,
     $statusError,
     $ready,
     $view,
     $actionError,
-    $loadError,
-    $offlineText,
   ]);
   const [demo, editing, cancelEdit] = useUnit([$demo, $editingClient, clientEditCancelled]);
   const [dismissed, dismiss] = useState(() => readJson(INTRO_KEY, false));
@@ -316,7 +301,7 @@ const Screen = () => {
             </button>
           )}
           {actionError && <ActionErrorBar text={actionError} />}
-          {intro ? null : loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
+          {!intro && <StateBar />}
           <div className={s.view} data-focus-view="">{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
         </main>
         <EventEditor />
@@ -324,7 +309,7 @@ const Screen = () => {
         <UndoToast />
         <TaskDragLayer />
         {!demo && <><Welcome /><RateCard /><CalmHint /><KoreanHint /></>}
-        {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /></>}
+        {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /><SignOutPrompt /></>}
       </div>
       {intro && <SignInCard onClose={closeIntro} />}
     </>

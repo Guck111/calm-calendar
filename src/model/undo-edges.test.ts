@@ -6,6 +6,7 @@ import type { AppError, CalendarEvent, Scope } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
+import { $deletions } from "./deletions";
 import "./deletions-send";
 import { deleteRequested, eventMoved, moveFx } from "./editor";
 import { fromEvent } from "./event-draft";
@@ -43,7 +44,7 @@ const event = (id: string, h: number): CalendarEvent => ({
 });
 const dentist = event("dentist", 16);
 const lunch = event("lunch", 13);
-const request = (event: CalendarEvent) => ({ draft: fromEvent(event), scope: "this" as const, event });
+const request = (event: CalendarEvent) => ({ scope: "this" as const, event });
 const watch = (scope: EffectorScope, unit: Parameters<typeof createWatch>[0]["unit"]) => {
   const fn = vi.fn();
   createWatch({ unit, fn, scope });
@@ -266,7 +267,7 @@ describe("sign-out during a deletion", () => {
     expect(deleted).toEqual(["meeting this"]);
   });
 
-  it("a deletion chosen in the account that is signing out waits for its next sign-in", async () => {
+  it("a deletion chosen in the account that is signing out goes with it: nothing is sent or hidden at its next sign-in", async () => {
     let leave!: () => void;
     let accounts = [{ email: "me@example.com", signedIn: true, features: [] }];
     const scope = fork({
@@ -289,7 +290,7 @@ describe("sign-out during a deletion", () => {
     expect(deleted).toEqual([]);
     accounts = [{ email: "me@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
-    expect(deleted).toEqual(["dentist this"]);
+    expect([deleted, scope.getState($deletions)]).toEqual([[], []]);
   });
 
   it.each([["me@example.com", null], [undefined, null], ["work@example.com", "moved"]])("the bar of a move goes with its account (signing out of %s)", async (account, bar) => {

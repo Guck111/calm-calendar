@@ -10,7 +10,6 @@ import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, f
 import { fetchCalendarsFx } from "@/model/calendars";
 import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
-import { fromEvent } from "@/model/event-draft";
 import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
 import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
@@ -382,7 +381,7 @@ describe("an expired sign-in", () => {
     await act(() => allSettled(eventMoved, { scope, params: { event: moved, start: moved.end, end: new Date(+moved.end + 1) } }));
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
-    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+    expect(screen.getAllByRole("status")[0].textContent).toContain("Please sign in again");
   });
 
   it("the form whose save was refused waits with its text and the reason for the new sign-in", async () => {
@@ -450,7 +449,7 @@ describe("an expired sign-in", () => {
     });
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
-    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+    expect(screen.getAllByRole("status")[0].textContent).toContain("Please sign in again");
   });
 });
 
@@ -549,7 +548,7 @@ describe("what the window shows", () => {
     for (const part of PARTS) expect(container.textContent).toContain(part);
     expect(container.querySelector("main")!.textContent).toBe("ToolbarTimeGrid");
     expect(screen.queryByText("AuthScreen")).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("status")?.textContent).toBe("");
   });
 
   it.each([
@@ -1151,7 +1150,7 @@ it("a deletion goes to Google once its bar is closed: the bar alone, without wha
   const sent = vi.fn();
   createWatch({ unit: deletionAnswered, scope, fn: sent });
   show(scope);
-  await act(async () => void allSettled(deleteRequested, { scope, params: { draft: fromEvent(lunch), scope: "this", event: lunch } }));
+  await act(async () => void allSettled(deleteRequested, { scope, params: { scope: "this", event: lunch } }));
   expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: lunch.title });
   expect(sent).not.toHaveBeenCalled();
   await act(async () => void allSettled(undoDismissed, { scope }));

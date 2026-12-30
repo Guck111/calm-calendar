@@ -41,7 +41,7 @@ vi.mock("./shared/lib/theme", () => ({
   followTheme: step("followTheme"),
 }));
 vi.mock("./shared/api/install", () => ({ readFirstRun: Object.assign(async () => false, { toString: () => "readFirstRun" }) }));
-vi.mock("./shared/api/quit", () => ({ answerQuit: step("answerQuit") }));
+vi.mock("./shared/api/quit", () => ({ answerQuit: step("answerQuit"), onQuit: () => {} }));
 vi.mock("./shared/api/mine", () => ({
   readMine: async () => {
     mocks.setup.push("readMine");

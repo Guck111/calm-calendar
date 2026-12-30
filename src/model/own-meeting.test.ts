@@ -11,7 +11,6 @@ import { withWritten } from "@/shared/api/written";
 import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
 import { $status } from "./auth";
 import { deleteClicked, deleteRequested, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
-import { fromEvent } from "./event-draft";
 import { buildReminders, remindedOnce } from "./reminders";
 import "./deletions-send";
 import { undoDismissed, undoTimerFx } from "./undo-bar";
@@ -246,7 +245,7 @@ describe("the copy on screen is still the first one that can be edited", () => {
       const events = await shown(both(TEAM, {}));
       expect(events.map((e) => [e.account, e.alsoIn?.length])).toEqual([[GUEST, 2]]);
       const scope = app();
-      await allSettled(deleteRequested, { scope, params: { draft: { ...fromEvent(events[0]), id: "m" }, scope: "this", event: events[0] } });
+      await allSettled(deleteRequested, { scope, params: { scope: "this", event: events[0] } });
       await allSettled(undoDismissed, { scope });
       expect(writes().map(([account, method, path]) => [account, method, decodeURIComponent(String(path)).split("/")[4]]).sort()).toEqual([[GUEST, "DELETE", GUEST], [HOST, "DELETE", HOST], [HOST, "DELETE", TEAM]]);
     });

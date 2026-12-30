@@ -89,11 +89,10 @@ sample({
 
 /** a save of the series has sent the deletion: there is nothing to undo any more */
 export const barTaken = createEvent<string>();
-// Stryker disable next-line OptionalChaining: an error in a step leaves no bar either
 $pending.on(barTaken, (p, id) => ((p as Partial<Deleted> | null)?.id === id ? null : p));
 
 /** the bar goes with its account */
-const barSignedOut = sample({
+export const barSignedOut = sample({
   clock: signOutFx.done,
   source: $pending,
   fn: (p, { params: account }) => (p && (!account || eventAccount(p) === account) ? p : undefined),

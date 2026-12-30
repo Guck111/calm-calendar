@@ -2,7 +2,6 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { t } from "@/shared/i18n";
 import { moment } from "@/shared/api/changes.test-utils";
 import { flatten, memoryEvents } from "@/shared/api/memory";
 import type { SharedSchedule } from "@/shared/api/schedule";
@@ -160,7 +159,7 @@ const started = async () => {
     return saved;
   };
   const remove = async (e: CalendarEvent, scope: Scope = "this") => {
-    editor.deleteRequested({ draft: draftOf(e, {}), scope, event: e });
+    editor.deleteRequested({ scope, event: e });
     undo.undoDismissed();
     await wait();
   };
@@ -833,13 +832,13 @@ describe("this and following", () => {
   it("deleted, after the series was made a single event elsewhere: nothing is sent, and that event is there", async () => {
     const app = await started();
     const day = app.find("Daily", 11);
-    const draft = { ...app.draftOf(day, {}), id: day.id };
     delete events[ME][0].recurrence;
-    app.editor.deleteRequested({ draft, scope: "following", event: day });
+    app.editor.deleteRequested({ scope: "following", event: day });
     app.undo.undoDismissed();
     await wait();
     expect(requests).toEqual([]);
-    expect(app.model.$actionError.getState()).toBe(t.errors.deleteDroppedAsSingle("Daily"));
+    const { $ended } = await import("./deletions");
+    expect($ended.getState().map(({ over }) => over.why)).toEqual(["single"]);
     expect(app.screen()).toEqual(days(9));
     expect(app.widget()).toEqual(days(9));
   });
@@ -855,7 +854,7 @@ describe("this and following", () => {
       own(ME, 12, whole);
       const app = await started();
       const event = app.find("Whole", day);
-      app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "following", event });
+      app.editor.deleteRequested({ scope: "following", event });
       await wait();
       expect(app.screen()).toEqual([...left].sort());
       app.undo.undoClicked();
@@ -911,9 +910,8 @@ describe("this and following", () => {
   ] as [string, Scope, number, Json, string[]][])("deleted when Google has other days than the screen: it is read again at once (%s)", async (_, scope, day, elsewhere, left) => {
     const app = await started();
     const event = app.find("Daily", day);
-    const draft = { ...app.draftOf(event, {}), id: event.id };
     Object.assign(events[ME][0], elsewhere);
-    app.editor.deleteRequested({ draft, scope, event });
+    app.editor.deleteRequested({ scope, event });
     app.undo.undoDismissed();
     await wait(1_000);
     expect(requests).toEqual([]);
@@ -1098,7 +1096,7 @@ describe("an event", () => {
       reads = () => (requests.length ? PAUSED : undefined);
       await app.save(app.find("Lunch", 10), { calendarId: TEAM });
       const event = app.find("Lunch", 10);
-      app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
+      app.editor.deleteRequested({ scope: "this", event });
       await wait();
       expect(app.screen()).toEqual(["Other 11/12"]);
       app.undo.undoClicked();
@@ -1408,7 +1406,7 @@ describe("answers to changes made at once", () => {
       const lunch = app.find("Lunch", 10);
       color(app, "5");
       await wait(5);
-      app.editor.deleteRequested({ draft: fromEvent(lunch), scope: "this", event: lunch });
+      app.editor.deleteRequested({ scope: "this", event: lunch });
       app.undo.undoDismissed();
     }, (app) => expect(app.screen()).toEqual([]));
   });

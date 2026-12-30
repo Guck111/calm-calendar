@@ -144,6 +144,69 @@ test.describe("an event deleted", () => {
     });
   }
 
+  test("without a network, then a sign-out: the person is asked, stays once, and signed out keeps the event in Google", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await pressDelete(main, t, "Dentist");
+    await closeUndo(main, t);
+    await signOut(main, t, ME);
+    const question = main.getByRole("alertdialog", { name: t.accounts.signOutTitle(ME) });
+    await expect(question).toContainText(t.accounts.unsentAtSignOut("Dentist"));
+    await expect(question.getByRole("button", { name: t.accounts.staySignedIn })).toBeFocused();
+    await main.keyboard.press("Escape");
+    await expect(question).toBeHidden();
+    await expect(eventBlock(main, "Spanish class")).toBeVisible();
+    await expect(eventBlock(main, "Dentist")).toHaveCount(0);
+
+    await signOut(main, t, ME);
+    await question.getByRole("button", { name: t.accounts.signOutAndLose }).click();
+    await expect(eventBlock(main, "Spanish class")).toHaveCount(0);
+    desktop.offline = false;
+    await main.getByRole("button", { name: t.accounts.add }).click();
+    await expect(eventBlock(main, "Dentist")).toBeVisible();
+    const again = await restart(desktop);
+    await expect(eventBlock(again, "Dentist")).toBeVisible();
+    expect(desktop.writes()).toEqual([]);
+  });
+
+  test("the bar over the calendar tells of it, and its list gives it back by keyboard", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    for (const title of ["Dentist", "Spanish class"]) {
+      await pressDelete(main, t, title);
+      await closeUndo(main, t);
+    }
+    const bar = main.getByRole("status").filter({ hasText: t.unsent.notSent("2") });
+    await bar.getByRole("button", { name: t.unsent.show }).press("Enter");
+    const list = main.getByRole("dialog", { name: t.unsent.title });
+    await expect(list.getByRole("listitem")).toHaveText([/^Dentist.*Waiting for the network/, /^Spanish class.*Waiting for the network/]);
+    await list.getByRole("button", { name: /^Restore: Dentist/ }).press("Enter");
+    await expect(eventBlock(main, "Dentist")).toBeVisible();
+    await expect(list.getByRole("button", { name: /^Restore: Spanish class/ })).toBeFocused();
+    await main.keyboard.press("Enter");
+    await expect(list).toBeHidden();
+    await expect(eventBlock(main, "Spanish class")).toBeVisible();
+    await expect(main.getByText(t.unsent.notSent("1"))).toBeHidden();
+    await expect.poll(() => main.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    desktop.offline = false;
+    await restart(desktop);
+    expect(desktop.writes()).toEqual([]);
+  });
+
+  test("the bar is hidden by keyboard: the focus stays in the page, and what waits goes once the network is back", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await pressDelete(main, t, "Dentist");
+    await closeUndo(main, t);
+    await main.getByRole("button", { name: `${t.common.close}: ${t.unsent.notSent("1")}` }).press("Enter");
+    await expect(main.getByRole("button", { name: t.unsent.show })).toBeHidden();
+    await expect.poll(() => main.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    await expect(eventBlock(main, "Dentist")).toHaveCount(0);
+    desktop.offline = false;
+    await main.getByRole("button", { name: t.toolbar.refresh }).click();
+    await expect.poll(() => desktop.writes().length).toBe(1);
+  });
+
   test("then the account signed out and in again: it does not come back", async ({ desktop, t }) => {
     const main = await desktop.open();
     await pressDelete(main, t, "Dentist");

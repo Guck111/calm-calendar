@@ -41,6 +41,12 @@ describe("the list of an earlier version", () => {
     for (const id of await ids()) expect(id).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it.each([undefined, null, 5])("keeps a deletion whose title is %s: the record is whole all the same", async (title) => {
+    const [record] = await deletionsBefore([{ draft: { ...draft, title }, scope: "this" }]);
+    expect(record.before.title).toBe("");
+    expect(isDeletion(JSON.parse(JSON.stringify(record)))).toBe(true);
+  });
+
   it("that is damaged gives the deletions that are whole", async () => {
     expect(await deletionsBefore([null, { draft: { ...draft, id: "" }, scope: "this" }, { draft, scope: "this" }])).toHaveLength(1);
     expect(logError).toHaveBeenCalledOnce();
@@ -90,6 +96,9 @@ describe("the list of an earlier version", () => {
     ["with a number for the repeats of its series", { draft: { ...draft, originalRecurrence: 5 }, scope: "following" }],
     ["with a damaged line of its repeats", { draft: { ...draft, originalRecurrence: [5] }, scope: "following" }],
     ["with a number for its zone", { draft: { ...draft, timeZone: 5 }, scope: "following" }],
+    ["of a whole day without its end", { draft: { ...draft, allDay: true, endDate: undefined }, scope: "this" }],
+    ["of a whole day with nothing for its end", { draft: { ...draft, allDay: true, endDate: null }, scope: "this" }],
+    ["of a whole day with a number for its end", { draft: { ...draft, allDay: true, endDate: 5 }, scope: "this" }],
     ["without its first day in the form", { draft: { ...draft, startDate: undefined }, scope: "following" }],
     ["with a number for its hour in the form", { draft: { ...draft, startTime: 9 }, scope: "following" }],
     ["with an empty answer to give back", { draft: { ...draft, answersBack: [{}] }, scope: "following" }],

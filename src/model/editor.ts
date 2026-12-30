@@ -82,9 +82,9 @@ export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Dat
     return moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id });
   },
 );
-/** Deletion chosen: the card closes, the event disappears from the screen, and goes to Google
+/** Deletion chosen, of the event as the screen has it, whatever is typed in the form: the card closes, the event disappears from the screen, and goes to Google
  *  when the "Undo" bar disappears (model/deletions-send.ts) */
-export const deleteRequested = createEvent<Change & { event: CalendarEvent }>();
+export const deleteRequested = createEvent<{ event: CalendarEvent; scope: Scope }>();
 
 /** a single field without the form (Ctrl+K menu: Google Meet, color); for a series — only this occurrence */
 export const eventPatched = createEvent<{ event: CalendarEvent; patch: Partial<EventDraft> }>();
@@ -367,7 +367,7 @@ sample({
   clock: deleteClicked,
   source: { draft: $draft, busy: $busy, event: $opened },
   filter: ({ draft, busy, event }) => Boolean(draft?.id && event && !draft.recurringEventId) && !busy,
-  fn: ({ draft, event }) => ({ draft: draft as EventDraft, scope: "this" as const, event: event as CalendarEvent }),
+  fn: ({ event }) => ({ scope: "this" as const, event: event as CalendarEvent }),
   target: deleteRequested,
 });
 
@@ -393,9 +393,9 @@ sample({
 
 sample({
   clock: scopeChosen,
-  source: { ask: $askScope, draft: $draft, event: $opened },
-  filter: ({ ask, draft, event }) => ask === "delete" && Boolean(draft && event),
-  fn: ({ draft, event }, scope) => ({ draft: draft as EventDraft, scope, event: event as CalendarEvent }),
+  source: { ask: $askScope, event: $opened },
+  filter: ({ ask, event }) => ask === "delete" && event !== null,
+  fn: ({ event }, scope) => ({ scope, event: event as CalendarEvent }),
   target: deleteRequested,
 });
 

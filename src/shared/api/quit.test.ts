@@ -6,6 +6,7 @@ import { fetchStatusFx } from "@/model/auth";
 import { deleteClicked, draftChanged, draftOpened, eventOpened, scopeChosen } from "@/model/editor";
 import { $taskLists, $tasks } from "@/model/tasks";
 import { taskChanged, taskMoved } from "@/model/tasks-changes";
+import { deletionChosen, deletionTakenBack } from "@/model/deletions";
 import "@/model/deletions-send";
 import { $undo, undoClicked } from "@/model/undo-bar";
 import { saveRequested, shareAnswered, uploadClicked } from "@/model/upload";
@@ -185,5 +186,25 @@ describe("a quit", () => {
     waiting[1].answer();
     await settle();
     expect(answers()).toEqual([["quit_ready"]]);
+  });
+
+  it("tries once more to write what the disk did not take: an event taken back must not go at the next start", async () => {
+    const id = "taken-back";
+    deletionChosen({ id, kind: "delete", scope: "this", before: { title: "Lunch", from: { at: Date.UTC(2026, 10, 4, 9) } }, copies: [{ calendarId: calendarRef("me@x", "primary"), id: "e", state: "waiting" }] });
+    await settle();
+    mocks.invoke.mockImplementation(async (command: string) => {
+      if (command === "mine_write") throw { kind: "not_saved", message: "13" };
+      return undefined;
+    });
+    deletionTakenBack(id);
+    await settle();
+    let written!: () => void;
+    mocks.invoke.mockClear().mockImplementation(async (command: string) => (command === "mine_write" ? new Promise<undefined>((done) => (written = () => done(undefined))) : undefined));
+    await quit();
+    expect([mocks.invoke.mock.calls, answers()]).toEqual([[["mine_write", { put: [], remove: [id] }]], []]);
+    written();
+    await settle();
+    expect(answers()).toHaveLength(1);
+    mocks.invoke.mockImplementation(async () => undefined);
   });
 });
