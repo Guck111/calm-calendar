@@ -132,11 +132,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - The next “Undo” message no longer closes too early.
-> - Search no longer finds an event you have just deleted.
-> - An event you made repeating on your phone is no longer lost to an earlier deletion, and the app says why it stays.
-> - The glass effect no longer changes when a window loses focus.
-> - Settings, Help now has a link to GitHub for problems and ideas.
+> - A deleted event now stays off the screen, also offline, and is deleted in Google when it can be.
+> - Above the calendar you see what has not been sent yet and why, and you can restore an event from there.
+> - An event that has become a different one in Google is not deleted, and the app says why.
+> - No cancellation emails when you delete a past meeting or one past day of a series.
+> - Signing out asks first if something you deleted has not reached Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -242,11 +242,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Следующее сообщение с кнопкой «Отменить» больше не закрывается раньше времени.
-> - Поиск больше не находит только что удалённое событие.
-> - Событие, которое вы сделали повторяющимся на телефоне, больше не пропадает из-за более раннего удаления, и приложение объясняет, почему оно осталось.
-> - Эффект стекла больше не меняется, когда окно теряет фокус.
-> - В настройках, в разделе «Помощь», появилась ссылка на GitHub для ошибок и идей.
+> - Удалённое событие больше не возвращается на экран, даже без сети, и удаляется в Google, когда это возможно.
+> - Над календарём видно, что ещё не отправлено и почему. Оттуда событие можно вернуть.
+> - Событие, которое в Google стало другим, не удаляется, и приложение объясняет почему.
+> - Удаление прошедшей встречи или одного прошедшего дня серии больше не рассылает писем об отмене.
+> - Перед выходом из аккаунта приложение спросит, если что-то удалённое ещё не дошло до Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -352,11 +352,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Наступне повідомлення з кнопкою «Скасувати» більше не закривається передчасно.
-> - Пошук більше не знаходить щойно видалену подію.
-> - Подія, яку ви зробили повторюваною на телефоні, більше не зникає через попереднє видалення, і застосунок пояснює, чому вона залишилася.
-> - Ефект скла більше не змінюється, коли вікно втрачає фокус.
-> - У налаштуваннях, у розділі «Допомога», з’явилося посилання на GitHub для помилок та ідей.
+> - Видалена подія більше не повертається на екран, навіть без мережі, і видаляється в Google, коли це можливо.
+> - Над календарем видно, що ще не надіслано і чому. Звідти подію можна повернути.
+> - Подія, яка в Google стала іншою, не видаляється, і застосунок пояснює чому.
+> - Видалення минулої зустрічі чи одного минулого дня серії більше не надсилає листів про скасування.
+> - Перед виходом з облікового запису застосунок запитає, якщо щось видалене ще не дійшло до Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -462,11 +462,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Наступнае паведамленне з кнопкай «Адмяніць» больш не закрываецца заўчасна.
-> - Пошук больш не знаходзіць толькі што выдаленую падзею.
-> - Падзея, якую вы зрабілі паўтаральнай на тэлефоне, больш не знікае з-за ранейшага выдалення, і праграма тлумачыць, чаму яна засталася.
-> - Эфект шкла больш не мяняецца, калі акно траціць фокус.
-> - У наладах, у раздзеле «Дапамога», з’явілася спасылка на GitHub для памылак і ідэй.
+> - Выдаленая падзея больш не вяртаецца на экран, нават без сеткі, і выдаляецца ў Google, калі гэта магчыма.
+> - Над календаром відаць, што яшчэ не адпраўлена і чаму. Адтуль падзею можна вярнуць.
+> - Падзея, якая ў Google стала іншай, не выдаляецца, і праграма тлумачыць чаму.
+> - Выдаленне мінулай сустрэчы ці аднаго мінулага дня серыі больш не рассылае лістоў пра адмену.
+> - Перад выхадам з уліковага запісу праграма спытае, калі нешта выдаленае яшчэ не дайшло да Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -572,11 +572,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - El siguiente mensaje con «Deshacer» ya no se cierra antes de tiempo.
-> - La búsqueda ya no encuentra un evento que acabas de eliminar.
-> - Un evento que convertiste en periódico en el teléfono ya no se pierde por una eliminación anterior, y la aplicación explica por qué se queda.
-> - El efecto de cristal ya no cambia cuando una ventana pierde el foco.
-> - En Ajustes, Ayuda, hay ahora un enlace a GitHub para problemas e ideas.
+> - Un evento eliminado ya no vuelve a la pantalla, ni sin conexión, y se elimina en Google en cuanto se puede.
+> - Encima del calendario ves lo que aún no se ha enviado y por qué, y desde ahí puedes recuperar un evento.
+> - Un evento que en Google ha pasado a ser otro no se elimina, y la app explica por qué.
+> - Al eliminar una reunión pasada o un día pasado de una serie ya no se envían correos de cancelación.
+> - Al cerrar sesión, la app pregunta antes si algo eliminado aún no ha llegado a Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -682,11 +682,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Le message suivant avec « Annuler » ne se ferme plus trop tôt.
-> - La recherche ne trouve plus un événement que vous venez de supprimer.
-> - Un événement que vous avez rendu récurrent sur votre téléphone n’est plus perdu à cause d’une suppression antérieure, et l’application explique pourquoi il reste.
-> - L’effet de verre ne change plus quand une fenêtre perd le focus.
-> - Les paramètres, rubrique Aide, proposent un lien vers GitHub pour les problèmes et les idées.
+> - Un événement supprimé ne revient plus à l’écran, même hors connexion, et il est supprimé dans Google dès que possible.
+> - Au-dessus du calendrier, vous voyez ce qui n’est pas encore envoyé et pourquoi, et vous pouvez y rétablir un événement.
+> - Un événement devenu différent dans Google n’est pas supprimé, et l’application dit pourquoi.
+> - Supprimer une réunion passée ou un jour passé d’une série n’envoie plus d’e-mails d’annulation.
+> - Avant une déconnexion, l’application demande confirmation si une suppression n’est pas encore arrivée dans Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -792,11 +792,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - A próxima mensagem com “Desfazer” não fecha mais antes da hora.
-> - A pesquisa não encontra mais um evento que você acabou de excluir.
-> - Um evento que você tornou recorrente no celular não se perde mais por uma exclusão anterior, e o aplicativo explica por que ele fica.
-> - O efeito de vidro não muda mais quando uma janela perde o foco.
-> - Em Configurações, Ajuda, agora há um link para o GitHub para problemas e ideias.
+> - Um evento excluído não volta mais para a tela, nem sem conexão, e é excluído no Google assim que possível.
+> - Acima do calendário você vê o que ainda não foi enviado e por quê, e pode restaurar um evento por ali.
+> - Um evento que no Google passou a ser outro não é excluído, e o app explica o motivo.
+> - Excluir uma reunião passada ou um dia passado de uma série não envia mais e-mails de cancelamento.
+> - Antes de sair da conta, o app pergunta se algo que você excluiu ainda não chegou ao Google.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -902,11 +902,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Die nächste Meldung mit „Rückgängig“ schließt sich nicht mehr zu früh.
-> - Die Suche findet einen gerade gelöschten Termin nicht mehr.
-> - Ein Termin, den du am Handy zur Serie gemacht hast, geht nicht mehr durch ein früheres Löschen verloren, und die App sagt, warum er bleibt.
-> - Der Glaseffekt ändert sich nicht mehr, wenn ein Fenster den Fokus verliert.
-> - Unter Einstellungen, Hilfe gibt es jetzt einen Link zu GitHub für Probleme und Ideen.
+> - Ein gelöschter Termin kommt nicht mehr auf den Bildschirm zurück, auch offline, und wird in Google gelöscht, sobald es geht.
+> - Über dem Kalender siehst du, was noch nicht gesendet ist und warum. Dort kannst du einen Termin wiederherstellen.
+> - Ein Termin, der in Google ein anderer geworden ist, wird nicht gelöscht, und die App sagt, warum.
+> - Wenn du ein vergangenes Treffen oder einen vergangenen Tag einer Serie löschst, gehen keine Absage-E-Mails mehr raus.
+> - Vor dem Abmelden fragt die App nach, wenn etwas Gelöschtes noch nicht bei Google angekommen ist.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1012,11 +1012,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 次に出る「元に戻す」のメッセージが、早く閉じすぎないようになりました。
-> - 削除したばかりの予定が検索に出なくなりました。
-> - スマートフォンで繰り返しの予定にした予定が、それより前の削除で失われなくなりました。残した理由もアプリがお知らせします。
-> - ウィンドウがフォーカスを失っても、ガラス効果が変わらなくなりました。
-> - 設定の「ヘルプ」に、不具合や提案のための GitHub へのリンクを追加しました。
+> - 削除した予定は、オフラインでも画面に戻らず、可能になった時点で Google から削除されます。
+> - まだ送信されていない削除とその理由がカレンダーの上に表示され、そこから予定を元に戻せます。
+> - Google 上で別の内容になった予定は削除されず、その理由が表示されます。
+> - 終了した会議や、繰り返し予定の過ぎた 1 日を削除しても、キャンセルのメールは送られません。
+> - 削除した内容がまだ Google に届いていない場合は、ログアウトの前に確認します。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1122,11 +1122,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 다음에 뜨는 ‘실행 취소’ 메시지가 더 이상 너무 일찍 닫히지 않습니다.
-> - 방금 삭제한 일정이 더 이상 검색되지 않습니다.
-> - 휴대전화에서 반복 일정으로 바꾼 일정이 이전의 삭제 때문에 사라지지 않으며, 앱이 남겨 둔 이유를 알려 줍니다.
-> - 창이 포커스를 잃어도 유리 효과가 더 이상 달라지지 않습니다.
-> - 설정의 도움말에 문제와 제안을 위한 GitHub 링크가 생겼습니다.
+> - 삭제한 일정은 오프라인에서도 화면에 다시 나타나지 않으며, 가능해지면 Google에서 삭제됩니다.
+> - 캘린더 위에서 아직 전송되지 않은 삭제와 그 이유를 확인하고, 그곳에서 일정을 복원할 수 있습니다.
+> - Google에서 다른 일정으로 바뀐 일정은 삭제하지 않고 그 이유를 알려 줍니다.
+> - 지난 회의나 반복 일정의 지난 하루를 삭제하면 더 이상 취소 메일을 보내지 않습니다.
+> - 삭제한 항목이 아직 Google에 전달되지 않았다면 로그아웃하기 전에 먼저 묻습니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1232,11 +1232,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 下一条带“撤销”的提示不会再过早关闭。
-> - 搜索不再显示你刚删除的活动。
-> - 你在手机上设为重复的活动，不会再因之前的删除而丢失，应用还会说明它为何保留。
-> - 窗口失去焦点时，玻璃效果不再改变。
-> - “设置”的“帮助”中新增了 GitHub 链接，可反馈问题和建议。
+> - 删除的活动不会再回到屏幕上，离线时也一样，并会在可以的时候从 Google 中删除。
+> - 日历上方会显示尚未发送的删除及原因，你可以在那里恢复活动。
+> - 在 Google 中已变成另一项的活动不会被删除，应用会说明原因。
+> - 删除已结束的会议或重复活动中已过去的某一天时，不再发送取消邮件。
+> - 如果删除的内容还没有送达 Google，退出登录前会先询问你。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1342,11 +1342,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “पहले जैसा करें” वाला अगला संदेश अब समय से पहले बंद नहीं होता।
-> - खोज में अब वह इवेंट नहीं दिखता जिसे आपने अभी हटाया है।
-> - फ़ोन पर आपने जिस इवेंट को दोहराया जाने वाला बनाया, वह अब पहले की डिलीट की वजह से गायब नहीं होता, और ऐप बताता है कि वह क्यों बचा रहा।
-> - विंडो से फ़ोकस हटने पर काँच का प्रभाव अब नहीं बदलता।
-> - सेटिंग्स के सहायता हिस्से में समस्याओं और सुझावों के लिए GitHub का लिंक है।
+> - हटाया गया इवेंट अब स्क्रीन पर वापस नहीं आता, इंटरनेट के बिना भी, और मौका मिलते ही Google से हट जाता है।
+> - कैलेंडर के ऊपर दिखता है कि क्या अभी नहीं भेजा गया और क्यों, और वहीं से इवेंट वापस ला सकते हैं।
+> - जो इवेंट Google में कुछ और बन गया है, वह नहीं हटाया जाता, और ऐप कारण बताता है।
+> - बीत चुकी मीटिंग या शृंखला का बीता हुआ एक दिन हटाने पर अब रद्द होने के ईमेल नहीं जाते।
+> - अगर हटाई गई कोई चीज़ अभी Google तक नहीं पहुँची, तो साइन आउट से पहले ऐप पूछता है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1452,11 +1452,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - الرسالة التالية التي فيها «تراجع» لم تعد تُغلق قبل أوانها.
-> - لم يعد البحث يعثر على حدث حذفته للتو.
-> - الحدث الذي جعلته متكررًا على هاتفك لم يعد يضيع بسبب حذف سابق، ويوضح التطبيق سبب بقائه.
-> - لم يعد تأثير الزجاج يتغير عندما تفقد النافذة التركيز.
-> - في الإعدادات، ضمن المساعدة، صار هناك رابط إلى GitHub للمشكلات والأفكار.
+> - الحدث المحذوف لم يعد يعود إلى الشاشة، حتى دون اتصال، ويُحذف من Google عندما يصبح ذلك ممكنًا.
+> - يظهر فوق التقويم ما لم يُرسل بعد والسبب، ويمكنك استعادة الحدث من هناك.
+> - الحدث الذي صار حدثًا آخر في Google لا يُحذف، ويوضح التطبيق السبب.
+> - حذف اجتماع منتهٍ أو يوم ماضٍ من سلسلة لم يعد يرسل رسائل إلغاء.
+> - قبل تسجيل الخروج يسألك التطبيق إذا كان شيء حذفته لم يصل إلى Google بعد.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1562,11 +1562,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “ফিরিয়ে আনুন” লেখা পরের বার্তাটি আর আগেভাগে বন্ধ হয় না।
-> - সদ্য মুছে ফেলা ইভেন্ট আর খোঁজে আসে না।
-> - ফোনে যে ইভেন্টটিকে আপনি পুনরাবৃত্ত করেছেন, সেটি আর আগের মুছে ফেলার কারণে হারায় না, আর কেন রয়ে গেল অ্যাপ তা জানায়।
-> - উইন্ডো ফোকাস হারালে কাচের প্রভাব আর বদলায় না।
-> - সেটিংসের সহায়তা অংশে সমস্যা ও পরামর্শের জন্য GitHub-এর লিংক যোগ হয়েছে।
+> - মুছে ফেলা ইভেন্ট আর স্ক্রিনে ফিরে আসে না, সংযোগ না থাকলেও, এবং সম্ভব হলেই Google থেকে মুছে যায়।
+> - কী এখনও পাঠানো হয়নি আর কেন, তা ক্যালেন্ডারের ওপরে দেখা যায়, আর সেখান থেকে ইভেন্ট ফিরিয়ে আনা যায়।
+> - যে ইভেন্ট Google-এ অন্য কিছু হয়ে গেছে, তা মোছা হয় না, আর অ্যাপ কারণ জানায়।
+> - শেষ হয়ে যাওয়া মিটিং বা সিরিজের অতীত একটি দিন মুছলে আর বাতিলের ইমেল যায় না।
+> - মোছা কিছু এখনও Google-এ না পৌঁছালে সাইন আউটের আগে অ্যাপ জিজ্ঞেস করে।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 

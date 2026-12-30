@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { fromEvent } from "@/model/event-draft";
 import { addDays } from "@/shared/lib/date";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { listCalendars } from "./calendar";
 import { loadEvents } from "./load";
 import type { CalendarEvent } from "./types";
@@ -16,7 +16,7 @@ describe("deleting a meeting two accounts are invited to", () => {
       (await loadEvents(calendars, range)).events.filter((e) => e.iCalUID === "demo-both@example.com");
     const [shown] = await reunions();
     expect(shown.alsoIn).toHaveLength(1);
-    await deleteOccurrence(fromEvent(shown), "this");
+    await deleteNow(fromEvent(shown), "this");
     expect(await reunions()).toEqual([]);
   });
 });

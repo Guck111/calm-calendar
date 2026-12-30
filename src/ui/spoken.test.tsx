@@ -24,6 +24,7 @@ import { TimeGrid } from "./TimeGrid";
 import { Toolbar } from "./Toolbar";
 import { UpdateButton } from "./UpdateButton";
 import { $updateVersion } from "@/model/update";
+import "@/model/deletions-send"; // a sign-out goes through it
 
 vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;

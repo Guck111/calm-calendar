@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { occurrences, parseRecurrence } from "@/shared/lib/rrule";
 import { toDateKey } from "@/shared/lib/date";
 import { t } from "@/shared/i18n";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { laterOccurrence, occurrenceStart, planFollowing } from "./series/plan";
 import { saveEvent } from "./event-save";
 import { toCalendarEvent, type RawEvent } from "./google-events";
@@ -107,13 +107,12 @@ describe("Google recurrence boundaries", () => {
       ["the series start", { ...ending, start: broken }, {}],
       ["the occurrence, date missing", endless, { originalStart: undefined }],
       ["the series start, date missing", { ...endless, start: undefined }, {}],
-    ])("%s: \"This and following\" is refused and nothing is written, whether the repeat was edited or not, or it is deleted", async (_, master, over) => {
+    ])("%s: \"This and following\" is refused and nothing is written, whether the repeat was edited or not", async (_, master, over) => {
       googleRequest.mockImplementation(async (_account, method) => (method === "GET" ? master : { id: "new" }));
       const unreadable = draft(master, "2026-11-11", over);
       await expect(saveEvent(unreadable, "following")).rejects.toEqual(refusal);
       await expect(saveEvent({ ...unreadable, recurrence: ["RRULE:FREQ=DAILY"] }, "following")).rejects.toEqual(refusal);
-      await expect(deleteOccurrence(unreadable, "following")).rejects.toEqual(refusal);
-      expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET", "GET", "GET"]);
+      expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET", "GET"]);
     });
   });
 
@@ -144,8 +143,11 @@ describe("Google recurrence boundaries", () => {
     expect.soft(planFollowing({ ...edited, recurrence: ["RRULE:FREQ=DAILY", ...master.recurrence!.slice(1)] }, master, 0))
       .toMatchObject({ kind: "split", create: { recurrence: ["RRULE:FREQ=DAILY", ...after.slice(1)] } });
 
-    googleRequest.mockResolvedValueOnce(master).mockResolvedValueOnce({});
-    await deleteOccurrence(edited, "following");
+    googleRequest.mockImplementation(async (_account, method, path: string) => {
+      if (method !== "GET") return {};
+      return path.endsWith(`/${master.id}`) ? master : { id: edited.id, recurringEventId: master.id, originalStartTime: edited.originalStart };
+    });
+    await deleteNow(edited, "following");
     expect.soft(googleRequest.mock.calls.find(([, method]) => method === "PATCH")?.[4]).toEqual({ recurrence: before });
 
     const allDay = series({
@@ -226,33 +228,4 @@ describe("Google recurrence boundaries", () => {
       },
     });
   });
-});
-
-it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a series from the %s then the %s; a series already trimmed here before the later day is not trimmed again", async (a, b) => {
-  const master = series();
-  let release!: () => void;
-  let entered!: () => void;
-  const patchStarted = new Promise<void>((resolve) => { entered = resolve; });
-  const held = new Promise<void>((resolve) => { release = resolve; });
-  const methods: string[] = [];
-  googleRequest.mockImplementation(async (_account, method, _path, _query, body) => {
-    methods.push(method);
-    if (method === "GET") return { ...master };
-    entered();
-    await held;
-    master.recurrence = body.recurrence;
-    return undefined;
-  });
-  const remove = (day: string) => deleteOccurrence(draft(master, "2026-11-" + day, { id: "instance-" + day }), "following");
-  const first = remove(a);
-  await patchStarted;
-  const second = remove(b);
-  await Promise.resolve();
-  const whileHeld = [...methods];
-  release();
-  const results = await Promise.allSettled([first, second]);
-  expect(whileHeld).toEqual(["GET", "PATCH"]);
-  expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
-  expect(master.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"]);
-  expect(methods).toEqual(a === "11" ? ["GET", "PATCH", "GET"] : ["GET", "PATCH", "GET", "PATCH"]);
 });

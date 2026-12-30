@@ -1,5 +1,5 @@
 {
-  "nestedTernaries": 97,
+  "nestedTernaries": 95,
   "files": {
     "src/agenda/agenda.ts": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1

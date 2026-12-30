@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bodyBaseline, instant, type RawEvent } from "./google-events";
 import { memoryEvents } from "./memory";
 import { calendarRef } from "./ref";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { saveEditedEvent } from "./event-save";
 import { notInGoogle } from "./repeated-save";
 import type { AppError, EventDraft, EventTime, Scope } from "./types";
@@ -549,7 +549,7 @@ describe("a series split from a later day is made without its deleted days", () 
   ])("a day a deletion on its way cuts off, %s, is not saved: nothing is sent, and the form says why", async (_, recurrence) => {
     put({ recurrence });
     const form = opened("2026-11-16");
-    await deleteOccurrence(opened("2026-11-09"), "following");
+    await deleteNow(opened("2026-11-09"), "following");
     googleRequest.mockClear();
     await expect(save(HALF_PAST, form)).rejects.toEqual({ kind: "series_changed", message: t.errors.seriesChanged });
     expect(writes()).toEqual([]);
@@ -568,7 +568,7 @@ describe("a series split from a later day is made without its deleted days", () 
     fails = (method) => (method === "POST" ? { error: { kind: "network", message: "offline" }, lost: true } : undefined);
     const { draft } = (await saveEditedEvent(form, "following").catch((e: unknown) => e)) as AppError;
     fails = undefined;
-    await deleteOccurrence(opened("2026-11-09"), "following");
+    await deleteNow(opened("2026-11-09"), "following");
     await expect(saveEditedEvent({ ...form, ...draft }, "following")).rejects.toMatchObject({ kind: "series_changed", draft: { creation: undefined } });
     expect(shown("2026-11-05", "2026-11-30")).toEqual(november([5, 6], "08:00"));
   });
@@ -821,7 +821,7 @@ describe("a deleted day is a date", () => {
 
 describe("the repeat edited in a form opened before the series got another rule", () => {
   it.each<[string, () => Promise<unknown>]>([
-    ["by a deletion of the later days", () => deleteOccurrence(opened("2026-11-16"), "following")],
+    ["by a deletion of the later days", () => deleteNow(opened("2026-11-16"), "following")],
     ["on another device", async () => ask("PATCH", "/s", {}, { recurrence: [`${WEEKDAYS};COUNT=9`] })],
   ])("%s: nothing is saved, and the form says to open the event again", async (_, change) => {
     put();
@@ -838,7 +838,7 @@ describe("the repeat edited in a form opened before the series got another rule"
   it("the time alone changed: it is saved with the rule Google has", async () => {
     put();
     const form = opened();
-    await deleteOccurrence(opened("2026-11-16"), "following");
+    await deleteNow(opened("2026-11-16"), "following");
     await save(HALF_PAST, form);
     expect(shown("2026-11-11", "2026-11-20")).toEqual(november([11, 12, 13], "08:30"));
   });

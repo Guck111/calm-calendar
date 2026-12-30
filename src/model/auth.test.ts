@@ -28,7 +28,6 @@ import {
   signInFx,
   signInReopenClicked,
   saveClientFx,
-  signOutClicked,
   signOutFx,
   statusRetryClicked,
 } from "./auth";
@@ -197,7 +196,7 @@ describe("calendar access not ticked on the Google page", () => {
     });
     await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
     expect(scope.getState($authError)).toBe(missingScope.message);
-    await allSettled(signOutClicked, { scope, params: "Me@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "Me@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toBeNull();
     expect(scope.getState($authError)).toBeNull();
   });
@@ -211,10 +210,10 @@ describe("calendar access not ticked on the Google page", () => {
       ],
     });
     await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "work@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: "me@gmail.com", feature: "drive" });
     expect(scope.getState($authError)).toBe(missingScope.message);
-    await allSettled(signOutClicked, { scope, params: undefined });
+    await allSettled(signOutFx, { scope, params: undefined });
     expect(scope.getState($calendarAccessMissing)).toBeNull();
   });
 
@@ -227,9 +226,9 @@ describe("calendar access not ticked on the Google page", () => {
       ],
     });
     await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "work@gmail.com" });
     expect(scope.getState($authError)).toBe("Sign-in timed out");
-    await allSettled(signOutClicked, { scope, params: "Me@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "Me@gmail.com" });
     expect(scope.getState($authError)).toBeNull();
   });
 
@@ -242,7 +241,7 @@ describe("calendar access not ticked on the Google page", () => {
       ],
     });
     await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
-    await allSettled(signOutClicked, { scope, params: undefined });
+    await allSettled(signOutFx, { scope, params: undefined });
     expect(scope.getState($authError)).toBeNull();
   });
 
@@ -256,13 +255,13 @@ describe("calendar access not ticked on the Google page", () => {
       ],
     });
     await allSettled(signInClicked, { scope });
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "work@gmail.com" });
     expect(scope.getState($authError)).toBeNull();
 
     await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
     await allSettled(saveClientFx, { scope, params: { clientId: "id", clientSecret: "secret" } });
     expect(scope.getState($authError)).toBe("Bad client");
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "work@gmail.com" });
     expect(scope.getState($authError)).toBeNull();
   });
 
@@ -275,14 +274,14 @@ describe("calendar access not ticked on the Google page", () => {
       ],
     });
     await allSettled(signInClicked, { scope });
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "work@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toBeNull();
   });
 
   it("signing out of one account with no calendar access screen open goes through without an error", async () => {
     const failed = vi.spyOn(console, "error").mockImplementation(() => {});
     const scope = fork({ handlers: [[signOutFx, async () => {}], [fetchStatusFx, () => null]] });
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "work@gmail.com" });
     const errors = failed.mock.calls.length;
     failed.mockRestore();
     expect(scope.getState($calendarAccessMissing)).toBeNull();
@@ -298,7 +297,7 @@ describe("calendar access not ticked on the Google page", () => {
       ],
     });
     await allSettled(signInClicked, { scope });
-    await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
+    await allSettled(signOutFx, { scope, params: "me@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
   });
 

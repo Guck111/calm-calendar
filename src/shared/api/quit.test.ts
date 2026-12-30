@@ -2,12 +2,15 @@
 // Quit in the tray menu: a page answers once its changes have reached Google
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchStatusFx } from "@/model/auth";
 import { deleteClicked, draftChanged, draftOpened, eventOpened, scopeChosen } from "@/model/editor";
 import { $taskLists, $tasks } from "@/model/tasks";
 import { taskChanged, taskMoved } from "@/model/tasks-changes";
-import "@/model/undo";
+import { deletionChosen, deletionTakenBack } from "@/model/deletions";
+import "@/model/deletions-send";
 import { $undo, undoClicked } from "@/model/undo-bar";
 import { saveRequested, shareAnswered, uploadClicked } from "@/model/upload";
+import { nextTask } from "@/shared/lib/slices";
 import { moveEvent, saveEvent } from "./event-save";
 import { answerQuit } from "./quit";
 import { calendarRef } from "./ref";
@@ -31,16 +34,24 @@ const event: EventDraft = {
   calendarId: calendarRef("me@x", "primary"), title: "Lunch", allDay: false, startDate: "2026-11-04", startTime: "09:00", endDate: "2026-11-04", endTime: "10:00",
   timeZone: "UTC", location: "", description: "", recurrence: [],
 };
-const settle = () => new Promise((done) => setTimeout(done));
+/** the pages answer Quit a task or two after the last change, by the same clock */
+const settle = async () => {
+  for (let i = 0; i < 4; i++) await nextTask();
+  await new Promise((done) => setTimeout(done));
+};
 
 /** the answers of Google wait for the test */
 const SERIES = { id: "s", recurrence: ["RRULE:FREQ=DAILY"], start: { dateTime: "2026-11-03T09:00:00Z", timeZone: "UTC" } };
+const answerTo = (method: string, id: string) => {
+  if (method !== "GET") return { id: "e" };
+  return id === "s" ? SERIES : { id, ...(id.startsWith("s_") ? { recurringEventId: "s" } : {}) };
+};
 let waiting: { answer: () => void; fail: () => void }[];
 beforeEach(() => {
   waiting = [];
   mocks.invoke.mockClear();
   mocks.google.mockReset().mockImplementation((_account: string, method: string, path: string) =>
-    new Promise((done, fail) => waiting.push({ answer: () => done(method === "GET" && path.endsWith("/s") ? SERIES : { id: "e" }), fail: () => fail(OFFLINE) })));
+    new Promise((done, fail) => waiting.push({ answer: () => done(answerTo(method, path.split("/").at(-1) as string)), fail: () => fail(OFFLINE) })));
   answerQuit();
 });
 const quit = async () => {
@@ -115,6 +126,10 @@ describe("a quit", () => {
     } as CalendarEvent;
     const day = { ...lunch, key: "me@x\u0000primary\u0000s_2", id: "s_2", recurringEventId: "s", originalStart: { dateTime: "2026-11-04T09:00:00Z" } } as CalendarEvent;
     const remove = async (shown: CalendarEvent) => {
+      fetchStatusFx.use(async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] }));
+      await fetchStatusFx();
+      waiting.splice(0);
+      mocks.google.mockClear();
       eventOpened(shown);
       deleteClicked();
       if (shown.recurringEventId) scopeChosen("this");
@@ -171,5 +186,25 @@ describe("a quit", () => {
     waiting[1].answer();
     await settle();
     expect(answers()).toEqual([["quit_ready"]]);
+  });
+
+  it("tries once more to write what the disk did not take: an event taken back must not go at the next start", async () => {
+    const id = "taken-back";
+    deletionChosen({ id, kind: "delete", scope: "this", before: { title: "Lunch", from: { at: Date.UTC(2026, 10, 4, 9) } }, copies: [{ calendarId: calendarRef("me@x", "primary"), id: "e", state: "waiting" }] });
+    await settle();
+    mocks.invoke.mockImplementation(async (command: string) => {
+      if (command === "mine_write") throw { kind: "not_saved", message: "13" };
+      return undefined;
+    });
+    deletionTakenBack(id);
+    await settle();
+    let written!: () => void;
+    mocks.invoke.mockClear().mockImplementation(async (command: string) => (command === "mine_write" ? new Promise<undefined>((done) => (written = () => done(undefined))) : undefined));
+    await quit();
+    expect([mocks.invoke.mock.calls, answers()]).toEqual([[["mine_write", { put: [], remove: [id] }]], []]);
+    written();
+    await settle();
+    expect(answers()).toHaveLength(1);
+    mocks.invoke.mockImplementation(async () => undefined);
   });
 });

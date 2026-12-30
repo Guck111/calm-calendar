@@ -1,7 +1,10 @@
-// The deletions that wait on the disk for the next start (src/model/undo.ts): which entries of the list may be sent
+// The deletions that wait on the disk for the next start (src/model/undo.ts): which entries of the list may be sent, and
+// the same ones as records of mine.db
+import { draftFromJson } from "@/shared/api/google-events";
 import type { EventDraft, Scope } from "@/shared/api/types";
 import { logError } from "@/shared/lib/log";
 import type { FromJson } from "@/shared/lib/json";
+import { type Deletion, deletionOf } from "./deletion";
 import { validDate } from "./event-draft";
 
 type Check = (value: unknown) => boolean;
@@ -32,9 +35,23 @@ const isDraft = has({
 const isDeletion = has({ draft: isDraft, scope: (v) => v === "this" || v === "following" });
 
 type Saved = FromJson<{ draft: EventDraft; scope: Scope }>;
-export const wholeDeletions = (saved: unknown): Saved[] => {
+const wholeDeletions = (saved: unknown): Saved[] => {
   if (!Array.isArray(saved)) return [];
   const whole = saved.filter(isDeletion) as Saved[];
   if (whole.length < saved.length) logError("a waiting deletion is damaged and is not sent");
   return whole;
 };
+
+const hashOf = async (text: string): Promise<string> =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+/** The id is made of the entry: read again after a crash, it is still one deletion. Short, as mine.db takes no long ones */
+export const deletionsBefore = async (saved: unknown): Promise<Deletion[]> =>
+  (await Promise.all(wholeDeletions(saved).map(async ({ draft, scope }) => {
+    try {
+      return [deletionOf({ draft: { ...draftFromJson(draft), title: isString(draft.title) ? draft.title : "" }, scope }, await hashOf(JSON.stringify([draft.originalCalendarId ?? draft.calendarId, draft.id, scope])))];
+    } catch {
+      // one that no record can be made of costs only itself, not the reading of the others
+      logError("a waiting deletion is damaged and is not sent");
+      return [];
+    }
+  }))).flat();
