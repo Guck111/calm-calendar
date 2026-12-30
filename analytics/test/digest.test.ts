@@ -25,7 +25,7 @@ const QUIET: Digest = {
 };
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("the daily digest", () => {

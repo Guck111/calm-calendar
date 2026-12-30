@@ -1,19 +1,21 @@
 import { createScheduledController, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ALERTS_CRON, findProblems } from "../src/alerts";
+import { ALERTS_CRON, findProblems, looksForErrors } from "../src/alerts";
+import { loadDigest } from "../src/digest";
 import worker from "../src/index";
 import wrangler from "../wrangler.jsonc?raw";
 import { seed, TODAY } from "./seed";
 
 const YESTERDAY = "2026-11-29";
-const NOW = Date.parse(`${TODAY}T14:00:00Z`);
+const NOW = Date.parse(`${TODAY}T14:50:00Z`);
 const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 const DAILY = "17 3 * * *";
 
 const panic = (place: string, count = "1") => ({ place, count });
 const windowError = (frames: string) => ({ type: "TypeError", window: "main", frames, count: "1" });
-const failure = (cause: string, place = "src/google.rs:138") => ({ op: "events_list", kind: "network", status: "none", reason: "none", cause, place });
-const sameFailure = { op: "events_list", kind: "network", status: "none", reason: "none" };
+const failure = (cause: string, place = "src/google.rs:138") => ({ op: "events_list", kind: "other", status: "none", reason: "none", cause, place });
+const sameFailure = { op: "events_list", kind: "other", status: "none", reason: "none" };
 const googleFailure = { op: "events_list", kind: "google_error", status: "503", reason: "backendError", cause: "none", place: "none" };
 
 const send = vi.fn(async (_message: EmailMessageBuilder) => ({ messageId: "1" }));
@@ -34,7 +36,7 @@ const lastDay = async (name: string, signature: Record<string, string>) =>
 beforeEach(async () => {
   send.mockReset();
   send.mockImplementation(async () => ({ messageId: "1" }));
-  await env.DB.batch(["events", "usage", "rejections", "alerts", "signatures"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections", "alerts", "signatures"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("urgent alerts", () => {
@@ -66,7 +68,7 @@ describe("urgent alerts", () => {
     });
     await seed([{ install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214") }]);
     await check(NOW, { DB });
-    await check(NOW + 10 * 60 * 1000);
+    await check(NOW + HOUR);
     expect(subjects()).toEqual(["Calm Calendar: новое падение", "Calm Calendar: новое падение"]);
   });
 
@@ -132,8 +134,8 @@ describe("urgent alerts", () => {
     await seed([{ install: "B", name: "error", day: TODAY, props: { ...failure("reset"), count: "4" } }]);
     await check();
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
-    expect(texts()).toContain("Загрузка событий: нет связи, reset · src/google.rs:138: установок: 2");
-    await check(NOW + 10 * 60 * 1000);
+    expect(texts()).toContain("Загрузка событий: сбой в приложении или системе, reset · src/google.rs:138: установок: 2");
+    await check(NOW + HOUR);
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -143,7 +145,7 @@ describe("urgent alerts", () => {
       { install: "B", name: "error", day: TODAY, props: failure("dns") },
     ]);
     await check();
-    expect(texts()).toContain("Загрузка событий: нет связи, dns · src/google.rs:138: установок: 2");
+    expect(texts()).toContain("Загрузка событий: сбой в приложении или системе, dns · src/google.rs:138: установок: 2");
   });
 
   it("keep quiet about two new errors on one install each and keep neither as known", async () => {
@@ -167,13 +169,13 @@ describe("urgent alerts", () => {
   it("tell about a new error on many installs as new, not as rising", async () => {
     await seed(["A", "B", "C"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
     await check();
-    await check(NOW + 10 * 60 * 1000);
+    await check(NOW + HOUR);
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 
   it("tell about an error of the evening before that arrived after midnight as new, not as rising later that day", async () => {
     await seed(["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })));
-    await check(Date.parse(`${TODAY}T00:10:00Z`));
+    await check(Date.parse(`${TODAY}T00:50:00Z`));
     await seed(["C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
     await check();
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
@@ -183,18 +185,18 @@ describe("urgent alerts", () => {
     await seed(["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })));
     await check(Date.parse(`${YESTERDAY}T23:50:00Z`));
     await seed(["C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
-    await check(Date.parse(`${TODAY}T00:10:00Z`));
+    await check(Date.parse(`${TODAY}T00:50:00Z`));
     await check();
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 
   it("tell about an error told as new as rising once a day has gone since that mail", async () => {
     await seed(["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })));
-    await check(Date.parse(`${YESTERDAY}T00:10:00Z`));
+    await check(Date.parse(`${YESTERDAY}T01:50:00Z`));
     await seed(["C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
-    await check(Date.parse(`${TODAY}T00:05:00Z`));
+    await check(Date.parse(`${TODAY}T00:50:00Z`));
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
-    await check(Date.parse(`${TODAY}T00:20:00Z`));
+    await check(Date.parse(`${TODAY}T01:50:00Z`));
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок", "Calm Calendar: ошибка резко участилась"]);
   });
 
@@ -221,7 +223,7 @@ describe("urgent alerts", () => {
     ]);
     await check();
     expect(subjects()).toEqual(["Calm Calendar: ошибка резко участилась"]);
-    expect(texts()).toContain("Загрузка событий: нет связи, dns · src/google.rs:138: установок сегодня: 3, обычно в день: 1,0");
+    expect(texts()).toContain("Загрузка событий: сбой в приложении или системе, dns · src/google.rs:138: установок сегодня: 3, обычно в день: 1,0");
     await check(NOW + HOUR);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -237,8 +239,8 @@ describe("urgent alerts", () => {
   it("tell about an error last seen before the 30 days as new, not as rising, before the clean-up forgets it", async () => {
     await known("error", sameFailure, "2026-10-20", "2026-10-01");
     await seed(["A", "B", "C"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
-    await check(Date.parse(`${TODAY}T01:00:00Z`));
-    await check(Date.parse(`${TODAY}T01:10:00Z`));
+    await check(Date.parse(`${TODAY}T01:50:00Z`));
+    await check(Date.parse(`${TODAY}T02:50:00Z`));
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 
@@ -316,6 +318,45 @@ describe("urgent alerts", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("look for errors every half hour, and for crashes and sign-ins on every check", async () => {
+    await seed([
+      ...["A", "B"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })),
+      { install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214") },
+      ...["A", "B", "C"].map((install) => ({ install, name: "sign_in_failed", day: TODAY, at: NOW - HOUR, props: { kind: "network" } })),
+    ]);
+    const hour = NOW - 50 * MINUTE;
+    await check(hour);
+    expect(subjects()).toEqual(["Calm Calendar: новое падение", "Calm Calendar: вход не работает"]);
+    await check(hour + 10 * MINUTE);
+    expect(send).toHaveBeenCalledTimes(2);
+    await check(hour + 20 * MINUTE);
+    expect(subjects().slice(2)).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+  });
+
+  it("have two checks an hour that look for errors, the last one among them", () => {
+    const step = Number(/^\*\/(\d+) \* \* \* \*$/.exec(ALERTS_CRON)?.[1]);
+    const minutes = Array.from({ length: Math.ceil(60 / step) }, (_, i) => i * step);
+    expect(minutes.filter((minute) => looksForErrors(NOW - 50 * MINUTE + minute * MINUTE))).toEqual([20, minutes.at(-1)]);
+  });
+
+  it("leave a rising error of the connection to the daily digest, and tell about a new one", async () => {
+    const offline = { ...failure("dns"), kind: "network" };
+    await known("error", { ...sameFailure, kind: "network" }, YESTERDAY, "2026-11-01");
+    await seed(["A", "B", "C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: offline })));
+    await check();
+    expect(send).not.toHaveBeenCalled();
+    expect((await loadDigest(env.DB, TODAY)).errors).toMatchObject([{ props: offline, installs: 5 }]);
+    await seed(["A", "B"].map((install) => ({ install, name: "error", day: TODAY, props: { ...offline, op: "free_busy" } })));
+    await check(NOW + HOUR);
+    expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+  });
+
+  it("read no errors on the checks that do not look for them", async () => {
+    await seed(Array.from({ length: 200 }, (_, i) => ({ install: `i${i}`, name: "error", day: TODAY, props: failure("dns") })));
+    expect((await findProblems(env.DB, NOW - 10 * MINUTE)).rowsRead).toBeLessThan(20);
+    expect((await findProblems(env.DB, NOW)).rowsRead).toBeGreaterThan(200);
+  });
+
   it("read no more rows of D1 when other events pile up", async () => {
     const problems = [
       { install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214") },
@@ -386,7 +427,7 @@ describe("the migration of the alerts", () => {
       { install: "C", name: "panic", day: day(0), props: panic("src/old.rs:5") },
       ...["C", "D"].map((install) => ({ install, name: "error", day: day(0), props: { ...failure("none"), kind: "tls" } })),
     ]);
-    await check(now);
+    await check(new Date(now).setUTCMinutes(50));
     expect(subjects()).toEqual(["Calm Calendar: новое падение", "Calm Calendar: новая ошибка у нескольких установок"]);
     expect(texts()).toContain("src/old.rs:5");
     expect(texts()).toContain("tls");

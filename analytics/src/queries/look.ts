@@ -1,4 +1,5 @@
 import { EVENTS } from "../events";
+import type { Reader } from "../kept";
 import type { Period, Span } from "../period";
 import { bound, type Count, IN_WINDOW, loadSpan, results, type Row } from "./common";
 import { VERSION_NUMBER, versionNumber } from "./overview";
@@ -55,7 +56,7 @@ function tally(rows: Row[], prop: string, values: readonly string[], counted = (
   return values.map((value) => ({ value, installs: installsOf(rows.filter((row) => row[prop] === value && counted(row))) }));
 }
 
-export async function loadLook(db: D1Database, today: string, period: Period): Promise<Look> {
+export async function loadLook(db: Reader, today: string, period: Period): Promise<Look> {
   const span = await loadSpan(db, today, period);
   const [latest, [fresh], [updated]] = await results(
     db,
