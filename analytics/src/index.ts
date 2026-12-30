@@ -5,6 +5,7 @@ import { renderDashboard, sectionOf } from "./dashboard";
 import type { Section } from "./sections";
 import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
+import { writeInstallDays } from "./install-days";
 import { forgetOldPages } from "./kept";
 import { reserve } from "./limits";
 import { countRejected, markRefusal, type Refusal } from "./rejections";
@@ -50,7 +51,7 @@ async function store(db: D1Database, batch: Batch, counts: D1PreparedStatement[]
          AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER))`,
   );
   const writes = batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson));
-  await db.batch([...counts, ...writes]);
+  await db.batch([...counts, ...writes, writeInstallDays(db, batch)]);
   await noteRejected(db, today, batch.rejected);
 }
 
@@ -157,6 +158,7 @@ export default {
     try {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
+        env.DB.prepare("DELETE FROM install_days WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
         env.DB.prepare("DELETE FROM rejections WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
         // the counters of the daily limits are of no use after their day
         env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),

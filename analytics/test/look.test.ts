@@ -28,7 +28,7 @@ const place = (lang: Lang): Place => ({ section: "look", lang, period: "30", ver
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("the look of the installs", () => {

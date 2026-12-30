@@ -34,7 +34,7 @@ const lastDay = async (name: string, signature: Record<string, string>) =>
 beforeEach(async () => {
   send.mockReset();
   send.mockImplementation(async () => ({ messageId: "1" }));
-  await env.DB.batch(["events", "usage", "rejections", "alerts", "signatures"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections", "alerts", "signatures"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("urgent alerts", () => {

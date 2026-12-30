@@ -7,7 +7,7 @@ export const KEPT_MS = 60 * 60 * 1000;
 /** of the 5 million rows a day of the free plan; the rest is for the alerts, the digest, the events and the last page
  *  counted, which may go over */
 export const DAY_ROWS = 2_000_000;
-/** what a count is taken to read until it is done: about one overview */
+/** what a count is taken to read until it is done: about what the dearest page read in December 2026 */
 export const RESERVED_ROWS = 500_000;
 
 export type Reader = Pick<D1Database, "prepare" | "batch">;

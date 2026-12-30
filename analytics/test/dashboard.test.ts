@@ -64,7 +64,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections", "pages"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections", "pages"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
   const jwk = { ...(await exportJWK(access.publicKey)), kid: "key-1", alg: "RS256", use: "sig" };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -716,7 +716,7 @@ describe("service", () => {
     const html = text(renderService(service, at("service")));
     expect(html).toContain("Where Got as far as Installs in the notice after an update nothing on record 2");
     expect(html).toContain("Reason Times Days a value not on the list 7 3 future_reason 1 1");
-    expect(html).toContain("Events received (including left out) 12,500 of 12,500");
+    expect(html).toContain("Events received (including left out) 11,000 of 11,000");
     expect(html).toContain("A limit is reached");
     service.limits = { events: 12, installs: 3 };
     expect(text(renderService(service, at("service")))).not.toContain("A limit is reached");
@@ -726,7 +726,7 @@ describe("service", () => {
     const service = await loadService(env.DB, TODAY, "30");
     service.limits = { events: LIMITS.dayEvents, installs: 3 };
     const html = text(renderService(service, at("service", "ru")));
-    expect(html).toContain("Событий пришло (с отброшенными) 12 500 из 12 500");
+    expect(html).toContain("Событий пришло (с отброшенными) 11 000 из 11 000");
     expect(html).toContain("Потолок достигнут");
   });
 
