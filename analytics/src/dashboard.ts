@@ -1,4 +1,5 @@
 import { VERSION } from "./events";
+import { kept, type Reader } from "./kept";
 import { renderErrors } from "./pages/errors";
 import { renderLook } from "./pages/look";
 import type { Place } from "./pages/layout";
@@ -16,17 +17,24 @@ export function sectionOf(pathname: string): Section | null {
   return (Object.keys(PATHS) as Section[]).find((section) => PATHS[section] === pathname) ?? null;
 }
 
-export async function renderDashboard(db: D1Database, url: URL, section: Section, today: string): Promise<string> {
+/** null: the rows the dashboard may read a day are spent, and this page has no numbers kept */
+export async function renderDashboard(env: Env, url: URL, section: Section, now: number): Promise<string | null> {
   const query = url.searchParams;
-  const version = query.get("version");
-  const place: Place = {
-    section,
-    lang: parseLang(query.get("lang")),
-    period: parsePeriod(query.get("period")),
-    version: section === "errors" && version && VERSION.test(version) ? version : null,
-  };
-  if (section === "errors") return renderErrors(await loadErrors(db, today, place.period, place.version), place);
-  if (section === "service") return renderService(await loadService(db, today, place.period), place);
-  if (section === "look") return renderLook(await loadLook(db, today, place.period), place);
-  return renderOverview(await loadOverview(db, today, place.period), place);
+  const asked = query.get("version");
+  const lang = parseLang(query.get("lang"));
+  const period = parsePeriod(query.get("period"));
+  const version = section === "errors" && asked && VERSION.test(asked) ? asked : null;
+  const today = new Date(now).toISOString().slice(0, 10);
+  // a new build may keep numbers of another shape, so each reads only its own
+  const key = [env.BUILD?.id, section, period, version].join(" ");
+
+  async function page<T>(count: (db: Reader) => Promise<T>, render: (numbers: T, place: Place) => string): Promise<string | null> {
+    const found = await kept(env.DB, key, now, count);
+    return found && render(found.numbers, { section, lang, period, version, countedAt: found.countedAt });
+  }
+
+  if (section === "errors") return page((db) => loadErrors(db, today, period, version), renderErrors);
+  if (section === "service") return page((db) => loadService(db, today, period), renderService);
+  if (section === "look") return page((db) => loadLook(db, today, period), renderLook);
+  return page((db) => loadOverview(db, today, period), renderOverview);
 }

@@ -556,6 +556,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The statistics tell the preview from activity on accounts: closing the card and the first action in the examples, nothing as events or tasks; the dashboard shows how many of the period signed in later. Auto: `src/shared/telemetry/track.test.ts` "distinguishes preview use from account activity and sends no event details", `analytics/test/queries.test.ts` "counts the demo tried in the chosen period only, from its first day to today", `analytics/test/queries.test.ts` "splits installs that tried the demo after dismissing the card by their first subsequent sign-in".
 - Damaged settings never turn statistics on. Auto: `src-tauri/src/config.rs` "a_damaged_settings_file_never_turns_statistics_on".
 - A test build sends no statistics. Claude: built without the statistics key, no request to the statistics host.
+- Opening the dashboard often does not use up the database reads of the day, and its kept numbers stay closed without signing in. Auto: `analytics/test/kept.test.ts`, `analytics/test/dashboard.test.ts` "keep the numbers counted for a visitor closed without a token".
 - The statistics server gets the release's batches. User: the dashboard after the release.
 
 ### Installation and updates

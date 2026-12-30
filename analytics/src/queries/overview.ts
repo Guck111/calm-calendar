@@ -1,3 +1,4 @@
+import type { Reader } from "../kept";
 import { addDays, daysIn, everyDay, mondayOf, type Period, type Span, type Window } from "../period";
 import {
   bound,
@@ -103,6 +104,7 @@ export function versionNumber(version: string): number {
   return major * 1_000_000 + minor * 1000 + patch;
 }
 
+// reached holds only installs of launches; a join of the two makes SQLite read every pair of their rows
 const SUMMARY = `
   WITH launches AS (
     SELECT DISTINCT install_id FROM events WHERE name = 'first_launch' AND ${IN_WINDOW}
@@ -116,11 +118,11 @@ const SUMMARY = `
     GROUP BY install_id
   )
   SELECT (SELECT COUNT(DISTINCT install_id) FROM events WHERE ${IN_WINDOW} AND ${NOT_STATS_OFF}) AS active,
-    COUNT(*) AS launched,
-    COALESCE(SUM(r.started), 0) AS started,
-    COALESCE(SUM(r.signed_in), 0) AS signedIn,
-    COALESCE(SUM(r.created), 0) AS created
-  FROM launches l LEFT JOIN reached r ON r.install_id = l.install_id`;
+    (SELECT COUNT(*) FROM launches) AS launched,
+    COALESCE(SUM(started), 0) AS started,
+    COALESCE(SUM(signed_in), 0) AS signedIn,
+    COALESCE(SUM(created), 0) AS created
+  FROM reached`;
 
 const WEEKS = `
   SELECT CAST((julianday(?1) - julianday(day)) / 7 AS INTEGER) AS block, COUNT(DISTINCT install_id) AS weekly,
@@ -281,7 +283,7 @@ function newEvents(counted: Row, waits: Row): NewEvents {
   };
 }
 
-export async function loadOverview(db: D1Database, today: string, period: Period): Promise<Overview> {
+export async function loadOverview(db: Reader, today: string, period: Period): Promise<Overview> {
   const span = await loadSpan(db, today, period);
   const { current, previous } = span;
   const cohortsFrom = cohortStart(span);
