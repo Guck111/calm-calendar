@@ -1,6 +1,6 @@
 import { createScheduledController, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ALERTS_CRON, findProblems } from "../src/alerts";
+import { ALERTS_CRON, ERRORS_FROM_MINUTE, findProblems } from "../src/alerts";
 import worker from "../src/index";
 import wrangler from "../wrangler.jsonc?raw";
 import { seed, TODAY } from "./seed";
@@ -330,6 +330,12 @@ describe("urgent alerts", () => {
     expect(send).toHaveBeenCalledTimes(2);
     await check(hour + 50 * MINUTE);
     expect(subjects().slice(2)).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+  });
+
+  it("have exactly one check an hour that looks for errors", () => {
+    const step = Number(/^\*\/(\d+) \* \* \* \*$/.exec(ALERTS_CRON)?.[1]);
+    const minutes = Array.from({ length: Math.ceil(60 / step) }, (_, i) => i * step);
+    expect(minutes.filter((minute) => minute >= ERRORS_FROM_MINUTE)).toHaveLength(1);
   });
 
   it("read no errors on the checks that do not look for them", async () => {

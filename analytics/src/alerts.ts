@@ -1,4 +1,4 @@
-// Urgent alerts: what we can fix ourselves, told within minutes instead of the next morning's digest. Each problem
+// Urgent alerts: what we can fix ourselves, told within minutes, an error within an hour, instead of the next morning's digest. Each problem
 // is told once (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
 // Crashes and sign-ins are looked at every 10 minutes, errors once an hour: they are most of what a check reads.
 // Every check reads only the latest events of a few names (index events_name_day): what was seen before is kept in
@@ -25,7 +25,7 @@ const SIGN_IN_FAILED_INSTALLS = 3;
 const SIGN_IN_CHOICES = "'cancelled', 'denied', 'missing_scope'";
 const ALERTS_KEPT_DAYS = 2;
 /** errors are looked at by the last check of an hour: the one before midnight still sees nearly the whole day */
-const ERRORS_FROM_MINUTE = 50;
+export const ERRORS_FROM_MINUTE = 50;
 
 const prop = (key: string) => `json_extract(e.props_json, '$.${key}')`;
 const withoutLine = (place: string) => `CASE WHEN instr(${place}, ':') > 0 THEN substr(${place}, 1, instr(${place}, ':') - 1) ELSE ${place} END`;
