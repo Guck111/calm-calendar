@@ -2,10 +2,13 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderDashboard } from "../src/dashboard";
 import worker from "../src/index";
-import { DAY_ROWS, KEPT_MS, kept, type Reader } from "../src/kept";
+import { DAY_ROWS, KEPT_MS, kept, type Reader, RESERVED_ROWS } from "../src/kept";
+import { loadErrors } from "../src/queries/errors";
+import { loadLook } from "../src/queries/look";
 import { loadOverview } from "../src/queries/overview";
+import { loadService } from "../src/queries/service";
 import type { Section } from "../src/sections";
-import { seed, TODAY } from "./seed";
+import { seed, seedFiveInstalls, TODAY } from "./seed";
 
 const NOON = Date.parse(`${TODAY}T12:00:00Z`);
 const HOUR = 60 * 60 * 1000;
@@ -59,12 +62,53 @@ describe("the numbers of a page", () => {
     expect(row?.rows_read).toBeGreaterThanOrEqual(40);
   });
 
-  it("are shown even when they could not be kept", async () => {
+  const spent = async () => (await env.DB.prepare("SELECT SUM(rows_read) AS rows FROM pages").first<{ rows: number }>())?.rows;
+
+  it("are shown even when they could not be kept, and the rows stay spent", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const db = { prepare: (sql: string) => env.DB.prepare(sql.replace("INSERT INTO pages", "INSERT INTO nowhere")), batch: env.DB.batch.bind(env.DB) };
-    expect(await kept(db as unknown as D1Database, "overview", NOON, countEvents)).toEqual({ numbers: 0, countedAt: NOON });
+    const db: Reader = { prepare: (sql) => env.DB.prepare(sql.replace("UPDATE pages", "UPDATE nowhere")), batch: env.DB.batch.bind(env.DB) };
+    expect(await kept(db, "overview", NOON, countEvents)).toEqual({ numbers: 0, countedAt: NOON });
     expect(error).toHaveBeenCalledOnce();
+    expect(await spent()).toBe(RESERVED_ROWS);
     error.mockRestore();
+  });
+
+  it("leave the rows spent when the count failed, and the numbers before it shown", async () => {
+    await read(NOON);
+    const failing = () => kept(env.DB, "overview", NOON + KEPT_MS, () => Promise.reject(new Error("D1 is away")));
+    for (let spentOn = 0; spentOn < DAY_ROWS / RESERVED_ROWS; spentOn++) await expect(failing()).rejects.toThrow("D1 is away");
+    expect(await failing()).toEqual({ numbers: 0, countedAt: NOON });
+  });
+
+  it("are counted once by visits at the same moment when the day has room for one", async () => {
+    await spend(DAY_ROWS - 1, NOON);
+    let counts = 0;
+    const visits = await Promise.all(Array.from({ length: 8 }, () => kept(env.DB, "overview", NOON, async () => ++counts)));
+    expect(counts).toBe(1);
+    expect(visits.filter((visit) => visit !== null)).toHaveLength(1);
+  });
+
+  it("are not counted when the rows could not be reserved", async () => {
+    const db: Reader = { prepare: (sql) => env.DB.prepare(sql.replace("INSERT INTO pages", "INSERT INTO nowhere")), batch: env.DB.batch.bind(env.DB) };
+    const count = vi.fn(countEvents);
+    await expect(kept(db, "overview", NOON, count)).rejects.toThrow();
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it("come out of JSON as they went in, on every page", async () => {
+    await seedFiveInstalls();
+    const error = { op: "events_list", kind: "google", status: "500", reason: "backend" };
+    await seed([
+      { install: "A", name: "error", day: TODAY, props: { ...error, count: "3", cause: "timeout", place: "a.ts:1" }, version: "0.19.1" },
+      { install: "B", name: "error", day: TODAY, props: error },
+      { install: "C", name: "panic", day: TODAY, props: { place: "main.rs:1", count: "1" } },
+      { install: "D", name: "stats_off", day: TODAY, props: { where: "settings" } },
+      { install: "E", name: "look", day: TODAY, props: { style: "calm", palette: "sage", theme: "dark", sounds: "on", widget: "full" } },
+    ]);
+    for (const period of ["7", "30", "all"] as const) {
+      const pages = [loadOverview(env.DB, TODAY, period), loadErrors(env.DB, TODAY, period, null), loadService(env.DB, TODAY, period), loadLook(env.DB, TODAY, period)];
+      for (const numbers of await Promise.all<unknown>(pages)) expect(JSON.parse(JSON.stringify(numbers))).toStrictEqual(numbers);
+    }
   });
 });
 
@@ -101,6 +145,15 @@ describe("a dashboard page", () => {
     expect(await rows()).toBe(2);
   });
 
+  it("never shows the numbers of another UTC day as today's", async () => {
+    const lateEvening = NOON + 11.8 * HOUR;
+    await page("service", "", lateEvening);
+    expect(await page("service", "", lateEvening + HOUR / 2)).toContain("01.12.2026");
+    await spend(DAY_ROWS, NOON + 24 * HOUR);
+    await page("overview", "", NOON);
+    expect(await page("overview", "", NOON + 24 * HOUR)).toBeNull();
+  });
+
   it("is none when the rows of the day are spent and it was never counted", async () => {
     await spend(DAY_ROWS, NOON);
     expect(await page("overview", "")).toBeNull();
@@ -119,6 +172,25 @@ describe("the daily clean-up of the kept pages", () => {
 });
 
 describe("the funnel of the overview", () => {
+  it("counts the same as a plain pass over random events", async () => {
+    let state = 11;
+    const random = (below: number) => (state = (state * 48_271) % 2_147_483_647) % below;
+    const names = ["first_launch", "sign_in_started", "sign_in_ok", "event_created", "app_started", "stats_off"];
+    const days = Array.from({ length: 16 }, (_, i) => `2026-11-${15 + i}`);
+    const events = Array.from({ length: 250 }, () => ({ install: `i${random(60)}`, name: names[random(names.length)], day: days[random(days.length)] }));
+    await seed(events);
+    const having = (name: string, from: string, to: string) => new Set(events.filter((e) => e.name === name && e.day >= from && e.day <= to).map((e) => e.install));
+    const funnel = (from: string, to: string) => {
+      const launched = having("first_launch", from, to);
+      const reached = (name: string) => [...having(name, "", to)].filter((install) => launched.has(install)).length;
+      const active = new Set(events.filter((e) => e.name !== "stats_off" && e.day >= from && e.day <= to).map((e) => e.install)).size;
+      return { active, launched: launched.size, started: reached("sign_in_started"), signedIn: reached("sign_in_ok"), created: reached("event_created") };
+    };
+    const { summary, previous } = await loadOverview(env.DB, TODAY, "7");
+    expect(summary).toMatchObject(funnel("2026-11-24", "2026-11-30"));
+    expect(previous).toMatchObject(funnel("2026-11-17", "2026-11-23"));
+  });
+
   it("reads rows in proportion to the new installs, not to their square", async () => {
     const installs = 300;
     await seed(

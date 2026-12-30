@@ -25,8 +25,8 @@ export async function renderDashboard(env: Env, url: URL, section: Section, now:
   const period = parsePeriod(query.get("period"));
   const version = section === "errors" && asked && VERSION.test(asked) ? asked : null;
   const today = new Date(now).toISOString().slice(0, 10);
-  // a new build may keep numbers of another shape, so each reads only its own
-  const key = [env.BUILD?.id, section, period, version].join(" ");
+  // a new build may keep numbers of another shape, and "today" on a page is the day it was counted
+  const key = [env.BUILD?.id, today, section, period, version].join(" ");
 
   async function page<T>(count: (db: Reader) => Promise<T>, render: (numbers: T, place: Place) => string): Promise<string | null> {
     const found = await kept(env.DB, key, now, count);
