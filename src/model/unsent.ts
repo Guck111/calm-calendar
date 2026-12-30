@@ -86,13 +86,15 @@ const $words = combine($unsent, $ended, $endedRows, (unsent, ended, rows) => {
 export const barHidden = createEvent();
 /** how each row stood, by id */
 const $standing = combine($unsent, $ended, (unsent, ended): Record<string, string> =>
-  Object.fromEntries([...unsent.map(({ id, isRefused }) => [id, isRefused ? "refused" : "waits"]), ...ended.map(({ id }) => [id, "ended"])]));
-/** what the bar was hidden with, until the app quits. It is back with another row, and when one of these is refused or ends */
-const $hiddenWith = createStore<Record<string, string>>({});
+  Object.fromEntries([...unsent.map(({ id, isRefused }) => [id, isRefused ? "refused" : "waits"]), ...ended.map(({ id, over }) => [id, over.why === "rescheduled" ? "deleted" : "not deleted"])]));
+/** What the bar was hidden with, until the app quits; null: it is not hidden. It is back when one more deletion fails or gets
+ *  stuck, and one that went through is no failure */
+const $hiddenWith = createStore<Record<string, string> | null>(null);
 sample({ clock: barHidden, source: $standing, target: $hiddenWith });
-const $isTold = combine($standing, $hiddenWith, (standing, hiddenWith) => Object.entries(standing).some(([id, how]) => hiddenWith[id] !== how));
+const $isTold = combine($standing, $hiddenWith, (standing, hiddenWith) =>
+  Object.entries(standing).some(([id, how]) => !hiddenWith || (how !== "deleted" && hiddenWith[id] !== how)));
 // the bar is back with all of them: the list does not close over one it was hidden with
-sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => ({}), target: $hiddenWith });
+sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => null, target: $hiddenWith });
 
 /** words: none while there is nothing new to tell */
 export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

@@ -1205,6 +1205,26 @@ describe("the list of what is not sent", () => {
     expect(app.told()).toEqual([app.t.errors.deleteDroppedAsSeries("Lunch")]);
   });
 
+  it("hidden with the cross, the bar is not back for one that was deleted though it had been moved: its row is told at the next start", async () => {
+    google[A].push(event("w", "Walk", 11));
+    const app = await start();
+    const [dentist, lunch, walk] = ["Dentist", "Lunch", "Walk"].map((title) => app.find(title));
+    isOnline = false;
+    await app.remove(dentist);
+    await app.hideBar();
+    Object.assign(google[A][0], { start: time(12), end: time(12, 10) });
+    isOnline = true;
+    await app.refresh();
+    Object.assign(google[A][0], { start: time(13), end: time(13, 10) });
+    await app.remove(lunch);
+    expect([app.told(), app.rows().ended.length, google[A].map(({ id }) => id)]).toEqual([[], 2, ["w"]]);
+    isOnline = false;
+    await app.remove(walk);
+    expect(app.told()).toEqual([app.t.unsent.notSent("1"), app.t.unsent.deletedThoughMoved("2")]);
+    await app.hideBar();
+    expect((await start()).told()).toEqual([app.t.unsent.deletedThoughMoved("2")]);
+  });
+
   it("one Google has refused is not written to the disk again each time Google answers", async () => {
     refusals = { d: FORBIDDEN };
     const app = await start();
