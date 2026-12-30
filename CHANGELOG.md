@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Added
+
+- **Task lists can be collapsed**: the arrow next to a list's name in the task panel leaves only the name and the number of open tasks. The calendar still shows those tasks, and the app remembers what you collapsed.
+
 ## 0.22.0 — 2026-12-30
 
 ### Changed

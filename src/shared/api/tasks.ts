@@ -63,6 +63,8 @@ type RawTask = {
 
 /** lists switched off in the calendar, written by the main window; a list not mentioned is on */
 export const TASK_VISIBILITY_KEY = "calm.taskListVisibility";
+/** lists collapsed in the side panel; a list not mentioned is expanded */
+export const TASK_COLLAPSED_KEY = "calm.taskListCollapsed";
 
 const enc = encodeURIComponent;
 const SEP = "\u0000";
@@ -76,6 +78,7 @@ export const dueFromApi = (raw: string): string => raw.slice(0, 10);
 export const dueToApi = (day: string): string => `${day}T00:00:00.000Z`;
 
 export const taskKey = (listId: string, id: string): string => `${listId}${SEP}${id}`;
+export const listOfKey = (key: string): string => key.slice(0, key.lastIndexOf(SEP));
 
 const tasksPath = (list: Pick<TaskList, "googleId">) => `/tasks/v1/lists/${enc(list.googleId)}/tasks`;
 
