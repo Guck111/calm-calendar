@@ -29,10 +29,11 @@ export const StateBar = () => {
   const hasList = unsent.length + ended.length > 0;
   // the last row is gone, and so is the list: the next one does not open it
   if (isOpen && !hasList) setOpen(false);
-  if (!trouble && !hasList) return null;
+  const isShown = !!trouble || hasList;
   return (
     <>
-      <div className={cx(s.bar, !!trouble && s.trouble)} role="status">
+      {/* always in the page: a region that comes together with its text is often not read */}
+      <div className={cx(isShown && s.bar, !!trouble && s.trouble)} role="status">
         {trouble && <span>{trouble}</span>}
         {words.unsent && <span>{words.unsent}</span>}
         {words.refused && <span className={s.refused}>{words.refused}</span>}

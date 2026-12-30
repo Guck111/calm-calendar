@@ -16,6 +16,11 @@
   color: var(--text-2);
 }
 
+.text {
+  display: grid;
+  gap: 8px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

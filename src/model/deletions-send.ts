@@ -18,8 +18,8 @@ import { track } from "@/shared/telemetry";
 import { $activeAccounts, sessionLost, signOutClicked, signOutFx } from "./auth";
 import { $calendarById, accountsAnswered } from "./calendars";
 import { afterSending, type Deletion, deletionOf, isSameAccount, type Placed, takes } from "./deletion";
-import type { Ended } from "./deletion-text";
-import { $deletions, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
+import { type Ended, overText } from "./deletion-text";
+import { $deletions, $ended, $waiting, deletionAnswered, deletionChosen, deletionTakenBack, erasedAgain, notWritten, ofDraft, unlessDeleted } from "./deletions";
 import { deleteRequested, eventMoved, saveFx } from "./editor";
 import { actionFailed, rereadRequested } from "./events";
 import { $pending, $token, barTaken, committed, started, undone, type Deleted, type Pending } from "./undo-bar";
@@ -187,16 +187,23 @@ saveFx.use(async ({ draft, scope }) => {
 
 // --- a sign-out ---
 
+/** account: none when it is of all. titles: of what would be lost. ended: how those sent for this sign-out ended, as their
+ *  lines go with the account before anyone reads them */
+export type SignOutQuestion = { account: string | void; titles: string[]; ended: string[] };
+
 const isOf = (account: string | void) => ({ calendarId }: Deletion["copies"][number]): boolean => !account || isSameAccount(splitRef(calendarId).account, account);
 /** What would be lost with the account: it is deleted here and not in Google yet, and no organizer's address of another
  *  account is about to delete it for all */
 const isLostWith = (account: string | void) => ({ copies, over }: Deletion): boolean =>
   !over && copies.some((copy) => copy.state !== "done" && isOf(account)(copy)) && !copies.some((copy) => copy.organizes && copy.state === "waiting" && !isOf(account)(copy));
 
+/** what the person has taken back is theirs again, also while the disk does not take it */
+const $notTakenBack = $waiting.map((list) => list.flatMap(({ deletion, leaves }) => (leaves ? [] : [deletion])));
+
 // all that waits in the account is sent first, the one under the bar before the others: it may go at once
 const askedToSignOut = sample({
   clock: signOutClicked,
-  source: { pending: $pending, deletions: $deletions },
+  source: { pending: $pending, deletions: $notTakenBack },
   fn: ({ pending, deletions }, account) => {
     const barId = pending?.kind === "deleted" ? pending.id : undefined;
     const waiting = deletions.filter((deletion) => deletion.id === barId || (isWaiting(deletion) && isLostWith(account)(deletion))).map(({ id }) => id);
@@ -204,24 +211,36 @@ const askedToSignOut = sample({
   },
 });
 sample({ clock: askedToSignOut.filterMap(({ barId }) => barId), target: barTaken });
-const beforeSignOutFx = createEffect(async ({ ids }: { account: string | void; ids: string[] }) => {
-  for (const id of ids) if ((await attemptFx(id))?.errors.some(isTransient)) return;
+/** @returns ids of those that ended in another way than was asked */
+const beforeSignOutFx = createEffect(async ({ ids }: { account: string | void; ids: string[] }): Promise<string[]> => {
+  const ended: string[] = [];
+  for (const id of ids) {
+    const outcome = await attemptFx(id);
+    if (outcome?.left?.over) ended.push(id);
+    if (outcome?.errors.some(isTransient)) break;
+  }
+  return ended;
 });
 sample({ clock: askedToSignOut, fn: ({ account, ids }) => ({ account, ids }), target: beforeSignOutFx });
 const readyToSignOut = sample({
-  clock: beforeSignOutFx.finally,
-  source: $deletions,
-  fn: (deletions, { params: { account } }) => ({ account, titles: deletions.filter(isLostWith(account)).map(({ before }) => titleOf(before)) }),
+  clock: beforeSignOutFx.done,
+  source: { deletions: $notTakenBack, ended: $ended },
+  fn: ({ deletions, ended }, { params: { account }, result }): SignOutQuestion => ({
+    account,
+    titles: deletions.filter(isLostWith(account)).map(({ before }) => titleOf(before)),
+    ended: ended.filter(({ id, copies }) => result.includes(id) && copies.some(isOf(account))).map(overText),
+  }),
 });
-sample({ clock: readyToSignOut.filter({ fn: ({ titles }) => titles.length === 0 }), fn: ({ account }) => account, target: signOutFx });
+const isAsked = ({ titles, ended }: SignOutQuestion): boolean => titles.length + ended.length > 0;
+sample({ clock: readyToSignOut.filter({ fn: (question) => !isAsked(question) }), fn: ({ account }) => account, target: signOutFx });
 
 export const signOutConfirmed = createEvent();
 export const signOutCancelled = createEvent();
-/** the question before a sign-out that would lose something; account: none when it is of all */
-export const $signOutQuestion = createStore<{ account: string | void; titles: string[] } | null>(null)
+/** The question before a sign-out that would lose something */
+export const $signOutQuestion = createStore<SignOutQuestion | null>(null)
   // ready to sign out of one account, the question about another stays open
   .on(readyToSignOut, (open, next) => {
-    if (next.titles.length) return next;
+    if (isAsked(next)) return next;
     return open?.account === next.account ? null : open;
   });
 const confirmed = sample({ clock: signOutConfirmed, source: $signOutQuestion }).filterMap((question) => question ?? undefined);

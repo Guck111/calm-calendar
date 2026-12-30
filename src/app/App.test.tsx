@@ -382,7 +382,7 @@ describe("an expired sign-in", () => {
     await act(() => allSettled(eventMoved, { scope, params: { event: moved, start: moved.end, end: new Date(+moved.end + 1) } }));
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
-    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+    expect(screen.getAllByRole("status")[0].textContent).toContain("Please sign in again");
   });
 
   it("the form whose save was refused waits with its text and the reason for the new sign-in", async () => {
@@ -450,7 +450,7 @@ describe("an expired sign-in", () => {
     });
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
-    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+    expect(screen.getAllByRole("status")[0].textContent).toContain("Please sign in again");
   });
 });
 
@@ -549,7 +549,7 @@ describe("what the window shows", () => {
     for (const part of PARTS) expect(container.textContent).toContain(part);
     expect(container.querySelector("main")!.textContent).toBe("ToolbarTimeGrid");
     expect(screen.queryByText("AuthScreen")).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("status")?.textContent).toBe("");
   });
 
   it.each([

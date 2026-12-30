@@ -1146,7 +1146,7 @@ describe("a sign-out", () => {
     isOnline = false;
     const signedOut = app.count(app.auth.signOutFx);
     await app.run(app.auth.signOutClicked, A);
-    expect([signedOut.mock.calls, question(app)]).toEqual([[], { account: A, titles: ["Dentist"] }]);
+    expect([signedOut.mock.calls, question(app)]).toEqual([[], { account: A, titles: ["Dentist"], ended: [] }]);
     await app.run(app.sending.signOutCancelled);
     expect([signedOut.mock.calls, question(app), app.shown(), records().length]).toEqual([[], null, [], 1]);
     await app.run(app.auth.signOutClicked, A);
@@ -1227,7 +1227,7 @@ describe("a sign-out", () => {
     await app.remove(dentist);
     await app.run(app.auth.signOutClicked, A);
     await app.run(app.auth.signOutClicked, B);
-    expect(question(app)).toEqual({ account: A, titles: ["Dentist"] });
+    expect(question(app)).toEqual({ account: A, titles: ["Dentist"], ended: [] });
     await app.run(app.sending.signOutCancelled);
     await app.run(app.auth.signOutClicked, A);
     isOnline = true;
@@ -1255,13 +1255,35 @@ describe("a sign-out", () => {
     expect([question(app), disk.size]).toEqual([null, 0]);
   });
 
+  it("tells how the one under the bar ended when it was sent for it: the event stays", async () => {
+    const app = await start();
+    await app.choose(app.find("Dentist"));
+    google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    const signedOut = app.count(app.auth.signOutFx);
+    await app.run(app.auth.signOutClicked, A);
+    expect([question(app), signedOut.mock.calls]).toEqual([{ account: A, titles: [], ended: [app.t.errors.deleteDroppedAsSeries("Dentist")] }, []]);
+    await app.run(app.sending.signOutConfirmed);
+    expect([signedOut.mock.calls, disk.size]).toEqual([[[A]], 0]);
+  });
+
+  it("does not name what was taken back, though the disk is full", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    diskFails = { write: true };
+    await app.run(app.deletions.deletionTakenBack, app.rows().unsent[0].id);
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)).toBeNull();
+  });
+
   it("of all accounts at once asks about all", async () => {
     const app = await start();
     const dentist = app.find("Dentist");
     isOnline = false;
     await app.remove(dentist);
     await app.run(app.auth.signOutClicked);
-    expect(question(app)).toEqual({ account: undefined, titles: ["Dentist"] });
+    expect(question(app)).toEqual({ account: undefined, titles: ["Dentist"], ended: [] });
     await app.run(app.sending.signOutConfirmed);
     expect(disk.size).toBe(0);
   });

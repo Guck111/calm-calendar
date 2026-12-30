@@ -13,8 +13,8 @@ afterEach(() => {
   setLang("ru");
 });
 
-const ask = (titles: string[], account: string | undefined = "me@x") => {
-  const scope = fork({ values: [[$signOutQuestion, { account, titles }]] });
+const ask = (titles: string[], account: string | undefined = "me@x", ended: string[] = []) => {
+  const scope = fork({ values: [[$signOutQuestion, { account, titles, ended }]] });
   renderIn(scope, <SignOutPrompt />);
   return scope;
 };
@@ -56,4 +56,12 @@ it.each<[string, number, () => void]>([
   act(press);
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(confirmed).toHaveBeenCalledTimes(times);
+});
+
+it("tells how the deletions sent for it ended, with what is lost or alone", () => {
+  ask(["Dentist"], "me@x", ["Yoga stayed"]);
+  expect([...screen.getByRole("alertdialog").querySelectorAll("p")].map((p) => p.textContent)).toEqual([expect.stringContaining("Dentist"), "Yoga stayed"]);
+  cleanup();
+  ask([], "me@x", ["Yoga stayed"]);
+  expect(screen.getByRole("alertdialog").querySelector("#sign-out-text")?.textContent).toBe("Yoga stayed");
 });
