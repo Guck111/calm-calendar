@@ -1,5 +1,6 @@
 // Urgent alerts: what we can fix ourselves, told within minutes instead of the next morning's digest. Each problem
 // is told once (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
+// Crashes and sign-ins are looked at every 10 minutes, errors once an hour: they are most of what a check reads.
 // Every check reads only the latest events of a few names (index events_name_day): what was seen before is kept in
 // the signatures table.
 import { crashLine, type ErrorSignature, errorLine } from "./names";
@@ -23,6 +24,8 @@ const SIGN_IN_FAILED_INSTALLS = 3;
 /** sign-ins the person ended: closed the window, declined, or left calendar access unticked */
 const SIGN_IN_CHOICES = "'cancelled', 'denied', 'missing_scope'";
 const ALERTS_KEPT_DAYS = 2;
+/** errors are looked at by the last check of an hour: the one before midnight still sees nearly the whole day */
+const ERRORS_FROM_MINUTE = 50;
 
 const prop = (key: string) => `json_extract(e.props_json, '$.${key}')`;
 const withoutLine = (place: string) => `CASE WHEN instr(${place}, ':') > 0 THEN substr(${place}, 1, instr(${place}, ':') - 1) ELSE ${place} END`;
@@ -64,11 +67,21 @@ interface Found {
   rowsRead: number;
 }
 
-export async function findProblems(db: D1Database, now: number): Promise<Found> {
-  const today = utcDay(now);
+interface Signature {
+  signature: string;
+  example: string;
+  day: string;
+  installs: number;
+  known: string | null;
+}
+
+const rows = <T>(result: D1Result) => result.results as T[];
+const readBy = (results: D1Result[]) => results.reduce((sum, result) => sum + (result.meta.rows_read ?? 0), 0);
+
+async function findCrashesAndSignIns(db: D1Database, now: number): Promise<Found> {
   const knownFrom = utcDay(now - KNOWN_FOR_DAYS * DAY_MS);
   const signInFrom = now - SIGN_IN_HOURS * HOUR_MS;
-  const signInKey = `sign_in ${today}`;
+  const signInKey = `sign_in ${utcDay(now)}`;
   const signInFailed = `e.name = 'sign_in_failed' AND e.day >= ?1 AND e.at >= ?2 AND ${prop("kind")} NOT IN (${SIGN_IN_CHOICES})`;
   const results = await db.batch([
     db
@@ -83,6 +96,40 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          ORDER BY installs DESC, count DESC, e.name, signature`,
       )
       .bind(utcDay(now - CRASH_DAYS * DAY_MS), knownFrom),
+    db
+      .prepare(
+        `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
+                (SELECT COUNT(*) FROM events AS e WHERE e.name = 'sign_in_ok' AND e.day >= ?1 AND e.at >= ?2) AS ok,
+                EXISTS (SELECT 1 FROM alerts WHERE key = ?3) AS told`,
+      )
+      .bind(utcDay(signInFrom), signInFrom, signInKey),
+    db
+      .prepare(
+        `SELECT ${prop("kind")} AS kind, COUNT(DISTINCT e.install_id) AS installs
+         FROM events AS e WHERE ${signInFailed}
+         GROUP BY kind ORDER BY installs DESC, kind`,
+      )
+      .bind(utcDay(signInFrom), signInFrom),
+  ]);
+  const [crashes, signIn, signInKinds] = results;
+  const problems: Problem[] = [];
+  const seenAgain: Seen[] = [];
+  for (const c of rows<Signature & { name: string; count: number }>(crashes)) {
+    const seen = { name: c.name, signature: c.signature, day: c.day };
+    if (c.known) seenAgain.push(seen);
+    else problems.push({ kind: "crash", seen, props: JSON.parse(c.example), count: c.count, installs: c.installs });
+  }
+  const [s] = rows<{ failed: number; ok: number; told: number }>(signIn);
+  if (s && s.failed >= SIGN_IN_FAILED_INSTALLS && s.ok === 0 && !s.told) {
+    problems.push({ kind: "sign_in", key: signInKey, installs: s.failed, kinds: rows(signInKinds) });
+  }
+  return { problems, seenAgain, rowsRead: readBy(results) };
+}
+
+async function findErrors(db: D1Database, now: number): Promise<Found> {
+  const today = utcDay(now);
+  const knownFrom = utcDay(now - KNOWN_FOR_DAYS * DAY_MS);
+  const results = await db.batch([
     db
       .prepare(
         `SELECT ${SIGNATURE} AS signature, ${EXAMPLE} AS example, MAX(e.day) AS day,
@@ -115,46 +162,31 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          ORDER BY installs DESC, signature`,
       )
       .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom, now - DAY_MS),
-    db
-      .prepare(
-        `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
-                (SELECT COUNT(*) FROM events AS e WHERE e.name = 'sign_in_ok' AND e.day >= ?1 AND e.at >= ?2) AS ok,
-                EXISTS (SELECT 1 FROM alerts WHERE key = ?3) AS told`,
-      )
-      .bind(utcDay(signInFrom), signInFrom, signInKey),
-    db
-      .prepare(
-        `SELECT ${prop("kind")} AS kind, COUNT(DISTINCT e.install_id) AS installs
-         FROM events AS e WHERE ${signInFailed}
-         GROUP BY kind ORDER BY installs DESC, kind`,
-      )
-      .bind(utcDay(signInFrom), signInFrom),
   ]);
-  const [crashes, errors, rising, signIn, signInKinds] = results;
-  const rows = <T>(result: D1Result) => result.results as T[];
-  type Signature = { signature: string; example: string; day: string; installs: number; known: string | null };
+  const [errors, risen] = results;
   const problems: Problem[] = [];
   const seenAgain: Seen[] = [];
-  for (const c of rows<Signature & { name: string; count: number }>(crashes)) {
-    const seen = { name: c.name, signature: c.signature, day: c.day };
-    if (c.known) seenAgain.push(seen);
-    else problems.push({ kind: "crash", seen, props: JSON.parse(c.example), count: c.count, installs: c.installs });
-  }
   for (const e of rows<Signature>(errors)) {
     const seen = { name: "error", signature: e.signature, day: e.day };
     if (e.known) seenAgain.push(seen);
     else problems.push({ kind: "new_error", seen, props: JSON.parse(e.example), installs: e.installs });
   }
-  for (const r of rows<{ signature: string; example: string; installs: number; install_days: number }>(rising)) {
+  for (const r of rows<{ signature: string; example: string; installs: number; install_days: number }>(risen)) {
     const key = `rising ${today} ${r.signature}`;
     problems.push({ kind: "rising_error", key, props: JSON.parse(r.example), installs: r.installs, average: r.install_days / AVERAGE_OF_DAYS });
   }
-  const [s] = rows<{ failed: number; ok: number; told: number }>(signIn);
-  if (s && s.failed >= SIGN_IN_FAILED_INSTALLS && s.ok === 0 && !s.told) {
-    problems.push({ kind: "sign_in", key: signInKey, installs: s.failed, kinds: rows(signInKinds) });
-  }
-  const rowsRead = results.reduce((sum, result) => sum + (result.meta.rows_read ?? 0), 0);
-  return { problems, seenAgain, rowsRead };
+  return { problems, seenAgain, rowsRead: readBy(results) };
+}
+
+export async function findProblems(db: D1Database, now: number): Promise<Found> {
+  const urgent = await findCrashesAndSignIns(db, now);
+  if (new Date(now).getUTCMinutes() < ERRORS_FROM_MINUTE) return urgent;
+  const errors = await findErrors(db, now);
+  return {
+    problems: [...urgent.problems, ...errors.problems],
+    seenAgain: [...urgent.seenAgain, ...errors.seenAgain],
+    rowsRead: urgent.rowsRead + errors.rowsRead,
+  };
 }
 
 function renderAlert(p: Problem, t: Texts): Message {
