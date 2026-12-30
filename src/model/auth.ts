@@ -185,10 +185,10 @@ sample({ clock: signInStarted, target: signInFx });
 sample({ clock: accessSignInStarted, fn: ({ account }) => account, target: signInFx });
 sample({ clock: signInReopenClicked, target: reopenSignInFx });
 sample({ clock: signInCancelClicked, target: cancelSignInFx });
-/** sign-out is held: a pending deletion must reach Google first (model/undo.ts), otherwise it
- *  would be lost together with the account's sign-in */
+/** sign-out is held: something deleted here has not reached Google yet, and would be lost with the account
+ *  (model/deletions-send.ts) */
 export const $signOutHeld = createStore(false);
-/** deletion went through — the held sign-out continues */
+/** nothing is lost, or the person has agreed to it: the held sign-out continues */
 export const signOutResumed = createEvent<string | void>();
 sample({ clock: signOutClicked, filter: $signOutHeld.map((held) => !held), target: signOutFx });
 sample({ clock: signOutResumed, target: signOutFx });

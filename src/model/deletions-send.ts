@@ -1,7 +1,7 @@
 // When the deletions of the list (src/model/deletions.ts) go to Google, and what the person hears of it. One that is under
 // the bar with "Undo" waits for its end; the others go each time Google answers for the calendars of the accounts, one
 // after another.
-import { attach, createStore, merge, sample, scopeBind } from "effector";
+import { attach, createEffect, createEvent, createStore, merge, sample, scopeBind } from "effector";
 import { overLimit } from "@/shared/api/bridge";
 import { isFrom } from "@/shared/api/changes";
 import { DEMO } from "@/shared/api/demo";
@@ -13,8 +13,9 @@ import { changesOf } from "@/shared/api/write-queue";
 import { placed } from "@/shared/api/written";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
+import { titleOf } from "@/shared/lib/title";
 import { track } from "@/shared/telemetry";
-import { $activeAccounts, $signOutHeld, sessionLost, signOutClicked, signOutResumed } from "./auth";
+import { $activeAccounts, $signOutHeld, sessionLost, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { $calendarById, accountsAnswered } from "./calendars";
 import { afterSending, type Deletion, deletionOf, type Placed, takes } from "./deletion";
 import { type Ended, overText } from "./deletion-text";
@@ -184,14 +185,33 @@ saveFx.use(async ({ draft, scope }) => {
 
 // --- a sign-out ---
 
-// One under the bar goes first: without the sign-in it would wait for the next one
-$signOutHeld.on($pending, (_, p) => p?.kind === "deleted");
-const signOutWithDelete = sample({
+/** what would be lost with the account: the titles of what is deleted here and not in Google yet */
+const unsentIn = (deletions: Deletion[], account: string | void): string[] =>
+  deletions.filter(({ copies, over }) => !over && copies.some(({ calendarId, state }) => state !== "done" && (!account || splitRef(calendarId).account === account)))
+    .map(({ before }) => titleOf(before));
+sample({ source: { pending: $pending, deletions: $deletions }, fn: ({ pending, deletions }) => pending?.kind === "deleted" || deletions.some(({ over }) => !over), target: $signOutHeld });
+
+// one under the bar is sent first: it may be all there is to lose
+const heldSignOut = sample({
   clock: signOutClicked,
-  source: $pending,
-  fn: (p, account) => (p?.kind === "deleted" ? { account, id: p.id } : undefined),
+  source: { isHeld: $signOutHeld, pending: $pending },
+  fn: ({ isHeld, pending }, account) => (isHeld ? { account, id: pending?.kind === "deleted" ? pending.id : undefined } : undefined),
 }).filterMap((held) => held);
-$pending.reset(signOutWithDelete);
-const beforeSignOutFx = attach({ effect: attemptFx, mapParams: ({ id }: { account: string | void; id: string }) => id });
-sample({ clock: signOutWithDelete, target: beforeSignOutFx });
-sample({ clock: beforeSignOutFx.finally, fn: ({ params: { account } }) => account, target: signOutResumed });
+sample({ clock: heldSignOut.filterMap(({ id }) => id), target: barTaken });
+const beforeSignOutFx = attach({ effect: createEffect(async ({ id }: { account: string | void; id: string | undefined }) => void (id && (await attemptFx(id)))) });
+sample({ clock: heldSignOut, target: beforeSignOutFx });
+const readyToSignOut = sample({
+  clock: beforeSignOutFx.finally,
+  source: $deletions,
+  fn: (deletions, { params: { account } }) => ({ account, titles: unsentIn(deletions, account) }),
+});
+sample({ clock: readyToSignOut.filter({ fn: ({ titles }) => titles.length === 0 }), fn: ({ account }) => account, target: signOutResumed });
+
+export const signOutConfirmed = createEvent();
+export const signOutCancelled = createEvent();
+/** the question before a sign-out that would lose something; account: none when it is of all */
+export const $signOutQuestion = createStore<{ account: string | void; titles: string[] } | null>(null)
+  .on(readyToSignOut, (_, question) => (question.titles.length ? question : null));
+const confirmed = sample({ clock: signOutConfirmed, source: $signOutQuestion }).filterMap((question) => question ?? undefined);
+$signOutQuestion.reset([confirmed, signOutCancelled, signOutFx.done]);
+sample({ clock: confirmed, fn: ({ account }) => account, target: signOutResumed });

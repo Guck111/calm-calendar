@@ -275,6 +275,17 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("button", { name: t.editor.undo })).toBeVisible();
     },
   },
+  "the question at a sign-out": {
+    within: '[role="alertdialog"]',
+    open: async (page, t) => {
+      await card(page, "Dentist");
+      await mock(page, { outage: "network" });
+      await dialog(page).getByRole("button", { name: t.editor.delete }).click();
+      await page.getByTitle(t.accounts.signOutTitle("me@example.com")).click();
+      await page.getByRole("button", { name: t.accounts.confirmSignOut }).click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+    },
+  },
   "Settings over the page": {
     open: async (page, t) => {
       await openApp(page);

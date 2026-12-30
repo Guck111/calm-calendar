@@ -5,7 +5,7 @@ import { notifyOfChange } from "@/shared/api/event-requests";
 import { draftInstant } from "@/shared/api/google-events";
 import type { Sent } from "@/shared/api/deletion-send";
 import { deletedCopies } from "@/shared/api/meeting-copies";
-import { sameCalendar } from "@/shared/api/ref";
+import { sameCalendar, splitRef } from "@/shared/api/ref";
 import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "@/shared/api/types";
 import { type Check, type Checked, either, fields, isBoolean, isNumber, isString, isText, listOf, maybe, oneOf } from "@/shared/lib/checks";
 import { addDays, fromDateKey } from "@/shared/lib/date";
@@ -103,4 +103,14 @@ export const afterSending = (deletion: Deletion, { ends, done, refused, waits }:
   if (isAny("needs_you")) return { left: { ...ended("partly"), copies }, ...told };
   // the person sees where the event was that they have deleted
   return stood && !isSame(placeOf(stood), deletion.before.from) ? { left: { ...ended("rescheduled", stood), copies } } : {};
+};
+
+/** What is left of it without the accounts the person has signed out of. It goes from the others all the same, but not when
+ *  the organizer's has left before it was sent: there the meeting stays, and it stays for all. A line goes with any of them */
+export const withoutAccounts = (deletion: Deletion, hasLeft: (account: string) => boolean): Deletion | undefined => {
+  const isLeaving = ({ calendarId }: Address): boolean => hasLeft(splitRef(calendarId).account);
+  if (!deletion.copies.some(isLeaving)) return deletion;
+  const [first, ...others] = deletion.copies.filter((copy) => !isLeaving(copy));
+  const isGone = deletion.over || deletion.copies.some((copy) => isLeaving(copy) && copy.organizes && copy.state !== "done");
+  return isGone || ![first, ...others].some((copy?: Address) => copy && copy.state !== "done") ? undefined : { ...deletion, copies: [first, ...others] };
 };

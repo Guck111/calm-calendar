@@ -10,7 +10,8 @@ import { t } from "@/shared/i18n";
 import { addDays } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { readJson, removeJson } from "@/shared/lib/storage";
-import { type Deletion, isDeletion, type Placed, takes } from "./deletion";
+import { fetchStatusFx, signOutFx } from "./auth";
+import { type Deletion, isDeletion, type Placed, takes, withoutAccounts } from "./deletion";
 import type { Ended } from "./deletion-text";
 import { deletionsBefore } from "./saved-deletions";
 
@@ -72,6 +73,20 @@ const LINE_DAYS = 7;
 const isOld = ({ over }: Deletion): boolean => (over?.at ?? Infinity) < addDays(new Date(), -LINE_DAYS).getTime();
 const leaving = (leaves: "taken back" | "over") => (one: Waiting) => (one.isKept ? { ...one, leaves } : undefined);
 
+/** which accounts are not here any more */
+const accountsLeft = createEvent<(account: string) => boolean>();
+sample({ clock: signOutFx.done, fn: ({ params: out }) => (account: string) => !out || account === out, target: accountsLeft });
+/** One signed out of while the file could not be written is found at the next start. Later the list of accounts is not
+ *  asked: an old answer may come after a new sign-in */
+const $isAsked = createStore(false);
+const firstAccounts = sample({ clock: fetchStatusFx.doneData, source: $isAsked, filter: (isAsked) => !isAsked, fn: (_, { accounts }) => accounts });
+$isAsked.on(firstAccounts, () => true);
+sample({
+  clock: firstAccounts,
+  fn: (accounts) => (account: string) => account !== DEMO && !accounts.some(({ email }) => email === account),
+  target: accountsLeft,
+});
+
 const chosen = sample({
   clock: deletionChosen,
   source: $isShut,
@@ -84,9 +99,18 @@ export const $waiting = createStore<Waiting[]>([])
   .on(keepFx.fail, (list, { params: { id } }) => changed(list, id, (one) => (one.leaves ? undefined : { ...one, isKept: false })))
   .on(deletionTakenBack, (list, id) => changed(list, id, leaving("taken back")))
   .on(deletionAnswered, (list, { id, left }) =>
-    changed(list, id, left ? (one) => (one.isKept || left.over ? { ...one, deletion: left } : undefined) : leaving("over")))
+    changed(list, id, (one) => {
+      const kept = left && withoutAccounts(left, (account) => !one.deletion.copies.some(({ calendarId }) => splitRef(calendarId).account === account));
+      if (!kept) return leaving("over")(one);
+      return one.isKept || kept.over ? { ...one, deletion: kept } : undefined;
+    }))
   .on(noteFx.fail, (list, { params }) => list.map((one) => (one.deletion === params ? { ...one, isBehind: true } : one)))
   .on(noteAgainFx.done, (list, { params }) => list.map((one) => (params.includes(one.deletion) ? { ...one, isBehind: false } : one)))
+  // what is told of an account goes with it
+  .on(accountsLeft, (list, hasLeft) => list.map((one) => {
+    const deletion = withoutAccounts(one.deletion, hasLeft);
+    return deletion ? { ...one, deletion, isBehind: one.isBehind || deletion !== one.deletion } : { ...one, leaves: "over" as const };
+  }))
   .on(lineClosed, (list, id) => changed(list, id, leaving("over")))
   .on(erasedAgain, (list) => list.map((one) => (isOld(one.deletion) ? { ...one, leaves: "over" as const } : one)))
   .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter(({ deletion }) => !ids.includes(deletion.id)));
@@ -103,13 +127,13 @@ sample({ clock: chosen, filter: ({ isKept }) => isKept, fn: ({ deletion }) => de
 const changedOnDisk = sample({
   clock: deletionAnswered,
   source: $waiting,
-  fn: (list, { left }) => list.find(({ deletion, isKept }) => isKept && deletion === left)?.deletion,
+  fn: (list, { id }) => list.find((one) => isOf(id)(one) && one.isKept && !one.leaves)?.deletion,
 }).filterMap((left) => left);
 sample({ clock: changedOnDisk, target: noteFx });
 const $behind = $waiting.map((list) => list.filter(({ isBehind, leaves }) => isBehind && !leaves).map(({ deletion }) => deletion));
-sample({ clock: erasedAgain, source: $behind, filter: (list) => list.length > 0, target: noteAgainFx });
+sample({ clock: [erasedAgain, accountsLeft], source: $behind, filter: (list) => list.length > 0, target: noteAgainFx });
 const $toErase = $waiting.map((list) => list.filter(({ leaves }) => leaves).map(({ deletion }) => deletion.id));
-sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
+sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed, accountsLeft], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
 sample({ clock: erasedAgain, source: $toErase, filter: (ids) => ids.length > 0, target: eraseAgainFx });
 // how it ended may be lost with the app; what is only half done is asked of Google again, and that is no loss
 const endNotWritten = noteFx.fail.filter({ fn: ({ params }) => params.over !== undefined });

@@ -52,6 +52,7 @@ import { KoreanHint } from "@/ui/KoreanHint";
 import { UpdateCard } from "@/ui/UpdateCard";
 import { StatsNotice } from "@/ui/StatsNotice";
 import { Shortcuts } from "@/ui/Shortcuts";
+import { SignOutPrompt } from "@/ui/SignOutPrompt";
 import { MonthView } from "@/ui/MonthView";
 import { ScheduleView } from "@/ui/ScheduleView";
 import { Sidebar } from "@/ui/Sidebar";
@@ -324,7 +325,7 @@ const Screen = () => {
         <UndoToast />
         <TaskDragLayer />
         {!demo && <><Welcome /><RateCard /><CalmHint /><KoreanHint /></>}
-        {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /></>}
+        {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /><SignOutPrompt /></>}
       </div>
       {intro && <SignInCard onClose={closeIntro} />}
     </>

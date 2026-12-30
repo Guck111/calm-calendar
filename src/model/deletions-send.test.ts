@@ -28,6 +28,7 @@ let google: Record<string, Json[]>;
 let isOnline: boolean;
 /** Google may be slow with the events alone */
 let areEventsRead: boolean;
+let signOutFails: boolean;
 /** what Google answers a write with, by the event it is of */
 let refusals: Record<string, AppError>;
 let disk: Map<string, string>;
@@ -45,6 +46,7 @@ const answerOf = (calendar: string, method: string, path: string, query: Record<
 beforeEach(() => {
   google = { [A]: [], sport: [], [B]: [] };
   [isOnline, areEventsRead, refusals, disk, diskFails] = [true, true, {}, new Map(), {}];
+  signOutFails = false;
   computer = computerWith();
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.google.mockImplementation(async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
@@ -100,7 +102,7 @@ const lines = () => all().flatMap(({ over }) => over?.why ?? []);
 const start = async (accounts: string[] = [A, B]) => {
   vi.stubGlobal("localStorage", computer.open());
   vi.resetModules();
-  const [{ t }, google_, auth, calendars, events, editor, bar, deletions, changes] = await Promise.all([
+  const [{ t }, google_, auth, calendars, events, editor, bar, deletions, changes, sending] = await Promise.all([
     import("@/shared/i18n"), import("@/shared/api/google-events"), import("./auth"), import("./calendars"), import("./events"), import("./editor"), import("./undo-bar"),
     import("./deletions"), import("@/shared/api/changes"), import("./deletions-send"), import("./undo-move"),
   ]);
@@ -114,7 +116,10 @@ const start = async (accounts: string[] = [A, B]) => {
       [bar.undoTimerFx, () => -1],
       [events.copiesLagFx, () => undefined],
       [auth.fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accounts.map((email) => ({ email, signedIn: signedIn.includes(email), features: [] })) })],
-      [auth.signOutFx, async (account?: string) => void (signedIn = signedIn.filter((email) => email !== account))],
+      [auth.signOutFx, async (account?: string) => {
+        if (signOutFails) throw { kind: "unavailable", message: "locked" } satisfies AppError;
+        signedIn = signedIn.filter((email) => account && email !== account);
+      }],
       [calendars.fetchCalendarsFx, async () => {
         if (!isOnline) throw OFFLINE;
         return { calendars: listed(), failed: [], lost: [] };
@@ -143,7 +148,7 @@ const start = async (accounts: string[] = [A, B]) => {
   };
   await allSettled(deletions.readDeletionsFx, { scope });
   const app = {
-    t, scope, run, count, find, choose, auth, calendars, events, editor, bar, deletions,
+    t, scope, run, count, find, choose, auth, calendars, events, editor, bar, deletions, sending,
     refresh: () => run(events.refreshRequested),
     shown: () => screen().map((e) => `${e.title} ${e.start.getUTCDate()}${e.account === A ? "" : ` of ${e.account}`}`).sort(),
     error: () => scope.getState(events.$actionError),
@@ -439,7 +444,7 @@ describe("the disk", () => {
     const team = `anna.kowalska@example.com\u0000c_${"0123456789abcdef".repeat(4)}@group.calendar.google.com`;
     computer = computerWith({ "calm.pendingDeletes": JSON.stringify([{ draft: { ...draftBefore, id, calendarId: team, recurringEventId: id.slice(0, 44) }, scope: "following" }, { draft: draftBefore, scope: "this" }]) });
     isOnline = false;
-    await start();
+    await start([A, "anna.kowalska@example.com"]);
     computer.quit();
     expect([computer.read("calm.pendingDeletes"), records().length]).toEqual([null, 2]);
   });
@@ -982,16 +987,122 @@ describe("a sign-out", () => {
     expect([signedOut.mock.calls, app.scope.getState(app.bar.$undo), records()]).toEqual([[[A]], null, []]);
   });
 
-  it("happens without a network too: the deletion waits for the next sign-in", async () => {
+  const question = (app: Awaited<ReturnType<typeof start>>) => app.scope.getState(app.sending.$signOutQuestion);
+
+  it("would lose a deletion that has not reached Google: the person is asked first", async () => {
     const app = await start();
     await app.choose(app.find("Dentist"));
     isOnline = false;
     const signedOut = app.count(app.auth.signOutFx);
     await app.run(app.auth.signOutClicked, A);
-    expect([signedOut.mock.calls.length, records().length]).toEqual([1, 1]);
+    expect([signedOut.mock.calls, question(app)]).toEqual([[], { account: A, titles: ["Dentist"] }]);
+    await app.run(app.sending.signOutCancelled);
+    expect([signedOut.mock.calls, question(app), app.shown(), records().length]).toEqual([[], null, [], 1]);
+    await app.run(app.auth.signOutClicked, A);
+    await app.run(app.sending.signOutConfirmed);
+    expect([signedOut.mock.calls, question(app), disk.size]).toEqual([[[A]], null, 0]);
     isOnline = true;
     await app.signIn(A);
-    expect([app.shown(), writes()]).toEqual([[], ["DELETE d of a@x"]]);
+    expect([app.shown(), writes()]).toEqual([["Dentist 9"], []]);
+  });
+
+  it("asks about one Google has refused too, and not about another account's or how others ended", async () => {
+    refusals = { d: FORBIDDEN };
+    const app = await start();
+    await app.remove(app.find("Dentist"));
+    await app.run(app.auth.signOutClicked, B);
+    expect(question(app)).toBeNull();
+    await app.run(app.auth.signOutClicked, A);
+    expect(question(app)?.titles).toEqual(["Dentist"]);
+  });
+
+  it("takes the lines of the account along, without a question", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    google[A][0].recurrence = ["RRULE:FREQ=WEEKLY;COUNT=2"];
+    await app.remove(dentist);
+    expect(lines()).toEqual(["series"]);
+    await app.run(app.auth.signOutClicked, A);
+    expect([question(app), disk.size]).toEqual([null, 0]);
+  });
+
+  it("of all accounts at once asks about all", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.run(app.auth.signOutClicked);
+    expect(question(app)).toEqual({ account: undefined, titles: ["Dentist"] });
+    await app.run(app.sending.signOutConfirmed);
+    expect(disk.size).toBe(0);
+  });
+
+  it("while the deletion is on its way: the answer brings nothing of the account back", async () => {
+    const meeting = event("m", "Planning", 11, { organizer: { email: "boss@x" } });
+    [google[A], google[B]] = [[meeting], [{ ...meeting }]];
+    refusals = { "m of a@x": BUSY };
+    const app = await start();
+    const chosen = app.find("Planning");
+    const answers = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    mocks.google.mockImplementationOnce(async (...args) => {
+      void allSettled(app.auth.signOutFx, { scope: app.scope, params: A });
+      await vi.waitFor(() => expect(JSON.stringify(app.scope.getState(app.deletions.$waiting))).not.toContain(A));
+      return answers(...args);
+    });
+    await app.remove({ ...chosen, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
+    expect(JSON.stringify([...disk.values()])).not.toContain(A);
+    expect(JSON.stringify(app.scope.getState(app.deletions.$waiting))).not.toContain(A);
+  });
+
+  it("whose record could not be erased: it is gone after the next start, and what waits in the others is not", async () => {
+    google[B] = [event("l", "Lunch", 10)];
+    const app = await start();
+    const lunch = app.find("Lunch", 10, B);
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.remove(lunch);
+    const again = await start([B]);
+    expect([again.scope.getState(again.deletions.$deletions).map(({ before }) => before.title), records().length]).toEqual([["Lunch"], 1]);
+  });
+
+  it("that failed loses nothing", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.run(app.auth.signOutClicked, A);
+    signOutFails = true;
+    await app.run(app.sending.signOutConfirmed);
+    expect([records().length, app.shown()]).toEqual([1, []]);
+  });
+
+  it("with a full disk: the record is erased later, and nothing of the account is hidden meanwhile", async () => {
+    const app = await start();
+    const dentist = app.find("Dentist");
+    isOnline = false;
+    await app.remove(dentist);
+    await app.run(app.auth.signOutClicked, A);
+    diskFails = { write: true };
+    await app.run(app.sending.signOutConfirmed);
+    expect([app.scope.getState(app.deletions.$deletions), disk.size]).toEqual([[], 1]);
+    [diskFails, isOnline] = [{}, true];
+    await app.refresh();
+    expect(disk.size).toBe(0);
+  });
+
+  it.each([["someone else's meeting goes from the other account all the same", "boss@x", ["DELETE m of b@x"]], ["the organizer's account left: the meeting stays for all", A, []]])("one of two accounts: %s", async (_, organizer, sent) => {
+    const seenBy = (me: string) => event("m", "Planning", 11, { organizer: { email: organizer, ...(me === organizer ? { self: true } : {}) } });
+    [google[A], google[B]] = [[seenBy(A)], [seenBy(B)]];
+    const app = await start();
+    const meeting = app.find("Planning");
+    isOnline = false;
+    await app.remove({ ...meeting, organizerSelf: organizer === A, alsoIn: [{ calendarId: CALENDARS[2].id, id: "m", own: true, notifiesGuests: false }] });
+    await app.run(app.auth.signOutClicked, A);
+    await app.run(app.sending.signOutConfirmed);
+    isOnline = true;
+    await app.refresh();
+    expect([writes(), disk.size]).toEqual([sent, 0]);
   });
 });
 

@@ -144,6 +144,31 @@ test.describe("an event deleted", () => {
     });
   }
 
+  test("without a network, then a sign-out: the person is asked, stays once, and signed out keeps the event in Google", async ({ desktop, t }) => {
+    const main = await desktop.open();
+    desktop.offline = true;
+    await pressDelete(main, t, "Dentist");
+    await closeUndo(main, t);
+    await signOut(main, t, ME);
+    const question = main.getByRole("alertdialog", { name: t.accounts.signOutTitle(ME) });
+    await expect(question).toContainText(t.accounts.unsentAtSignOut("Dentist"));
+    await expect(question.getByRole("button", { name: t.accounts.staySignedIn })).toBeFocused();
+    await main.keyboard.press("Escape");
+    await expect(question).toBeHidden();
+    await expect(eventBlock(main, "Spanish class")).toBeVisible();
+    await expect(eventBlock(main, "Dentist")).toHaveCount(0);
+
+    await signOut(main, t, ME);
+    await question.getByRole("button", { name: t.accounts.signOutAndLose }).click();
+    await expect(eventBlock(main, "Spanish class")).toHaveCount(0);
+    desktop.offline = false;
+    await main.getByRole("button", { name: t.accounts.add }).click();
+    await expect(eventBlock(main, "Dentist")).toBeVisible();
+    const again = await restart(desktop);
+    await expect(eventBlock(again, "Dentist")).toBeVisible();
+    expect(desktop.writes()).toEqual([]);
+  });
+
   test("then the account signed out and in again: it does not come back", async ({ desktop, t }) => {
     const main = await desktop.open();
     await pressDelete(main, t, "Dentist");
