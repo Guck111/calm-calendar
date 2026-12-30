@@ -308,6 +308,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   };
   const part = (meeting: Meeting) => {
     const days = [...new Set([...world.present(), ...app.sees()].filter((e) => e.meeting === meeting).map(({ day }) => day))];
+    for (const day of days) whole.delete(meetingOf({ meeting, day }));
+    if (parted.has(meeting)) return;
     const were = days.map((day) => ({ day, one: oneOf({ meeting, day, account: A }) }));
     parted.add(meeting);
     for (const { day, one } of were) {
@@ -316,7 +318,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       if (how) for (const copy of [organizers, guests]) kept.set(copy, how);
       // the deletion goes on without the guest's address
       if (pressed.delete(one)) pressed.add(organizers);
-      whole.delete(meetingOf({ meeting, day }));
+      lastChosen = lastChosen.map((it) => (it === one ? organizers : it));
     }
   };
   const play: { [Does in Step["does"]]: (s: Extract<Step, { does: Does }>) => unknown } = {
@@ -348,7 +350,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       }
       for (const e of chosen) {
         if (!seen.has(nameOf(e))) silent.add(meetingOf(e));
-        else if (isOfOrganizer && e.account === A) whole.add(meetingOf(e));
+        // parted, the organizer's may be deleted alone, with the copy in a deletion of its own
+        else if (isOfOrganizer && e.account === A && (!parted.has(e.meeting) || accounts.includes(B))) whole.add(meetingOf(e));
       }
     },
     recolor: (s) => {

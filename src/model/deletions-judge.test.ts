@@ -343,6 +343,17 @@ describe("the judge of deletions", () => {
     for (const steps of [theMeeting, theCopy, [...theCopy, busy, restore]]) expect(await judged(steps, theApp)).toEqual([]);
   });
 
+  const inA: Step = { does: "delete", meeting: "Dentist", day: 4, of: A, following: false };
+  const outOfB: Step = { does: "signOut", of: "b@x", confirms: true };
+  it("knows a meeting parted from its copy as taken back, though a full disk has not taken that yet", async () => {
+    expect(await judged([inA, outOfB, { does: "disk", isFull: true }, { does: "undo" }, refresh, ok, ok], theApp)).toEqual([]);
+  });
+
+  it("lets a copy go by its own deletion while the meeting, deleted anew by itself, still lives", async () => {
+    const inB: Step = { does: "delete", meeting: "Dentist", day: 4, of: "b@x", following: false };
+    expect(await judged([inA, outOfB, inB, busy, { does: "restore", which: 0 }, inA, ok, ok, refresh, ok, ok], theApp)).toEqual([]);
+  });
+
   const holds = (old: Old | undefined, numRuns: number, seed?: number, said = "") =>
     fc.assert(fc.property(anyChain, async (steps) => {
       const wrong = await judged(steps, old ? sketch(old) : theApp);
