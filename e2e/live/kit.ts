@@ -60,7 +60,8 @@ export const testCalendars = async (): Promise<Calendars> => {
   return { primary, team };
 };
 
-/** Another test account, for a check of two: its own primary calendar alone */
+/** Another test account, for a check of two: its own primary calendar alone. It is known by a team calendar of its own, as the
+ *  first one is: an account that may only be invited has none */
 export const secondAccount = async (): Promise<string> => {
   const [email] = [...scope.guests];
   if (!email || email === scope.account) throw new Error("set CALM_LIVE_GUESTS to another test account");
@@ -69,6 +70,7 @@ export const secondAccount = async (): Promise<string> => {
   const { items = [] } = await google<Page<ListedCalendar>>({ account: email, method: "GET", path: "/calendar/v3/users/me/calendarList" });
   const primary = items.find((c) => c.primary)?.id;
   if (primary?.toLowerCase() !== email) throw new Error(`the primary calendar of ${email} is not in its list`);
+  if (!teamCalendarOf(items)) throw new Error(`${email} owns no calendar named like ${TEAM_CALENDAR}: it is no test account`);
   own.add(primary);
   return primary;
 };

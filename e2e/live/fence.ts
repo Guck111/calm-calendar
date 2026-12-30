@@ -20,16 +20,20 @@ export const calendarOf = (path: string): string | undefined => {
 const HOLIDAYS = /#holiday@group\.v\.calendar\.google\.com$/;
 const BASE = "https://fence.invalid";
 
-type Write = { calendar: string; event?: string; move: boolean };
+/** event: the whole id; series: without the day of an occurrence */
+type Write = { calendar: string; event?: string; series?: string; move: boolean };
+const ID = /^\w+$/;
 const isToBeRefused = (method: string, { calendar, event, move }: Write, { readOnly }: Scope): boolean =>
   method === "DELETE" && event !== undefined && !move && HOLIDAYS.test(calendar) && readOnly?.has(calendar) === true;
 
-const writeOf = (path: string): Write | undefined => {
+export const writeOf = (path: string): Write | undefined => {
+  if (/[?#\\]/.test(path)) return undefined;
   const url = new URL(path, BASE);
   const found = url.origin === BASE && /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+)(\/move)?)?$/.exec(url.pathname);
   if (!found) return undefined;
-  const [, calendar, event, move] = found;
-  return { calendar: decodeURIComponent(calendar), event: event === undefined ? undefined : decodeURIComponent(event).split("_")[0], move: Boolean(move) };
+  const [calendar, event] = [found[1], found[2] as string | undefined].map((part) => part && decodeURIComponent(part));
+  if (event !== undefined && !ID.test(event)) return undefined;
+  return { calendar: calendar as string, event, series: event?.split("_")[0], move: Boolean(found[3]) };
 };
 
 const strangers = (body: unknown, scope: Scope): string[] =>
@@ -53,7 +57,7 @@ export const fenced = (asked: GoogleCall, scope: Scope): GoogleCall => {
   if (!write || !calendars.has(write.calendar)) {
     throw new Error(`live checks write only to the test calendars: ${call.method} ${call.path}`);
   }
-  if (write.event !== undefined && !scope.events.has(write.event)) {
+  if (call.method === "POST" ? write.series && !scope.events.has(write.series) : !write.series || !scope.events.has(write.series)) {
     throw new Error(`live checks change only events this run created: ${call.method} ${call.path}`);
   }
   const destinations = (call.query ?? []).filter(([key]) => key === "destination").map(([, value]) => value);

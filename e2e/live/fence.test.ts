@@ -76,7 +76,7 @@ describe("the fence of live Google checks", () => {
   });
 
   it("refuses a move the URL parser finds only after the fence looked", () => {
-    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move#x") }, scope)).toThrow(/move events only to the test calendars/);
+    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move#x") }, scope)).toThrow(/only to the test calendars/);
   });
 
   it.each([
@@ -107,6 +107,17 @@ describe("the fence of live Google checks", () => {
 
   it("sends no email on a write that asked nothing", () => {
     expect(fenced({ account: "a@test", method: "DELETE", path: events("a@test", "/abc") }, scope).query).toEqual([["sendUpdates", "none"]]);
+  });
+
+  it.each([
+    ["the whole calendar", "DELETE", events("a@test")],
+    ["the whole calendar", "PATCH", events("a@test")],
+    ["an event behind an encoded slash", "DELETE", events("a@test", "/abc_%2Fold")],
+    ["an event behind encoded dots", "DELETE", events("a@test", "/abc_%2F..%2Fold")],
+    ["an event with a query in its path", "DELETE", events("a@test", "/abc?sendUpdates=all")],
+    ["an event with a space", "DELETE", events("a@test", "/abc_%20old")],
+  ])("refuses a write to %s by %s %s", (_, method, path) => {
+    expect(() => fenced({ account: "a@test", method, path }, scope)).toThrow(/^live checks/);
   });
 
   describe("in a check of two accounts", () => {

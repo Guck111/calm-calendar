@@ -2,7 +2,7 @@
 // holds before and after. The network, the disk and the sign-out are of the check alone (bridge.ts).
 // Two test accounts at once need the build with their sign-ins: account D with C as its guest, as their calendars are not shared.
 import { allSettled, createWatch, fork } from "effector";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEvent, Scope } from "@/shared/api/types";
 import { computer, hasAllAccounts, scope as fence } from "./bridge";
 import { createEvent, createSeries, holidayCalendar, instances, moveEvent, patchEvent, patchSeries, secondAccount, stands, testCalendars, titled, type Calendars } from "./kit";
@@ -12,9 +12,13 @@ beforeAll(async () => {
   own = await testCalendars();
 });
 beforeEach(() => {
-  Object.assign(computer, { accounts: [fence.account], isOnline: true, zone: undefined });
+  Object.assign(computer, { accounts: [fence.account], isOnline: true, zone: undefined, mayWrite: [], stopped: [] });
   computer.disk.clear();
 });
+/** nothing the app sent was unexpected, and nothing expected is missing */
+afterEach(() => expect({ stopped: computer.stopped, notSent: computer.mayWrite }).toEqual({ stopped: [], notSent: [] }));
+/** the only changes the app may make at Google in this check; without a word it may make none */
+const expects = (...writes: string[]) => void (computer.mayWrite = writes);
 
 /** a day of its own for each check, far from what earlier runs left on the screen: a Monday to a Friday in 2027 */
 let checks = 0;
@@ -96,6 +100,7 @@ describe("a deletion at once, against real Google", () => {
     const both = { gone: () => stands(own.primary, gone.id), stays: () => stands(own.primary, stays.id) };
     const before = await seen("before", both);
     const app = await start(day);
+    expects(`DELETE ${own.primary} ${gone.id}`);
     await app.remove(app.find(gone.id));
     expect(await seen("after", both)).toEqual({ ...before, gone: "cancelled" });
     expect([app.isShown(gone.id), app.isShown(stays.id), app.rows().unsent, computer.disk.size]).toEqual([false, true, [], 0]);
@@ -113,8 +118,10 @@ describe("a deletion at once, against real Google", () => {
     const before = await seen("before", { days: daysOf(series), other: daysOf(other), master });
     const planned = before.days as string[];
     const app = await start(plus(day, from * 7));
-    await app.remove(app.find((await instances(series))[from].id), days);
     const isWhole = left.length === 0;
+    const chosen = (await instances(series))[from].id;
+    expects(days === "this" ? `DELETE ${own.primary} ${chosen}` : `${isWhole ? "DELETE" : "PATCH"} ${own.primary} ${series.id}`);
+    await app.remove(app.find(chosen), days);
     const after = await seen("after", { ...(isWhole ? {} : { days: daysOf(series) }), other: daysOf(other), master });
     expect(after).toMatchObject({ other: before.other, ...(isWhole ? { master: "cancelled" } : { days: left.map((i) => planned[i]) }) });
     expect([app.rows().unsent, computer.disk.size]).toEqual([[], 0]);
@@ -133,6 +140,7 @@ describe("deleted without a network and changed in Google meanwhile, against rea
       const at = (hour: number) => ({ dateTime: `${day}T${hour}:00:00`, timeZone: "America/New_York" });
       await patchEvent(own.primary, event.id, { start: at(14), end: at(15) });
       await seen("moved", held);
+      expects(`DELETE ${own.primary} ${event.id}`);
     });
     expect([await seen("after", held), app.ended()]).toEqual([{ event: "cancelled" }, ["rescheduled"]]);
   });
@@ -140,8 +148,8 @@ describe("deleted without a network and changed in Google meanwhile, against rea
   it("a single event made a series stays, with the reason", async () => {
     const day = nextWeek();
     const event = await createEvent(own.primary, day, 9, titled("deletion offline: made a series"));
-    const held = { event: () => stands(own.primary, event.id) };
-    await seen("before", held);
+    const held = { event: () => stands(own.primary, event.id), first: () => stands(own.primary, `${event.id}_${day.replaceAll("-", "")}T${new Date(event.start?.dateTime ?? "").toISOString().slice(11, 19).replaceAll(":", "")}Z`) };
+    await seen("before", { event: held.event });
     const app = await start(day);
     let changed: unknown;
     await deletedOffline(app, app.find(event.id), async () => {
@@ -149,7 +157,7 @@ describe("deleted without a network and changed in Google meanwhile, against rea
       changed = await seen("made a series", held);
     });
     expect([await seen("after", held), app.ended(), app.rows().unsent]).toEqual([changed, ["series"], []]);
-    expect(String((changed as { event: string }).event)).toMatch(/ series$/);
+    expect(changed).toMatchObject({ event: expect.stringMatching(/^confirmed .* series$/), first: expect.stringMatching(/^confirmed/) });
   });
 
   it.each<Changed>([["made a single event", "single", "this"], ["moved to another hour", "moved", "this"], ["moved to another hour, with the following days", "moved", "following"]])("a day of a series %s stays, with the reason", async (what, why, days) => {
@@ -231,6 +239,7 @@ describe("taken back or refused, against real Google", () => {
     const [holiday] = await listEvents(calendarRef(fence.account, holidays), { start: new Date(`${day}T00:00:00`), end: new Date(`${plus(day, 1)}T00:00:00`) });
     const held = { holiday: () => stands(holidays, holiday.id) };
     const before = await seen("before", held);
+    expects(`DELETE ${holidays} ${holiday.id}`);
     await app.remove(holiday);
     expect(app.rows().unsent).toMatchObject([{ isRefused: true, canReturn: true }]);
     await app.refresh();
@@ -255,6 +264,7 @@ describe.skipIf(!hasAllAccounts)("a meeting of two test accounts, against real G
   it("the organizer deletes it: it goes from both", async () => {
     const { day, event, held } = await meeting("deletion: a meeting, by its organizer");
     const app = await start(day);
+    expects(`DELETE ${own.primary} ${event.id}`);
     await app.remove(app.find(event.id));
     await goneAtGuest(held);
     expect(await seen("after", held)).toEqual({ organizer: "cancelled", guest: "cancelled" });
@@ -264,6 +274,7 @@ describe.skipIf(!hasAllAccounts)("a meeting of two test accounts, against real G
     const { day, event, guest, held, before } = await meeting("deletion: a meeting, by its guest");
     computer.accounts = [guest];
     const app = await start(day);
+    expects(`DELETE ${guest} ${event.id}`);
     await app.remove(app.find(event.id, guest));
     expect(await seen("after", held)).toEqual({ organizer: before.organizer, guest: "cancelled" });
   });
@@ -274,6 +285,7 @@ describe.skipIf(!hasAllAccounts)("a meeting of two test accounts, against real G
     const app = await start(day);
     const shown = app.isShown(event.id) ? [guest, fence.account].flatMap((account) => { try { return [app.find(event.id, account)]; } catch { return []; } }) : [];
     expect(shown.length).toBeGreaterThan(0);
+    expects(`DELETE ${own.primary} ${event.id}`, `DELETE ${guest} ${event.id}`);
     await app.remove(shown[0]);
     await goneAtGuest(held);
     expect(await seen("after", held)).toEqual({ organizer: "cancelled", guest: "cancelled" });

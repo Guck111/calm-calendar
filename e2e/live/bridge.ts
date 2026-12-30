@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, type TestContext } from "vitest";
 import { mineOn } from "@/shared/api/mine.test-utils";
 import { directGoogle } from "./direct";
-import { calendarOf, fenced, type GoogleCall, type Scope } from "./fence";
+import { calendarOf, fenced, type GoogleCall, type Scope, writeOf } from "./fence";
 import { limitOf } from "./limits";
 
 type Answer = { ok: unknown } | { error: unknown };
@@ -36,6 +36,11 @@ export const computer = {
   /** The zone Google answers a read of events in; without it, the one of the calendar
    *  (developers.google.com/workspace/calendar/api/v3/reference/events/get, timeZone) */
   zone: undefined as string | undefined,
+  /** What the app may change, each once: "DELETE <calendar> <event>". Anything else is stopped here, before Google. Without it
+   *  the fence alone decides */
+  mayWrite: undefined as string[] | undefined,
+  /** what it has asked for beside that, or the fence has refused */
+  stopped: [] as string[],
 };
 
 const throughApp = async (): Promise<Send> => {
@@ -81,10 +86,24 @@ export const google = async <T>(call: GoogleCall): Promise<T> => {
   return answer as T;
 };
 
+const allowed = (call: GoogleCall): void => {
+  const { calendar = "", event = "" } = writeOf(call.path) ?? {};
+  const asked = `${call.method.toUpperCase()} ${calendar} ${event}`;
+  const at = computer.mayWrite?.indexOf(asked) ?? 0;
+  try {
+    fenced(call, scope);
+    if (at < 0) throw new Error("the check does not expect it");
+  } catch (e) {
+    computer.stopped.push(`${asked}, as ${call.account}`);
+    throw e;
+  }
+  computer.mayWrite?.splice(at, 1);
+};
 /** as the app asks: through the network of the computer of the check */
 const throughNetwork = async (call: GoogleCall): Promise<unknown> => {
   if (!computer.isOnline) throw { kind: "network", message: "the network of the check is off" };
   const isRead = call.method.toUpperCase() === "GET" && calendarOf(call.path) !== undefined;
+  if (call.method.toUpperCase() !== "GET") allowed(call);
   return google(isRead && computer.zone ? { ...call, query: [...(call.query ?? []), ["timeZone", computer.zone]] } : call);
 };
 const mine = mineOn(computer.disk);
