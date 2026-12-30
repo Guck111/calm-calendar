@@ -293,6 +293,18 @@ pub(crate) mod tests {
         assert_eq!(without_link(env(&["--hidden"]), None).args_os, [APP, "--hidden"]);
     }
 
+    /// As `run` does it. Tauri puts the arguments of the process there later, and the first ones have to stay
+    #[test]
+    fn tauri_keeps_the_arguments_it_was_given_without_the_link() {
+        let mut env = Env::default();
+        env.args_os = started_with(&[DAY]).into_iter().map(Into::into).collect();
+        let app = tauri::test::mock_builder()
+            .manage(without_link(env, Some("2026-12-31")))
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        assert_eq!(tauri::Manager::env(&app).args_os, [APP]);
+    }
+
     prop_compose! {
         fn dates()(year in 2000..=2099i32, ordinal in 1..=366u16) -> String {
             let date = time::Date::from_ordinal_date(year, ordinal).or_else(|_| time::Date::from_ordinal_date(year, 365)).unwrap();
