@@ -91,5 +91,8 @@ sample({ clock: barPutAway, source: $ended, fn: (ended) => ended.map(({ id }) =>
 const $isTold = combine($unsent, $ended, $putAway, (unsent, ended, putAway) =>
   ended.length > 0 || unsent.some(({ id, isRefused }) => putAway[id]?.isRefused !== isRefused));
 
+// the bar is back and counts all of them: the list does not close over one that was put away before
+sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => ({}), target: $putAway });
+
 /** words: none while there is nothing new to tell */
 export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

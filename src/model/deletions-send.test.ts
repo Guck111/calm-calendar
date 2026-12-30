@@ -905,6 +905,24 @@ describe("a save of a series", () => {
     expect([saved.status, writes()]).toEqual(["done", ["DELETE w_20300114T090000Z of b@x", "DELETE w_20300121T090000Z of b@x", "PATCH w of b@x"]]);
   });
 
+  it("is made though one of them is taken back while the one before it goes", async () => {
+    const { app, saveAll } = await waitsFor([[14, "this"], [21, "this"]]);
+    isOnline = true;
+    const answers = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let isTakenBack = false;
+    mocks.google.mockImplementation(async (...args) => {
+      if (args[1] === "DELETE" && !isTakenBack) {
+        isTakenBack = true;
+        const second = app.scope.getState(app.deletions.$deletions)[1];
+        void allSettled(app.deletions.deletionTakenBack, { scope: app.scope, params: second.id });
+      }
+      return answers(...args);
+    });
+    await saveAll();
+    expect(app.scope.getState(app.editor.$editorError)).toBeNull();
+    expect(writes()).toEqual([`DELETE ${idOf(14)} of a@x`, "PATCH s of a@x"]);
+  });
+
   it("is not made when one of them cannot go, and says why", async () => {
     const { app, saveAll } = await waitsFor([[14, "this"]]);
     await saveAll();
@@ -1140,6 +1158,19 @@ describe("the list of what is not sent", () => {
     expect(app.told()).toEqual([]);
     const again = await start();
     expect(again.told()).toEqual([again.t.unsent.notSent("1"), again.t.unsent.refusedNamed("Dentist")]);
+  });
+
+  it("back after the cross, the bar stays while anything waits, also with the new one taken back", async () => {
+    const app = await start();
+    const [dentist, lunch] = [app.find("Dentist"), app.find("Lunch")];
+    isOnline = false;
+    await app.remove(dentist);
+    await app.putAway();
+    await app.remove(lunch);
+    await app.run(app.deletions.deletionTakenBack, app.rows().unsent[1].id);
+    expect(app.told()).toEqual([app.t.unsent.notSent("1")]);
+    await app.putAway();
+    expect(app.told()).toEqual([]);
   });
 
   it("put away with the cross, those that ended are closed for good", async () => {
