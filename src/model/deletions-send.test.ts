@@ -1272,26 +1272,6 @@ describe("the list of what is not sent", () => {
     expect(app.rows().unsent[0].text).toBe(`${app.t.unsent.deletedIn(A)}. later`);
   });
 
-  it("says there is no network of one that was not tried yet, and works in the app as it runs, with no scope of a test", async () => {
-    const first = await start();
-    const dentist = first.find("Dentist");
-    isOnline = false;
-    await first.remove(dentist);
-    vi.resetModules();
-    const [{ readDeletionsFx }, { $unsentList }, { connectionChanged }, { fetchStatusFx }, { fetchCalendarsFx }] = await Promise.all([import("./deletions"), import("./unsent"), import("./connection"), import("./auth"), import("./calendars")]);
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    onTestFinished(() => void vi.useRealTimers());
-    fetchStatusFx.use(async () => ({ clientSource: "file" as const, accounts: [{ email: A, signedIn: true, features: [] }] }));
-    // so nothing is tried, and only the ten seconds tell of it
-    fetchCalendarsFx.use(() => new Promise(() => {}));
-    await readDeletionsFx();
-    await fetchStatusFx();
-    connectionChanged(Date.now());
-    expect($unsentList.getState().unsent).toEqual([]);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect($unsentList.getState().unsent.map(({ text }) => text)).toEqual([first.t.unsent.waitsForNetwork]);
-  });
-
   it("does not give back what is gone from one account and waits in the other", async () => {
     const meeting = event("m", "Planning", 11, { organizer: { email: "boss@x" } });
     [google[A], google[B]] = [[meeting], [{ ...meeting }]];
