@@ -17,7 +17,7 @@ import { appScope, event, ME, renderIn, WORK, WORK_CAL } from "./app-scope.test-
 import { openLayer } from "./layers";
 import { Search } from "./Search";
 
-vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof bridge>()), googleRequest: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof bridge>()), googleRequest: vi.fn(), mineWrite: async () => {} }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

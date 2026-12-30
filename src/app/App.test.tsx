@@ -1155,5 +1155,5 @@ it("a deletion goes to Google once its bar is closed: the bar alone, without wha
   expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: lunch.title });
   expect(sent).not.toHaveBeenCalled();
   await act(async () => void allSettled(undoDismissed, { scope }));
-  expect(sent).toHaveBeenCalledTimes(1);
+  await act(async () => vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1)));
 });

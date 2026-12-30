@@ -9,6 +9,7 @@ import { taskChanged, taskMoved } from "@/model/tasks-changes";
 import "@/model/deletions-send";
 import { $undo, undoClicked } from "@/model/undo-bar";
 import { saveRequested, shareAnswered, uploadClicked } from "@/model/upload";
+import { nextTask } from "@/shared/lib/slices";
 import { moveEvent, saveEvent } from "./event-save";
 import { answerQuit } from "./quit";
 import { calendarRef } from "./ref";
@@ -32,7 +33,11 @@ const event: EventDraft = {
   calendarId: calendarRef("me@x", "primary"), title: "Lunch", allDay: false, startDate: "2026-11-04", startTime: "09:00", endDate: "2026-11-04", endTime: "10:00",
   timeZone: "UTC", location: "", description: "", recurrence: [],
 };
-const settle = () => new Promise((done) => setTimeout(done));
+/** the pages answer Quit a task or two after the last change, by the same clock */
+const settle = async () => {
+  for (let i = 0; i < 4; i++) await nextTask();
+  await new Promise((done) => setTimeout(done));
+};
 
 /** the answers of Google wait for the test */
 const SERIES = { id: "s", recurrence: ["RRULE:FREQ=DAILY"], start: { dateTime: "2026-11-03T09:00:00Z", timeZone: "UTC" } };
