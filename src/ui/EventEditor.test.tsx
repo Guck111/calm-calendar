@@ -725,36 +725,37 @@ describe("event form", () => {
     afterEach(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
 
     const repeat = () => screen.getByRole("combobox", { name: "Repeat" });
-    /** "This and following events" chosen, the answer is on its way; the returned function brings it */
+    /** "This and following events" chosen, the answer is on its way; `fail` brings it */
     const saved = async (mark: Partial<AppError>, rest: Partial<Setup> = {}) => {
       let refuse!: (e: AppError) => void;
       const saving = new Promise<void>((_, reject) => (refuse = reject));
-      await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"], saving, ...rest });
+      const { scope } = await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"], saving, ...rest });
       fireEvent.click(button("Edit"));
       fireEvent.click(button("Save"));
       fireEvent.click(button("This and following events"));
-      return async () => {
+      const fail = async () => {
         await act(async () => refuse({ kind: "other", message: "Not saved", ...mark }));
         expect(screen.getByRole("alert").textContent).toBe("Not saved");
       };
+      return { fail, scope };
     };
 
     it("asking for another repeat, brings the repeat field into view and gives it the focus", async () => {
-      const fail = await saved({ field: "repeat" });
+      const { fail } = await saved({ field: "repeat" });
       await fail();
       expect(document.activeElement).toBe(repeat());
       expect(scrolled.mock.calls).toEqual([[true]]);
     });
 
     it("for another reason, leaves the form where it is", async () => {
-      const fail = await saved({});
+      const { fail } = await saved({});
       await fail();
       expect(document.activeElement).not.toBe(repeat());
       expect(scrolled).not.toHaveBeenCalled();
     });
 
     it("does not take the focus from a field being typed in: the next letter would choose a repeat", async () => {
-      const fail = await saved({ field: "repeat" });
+      const { fail } = await saved({ field: "repeat" });
       const title = screen.getByPlaceholderText("Title");
       title.focus();
       await fail();
@@ -763,7 +764,7 @@ describe("event form", () => {
     });
 
     it("does not take the focus from a window opened over the form", async () => {
-      const fail = await saved({ field: "repeat" });
+      const { fail } = await saved({ field: "repeat" });
       const over = document.body.appendChild(document.createElement("div"));
       const inside = over.appendChild(document.createElement("button"));
       const close = openLayer(over, () => {});
@@ -774,14 +775,14 @@ describe("event form", () => {
       over.remove();
     });
 
-    it("while the start date was empty, so the form had no repeat field, does not lose the next request", async () => {
-      const fail = await saved({ field: "repeat" });
-      const start = screen.getByLabelText("Start date") as HTMLInputElement;
-      const day = start.value;
-      type(start, "");
+    it("while the draft had no date, and so the form no repeat field, does not lose the next request", async () => {
+      const { fail, scope } = await saved({ field: "repeat" });
+      // the date field itself never empties the draft
+      const dated = (startDate: string) => act(() => allSettled(draftChanged, { scope, params: { startDate } }));
+      await dated("");
       expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
       await fail();
-      type(start, day);
+      await dated("2026-11-11");
       fireEvent.click(button("Save"));
       await act(async () => void fireEvent.click(button("This and following events")));
       expect(document.activeElement).toBe(repeat());
@@ -789,7 +790,7 @@ describe("event form", () => {
 
     it("gives the focus to the repeat field once the rule of the series is loaded", async () => {
       let load!: () => void;
-      const fail = await saved({ field: "repeat" }, { seriesLater: new Promise<void>((done) => (load = done)) });
+      const { fail } = await saved({ field: "repeat" }, { seriesLater: new Promise<void>((done) => (load = done)) });
       await fail();
       expect(document.activeElement).not.toBe(repeat());
       await act(async () => load());
