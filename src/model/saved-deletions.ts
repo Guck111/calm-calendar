@@ -48,7 +48,7 @@ const hashOf = async (text: string): Promise<string> =>
 export const deletionsBefore = async (saved: unknown): Promise<Deletion[]> =>
   (await Promise.all(wholeDeletions(saved).map(async ({ draft, scope }) => {
     try {
-      return [deletionOf({ draft: draftFromJson(draft), scope }, await hashOf(JSON.stringify([draft.originalCalendarId ?? draft.calendarId, draft.id, scope])))];
+      return [deletionOf({ draft: { ...draftFromJson(draft), title: isString(draft.title) ? draft.title : "" }, scope }, await hashOf(JSON.stringify([draft.originalCalendarId ?? draft.calendarId, draft.id, scope])))];
     } catch {
       // one that no record can be made of costs only itself, not the reading of the others
       logError("a waiting deletion is damaged and is not sent");

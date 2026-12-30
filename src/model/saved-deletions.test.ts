@@ -41,6 +41,12 @@ describe("the list of an earlier version", () => {
     for (const id of await ids()) expect(id).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it.each([undefined, null, 5])("keeps a deletion whose title is %s: the record is whole all the same", async (title) => {
+    const [record] = await deletionsBefore([{ draft: { ...draft, title }, scope: "this" }]);
+    expect(record.before.title).toBe("");
+    expect(isDeletion(JSON.parse(JSON.stringify(record)))).toBe(true);
+  });
+
   it("that is damaged gives the deletions that are whole", async () => {
     expect(await deletionsBefore([null, { draft: { ...draft, id: "" }, scope: "this" }, { draft, scope: "this" }])).toHaveLength(1);
     expect(logError).toHaveBeenCalledOnce();
