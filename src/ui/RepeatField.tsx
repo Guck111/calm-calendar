@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { t } from "@/shared/i18n";
 import { draftRule, seriesRule } from "@/shared/api/series/plan";
 import { draftZone } from "@/shared/api/google-events";
@@ -28,6 +28,8 @@ import { draftStart } from "@/model/event-draft";
 import { cx } from "./Button";
 import { DateField } from "./DateField";
 import s from "./EventEditor.module.css";
+import { isTyping } from "./isTyping";
+import { topWindow } from "./layers";
 
 const clamp = (value: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
 
@@ -170,12 +172,25 @@ type Props = {
   onChange: (recurrence: string[]) => void;
 };
 
-/** "Repeat" field: presets from the start date and a custom rule. It takes the focus, and so comes into view, when a save
- *  asks for another repeat */
+/** A save asked for another repeat: the field comes into view and takes the focus, once it can be used. Not from a field
+ *  being typed in, where the next letter would choose a repeat, nor from a window opened over the form */
+const useAskedAgain = (field: RefObject<HTMLSelectElement | null>, loading: boolean) => {
+  const [asked, setAsked] = useState(false);
+  useEffect(() => repeatRefused.watch(() => setAsked(true)), []);
+  useEffect(() => {
+    const select = field.current;
+    if (!asked || loading || !select) return;
+    setAsked(false);
+    select.labels[0].scrollIntoView({ block: "nearest" });
+    if (topWindow()?.contains(select) && !isTyping(document.activeElement)) select.focus({ preventScroll: true });
+  }, [asked, loading, field]);
+};
+
+/** "Repeat" field: presets from the start date and a custom rule */
 export const RepeatField = ({ draft, loading, locked = false, note, onChange }: Props) => {
   const [customOpen, setCustomOpen] = useState(false);
   const presets = useRef<HTMLSelectElement>(null);
-  useEffect(() => repeatRefused.watch(() => presets.current?.focus()), []);
+  useAskedAgain(presets, loading);
   const r = t.repeat;
   if (Number.isNaN(draftStart(draft).getTime())) return null;
 
