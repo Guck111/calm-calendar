@@ -176,6 +176,7 @@ type Props = {
  *  being typed in, where the next letter would choose a repeat, nor from a window opened over the form */
 const useAskedAgain = (field: RefObject<HTMLSelectElement | null>, loading: boolean) => {
   const [asked, setAsked] = useState(false);
+  // Stryker disable next-line ArrayDeclaration: any list that never changes runs it once
   useEffect(() => repeatRefused.watch(() => setAsked(true)), []);
   useEffect(() => {
     if (!asked || loading) return;
@@ -184,7 +185,7 @@ const useAskedAgain = (field: RefObject<HTMLSelectElement | null>, loading: bool
     // no date, no field
     if (!select) return;
     select.labels[0].scrollIntoView({ block: "nearest" });
-    if (topWindow()?.contains(select) && !isTyping(document.activeElement)) select.focus({ preventScroll: true });
+    if (topWindow()?.contains(select) && !isTyping(document.activeElement)) select.focus();
   }, [asked, loading, field]);
 };
 

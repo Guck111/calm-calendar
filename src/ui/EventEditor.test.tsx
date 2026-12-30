@@ -718,8 +718,8 @@ describe("event form", () => {
   describe("a save of the series that failed", () => {
     const scrolled = vi.fn();
     beforeEach(() => {
-      Element.prototype.scrollIntoView = function (this: Element) {
-        scrolled(this.textContent?.startsWith("Repeat"));
+      Element.prototype.scrollIntoView = function (this: Element, where) {
+        scrolled(this.textContent?.startsWith("Repeat"), where);
       };
     });
     afterEach(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
@@ -744,7 +744,7 @@ describe("event form", () => {
       const { fail } = await saved({ field: "repeat" });
       await fail();
       expect(document.activeElement).toBe(repeat());
-      expect(scrolled.mock.calls).toEqual([[true]]);
+      expect(scrolled.mock.calls).toEqual([[true, { block: "nearest" }]]);
     });
 
     it("for another reason, leaves the form where it is", async () => {
@@ -760,7 +760,7 @@ describe("event form", () => {
       title.focus();
       await fail();
       expect(document.activeElement).toBe(title);
-      expect(scrolled.mock.calls).toEqual([[true]]);
+      expect(scrolled.mock.calls).toEqual([[true, { block: "nearest" }]]);
     });
 
     it("does not take the focus from a window opened over the form", async () => {
@@ -773,6 +773,13 @@ describe("event form", () => {
       expect(document.activeElement).toBe(inside);
       close();
       over.remove();
+    });
+
+    it("does not take the focus under the sign-in card, which makes the form inert", async () => {
+      const { fail } = await saved({ field: "repeat" });
+      (dialog() as HTMLElement).setAttribute("inert", "");
+      await fail();
+      expect(document.activeElement).not.toBe(screen.getByRole("combobox", { name: "Repeat", hidden: true }));
     });
 
     it("while the draft had no date, and so the form no repeat field, does not lose the next request", async () => {
