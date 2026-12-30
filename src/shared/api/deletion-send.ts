@@ -3,7 +3,7 @@
 import { fromOf, inOneMessage, type From, type Write } from "./changes";
 import { toAppError, triedAgainLater } from "./bridge";
 import { api, deletedBefore, getEvent, one } from "./event-requests";
-import { knownZone } from "./event-time";
+import { eventTimes, knownZone } from "./event-time";
 import { type FullEvent, instant, organizesIt, type RawEvent } from "./google-events";
 import type { Page } from "./pages";
 import { splitRef } from "./ref";
@@ -20,9 +20,11 @@ import { wallClock } from "@/shared/lib/tz";
 /** day: of a series, zone: of its time at the press; organizes: not there when only Google can tell */
 export type Address = { calendarId: string; id: string; day?: { series: string; from: From; zone?: string }; organizes?: boolean };
 /** Why it is another event. to: where the series has its day of that date now */
-type Other = { why: "series" | "single" | "changed" } | { why: "moved"; to: EventTime };
+export type Other = { why: "series" | "single" | "changed" } | { why: "moved"; to: EventTime };
 type Stands = "empty" | { other: Other } | { remove: (write: Write) => Promise<unknown> };
 type IsListed = (calendarId: string) => boolean;
+/** until: when the event was to end, as the person saw it, ms */
+type How = { scope: Scope; until?: number; isListed: IsListed };
 
 /** 404 alone does not tell a deleted event from a calendar the account may not see any more */
 const unlessGone = (calendarId: string, isListed: IsListed) => (e: unknown): undefined => {
@@ -30,12 +32,16 @@ const unlessGone = (calendarId: string, isListed: IsListed) => (e: unknown): und
   if (!deletedBefore(error) && !(error.status === 404 && isListed(calendarId))) throw error;
 };
 
+/** an answer that says nothing is not "nothing is there": the deletion waits */
+const notTold = (): AppError => {
+  logError("Google did not tell what the event to delete is");
+  // Stryker disable next-line ObjectLiteral,StringLiteral: what is known of it is only that it is tried again
+  return { kind: "other", internal: true, message: t.errors.network };
+};
+
 const read = async (calendarId: string, id: string, isListed: IsListed): Promise<FullEvent | undefined> => {
   const event = await getEvent(calendarId, id).catch(unlessGone(calendarId, isListed));
-  if (event !== undefined && !(event as FullEvent | null)?.id) {
-    logError("Google did not tell what the event to delete is");
-    throw { kind: "other", internal: true, message: t.errors.network } satisfies AppError;
-  }
+  if (event !== undefined && !event.id) throw notTold();
   return event;
 };
 const isAlive = (event: FullEvent | undefined): event is FullEvent => event !== undefined && event.status !== "cancelled";
@@ -45,18 +51,21 @@ const dateOf = (from: From, zone: string): string => ("day" in from ? from.day :
 
 const isSeries = (event: FullEvent): boolean => event.recurrence !== undefined && event.recurrence.length > 0;
 const emailsOf = ({ organizes }: Address, event: FullEvent) => ((organizes ?? organizesIt(event)) ? { sendUpdates: "all" } : undefined);
-const wholeOf = (address: Address, event: FullEvent): Stands =>
-  ({ remove: ({ send }) => send(address.calendarId, "DELETE", one(event.id), emailsOf(address, event)) });
+/** nobody is written to about a meeting that is over, for the person when they deleted it and in Google now */
+// Stryker disable next-line EqualityOperator: one millisecond of all
+const isOver = (event: FullEvent, until = Infinity): boolean => Math.max(until, eventTimes(event)?.end.getTime() ?? Infinity) < Date.now();
+const wholeOf = (address: Address, event: FullEvent, until?: number): Stands =>
+  ({ remove: ({ send }) => send(address.calendarId, "DELETE", one(event.id), isOver(event, until) ? undefined : emailsOf(address, event)) });
 
-const standsAt = async (address: Address, scope: Scope, isListed: IsListed): Promise<Stands> => {
+const standsAt = async (address: Address, asked: How): Promise<Stands> => {
   const { calendarId, id, day } = address;
-  if (day) return dayStandsAt(address, day, scope, isListed);
-  const event = await read(calendarId, id, isListed);
+  if (day) return dayStandsAt(address, day, asked);
+  const event = await read(calendarId, id, asked.isListed);
   if (!isAlive(event)) return "empty";
-  return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event);
+  return isSeries(event) ? { other: { why: "series" } } : wholeOf(address, event, asked.until);
 };
 
-const dayStandsAt = async (address: Address, { series: id, from, zone: before }: NonNullable<Address["day"]>, scope: Scope, isListed: IsListed): Promise<Stands> => {
+const dayStandsAt = async (address: Address, { series: id, from, zone: before }: NonNullable<Address["day"]>, { scope, until, isListed }: How): Promise<Stands> => {
   const { calendarId } = address;
   const series = await read(calendarId, id, isListed);
   if (isAlive(series) && !isSeries(series)) return { other: { why: "single" } };
@@ -64,9 +73,9 @@ const dayStandsAt = async (address: Address, { series: id, from, zone: before }:
   // the id of a day is made of its moment. A cancelled day names its series too, but not once the series goes at another time
   const isThere = chosen?.recurringEventId === id;
   // the account may be invited to this day alone and not see the series
-  if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen);
+  if (isThere && isAlive(chosen) && (scope === "this" || !isAlive(series))) return wholeOf(address, chosen, until);
   if (!isAlive(series)) return "empty";
-  const zone = knownZone(series.start?.timeZone) ?? knownZone(before) ?? "UTC";
+  const zone = knownZone((series.start as EventTime).timeZone) ?? knownZone(before) ?? "UTC";
   if (isThere) return scope === "this" ? "empty" : cutAt(calendarId, series, from, zone, emailsOf(address, series));
   const to = await sameDate(calendarId, series, from, zone, scope);
   return to ? { other: { why: "moved", to } } : "empty";
@@ -84,7 +93,8 @@ const sameDate = async (calendarId: string, series: FullEvent, from: From, zone:
     const own = dateOf(fromOf(day.originalStartTime, new Date(NaN)), zone);
     return scope === "this" ? own === date : own >= date;
   };
-  return page.items?.find(isLeft)?.originalStartTime;
+  if (!page.items) throw notTold();
+  return page.items.find(isLeft)?.originalStartTime;
 };
 
 const cutAt = async (calendarId: string, series: FullEvent, from: From, zone: string, emails: Record<string, string> | undefined): Promise<Stands> => {
@@ -106,10 +116,8 @@ const cutAt = async (calendarId: string, series: FullEvent, from: From, zone: st
 
 /** ends: for all addresses; it is over, with the reason or without a word. waits: these addresses, to be tried again */
 export type Sent = { ends?: { other?: Other }; done: Address[]; refused: { address: Address; error: AppError }[]; waits: Address[] };
-type Asked = {
+type Asked = How & {
   copies: Address[];
-  scope: Scope;
-  isListed: IsListed;
   /** the account is in the app and signed in */
   isReached: (account: string) => boolean;
   /** asked right before each request: the person may have taken the deletion back */
@@ -130,7 +138,7 @@ const tellOf = ({ calendarId, id, day }: Address, stands: Stands, scope: Scope, 
   if (stands === "empty" || "other" in stands) write.touch(calendarId);
 };
 
-const sendNow = async (write: Write, { copies, scope, isListed, isReached, isWanted }: Asked): Promise<Sent> => {
+const sendNow = async (write: Write, { copies, scope, until, isListed, isReached, isWanted }: Asked): Promise<Sent> => {
   const sent: Sent = { done: [], refused: [], waits: [] };
   const isOrganizer = ({ organizes }: Address) => organizes === true;
   const inOrder = [...copies].sort((a, b) => Number(isOrganizer(b)) - Number(isOrganizer(a)));
@@ -145,7 +153,7 @@ const sendNow = async (write: Write, { copies, scope, isListed, isReached, isWan
     if (!isReached(splitRef(address.calendarId).account)) sent.waits.push(address);
     else {
       try {
-        found.set(address, await standsAt(address, scope, isListed));
+        found.set(address, await standsAt(address, { scope, until, isListed }));
       } catch (e) {
         failed(address, e);
       }
@@ -161,7 +169,11 @@ const sendNow = async (write: Write, { copies, scope, isListed, isReached, isWan
   for (const [address, stands] of same) {
     if (!isWanted()) return sent;
     try {
-      const isGone = stands === "empty" || (await stands.remove(write).then(() => false, (e: unknown) => unlessGone(address.calendarId, isListed)(e) ?? true));
+      let isGone = stands === "empty";
+      if (stands !== "empty") await stands.remove(write).catch((e: unknown) => {
+        unlessGone(address.calendarId, isListed)(e);
+        isGone = true;
+      });
       if (isGone && isOrganizer(address)) return { ...sent, ends: {} };
       sent.done.push(address);
     } catch (e) {

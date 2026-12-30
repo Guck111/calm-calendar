@@ -7,8 +7,9 @@ import type { AppError, Scope } from "./types";
 import { afterEarlierWrites } from "./write-queue";
 
 const googleRequest = vi.hoisted(() => vi.fn());
+const logError = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
-vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError }));
 
 type Json = Record<string, unknown>;
 const [A, B] = ["a@x", "b@x"];
@@ -25,9 +26,10 @@ beforeEach(() => {
   googleRequest.mockReset().mockImplementation(async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Json) => {
     const parts = PATH.exec(path) as RegExpExecArray;
     const asked = `${method} ${parts[2]}${parts[3] ?? ""}`;
-    const answer = answers[`${account} ${asked}`] ?? answers[asked];
+    const named = `${account} ${asked}`;
+    const answer = named in answers ? answers[named] : answers[asked];
     if (answer !== undefined) {
-      if ("kind" in (answer as object)) throw answer;
+      if (answer !== null && "kind" in (answer as object)) throw answer;
       return answer;
     }
     try {
@@ -77,6 +79,16 @@ describe("a single event", () => {
     }
   });
 
+  it("that is over, as it was seen here and as Google has it, is deleted without emails", async () => {
+    const [past, ahead] = [{ start: { dateTime: "2020-01-13T09:00:00Z" }, end: { dateTime: "2020-01-13T10:00:00Z" } }, {}];
+    const over = Date.UTC(2020, 0, 13, 10);
+    for (const [inGoogle, until, emails] of [[past, over, undefined], [ahead, over, "all"], [past, Date.UTC(2099, 0, 13), "all"], [past, undefined, "all"]] as const) {
+      google[A] = [event(13, { start: time(13), end: { dateTime: "2099-01-13T10:00:00Z" }, ...inGoogle })];
+      await send([single], "this", { until });
+      expect(googleRequest.mock.lastCall?.slice(1, 4)).toEqual(["DELETE", expect.any(String), emails && { sendUpdates: emails }]);
+    }
+  });
+
   it("made a series is another one", async () => {
     google[A] = [event(11, { recurrence: ["RDATE:20270120T090000Z"] })];
     expect(await send([single])).toEqual({ ...done(), ends: { other: { why: "series" } } });
@@ -104,11 +116,24 @@ describe("a single event", () => {
     ["no network", { kind: "network", message: "" }],
     ["503", { kind: "google", status: 503, message: "503" }],
     ["an answer without an event", {}],
+    ["an empty answer", null],
   ])("that cannot be read (%s) waits", async (_, answer) => {
     answers["GET e"] = answer;
     google[A] = [event(11)];
     expect(await send([single])).toEqual({ ...done(), waits: [single] });
     expect(google[A]).toHaveLength(1);
+  });
+
+  it("that Google names without a word of its times goes with the emails, and one with an empty rule is no series", async () => {
+    google[A] = [event(11, { start: undefined, end: undefined, recurrence: [] })];
+    expect(await send([single], "this", { until: 1 })).toEqual(done(single));
+    expect(googleRequest.mock.lastCall?.[3]).toEqual({ sendUpdates: "all" });
+  });
+
+  it("deleted elsewhere while the request was on its way: it is over", async () => {
+    google[A] = [event(11)];
+    answers["DELETE e"] = { kind: "google", status: 410, message: "410" };
+    expect(await send([single])).toEqual({ ...done(), ends: {} });
   });
 
   it("taken back while it was read is not deleted", async () => {
@@ -168,6 +193,22 @@ describe("one day of a series", () => {
     expect(await send([day(18)])).toEqual({ ...done(), ends: {} });
   });
 
+  it("is looked for around its date, a day at a time too; an answer without a list tells nothing, and it waits", async () => {
+    const asked = () => googleRequest.mock.lastCall?.slice(2, 4);
+    const instances = `/calendar/v3/calendars/${encodeURIComponent(A)}/events/s/instances`;
+    google[A] = [series({ start: time(4, 10), end: time(4, 11) })];
+    await send([day(18)]);
+    expect(asked()).toEqual([instances, { timeMin: "2027-01-16T09:00:00.000Z", timeMax: "2027-01-21T09:00:00.000Z" }]);
+    const wholeDay = inCalendar(A, { id: "s_20270118", day: { series: "s", from: { day: "2027-01-18" } } });
+    expect(await send([wholeDay])).toMatchObject({ ends: { other: { why: "moved", to: time(18, 10) } } });
+    expect(asked()?.[1]).toEqual({ timeMin: "2027-01-16T00:00:00.000Z", timeMax: "2027-01-21T00:00:00.000Z" });
+    await send([wholeDay], "following");
+    expect(asked()?.[1]).toEqual({ timeMin: "2027-01-16T00:00:00.000Z" });
+    answers["GET s/instances"] = {};
+    expect(await send([day(18)])).toEqual({ ...done(), waits: [day(18)] });
+    expect(logError).toHaveBeenLastCalledWith("Google did not tell what the event to delete is");
+  });
+
   it("of a series made a single event is another one", async () => {
     google[A] = [event(18, { id: "s" })];
     expect(await send([day(18)])).toEqual({ ...done(), ends: { other: { why: "single" } } });
@@ -198,6 +239,17 @@ describe("this and following", () => {
     expect(google[A]).toEqual([]);
   });
 
+  it("from the first day of a series with dates added on that day and later deletes all of it", async () => {
+    google[A] = [series({ recurrence: [MONDAYS, "RDATE:20270104T090000Z", "RDATE:20270106T090000Z"] })];
+    await send([day(4)], "following");
+    expect(google[A]).toEqual([]);
+  });
+
+  it("of a series on another day of the week now is another one: its next day is told", async () => {
+    google[A] = [series({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU"], start: time(5), end: time(5, 10) })];
+    expect(await send([day(18)], "following")).toMatchObject({ ends: { other: { why: "moved", to: time(19) } } });
+  });
+
   it("from the first day of a series with a date added before it: it cannot be cut there, and stays", async () => {
     google[A] = [series({ recurrence: [MONDAYS, "RDATE:20270102T090000Z"] })];
     expect(await send([day(4)], "following")).toEqual({ ...done(), ends: { other: { why: "changed" } } });
@@ -214,6 +266,14 @@ describe("this and following", () => {
     google[A] = [series({ start: time(4, 10), end: time(4, 11) })];
     expect(await send([day(18)], "following")).toMatchObject({ ends: { other: { why: "moved", to: time(18, 10) } } });
     expect(writes()).toEqual([]);
+  });
+
+  it("cut before the day already, which was deleted by itself before that: nothing is left", async () => {
+    google[A] = [
+      series({ recurrence: [`${MONDAYS};UNTIL=20270117T235959Z`] }),
+      { id: idOf(18), status: "cancelled", recurringEventId: "s", originalStartTime: time(18), start: time(18), end: time(18, 10) },
+    ];
+    expect(await send([day(18)], "following")).toEqual({ ...done(), ends: {} });
   });
 
   it("cut before the day already, here or elsewhere: nothing is left, and nobody is told twice", async () => {
@@ -253,6 +313,11 @@ describe("the app is told what the reading has found", () => {
   it("another event stands there: its calendar is read again", async () => {
     google[A] = [event(11, { recurrence: [MONDAYS] })];
     expect(await toldOf(() => send([single]))).toEqual([{ goes: [], touched }]);
+  });
+
+  it("the same event stands there: only what the request has done is told", async () => {
+    google[A] = [event(11)];
+    expect(await toldOf(() => send([single]))).toEqual([{ goes: [{ calendarId, id: "e" }], touched: [{ calendarIds: [calendarId], id: "e" }] }]);
   });
 
   it("nothing could be read: nothing is told", async () => {
@@ -326,6 +391,23 @@ describe("a meeting of two accounts", () => {
     const theirs = both.map((address) => ({ ...address, organizes: false }));
     expect(await send(theirs)).toEqual(done(...theirs));
     expect(google[B]).toEqual([]);
+  });
+
+  it("someone else's, no answer to the deletion of one: it alone waits, the other goes", async () => {
+    meet();
+    const [first, second] = both.map((address) => ({ ...address, organizes: false }));
+    answers = { [`${B} DELETE e`]: { kind: "network", message: "" } };
+    expect(await send([first, second])).toEqual({ ...done(second), waits: [first] });
+  });
+
+  it("two deletions of the same two events, named in another order, do not wait for each other", async () => {
+    google = { [A]: [event(11, { id: "z" })], [B]: [event(11, { id: "a" })] };
+    const [z, a] = [{ ...mine, id: "z" }, { ...copy, id: "a" }];
+    let answer = () => {};
+    void afterEarlierWrites("z", () => new Promise<void>((ok) => (answer = ok)));
+    const sent = Promise.all([send([z, a]), send([a, z])]);
+    answer();
+    expect(await sent).toEqual([done(z, a), { ...done(), ends: {} }]);
   });
 
   it("waits for the earlier writes of all its events", async () => {

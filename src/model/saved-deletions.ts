@@ -1,7 +1,10 @@
-// The deletions that wait on the disk for the next start (src/model/undo.ts): which entries of the list may be sent
+// The deletions that wait on the disk for the next start (src/model/undo.ts): which entries of the list may be sent, and
+// the same ones as records of mine.db
+import { draftFromJson } from "@/shared/api/google-events";
 import type { EventDraft, Scope } from "@/shared/api/types";
 import { logError } from "@/shared/lib/log";
 import type { FromJson } from "@/shared/lib/json";
+import { type Deletion, deletionOf } from "./deletion";
 import { validDate } from "./event-draft";
 
 type Check = (value: unknown) => boolean;
@@ -38,3 +41,8 @@ export const wholeDeletions = (saved: unknown): Saved[] => {
   if (whole.length < saved.length) logError("a waiting deletion is damaged and is not sent");
   return whole;
 };
+
+/** The id is made of the entry: read again after a crash, it is still one deletion */
+export const deletionsBefore = (saved: unknown): Deletion[] =>
+  wholeDeletions(saved).map(({ draft, scope }) =>
+    deletionOf({ draft: draftFromJson(draft), scope }, JSON.stringify([draft.originalCalendarId ?? draft.calendarId, draft.id, scope])));

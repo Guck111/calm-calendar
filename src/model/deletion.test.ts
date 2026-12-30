@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { toCalendarEvent } from "@/shared/api/google-events";
 import type { CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
-import { type Deletion, deletionOf, isDeletion, takes } from "./deletion";
+import { afterSending, type Deletion, deletionOf, isDeletion, takes } from "./deletion";
 import { fromEvent } from "./event-draft";
 
 const [MINE, WORK] = ["me@x\u0000me@x", "work@x\u0000work@x"];
@@ -74,6 +74,45 @@ describe("a deletion takes", () => {
   });
 });
 
+describe("what is left of a deletion after Google was asked", () => {
+  const forbidden = { kind: "google" as const, status: 403, message: "403" };
+  const alsoIn = [{ calendarId: WORK, id: "e", own: true as const, notifiesGuests: false }];
+  /** of the event and its copy: ok, no (refused), - (waits), ? (not told) */
+  const after = (what: string, before: Deletion = deletion(event("e", at(11)), "this", { alsoIn })) => {
+    const asked = before.copies.filter(({ state }) => state === "waiting");
+    const those = (sign: string) => asked.filter((_, i) => what[i] === sign);
+    return afterSending(before, { done: those("+"), refused: those("x").map((address) => ({ address, error: forbidden })), waits: those("-") });
+  };
+  const states = ({ left }: ReturnType<typeof after>) => left?.copies.map(({ state }) => state);
+
+  it.each<[string, string, string[] | undefined, boolean]>([
+    ["deleted in both accounts: nothing", "++", undefined, false],
+    ["no answer from one: it waits for that one alone", "+-", ["done", "waiting"], false],
+    ["no answer at all: it waits as before", "--", ["waiting", "waiting"], false],
+    ["refused by both: it stays, hidden, and goes no more", "xx", ["needs_you", "needs_you"], true],
+    ["refused by the organizer's: the copy is not deleted later either", "x?", ["needs_you", "needs_you"], true],
+    ["deleted in one, refused by the other: it is over, and the copy is seen", "+x", undefined, true],
+    ["refused by one, no answer from the other: it waits for the other", "x-", ["needs_you", "waiting"], true],
+  ])("%s", (_, what, left, isTold) => {
+    const now = after(what);
+    expect(states(now)).toEqual(left);
+    expect(now.refused).toEqual(isTold ? forbidden : undefined);
+  });
+
+  it("what one account has deleted is not asked of it again, however long the other is silent", () => {
+    expect(states(after("-", after("+-").left))).toEqual(["done", "waiting"]);
+  });
+
+  it("the last one that waited is deleted after another was refused: it is over", () => {
+    expect(after("+", after("x-").left)).toEqual({});
+  });
+
+  it("another event stands there: it is over, with the reason", () => {
+    const other = { why: "series" as const };
+    expect(afterSending(deletion(event("e", at(11))), { ends: { other }, done: [], refused: [], waits: [] })).toEqual({ other });
+  });
+});
+
 describe("what is written of a deletion", () => {
   it("is the address at the press: the calendar the event is in, not the one chosen in the form", () => {
     expect(deletion(event("e", at(11)), "this", { calendarId: WORK, originalCalendarId: MINE, movingTo: WORK }).copies).toMatchObject([{ calendarId: MINE, id: "e" }]);
@@ -88,6 +127,16 @@ describe("what is written of a deletion", () => {
     expect(tokyo.copies[0].day).toEqual({ series: "s", from: { at: Date.UTC(2027, 0, 18, 8) }, zone: "Asia/Tokyo" });
     const allDay = event("s_20270118", { date: "2027-01-18" }, { recurringEventId: "s", originalStartTime: { date: "2027-01-18" } });
     expect(deletion(allDay).copies[0].day).toEqual({ series: "s", from: { day: "2027-01-18" } });
+  });
+
+  it("holds when the event ends, to write to no one about a meeting that is over", () => {
+    const lesson = event("e", at(11), { end: at(11, 10) });
+    const party = event("e", { date: "2027-01-11" }, { end: { date: "2027-01-13" } });
+    expect([lesson, party].map((chosen) => deletion(chosen).before.until)).toEqual([Date.UTC(2027, 0, 11, 9), new Date(2027, 0, 13).getTime()]);
+    const typed = { endTime: "20:00" };
+    expect(deletion(lesson, "this", typed).before.until).toBe(Date.UTC(2027, 0, 11, 9));
+    expect(deletion(lesson, "this", { ...typed, originalTimes: undefined }).before.until).toBe(Date.UTC(2027, 0, 11, 19));
+    expect(deletion(lesson, "this", { endDate: "", originalTimes: undefined }).before).not.toHaveProperty("until");
   });
 
   it("tells whether the account organizes the meeting, and leaves it open where only Google knows", () => {
@@ -126,6 +175,7 @@ describe("what is written of a deletion", () => {
     ["another kind", { ...whole, kind: "edit" }],
     ["no id", { ...whole, id: "" }],
     ["another word for how much", { ...whole, scope: "all" }],
+    ["a damaged end", { ...whole, before: { ...(whole.before as Json), until: "2027" } }],
     ["no title", { ...whole, before: { from: { at: 1 } } }],
     ["no address", { ...whole, copies: [] }],
     ["an address without its event", withCopy({ id: undefined })],

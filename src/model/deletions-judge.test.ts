@@ -6,7 +6,7 @@ import { sendDeletion } from "@/shared/api/deletion-send";
 import { type RawEvent, toCalendarEvent } from "@/shared/api/google-events";
 import { afterEarlierWrites } from "@/shared/api/write-queue";
 import type { AppError, CalendarEvent } from "@/shared/api/types";
-import { type Deletion, deletionOf, takes } from "./deletion";
+import { afterSending, type Deletion, deletionOf, takes } from "./deletion";
 import { fromEvent } from "./event-draft";
 import { A, anyChain, judged, settle, type Step, type Subject, type There, type World } from "./deletions-judge.test-utils";
 
@@ -72,14 +72,15 @@ const theApp = (world: World): Subject => {
   const send = async (w: Deletion) => {
     if (busy.has(w)) return;
     busy.add(w);
-    const { ends, done } = await sendDeletion({
-      copies: w.copies.filter(({ state }) => state !== "done"), scope: w.scope, isListed: () => true,
+    const sent = await sendDeletion({
+      copies: w.copies.filter(({ state }) => state === "waiting"), scope: w.scope, isListed: () => true,
       isReached: (account) => world.signedIn.some((email) => email === account), isWanted: () => list.includes(w) && left.add(w).has(w),
     });
     busy.delete(w);
     left.delete(w);
-    for (const copy of w.copies) if (done.includes(copy)) copy.state = "done";
-    if (ends || w.copies.every(({ state }) => state === "done")) list = list.filter((other) => other !== w);
+    // what was taken back meanwhile is not in the list
+    const { left: now } = afterSending(w, sent);
+    list = list.flatMap((other) => (other !== w ? [other] : (now ?? [])));
   };
   return {
     ...presses,

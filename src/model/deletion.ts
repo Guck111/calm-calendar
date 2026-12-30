@@ -3,11 +3,13 @@
 import { fromOf, isFrom, type From } from "@/shared/api/changes";
 import { notifyOfChange } from "@/shared/api/event-requests";
 import { draftInstant } from "@/shared/api/google-events";
+import type { Other, Sent } from "@/shared/api/deletion-send";
 import { deletedCopies } from "@/shared/api/meeting-copies";
 import { sameCalendar } from "@/shared/api/ref";
-import type { CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "@/shared/api/types";
 import { placed } from "@/shared/api/written";
 import { type Check, type Checked, either, fields, isBoolean, isNumber, isString, isText, listOf, maybe, oneOf } from "@/shared/lib/checks";
+import { addDays, fromDateKey } from "@/shared/lib/date";
 import { draftStart, validDate } from "./event-draft";
 
 const isDay: Check<string> = (v): v is string => isText(v) && validDate(v);
@@ -31,7 +33,7 @@ export const isDeletion = fields({
   kind: oneOf("delete"),
   scope: oneOf("this", "following"),
   /** what it was, for the person and to notice that it was moved */
-  before: fields({ title: isString, from: isFromHere }),
+  before: fields({ title: isString, from: isFromHere, /** its end, ms */ until: maybe(isMoment) }),
   copies: listOf(isAddress),
 });
 export type Deletion = Checked<typeof isDeletion>;
@@ -41,11 +43,12 @@ type Address = Deletion["copies"][number];
 export const deletionOf = ({ draft, scope }: { draft: EventDraft; scope: Scope }, id: string): Deletion => {
   const start = draft.allDay ? draftStart(draft) : draftInstant(draft, "start");
   const from = fromOf(draft.originalStart, start, draft.timeZone, draft.allDay);
+  const until = Number(draft.allDay ? addDays(fromDateKey(draft.endDate), 1) : (draft.originalTimes?.end ?? draftInstant(draft, "end")));
   const zone = "at" in from && draft.timeZone ? { zone: draft.timeZone } : {};
   const at = (calendarId: string, eventId: string, series: string | undefined, organizes: boolean | undefined): Address =>
     ({ calendarId, id: eventId, ...(series ? { day: { series, from, ...zone } } : {}), organizes, state: "waiting" });
   return {
-    id, kind: "delete", scope, before: { title: draft.title, from },
+    id, kind: "delete", scope, before: { title: draft.title, from, ...(isMoment(until) ? { until } : {}) },
     copies: [
       at(draft.originalCalendarId ?? draft.calendarId, draft.id as string, draft.recurringEventId, notifyOfChange(draft) !== undefined),
       ...deletedCopies(draft).map((copy) => at(copy.calendarId, copy.id, copy.recurringEventId, copy.notifiesGuests)),
@@ -66,4 +69,22 @@ const isAt = ({ id, day }: Address, scope: Scope, event: CalendarEvent): boolean
 const isSameMoment = (from: From, { originalStart, start, timeZone, allDay }: CalendarEvent): boolean => {
   const own = fromOf(originalStart, start, timeZone, allDay);
   return "day" in from ? "day" in own && own.day === from.day : "at" in own && own.at === from.at;
+};
+
+/** left: it still hides what it takes; without it the deletion is over. other, refused: why, for the person */
+export type After = { left?: Deletion; other?: Other; refused?: AppError };
+/** Deleted anywhere and waiting nowhere, it is over: a copy that was refused is seen again. Refused everywhere, it stays
+ *  hidden and goes no more */
+export const afterSending = (deletion: Deletion, { ends, done, refused, waits }: Sent): After => {
+  if (ends) return ends;
+  const stateNow = (copy: Address): Address["state"] => {
+    if (copy.state !== "waiting") return copy.state;
+    if (done.includes(copy)) return "done";
+    // not sent because the organizer's was refused: it is not to go without it later either
+    return waits.includes(copy) ? "waiting" : "needs_you";
+  };
+  const [first, ...others] = deletion.copies.map((copy) => ({ ...copy, state: stateNow(copy) }));
+  const copies: Deletion["copies"] = [first, ...others];
+  const isOver = copies.some(({ state }) => state === "done") && !copies.some(({ state }) => state === "waiting");
+  return { ...(isOver ? {} : { left: { ...deletion, copies } }), ...(refused.length ? { refused: refused[0].error } : {}) };
 };
