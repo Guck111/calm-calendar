@@ -57,10 +57,10 @@ export function compare(found, old) {
   };
 }
 
-/** the complexity of a function or the lines of a file; undefined: a violation without a size */
+/** the complexity of a function, its parameters, the depth of a block or the lines of a file; undefined: a violation without a size */
 const sizeOf = (what) => {
-  const size = what.match(/complexity of (\d+)|too many lines \((\d+)\)/);
-  return size ? Number(size[1] ?? size[2]) : undefined;
+  const size = what.match(/(?:complexity of |too many (?:lines|parameters) \(|too deeply \()(\d+)/);
+  return size ? Number(size[1]) : undefined;
 };
 const ruleOf = (what) => what.slice(0, what.indexOf(": "));
 

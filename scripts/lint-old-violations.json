@@ -1,6 +1,43 @@
 {
   "nestedTernaries": 95,
   "files": {
+    "analytics/src/alerts.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "analytics/src/index.ts": {
+      "eslint(max-params): Function 'store' has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "analytics/src/pages/look.ts": {
+      "eslint(max-params): Function 'counts' has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "e2e/app/start.test.mjs": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "e2e/live/kit.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "e2e/ui/events.e2e.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "e2e/ui/features.e2e.ts": {
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "scripts/build-site.mjs": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "scripts/desktop-permissions.test.mjs": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 3,
+      "eslint(max-depth): Blocks are nested too deeply (5). Maximum allowed is 3.": 1
+    },
+    "scripts/quick-grid.mjs": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 4
+    },
+    "scripts/screenshots.mjs": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1
+    },
+    "scripts/updater-manifest.mjs": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/agenda/agenda.ts": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
     },
@@ -13,6 +50,30 @@
     "src/model/calendars.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
+    "src/model/calm-hint.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/model/changes.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 3
+    },
+    "src/model/corner.ts": {
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/deletions-judge.test-utils.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/deletions-judge.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/deletions-send.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/model/edge-cases.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/model/editor.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
@@ -23,6 +84,19 @@
     "src/model/events.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
+    "src/model/loading.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/model/own-meeting.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/model/rating.ts": {
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/reminders.test.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
+      "eslint(max-depth): Blocks are nested too deeply (5). Maximum allowed is 3.": 1
+    },
     "src/model/schedule.test.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
@@ -32,8 +106,50 @@
     "src/model/sync.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
+    "src/model/tasks-sync.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/model/undo.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/model/update.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/bridge.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/calendar-write.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 5,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 2,
+      "eslint(max-params): Arrow function has too many parameters (7). Maximum allowed is 4.": 1
+    },
     "src/shared/api/changes.ts": {
-      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1
+      "eslint(complexity): function has a complexity of 25. Maximum allowed is 20.": 1,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/create-once.ts": {
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1,
+      "eslint(max-params): Function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/deleted-days.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/deletion-send.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/api/deletion-send.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/api/demo.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/event-create.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/event-requests.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/shared/api/freebusy.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
@@ -42,36 +158,136 @@
       "eslint(complexity): function has a complexity of 24. Maximum allowed is 20.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
     },
+    "src/shared/api/lost-answers.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/memory.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
     "src/shared/api/memory.ts": {
-      "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 2
+      "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 2,
+      "eslint(max-params): Arrow function has too many parameters (7). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (8). Maximum allowed is 4.": 1
     },
     "src/shared/api/mock.ts": {
       "eslint(complexity): async function has a complexity of 26. Maximum allowed is 20.": 1,
-      "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.": 1
+      "eslint(complexity): function has a complexity of 21. Maximum allowed is 20.": 1,
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 2,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/pages.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/random-series.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/shared/api/saved-events.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
+    "src/shared/api/series-zone.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/api/series/plan.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 3,
+      "eslint(max-params): Arrow function has too many parameters (8). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/series/save.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 3
+    },
+    "src/shared/lib/conflicts.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/find-time.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/free.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/shared/lib/free.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
     },
+    "src/shared/lib/ics-steps.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/lib/ics.test-utils.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/ics/expand.ts": {
+      "eslint(max-params): Function 'occurrenceStarts' has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/shared/lib/ics/parse.ts": {
       "eslint(complexity): function has a complexity of 43. Maximum allowed is 20.": 1,
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/shared/lib/ics/rule-days.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Function 'daysOfMonths' has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Function 'daysOfWeeks' has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/shared/lib/ics/rule.ts": {
       "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 1,
+      "eslint(max-params): Function 'ruleStarts' has too many parameters (5). Maximum allowed is 4.": 1,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 2
     },
     "src/shared/lib/ics/zones.ts": {
       "eslint(complexity): function has a complexity of 29. Maximum allowed is 20.": 1
     },
+    "src/shared/lib/layout-edges.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/quick-clock-mark.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/lib/quick-eu-edges.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/quick-grid.test-utils.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 3,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/quick-grid.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 3
+    },
+    "src/shared/lib/quick-hi-ar-edges.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/quick-ko.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (7). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/quick-numbers.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/shared/lib/rrule.ts": {
       "eslint(complexity): function has a complexity of 44. Maximum allowed is 20.": 1,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 2,
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 4
+    },
+    "src/shared/lib/rule-shift.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/shared/lib/shared-meetings.ts": {
       "typescript(strict-boolean-expressions): Unexpected nullable number value in conditional.": 1
+    },
+    "src/shared/lib/shortcuts.test.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1
+    },
+    "src/shared/lib/small-libs-2.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/lib/small-libs.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/stage2.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/lib/tz.ts": {
+      "eslint(max-params): Arrow function has too many parameters (8). Maximum allowed is 4.": 1
     },
     "src/ui/CommandMenu.tsx": {
       "jsx-a11y(click-events-have-key-events): Enforce a clickable non-interactive element has at least one keyboard event listener.": 1,
@@ -134,6 +350,9 @@
       "react-hooks(exhaustive-deps): React Hook useEffect has an unnecessary dependency: localeVersion.": 1,
       "react-hooks(exhaustive-deps): React Hook useLayoutEffect has a missing dependency: 'onInvalidChange'": 1
     },
+    "src/ui/TimeGrid.test.tsx": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/ui/TimeGrid.tsx": {
       "eslint(complexity): function has a complexity of 26. Maximum allowed is 20.": 1,
       "eslint(complexity): function has a complexity of 32. Maximum allowed is 20.": 1,
@@ -173,10 +392,16 @@
     "src/widget/DueTasks.tsx": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
     },
+    "src/widget/Widget.test.tsx": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
     "src/widget/Widget.tsx": {
       "eslint(complexity): function has a complexity of 22. Maximum allowed is 20.": 1,
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1,
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 1
+    },
+    "src/widget/model.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/widget/tasks.ts": {
       "typescript(no-non-null-assertion): Forbidden non-null assertion.": 2
