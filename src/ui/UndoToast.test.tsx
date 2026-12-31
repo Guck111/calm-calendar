@@ -24,7 +24,7 @@ beforeEach(async () => {
   setLang("en");
   google = googleThatKeeps();
   google.calendars[MINE] = Object.entries(TITLES).map(([id, summary]) => ({
-    id, summary, start: { dateTime: "2026-11-11T16:00:00Z" }, end: { dateTime: "2026-11-11T16:45:00Z" }, organizer: { email: "me@example.com", self: true },
+    id, summary, start: { dateTime: "2026-11-11T16:00:00Z" }, end: { dateTime: "2026-11-11T16:45:00Z" },
   }));
   googleRequest.mockImplementation(google.request);
   events = google.events();
