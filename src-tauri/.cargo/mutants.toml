@@ -54,7 +54,7 @@ exclude_re = [
   # MB_ICONERROR, MB_RETRYCANCEL and MB_RTLREADING have disjoint bits
   '^src/webview2\.rs:.*replace \| with \^ in retry$',
   # the icon by the clock and its menu in the running app
-  '^src/tray\.rs:.*(replace|in) (setup|add|on_main_thread|add_again|picture|shell::.*|menu|on_menu|checked|with_tray|check_widget|check_launch|rebuild_menu|show|set_palette|px|<impl Drop for RemovedAtExit>::drop)( |$)',
+  '^src/tray\.rs:.*(replace|in) (setup|add|on_main_thread|add_with_guid|add_again|picture|shell::.*|menu|on_menu|checked|with_tray|check_widget|check_launch|rebuild_menu|show|set_palette|px|<impl Drop for RemovedAtExit>::drop)( |$)',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
   '^src/updater\.rs:.*(replace|in) (now|start|updater|prepare_exit|save_windows|install|install_found|install_msi|restarted_after_update|started_again)( |$)',
   # a test build is a debug build, so only the answer "off" can be seen in a test

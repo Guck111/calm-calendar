@@ -3,7 +3,7 @@
 //! copy of the crate tauri uses: tauri hands the clicks on the icon and on its menu over to the app. Another version of
 //! it does not compile here (`try_into` in `picture`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
@@ -26,41 +26,35 @@ fn made_with_guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool, mak
     is_store_build && is_taken(GUID) && make(GUID)
 }
 
-struct Tries {
+/// What Windows did not take at the start is offered again until the time is over: the GUID, and an icon by the path that
+/// is not there. Whether the icon has the GUID in the end
+fn settled(
     time: Duration,
     pause: Duration,
-    /// a try that took longer is the last one
-    slow: Duration,
-}
-
-/// What Windows did not take at the start is offered again until the time is over: the GUID, and an icon by the path that
-/// is not there. Only while the taskbar answers: one that does not would hold the windows. Whether the icon has the GUID
-/// in the end
-fn settled(
-    tries: Tries,
-    mut taskbar_answers: impl FnMut() -> bool,
+    mut may_offer: impl FnMut() -> bool,
     mut with_guid: impl FnMut() -> bool,
     mut is_there: bool,
     mut add_again: impl FnMut() -> bool,
 ) -> bool {
-    let end = Instant::now() + tries.time;
+    let end = Instant::now() + time;
     while end.checked_duration_since(Instant::now()).is_some() {
-        std::thread::sleep(tries.pause);
-        if !taskbar_answers() {
+        std::thread::sleep(pause);
+        if !may_offer() {
             continue;
         }
-        let began = Instant::now();
         if with_guid() {
             return true;
         }
         if !is_there {
             is_there = add_again();
         }
-        if tries.slow.checked_sub(began.elapsed()).is_none() {
-            return false;
-        }
     }
     false
+}
+
+/// Whether tries that have held the windows for so long in all may go on
+fn may_hold_more(held: Duration) -> bool {
+    Duration::from_secs(5).checked_sub(held).is_some()
 }
 
 struct Tray {
@@ -106,17 +100,19 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     let is_store_build = store::is_store_build();
-    if made_with_guid(is_store_build, |guid| shell::answers() && shell::takes(app, guid), |guid| add(app, Some(guid)).unwrap_or(false)) {
+    if made_with_guid(is_store_build, |guid| shell::answers() && shell::takes(app, guid), |guid| add_with_guid(app, guid)) {
         return Ok(());
     }
     let is_there = add(app, None)?;
     if is_store_build {
         let app = app.clone();
         std::thread::spawn(move || {
-            let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| on_main_thread(&app, move |app| add(app, Some(guid))));
-            // the windows, busy at the start, may keep a try waiting for a second or two, a silent taskbar for seven or more
-            let tries = Tries { time: Duration::from_secs(60), pause: Duration::from_secs(1), slow: Duration::from_secs(5) };
-            if !settled(tries, shell::answers, with_guid, is_there, || on_main_thread(&app, |app| Ok(add_again(app)))) {
+            let held = Cell::new(Duration::ZERO);
+            let may_offer = || may_hold_more(held.get()) && shell::answers();
+            let make = |guid| on_main_thread(&app, &held, move |app| add_with_guid(app, guid));
+            let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), make);
+            let add_again = || on_main_thread(&app, &held, add_again);
+            if !settled(Duration::from_secs(60), Duration::from_secs(1), may_offer, with_guid, is_there, add_again) {
                 log::warn!("tray icon: its GUID could not be used, it goes by the path of the app");
             }
         });
@@ -124,16 +120,23 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// From another thread. Not while the app is quitting: its icon is off the screen by then
-fn on_main_thread(app: &AppHandle, act: impl FnOnce(&AppHandle) -> tauri::Result<bool> + Send + 'static) -> bool {
+/// From another thread; the time it holds the windows goes to `held`. Not while the app is quitting: its icon is off the
+/// screen by then
+fn on_main_thread(app: &AppHandle, held: &Cell<Duration>, act: impl FnOnce(&AppHandle) -> bool + Send + 'static) -> bool {
     let (tell, told) = std::sync::mpsc::channel();
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        let is_there = !handle.state::<crate::quit::Quit>().is_quitting()
-            && act(&handle).inspect_err(|e| log::error!("tray icon: {e}")).unwrap_or(false);
-        let _ = tell.send(is_there);
+        let began = Instant::now();
+        let is_there = !handle.state::<crate::quit::Quit>().is_quitting() && act(&handle);
+        let _ = tell.send((is_there, began.elapsed()));
     });
-    told.recv().unwrap_or(false)
+    let (is_there, took) = told.recv().unwrap_or_default();
+    held.set(held.get() + took);
+    is_there
+}
+
+fn add_with_guid(app: &AppHandle, guid: u128) -> bool {
+    add(app, Some(guid)).inspect_err(|e| log::error!("tray icon: {e}")).unwrap_or(false)
 }
 
 /// The same icon, not a new one: by the path Windows knows its place by the number tray-icon gave it. Whether it is there now
@@ -351,7 +354,6 @@ mod tests {
 
     const SHIPPED: u128 = 0xed9e96e4_78be_471b_9c5a_5893f3f61313;
     const MINUTE: Duration = Duration::from_secs(60);
-    const TRIES: Tries = Tries { time: MINUTE, pause: Duration::ZERO, slow: MINUTE };
 
     #[test]
     fn only_the_store_build_names_its_icon_and_always_the_same() {
@@ -375,7 +377,7 @@ mod tests {
             let (is_taken, is_confirmed) = answers.next().unwrap();
             made_with_guid(true, |_| is_taken, |_| is_confirmed)
         };
-        assert!(settled(TRIES, || true, with_guid, true, || panic!("an icon that is there was added again")));
+        assert!(settled(MINUTE, Duration::ZERO, || true, with_guid, true, || panic!("an icon that is there was added again")));
         assert_eq!(answers.next(), None);
     }
 
@@ -383,14 +385,13 @@ mod tests {
     fn an_icon_by_the_path_that_is_not_there_is_added_again_until_it_is() {
         let mut guid = [false, false, false, true].into_iter();
         let mut path = [false, true].into_iter();
-        assert!(settled(TRIES, || true, || guid.next().unwrap(), false, || path.next().unwrap()));
+        assert!(settled(MINUTE, Duration::ZERO, || true, || guid.next().unwrap(), false, || path.next().unwrap()));
         assert_eq!(path.next(), None);
     }
 
     #[test]
     fn a_guid_refused_all_along_is_given_up() {
-        let tries = Tries { time: Duration::from_millis(20), pause: Duration::from_millis(1), slow: MINUTE };
-        assert!(!settled(tries, || true, || false, true, || true));
+        assert!(!settled(Duration::from_millis(20), Duration::from_millis(1), || true, || false, true, || true));
     }
 
     #[test]
@@ -401,18 +402,13 @@ mod tests {
             assert_eq!(answers.get(), 3, "offered to a silent taskbar");
             true
         };
-        assert!(settled(TRIES, taskbar_answers, offered, false, offered));
+        assert!(settled(MINUTE, Duration::ZERO, taskbar_answers, offered, false, offered));
     }
 
     #[test]
-    fn a_try_that_held_the_app_is_the_last() {
-        let mut offered = 0;
-        let held = || {
-            offered += 1;
-            std::thread::sleep(Duration::from_millis(5));
-            false
-        };
-        assert!(!settled(Tries { slow: Duration::from_millis(1), ..TRIES }, || true, held, true, || true));
-        assert_eq!(offered, 1);
+    fn the_tries_stop_once_they_have_held_the_windows_for_5_seconds_in_all() {
+        assert!(may_hold_more(Duration::ZERO));
+        assert!(may_hold_more(Duration::from_millis(4_900)));
+        assert!(!may_hold_more(Duration::from_millis(5_100)));
     }
 }
