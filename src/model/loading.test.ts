@@ -1,18 +1,18 @@
-// Loading calendars and events: the real request handlers over a fake API, and how the stores react
+// Loading calendars and events: the real reading over a Google of the test, and how the stores react
 import { deleted, moment, written as change } from "@/shared/api/changes.test-utils";
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import * as api from "@/shared/api/calendar";
 import { isDeclined } from "@/shared/api/attendance";
 import type { RawEvent } from "@/shared/api/google-events";
-import { savedAt } from "@/shared/api/saved-parts";
-import { forgetFeeds } from "@/shared/api/feeds";
+import { clearCache, markOnline } from "@/shared/api/cache";
+import { googleToRead } from "@/shared/api/google.test-utils";
+import { calendarRef, splitRef } from "@/shared/api/ref";
 import { FEED_ACCOUNT } from "@/shared/lib/feeds";
 import type { Task } from "@/shared/api/tasks";
 import type { WrittenEvent } from "@/shared/api/event-requests";
 import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
-import { localTimeZone, type DateRange } from "@/shared/lib/date";
+import { localTimeZone } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { $authError, fetchStatusFx, sessionLost, signInFx, signOutClicked, signOutFx } from "./auth";
 import {
@@ -59,28 +59,37 @@ import { $now, $range, dateSelected, minuteTicked, nextClicked, prevClicked, tod
 import "./tasks-reading";
 import "./tasks-shared";
 
-vi.mock("@/shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("@/shared/api/calendar")>()),
-  listEvents: vi.fn(),
-  listAllCalendars: vi.fn(),
-}));
-vi.mock("@/shared/api/saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
-vi.mock("@/shared/api/feeds", async (original) => ({
-  ...(await original<typeof import("@/shared/api/feeds")>()),
-  forgetFeeds: vi.fn(),
-}));
+const bridge = vi.hoisted(() => ({ googleRequest: vi.fn(), fetchFeed: vi.fn<(url: string) => Promise<string>>() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), ...bridge }));
 vi.mock("@/shared/lib/log", async (original) => ({
   ...(await original<typeof import("@/shared/lib/log")>()),
   logError: vi.fn(),
 }));
 
-const listEvents = vi.mocked(api.listEvents);
-const listAllCalendars = vi.mocked(api.listAllCalendars);
-afterEach(() => vi.clearAllMocks());
+const { listEvents, listCalendars, request } = googleToRead();
+beforeEach(() => {
+  clearCache();
+  markOnline();
+  listEvents.mockReset();
+  listCalendars.mockReset();
+  bridge.googleRequest.mockImplementation(request);
+});
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const stubStorage = (kept: Record<string, string> = {}) => {
+  const stored = new Map(Object.entries(kept));
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v), removeItem: (k: string) => void stored.delete(k),
+  });
+  return stored;
+};
 
 const range = { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) };
 const cal = (id: string, account: string, over: Partial<Calendar> = {}): Calendar => ({
-  id, googleId: id, account, name: id, color: "#000", textColor: "#fff", accessRole: "owner", primary: false,
+  id, googleId: splitRef(id).googleId, account, name: id, color: "#000", textColor: "#fff", accessRole: "owner", primary: false,
   selected: true, defaultReminders: [], ...over,
 });
 const ev = (key: string, calendarId: string, account: string, h = 9, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
@@ -98,22 +107,22 @@ const watch = (scope: Scope, unit: Parameters<typeof createWatch>[0]["unit"]) =>
 };
 
 describe("loading events from several calendars", () => {
-  const personal = cal("personal", "me@x");
-  const work = cal("work", "work@x");
-  const lunch = ev("lunch", "personal", "me@x");
+  const personal = cal(calendarRef("me@x", "personal"), "me@x", { name: "personal" });
+  const work = cal(calendarRef("work@x", "work"), "work@x", { name: "work" });
+  const lunch = ev("lunch", personal.id, "me@x");
 
   it("a calendar that failed is named, the rest are shown, an expired sign-in is noticed", async () => {
     listEvents.mockImplementation(async (id) => {
-      if (id === "personal") return [lunch];
+      if (id === personal.id) return [lunch];
       throw { kind: "not_signed_in", message: "expired" };
     });
     const { value } = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry, signedOut] }), params: { calendars: [personal, work], range, id: 7 } });
-    expect(value).toMatchObject({ events: [lunch], failed: ["work"], lost: true, id: 7 });
+    expect(value).toMatchObject({ events: [{ id: "lunch", calendarId: personal.id }], failed: ["work"], lost: true, id: 7 });
   });
 
   it("another kind of failure is not an expired sign-in", async () => {
     listEvents.mockImplementation(async (id) => {
-      if (id === "personal") return [];
+      if (id === personal.id) return [];
       throw { kind: "network", message: "offline" };
     });
     const { value } = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry] }), params: { calendars: [personal, work], range, id: 1 } });
@@ -121,9 +130,10 @@ describe("loading events from several calendars", () => {
   });
 
   it("when every calendar failed, the first error is the failure", async () => {
-    listEvents.mockRejectedValueOnce(new Error("first")).mockRejectedValueOnce(new Error("second"));
+    const [first, second] = ["first", "second"].map((message) => ({ kind: "google", status: 403, message }));
+    listEvents.mockRejectedValueOnce(first).mockRejectedValueOnce(second);
     const result = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry] }), params: { calendars: [personal, work], range, id: 1 } });
-    expect(result).toEqual({ status: "fail", value: { kind: "other", internal: true, message: "first" } });
+    expect(result).toEqual({ status: "fail", value: first });
   });
 
   it("no calendars is an empty week, not a failure", async () => {
@@ -133,33 +143,34 @@ describe("loading events from several calendars", () => {
 
   it("of a meeting in two accounts the copy in an owned or writable calendar is kept", async () => {
     for (const role of ["owner", "writer"] as const) {
-      const shared = cal("shared", "me@x", { accessRole: "reader" });
-      const own = cal("own", "work@x", { accessRole: role });
-      listEvents.mockImplementation(async (id) => [ev(`copy-${id}`, id, id === "own" ? "work@x" : "me@x", 9, { iCalUID: "x" })]);
+      const shared = cal(calendarRef("me@x", "shared"), "me@x", { accessRole: "reader" });
+      const own = cal(calendarRef("work@x", "own"), "work@x", { accessRole: role });
+      listEvents.mockImplementation(async (id) => [ev("copy", id, splitRef(id).account, 9, { iCalUID: "x" })]);
       const { value } = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry] }), params: { calendars: [shared, own], range, id: 1 } });
-      expect((value as { events: CalendarEvent[] }).events.map((e) => e.key)).toEqual(["copy-own"]);
+      expect((value as { events: CalendarEvent[] }).events.map((e) => e.calendarId)).toEqual([own.id]);
     }
   });
 });
 
 describe("a meeting declined in one account and accepted in another", () => {
   it("is declined while the calendar of the other account is hidden", async () => {
-    const calendars = [cal("personal", "me@x", { owned: true }), cal("work", "work@x", { owned: true })];
+    const [personal, work] = ["me@x", "work@x"].map((account) => cal(calendarRef(account, "primary"), account, { owned: true }));
+    const calendars = [personal, work];
     listEvents.mockImplementation(async (id) => [
-      ev(id, id, id === "work" ? "work@x" : "me@x", 9, {
+      ev("m", id, splitRef(id).account, 9, {
         iCalUID: "meeting",
         organizerSelf: false,
-        attendees: [{ email: "me", self: true, responseStatus: id === "work" ? "accepted" : "declined" }],
+        attendees: [{ email: "me", self: true, responseStatus: id === work.id ? "accepted" : "declined" }],
       }),
     ]);
     const scope = fork({
       handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })]],
     });
     await allSettled(fetchStatusFx, { scope });
-    const declined = () => scope.getState($events).map((e) => [e.key, isDeclined(e)]);
-    expect(declined()).toEqual([["personal", false]]);
-    await allSettled(calendarToggled, { scope, params: "work" });
-    expect(declined()).toEqual([["personal", true]]);
+    const declined = () => scope.getState($events).map((e) => [e.calendarId, isDeclined(e)]);
+    expect(declined()).toEqual([[personal.id, false]]);
+    await allSettled(calendarToggled, { scope, params: work.id });
+    expect(declined()).toEqual([[personal.id, true]]);
   });
 });
 
@@ -391,7 +402,7 @@ describe("a calendar Google refuses for a while", () => {
       await allSettled(deletionAnswered, { scope, params: { id: deletion.id } });
     };
     const accounts = new Set(["me@x", "work@x"]);
-    listAllCalendars.mockImplementation(async () => ({ calendars: [mine, team].filter((c) => accounts.has(c.account)), failed: [], lost: [] }));
+    listCalendars.mockImplementation(async (account) => [mine, team].filter((c) => c.account === account));
     listEvents.mockImplementation(async (id) => {
       if (refused.has(id)) throw busy;
       return id === mine.id ? [lunch] : [standup];
@@ -400,7 +411,7 @@ describe("a calendar Google refuses for a while", () => {
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [...accounts].map((email) => ({ email, signedIn: true, features: [] })) })],
       [signOutFx, async (account?: string) => void (account ? accounts.delete(account) : accounts.clear())]] });
     await allSettled(fetchStatusFx, { scope });
-    const shown = () => scope.getState($events).map((e) => e.key).sort();
+    const shown = () => scope.getState($events).map((e) => e.id).sort();
     expect(shown()).toEqual(["lunch", "standup"]);
     return { scope, refused, shown, remove };
   };
@@ -562,7 +573,6 @@ describe("a calendar Google refuses for a while", () => {
         await allSettled(eventsChanged, { scope, params: deleted({ calendarId: mine.id, id: e.id }) });
         scopeBind(deletionAnswered, { scope })({ id: e.key });
       };
-      listAllCalendars.mockResolvedValue({ calendars: [mine], failed: [], lost: [] });
       listEvents.mockImplementation(async () => {
         if (refuse) throw busy;
         const answer = there;
@@ -614,15 +624,18 @@ describe("turning the pages", () => {
   };
 
   const opened = async (calendars = team, view: "week" | "month" | "day" = "week") => {
+    const feeds = calendars.filter((c) => c.account === FEED_ACCOUNT).map(({ googleId, name, color }) => ({ id: googleId, url: `https://${googleId}.example.com/a.ics`, name, color }));
+    stubStorage({ "calm.feeds": JSON.stringify(feeds) });
+    const accounts = [...new Set(calendars.map((c) => c.account))].filter((a) => a !== FEED_ACCOUNT).map((email) => ({ email, signedIn: true, features: [] }));
     vi.useFakeTimers({ now: new Date(2026, 10, 11, 9) });
     let latency = 0;
-    listAllCalendars.mockImplementation(async () => ({ calendars, failed: [], lost: [] }));
+    listCalendars.mockImplementation(async (account) => calendars.filter((c) => c.account === account));
     const answer = async (id: string, range: { start: Date; end: Date }) => {
       if (latency) await new Promise((done) => setTimeout(done, latency));
       return weekly(range, id);
     };
     listEvents.mockImplementation(answer);
-    const scope = fork({ handlers: [noRetry, [fetchStatusFx, async () => signedIn], [undoTimerFx, () => -1],
+    const scope = fork({ values: [[$feeds, feeds]], handlers: [noRetry, [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })], [undoTimerFx, () => -1],
       [signOutFx, () => Promise.reject({ kind: "unavailable", message: "locked" })]] });
     scopeBind(todayClicked, { scope })();
     scopeBind(viewChanged, { scope })(view);
@@ -633,8 +646,8 @@ describe("turning the pages", () => {
     const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
     const right = () => {
       const range = scope.getState($range);
-      const keys = (list: CalendarEvent[]) => list.map((e) => e.key).sort();
-      expect(keys(scope.getState($events))).toEqual(keys(calendars.flatMap((c) => weekly(range, c.id))));
+      const ids = (list: CalendarEvent[]) => list.map((e) => e.id).sort();
+      expect(ids(scope.getState($events))).toEqual(ids(calendars.flatMap((c) => weekly(range, c.id))));
     };
     return { scope, next, prev, reload, wait, right, slow: (ms: number) => void (latency = ms), asked: () => listEvents.mock.calls.length };
   };
@@ -858,7 +871,7 @@ describe("turning the pages", () => {
 
   it("the calendars that have the week show it at once, the others when they answer", async () => {
     const { scope, next, wait, right, slow } = await opened(team.slice(0, 2));
-    const answer = listEvents.getMockImplementation() as typeof api.listEvents;
+    const answer = listEvents.getMockImplementation()!;
     listEvents.mockImplementation(async (id, range) => {
       if (id === team[0].id) throw { kind: "google", status: 503, message: "busy" };
       return weekly(range, id);
@@ -925,6 +938,7 @@ describe("turning the pages", () => {
     await wait(1_000);
     slow(500);
     reload();
+    await wait(0);
     next();
     right();
     await wait(1_000);
@@ -937,7 +951,7 @@ describe("turning the pages", () => {
     slow(500);
     next();
     await wait(100);
-    listAllCalendars.mockRejectedValue({ kind: "google", status: 403, message: "closed" });
+    listCalendars.mockRejectedValue({ kind: "google", status: 403, message: "closed" });
     void allSettled(signOutFx, { scope, params: "me@x" });
     await wait(1_000);
     expect(asked()).toBe(1);
@@ -969,6 +983,7 @@ describe("turning the pages", () => {
   ])("60 weeks, one a second, stay below 600 requests when one more calendar %s", async (_, failure, account) => {
     const bad = cal(`${account}\u0000bad`, account);
     const { next, wait, asked, scope } = await opened([...team, bad]);
+    bridge.fetchFeed.mockRejectedValue(failure);
     listEvents.mockImplementation(async (id, range) => {
       if (id === bad.id) throw failure;
       return weekly(range, id);
@@ -979,30 +994,32 @@ describe("turning the pages", () => {
       expect(scope.getState($events)).toHaveLength(team.length);
       expect(scope.getState($loadError)).toBe(t.errors.calendarsFailed(bad.name));
     }
-    expect(asked()).toBeLessThan(600);
+    expect(asked() + bridge.fetchFeed.mock.calls.length).toBeLessThan(600);
   });
 
   it("a step made while another week was on its way is asked for when that load did not bring it", async () => {
-    const { scope, next, wait, slow, asked } = await opened(team.slice(0, 1));
-    const saved = scope.getState($range);
-    const isLong = (range: DateRange) => range.end.getTime() - range.start.getTime() > 8 * 86_400_000;
-    vi.mocked(savedAt).mockImplementation((_, range) => (isLong(range) ? undefined : 1));
+    const { scope, next, wait, asked } = await opened(team.slice(0, 1));
+    // the answer for this week and the next one is there, and too old by now
+    for (const ms of [1_000, 60_000]) {
+      next();
+      await wait(ms);
+    }
+    listEvents.mockClear();
     listEvents.mockImplementation(async (id, range) => {
       await new Promise((done) => setTimeout(done, 1_500));
-      if (isLong(range) && listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
+      if (listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
       return weekly(range, id);
     });
-    slow(0);
     next();
     await wait(1_000);
     next();
+    expect(asked()).toBe(1);
     await wait(1_000);
     expect(asked()).toBe(2);
     await wait(6_000);
-    expect(scope.getState($range)).not.toEqual(saved);
     expect(scope.getState($events)).toHaveLength(1);
     expect(scope.getState($events)[0].start >= scope.getState($range).start).toBe(true);
-    expect(asked()).toBe(3);
+    expect(asked()).toBe(2);
   });
 
   it("a step past what the other calendars have does not wait for the one still on its way", async () => {
@@ -1062,7 +1079,7 @@ describe("turning the pages", () => {
       reread();
       await wait(0);
       expect(read()).toEqual([team[3].id]);
-      expect(scope.getState($events).map((e) => e.key).filter((key) => key === "from Google")).toHaveLength(1);
+      expect(scope.getState($events).map((e) => e.id).filter((id) => id === "from Google")).toHaveLength(1);
       expect(scope.getState($events)).toHaveLength(team.length + 1);
     });
 
@@ -1249,10 +1266,11 @@ describe("turning the pages", () => {
       });
       slow(1_000);
       reload();
+      await wait(0);
       reread();
       reload();
       await wait(500);
-      expect(scope.getState($events).map((e) => e.key)).not.toContain("late");
+      expect(scope.getState($events).map((e) => e.id)).not.toContain("late");
       await wait(1_000);
       right();
     });
@@ -1379,7 +1397,7 @@ describe("turning the pages", () => {
     await wait(1_000);
     next();
     await wait(600);
-    expect(scope.getState($events).map((e) => e.key)).toEqual(weekly(scope.getState($range), team[1].id).map((e) => e.key));
+    expect(scope.getState($events).map((e) => e.id)).toEqual(weekly(scope.getState($range), team[1].id).map((e) => e.id));
   });
 
   it("a calendar that failed in a refresh stays named at the next step, with the saved change it does not show, and is asked again", async () => {
@@ -1469,7 +1487,18 @@ describe("what starts a load", () => {
     expect(eventsFx.mock.calls.map(([p]) => p.id)).toEqual([1, 2, 3]);
     await allSettled(refreshRequested, { scope });
     expect(calendarsFx).toHaveBeenLastCalledWith({ accounts: ["me@x"], id: 2 });
-    expect(vi.mocked(forgetFeeds)).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refresh downloads the subscriptions again, a reload does not", async () => {
+    const feed = { id: "team", url: "https://example.com/team.ics", name: "Team", color: "#000" };
+    stubStorage({ "calm.feeds": JSON.stringify([feed]) });
+    bridge.fetchFeed.mockResolvedValue("BEGIN:VCALENDAR\nEND:VCALENDAR");
+    const scope = fork({ values: [[$feeds, [feed]]], handlers: [noRetry, [fetchStatusFx, async () => signedIn]] });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(reloadRequested, { scope });
+    expect(bridge.fetchFeed.mock.calls).toEqual([[feed.url]]);
+    await allSettled(refreshRequested, { scope });
+    expect(bridge.fetchFeed).toHaveBeenCalledTimes(2);
   });
 
   it("Google refusing even a fresh token while the account stays signed in doesn't reload calendars in a loop", async () => {
@@ -1523,9 +1552,8 @@ describe("what starts a load", () => {
   });
 
   it("the real calendar request asks the API for the active accounts", async () => {
-    listAllCalendars.mockResolvedValue({ calendars: [personal], failed: [], lost: [] });
     await allSettled(fetchCalendarsFx, { scope: fork({ handlers: [noRetry] }), params: { accounts: ["me@x"], id: 1 } });
-    expect(listAllCalendars).toHaveBeenCalledWith(["me@x"]);
+    expect(bridge.googleRequest.mock.calls).toEqual([["me@x", "GET", "/calendar/v3/users/me/calendarList", { minAccessRole: "reader" }]]);
   });
 });
 
@@ -1534,12 +1562,7 @@ describe("calendar list", () => {
   const writer = cal("writer", "me@x", { accessRole: "writer" });
   const reader = cal("reader", "me@x", { accessRole: "reader" });
   let stored: Map<string, string>;
-
-  beforeEach(() => {
-    stored = new Map();
-    vi.stubGlobal("localStorage", { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
-  });
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => void (stored = stubStorage()));
 
   const loaded = async (calendars: Calendar[], values: [typeof $holidayRegion, string][] = []) => {
     const scope = fork({ values, handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })], [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })]] });
