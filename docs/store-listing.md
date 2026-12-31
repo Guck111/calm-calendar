@@ -566,7 +566,7 @@ Expected rating: 3+ / Everyone.
 
 > - Con «Sonidos suaves», al soltar un evento o una tarea ahora suena una gota de agua.
 > - En Windows 11, el icono junto al reloj ya no debería ocultarse tras una actualización de la Store. Esta vez se ocultará una vez más: arrástralo de nuevo junto al reloj.
-> - Si una serie se movió en otro dispositivo mientras editabas uno de sus eventos, al guardar la aplicación ahora dice que la serie ha cambiado.
+> - Si una serie se movió en otro dispositivo mientras editabas uno de sus eventos, al guardar, la aplicación ahora dice que la serie ha cambiado.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -998,7 +998,7 @@ Expected rating: 3+ / Everyone.
 
 > - 「控えめなサウンド」がオンのとき、予定やタスクを離すと水滴の音がするようになりました。
 > - Windows 11 では、Store の更新後に時計の横のアイコンが隠れなくなるはずです。今回はもう一度隠れるので、時計の横へドラッグして戻してください。
-> - 繰り返しの予定の 1 つを編集中に、別のデバイスでその繰り返しが移動された場合、保存時に変更されたことを表示するようになりました。
+> - 繰り返しの予定の 1 つを編集中に、別のデバイスでその繰り返しが移動された場合、変更されたことを保存時に表示するようになりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
