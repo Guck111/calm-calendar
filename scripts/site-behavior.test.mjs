@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-// The scripts of the website on its built pages: the theme, the palette of Calm and the light or dark screenshot of a style.
+// The scripts of the website on its built pages: the theme, the palette of Calm, the light or dark screenshot of a style
+// and the tag of the Store links.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SITE = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
@@ -214,5 +216,58 @@ describe("website: light or dark screenshot of one style", () => {
     themeButton().click();
     expect(pressed("paper")).toEqual(["dark"]);
     expect(pressed("classic")).toEqual(["light"]);
+  });
+});
+
+describe("website: the tag of the address goes into the Store links", () => {
+  const hrefs = () => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+  const isStore = (href) => href.startsWith("https://apps.microsoft.com/");
+  const openWith = (page, search) => {
+    window.history.replaceState(null, "", `/${search}`);
+    openHead(page);
+    const before = hrefs();
+    run(readFileSync(join(SITE, "site.js"), "utf8"));
+    return before;
+  };
+
+  it.each(["index.html", "google-tasks.html"])("%s: a valid tag changes every Store link and no other", (page) => {
+    const before = openWith(page, "?cid=linkedin-site");
+    expect(new Set(before.filter(isStore).map((href) => new URL(href).searchParams.get("cid")))).toEqual(new Set(["website", "website-nav"]));
+    expect(hrefs()).toEqual(before.map((href) => (isStore(href) ? "https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=linkedin-site" : href)));
+    expect([localStorage.length, document.cookie]).toEqual([0, ""]);
+  });
+
+  it.each(["a", "0-9", "a".repeat(32)])("takes the tag %s", (tag) => {
+    openWith("index.html", `?cid=${tag}`);
+    expect(hrefs().filter(isStore).every((href) => href.endsWith(`?cid=${tag}`))).toBe(true);
+  });
+
+  it.each([
+    ["no tag", ""],
+    ["an empty tag", "?cid="],
+    ["a tag of 33 characters", `?cid=${"a".repeat(33)}`],
+    ["capital letters", "?cid=LinkedIn"],
+    ["an underscore", "?cid=linkedin_site"],
+    ["a space", "?cid=linkedin+site"],
+    ["markup", `?cid=${encodeURIComponent('"><img src=x>')}`],
+    ["a second parameter inside", `?cid=${encodeURIComponent("a&b=c")}`],
+    ["a line break at the end", "?cid=linkedin%0A"],
+    ["not Latin letters", `?cid=${encodeURIComponent("метка")}`],
+  ])("%s changes nothing", (_, search) => {
+    const before = openWith("index.html", search);
+    expect(hrefs()).toEqual(before);
+  });
+
+  it("whatever the address says, every Store link gets exactly that tag or nothing changes", async () => {
+    const tags = fc.oneof(fc.stringMatching(/^[a-z0-9-]{1,40}$/, { size: "max" }), fc.string({ unit: "grapheme", maxLength: 40 }));
+    await fc.assert(
+      fc.property(tags, (tag) => {
+        const before = openWith("index.html", `?cid=${encodeURIComponent(tag)}`);
+        const valid = /^[a-z0-9-]{1,32}$/.test(tag);
+        const tagged = `https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=${tag}`;
+        expect(hrefs()).toEqual(before.map((href) => (valid && isStore(href) ? tagged : href)));
+      }),
+      { numRuns: 100 },
+    );
   });
 });

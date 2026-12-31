@@ -1,4 +1,4 @@
-// Theme button, palettes of Calm and the light or dark screenshot of a style.
+// Theme button, palettes of Calm, the light or dark screenshot of a style and the tag of the Store links.
 // The classes on <html> are already set by the script in the head (templates/parts/theme.js)
 (() => {
   const root = document.documentElement;
@@ -18,6 +18,16 @@
       return localStorage.getItem(key);
     } catch {}
   };
+
+  // ?cid=<tag> in the address goes into the Store links of this page, for Partner Center; it is not stored or passed on
+  const tag = new URLSearchParams(location.search).get("cid") ?? "";
+  if (/^[a-z0-9-]{1,32}$/.test(tag)) {
+    for (const link of document.querySelectorAll('a[href^="https://apps.microsoft.com/"]')) {
+      const url = new URL(link.href);
+      url.searchParams.set("cid", tag);
+      link.href = url.href;
+    }
+  }
 
   const theme = () => (root.classList.contains("t-light") ? "light" : "dark");
   const button = document.querySelector(".theme-button");
