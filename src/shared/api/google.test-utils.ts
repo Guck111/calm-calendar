@@ -1,6 +1,6 @@
 // A Google to read from, in place of googleRequest of the bridge. A test says what a calendar has in the events and
 // calendars of the app; they go as Google writes them, so the app reads them as it reads Google's
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { type DateRange, toDateKey } from "@/shared/lib/date";
 import { REMIND_IN_QUIET_KEY, type RawEvent, toCalendarEvent } from "./google-events";
 import { calendarRef, splitRef } from "./ref";
@@ -25,6 +25,16 @@ const rawEvent = (e: CalendarEvent): RawEvent => {
   return raw;
 };
 
+/** The app takes an error of an answer for a calendar that failed, so the test is told of it as well */
+const answered = (events: CalendarEvent[]): RawEvent[] => {
+  try {
+    return events.map(rawEvent);
+  } catch (e) {
+    expect.soft(e, (e as Error).message).toBeUndefined();
+    throw e;
+  }
+};
+
 /** the event as the app has it once it is read */
 export const asRead = (e: CalendarEvent): CalendarEvent => toCalendarEvent(e.calendarId, rawEvent(e)) as CalendarEvent;
 
@@ -47,8 +57,8 @@ export const googleToRead = () => {
     if (path === "/calendar/v3/users/me/calendarList") return { items: (await listCalendars(account)).map(rawCalendar) };
     const [, googleId] = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(path) as RegExpExecArray;
     const calendar = calendarRef(account, decodeURIComponent(googleId));
-    if (query.q === undefined) return { items: (await listEvents(calendar, { start: new Date(query.timeMin), end: new Date(query.timeMax) })).map(rawEvent) };
-    const found = (await searchEvents(calendar, query.q)).map(rawEvent);
+    if (query.q === undefined) return { items: answered(await listEvents(calendar, { start: new Date(query.timeMin), end: new Date(query.timeMax) })) };
+    const found = answered(await searchEvents(calendar, query.q));
     const from = Number(query.pageToken ?? 0);
     const end = from + Math.min(search.page, Number(query.maxResults));
     return { items: found.slice(from, end), ...(end < found.length ? { nextPageToken: String(end) } : {}) };

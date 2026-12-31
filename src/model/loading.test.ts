@@ -621,7 +621,7 @@ describe("turning the pages", () => {
   const team = Array.from({ length: 20 }, (_, i) => cal(`me@x\u0000${i}`, "me@x"));
   const weekly = (range: { start: Date; end: Date }, id: string) => {
     const days = Array.from({ length: 120 }, (_, i) => new Date(2026, 10, 2 + 7 * i, 10));
-    return days.filter((d) => d >= range.start && d < range.end).map((start) => ev(`${id} ${start.toDateString()}`, id, "me@x", 9, { start, end: new Date(start.getTime() + 3_600_000) }));
+    return days.filter((d) => d >= range.start && d < range.end).map((start) => ev(`${id} ${start.toDateString()}`, id, splitRef(id).account, 9, { start, end: new Date(start.getTime() + 3_600_000) }));
   };
 
   const opened = async (calendars = team, view: "week" | "month" | "day" = "week") => {
