@@ -1,12 +1,12 @@
 // Small models with a stored setting: rating card, second time zone, side panel, welcome card, offline note, quick add
 import { allSettled, createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "@/shared/api/event-save";
-import type { EventDraft } from "@/shared/api/types";
+import type { AppError, EventDraft } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { logError } from "@/shared/lib/log";
 
-vi.mock("@/shared/api/event-save", async (original) => ({ ...(await original<typeof import("@/shared/api/event-save")>()), saveEvent: vi.fn(async () => undefined) }));
+const googleRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
 vi.mock("@/shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
@@ -184,19 +184,26 @@ describe("offline note", () => {
 });
 
 describe("quick add model", () => {
+  const draft: EventDraft = {
+    calendarId: "me@x\u0000primary", title: "x", allDay: false, startDate: "2026-11-11", startTime: "09:00", endDate: "2026-11-11", endTime: "10:00",
+    location: "", description: "", recurrence: [],
+  };
+  const OFFLINE: AppError = { kind: "network", message: "offline" };
+  beforeEach(() => void googleRequest.mockReset().mockResolvedValue({ id: "made" }));
+
   it("saves through the API and reloads; an expired sign-in ends the session", async () => {
     const quick = await import("./quick");
     const { rereadRequested } = await import("./events");
-    const { sessionLost } = await import("./auth");
-    const draft = { title: "x" } as EventDraft;
+    const { fetchStatusFx, sessionLost } = await import("./auth");
     const scope = fork();
     const reloads = vi.fn();
     createWatch({ unit: rereadRequested, fn: reloads, scope });
     await allSettled(quick.quickCreateFx, { scope, params: draft });
-    expect(vi.mocked(api.saveEvent)).toHaveBeenCalledWith(draft);
+    expect(googleRequest.mock.calls).toEqual([["me@x", "POST", "/calendar/v3/calendars/primary/events", undefined, expect.objectContaining({ summary: "x" })]]);
     expect(reloads).toHaveBeenCalledTimes(1);
-    for (const [kind, times] of [["not_signed_in", 1], ["network", 0]] as const) {
-      const failing = fork({ handlers: [[quick.quickCreateFx, () => Promise.reject({ kind, message: kind })]] });
+    for (const [error, times] of [[{ kind: "not_signed_in", message: "expired" }, 1], [OFFLINE, 0]] as const) {
+      googleRequest.mockRejectedValue(error);
+      const failing = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [] })]] });
       const lost = vi.fn();
       createWatch({ unit: sessionLost, fn: lost, scope: failing });
       await allSettled(quick.quickCreateFx, { scope: failing, params: draft });
@@ -208,10 +215,10 @@ describe("quick add model", () => {
     const { quickCreateFx } = await import("./quick");
     const { scheduleTaskFx } = await import("./task-drag");
     const { rereadRequested } = await import("./events");
-    const event = { title: "x" } as EventDraft;
-    for (const [fx, params] of [[quickCreateFx, event], [scheduleTaskFx, { draft: event, task: {}, day: "2026-11-11" }]] as const) {
-      for (const [left, times] of [[{ draft: {} }, 1], [{}, 0]] as const) {
-        const scope = fork({ handlers: [[fx, () => Promise.reject({ kind: "network", message: "offline", ...left })]] as never });
+    for (const [fx, params] of [[quickCreateFx, draft], [scheduleTaskFx, { draft, task: {}, day: "2026-11-11" }]] as const) {
+      for (const [error, times] of [[OFFLINE, 1], [{ kind: "google", status: 403, message: "not allowed" }, 0]] as const) {
+        googleRequest.mockRejectedValue(error);
+        const scope = fork();
         const reloads = vi.fn();
         createWatch({ unit: rereadRequested, fn: reloads, scope });
         await allSettled(fx as typeof quickCreateFx, { scope, params: params as never });

@@ -3,9 +3,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { calendarRef } from "@/shared/api/ref";
 import type { AuthStatus, Calendar } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { CALENDARS, ME, MINE, SHARED } from "@/ui/app-scope.test-utils";
+import { addedIn, addQuickly, created, FAILURES, hourFrom, quickLine as line } from "@/ui/quick-add.test-utils";
 import { askScheduleFx, askTasksFx, fetchStatusFx } from "@/widget/model";
 import { schedule } from "@/widget/schedule.test-utils";
 import { QuickWindow } from "./QuickWindow";
@@ -16,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   broadcast: vi.fn((_name: string, _payload?: unknown) => {}),
   invoke: vi.fn(async (_cmd: string) => undefined),
   track: vi.fn((_name: string, _props?: object) => {}),
-  saveEvent: vi.fn(async (_draft: object) => {}),
+  google: vi.fn(),
   listeners: new Map<string, (payload?: unknown) => void>(),
 }));
 vi.mock("@/shared/api/bus", async (real) => ({
@@ -33,7 +35,7 @@ vi.mock("@/shared/api/bus", async (real) => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
-vi.mock("@/shared/api/event-save", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
+vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), googleRequest: mocks.google }));
 
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
@@ -44,6 +46,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 11, 12));
   setLang("en");
   mocks.tauri = true;
+  mocks.google.mockReset().mockImplementation(created);
 });
 afterEach(() => {
   cleanup();
@@ -88,8 +91,6 @@ const show = async ({
   await flush();
   return { scope, loads, taskReads };
 };
-
-const line = () => screen.getByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement;
 
 describe("quick add window", () => {
   it("before the status is known: nothing", async () => {
@@ -138,27 +139,24 @@ describe("quick add window", () => {
 
   it("Enter creates in a writable calendar, tells the calendar window and hides", async () => {
     await show({ calendars: [CALENDARS.find((c) => c.id === SHARED) as Calendar, ...CALENDARS] });
-    fireEvent.change(line(), { target: { value: "tomorrow 7pm gym" } });
-    fireEvent.keyDown(line(), { key: "Enter" });
+    addQuickly();
     await flush();
-    expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
+    expect(addedIn(mocks.google.mock.calls)).toEqual([[MINE, "Gym", ...hourFrom(new Date(2026, 10, 12, 19))]]);
     expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { calendarId: MINE });
     expect(mocks.track).toHaveBeenCalledWith("event_created", { via: "quick_add" });
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
 
-  it.each([
-    ["was refused", {}, 0],
-    ["may be in Google", { draft: {} }, 1],
-  ])("an event that %s keeps the window open; the calendar hears of it when it may be there", async (_, left, times) => {
-    mocks.saveEvent.mockRejectedValueOnce({ kind: "network", message: "offline", ...left });
+  it.each(FAILURES)("an event that %s keeps the window open; the calendar hears of it when it may be there", async (_, answer, times) => {
+    mocks.google.mockRejectedValue(answer);
     await show();
-    fireEvent.change(line(), { target: { value: "tomorrow 7pm gym" } });
-    fireEvent.keyDown(line(), { key: "Enter" });
+    addQuickly();
     await flush();
     expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
     expect(mocks.track).not.toHaveBeenCalled();
     expect(mocks.invoke).not.toHaveBeenCalledWith("hide_quick");
+    expect(line().value).toBe("tomorrow 7pm gym");
+    expect(screen.getByText(answer.message)).toBeTruthy();
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form and hides", async () => {
@@ -291,19 +289,18 @@ describe("an expired sign-in", () => {
     expect(line().value).toBe("Dentist tomorrow 10:00");
     fireEvent.keyDown(line(), { key: "Enter" });
     await flush();
-    expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Dentist", calendarId: MINE }));
+    expect(addedIn(mocks.google.mock.calls)).toEqual([[MINE, "Dentist", ...hourFrom(new Date(2026, 10, 12, 10))]]);
     expect(line().value).toBe("");
   });
 });
 
 describe("calendars of the window", () => {
   it("a calendar shared for writing can take the event", async () => {
-    const writer = { ...CALENDARS[0], id: "writer-calendar", accessRole: "writer" as const };
+    const writer = { ...CALENDARS[0], id: calendarRef(ME, "writer"), accessRole: "writer" as const };
     await show({ calendars: [CALENDARS.find((c) => c.id === SHARED) as Calendar, writer] });
-    fireEvent.change(line(), { target: { value: "tomorrow 7pm gym" } });
-    fireEvent.keyDown(line(), { key: "Enter" });
+    addQuickly();
     await flush();
-    expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "writer-calendar" }));
+    expect(addedIn(mocks.google.mock.calls)).toEqual([[writer.id, "Gym", ...hourFrom(new Date(2026, 10, 12, 19))]]);
   });
 });
 
