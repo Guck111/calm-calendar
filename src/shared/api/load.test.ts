@@ -33,8 +33,6 @@ const ev = (id: string, calendarId: string, account: string, over: Partial<Calen
   }),
   ...over,
 });
-/** by the id a calendar has at Google */
-const byCalendar = (answers: CalendarAnswers | undefined) => Object.fromEntries(Object.entries(answers ?? {}).map(([id, answer]) => [splitRef(id).googleId, answer]));
 const error = (kind: AppError["kind"], message: string = kind): AppError => ({ kind, message });
 
 describe("events of several calendars", () => {
@@ -107,10 +105,11 @@ describe("events of several calendars", () => {
 
     it("are only those of the range, all of them are kept", async () => {
       events.mockResolvedValue(list);
-      const loaded = await loadEvents([cal("work", "me@x")], range, {}, { read: around });
+      const work = cal("work", "me@x");
+      const loaded = await loadEvents([work], range, {}, { read: around });
       expect(events.mock.calls).toEqual([["work", around]]);
       expect(loaded.events.map((e) => e.id)).toEqual(["over the start", "no length", "inside", "over the end"]);
-      expect(byCalendar(loaded.answers)).toMatchObject({ work: { range: around, events: list, at: expect.any(Number) as number } });
+      expect(loaded.answers).toMatchObject({ [work.id]: { range: around, events: list, at: expect.any(Number) as number } });
     });
 
     it("are looked for alone after a lost network or a locked sign-in, and only in the calendar that failed", async () => {
@@ -132,7 +131,7 @@ describe("events of several calendars", () => {
         const loaded = await loadEvents([work, home], range, {}, { read: around });
         expect(loaded.failed).toEqual([]);
         expect(loaded.events.map((e) => e.id)).toEqual(["inside", "at home"]);
-        expect(byCalendar(loaded.answers)).toMatchObject({ work: { range }, home: { range: around } });
+        expect(loaded.answers).toMatchObject({ [work.id]: { range }, [home.id]: { range: around } });
         expect(events.mock.calls).toEqual([["work", around], ["home", around]]);
       }
     });
