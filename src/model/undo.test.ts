@@ -183,8 +183,14 @@ describe("undo move", () => {
     expect(scope.getState($events).find((e) => e.id === "e1")?.start).toEqual(start);
     expect(inGoogle()).toEqual([{ start, end }]);
 
-    await allSettled(undoClicked, { scope });
-    expect(google.writes).toEqual(["PATCH e1", "PATCH e1"]);
+    let answer = () => {};
+    google.onTheWay = () => new Promise<void>((done) => (answer = done));
+    const undoing = allSettled(undoClicked, { scope });
+    // on the screen at once, before Google answers
+    expect(scope.getState($events).find((e) => e.id === "e1")?.start).toEqual(dentist.start);
+    await vi.waitFor(() => expect(google.writes).toEqual(["PATCH e1", "PATCH e1"]));
+    answer();
+    await undoing;
     expect(inGoogle()).toEqual([{ start: dentist.start, end: dentist.end }]);
     expect(scope.getState($events).find((e) => e.id === "e1")?.start).toEqual(dentist.start);
     expect(scope.getState($undo)).toBeNull();

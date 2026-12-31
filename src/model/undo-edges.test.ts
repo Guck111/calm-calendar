@@ -9,7 +9,7 @@ import { t } from "@/shared/i18n";
 import { localTimeZone } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 import { $status, fetchStatusFx, signOutClicked, signOutFx } from "./auth";
-import { $deletions } from "./deletions";
+import { $deletions, deletionTakenBack } from "./deletions";
 import "./deletions-send";
 import { deleteRequested, eventMoved, moveFx } from "./editor";
 import { $actionError, $events, $eventsRequestId, $loadedEvents, fetchEventsFx, rereadRequested } from "./events";
@@ -164,6 +164,23 @@ describe("the bar's timer", () => {
     expect(scope.getState($undo)).toBeNull();
     expect(errors).not.toHaveBeenCalled();
   });
+});
+
+it("a deletion taken back while Google is asked about the event does not go", async () => {
+  const scope = appWith([dentist]);
+  await allSettled(deleteRequested, { scope, params: request(dentist) });
+  let answer!: () => void;
+  googleRequest.mockImplementationOnce(async (...asked: Parameters<typeof google.request>) => {
+    await new Promise<void>((done) => (answer = done));
+    return google.request(...asked);
+  });
+  const sending = allSettled(undoDismissed, { scope });
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  scopeBind(deletionTakenBack, { scope })(scope.getState($deletions)[0].id);
+  answer();
+  await sending;
+  expect(google.writes).toEqual([]);
+  expect(scope.getState($events)).toEqual([dentist]);
 });
 
 const OFFLINE: AppError = { kind: "network", message: "offline" };
@@ -337,6 +354,8 @@ describe("sign-out during a deletion", () => {
       void allSettled(deleteRequested, { scope, params: request(e) });
       void allSettled(signOutClicked, { scope, params: e.account });
       await new Promise((done) => setTimeout(done));
+      // it is on its way: too late to undo
+      expect(scope.getState($undo)).toBeNull();
     }
     expect(signedOut).not.toHaveBeenCalled();
     expect(Object.keys(answers)).toEqual(["dentist", "meeting"]);

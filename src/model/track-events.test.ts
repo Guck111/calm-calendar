@@ -85,6 +85,7 @@ const DENTIST = {
 const dentist = toCalendarEvent(CAL, DENTIST) as CalendarEvent;
 
 it("an example deleted, with Undo or without it, writes nothing to the disk", async () => {
+  google.calendars[CAL] = [DENTIST];
   const SAMPLE = "demo\u0000sample";
   google.calendars[SAMPLE] = [DENTIST];
   const demo = toCalendarEvent(SAMPLE, DENTIST) as CalendarEvent;
@@ -100,9 +101,15 @@ it("an example deleted, with Undo or without it, writes nothing to the disk", as
   await remove();
   await allSettled(undoDismissed, { scope });
   expect(google.writes).toEqual(["DELETE e1"]);
-  expect(google.events()).toEqual([]);
-  expect(new Set(googleRequest.mock.calls.map(([account]) => account))).toEqual(new Set(["demo"]));
+  expect(google.calendars[SAMPLE]).toEqual([]);
   expect(mineWrite).not.toHaveBeenCalled();
+  // nobody is signed in: a deletion of a real account asks nothing of it
+  await allSettled($loadedEvents, { scope, params: [dentist] });
+  await allSettled(eventOpened, { scope, params: dentist });
+  await allSettled(deleteClicked, { scope });
+  await allSettled(undoDismissed, { scope });
+  expect(new Set(googleRequest.mock.calls.map(([account]) => account))).toEqual(new Set(["demo"]));
+  expect(google.calendars[CAL]).toEqual([DENTIST]);
 });
 
 const editing = () => {
