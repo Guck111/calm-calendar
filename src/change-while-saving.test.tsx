@@ -3,7 +3,7 @@
 // the demo Google with its answer held. The event is sent once and what Google answers reaches the screen
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { emptyPage } from "./page.test-utils";
+import { closePage, emptyPage } from "./page.test-utils";
 
 const google = vi.hoisted(() => ({
   /** events sent to be created */
@@ -34,6 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  closePage();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();

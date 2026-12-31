@@ -6,7 +6,7 @@ import { cleanup, configure, fireEvent, screen, waitFor, within } from "@testing
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyPage } from "./page.test-utils";
+import { closePage, emptyPage } from "./page.test-utils";
 
 // a busy computer needs more than the usual second to draw a whole window
 configure({ asyncUtilTimeout: 10_000 });
@@ -70,6 +70,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  closePage();
   closings.splice(0).forEach((close) => close());
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
