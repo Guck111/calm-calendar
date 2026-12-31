@@ -11,6 +11,7 @@ import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/sh
 import { noteSeriesChange } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
 import { withDeleted } from "./hidden-days";
+import { seriesChanged } from "./opened-day";
 import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, needsRepeatChosen, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
 import { changedDaysFrom, countBeforeDay, countFromGoogle, dayAfterChanges, lastOf, NO_OCCURRENCE, occurrenceAt, ruleOccurrences, seriesIfSeen, unlessGone } from "./read";
 
@@ -132,7 +133,7 @@ const isRuleChanged = (draft: EventDraft, master: FullEvent): boolean => {
 };
 
 const refuse = async (send: Send, calendarId: string, draft: EventDraft): Promise<never> => {
-  const error: AppError = { kind: "series_changed", message: t.errors.seriesChanged };
+  const error = seriesChanged();
   // the form is to be closed: the answers an earlier try took from the days go back first
   await giveAnswersBack(send, calendarId, draft, [], {});
   if (!draft.creation) throw error;

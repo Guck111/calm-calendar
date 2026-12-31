@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **On Windows 11, the icon by the clock should no longer hide after an update from Microsoft Store**: each update used to put it under the arrow again. With the update to this version it hides once more: drag it from under the arrow back to the clock. On Windows 10 it may still hide after an update.
+- **A clear message when a series was changed on another device while you were editing one of its events**: saving "This event" used to end with "Google returned error 400", and opening the event again did not help until the calendar was updated. Now the app says that the series has changed, saves nothing and updates the calendar, so you can open the event again and make your change.
 
 ## 0.22.1 — 2026-12-31
 
