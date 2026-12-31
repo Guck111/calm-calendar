@@ -6,8 +6,8 @@ import { localTimeZone } from "@/shared/lib/date";
 
 export const quickLine = () => screen.getByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement;
 
-export const addQuickly = (text = "tomorrow 7pm gym"): void => {
-  fireEvent.change(quickLine(), { target: { value: text } });
+export const addQuickly = (): void => {
+  fireEvent.change(quickLine(), { target: { value: "tomorrow 7pm gym" } });
   fireEvent.keyDown(quickLine(), { key: "Enter" });
 };
 
