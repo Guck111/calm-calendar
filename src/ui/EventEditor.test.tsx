@@ -733,11 +733,12 @@ describe("event form", () => {
       fireEvent.click(button("Edit"));
       fireEvent.click(button("Save"));
       fireEvent.click(button("This and following events"));
+      const failLate = () => act(async () => refuse({ kind: "other", message: "Not saved", ...mark }));
       const fail = async () => {
-        await act(async () => refuse({ kind: "other", message: "Not saved", ...mark }));
+        await failLate();
         expect(screen.getByRole("alert").textContent).toBe("Not saved");
       };
-      return { fail, scope };
+      return { fail, failLate, scope };
     };
 
     it("asking for another repeat, brings the repeat field into view and gives it the focus", async () => {
@@ -751,6 +752,17 @@ describe("event form", () => {
       const { fail } = await saved({});
       await fail();
       expect(document.activeElement).not.toBe(repeat());
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("after its form was closed, leaves the form of another event where it is", async () => {
+      const { failLate, scope } = await saved({ field: "repeat" });
+      // not awaited: it would wait for the save too
+      await act(async () => void allSettled(slotClicked, { scope, params: { start: new Date(2026, 10, 11, 9, 0) } }));
+      const calendars = screen.getByRole("combobox", { name: "Calendar" });
+      calendars.focus();
+      await failLate();
+      expect(document.activeElement).toBe(calendars);
       expect(scrolled).not.toHaveBeenCalled();
     });
 

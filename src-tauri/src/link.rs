@@ -89,16 +89,16 @@ fn own_scheme<R: Runtime>(app: &AppHandle<R>) -> Option<&'static str> {
     scheme_of(bundle_type(), crate::autostart::has_manifest(app))
 }
 
-/// The link for a notification about this day. None: Windows would not bring it to this run of the app, and only a click
-/// on the pop-up can be heard (`toast::show`)
+/// What the links of this run begin with. None: Windows would not bring one to it, and only a click on the pop-up can be
+/// heard (`toast::show`)
 #[cfg(windows)]
-pub fn to<R: Runtime>(app: &AppHandle<R>, day: Option<&str>) -> Option<String> {
-    let scheme = own_scheme(app).filter(|scheme| windows_side::reaches_this_run(scheme))?;
-    link(scheme, day?)
+pub fn scheme<R: Runtime>(app: &AppHandle<R>) -> Option<&'static str> {
+    own_scheme(app).filter(|scheme| windows_side::reaches_this_run(scheme))
 }
 
+/// The link for a notification about this day
 #[cfg(windows)]
-fn link(scheme: &str, day: &str) -> Option<String> {
+pub fn link(scheme: &str, day: &str) -> Option<String> {
     is_day(day).then(|| format!("{scheme}{OPEN_DAY}{day}"))
 }
 

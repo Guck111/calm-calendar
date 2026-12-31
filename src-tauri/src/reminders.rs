@@ -390,12 +390,19 @@ pub(crate) fn opener(app: impl crate::desktop::MainWindow, r: &Reminder) -> impl
     }
 }
 
+/// scheme: `link::scheme`. Without it, or without a day, the running app has to hear the click itself
+#[cfg(windows)]
+fn toast_xml(r: &Reminder, title: &str, body: &str, silent: bool, scheme: Option<&str>) -> String {
+    let link = scheme.zip(r.day.as_deref()).and_then(|(scheme, day)| crate::link::link(scheme, day));
+    crate::toast::xml(title, body, join_action(r), silent, link.as_deref())
+}
+
 /// Our own notification: with a "Join" button for a video meeting, silent when the sound is not left to Windows.
 /// true — it was shown; false or an error — the notification plugin shows a plain one
 #[cfg(windows)]
 fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> crate::error::Result<bool> {
-    let opened = opener(app.clone(), r);
-    crate::toast::show(&app.config().identifier, title, body, join_action(r), silent, crate::link::to(app, r.day.as_deref()), opened)
+    let content = toast_xml(r, title, body, silent, crate::link::scheme(app));
+    crate::toast::show(&app.config().identifier, &content, opener(app.clone(), r))
         .map(|()| true)
         .map_err(|e| crate::error::Error::other(e.to_string()))
 }
@@ -755,6 +762,24 @@ mod tests {
         assert_eq!(join_action(&Reminder { join_label: None, ..call.clone() }), None);
         assert_eq!(join_action(&Reminder { url: None, ..call }), None);
         assert_eq!(join_action(&r("a", 0)), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_click_on_a_reminder_opens_the_link_of_its_day_and_without_a_day_or_a_working_link_the_app_hears_it() {
+        let call = Reminder {
+            day: Some("2026-12-31".into()),
+            url: Some("https://meet.google.com/abc".into()),
+            join_label: Some("Join".into()),
+            ..r("a", 0)
+        };
+        let xml = |r: &Reminder, scheme| toast_xml(r, "Call", "Now", true, scheme);
+        let rest = "<visual><binding template=\"ToastGeneric\"><text>Call</text><text>Now</text></binding></visual><actions><action content=\"Join\" activationType=\"protocol\" arguments=\"https://meet.google.com/abc\"/></actions><audio silent=\"true\"/></toast>";
+        let linked = format!("<toast activationType=\"protocol\" launch=\"calmcalendar:open?day=2026-12-31\">{rest}");
+        let heard = format!("<toast launch=\"open\">{rest}");
+        assert_eq!(xml(&call, Some("calmcalendar")), linked);
+        assert_eq!(xml(&call, None), heard);
+        assert_eq!(xml(&Reminder { day: None, ..call }, Some("calmcalendar")), heard);
     }
 
     #[test]
