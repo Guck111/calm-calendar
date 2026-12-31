@@ -492,6 +492,7 @@ dependencies = [
  "thiserror 2.0.21",
  "time",
  "tokio",
+ "tray-icon",
  "url",
  "uuid",
  "webview2-com",

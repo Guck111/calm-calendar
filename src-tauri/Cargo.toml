@@ -16,6 +16,9 @@ tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 tauri = { version = "2.13", features = ["tray-icon"] }
+# the tray icon (tray.rs): the same version as the one inside tauri, or the build fails. It leaves when tauri has
+# TrayIconBuilder::guid (tauri-apps/tauri#16007)
+tray-icon = { version = "0.27", default-features = false }
 tauri-plugin-opener = "2"
 tauri-plugin-window-state = "2"
 # autostart of the regular build: the Run key of the current user only
