@@ -129,7 +129,7 @@ describe("a series in a zone where its meetings are on another date", () => {
     put([rule], { start });
     const form = inTokyo(opened(start), there);
     expect(draftRule(form).rule).toBeNull();
-    await expect(save(form)).rejects.toEqual({ kind: "other", message: t.errors.repeatNotInZone });
+    await expect(save(form)).rejects.toEqual({ kind: "other", message: t.errors.repeatNotInZone, field: "repeat" });
     expect(writes()).toEqual([]);
     await save(withChosenRecurrence({ ...form, recurrence: ["RRULE:FREQ=MONTHLY"] }));
     expect(writes()[0].body.recurrence).toEqual(["RRULE:FREQ=MONTHLY"]);
