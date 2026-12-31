@@ -893,6 +893,26 @@ describe("this and following", () => {
     expect([app.screen(), app.widget()]).toEqual([days(10, 11, 12, 13, 9), days(10, 11, 12, 13, 9)]);
   });
 
+  it("only this event, but the series was moved on another device: the save says so, and the event opened again is saved", async () => {
+    const app = await started();
+    const old = app.find("Daily", 11);
+    events[ME] = [{ ...daily(), start: time(9, 9), end: time(9, 10) }, { id: old.id, recurringEventId: "daily", status: "cancelled", originalStartTime: time(11, 12), start: time(11, 12) }];
+    // seen live: a day of a moved series takes no change by its old id
+    refused = ({ path }) => (path.endsWith(old.id) ? { kind: "google", status: 400, message: "400" } : undefined);
+    expect(await app.save(old, { title: "Late" })).toMatchObject({ kind: "series_changed" });
+    expect(await app.save(app.find("Daily", 11), { title: "Late" })).toBeUndefined();
+    expect(app.screen()).toEqual(["Daily 10/9", "Daily 12/9", "Daily 13/9", "Daily 9/9", "Late 11/9"]);
+  });
+
+  it("changed when the repeat has changed on another device: the save says so, and the screen is as Google has it", async () => {
+    const app = await started();
+    const draft = app.draftOf(app.find("Daily", 11), { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] });
+    events[ME] = [daily({ recurrence: ["RRULE:FREQ=DAILY;COUNT=4"] })];
+    expect(await app.editor.saveFx({ draft, scope: "following" }).catch((e: AppError) => e)).toMatchObject({ kind: "series_changed" });
+    await wait(1_000);
+    expect(app.screen()).toEqual(days(10, 11, 12, 9));
+  });
+
   it("changed when Google has the series no more: its days go at once, with the error", async () => {
     const app = await started();
     const draft = app.draftOf(app.find("Daily", 11), { location: "Room 1" });

@@ -474,11 +474,11 @@ sample({
 sample({ clock: [saveFx.done, moveFx.finally, rsvpFx.done, patchFx.finally], target: rereadRequested });
 /** a write that failed has changed something before that */
 const $partDone = createStore(false).on(changePutIn, () => true).reset([saveFx, rsvpFx]);
-// a part of the save may be done, or the event is gone in Google
+// a part of the save may be done, or Google has another event or series than the screen
 sample({
   clock: merge([saveFx.failData, rsvpFx.failData]),
   source: $partDone,
-  filter: (partDone, e) => partDone || Boolean(e.draft) || alreadyGone(e),
+  filter: (partDone, e) => partDone || Boolean(e.draft) || alreadyGone(e) || e.kind === "series_changed",
   fn: () => undefined,
   target: rereadRequested,
 });

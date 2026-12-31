@@ -5,11 +5,12 @@ import { inOneMessage, type Write } from "./changes";
 import { answerLost, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
-import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
+import { changedFields, draftToBody, eventBody, type FullEvent, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { splitRef } from "./ref";
 import { notInGoogle } from "./repeated-save";
+import { changeDay, dayAlive } from "./series/opened-day";
 import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, type SavedFollowing, saveFollowing } from "./series/save";
@@ -124,13 +125,16 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   const changed = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(changed).length) return {};
-  const day = await openedDayNow(draft);
+  const day = await dayAlive(openedDayNow(draft));
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
-    const attendees = changed.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
+    const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id)) : getEvent(calendarId, id));
+    const attendees = changed.attendees ? (await read()).attendees : undefined;
     const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
-    if (Object.keys(patch).length) await send(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
+    if (!Object.keys(patch).length) return;
+    const sent = send<FullEvent>(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
+    await (draft.recurringEventId ? changeDay(calendarId, id, sent) : sent);
   };
   await sendChanged().catch((e: unknown) => {
     throw stays ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });

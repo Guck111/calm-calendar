@@ -106,7 +106,9 @@ export const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undef
   if (!draft.answersBack || !draft.recurringEventId) return undefined;
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const series = await seriesIfSeen(calendarId, draft.recurringEventId);
-  return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
+  // a deleted series may come without its start: the day is told by its own id
+  if (!series || series.status === "cancelled") return undefined;
+  return occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
 };
 
 /** The day of a series this app has just made, planned there at a time, after what was done to that series since: moved
