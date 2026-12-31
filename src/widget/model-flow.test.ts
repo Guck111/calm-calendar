@@ -6,7 +6,9 @@ import { $offlineText, offlineText, savedDataText } from "@/model/connection";
 import { localeChanged } from "@/model/locale";
 import { getAuthStatus, googleRequest } from "@/shared/api/bridge";
 import { broadcast } from "@/shared/api/bus";
-import { VISIBILITY_KEY, listAllCalendars, listEvents } from "@/shared/api/calendar";
+import { clearCache } from "@/shared/api/cache";
+import { VISIBILITY_KEY } from "@/shared/api/calendar";
+import { googleToRead } from "@/shared/api/google.test-utils";
 import type { SharedSchedule } from "@/shared/api/schedule";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -51,7 +53,6 @@ vi.mock("@/shared/api/bus", async (original) => ({
     return tauri.on;
   },
 }));
-vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original()), listAllCalendars: vi.fn(), listEvents: vi.fn() }));
 
 const ME = "me@example.com";
 const OTHER = "other@example.com";
@@ -105,8 +106,6 @@ describe("calendars and events of a small window", () => {
     expect(scope.getState($colors)).toEqual({ [calendar("team").id]: "#abcdef" });
     for (const fire of [refreshRequested, authChanged, scheduleAsked, windowShown]) await allSettled(fire, { scope });
     await allSettled(minuteTicked, { scope, params: new Date(2026, 10, 12, 0, 1) });
-    expect(listAllCalendars).not.toHaveBeenCalled();
-    expect(listEvents).not.toHaveBeenCalled();
     expect(googleRequest).not.toHaveBeenCalled();
   });
 
@@ -344,12 +343,15 @@ describe("the age of the data in a small window", () => {
 });
 
 describe("in a browser, where no main window answers", () => {
+  const { listCalendars, listEvents, request } = googleToRead();
   beforeEach(() => {
     tauri.on = false;
-    vi.mocked(listAllCalendars).mockResolvedValue({ calendars: [calendar("team"), calendar("home")], failed: [], lost: [] });
-    vi.mocked(listEvents).mockImplementation(async (id) => [event(`from ${id.split("\u0000")[1]}`, undefined, ME, { calendarId: id })]);
+    clearCache();
+    vi.mocked(googleRequest).mockImplementation(request as typeof googleRequest);
+    listCalendars.mockResolvedValue([calendar("team"), calendar("home")]);
+    listEvents.mockImplementation(async (id) => [event(`from ${id.split("\u0000")[1]}`, undefined, ME, { calendarId: id })]);
   });
-  const ranges = () => vi.mocked(listEvents).mock.calls.map(([, range]) => [range.start, range.end]);
+  const ranges = () => listEvents.mock.calls.map(([, range]) => [range.start, range.end]);
 
   it("the window reads the calendars switched on and their events itself, and again at a refresh", async () => {
     localStorage.setItem(VISIBILITY_KEY, JSON.stringify({ [calendar("home").id]: false }));
@@ -370,12 +372,12 @@ describe("in a browser, where no main window answers", () => {
     expect(now(scope).calendars.at(-1)).toBe("Matches");
 
     authStatus.mockResolvedValue({ clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: [] }] });
-    vi.mocked(listAllCalendars).mockResolvedValue({ calendars: [calendar("sample", "demo")], failed: [], lost: [] });
+    listCalendars.mockResolvedValue([calendar("sample", "demo")]);
     expect(now(await started()).calendars).toEqual(["sample"]);
   });
 
   it("the month of the grid is read too, and a calendar that fails for a while is told", async () => {
-    vi.mocked(listEvents).mockImplementation(async (id) => {
+    listEvents.mockImplementation(async (id) => {
       if (id === calendar("home").id) throw { kind: "google", status: 503, message: "busy" };
       return [event("Standup")];
     });
@@ -400,7 +402,7 @@ describe("in a browser, where no main window answers", () => {
   it("nothing is read while nobody is signed in", async () => {
     authStatus.mockResolvedValue(status());
     await started();
-    expect(listAllCalendars).not.toHaveBeenCalled();
+    expect(googleRequest).not.toHaveBeenCalled();
   });
 });
 

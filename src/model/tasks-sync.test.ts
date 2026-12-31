@@ -1,7 +1,9 @@
 import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { broadcast } from "@/shared/api/bus";
-import type { ChangedTasks, Task, TaskChanges, TaskList } from "@/shared/api/tasks";
+import { clearCache } from "@/shared/api/cache";
+import { calendarRef, splitRef } from "@/shared/api/ref";
+import { dueToApi, taskKey, type Task, type TaskChanges, type TaskList } from "@/shared/api/tasks";
 import type { Account } from "@/shared/api/types";
 import { $accounts, fetchStatusFx, signOutFx } from "./auth";
 import { refreshRequested } from "./events";
@@ -27,27 +29,21 @@ import { tasksShareAsked } from "./tasks-shared";
 
 vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<typeof import("@/shared/api/bus")>()), broadcast: vi.fn() }));
 
-const api = vi.hoisted(() => ({
-  listTaskLists: vi.fn(),
-  listTasks: vi.fn(),
-  listChangedTasks: vi.fn(),
-}));
-vi.mock("@/shared/api/tasks", async (original) => ({ ...(await original<typeof import("@/shared/api/tasks")>()), ...api }));
-
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
 
 const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };
 
-const mine: TaskList = { id: "mine", googleId: "mine", account: ME, title: "My Tasks", updated: "2026-12-01T10:00:00.000Z" };
-const home: TaskList = { id: "home", googleId: "home", account: ME, title: "Home", updated: "2026-12-01T10:00:00.000Z" };
+const listOf = (googleId: string, title: string, account = ME): TaskList => ({ id: calendarRef(account, googleId), googleId, account, title });
+const mine: TaskList = { ...listOf("mine", "My Tasks"), updated: "2026-12-01T10:00:00.000Z" };
+const home: TaskList = { ...listOf("home", "Home"), updated: "2026-12-01T10:00:00.000Z" };
 
-const task = (id: string, over: Partial<Task> = {}): Task => ({
-  key: `mine\u0000${id}`,
+const task = (id: string, over: Partial<Task> = {}, list = mine): Task => ({
+  key: taskKey(list.id, id),
   id,
-  listId: "mine",
-  account: ME,
+  listId: list.id,
+  account: list.account,
   title: id,
   completed: false,
   position: id,
@@ -56,23 +52,49 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
 
 const bank = task("bank", { due: "2026-12-15", updated: "2026-12-15T08:00:00.000Z" });
 const rent = task("rent", { completed: true, due: "2026-12-14", updated: "2026-12-14T08:00:00.000Z" });
-const tap = task("tap", { key: "home\u0000tap", listId: "home", updated: "2026-12-10T08:00:00.000Z" });
+const tap = task("tap", { updated: "2026-12-10T08:00:00.000Z" }, home);
 
 const START = new Date(2026, 11, 15, 9);
 const MINUTE = 60_000;
 
-const nothingChanged: ChangedTasks = { changed: [], gone: [] };
+/** what a list tells of its changes: the tasks as they are now, and the ones taken away with the time it was done */
+type Changes = { changed: Task[]; gone?: { id: string; updated: string }[] };
+const nothingChanged: Changes = { changed: [] };
+
+/** What Google answers, a call for each request; for all the tasks of a list it gets two, for the open and the completed ones */
+const api = {
+  listTaskLists: vi.fn<(account: string) => Promise<TaskList[]>>(),
+  listTasks: vi.fn<(list: string) => Promise<Task[]>>(),
+  /** since: the time the request asks for */
+  listChangedTasks: vi.fn<(list: string, since: string) => Promise<Changes>>(),
+};
+const rawTask = ({ id, title, due, completed, parent, position, updated }: Task) => ({
+  id, title, parent, position, updated, status: completed ? "completed" : "needsAction",
+  ...(due ? { due: dueToApi(due) } : {}), ...(completed ? { completed: updated ?? START.toISOString() } : {}),
+});
+const fromGoogle = async (account: string, _method: string, path: string, query: Record<string, string>): Promise<{ items: object[] }> => {
+  if (path === "/tasks/v1/users/@me/lists") return { items: (await api.listTaskLists(account)).map(({ googleId, title, updated }) => ({ id: googleId, title, updated })) };
+  const [, list] = /^\/tasks\/v1\/lists\/([^/]+)\/tasks$/.exec(path) ?? [];
+  // of the calendar there is nothing
+  if (!list) return { items: [] };
+  if (query.updatedMin) {
+    const { changed, gone = [] } = await api.listChangedTasks(list, query.updatedMin);
+    return { items: [...changed.map(rawTask), ...gone.map((one) => ({ ...one, deleted: true }))] };
+  }
+  return { items: (await api.listTasks(list)).filter(({ completed }) => completed === (query.showCompleted === "true")).map(rawTask) };
+};
 
 /** what Google has: the lists and the tasks of each */
 const google = (lists: TaskList[] = [mine, home], tasks: Task[] = [bank, rent, tap]) => {
   api.listTaskLists.mockImplementation(async () => lists);
-  api.listTasks.mockImplementation(async (list: TaskList) => tasks.filter((x) => x.listId === list.id));
+  api.listTasks.mockImplementation(async (list) => tasks.filter((x) => x.listId === calendarRef(ME, list)));
   api.listChangedTasks.mockImplementation(async () => nothingChanged);
 };
 
+/** the requests Google got; whole: for all the tasks of a list, both of them */
 const requests = () => ({
   lists: api.listTaskLists.mock.calls.length,
-  whole: api.listTasks.mock.calls.length,
+  whole: api.listTasks.mock.calls.length / 2,
   changes: api.listChangedTasks.mock.calls.length,
 });
 
@@ -108,6 +130,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(START);
   [...Object.values(api), googleRequest].forEach((fn) => fn.mockReset());
+  googleRequest.mockImplementation(fromGoogle);
+  clearCache();
   vi.mocked(broadcast).mockClear();
   google();
 });
@@ -152,13 +176,14 @@ describe("the start", () => {
 
 describe("the hourly reading", () => {
   it("asks each known list once for what changed since Google's latest time, and nothing else", async () => {
+    // two minutes earlier: the clocks of Google's servers may differ
     const scope = await started();
     later(60 * MINUTE);
     await hourly(scope);
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
-    expect(api.listChangedTasks.mock.calls.map(([list, mark]) => [list.id, mark])).toEqual([
-      ["mine", "2026-12-15T08:00:00.000Z"],
-      ["home", "2026-12-15T08:00:00.000Z"],
+    expect(api.listChangedTasks.mock.calls.map(([list, since]) => [list, since])).toEqual([
+      ["mine", "2026-12-15T07:58:00.000Z"],
+      ["home", "2026-12-15T07:58:00.000Z"],
     ]);
   });
 
@@ -166,8 +191,8 @@ describe("the hourly reading", () => {
     const scope = await started();
     const paid = { ...bank, completed: true, updated: "2026-12-15T09:30:00.000Z" };
     const fresh = task("fresh", { updated: "2026-12-15T09:40:00.000Z" });
-    api.listChangedTasks.mockImplementation(async (list: TaskList) =>
-      list.id === "mine" ? { changed: [paid, fresh], gone: [rent.key], mark: "2026-12-15T09:40:00.000Z" } : nothingChanged,
+    api.listChangedTasks.mockImplementation(async (list) =>
+      list === "mine" ? { changed: [paid, fresh], gone: [{ id: "rent", updated: "2026-12-15T09:20:00.000Z" }] } : nothingChanged,
     );
     await hourly(scope);
     expect(scope.getState($tasks)).toEqual([paid, tap, fresh]);
@@ -175,9 +200,9 @@ describe("the hourly reading", () => {
 
   it("a task moved to another list in Google's apps is shown once, in the new list", async () => {
     const scope = await started();
-    const moved = { ...bank, key: "home\u0000bank", listId: "home", updated: "2026-12-15T09:30:00.000Z" };
-    api.listChangedTasks.mockImplementation(async (list: TaskList) =>
-      list.id === "home" ? { changed: [moved], gone: [], mark: moved.updated } : nothingChanged,
+    const moved = { ...bank, key: taskKey(home.id, "bank"), listId: home.id, updated: "2026-12-15T09:30:00.000Z" };
+    api.listChangedTasks.mockImplementation(async (list) =>
+      list === "home" ? { changed: [moved] } : nothingChanged,
     );
     await hourly(scope);
     expect(scope.getState($tasks)).toEqual([rent, tap, moved]);
@@ -185,29 +210,29 @@ describe("the hourly reading", () => {
 
   it("the next reading starts from the latest time of the changes, never from the computer's clock", async () => {
     const scope = await started();
-    api.listChangedTasks.mockImplementation(async (list: TaskList) =>
-      list.id === "home" ? { changed: [], gone: [tap.key], mark: "2026-12-15T09:50:00.000Z" } : nothingChanged,
+    api.listChangedTasks.mockImplementation(async (list) =>
+      list === "home" ? { changed: [], gone: [{ id: "tap", updated: "2026-12-15T09:50:00.000Z" }] } : nothingChanged,
     );
     later(60 * MINUTE);
     await hourly(scope);
     api.listChangedTasks.mockClear();
     later(60 * MINUTE);
     await hourly(scope);
-    expect(api.listChangedTasks.mock.calls.map(([, mark]) => mark)).toEqual(["2026-12-15T09:50:00.000Z", "2026-12-15T09:50:00.000Z"]);
+    expect(api.listChangedTasks.mock.calls.map(([, since]) => since)).toEqual(["2026-12-15T09:48:00.000Z", "2026-12-15T09:48:00.000Z"]);
   });
 
   it("an own change does not move the time the next reading starts from", async () => {
     const scope = await started([[patchTaskFx, async ({ task: x }: { task: Task }) => ({ ...x, completed: true, updated: "2026-12-15T09:55:00.000Z" })]]);
     await allSettled(taskToggled, { scope, params: bank.key });
     await hourly(scope);
-    expect(api.listChangedTasks.mock.calls.map(([, mark]) => mark)).toEqual(["2026-12-15T08:00:00.000Z", "2026-12-15T08:00:00.000Z"]);
+    expect(api.listChangedTasks.mock.calls.map(([, since]) => since)).toEqual(["2026-12-15T07:58:00.000Z", "2026-12-15T07:58:00.000Z"]);
   });
 
   it("a list deleted in Google: the lists and tasks are read whole again, as Google has them now", async () => {
     const scope = await started();
     google([mine], [bank]);
-    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
-      if (list.id === "home") throw { kind: "google", message: "404: Not Found", status: 404 };
+    api.listChangedTasks.mockImplementation(async (list) => {
+      if (list === "home") throw { kind: "google", message: "404: Not Found", status: 404 };
       return nothingChanged;
     });
     await hourly(scope);
@@ -389,7 +414,7 @@ describe("the hourly reading", () => {
 
   it("reading accounts of which one fails gives what the others had, which one failed and why", async () => {
     const refusal = { kind: "google", message: "403: Forbidden", status: 403 };
-    api.listTaskLists.mockImplementation(async (account: string) => {
+    api.listTaskLists.mockImplementation(async (account) => {
       if (account !== ME) throw refusal;
       return [mine];
     });
@@ -410,7 +435,7 @@ describe("the hourly reading", () => {
   it("a reading dropped for a change and refused after it shows no error", async () => {
     const saved = deferred<Task>();
     const scope = await started([[patchTaskFx, () => saved.promise], [tasksRetryFx, async () => undefined]]);
-    const answer = deferred<ChangedTasks>();
+    const answer = deferred<Changes>();
     api.listChangedTasks.mockImplementationOnce(() => answer.promise);
     const reading = hourly(scope);
     await nextTurn();
@@ -479,16 +504,16 @@ describe("the hourly reading", () => {
 describe("two accounts", () => {
   const WORK = "work@company.com";
   const work: Account = { email: WORK, signedIn: true, features: ["tasks"] };
-  const job: TaskList = { id: "job", googleId: "job", account: WORK, title: "Job", updated: "2026-12-01T10:00:00.000Z" };
-  const deal = task("deal", { key: "job\u0000deal", listId: "job", account: WORK, due: "2026-12-15", updated: "2026-12-12T08:00:00.000Z" });
+  const job: TaskList = { ...listOf("job", "Job", WORK), updated: "2026-12-01T10:00:00.000Z" };
+  const deal = task("deal", { due: "2026-12-15", updated: "2026-12-12T08:00:00.000Z" }, job);
 
   /** the accounts are learned only once this is resolved */
   let statusHeld: Promise<void> | undefined;
 
   let accounts: Account[] = [];
   const bothGoogle = (workLists = [job]) => {
-    api.listTaskLists.mockImplementation(async (account: string) => (account === WORK ? workLists : [mine, home]));
-    api.listTasks.mockImplementation(async (list: TaskList) => [bank, rent, tap, deal].filter((x) => x.listId === list.id));
+    api.listTaskLists.mockImplementation(async (account) => (account === WORK ? workLists : [mine, home]));
+    api.listTasks.mockImplementation(async (list) => [bank, rent, tap, deal].filter((x) => splitRef(x.listId).googleId === list));
   };
 
   const bothStarted = async (handlers: unknown[] = [], workLists = [job]) => {
@@ -515,8 +540,8 @@ describe("two accounts", () => {
 
   it("an account read whole again keeps the other account's tasks", async () => {
     const scope = await bothStarted();
-    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
-      if (list.id === "home") throw { kind: "google", message: "404: Not Found", status: 404 };
+    api.listChangedTasks.mockImplementation(async (list) => {
+      if (list === "home") throw { kind: "google", message: "404: Not Found", status: 404 };
       return nothingChanged;
     });
     await hourly(scope);
@@ -525,15 +550,15 @@ describe("two accounts", () => {
 
   it("an account with no lists, which gives no time to start from, keeps no other account back and is read again when asked", async () => {
     const scope = await bothStarted([], []);
-    api.listChangedTasks.mockImplementation(async (list: TaskList) =>
-      list.id === "mine" ? { changed: [], gone: [], mark: "2026-12-15T09:50:00.000Z" } : nothingChanged,
+    api.listChangedTasks.mockImplementation(async (list) =>
+      list === "mine" ? { changed: [], gone: [{ id: "old", updated: "2026-12-15T09:50:00.000Z" }] } : nothingChanged,
     );
     await hourly(scope);
     api.listChangedTasks.mockClear();
     await hourly(scope);
-    expect(api.listChangedTasks.mock.calls.map(([list, mark]) => [list.id, mark])).toEqual([
-      ["mine", "2026-12-15T09:50:00.000Z"],
-      ["home", "2026-12-15T09:50:00.000Z"],
+    expect(api.listChangedTasks.mock.calls.map(([list, since]) => [list, since])).toEqual([
+      ["mine", "2026-12-15T09:48:00.000Z"],
+      ["home", "2026-12-15T09:48:00.000Z"],
     ]);
     clearRequests();
     await allSettled(retryClicked, { scope });
@@ -549,7 +574,7 @@ describe("two accounts", () => {
     bothGoogle();
     clearRequests();
     await allSettled(retryClicked, { scope });
-    expect(api.listTasks.mock.calls.map(([list]) => list.id)).toContain("job");
+    expect(api.listTasks.mock.calls.map(([list]) => list)).toContain("job");
   });
 
   it("a sign-out while Google refuses keeps the other account's time: it is read for its changes once Google answers", async () => {
@@ -565,8 +590,8 @@ describe("two accounts", () => {
   it("a refusal after a retry for an account while the other answers is not tried again and again", async () => {
     const retried = vi.fn(async () => undefined);
     const scope = await bothStarted([[tasksRetryFx, retried]]);
-    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
-      if (list.id === "job") throw { kind: "google", message: "503: Backend Error", status: 503 };
+    api.listChangedTasks.mockImplementation(async (list) => {
+      if (list === "job") throw { kind: "google", message: "503: Backend Error", status: 503 };
       return nothingChanged;
     });
     await hourly(scope);
@@ -576,8 +601,8 @@ describe("two accounts", () => {
   it("an account Google refuses while the other answers is tried once more a little later", async () => {
     const retried = vi.fn(async () => undefined);
     const scope = await bothStarted([[tasksRetryFx, retried]]);
-    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
-      if (list.id === "job" && retried.mock.calls.length === 0) throw { kind: "google", message: "503: Backend Error", status: 503 };
+    api.listChangedTasks.mockImplementation(async (list) => {
+      if (list === "job" && retried.mock.calls.length === 0) throw { kind: "google", message: "503: Backend Error", status: 503 };
       return nothingChanged;
     });
     await hourly(scope);
@@ -588,9 +613,9 @@ describe("two accounts", () => {
   it("an account that did not answer keeps its lists and tasks while the other's changes show", async () => {
     const scope = await bothStarted([[tasksRetryFx, async () => undefined]]);
     const paid = { ...bank, completed: true, updated: "2026-12-15T09:30:00.000Z" };
-    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
-      if (list.id === "job") throw { kind: "google", message: "403: Forbidden", status: 403 };
-      return list.id === "mine" ? { changed: [paid], gone: [] } : nothingChanged;
+    api.listChangedTasks.mockImplementation(async (list) => {
+      if (list === "job") throw { kind: "google", message: "403: Forbidden", status: 403 };
+      return list === "mine" ? { changed: [paid] } : nothingChanged;
     });
     await hourly(scope);
     expect(scope.getState($taskLists)).toEqual([mine, home, job]);
@@ -599,15 +624,15 @@ describe("two accounts", () => {
 
   it("an account signed out while the changes are read: its tasks and lists do not come back with the answer", async () => {
     const scope = await bothStarted();
-    const answer = deferred<ChangedTasks>();
-    api.listChangedTasks.mockImplementation((list: TaskList) => (list.id === "job" ? answer.promise : Promise.resolve(nothingChanged)));
+    const answer = deferred<Changes>();
+    api.listChangedTasks.mockImplementation((list) => (list === "job" ? answer.promise : Promise.resolve(nothingChanged)));
     const reading = hourly(scope);
     await nextTurn();
     const learned = deferred<void>();
     statusHeld = learned.promise;
     void scopeBind(signOutFx, { scope })(WORK);
     await nextTurn();
-    answer.resolve({ changed: [{ ...deal, title: "Deal" }], gone: [] });
+    answer.resolve({ changed: [{ ...deal, title: "Deal" }] });
     await nextTurn();
     expect(scope.getState($tasks).filter((x) => x.account === WORK)).toEqual([]);
     expect(scope.getState($taskLists).filter((x) => x.account === WORK)).toEqual([]);
@@ -648,13 +673,13 @@ describe("showing the window", () => {
 describe("the Refresh button", () => {
   it("reads the lists and the changes, a new list whole, and a list gone takes its tasks away", async () => {
     const scope = await started();
-    const work: TaskList = { id: "work", googleId: "work", account: ME, title: "Work" };
-    const deal = task("deal", { key: "work\u0000deal", listId: "work" });
+    const work = listOf("work", "Work");
+    const deal = task("deal", {}, work);
     google([mine, work], [bank, rent, deal]);
     later(MINUTE);
     await allSettled(tasksRefreshClicked, { scope });
     expect(requests()).toEqual({ lists: 1, whole: 1, changes: 1 });
-    expect(api.listTasks.mock.calls[0][0]).toEqual(work);
+    expect(api.listTasks.mock.calls).toEqual([["work"], ["work"]]);
     expect(scope.getState($tasks)).toEqual([bank, rent, deal]);
   });
 
@@ -673,7 +698,7 @@ describe("the Refresh button", () => {
   it("a click while the changes are being read, as on coming back to the window, reads the lists too; one more right after asks nothing", async () => {
     const scope = await started();
     later(16 * MINUTE);
-    const answer = deferred<ChangedTasks>();
+    const answer = deferred<Changes>();
     api.listChangedTasks.mockImplementationOnce(() => answer.promise);
     const shown = allSettled(tasksWindowShown, { scope });
     await nextTurn();
@@ -688,18 +713,18 @@ describe("the Refresh button", () => {
 
   it("the next reading starts from Google's latest time among the lists and the tasks of a new list too", async () => {
     const scope = await started();
-    const work: TaskList = { id: "work", googleId: "work", account: ME, title: "Work" };
-    const deal = task("deal", { key: "work\u0000deal", listId: "work", updated: "2026-12-15T09:30:00.000Z" });
+    const work = listOf("work", "Work");
+    const deal = task("deal", { updated: "2026-12-15T09:30:00.000Z" }, work);
     google([mine, home, work], [bank, rent, tap, deal]);
     later(MINUTE);
     await allSettled(tasksRefreshClicked, { scope });
     await hourly(scope);
-    expect(api.listChangedTasks.mock.calls.at(-1)?.[1]).toBe("2026-12-15T09:30:00.000Z");
+    expect(api.listChangedTasks.mock.calls.at(-1)?.[1]).toBe("2026-12-15T09:28:00.000Z");
     google([{ ...mine, updated: "2026-12-15T10:45:00.000Z" }, home, work], [bank, rent, tap, deal]);
     later(MINUTE);
     await allSettled(tasksRefreshClicked, { scope });
     await hourly(scope);
-    expect(api.listChangedTasks.mock.calls.at(-1)?.[1]).toBe("2026-12-15T10:45:00.000Z");
+    expect(api.listChangedTasks.mock.calls.at(-1)?.[1]).toBe("2026-12-15T10:43:00.000Z");
   });
 
   it("a click right after the hourly reading of the changes reads the lists", async () => {
@@ -752,13 +777,13 @@ describe("own changes", () => {
   it("a change made while the changes are being read: the reading is asked again once Google answers it, not whole", async () => {
     const saved = deferred<Task>();
     const scope = await started([[patchTaskFx, () => saved.promise]]);
-    const answer = deferred<ChangedTasks>();
+    const answer = deferred<Changes>();
     api.listChangedTasks.mockImplementationOnce(() => answer.promise);
     const reading = hourly(scope);
     await nextTurn();
     const toggle = allSettled(taskToggled, { scope, params: bank.key });
     await nextTurn();
-    answer.resolve({ changed: [{ ...bank, title: "stale" }], gone: [] });
+    answer.resolve({ changed: [{ ...bank, title: "stale" }] });
     saved.resolve({ ...bank, completed: true });
     await Promise.all([reading, toggle]);
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 4 });
@@ -770,7 +795,7 @@ describe("own changes", () => {
     const tickets = task("tickets", { parent: "trip" });
     google([mine, home], [bank, rent, trip, tickets, tap]);
     const scope = await started([[clearCompletedFx, async () => undefined]]);
-    await allSettled(completedCleared, { scope, params: "mine" });
+    await allSettled(completedCleared, { scope, params: mine.id });
     expect(scope.getState($tasks)).toEqual([bank, tap]);
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
   });
@@ -856,9 +881,9 @@ describe("own changes", () => {
     google([mine], [bank, tap]);
     const scope = await started();
     googleRequest.mockImplementation(async () => ({ id: "new", title: "Water", parent: "bank", position: "1" }));
-    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Water", due: "2026-12-16", parent: "bank" } });
-    await allSettled(taskChanged, { scope, params: { key: "mine\u0000new", changes: { title: "Water the plants" } } });
-    await allSettled(taskMoved, { scope, params: { key: "mine\u0000new", to: "out" } });
+    await allSettled(taskCreated, { scope, params: { listId: mine.id, title: "Water", due: "2026-12-16", parent: "bank" } });
+    await allSettled(taskChanged, { scope, params: { key: taskKey(mine.id, "new"), changes: { title: "Water the plants" } } });
+    await allSettled(taskMoved, { scope, params: { key: taskKey(mine.id, "new"), to: "out" } });
     expect(googleRequest.mock.calls.filter(([, method]) => method !== "GET")).toEqual([
       [ME, "POST", "/tasks/v1/lists/mine/tasks", { parent: "bank" }, { title: "Water", due: "2026-12-16T00:00:00.000Z" }],
       [ME, "PATCH", "/tasks/v1/lists/mine/tasks/new", undefined, { title: "Water the plants" }],
@@ -903,14 +928,14 @@ describe("own changes", () => {
 
   it("a task ticked in the widget while the tasks are read: the reading is asked again", async () => {
     const scope = await started();
-    const answer = deferred<ChangedTasks>();
+    const answer = deferred<Changes>();
     api.listChangedTasks.mockImplementationOnce(() => answer.promise);
     const reading = hourly(scope);
     await nextTurn();
     const done = { ...bank, completed: true };
     const saved = allSettled(taskSavedElsewhere, { scope, params: done });
     await nextTurn();
-    answer.resolve({ changed: [bank], gone: [] });
+    answer.resolve({ changed: [bank] });
     await Promise.all([reading, saved]);
     expect(scope.getState($tasks)).toEqual([done, rent, tap]);
   });
@@ -924,13 +949,13 @@ describe("the tasks the widget and the tray agenda show", () => {
       .map(([, payload]) => (payload as { tasks: Task[] }).tasks.map((x) => x.id));
 
   it("are open tasks with a day from the lists shown, sent when read and when asked for", async () => {
-    const dated = task("dated", { key: "home\u0000dated", listId: "home", due: "2026-12-16" });
+    const dated = task("dated", { due: "2026-12-16" }, home);
     google([mine, home], [bank, rent, tap, dated]);
     const scope = await started();
     expect(shared()).toEqual([["bank", "dated"]]);
     await allSettled(tasksShareAsked, { scope });
     expect(shared()).toEqual([["bank", "dated"], ["bank", "dated"]]);
-    await allSettled(taskListToggled, { scope, params: "home" });
+    await allSettled(taskListToggled, { scope, params: home.id });
     expect(shared().at(-1)).toEqual(["bank"]);
   });
 
@@ -956,24 +981,24 @@ describe("the tasks the widget and the tray agenda show", () => {
 
   it("a task created in the main window reaches them", async () => {
     const scope = await started([
-      [createTaskFx, async () => task("call", { key: "mine\u0000call", due: "2026-12-15" })],
+      [createTaskFx, async () => task("call", { due: "2026-12-15" })],
     ]);
-    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "call", due: "2026-12-15" } });
+    await allSettled(taskCreated, { scope, params: { listId: mine.id, title: "call", due: "2026-12-15" } });
     expect(shared().at(-1)?.sort()).toEqual(["bank", "call"]);
   });
 
   it("go list by list in the order of the lists, a task just created among the rest of its list", async () => {
     const scope = await started([
-      [createTaskFx, async () => task("call", { key: "home\u0000call", listId: "home", due: "2026-12-15" })],
+      [createTaskFx, async () => task("call", { due: "2026-12-15" }, home)],
     ]);
-    await allSettled(taskCreated, { scope, params: { listId: "home", title: "call", due: "2026-12-15" } });
+    await allSettled(taskCreated, { scope, params: { listId: home.id, title: "call", due: "2026-12-15" } });
     expect(shared().at(-1)).toEqual(["bank", "call"]);
   });
 
   it("leave out a task Google has not saved yet: the widget could not tick it", async () => {
     const created = deferred<Task>();
     const scope = await started([[createTaskFx, () => created.promise]]);
-    const creating = allSettled(taskCreated, { scope, params: { listId: "mine", title: "call", due: "2026-12-15" } });
+    const creating = allSettled(taskCreated, { scope, params: { listId: mine.id, title: "call", due: "2026-12-15" } });
     await nextTurn();
     expect(shared().at(-1)).toEqual(["bank"]);
     created.resolve(task("call", { due: "2026-12-15" }));

@@ -4,9 +4,11 @@ import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAuthStatus, googleRequest } from "@/shared/api/bridge";
 import { broadcast } from "@/shared/api/bus";
-import { listAllCalendars, listEvents } from "@/shared/api/calendar";
-import { listChangedTasks, listTaskLists, listTasks, patchTask, type Task, type TaskList } from "@/shared/api/tasks";
-import type { AuthStatus } from "@/shared/api/types";
+import { clearCache } from "@/shared/api/cache";
+import { memoryTasks } from "@/shared/api/memory";
+import { dueToApi, type Task, type TaskList } from "@/shared/api/tasks";
+import { splitRef } from "@/shared/api/ref";
+import type { AppError, AuthStatus } from "@/shared/api/types";
 import {
   $taskError,
   $tasks,
@@ -30,14 +32,6 @@ vi.mock("@/shared/api/bus", async (original) => ({
   get inTauri() {
     return tauri.on;
   },
-}));
-vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original()), listAllCalendars: vi.fn(), listEvents: vi.fn() }));
-vi.mock("@/shared/api/tasks", async (original) => ({
-  ...(await original()),
-  listTaskLists: vi.fn(),
-  listTasks: vi.fn(),
-  listChangedTasks: vi.fn(),
-  patchTask: vi.fn(),
 }));
 
 const ME = "me@example.com";
@@ -78,10 +72,27 @@ const workToday = task("Work today", "2026-11-11", list("work").id);
 /** what the main window sends: open tasks with a day, list by list */
 const fromMain = [overdue, today, tomorrow, later, workToday];
 
+const google = vi.mocked(googleRequest);
+/** Google has these tasks, and no calendars */
+const has = (...tasks: Task[]) => {
+  const lists = { [ME]: ["home", "work"].map((id) => ({ id, title: id })), demo: [{ id: "home", title: "home" }] };
+  const inLists: Record<string, Record<string, unknown>[]> = {};
+  for (const { id, title, due, position, listId } of tasks) (inLists[splitRef(listId).googleId] ??= []).push({ id, title, position, status: "needsAction", ...(due ? { due: dueToApi(due) } : {}) });
+  google.mockImplementation((async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Record<string, unknown>) =>
+    (path.startsWith("/tasks/") ? memoryTasks(inLists, lists, () => 1, account, method, path, query, body) : { items: [] })) as typeof googleRequest);
+};
+/** what Google was asked to change */
+const ticks = () => google.mock.calls.filter(([, method]) => method !== "GET");
+const tickOf = (task: Task) => [task.account, "PATCH", `/tasks/v1/lists/${splitRef(task.listId).googleId}/tasks/${encodeURIComponent(task.id)}`, undefined, { status: "completed" }];
+/** the answer of Google to a tick, and to nothing else */
+const answerTicks = (answer: () => Promise<never>) => google.mockImplementation((async (_account: string, method: string) => (method === "GET" ? { items: [] } : answer())) as typeof googleRequest);
+const OFFLINE: AppError = { kind: "network", message: "offline" };
+const SIGNED_OUT: AppError = { kind: "not_signed_in", message: "Sign in" };
+
 beforeEach(() => {
+  clearCache();
   vi.mocked(getAuthStatus).mockResolvedValue(status);
-  vi.mocked(listAllCalendars).mockResolvedValue({ calendars: [], failed: [], lost: [] });
-  vi.mocked(listEvents).mockResolvedValue([]);
+  has(...fromMain);
 });
 afterEach(() => {
   tauri.on = true;
@@ -108,10 +119,7 @@ describe("tasks of the widget", () => {
     await allSettled(refreshRequested, { scope });
     await allSettled(authChanged, { scope });
     await allSettled(minuteTicked, { scope, params: new Date(2026, 10, 12, 0, 1) });
-    expect(listTaskLists).not.toHaveBeenCalled();
-    expect(listTasks).not.toHaveBeenCalled();
-    expect(listChangedTasks).not.toHaveBeenCalled();
-    expect(vi.mocked(googleRequest).mock.calls.filter(([, , path]) => path.startsWith("/tasks/"))).toEqual([]);
+    expect(googleRequest).not.toHaveBeenCalled();
   });
 
   it("are asked of the main window when the window starts waiting for them and when it listens", async () => {
@@ -130,7 +138,7 @@ describe("tasks of the widget", () => {
     await allSettled(tasksShared, { scope, params: { tasks } });
     expect(scope.getState($tasks)).toEqual([today]);
     await allSettled(taskCompleted, { scope, params: second.key });
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(ticks()).toEqual([]);
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[0], { ...status.accounts[1], features: ["tasks"] }] });
     await allSettled(authChanged, { scope });
     expect(broadcast).toHaveBeenCalledWith("tasks-asked");
@@ -161,10 +169,9 @@ describe("tasks of the widget", () => {
     const scope = fork({ values: [[$today, new Date(2026, 10, 11)]] });
     await allSettled(scheduleShown, { scope });
     await allSettled(tasksAsked, { scope });
-    expect(listTaskLists).not.toHaveBeenCalled();
+    expect(googleRequest).not.toHaveBeenCalled();
     expect(scope.getState($tasksWaiting)).toBe(false);
-    vi.mocked(listTaskLists).mockResolvedValue([list("home")]);
-    vi.mocked(listTasks).mockResolvedValue([today]);
+    has(today);
     await allSettled(widgetStarted, { scope });
     expect(titles(scope.getState($tasks))).toEqual(["Today"]);
   });
@@ -188,13 +195,12 @@ describe("tasks of the widget", () => {
 
   it("in a browser without Tauri, where no main window answers, are the demo tasks read here", async () => {
     tauri.on = false;
-    const home = list("home");
-    vi.mocked(listTaskLists).mockResolvedValue([home]);
-    vi.mocked(listTasks).mockResolvedValue([today, later, task("Someday", undefined)]);
+    has(today, later, task("Someday", undefined));
     const scope = await started(null);
     await allSettled(tasksAsked, { scope });
-    expect(listTaskLists).toHaveBeenCalledWith(ME);
-    expect(listTasks).toHaveBeenCalledWith(home);
+    expect(new Set(google.mock.calls.filter(([, , path]) => path.startsWith("/tasks/")).map(([account, method, path]) => `${account} ${method} ${path}`))).toEqual(new Set([
+      `${ME} GET /tasks/v1/users/@me/lists`, `${ME} GET /tasks/v1/lists/home/tasks`, `${ME} GET /tasks/v1/lists/work/tasks`,
+    ]));
     expect(titles(scope.getState($tasks))).toEqual(["Today"]);
     expect(broadcast).not.toHaveBeenCalledWith("tasks-asked");
   });
@@ -237,28 +243,27 @@ describe("tasks of the widget", () => {
 describe("ticking a task off in the widget", () => {
   it("hides it at once, completes it in Google and gives the main window Google's answer", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
-    expect(patchTask).toHaveBeenCalledWith(expect.objectContaining({ title: "Today" }), { completed: true });
+    expect(ticks()).toEqual([tickOf(today)]);
     expect(broadcast).toHaveBeenCalledWith("tasks-changed", { from: "widget", task: { ...today, completed: true } });
   });
 
   it("puts it back in its place when Google refuses and says why until the next tick", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    answerTicks(() => Promise.reject(OFFLINE));
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
     expect(broadcast).not.toHaveBeenCalledWith("tasks-changed", expect.anything());
     expect(scope.getState($taskError)).toContain("offline");
-    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
+    has(...fromMain);
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(scope.getState($taskError)).toBeNull();
   });
 
   it("why a tick failed goes when the main window sends its tasks again", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    answerTicks(() => Promise.reject(OFFLINE));
     await allSettled(taskCompleted, { scope, params: today.key });
     await allSettled(tasksShared, { scope, params: { tasks: fromMain } });
     expect(scope.getState($taskError)).toBeNull();
@@ -266,21 +271,20 @@ describe("ticking a task off in the widget", () => {
 
   it("tasks the main window sends while the tick waits for Google do not bring it back, nor twice when Google refuses", async () => {
     const scope = await started();
-    const answer = deferred<Task>();
-    vi.mocked(patchTask).mockReturnValue(answer.promise);
+    const answer = deferred<never>();
+    answerTicks(() => answer.promise);
     const tick = allSettled(taskCompleted, { scope, params: today.key });
     await nextTurn();
     const sent = allSettled(tasksShared, { scope, params: { tasks: fromMain } });
     await nextTurn();
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
-    answer.reject({ kind: "network", message: "offline" });
+    answer.reject(OFFLINE);
     await Promise.all([tick, sent]);
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
   it("a completed task stays hidden while the main window still sends it open, and shows again once opened elsewhere", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
     await allSettled(taskCompleted, { scope, params: today.key });
     // sent before the main window had Google's answer
     await allSettled(tasksShared, { scope, params: { tasks: fromMain } });
@@ -292,20 +296,19 @@ describe("ticking a task off in the widget", () => {
 
   it("two ticks Google refuses come back each in its own place", async () => {
     const scope = await started();
-    const answers = [deferred<Task>(), deferred<Task>()];
+    const answers = [deferred<never>(), deferred<never>()];
     let n = 0;
-    vi.mocked(patchTask).mockImplementation(() => answers[n++].promise);
-    const ticks = [allSettled(taskCompleted, { scope, params: overdue.key }), allSettled(taskCompleted, { scope, params: today.key })];
-    answers[1].reject({ kind: "network", message: "offline" });
+    answerTicks(() => answers[n++].promise);
+    const both = [allSettled(taskCompleted, { scope, params: overdue.key }), allSettled(taskCompleted, { scope, params: today.key })];
+    answers[1].reject(OFFLINE);
     await nextTurn();
-    answers[0].reject({ kind: "network", message: "offline" });
-    await Promise.all(ticks);
+    answers[0].reject(OFFLINE);
+    await Promise.all(both);
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
   it("a task completed here shows again after a sign-out and a sign-in once the main window sends it open: it was opened elsewhere", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
     await allSettled(taskCompleted, { scope, params: today.key });
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
     await allSettled(authChanged, { scope });
@@ -317,7 +320,7 @@ describe("ticking a task off in the widget", () => {
 
   it("why a tick failed goes when the last account with tasks signs out", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    answerTicks(() => Promise.reject(OFFLINE));
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(scope.getState($taskError)).toContain("offline");
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
@@ -327,7 +330,7 @@ describe("ticking a task off in the widget", () => {
 
   it("asks who is signed in again when the sign-in has expired", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
+    answerTicks(() => Promise.reject(SIGNED_OUT));
     vi.mocked(getAuthStatus).mockClear();
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(getAuthStatus).toHaveBeenCalled();
@@ -335,7 +338,7 @@ describe("ticking a task off in the widget", () => {
 
   it("a tick refused for an account that is signed out by now takes its tasks off", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
+    answerTicks(() => Promise.reject(SIGNED_OUT));
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(scope.getState($tasks)).toEqual([]);
@@ -343,10 +346,10 @@ describe("ticking a task off in the widget", () => {
 
   it("a tick refused for an account that still counts as signed in reads nothing again", async () => {
     const scope = await started();
-    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
-    vi.mocked(listAllCalendars).mockClear();
+    answerTicks(() => Promise.reject(SIGNED_OUT));
+    google.mockClear();
     await allSettled(taskCompleted, { scope, params: today.key });
-    expect(listAllCalendars).not.toHaveBeenCalled();
+    expect(google.mock.calls).toEqual([tickOf(today)]);
     expect(titles(scope.getState($tasks))).toContain("Today");
   });
 });
@@ -358,7 +361,7 @@ it("the example tasks are asked for, shown and ticked without a Google client to
   expect(broadcast).toHaveBeenCalledWith("tasks-asked");
   expect(scope.getState($tasks)).toEqual([example]);
   await allSettled(taskCompleted, { scope, params: example.key });
-  expect(patchTask).toHaveBeenCalledWith(example, { completed: true });
+  expect(ticks()).toEqual([tickOf(example)]);
 });
 
 it.each([true, false])("rejects the tasks of the account after a switch to the preview, and of the preview before it (the main window switches first: %s)", async (mainFirst) => {
@@ -379,7 +382,7 @@ it.each([true, false])("rejects the tasks of the account after a switch to the p
   await allSettled(tasksShared, { scope, params: { tasks: [today] } });
   expect(scope.getState($tasks)).toEqual([]);
   await allSettled(taskCompleted, { scope, params: today.key });
-  expect(patchTask).not.toHaveBeenCalled();
+  expect(ticks()).toEqual([]);
   await allSettled(tasksShared, { scope, params: { tasks: [demo] } });
   expect(scope.getState($tasks)).toEqual([demo]);
   await allSettled(tasksShared, { scope, params: { tasks: [today] } });
