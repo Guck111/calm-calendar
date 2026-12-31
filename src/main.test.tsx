@@ -109,11 +109,10 @@ const chosenElsewhere = async (settings: Record<string, unknown>, message: strin
 };
 
 const mainQuickAdd = () => screen.findByRole("textbox", { name: "Quick add an event" });
-const widgetClock = () => screen.findByRole("button", { name: /^\d\d:\d\d, Open calendar$/ });
 
 /** the small windows, and what only this one of them has */
 const SMALL = [
-  ["widget", widgetClock],
+  ["widget", () => screen.findByRole("button", { name: /^\d\d:\d\d, Open calendar$/ })],
   ["alert", () => screen.findByRole("heading", { name: "Design sync" })],
   ["agenda", () => screen.findByRole("heading", { name: /^Tomorrow/ })],
   // pressed until it is heard: the window listens to its keys a moment after it is drawn
@@ -123,7 +122,6 @@ const SMALL = [
   })],
   ["settings", () => screen.findByRole("dialog", { name: "Settings" })],
 ] as const;
-const addressOf = (kind: string) => (kind === "main" ? "" : `?window=${kind}`);
 
 describe("the address", () => {
   it.each(["", "?window=main", "?window=unknown"])("'%s' opens the main window", async (search) => {
@@ -140,10 +138,8 @@ describe("the address", () => {
 });
 
 describe.each(["main", ...SMALL.map(([kind]) => kind)])("the %s window", (kind) => {
-  const search = addressOf(kind);
-
   it("keeps a held key with the control where it began, and the keys of an input method from every handler", async () => {
-    await open(search);
+    await open(`?window=${kind}`);
     expect(fireEvent.keyDown(document.body, { key: "Enter", repeat: true })).toBe(false);
 
     const heard = vi.fn();
@@ -159,7 +155,7 @@ describe.each(["main", ...SMALL.map(([kind]) => kind)])("the %s window", (kind) 
   it("offers to restart when it cannot be drawn: ?crash=1 breaks it in development", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubEnv("DEV", true);
-    await open(search ? `${search}&crash=1` : "?crash=1");
+    await open(`?window=${kind}&crash=1`);
     const failure = within(await screen.findByRole("alert"));
     expect(failure.getByRole("heading", { name: "Something went wrong" })).toBeTruthy();
     expect(failure.getByRole("button", { name: "Restart window" })).toBeTruthy();
@@ -170,10 +166,8 @@ describe.each(["main", ...SMALL.map(([kind]) => kind)])("the %s window", (kind) 
 });
 
 describe.each(["main", "widget"])("the %s window", (kind) => {
-  const search = addressOf(kind);
-
   it("writes the errors nobody handled to the log", async () => {
-    await open(search);
+    await open(`?window=${kind}`);
     window.dispatchEvent(new ErrorEvent("error", { error: new Error("broken script") }));
     window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason: new Error("broken promise") }));
     expect(logged()).toContainEqual(expect.stringContaining("broken script"));
@@ -181,14 +175,14 @@ describe.each(["main", "widget"])("the %s window", (kind) => {
   });
 
   it("answers the end of the app", async () => {
-    await open(search);
+    await open(`?window=${kind}`);
     expect(names()).not.toContain("quit_ready");
     await emit("quit-asked");
     await waitFor(() => expect(names()).toContain("quit_ready"));
   });
 
   it("takes the theme, the style and the glass chosen in another window", async () => {
-    await open(search);
+    await open(`?window=${kind}`);
     await chosenElsewhere({ theme: "dark" }, "theme-changed");
     await chosenElsewhere({ appearance: { style: "paper" } }, "appearance-changed");
     expect(page.dataset).toMatchObject({ theme: "dark", style: "paper" });
@@ -204,7 +198,7 @@ describe("the focus of the keyboard", () => {
     ["settings", "Settings"],
   ])("stays inside the dialog over the page in the %s window", async (kind, name) => {
     store({ demoIntro: false });
-    await open(addressOf(kind));
+    await open(`?window=${kind}`);
     const dialog = await screen.findByRole("dialog", { name: new RegExp(name) });
     const outside = document.body.appendChild(document.createElement("button"));
     outside.focus();
@@ -213,7 +207,7 @@ describe("the focus of the keyboard", () => {
   });
 
   it.each(["widget", "alert", "agenda", "quick"])("goes to what stands next when what had it is gone from the %s window", async (kind) => {
-    await open(addressOf(kind));
+    await open(`?window=${kind}`);
     document.body.insertAdjacentHTML("beforeend", "<div><button>First</button><button>Second</button></div>");
     const first = screen.getByRole("button", { name: "First" });
     fireEvent.keyDown(first, { key: "Tab" });
@@ -289,7 +283,7 @@ describe("a choice in another window", () => {
   });
 
   it.each(["main", "widget"])("of the language and the time format reaches the %s window", async (kind) => {
-    await open(addressOf(kind));
+    await open(`?window=${kind}`);
     await waitFor(() => expect(document.body.textContent).toMatch(/\d\d:\d\d/));
     expect(document.body.textContent).not.toMatch(/\d\s?[AP]M/);
     await chosenElsewhere({ lang: "de" }, "lang-changed");
