@@ -140,6 +140,8 @@ const saveFailedHere = sample({
   filter: sameForm,
   fn: (_, e) => e,
 });
+/** the save was refused until another repeat is chosen */
+export const repeatRefused = saveFailedHere.filter({ fn: (e) => e.field === "repeat" });
 const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
 const saveFailedAfterForm = sample({
   clock: saveFx.failData,

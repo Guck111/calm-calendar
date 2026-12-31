@@ -1,3 +1,4 @@
+import type { Reader } from "../kept";
 import { ALL_EVENTS, INSTALLS } from "../limits";
 import type { Period, Span } from "../period";
 import { bound, breakdown, type Count, count, type EventCount, eventCount, eventCounts, IN_WINDOW, loadSpan, results } from "./common";
@@ -53,7 +54,7 @@ const LOSSES = `
 const USED = `
   SELECT install_id AS key, events FROM usage WHERE day = ?1 AND install_id IN ('${ALL_EVENTS}', '${INSTALLS}')`;
 
-export async function loadService(db: D1Database, today: string, period: Period): Promise<Service> {
+export async function loadService(db: Reader, today: string, period: Period): Promise<Service> {
   const span = await loadSpan(db, today, period);
   const [used, losses, statsOff, events, languages, windows] = await results(
     db,

@@ -10,6 +10,10 @@ export interface Texts {
   /** shown as a link on the page of the other language */
   name: string;
   intro: (today: string) => string;
+  /** the time is given as ISO 8601 */
+  counted: (at: string) => string;
+  /** the dashboard has read its rows of the day, and the page has no numbers kept */
+  spent: string;
   noData: string;
   unknown: string;
   installs: string;
@@ -142,6 +146,7 @@ export interface Texts {
   details: Record<string, Record<string, string>>;
 }
 
+const clock = (at: string) => at.slice(11, 16);
 const dmy = (day: string) => day.split("-").reverse().join(".");
 
 const ruStyles = { calm: "Calm", classic: "Классика", paper: "Бумага", obsidian: "Обсидиан", showcase: "Витрина", mono: "Монохром" };
@@ -151,6 +156,8 @@ const ru: Texts = {
   title: "Статистика Calm Calendar",
   name: "Русский",
   intro: (today) => `${today} (сутки по UTC). Установка: случайный идентификатор, созданный при первом запуске приложения.`,
+  counted: (at) => `Посчитано ${dmy(at.slice(0, 10))} в ${clock(at)} UTC. Числа обновляются не чаще раза в час и пока не исчерпан дневной запас чтений базы.`,
+  spent: "Дневной запас чтений базы исчерпан, а сегодняшних чисел для этой страницы нет. Попробуйте через минуту: если не откроется, то после 00:00 UTC.",
   noData: "Пока нет данных",
   unknown: "неизвестно",
   installs: "Установок",
@@ -511,6 +518,8 @@ const en: Texts = {
   title: "Calm Calendar statistics",
   name: "English",
   intro: (today) => `${today} (UTC days). An install is a random id created on the first launch of the app.`,
+  counted: (at) => `Counted on ${dmy(at.slice(0, 10))} at ${clock(at)} UTC. The numbers are updated once an hour at most, while the day's share of database reads lasts.`,
+  spent: "The day's share of database reads is spent, and this page has no numbers of today. Try again in a minute; if it stays closed, it opens after 00:00 UTC.",
   noData: "No data yet",
   unknown: "unknown",
   installs: "Installs",

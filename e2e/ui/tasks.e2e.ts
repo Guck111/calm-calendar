@@ -647,3 +647,60 @@ test("a completed task stays where it is", async ({ page }) => {
   await page.mouse.up();
   expect(await dayOfBlock(page, chip(page, "Pay rent"))).toBe("9");
 });
+
+test("a collapsed list shows its open tasks as a number, after a restart too; the calendar keeps them", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const arrow = mine.getByRole("button", { name: /^My Tasks/ });
+  await arrow.focus();
+  await page.keyboard.press("Enter");
+  await expect(arrow).toHaveAttribute("aria-expanded", "false");
+  await expect(mine.getByText("6", { exact: true })).toBeVisible();
+  await expect(row(mine, "Call the bank")).toBeHidden();
+  await expect(mine.getByRole("textbox", { name: t.tasks.add })).toBeHidden();
+  await expect(chip(page, "Call the bank")).toBeVisible();
+
+  await page.reload();
+  await expect(arrow).toHaveAttribute("aria-expanded", "false");
+  await expect(row(mine, "Call the bank")).toBeHidden();
+  // a click on its task in the calendar brings the list back
+  await chip(page, "Call the bank").getByRole("button", { name: "Call the bank" }).click();
+  await expect(arrow).toHaveAttribute("aria-expanded", "true");
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toBeVisible();
+});
+
+test("collapsing saves an open task and adds a typed subtask, as a click elsewhere does; the focus stays on the arrow", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const arrow = mine.getByRole("button", { name: /^My Tasks/ });
+  await row(mine, "Call the bank").getByRole("button", { name: "Call the bank" }).click();
+  await mine.getByRole("textbox", { name: t.tasks.notes }).fill("Ask about the card");
+  await arrow.click();
+  await expect(arrow).toBeFocused();
+  await arrow.click();
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveCount(0);
+  await row(mine, "Call the bank").getByRole("button", { name: "Call the bank" }).click();
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Ask about the card");
+
+  await mine.getByRole("button", { name: t.tasks.addSubtask }).click();
+  await mine.getByRole("textbox", { name: t.tasks.newSubtask }).fill("Find the number");
+  await arrow.click();
+  await expect(arrow).toBeFocused();
+  await arrow.click();
+  await expect(mine.getByRole("textbox", { name: t.tasks.newSubtask })).toHaveCount(0);
+  await expect(row(mine, "Find the number")).toBeVisible();
+});
+
+test("an open task with a wrong date stays open in a collapsed list, with its text", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const arrow = mine.getByRole("button", { name: /^My Tasks/ });
+  await row(mine, "Call the bank").getByRole("button", { name: "Call the bank" }).click();
+  await mine.getByRole("textbox", { name: t.tasks.notes }).fill("Ask about the card");
+  await mine.getByRole("textbox", { name: t.tasks.due }).fill("31.02.2026");
+  await arrow.click();
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toBeHidden();
+  await arrow.click();
+  await expect(mine.getByRole("textbox", { name: t.tasks.due })).toHaveValue("31.02.2026");
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Ask about the card");
+});

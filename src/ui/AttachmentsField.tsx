@@ -2,7 +2,7 @@
 import { useUnit } from "effector-react";
 import { useState } from "react";
 import { $accounts, hasFeature } from "@/model/auth";
-import { attachmentRemoved, shareAnswered, shareCancelled, uploadClicked, $uploadError, $uploading } from "@/model/upload";
+import { attachmentRemoved, shareAnswered, shareCancelled, uploadClicked, $uploading } from "@/model/upload";
 import type { Attachment } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { MAX_ATTACHMENTS, parseDriveLink } from "@/shared/lib/attachments";
@@ -15,9 +15,9 @@ import { fieldsAreValid } from "./ScopePrompt";
 import { Told } from "./Told";
 
 /** "Upload from computer": the file goes to the Google Drive of the event's account. An account that has not
- *  allowed it is asked for the permission when the button is pressed, not before */
+ *  allowed it is asked for the permission when the button is pressed, not before. The form shows why an upload failed */
 const UploadButton = ({ account }: { account: string }) => {
-  const [upload, uploading, error, accounts] = useUnit([uploadClicked, $uploading, $uploadError, $accounts]);
+  const [upload, uploading, accounts] = useUnit([uploadClicked, $uploading, $accounts]);
   const [asked, setAsked] = useState(false);
   const allowed = hasFeature(accounts, account, "drive");
   if (!allowed && asked) return <GiveAccess account={account} feature="drive" />;
@@ -32,7 +32,6 @@ const UploadButton = ({ account }: { account: string }) => {
       >
         <Paperclip /> {uploading ? t.editor.uploading : t.editor.upload}
       </button>
-      {error && <small className={s.error} role="alert">{error}</small>}
     </>
   );
 };

@@ -24,11 +24,11 @@ const styleChange = (install: string, from: string, to: string, at: number) => (
 const firstLaunch = (install: string, version: string, day = TODAY) => ({ install, name: "first_launch", day, version });
 const hint = (install: string, action: string, at: number, day = TODAY) => ({ install, name: "calm_hint", day, at, version: "0.20.0", props: { action } });
 const NOON = Date.parse(`${TODAY}T12:00:00Z`);
-const place = (lang: Lang): Place => ({ section: "look", lang, period: "30", version: null });
+const place = (lang: Lang): Place => ({ section: "look", lang, period: "30", version: null, countedAt: 0 });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("the look of the installs", () => {

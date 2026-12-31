@@ -257,8 +257,10 @@ type AppErrorKind =
  *  draft: what the failed save has already done or may have done, the next save of the draft starts from it;
  *  retry: another part of the same load failed only for a while, so trying again may load it;
  *  retryIn: Google refused the account for too many requests, its calendars are read again in this many ms;
- *  internal: the app itself broke, Google has not answered */
+ *  internal: the app itself broke, Google has not answered;
+ *  field: the field of the event form to fill in again before the next save */
 export type AppError = {
+  field?: "repeat";
   kind: AppErrorKind; message: string; status?: number; reason?: string; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
   retryIn?: number; internal?: true;
 };

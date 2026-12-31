@@ -1,6 +1,8 @@
 declare namespace Cloudflare {
   interface Env {
     DB: D1Database;
+    /** which deployed build of the Worker runs: the dashboard keeps its numbers for one build */
+    BUILD?: WorkerVersionMetadata;
     /** https://<team>.cloudflareaccess.com: who signs the tokens of the dashboard visitors */
     TEAM_DOMAIN?: string;
     /** Application Audience (AUD) tag of the Access application that guards /dashboard */

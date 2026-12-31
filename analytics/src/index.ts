@@ -1,12 +1,16 @@
+import { waitUntil } from "cloudflare:workers";
 import { hasAccess } from "./access";
 import { ALERTS_CRON, checkAlerts, forgetOldAlerts } from "./alerts";
 import { renderDashboard, sectionOf } from "./dashboard";
 import type { Section } from "./sections";
 import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
+import { writeInstallDays } from "./install-days";
+import { forgetOldPages } from "./kept";
 import { reserve } from "./limits";
 import { countRejected, markRefusal, type Refusal } from "./rejections";
 import { verifySignature } from "./signature";
+import { parseLang, TEXTS } from "./texts";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
@@ -47,7 +51,7 @@ async function store(db: D1Database, batch: Batch, counts: D1PreparedStatement[]
          AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER))`,
   );
   const writes = batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson));
-  await db.batch([...counts, ...writes]);
+  await db.batch([...counts, ...writes, writeInstallDays(db, batch)]);
   await noteRejected(db, today, batch.rejected);
 }
 
@@ -127,9 +131,16 @@ async function dashboard(request: Request, env: Env, section: Section): Promise<
     return new Response(null, { status: 405, headers: { allow: "GET" } });
   }
   if (!(await hasAccess(request, env))) return new Response(null, { status: 403 });
-  return new Response(await renderDashboard(env.DB, new URL(request.url), section, utcDay(Date.now())), {
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
-  });
+  const url = new URL(request.url);
+  const rendering = renderDashboard(env, url, section, Date.now());
+  // a visitor who leaves or reloads does not cut the count short: its rows would be spent for nothing
+  waitUntil(rendering);
+  const html = await rendering;
+  if (html === null) {
+    const { spent } = TEXTS[parseLang(url.searchParams.get("lang"))];
+    return new Response(spent, { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
 export default {
@@ -147,9 +158,11 @@ export default {
     try {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
+        env.DB.prepare("DELETE FROM install_days WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
         env.DB.prepare("DELETE FROM rejections WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
         // the counters of the daily limits are of no use after their day
         env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
+        forgetOldPages(env.DB, controller.scheduledTime),
         ...forgetOldAlerts(env.DB, controller.scheduledTime),
       ]);
     } catch (error) {

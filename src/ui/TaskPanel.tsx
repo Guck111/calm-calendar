@@ -1,11 +1,12 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useRef, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useId, useRef, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "@/model/auth";
 import { actionFailed } from "@/model/events";
 import { $movingTasks, completedCleared, taskChanged, taskCreated, taskDeleted, taskMoved, taskToggled } from "@/model/tasks-changes";
 import {
   $cameBack,
+  $collapsedTaskLists,
   $newSubtaskOf,
   $openTask,
   $taskListVisibility,
@@ -13,6 +14,7 @@ import {
   $tasks,
   $tasksError,
   subtaskStarted,
+  taskListFolded,
   taskListToggled,
   openTaskRequested,
   taskOpened,
@@ -423,31 +425,61 @@ const Completed = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
 
 const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
   const [visibility, toggle, subtaskOf] = useUnit([$taskListVisibility, taskListToggled, $newSubtaskOf]);
+  const [collapsedLists, fold] = useUnit([$collapsedTaskLists, taskListFolded]);
   const visible = visibility[list.id] !== false;
+  const collapsed = collapsedLists[list.id] === true;
   const open = orderTasks(tasks.filter((x) => !x.completed));
   const done = tasks.filter((x) => x.completed);
+  const body = useId();
   return (
     <div className={s.block} data-task-list="">
-      <label className={side.calendar} title={t.tasks.showInCalendar(list.title)}>
-        <input
-          type="checkbox"
-          checked={visible}
-          onChange={() => toggle(list.id)}
-          aria-label={t.tasks.showInCalendar(list.title)}
-        />
-        <span className={cx(side.swatch, s.swatch, visible && s.on)} />
-        <span className={cx(side.name, s.listName)}>{list.title}</span>
-      </label>
-      <ul className={s.list} data-open-tasks="">
-        {open.map(({ task, depth }) => (
-          <Fragment key={task.key}>
-            <OpenTask task={task} depth={depth} />
-            {subtaskOf === task.key && <NewSubtask task={task} />}
-          </Fragment>
-        ))}
-      </ul>
-      <NewTask list={list} />
-      {done.length > 0 && <Completed list={list} tasks={done} />}
+      <div className={s.head}>
+        <label className={cx(side.calendar, s.switch)} title={t.tasks.showInCalendar(list.title)}>
+          <input
+            type="checkbox"
+            checked={visible}
+            onChange={() => toggle(list.id)}
+            aria-label={t.tasks.showInCalendar(list.title)}
+          />
+          <span className={cx(side.swatch, s.swatch, visible && s.on)} />
+          <span className={cx(side.name, s.listName)}>{list.title}</span>
+        </label>
+        {/* outside of the label: a click on the number must not switch the list off in the calendar */}
+        {collapsed && <span className={s.count}>{open.length}</span>}
+        <button
+          type="button"
+          className={s.fold}
+          onClick={(e) => {
+            // leaving an editor saves it; one that had lost the focus before would be hidden unsaved
+            const block = e.currentTarget.closest("[data-task-list]") as HTMLElement;
+            const editor = block.querySelector<HTMLFormElement>("[data-task-editor]");
+            if (editor && !editor.contains(document.activeElement) && editor.checkValidity()) editor.requestSubmit();
+            // an editor closed by this click has taken the focus back to its task, which is about to be hidden
+            e.currentTarget.focus();
+            fold(list.id);
+          }}
+          aria-expanded={!collapsed}
+          aria-controls={body}
+          aria-label={collapsed ? `${list.title} ${open.length}` : list.title}
+          title={collapsed ? t.widget.expand : t.widget.collapse}
+        >
+          <ChevronRight size={12} />
+        </button>
+      </div>
+      {/* hidden, not removed. Collapsing by hand saves and closes an open task and adds a typed subtask, as by any click
+          elsewhere; a task with a wrong date stays open in here with its text */}
+      <div id={body} className={s.body} hidden={collapsed}>
+        <ul className={s.list} data-open-tasks="">
+          {open.map(({ task, depth }) => (
+            <Fragment key={task.key}>
+              <OpenTask task={task} depth={depth} />
+              {subtaskOf === task.key && <NewSubtask task={task} />}
+            </Fragment>
+          ))}
+        </ul>
+        <NewTask list={list} />
+        {done.length > 0 && <Completed list={list} tasks={done} />}
+      </div>
     </div>
   );
 };

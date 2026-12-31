@@ -55,7 +55,7 @@ const sessionChanged = $editorSession.updates;
 
 export const $uploadError = createStore<string | null>(null)
   .on(uploadFx.failData, (_, e) => e.message)
-  .reset([uploadFx, sessionChanged, languageChanged]);
+  .reset([uploadFx, saveRequested, saveFx, sessionChanged, languageChanged]);
 
 const asDriveFile = (a: Attachment): DriveFile[] =>
   a.uploadedBy && a.fileId ? [{ account: a.uploadedBy, fileId: a.fileId }] : [];
