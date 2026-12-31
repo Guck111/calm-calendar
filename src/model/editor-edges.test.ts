@@ -56,6 +56,7 @@ afterEach(() => {
 
 type Json = Record<string, unknown>;
 const EVENTS = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/instances|\/move)?$/;
+type Asked = [account: string, method: string, path: string, query?: Record<string, string>, body?: Json];
 /** a thrown error is what the request gets instead of the answer, a promise holds it */
 type Trouble = (account: string, method: string) => unknown;
 /** what Google has in the calendar of the tests */
@@ -67,7 +68,7 @@ let onTheWayBack: Trouble | undefined;
 beforeEach(() => {
   inGoogle = [];
   onTheWay = onTheWayBack = undefined;
-  googleRequest.mockImplementation(async (account: string, method: string, path: string, query?: Record<string, string>, body?: Json) => {
+  googleRequest.mockImplementation(async (...[account, method, path, query, body]: Asked) => {
     await onTheWay?.(account, method);
     const event = EVENTS.exec(path);
     // the list of calendars, read again after a change
@@ -83,8 +84,7 @@ beforeEach(() => {
     }
   });
 });
-/** [account, method, path, query, body] of every request */
-const requests = () => googleRequest.mock.calls;
+const requests = () => googleRequest.mock.calls as Asked[];
 const OFFLINE: AppError = { kind: "network", message: "offline" };
 
 const CAL = "me@x\u0000primary";
@@ -133,15 +133,15 @@ describe("real request handlers", () => {
   const day = (n: number, hour = 0) => addDays(new Date(new Date().setHours(hour, 0, 0, 0)), n);
 
   let made = 0;
-  /** A daily yoga from ten days ago, with a second one on some days, from which both of these days were deleted, and the
-   *  form of its first day. Google makes the days of a series moved to another day anew, the deleted ones too */
-  const openYoga = async (scope: EffectorScope, deleted: number[], over: Partial<EventDraft> = {}) => {
+  /** A daily yoga from ten days ago, all day or twice on the days deleted from it, and the form of its first day. Google
+   *  makes the days of a series moved to another day anew, the deleted ones too */
+  const openYoga = async (scope: EffectorScope, deleted: number[], { allDay = false, ...over }: Partial<EventDraft> = {}) => {
     const id = `yoga${++made}`;
-    const at = (n: number, hour: number) => ({ dateTime: day(n, hour).toISOString(), timeZone: localTimeZone() });
-    const planned = deleted.flatMap((n) => [at(n, 9), at(n, 18)]);
-    const yoga = { id, iCalUID: id, summary: "Yoga", start: at(-10, 9), end: at(-10, 10) };
+    const at = (n: number, hour: number) => (allDay ? { date: toDateKey(day(n)) } : { dateTime: day(n, hour).toISOString(), timeZone: localTimeZone() });
+    const planned = deleted.flatMap((n) => (allDay ? [at(n, 0)] : [at(n, 9), at(n, 18)]));
+    const yoga = { id, iCalUID: id, summary: "Yoga", start: at(-10, 9), end: allDay ? at(-9, 0) : at(-10, 10) };
     inGoogle = [
-      { ...yoga, recurrence: ["RRULE:FREQ=DAILY", ...deleted.map((n) => `RDATE:${utcStamp(day(n, 18))}`)] },
+      { ...yoga, recurrence: ["RRULE:FREQ=DAILY", ...(allDay ? [] : deleted.map((n) => `RDATE:${utcStamp(day(n, 18))}`))] },
       ...planned.map((originalStartTime, i) => ({ id: `${id}_${i}`, iCalUID: id, recurringEventId: id, status: "cancelled", originalStartTime })),
     ];
     const first = { ...yoga, id: `${id}_first`, recurringEventId: id, originalStartTime: yoga.start } as RawEvent;
@@ -166,12 +166,12 @@ describe("real request handlers", () => {
   };
 
   it.each([
-    ["past ones are not named", [-9, -1], undefined],
-    ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
-    ["today counts, of many the first three are named, and how many more there are", [0, 4, 1, 3, 2], [0, 1, 2]],
-  ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
+    ["past ones are not named", [-9, -1], undefined, false],
+    ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8], false],
+    ["today counts, of many the first three are named, and how many more there are", [0, 4, 1, 3, 2], [0, 1, 2], true],
+  ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named, allDay) => {
     const scope = await signedIn(splitRef(base.calendarId).account);
-    await openYoga(scope, days);
+    await openYoga(scope, days, { allDay });
     await saveSeries(scope);
     const dates = named?.map((n) => (inWords(day(n)))).join(", ");
     const more = new Set(days.filter((n) => n >= 0)).size - 3;
@@ -948,7 +948,7 @@ describe("a save whose answer is lost", () => {
     const scope = fork();
     await allSettled(draftOpened, { scope, params: base });
     await allSettled(saveClicked, { scope });
-    const { id } = requests()[0][4] as { id: string };
+    const { id } = requests()[0][4] as Json;
     expect(scope.getState($draft)).toEqual({ ...base, creation: { id, calendarId: CAL, tried: [expect.objectContaining({ summary: '"x"' })] } });
     expect(scope.getState($editorError)).toBe("offline");
     onTheWayBack = undefined;
