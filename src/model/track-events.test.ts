@@ -1,14 +1,17 @@
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
+import { googleThatKeeps } from "@/shared/api/memory.test-utils";
+import { mineOn } from "@/shared/api/mine.test-utils";
+import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
 
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
-const { sendDeletion, mineWrite } = vi.hoisted(() => ({ sendDeletion: vi.fn(), mineWrite: vi.fn(async () => undefined) }));
-vi.mock("@/shared/api/deletion-send", async (real) => ({ ...(await real<object>()), sendDeletion }));
-vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), mineWrite }));
+const googleRequest = vi.hoisted(() => vi.fn());
+const mineWrite = vi.fn(mineOn(new Map()).mineWrite);
+vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), googleRequest, mineWrite }));
 vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
+const { $status } = await import("./auth");
 const { deleteClicked, eventMoved, eventOpened, eventPatched, moveFx, patchFx, saveFx } = await import("./editor");
 const { fromEvent } = await import("./event-draft");
 const { quickCreateFx } = await import("./quick");
@@ -37,10 +40,12 @@ const failing = () => {
   return fork({ handlers: [[saveFx, fail], [quickCreateFx, fail]] });
 };
 
+let google: ReturnType<typeof googleThatKeeps>;
 beforeEach(() => {
   track.mockReset();
   mineWrite.mockClear();
-  sendDeletion.mockReset().mockImplementation(async ({ copies }: { copies: object[] }) => ({ done: copies, refused: [], waits: [] }));
+  google = googleThatKeeps();
+  googleRequest.mockReset().mockImplementation(google.request);
 });
 
 describe("usage statistics: a created event", () => {
@@ -67,16 +72,21 @@ describe("usage statistics: a created event", () => {
   });
 });
 
-const dentist = toCalendarEvent("me@example.com\u0000primary", {
+const CAL = "me@example.com\u0000primary";
+const DENTIST = {
   id: "e1",
   summary: "Dentist",
   start: { dateTime: "2026-11-11T16:00:00+01:00" },
   end: { dateTime: "2026-11-11T16:45:00+01:00" },
   organizer: { email: "me@example.com", self: true },
-}) as CalendarEvent;
+};
+const dentist = toCalendarEvent(CAL, DENTIST) as CalendarEvent;
 
 it("an example deleted, with Undo or without it, writes nothing to the disk", async () => {
-  const demo = { ...dentist, calendarId: "demo\u0000sample", account: "demo" };
+  google.calendars[CAL] = [DENTIST];
+  const SAMPLE = "demo\u0000sample";
+  google.calendars[SAMPLE] = [DENTIST];
+  const demo = toCalendarEvent(SAMPLE, DENTIST) as CalendarEvent;
   const scope = fork({ values: [[$loadedEvents, [demo]]], handlers: [[undoTimerFx, () => -1]] });
   const remove = async () => {
     await allSettled(eventOpened, { scope, params: demo });
@@ -88,15 +98,22 @@ it("an example deleted, with Undo or without it, writes nothing to the disk", as
   expect(scope.getState($events)).toEqual([demo]);
   await remove();
   await allSettled(undoDismissed, { scope });
-  expect(sendDeletion).toHaveBeenCalledTimes(1);
-  const { isReached, isWanted } = sendDeletion.mock.calls[0][0] as { isReached: (account: string) => boolean; isWanted: () => Promise<boolean> };
-  expect([isReached("demo"), isReached("me@example.com"), await isWanted()]).toEqual([true, false, false]);
+  expect(google.writes).toEqual(["DELETE e1"]);
+  expect(google.calendars[SAMPLE]).toEqual([]);
   expect(mineWrite).not.toHaveBeenCalled();
+  // nobody is signed in: a deletion of a real account asks nothing of it
+  await allSettled($loadedEvents, { scope, params: [dentist] });
+  await allSettled(eventOpened, { scope, params: dentist });
+  await allSettled(deleteClicked, { scope });
+  await allSettled(undoDismissed, { scope });
+  expect(new Set(googleRequest.mock.calls.map(([account]) => account))).toEqual(new Set(["demo"]));
+  expect(google.calendars[CAL]).toEqual([DENTIST]);
 });
 
-const editing = () =>
-  fork({
-    values: [[$loadedEvents, [dentist]]],
+const editing = () => {
+  google.calendars[CAL] = [DENTIST];
+  return fork({
+    values: [[$status, { clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] }], [$loadedEvents, [dentist]]],
     handlers: [
       [saveFx, async () => {}],
       [moveFx, async () => {}],
@@ -105,6 +122,7 @@ const editing = () =>
       [undoTimerFx, () => -1],
     ],
   });
+};
 
 const changed = () => track.mock.calls.filter(([name]) => name === "event_changed");
 const deleted = () => track.mock.calls.filter(([name]) => name === "event_deleted");
@@ -182,14 +200,16 @@ describe("usage statistics: a deleted event", () => {
   });
 
   it("does not count a deletion that Google refused, or that got no answer", async () => {
-    for (const outcome of ["refused", "waits"]) {
-      sendDeletion.mockImplementationOnce(async ({ copies }: { copies: object[] }) => ({
-        done: [], refused: outcome === "refused" ? [{ address: copies[0], error: { kind: "google", status: 403, message: "403" } }] : [], waits: outcome === "waits" ? copies : [],
-      }));
+    const answers: AppError[] = [{ kind: "google", status: 403, message: "403" }, { kind: "network", message: "offline" }];
+    for (const answer of answers) {
+      google.onTheWay = () => {
+        throw answer;
+      };
       const scope = editing();
       await remove(scope);
       await allSettled(undoDismissed, { scope });
     }
+    expect(google.writes).toEqual(["DELETE e1", "DELETE e1"]);
     expect(track).not.toHaveBeenCalled();
   });
 });
