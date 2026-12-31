@@ -3,6 +3,7 @@
 // the demo Google with its answer held. The event is sent once and what Google answers reaches the screen
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { emptyPage } from "./page.test-utils";
 
 const google = vi.hoisted(() => ({
   /** events sent to be created */
@@ -26,18 +27,10 @@ beforeEach(() => {
   // Wednesday, 9:50
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 11, 9, 50));
-  window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
-  window.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as never;
-  Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   localStorage.setItem("calm.welcome", "true");
-  document.body.innerHTML = '<div id="root"></div>';
   google.sent.length = 0;
-  vi.resetModules();
+  emptyPage();
 });
 afterEach(() => {
   cleanup();
