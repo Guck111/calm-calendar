@@ -70,7 +70,7 @@ const api = {
 };
 const rawTask = ({ id, title, due, completed, parent, position, updated }: Task) => ({
   id, title, parent, position, updated, status: completed ? "completed" : "needsAction",
-  ...(due ? { due: dueToApi(due) } : {}), ...(completed ? { completed: updated ?? START.toISOString() } : {}),
+  ...(due ? { due: dueToApi(due) } : {}),
 });
 const fromGoogle = async (account: string, _method: string, path: string, query: Record<string, string>): Promise<{ items: object[] }> => {
   if (path === "/tasks/v1/users/@me/lists") return { items: (await api.listTaskLists(account)).map(({ googleId, title, updated }) => ({ id: googleId, title, updated })) };

@@ -76,7 +76,7 @@ const google = vi.mocked(googleRequest);
 type Asked = [account: string, method: string, path: string, query?: Record<string, string>, body?: Record<string, unknown>];
 /** Google has these tasks, and no calendars */
 const has = (...tasks: Task[]) => {
-  const lists = { [ME]: ["home", "work"].map((id) => ({ id, title: id })), demo: [{ id: "home", title: "home" }] };
+  const lists = { [ME]: ["home", "work"].map((id) => ({ id, title: id })) };
   const inLists: Record<string, Record<string, unknown>[]> = {};
   for (const { id, title, due, position, listId } of tasks) (inLists[splitRef(listId).googleId] ??= []).push({ id, title, position, status: "needsAction", ...(due ? { due: dueToApi(due) } : {}) });
   google.mockImplementation((async (...[account, method, path, query = {}, body]: Asked) =>
@@ -85,8 +85,8 @@ const has = (...tasks: Task[]) => {
 /** what Google was asked to change */
 const ticks = () => google.mock.calls.filter(([, method]) => method !== "GET");
 const tickOf = (task: Task) => [task.account, "PATCH", `/tasks/v1/lists/${splitRef(task.listId).googleId}/tasks/${encodeURIComponent(task.id)}`, undefined, { status: "completed" }];
-/** the answer of Google to a tick, and to nothing else */
-const answerTicks = (answer: () => Promise<never>) => google.mockImplementation((async (_account: string, method: string) => (method === "GET" ? { items: [] } : answer())) as typeof googleRequest);
+/** the answer of Google to a tick: the widget asks it for nothing else */
+const answerTicks = (answer: () => Promise<never>) => google.mockImplementation(answer);
 const OFFLINE: AppError = { kind: "network", message: "offline" };
 const SIGNED_OUT: AppError = { kind: "not_signed_in", message: "Sign in" };
 
@@ -349,8 +349,11 @@ describe("ticking a task off in the widget", () => {
     const scope = await started();
     answerTicks(() => Promise.reject(SIGNED_OUT));
     google.mockClear();
+    vi.mocked(broadcast).mockClear();
     await allSettled(taskCompleted, { scope, params: today.key });
     expect(google.mock.calls).toEqual([tickOf(today)]);
+    // the main window is asked for nothing either
+    expect(broadcast).not.toHaveBeenCalled();
     expect(titles(scope.getState($tasks))).toContain("Today");
   });
 });
