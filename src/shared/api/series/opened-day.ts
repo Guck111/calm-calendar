@@ -22,6 +22,6 @@ export const dayAlive = async <E extends { status?: string } | null | undefined>
 export const changeDay = (calendarId: string, id: string, change: Promise<FullEvent>): Promise<FullEvent> =>
   dayAlive(change).catch(async (refusal: unknown) => {
     if (![400, 404].includes(toAppError(refusal).status ?? 0)) throw refusal;
-    const read = await dayAlive(getEvent(calendarId, id)).catch(toAppError);
-    throw read.kind === "series_changed" ? read : refusal;
+    const failure = await dayAlive(getEvent(calendarId, id)).then(() => undefined, toAppError);
+    throw failure?.kind === "series_changed" ? failure : refusal;
   });
