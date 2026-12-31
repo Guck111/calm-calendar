@@ -132,11 +132,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Task lists can be collapsed: a list shows just its name and the number of open tasks.
-> - A click on a reminder in the Windows notification center now opens the calendar on the day of the event, also after you quit the app.
-> - When "Upload from computer" fails, you see why right away, next to "Save".
-> - When you have to choose the repeat again, the form takes you to it.
-> - A file that finishes uploading after "Cancel" no longer gets into the event.
+> - With "Quiet sounds" on, letting go of an event or a task now sounds like a drop of water.
+> - On Windows 11, the icon by the clock should no longer hide after a Store update. This time it hides once more: drag it back to the clock.
+> - If a series is moved on another device while you are editing one of its events, the app now says that the series has changed.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -242,11 +240,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Списки задач можно сворачивать: остаются только название и число невыполненных задач.
-> - Щелчок по напоминанию в центре уведомлений Windows теперь открывает календарь на дне события, даже если приложение было закрыто.
-> - Если «Загрузить с компьютера» не удалось, причина сразу видна рядом с кнопкой «Сохранить».
-> - Когда повтор нужно выбрать заново, форма сама прокручивается к нему.
-> - Файл, который догрузился после «Отмены», больше не попадает в событие.
+> - С «Тихими звуками» отпущенное событие или задача теперь звучит как капля воды.
+> - В Windows 11 значок у часов больше не должен прятаться после обновления из Store. В этот раз он спрячется ещё раз: перетащи его обратно к часам.
+> - Если серию перенесли на другом устройстве, пока ты менял одну из её встреч, приложение теперь так и говорит: серия изменилась.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -352,11 +348,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Списки завдань можна згортати: залишаються тільки назва й кількість невиконаних завдань.
-> - Клацання по нагадуванню в центрі сповіщень Windows тепер відкриває календар на дні події, навіть якщо застосунок було закрито.
-> - Якщо «Завантажити з комп’ютера» не вдалося, причину одразу видно поруч із кнопкою «Зберегти».
-> - Коли повтор треба вибрати знову, форма сама прокручується до нього.
-> - Файл, який довантажився після «Скасувати», більше не потрапляє в подію.
+> - З «Тихими звуками» відпущена подія чи завдання тепер звучить як крапля води.
+> - У Windows 11 значок біля годинника більше не має ховатися після оновлення зі Store. Цього разу він сховається ще раз: перетягніть його назад до годинника.
+> - Якщо серію перенесли на іншому пристрої, поки ви змінювали одну з її подій, застосунок тепер так і каже: серія змінилася.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -462,11 +456,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Спісы задач можна згортваць: застаюцца толькі назва і колькасць нявыкананых задач.
-> - Пстрычка па напаміне ў цэнтры апавяшчэнняў Windows цяпер адкрывае каляндар на дні падзеі, нават калі праграма была закрыта.
-> - Калі «Загрузіць з камп’ютара» не атрымалася, прычыну адразу відаць побач з кнопкай «Захаваць».
-> - Калі паўтор трэба выбраць нанава, форма сама прагортваецца да яго.
-> - Файл, які дагрузіўся пасля «Скасаваць», больш не трапляе ў падзею.
+> - З «Ціхімі гукамі» адпушчаная падзея ці задача цяпер гучыць як кропля вады.
+> - У Windows 11 значок ля гадзінніка больш не павінен хавацца пасля абнаўлення са Store. Гэтым разам ён схаваецца яшчэ раз: перацягніце яго назад да гадзінніка.
+> - Калі серыю перанеслі на іншай прыладзе, пакуль вы мянялі адну з яе падзей, праграма цяпер так і кажа: серыя змянілася.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -572,11 +564,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Las listas de tareas se pueden contraer: quedan solo el nombre y el número de tareas pendientes.
-> - Un clic en un recordatorio del centro de notificaciones de Windows ahora abre el calendario en el día del evento, incluso si habías cerrado la aplicación.
-> - Si «Subir desde el equipo» falla, el motivo se ve enseguida junto a «Guardar».
-> - Cuando hay que elegir de nuevo la repetición, el formulario te lleva hasta ella.
-> - Un archivo que termina de subirse después de «Cancelar» ya no entra en el evento.
+> - Con «Sonidos suaves», al soltar un evento o una tarea ahora suena una gota de agua.
+> - En Windows 11, el icono junto al reloj ya no debería ocultarse tras una actualización de la Store. Esta vez se ocultará una vez más: arrástralo de nuevo junto al reloj.
+> - Si una serie se mueve en otro dispositivo mientras editas uno de sus eventos, la aplicación ahora dice que la serie ha cambiado.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -682,11 +672,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Les listes de tâches peuvent être réduites : il ne reste que le nom et le nombre de tâches à faire.
-> - Un clic sur un rappel dans le centre de notifications de Windows ouvre désormais l’agenda au jour de l’événement, même si l’application était fermée.
-> - Quand « Importer depuis l’ordinateur » échoue, la raison apparaît tout de suite à côté de « Enregistrer ».
-> - Quand il faut choisir à nouveau la répétition, le formulaire vous y amène.
-> - Un fichier dont l’importation se termine après « Annuler » n’entre plus dans l’événement.
+> - Avec « Sons discrets », lâcher un événement ou une tâche fait maintenant le bruit d’une goutte d’eau.
+> - Sous Windows 11, l’icône près de l’horloge ne devrait plus se cacher après une mise à jour du Store. Cette fois, elle se cache encore : faites-la glisser près de l’horloge.
+> - Si une série est déplacée sur un autre appareil pendant que vous modifiez l’un de ses événements, l’application indique maintenant que la série a changé.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -792,11 +780,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - As listas de tarefas podem ser recolhidas: ficam só o nome e o número de tarefas pendentes.
-> - Um clique em um lembrete na central de notificações do Windows agora abre o calendário no dia do evento, mesmo que o app tenha sido fechado.
-> - Quando “Enviar do computador” falha, o motivo aparece na hora, ao lado de “Salvar”.
-> - Quando é preciso escolher a repetição de novo, o formulário leva você até ela.
-> - Um arquivo que termina de ser enviado depois de “Cancelar” não entra mais no evento.
+> - Com "Sons discretos", soltar um evento ou uma tarefa agora soa como uma gota d’água.
+> - No Windows 11, o ícone ao lado do relógio não deve mais se esconder depois de uma atualização da Store. Desta vez ele se esconde de novo: arraste-o de volta para perto do relógio.
+> - Se uma série for movida em outro dispositivo enquanto você edita um dos eventos dela, o app agora avisa que a série mudou.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -902,11 +888,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Aufgabenlisten lassen sich einklappen: Dann stehen nur der Name und die Zahl der offenen Aufgaben da.
-> - Ein Klick auf eine Erinnerung im Benachrichtigungscenter von Windows öffnet jetzt den Kalender am Tag des Termins, auch wenn die App beendet war.
-> - Wenn „Vom Computer hochladen“ fehlschlägt, siehst du den Grund sofort neben „Speichern“.
-> - Wenn du die Wiederholung neu wählen musst, führt dich das Formular direkt dorthin.
-> - Eine Datei, die erst nach „Abbrechen“ fertig hochgeladen ist, kommt nicht mehr in den Termin.
+> - Mit „Leise Töne“ klingt das Loslassen eines Termins oder einer Aufgabe jetzt wie ein Wassertropfen.
+> - Unter Windows 11 sollte sich das Symbol neben der Uhr nach einem Store-Update nicht mehr verstecken. Diesmal passiert es noch einmal: Zieh es zurück neben die Uhr.
+> - Wird eine Serie auf einem anderen Gerät verschoben, während du einen ihrer Termine bearbeitest, sagt die App jetzt, dass sich die Serie geändert hat.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1012,11 +996,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - タスクのリストを折りたためるようになりました。名前と未完了のタスク数だけが表示されます。
-> - Windows の通知センターでリマインダーをクリックすると、アプリを終了した後でも、予定の日のカレンダーが開くようになりました。
-> - 「パソコンからアップロード」に失敗すると、理由が「保存」のそばにすぐ表示されます。
-> - 繰り返しを選び直す必要があるときは、フォームがその場所まで移動します。
-> - 「キャンセル」の後にアップロードが終わったファイルは、予定に追加されなくなりました。
+> - 「控えめなサウンド」がオンのとき、予定やタスクを離すと水滴の音がします。
+> - Windows 11 では、Store の更新後に時計の横のアイコンが隠れなくなるはずです。今回だけはもう一度隠れるので、時計の横へドラッグして戻してください。
+> - 繰り返しの予定の 1 つを編集中に、別のデバイスでその繰り返しが移動された場合、変更されたことを表示します。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1122,11 +1104,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 할 일 목록을 접을 수 있습니다. 이름과 남은 할 일 수만 표시됩니다.
-> - 이제 Windows 알림 센터에서 알림을 클릭하면, 앱을 종료한 뒤에도 일정이 있는 날짜의 캘린더가 열립니다.
-> - “컴퓨터에서 업로드”가 실패하면 “저장” 옆에서 바로 이유를 볼 수 있습니다.
-> - 반복을 다시 선택해야 하면 양식이 해당 위치로 이동합니다.
-> - “취소” 후에 업로드가 끝난 파일은 더 이상 일정에 들어가지 않습니다.
+> - ‘잔잔한 효과음’을 켜면 일정이나 할 일을 놓을 때 물방울 소리가 납니다.
+> - Windows 11에서는 Store 업데이트 뒤에 시계 옆 아이콘이 더 이상 숨지 않을 것입니다. 이번에는 한 번 더 숨으니 시계 옆으로 다시 끌어다 놓으세요.
+> - 반복 일정 하나를 수정하는 동안 다른 기기에서 반복 일정이 옮겨지면, 이제 반복 일정이 변경되었다고 알려 줍니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1232,11 +1212,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 任务列表现在可以折叠：只显示名称和未完成任务的数量。
-> - 在 Windows 通知中心点击提醒，现在会打开日历并定位到活动当天，即使应用已经退出。
-> - “从电脑上传”失败时，原因会立即显示在“保存”旁边。
-> - 需要重新选择重复方式时，表单会自动滚动到那里。
-> - 点击“取消”之后才上传完的文件，不会再进入活动。
+> - 开启“轻柔音效”后，松开活动或任务时会发出水滴声。
+> - 在 Windows 11 上，时钟旁的图标在 Store 更新后应该不会再被隐藏。这次它还会隐藏一次：请把它拖回时钟旁。
+> - 如果在您编辑重复活动中的某一次时，该重复活动在另一台设备上被移动，应用现在会提示它已更改。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1342,11 +1320,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - टास्क सूचियाँ अब समेटी जा सकती हैं: सिर्फ़ नाम और बाकी टास्क की संख्या दिखती है।
-> - Windows के सूचना केंद्र में रिमाइंडर पर क्लिक करने से अब कैलेंडर इवेंट के दिन पर खुलता है, ऐप बंद करने के बाद भी।
-> - "कंप्यूटर से अपलोड करें" विफल होने पर कारण तुरंत "सहेजें" के पास दिखता है।
-> - जब दोहराव फिर से चुनना हो, तो फ़ॉर्म आपको वहाँ तक ले जाता है।
-> - "रद्द करें" के बाद पूरी अपलोड हुई फ़ाइल अब इवेंट में नहीं जुड़ती।
+> - "हल्की आवाज़ें" चालू होने पर इवेंट या टास्क छोड़ने पर अब पानी की बूँद जैसी आवाज़ आती है।
+> - Windows 11 पर घड़ी के पास वाला आइकन अब Store अपडेट के बाद नहीं छिपना चाहिए। इस बार यह एक बार और छिपेगा: इसे वापस घड़ी के पास खींच लाएँ।
+> - अगर आप किसी शृंखला का इवेंट बदल रहे हों और वह शृंखला दूसरे डिवाइस पर खिसका दी जाए, तो ऐप अब बताता है कि शृंखला बदल गई है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1452,11 +1428,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - يمكن الآن طيّ قوائم المهام: يبقى الاسم وعدد المهام غير المنجزة فقط.
-> - النقر على تذكير في مركز الإشعارات في Windows يفتح الآن التقويم على يوم الحدث، حتى بعد إغلاق التطبيق.
-> - إذا فشل «رفع من الحاسوب»، يظهر السبب فورًا بجانب «حفظ».
-> - عندما يلزم اختيار التكرار من جديد، ينقلك النموذج إليه.
-> - الملف الذي يكتمل رفعه بعد «إلغاء» لم يعد يدخل في الحدث.
+> - مع تشغيل «أصوات هادئة»، صار إفلات حدث أو مهمة يُصدر صوت قطرة ماء.
+> - في Windows 11 ينبغي ألا تختفي الأيقونة بجانب الساعة بعد تحديث المتجر. هذه المرة ستختفي مرة أخيرة: اسحبها إلى جانب الساعة.
+> - إذا نُقلت سلسلة على جهاز آخر وأنت تعدّل أحد أحداثها، يخبرك التطبيق الآن بأن السلسلة تغيّرت.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1562,11 +1536,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - টাস্কের তালিকা এখন গুটিয়ে রাখা যায়: শুধু নাম আর বাকি টাস্কের সংখ্যা দেখা যায়।
-> - Windows-এর নোটিফিকেশন সেন্টারে রিমাইন্ডারে ক্লিক করলে এখন ইভেন্টের দিনেই ক্যালেন্ডার খোলে, অ্যাপ বন্ধ করার পরেও।
-> - "কম্পিউটার থেকে আপলোড করুন" ব্যর্থ হলে কারণটি সঙ্গে সঙ্গে "সংরক্ষণ করুন"-এর পাশে দেখা যায়।
-> - পুনরাবৃত্তি আবার বেছে নিতে হলে ফর্মটি আপনাকে সেখানে নিয়ে যায়।
-> - "বাতিল" চাপার পরে আপলোড শেষ হওয়া ফাইল আর ইভেন্টে যুক্ত হয় না।
+> - "মৃদু শব্দ" চালু থাকলে ইভেন্ট বা টাস্ক ছেড়ে দিলে এখন পানির ফোঁটার মতো শব্দ হয়।
+> - Windows 11-এ Store আপডেটের পর ঘড়ির পাশের আইকন আর লুকানোর কথা নয়। এবার আরেকবার লুকাবে: টেনে আবার ঘড়ির পাশে আনুন।
+> - কোনো সিরিজের ইভেন্ট সম্পাদনার সময় অন্য ডিভাইসে সিরিজটি সরানো হলে, অ্যাপ এখন জানায় যে সিরিজটি বদলে গেছে।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
