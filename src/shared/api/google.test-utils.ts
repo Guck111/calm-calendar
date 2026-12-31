@@ -12,7 +12,6 @@ const rawEvent = (e: CalendarEvent): RawEvent => {
     id: e.id, iCalUID: e.iCalUID, summary: e.title, start: time(e.start), end: time(e.end),
     recurringEventId: e.recurringEventId, originalStartTime: e.originalStart, attendees: e.attendees,
     ...(e.organizerSelf === false ? { organizer: { email: "boss@x" } } : {}),
-    ...(Array.isArray(e.reminders) ? { reminders: { useDefault: false, overrides: e.reminders.map((minutes) => ({ method: "popup", minutes })) } } : {}),
     ...(e.remindInQuiet ? { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: "1" } } } : {}),
   };
 };
@@ -30,18 +29,17 @@ export const googleToRead = () => {
   const listEvents = vi.fn<(calendarId: string, range: DateRange) => Promise<CalendarEvent[]>>(async () => []);
   /** the calendars of an account */
   const listCalendars = vi.fn<(account: string) => Promise<Calendar[]>>(async () => []);
-  /** what a calendar finds in a period, in the order of time; a call is a request for one page of it */
-  const searchEvents = vi.fn<(calendarId: string, words: string, range: DateRange) => Promise<CalendarEvent[]>>(async () => []);
+  /** what a calendar finds, in the order of time; a call is a request for one page of it */
+  const searchEvents = vi.fn<(calendarId: string, words: string) => Promise<CalendarEvent[]>>(async () => []);
   /** how many matches Google gives at once, when fewer than it is asked for */
   const search = { page: Infinity };
   const request = async (account: string, method: string, path: string, query: Record<string, string>) => {
     if (method !== "GET") throw { kind: "google", status: 405, message: "405: only reads are answered here" };
     if (path === "/calendar/v3/users/me/calendarList") return { items: (await listCalendars(account)).map(rawCalendar) };
     const [, googleId] = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(path) as RegExpExecArray;
-    const range = { start: new Date(query.timeMin), end: new Date(query.timeMax) };
     const calendar = calendarRef(account, decodeURIComponent(googleId));
-    if (query.q === undefined) return { items: (await listEvents(calendar, range)).map(rawEvent) };
-    const found = (await searchEvents(calendar, query.q, range)).map(rawEvent);
+    if (query.q === undefined) return { items: (await listEvents(calendar, { start: new Date(query.timeMin), end: new Date(query.timeMax) })).map(rawEvent) };
+    const found = (await searchEvents(calendar, query.q)).map(rawEvent);
     const from = Number(query.pageToken ?? 0);
     const end = from + Math.min(search.page, Number(query.maxResults));
     return { items: found.slice(from, end), ...(end < found.length ? { nextPageToken: String(end) } : {}) };
