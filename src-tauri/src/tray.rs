@@ -1,7 +1,7 @@
 //! The tray icon and its menu.
 //! Made with the tray-icon crate itself, because tauri's builder has no GUID (tauri-apps/tauri#16007). It has to be the
 //! copy of the crate tauri uses: tauri hands the clicks on the icon and on its menu over to the app. Another version of
-//! it does not compile here (`try_into` in `add`).
+//! it does not compile here (`try_into` in `picture`).
 
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
