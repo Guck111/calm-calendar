@@ -999,22 +999,21 @@ describe("turning the pages", () => {
 
   it("a step made while another week was on its way is asked for when that load did not bring it", async () => {
     const { scope, next, wait, asked } = await opened(team.slice(0, 1));
-    // the answer for this week and the next one is there, and too old by now
-    for (const ms of [1_000, 60_000]) {
-      next();
-      await wait(ms);
-    }
+    // far away from this week, which only the saved answers have
+    scopeBind(dateSelected, { scope })(new Date(2027, 1, 10));
+    await wait(1_000);
     listEvents.mockClear();
     listEvents.mockImplementation(async (id, range) => {
       await new Promise((done) => setTimeout(done, 1_500));
       if (listEvents.mock.calls.length === 1) throw { kind: "network", message: "" };
       return weekly(range, id);
     });
-    next();
+    scopeBind(todayClicked, { scope })();
     await wait(1_000);
     next();
     expect(asked()).toBe(1);
     await wait(1_000);
+    expect(scope.getState($loadError)).toBeNull();
     expect(asked()).toBe(2);
     await wait(6_000);
     expect(scope.getState($events)).toHaveLength(1);
