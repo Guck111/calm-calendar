@@ -10,7 +10,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **The icon by the clock stays where you put it after an update from Microsoft Store**: each update used to hide it under the arrow again. On the update to this version it hides one last time: move it back once.
+- **On Windows 11, the icon by the clock should no longer hide after an update from Microsoft Store**: each update used to put it under the arrow again. With the update to this version it hides once more: drag it from under the arrow back to the clock. On Windows 10 it may still hide after an update.
 
 ## 0.22.1 — 2026-12-31
 
