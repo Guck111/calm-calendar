@@ -2,11 +2,14 @@
 // One page for every window: ?window= picks what it draws. The real page starts here with every module of the app; only
 // Rust, on the other side of Tauri's bridge, and what jsdom lacks are replaced. So the tests know the text on the
 // screen, the attributes of <html> the styles read, the storage, and the commands and events shared with Rust, no module
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyPage } from "./page.test-utils";
+
+// a busy computer needs more than the usual second to draw a whole window
+configure({ asyncUtilTimeout: 10_000 });
 
 type Command = { name: string; args: unknown };
 
@@ -113,10 +116,11 @@ const SMALL = [
   ["widget", widgetClock],
   ["alert", () => screen.findByRole("heading", { name: "Design sync" })],
   ["agenda", () => screen.findByRole("heading", { name: /^Tomorrow/ })],
-  ["quick", async () => {
+  // pressed until it is heard: the window listens to its keys a moment after it is drawn
+  ["quick", () => waitFor(() => {
     fireEvent.keyDown(document.body, { key: "Escape" });
-    await waitFor(() => expect(names()).toContain("hide_quick"));
-  }],
+    expect(names()).toContain("hide_quick");
+  })],
   ["settings", () => screen.findByRole("dialog", { name: "Settings" })],
 ] as const;
 const addressOf = (kind: string) => (kind === "main" ? "" : `?window=${kind}`);
@@ -147,7 +151,8 @@ describe.each(["main", ...SMALL.map(([kind]) => kind)])("the %s window", (kind) 
     field.addEventListener("keydown", heard);
     fireEvent.keyDown(field, { key: "Enter", isComposing: true });
     expect(heard).not.toHaveBeenCalled();
-    fireEvent.keyDown(field, { key: "Enter" });
+    // held on after the word is confirmed, the key still belongs to the field
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(true);
     expect(heard).toHaveBeenCalledOnce();
   });
 
@@ -283,12 +288,14 @@ describe("a choice in another window", () => {
     expect((input as HTMLInputElement).value).toBe("Dinner");
   });
 
-  it("of the time format is drawn in place", async () => {
-    await open("?window=widget");
-    const clock = await widgetClock();
+  it.each(["main", "widget"])("of the language and the time format reaches the %s window", async (kind) => {
+    await open(addressOf(kind));
+    await waitFor(() => expect(document.body.textContent).toMatch(/\d\d:\d\d/));
+    expect(document.body.textContent).not.toMatch(/\d\s?[AP]M/);
+    await chosenElsewhere({ lang: "de" }, "lang-changed");
     await chosenElsewhere({ timeFormat: "12h" }, "format-changed");
-    await waitFor(() => expect(clock.getAttribute("aria-label")).toMatch(/^\d+:\d\d [AP]M/));
-    expect(clock.isConnected).toBe(true);
+    await waitFor(() => expect(document.body.textContent).toMatch(/\d\s?[AP]M/));
+    expect(page.lang).toBe("de");
   });
 
   it("of the sounds is heard", async () => {

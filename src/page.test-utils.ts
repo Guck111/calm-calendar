@@ -1,4 +1,5 @@
-// An empty page for src/main.tsx to start in, as index.html gives it, with what jsdom does not have
+// An empty page for src/main.tsx to start in, as index.html gives it, with what jsdom does not have. The modules of
+// the app are loaded anew by the next import, as in a new window
 import { vi } from "vitest";
 
 export const emptyPage = (): void => {
