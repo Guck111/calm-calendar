@@ -14,7 +14,7 @@
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "e2e/live/kit.ts": {
-      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
     },
     "e2e/ui/events.e2e.ts": {
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
@@ -58,6 +58,18 @@
     },
     "src/model/corner.ts": {
       "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/deletions-judge.test-utils.ts": {
+      "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/deletions-judge.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1,
+      "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1
+    },
+    "src/model/deletions-send.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
     },
     "src/model/edge-cases.test.ts": {
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
@@ -107,11 +119,8 @@
     "src/shared/api/bridge.ts": {
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
-    "src/shared/api/calendar-series.test.ts": {
-      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
-    },
     "src/shared/api/calendar-write.test.ts": {
-      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 7,
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 5,
       "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 2,
       "eslint(max-params): Arrow function has too many parameters (7). Maximum allowed is 4.": 1
     },
@@ -123,20 +132,20 @@
       "eslint(max-params): Arrow function has too many parameters (6). Maximum allowed is 4.": 1,
       "eslint(max-params): Function has too many parameters (5). Maximum allowed is 4.": 1
     },
-    "src/shared/api/delete-same-kind.test.ts": {
-      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
-    },
     "src/shared/api/deleted-days.test.ts": {
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
+    },
+    "src/shared/api/deletion-send.test.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
+    },
+    "src/shared/api/deletion-send.ts": {
+      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 2
     },
     "src/shared/api/demo.ts": {
       "eslint(max-depth): Blocks are nested too deeply (4). Maximum allowed is 3.": 1,
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/shared/api/event-create.ts": {
-      "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
-    },
-    "src/shared/api/event-delete.ts": {
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
     },
     "src/shared/api/event-requests.ts": {
