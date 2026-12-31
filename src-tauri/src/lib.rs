@@ -1004,7 +1004,7 @@ mod tests {
             (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.widget_glass());\n"),
             (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
             (desktop, "\npub fn apply_main_glass(", "\n        #[cfg(windows)]\n        keep_main_glass(&w);\n"),
-            (tray, "\npub fn set_palette(", " tray.icon.set_icon(tray_mark::image(palette, px()).try_into().ok());\n"),
+            (tray, "\npub fn set_palette(", " tray_mark::image(palette, px()).try_into() {\n            let _ = tray.icon.set_icon(Some(icon));\n"),
         ] {
             assert!(function_source(file, function).contains(call), "{call}");
         }

@@ -1,7 +1,7 @@
 //! The tray icon and its menu.
 //! Made with the tray-icon crate itself, because tauri's builder has no GUID (tauri-apps/tauri#16007). It has to be the
 //! copy of the crate tauri uses: tauri hands the clicks on the icon and on its menu over to the app. Another version of
-//! it does not compile here (`try_into` in `setup`).
+//! it does not compile here (`try_into` in `add`).
 
 use std::cell::RefCell;
 
@@ -13,11 +13,13 @@ use tray_icon::{TrayIcon, TrayIconBuilder};
 use crate::config::{self, WidgetSettings};
 use crate::{autostart, desktop, i18n, store, tray_mark};
 
-/// Whose icon it is to Windows, which keeps by it whether the person put the icon next to the clock. Without it that is
+/// Whose icon it is to Windows, which remembers by it that the person put the icon next to the clock. Without it that is
 /// the path of the exe, and a Store update changes the path. Only for the Store build: two running copies with one GUID
-/// take the icon from each other. Never change it: the icon of everyone would hide once more
-fn guid(is_store_build: bool) -> Option<u128> {
-    is_store_build.then_some(0xed9e96e4_78be_471b_9c5a_5893f3f61313)
+/// take the icon from each other. Never change it: the icon of everyone would hide once more.
+/// Microsoft promises to keep a GUID for a new path only to a signed exe, and ours is not: Windows 10 may refuse it
+/// after an update. Refused, the icon goes by the path again: under the arrow, but there
+fn guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool) -> Option<u128> {
+    is_store_build.then_some(0xed9e96e4_78be_471b_9c5a_5893f3f61313).filter(|guid| is_taken(*guid))
 }
 
 struct Tray {
@@ -50,16 +52,6 @@ impl Drop for RemovedAtExit {
 
 /// Called on the main thread, once
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
-    let (menu, checks) = menu(app)?;
-    let mut builder = TrayIconBuilder::new()
-        .with_tooltip(desktop::app_title(app))
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(false)
-        .with_icon(tray_mark::image(config::load_settings(app).tray_palette, px()).try_into()?);
-    if let Some(guid) = guid(store::is_store_build()) {
-        builder = builder.with_guid(guid);
-    }
-    TRAY.set(Some(Tray { icon: builder.build()?, checks }));
     app.resources_table().add(RemovedAtExit(app.clone()));
     app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
     app.on_tray_icon_event(|app, event| {
@@ -68,6 +60,38 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             desktop::toggle_agenda(app, position.x, position.y);
         }
     });
+    if !store::is_store_build() || shell::has_taskbar() {
+        return add(app);
+    }
+    // without a taskbar any icon is refused, which would tell nothing about the GUID
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while !shell::has_taskbar() {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Err(e) = add(&handle) {
+                log::error!("tray icon: {e}");
+            }
+        });
+    });
+    Ok(())
+}
+
+fn add(app: &AppHandle) -> tauri::Result<()> {
+    let (menu, checks) = menu(app)?;
+    let mut builder = TrayIconBuilder::new()
+        .with_tooltip(desktop::app_title(app))
+        .with_menu(Box::new(menu))
+        .with_menu_on_left_click(false);
+    if let Ok(icon) = tray_mark::image(config::load_settings(app).tray_palette, px()).try_into() {
+        builder = builder.with_icon(icon);
+    }
+    if let Some(guid) = guid(store::is_store_build(), |guid| shell::takes(app, guid)) {
+        builder = builder.with_guid(guid);
+    }
+    TRAY.set(Some(Tray { icon: builder.build()?, checks }));
     Ok(())
 }
 
@@ -161,8 +185,57 @@ pub fn show(app: &AppHandle, visible: bool) {
 
 pub fn set_palette(app: &AppHandle, palette: tray_mark::Palette) {
     with_tray(app, move |tray| {
-        let _ = tray.icon.set_icon(tray_mark::image(palette, px()).try_into().ok());
+        if let Ok(icon) = tray_mark::image(palette, px()).try_into() {
+            let _ = tray.icon.set_icon(Some(icon));
+        }
     });
+}
+
+/// What tray-icon does not tell: it says nothing when Windows refuses the icon
+#[cfg(windows)]
+mod shell {
+    use tauri::{AppHandle, Manager};
+    use windows_sys::Win32::UI::Shell::{
+        NIF_GUID, NIF_STATE, NIM_ADD, NIM_DELETE, NIS_HIDDEN, NOTIFYICONDATAW, Shell_NotifyIconW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+    use windows_sys::core::{GUID, w};
+
+    pub fn has_taskbar() -> bool {
+        !unsafe { FindWindowW(w!("Shell_TrayWnd"), std::ptr::null()) }.is_null()
+    }
+
+    /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy
+    pub fn takes(app: &AppHandle, guid: u128) -> bool {
+        let Some(owner) = app.get_webview_window(crate::desktop::MAIN).and_then(|window| window.hwnd().ok()) else { return false };
+        let icon = NOTIFYICONDATAW {
+            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: owner.0 as _,
+            uFlags: NIF_GUID | NIF_STATE,
+            dwState: NIS_HIDDEN,
+            dwStateMask: NIS_HIDDEN,
+            guidItem: GUID::from_u128(guid),
+            ..Default::default()
+        };
+        let is_taken = unsafe { Shell_NotifyIconW(NIM_ADD, &icon) } != 0;
+        if is_taken {
+            unsafe { Shell_NotifyIconW(NIM_DELETE, &icon) };
+        } else {
+            log::warn!("tray icon: Windows refused its GUID, it goes by the path of the app");
+        }
+        is_taken
+    }
+}
+
+#[cfg(not(windows))]
+mod shell {
+    pub fn has_taskbar() -> bool {
+        true
+    }
+
+    pub fn takes(_app: &tauri::AppHandle, _guid: u128) -> bool {
+        true
+    }
 }
 
 /// The size of a tray icon in pixels at the screen scale
@@ -183,7 +256,12 @@ mod tests {
 
     #[test]
     fn only_the_store_build_names_its_icon_and_always_the_same() {
-        assert_eq!(guid(true), Some(0xed9e96e4_78be_471b_9c5a_5893f3f61313));
-        assert_eq!(guid(false), None);
+        assert_eq!(guid(true, |_| true), Some(0xed9e96e4_78be_471b_9c5a_5893f3f61313));
+        assert_eq!(guid(false, |_| panic!("another build tried the GUID of the Store build")), None);
+    }
+
+    #[test]
+    fn a_guid_windows_refuses_is_not_used() {
+        assert_eq!(guid(true, |tried| tried != 0xed9e96e4_78be_471b_9c5a_5893f3f61313), None);
     }
 }

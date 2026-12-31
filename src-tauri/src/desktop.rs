@@ -170,14 +170,10 @@ pub fn desktop_state(app: &AppHandle) -> DesktopState {
     }
 }
 
-/// A failure to write the widget settings is logged and counted
-fn save_widget(app: &AppHandle, settings: WidgetSettings) {
-    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::save_widget(app, settings));
-}
-
-/// Show or hide the widget, keep it on top or not: from the UI; the tray menu checkboxes follow
+/// Show or hide the widget, keep it on top or not: from the UI; the tray menu checkboxes follow.
+/// A failure to write the settings is logged and counted
 pub fn set_widget(app: &AppHandle, settings: WidgetSettings) {
-    save_widget(app, settings);
+    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::save_widget(app, settings));
     apply_widget(app, settings);
     tray::check_widget(app, settings);
 }
