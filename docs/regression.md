@@ -444,6 +444,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Right-click menu entries. Claude: the menu opened through the tray window, screenshot.
 - Closing the main window hides it to the tray. Claude: close the window, the process and the tray icon stay.
 - Tray icon colors. Auto: `src-tauri/src/tray_mark.rs`, `src/shared/lib/appearance-tray.test.ts`.
+- The icon stays next to the clock after an update from Microsoft Store. Auto (which build names its icon to Windows): `src-tauri/src/tray.rs` "only_the_store_build_names_its_icon_and_always_the_same". User: after the update to a version later than the first one with the GUID the icon is where it was.
 
 ### Look and feel
 - Theme system, light, dark. Auto: `e2e/ui/app.e2e.ts` "theme: Dark and Light are applied and remembered".
