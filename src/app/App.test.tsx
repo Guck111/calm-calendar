@@ -140,9 +140,9 @@ it("a saved event is told, one without a title too, and nothing before the first
     send("open-draft", { ...DRAFT, title });
     expect(screen.queryByText(/^Saved/)).toBeNull();
     // a region that comes together with its text is often not read
-    const regions = [...document.querySelectorAll("[aria-live]")];
+    const silent = [...document.querySelectorAll("[aria-live]")].filter((region) => !region.textContent);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(regions).toContain(await screen.findByText(words));
+    expect(silent).toContain(await screen.findByText(words));
     cleanup();
   }
 });
@@ -491,8 +491,11 @@ describe("what the window shows", () => {
   it("a blank splash while the sign-in status is on its way", async () => {
     const scope = fork({ handlers: [[fetchStatusFx, () => new Promise(() => {})]] as never });
     const calls = watch(scope, { appStarted });
+    mocks.invoke.mockImplementation(async (command) => ({ ...RUST, update_found: "0.99.0" })[command]);
     const { container } = show(scope);
     expect(calls).toEqual([["appStarted", undefined]]);
+    // an update waits for the first screen too
+    await act(() => new Promise((done) => setTimeout(done)));
     expect(container.textContent).toBe("");
     expect(container.firstElementChild).not.toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
