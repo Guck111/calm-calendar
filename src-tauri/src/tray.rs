@@ -28,7 +28,7 @@ fn made_with_guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool, mak
 
 /// What Windows did not take at the start is offered again until the time is over: the GUID, and an icon by the path that
 /// is not there. Whether the icon has the GUID in the end
-fn settled(time: Duration, pause: Duration, mut with_guid: impl FnMut() -> bool, mut is_there: bool, mut by_path: impl FnMut() -> bool) -> bool {
+fn settled(time: Duration, pause: Duration, mut with_guid: impl FnMut() -> bool, mut is_there: bool, mut add_again: impl FnMut() -> bool) -> bool {
     let end = Instant::now() + time;
     while end.checked_duration_since(Instant::now()).is_some() {
         std::thread::sleep(pause);
@@ -36,7 +36,7 @@ fn settled(time: Duration, pause: Duration, mut with_guid: impl FnMut() -> bool,
             return true;
         }
         if !is_there {
-            is_there = by_path();
+            is_there = add_again();
         }
     }
     false
@@ -91,8 +91,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         let app = app.clone();
         // a thread of its own: a taskbar that does not answer holds each try for seconds
         std::thread::spawn(move || {
-            let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| add_again(&app, Some(guid)));
-            if !settled(Duration::from_secs(60), Duration::from_secs(1), with_guid, is_there, || add_again(&app, None)) {
+            let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| on_main_thread(&app, move |app| add(app, Some(guid))));
+            if !settled(Duration::from_secs(60), Duration::from_secs(1), with_guid, is_there, || on_main_thread(&app, |app| Ok(add_again(app)))) {
                 log::warn!("tray icon: its GUID could not be used, it goes by the path of the app");
             }
         });
@@ -101,26 +101,40 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// From another thread. Not while the app is quitting: its icon is off the screen by then
-fn add_again(app: &AppHandle, guid: Option<u128>) -> bool {
+fn on_main_thread(app: &AppHandle, act: impl FnOnce(&AppHandle) -> tauri::Result<bool> + Send + 'static) -> bool {
     let (tell, told) = std::sync::mpsc::channel();
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let is_there = !handle.state::<crate::quit::Quit>().is_quitting()
-            && add(&handle, guid).inspect_err(|e| log::error!("tray icon: {e}")).unwrap_or(false);
+            && act(&handle).inspect_err(|e| log::error!("tray icon: {e}")).unwrap_or(false);
         let _ = tell.send(is_there);
     });
     told.recv().unwrap_or(false)
+}
+
+/// The same icon, not a new one: by the path Windows knows its place by the number tray-icon gave it. Whether it is there now
+fn add_again(app: &AppHandle) -> bool {
+    TRAY.with_borrow(|tray| {
+        tray.as_ref().is_some_and(|tray| {
+            shell::add_again(&tray.icon);
+            tray.icon.set_icon(picture(app)).is_ok()
+        })
+    })
+}
+
+fn picture(app: &AppHandle) -> Option<tray_icon::Icon> {
+    tray_mark::image(config::load_settings(app).tray_palette, px())
+        .try_into()
+        // an empty place by the clock still opens the menu, an app that did not start has none
+        .inspect_err(|e| log::error!("tray icon: no picture: {e}"))
+        .ok()
 }
 
 /// Whether Windows has the new icon. It takes the place of the one before, but with a GUID only when Windows has it: by
 /// the path it may still be added, when the taskbar comes
 fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<bool> {
     let (menu, checks) = menu(app)?;
-    let picture: Option<tray_icon::Icon> = tray_mark::image(config::load_settings(app).tray_palette, px())
-        .try_into()
-        // an empty place by the clock still opens the menu, an app that did not start has none
-        .inspect_err(|e| log::error!("tray icon: no picture: {e}"))
-        .ok();
+    let picture = picture(app);
     let mut builder = TrayIconBuilder::new()
         .with_tooltip(desktop::app_title(app))
         .with_menu(Box::new(menu))
@@ -245,7 +259,13 @@ mod shell {
     use windows_sys::Win32::UI::Shell::{
         NIF_GUID, NIF_STATE, NIM_ADD, NIM_DELETE, NIS_HIDDEN, NOTIFYICONDATAW, Shell_NotifyIconW,
     };
-    use windows_sys::core::GUID;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{RegisterWindowMessageW, SendMessageW};
+    use windows_sys::core::{GUID, w};
+
+    /// What Windows says to every window when the taskbar comes: tray-icon adds its icon at it
+    pub fn add_again(icon: &tray_icon::TrayIcon) {
+        unsafe { SendMessageW(icon.window_handle() as _, RegisterWindowMessageW(w!("TaskbarCreated")), 0, 0) };
+    }
 
     /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy.
     /// An icon that could not be taken away keeps the GUID, so it is no longer free. Any thread may call it
@@ -264,6 +284,8 @@ mod shell {
 
 #[cfg(not(windows))]
 mod shell {
+    pub fn add_again(_icon: &tray_icon::TrayIcon) {}
+
     pub fn takes(_app: &tauri::AppHandle, _guid: u128) -> bool {
         true
     }
@@ -310,12 +332,12 @@ mod tests {
             let (is_taken, is_confirmed) = answers.next().unwrap();
             made_with_guid(true, |_| is_taken, |_| is_confirmed)
         };
-        assert!(settled(MINUTE, Duration::ZERO, with_guid, true, || panic!("an icon that is there was made anew")));
+        assert!(settled(MINUTE, Duration::ZERO, with_guid, true, || panic!("an icon that is there was added again")));
         assert_eq!(answers.next(), None);
     }
 
     #[test]
-    fn an_icon_by_the_path_that_is_not_there_is_made_anew_until_it_is() {
+    fn an_icon_by_the_path_that_is_not_there_is_added_again_until_it_is() {
         let mut guid = [false, false, false, true].into_iter();
         let mut path = [false, true].into_iter();
         assert!(settled(MINUTE, Duration::ZERO, || guid.next().unwrap(), false, || path.next().unwrap()));
