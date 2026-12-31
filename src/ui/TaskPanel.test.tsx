@@ -945,6 +945,19 @@ describe("typed text", () => {
       expect(newTask().value).toBe("");
     });
 
+    it("a new task that comes back expands its collapsed list", async () => {
+      let refuse!: (error: unknown) => void;
+      const { now, accountsAre } = await signing([bank, tap], [mine, home], [[createTaskFx, () => new Promise((_, no) => (refuse = no))]]);
+      now.accounts = [...mail(false)];
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      await click(screen.getByRole("button", { name: "Home" }));
+      await act(async () => refuse({ kind: "not_signed_in", message: "Sign in again" }));
+      await accountsAre(...mail(true));
+      expect(screen.getByRole("button", { name: /^Home/ }).getAttribute("aria-expanded")).toBe("true");
+      expect(newTask().value).toBe("Water the plants");
+    });
+
     it("a new subtask is back in its line under its task", async () => {
       const { accountsAre } = await expired();
       await click(button("Fix the tap"));
@@ -1388,6 +1401,36 @@ describe("a collapsed list", () => {
     expect(sent.patches).toEqual([expect.objectContaining({ notes: "The one in the kitchen" })]);
     await fold();
     expect(screen.queryByRole("textbox", { name: "Notes" })).toBeNull();
+  });
+
+  // a sign-in resumed it while the focus was elsewhere: leaving it cannot add what is typed
+  it("adds a typed subtask of a line that never had the focus", async () => {
+    const { scope } = await show();
+    await act(() => allSettled(lineTyped, { scope, params: { id: tap.key, account: ME, text: "Buy a washer" } }));
+    arrow().focus();
+    await act(() => allSettled(subtaskResumed, { scope, params: tap.key }));
+    expect(document.activeElement).toBe(arrow());
+    await fold();
+    expect(scope.getState($typedLines)).toEqual({});
+    expect(within(list("My Tasks")).queryByRole("textbox", { name: "New subtask", hidden: true })).toBeNull();
+    await fold();
+    expect(screen.getByRole("button", { name: "Buy a washer" })).toBeTruthy();
+  });
+
+  it("a held Enter does not press its arrow again", async () => {
+    await show();
+    // false: the browser is told not to click
+    expect(fireEvent.keyDown(arrow(), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(arrow(), { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(arrow(), { key: "a", repeat: true })).toBe(true);
+  });
+
+  it("stays collapsed when a completed task is opened from its day", async () => {
+    const { scope } = await show();
+    await fold();
+    renderIn(scope, <TaskChip task={rent} />);
+    await click(button("Pay the rent"));
+    expect(arrow().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("is expanded when one of its tasks is opened from its day", async () => {
