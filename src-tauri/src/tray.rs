@@ -208,15 +208,13 @@ mod shell {
     /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy
     pub fn takes(app: &AppHandle, guid: u128) -> bool {
         let Some(owner) = app.get_webview_window(crate::desktop::MAIN).and_then(|window| window.hwnd().ok()) else { return false };
-        let icon = NOTIFYICONDATAW {
-            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: owner.0 as _,
-            uFlags: NIF_GUID | NIF_STATE,
-            dwState: NIS_HIDDEN,
-            dwStateMask: NIS_HIDDEN,
-            guidItem: GUID::from_u128(guid),
-            ..Default::default()
-        };
+        let mut icon: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+        icon.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+        icon.hWnd = owner.0 as _;
+        icon.uFlags = NIF_GUID | NIF_STATE;
+        icon.dwState = NIS_HIDDEN;
+        icon.dwStateMask = NIS_HIDDEN;
+        icon.guidItem = GUID::from_u128(guid);
         let is_taken = unsafe { Shell_NotifyIconW(NIM_ADD, &icon) } != 0;
         if is_taken {
             unsafe { Shell_NotifyIconW(NIM_DELETE, &icon) };
