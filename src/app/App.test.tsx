@@ -71,6 +71,7 @@ const RUST: Record<string, unknown> = {
   get_settings: {},
   stats_notice: false,
   store_rating_available: false,
+  take_held: [],
   update_found: null,
   update_not_installed: null,
   windows_languages: ["en-GB"],
@@ -84,7 +85,7 @@ const sidePanel = () => screen.queryByRole("region", { name: "Calendars" });
 beforeEach(() => {
   mocks.held = [];
   mocks.invoke.mockImplementation(async (command) => (command === "take_held" ? mocks.held.splice(0) : RUST[command]));
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
   setLang("en");
   localStorage.clear();
@@ -481,8 +482,8 @@ const send = (name: string, payload?: unknown) => act(() => mocks.listeners.get(
 
 /** Ctrl+K and "?": the windows each of them opens, closed again */
 const openWindows = () =>
-  [["k", { ctrlKey: true }], ["?", {}]].flatMap(([key, init]) => {
-    press(key as string, init as KeyboardEventInit);
+  ["k", "?"].flatMap((key) => {
+    press(key, { ctrlKey: key === "k" });
     const names = screen.queryAllByRole("dialog").map((dialog) => dialog.getAttribute("aria-label"));
     press("Escape");
     return names;
@@ -574,7 +575,7 @@ describe("what the window shows", () => {
     [CARDS[2], { rust: { windows_languages: ["ko-KR"] } }],
     [CARDS[3], { rust: { store_rating_available: true } }],
   ])("the card “%s” in the corner once signed in, and not among the examples", async (name, due: { welcome?: boolean; calm?: boolean; rust?: object }) => {
-    const answers: Record<string, unknown> = { ...RUST, take_held: [], ...due.rust };
+    const answers: Record<string, unknown> = { ...RUST, ...due.rust };
     mocks.invoke.mockImplementation(async (command) => answers[command]);
     const shown = async (account: string) => {
       localStorage.clear();
@@ -844,7 +845,7 @@ describe("messages from other windows", () => {
     const heard: number[] = [];
     mocks.invoke.mockImplementation(async (command) => {
       if (command === "take_held") heard.push(["open-date", "open-draft", "open-tasks"].filter((name) => mocks.listeners.has(name)).length);
-      return command === "take_held" ? [] : RUST[command];
+      return RUST[command];
     });
     show(await signedInApp());
     expect(heard).toEqual([3]);
