@@ -22,6 +22,7 @@ import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/task
 import { tasksShareAsked } from "@/model/tasks-shared";
 import { retryClicked, retryFx } from "@/model/sync";
 import { $undo, undoDismissed } from "@/model/undo-bar";
+import { $welcomeOpen } from "@/model/welcome";
 import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "@/model/view";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -75,9 +76,8 @@ const RUST: Record<string, unknown> = {
   windows_languages: ["en-GB"],
 };
 
-/** the cards in the corner, in the order they give the place to each other */
+/** the cards in the corner; one of them is on screen at a time */
 const CARDS = ["What else Calm Calendar can do", "A new style: Calm", "이제 한국어를 지원합니다", "Enjoying Calm Calendar?"];
-const card = () => screen.queryByRole("complementary", { name: new RegExp(CARDS.join("|").replaceAll("?", "\\?")) });
 const signInScreen = () => screen.queryByRole("heading", { name: "Calm Calendar", level: 1 });
 const sidePanel = () => screen.queryByRole("region", { name: "Calendars" });
 
@@ -170,8 +170,12 @@ describe("the preview", () => {
     expect(intro()).toBeTruthy();
     close();
     expect(intro()).toBeNull();
-    expect(screen.getByRole("button", { name: "This is an example · Sign in with Google" })).toBeTruthy();
-    expect(card()).toBeNull();
+    const calendar = within(screen.getByRole("main"));
+    const toolbar = calendar.getByRole("tablist", { name: "View" });
+    const bar = calendar.getByRole("button", { name: "This is an example · Sign in with Google" });
+    const today = calendar.getByRole("button", { current: "date" });
+    expect(toolbar.compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(bar.compareDocumentPosition(today)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     unmount();
     show(scope);
     expect(intro()).toBeNull();
@@ -564,16 +568,26 @@ describe("what the window shows", () => {
     expect(screen.getByText("Call")).toBeTruthy();
   });
 
-  it("the cards in the corner one after another, once signed in", async () => {
-    localStorage.setItem("calm.calmHint", "true");
-    mocks.invoke.mockImplementation(async (command) => ({ ...RUST, take_held: [], store_rating_available: true, windows_languages: ["ko-KR"] })[command]);
-    show(await appScope({ values: [[$ratingState, { since: "2026-01-01", answered: false }]] }));
-    for (const name of CARDS) {
-      const shown = await screen.findByRole("complementary", { name });
-      fireEvent.click(within(shown).getAllByRole("button")[0]);
-      expect(screen.queryByRole("complementary", { name })).toBeNull();
-    }
-    expect(card()).toBeNull();
+  it.each([
+    [CARDS[0], { welcome: true }],
+    [CARDS[1], { calm: true }],
+    [CARDS[2], { rust: { windows_languages: ["ko-KR"] } }],
+    [CARDS[3], { rust: { store_rating_available: true } }],
+  ])("the card “%s” in the corner once signed in, and not among the examples", async (name, due: { welcome?: boolean; calm?: boolean; rust?: object }) => {
+    const answers: Record<string, unknown> = { ...RUST, take_held: [], ...due.rust };
+    mocks.invoke.mockImplementation(async (command) => answers[command]);
+    const shown = async (account: string) => {
+      localStorage.clear();
+      localStorage.setItem("calm.calmHint", String(due.calm ?? false));
+      show(await appScope({ accounts: [account], values: [[$welcomeOpen, due.welcome ?? false], [$ratingState, { since: "2026-01-01", answered: false }]] }));
+      // each card is decided by an answer of Rust
+      await act(() => new Promise((done) => setTimeout(done)));
+      const names = CARDS.filter((title) => screen.queryByRole("complementary", { name: title }));
+      cleanup();
+      return names;
+    };
+    expect(await shown(ME)).toEqual([name]);
+    expect(await shown("demo")).toEqual([]);
   });
 
   it.each([
