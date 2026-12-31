@@ -349,7 +349,10 @@ describe("in a browser, where no main window answers", () => {
     clearCache();
     vi.mocked(googleRequest).mockImplementation(request as typeof googleRequest);
     listCalendars.mockResolvedValue([calendar("team"), calendar("home")]);
-    listEvents.mockImplementation(async (id) => [event(`from ${id.split("\u0000")[1]}`, undefined, ME, { calendarId: id })]);
+    listEvents.mockImplementation(async (id) => {
+      const [account, name] = id.split("\u0000");
+      return [event(`from ${name}`, undefined, account, { calendarId: id })];
+    });
   });
   const ranges = () => listEvents.mock.calls.map(([, range]) => [range.start, range.end]);
 

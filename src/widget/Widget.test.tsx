@@ -439,6 +439,7 @@ describe("quick add in the widget", () => {
     mocks.google.mockReturnValueOnce(new Promise((done) => (answer = done)));
     addQuickly();
     await flush();
+    expect(addedIn(mocks.google.mock.calls)).toHaveLength(2);
     cleanup();
     answer(raw);
     await flush();

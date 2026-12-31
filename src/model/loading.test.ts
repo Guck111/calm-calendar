@@ -461,7 +461,7 @@ describe("a calendar Google refuses for a while", () => {
 
   it("a series that lost its rule is one event while Google refuses its calendar", async () => {
     const { scope, refused, shown } = await loadedOnce();
-    const days = [9, 14].map((h) => ev(`s_${h}`, mine.id, mine.account, h, { ...today, id: `s_${h}`, recurringEventId: "s", iCalUID: "s@g", start: noon(h), end: noon(h + 1) }));
+    const days = [9, 14].map((h) => ev(`s_${h}`, mine.id, mine.account, h, { ...today, id: `s_${h}`, recurring: true, recurringEventId: "s", iCalUID: "s@g", start: noon(h), end: noon(h + 1) }));
     listEvents.mockImplementation(async (id) => {
       if (refused.has(id)) throw busy;
       return id === mine.id ? days : [];

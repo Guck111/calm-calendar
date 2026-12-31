@@ -601,6 +601,8 @@ describe("what the window shows", () => {
     const calendar = within(screen.getByRole("main"));
     expect(calendar.queryAllByRole("button", { name: /^\w+day, / })).toHaveLength(days);
     expect(calendar.queryAllByText(/^\d+(:00)?\s?[AP]M$/).length > 0).toBe(hasHours);
+    // the schedule has neither: it says that it has no events
+    expect(calendar.queryByText("No events on these days") !== null).toBe(view === "agenda");
   });
 });
 

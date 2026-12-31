@@ -80,8 +80,8 @@ afterEach(() => {
   for (const { name } of [...page.attributes]) page.removeAttribute(name);
 });
 
-/** Starts the page at the address and waits for its first drawing */
-const open = async (search: string) => {
+/** Starts the page at the address */
+const start = async (search: string) => {
   window.history.replaceState(null, "", `/${search}`);
   emptyPage();
   mockWindows("main");
@@ -100,6 +100,11 @@ const open = async (search: string) => {
   });
   drawing.observe(root(), { childList: true });
   await import("./main");
+};
+
+/** Starts the page and waits for its first drawing */
+const open = async (search: string) => {
+  await start(search);
   await waitFor(() => expect(firstSeen).toBeDefined());
 };
 
@@ -240,6 +245,15 @@ describe("before anything is on the screen", () => {
     }, 30));
     await open("");
     expect(names().filter((name) => ["deletions read", "drawn"].includes(name))).toEqual(["deletions read", "drawn"]);
+  });
+
+  it("the main window answers the end of the app while the disk with the deletions does not answer", async () => {
+    rust.mine_read = () => new Promise(() => {});
+    void start("");
+    await waitFor(() => expect(names()).toContain("mine_read"));
+    await emit("quit-asked");
+    await waitFor(() => expect(names()).toContain("quit_ready"));
+    expect(names()).not.toContain("drawn");
   });
 
   it("the main window does not wait for the deletions that cannot be read", async () => {

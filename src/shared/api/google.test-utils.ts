@@ -6,14 +6,23 @@ import { REMIND_IN_QUIET_KEY, type RawEvent, toCalendarEvent } from "./google-ev
 import { calendarRef, splitRef } from "./ref";
 import type { Calendar, CalendarEvent } from "./types";
 
+/** key and alsoIn are not Google's: the app makes them itself */
+const lostFields = ({ key: _key, alsoIn: _alsoIn, ...written }: CalendarEvent, read: CalendarEvent | null): string[] =>
+  Object.entries(written).filter(([field, value]) => value !== undefined && JSON.stringify(value) !== JSON.stringify(read?.[field as keyof CalendarEvent])).map(([field]) => field);
+
 const rawEvent = (e: CalendarEvent): RawEvent => {
   const time = (at: Date) => (e.allDay ? { date: toDateKey(at) } : { dateTime: at.toISOString() });
-  return {
+  const raw: RawEvent = {
     id: e.id, iCalUID: e.iCalUID, summary: e.title, start: time(e.start), end: time(e.end),
     recurringEventId: e.recurringEventId, originalStartTime: e.originalStart, attendees: e.attendees,
+    ...(Array.isArray(e.reminders) ? { reminders: { useDefault: false, overrides: e.reminders.map((minutes) => ({ method: "popup", minutes })) } } : {}),
     ...(e.organizerSelf === false ? { organizer: { email: "boss@x" } } : {}),
     ...(e.remindInQuiet ? { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: "1" } } } : {}),
   };
+  const lost = lostFields(e, toCalendarEvent(e.calendarId, raw));
+  // or a test of such a field would check nothing
+  if (lost.length) throw new Error(`the Google of the tests does not give back ${lost.join(", ")} of "${e.title}": write it in rawEvent`);
+  return raw;
 };
 
 /** the event as the app has it once it is read */

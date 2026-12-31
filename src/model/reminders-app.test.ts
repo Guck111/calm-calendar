@@ -364,7 +364,7 @@ describe("schedule sent to the app", () => {
       const [me, work] = ["me@x", "work@x"].map((account) => ({ id: calendarRef(account, account), googleId: account, account, selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
       const minutes = { [me.id]: earlier, [work.id]: earlier };
       listEvents.mockImplementation(async (id, range) =>
-        [ev(minutes[id], { id: "m", iCalUID: "m@g", calendarId: id })].filter((e) => e.start < range.end && e.end > range.start));
+        [ev(minutes[id], { id: "m", iCalUID: "m@g", calendarId: id, account: splitRef(id).account })].filter((e) => e.start < range.end && e.end > range.start));
       const send = vi.fn(async (_: { events: CalendarEvent[] }) => 0);
       let copiesThere = () => {};
       const scope = fork({ handlers: [
