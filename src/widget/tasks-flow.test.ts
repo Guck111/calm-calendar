@@ -73,12 +73,13 @@ const workToday = task("Work today", "2026-11-11", list("work").id);
 const fromMain = [overdue, today, tomorrow, later, workToday];
 
 const google = vi.mocked(googleRequest);
+type Asked = [account: string, method: string, path: string, query?: Record<string, string>, body?: Record<string, unknown>];
 /** Google has these tasks, and no calendars */
 const has = (...tasks: Task[]) => {
   const lists = { [ME]: ["home", "work"].map((id) => ({ id, title: id })), demo: [{ id: "home", title: "home" }] };
   const inLists: Record<string, Record<string, unknown>[]> = {};
   for (const { id, title, due, position, listId } of tasks) (inLists[splitRef(listId).googleId] ??= []).push({ id, title, position, status: "needsAction", ...(due ? { due: dueToApi(due) } : {}) });
-  google.mockImplementation((async (account: string, method: string, path: string, query: Record<string, string> = {}, body?: Record<string, unknown>) =>
+  google.mockImplementation((async (...[account, method, path, query = {}, body]: Asked) =>
     (path.startsWith("/tasks/") ? memoryTasks(inLists, lists, () => 1, account, method, path, query, body) : { items: [] })) as typeof googleRequest);
 };
 /** what Google was asked to change */
