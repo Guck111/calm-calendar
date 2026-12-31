@@ -1,223 +1,314 @@
 // @vitest-environment jsdom
-// One page for every window: ?window= picks what it draws; looks and language are set up before the first render
-import type { ReactElement } from "react";
+// One page for every window: ?window= picks what it draws. The real page starts here with every module of the app; only
+// Rust, on the other side of Tauri's bridge, and what jsdom lacks are replaced. So the tests know the text on the
+// screen, the attributes of <html> the styles read, the storage, and the commands and events shared with Rust, no module
+import { cleanup, configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyPage } from "./page.test-utils";
 
-const { mocks, step } = vi.hoisted(() => {
-  const mocks = {
-    render: vi.fn(),
-    createRoot: vi.fn(),
-    setup: [] as string[],
-    isMineShut: false,
-    App: () => null,
-    Widget: () => null,
-    AlertWindow: () => null,
-    AgendaWindow: () => null,
-    QuickWindow: () => null,
-    SettingsWindow: () => null,
-  };
-  /** a setup call that only records itself */
-  const step =
-    (name: string, result?: unknown) =>
-    (...args: unknown[]) => {
-      mocks.setup.push(args.length ? `${name}(${args.join()})` : name);
-      return result;
-    };
-  return { mocks, step };
-});
+// a busy computer needs more than the usual second to draw a whole window
+configure({ asyncUtilTimeout: 10_000 });
 
-vi.mock("react-dom/client", () => ({ createRoot: mocks.createRoot }));
-vi.mock("./app/App", () => ({ App: mocks.App }));
-vi.mock("./widget/Widget", () => ({ Widget: mocks.Widget }));
-vi.mock("./alert/AlertWindow", () => ({ AlertWindow: mocks.AlertWindow }));
-vi.mock("./agenda/AgendaWindow", () => ({ AgendaWindow: mocks.AgendaWindow }));
-vi.mock("./quick/QuickWindow", () => ({ QuickWindow: mocks.QuickWindow }));
-vi.mock("./settings/SettingsWindow", () => ({ SettingsWindow: mocks.SettingsWindow }));
-vi.mock("./shared/lib/log", async (real) => ({ ...(await real<object>()), catchUnhandled: step("catchUnhandled") }));
-vi.mock("./shared/lib/glass", () => ({ initGlass: step("initGlass") }));
-vi.mock("./shared/lib/theme", () => ({
-  readTheme: step("readTheme", "dark"),
-  applyTheme: step("applyTheme"),
-  followTheme: step("followTheme"),
-}));
-vi.mock("./shared/api/install", () => ({ readFirstRun: Object.assign(async () => false, { toString: () => "readFirstRun" }) }));
-vi.mock("./shared/api/quit", () => ({ answerQuit: step("answerQuit"), onQuit: () => {} }));
-vi.mock("./shared/api/mine", () => ({
-  readMine: async () => {
-    mocks.setup.push("readMine");
-    if (mocks.isMineShut) throw new Error("shut");
-    return [];
-  },
-}));
-vi.mock("./shared/api/feeds", () => ({ dropRemovedFeeds: step("dropRemovedFeeds") }));
-vi.mock("./shared/lib/appearance", () => ({
-  startingAppearance: (...args: unknown[]) => {
-    step("startingAppearance")(...args);
-    return new Promise((answer) => setTimeout(() => answer(step("answered", "soft")()), 0));
-  },
-  applyAppearance: step("applyAppearance"),
-  followAppearance: step("followAppearance"),
-  syncTrayIcon: step("syncTrayIcon", Promise.resolve()),
-  syncSolidMain: step("syncSolidMain", Promise.resolve()),
-}));
-vi.mock("./model/ui-sound", () => ({ followUiSound: step("followUiSound") }));
-vi.mock("./shared/i18n", async (real) => ({
-  ...(await real<object>()),
-  followLang: step("followLang"),
-  followFormat: step("followFormat"),
-  syncLangToRust: step("syncLangToRust", Promise.resolve()),
-}));
+type Command = { name: string; args: unknown };
 
-beforeEach(() => {
-  document.body.innerHTML = '<div id="root"></div>';
-  mocks.setup.length = 0;
-  // the pages of the tests before still draw themselves when the language changes
-  mocks.render = vi.fn();
-  mocks.createRoot.mockClear().mockImplementation(() => ({ render: mocks.render }));
-});
-afterEach(() => {
-  vi.unstubAllEnvs();
-  window.history.replaceState(null, "", "/");
-  delete document.documentElement.dataset.window;
-});
-
-/** open the page at the address; what it rendered: the window and whether its error screen is compact */
-const open = async (search: string) => {
-  window.history.replaceState(null, "", `/${search}`);
-  mocks.render.mockClear();
-  mocks.createRoot.mockClear();
-  vi.resetModules();
-  await import("./main");
-  const { StrictMode } = await import("react");
-  const { ErrorBoundary } = await import("./ui/ErrorBoundary");
-  expect(mocks.createRoot).toHaveBeenCalledWith(document.getElementById("root"));
-  expect(mocks.render).toHaveBeenCalledOnce();
-  const strict = mocks.render.mock.calls[0][0] as ReactElement<{ children: ReactElement<{ compact: boolean; children: ReactElement }> }>;
-  expect(strict.type).toBe(StrictMode);
-  const boundary = strict.props.children;
-  expect(boundary.type).toBe(ErrorBoundary);
-  return { Root: boundary.props.children.type, compact: boundary.props.compact };
+const page = document.documentElement;
+const root = () => document.getElementById("root") as HTMLElement;
+const store = (settings: Record<string, unknown>) => {
+  for (const [key, value] of Object.entries(settings)) localStorage.setItem(`calm.${key}`, JSON.stringify(value));
 };
 
-describe("the page", () => {
-  it.each([
-    ["", "main", mocks.App, false],
-    ["?window=main", "main", mocks.App, false],
-    ["?window=unknown", "main", mocks.App, false],
-    ["?window=widget", "widget", mocks.Widget, true],
-    ["?window=alert", "alert", mocks.AlertWindow, true],
-    ["?window=agenda", "agenda", mocks.AgendaWindow, true],
-    ["?window=quick", "quick", mocks.QuickWindow, true],
-    ["?window=settings", "settings", mocks.SettingsWindow, true],
-  ])("at '%s' is the %s window", async (search, kind, Window, compact) => {
-    expect(await open(search)).toEqual({ Root: Window, compact });
-    expect(document.documentElement.dataset.window).toBe(kind);
+/** what Rust was asked for by the page, in order; "drawn" is where the first thing came to the screen */
+let asked: Command[] = [];
+/** what Rust answers; a function is called for the answer */
+let rust: Record<string, unknown> = {};
+/** <html> and the text of the window as they first came to the screen */
+let firstSeen: { html: DOMStringMap; lang: string; text: string } | undefined;
+
+const names = () => asked.map(({ name }) => name);
+const argsOf = (command: string) => asked.filter(({ name }) => name === command).map(({ args }) => args);
+const logged = () => argsOf("log_message").map((args) => (args as { message: string }).message);
+
+/** The page of a test before hears no keys and messages of the next one */
+const closings: (() => void)[] = [];
+const closeWithTest = (target: Window | Document) => {
+  const listen = target.addEventListener.bind(target);
+  vi.spyOn(target, "addEventListener").mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+    listen(type, listener, options);
+    closings.push(() => target.removeEventListener(type, listener, options));
+  });
+};
+
+beforeEach(() => {
+  // the page takes its language from the settings, as the app does, and not the one other tests are written in
+  vi.stubEnv("MODE", "production");
+  store({ lang: "en", timeFormat: "24h", demoIntro: true, appearance: { style: "calm", accent: "scarlet" } });
+  closeWithTest(window);
+  closeWithTest(document);
+  asked = [];
+  firstSeen = undefined;
+  const start = Date.now() + 60_000;
+  rust = {
+    // nobody is signed in: the calendar shows its examples
+    auth_status: { client_source: "file", accounts: [] },
+    demo_generation: 0,
+    demo_read: [0, null, 0],
+    demo_write: true,
+    first_run: false,
+    get_alerts: [{ key: "sync", title: "Design sync", start, end: start + 1_800_000 }],
+    get_desktop: { widget: false, on_top: false, autostart: false },
+    get_settings: {},
+    mine_read: [],
+    stats_notice: false,
+    store_rating_available: false,
+    take_held: [],
+    update_found: null,
+    update_not_installed: null,
+    windows_languages: ["en-GB"],
+  };
+});
+afterEach(() => {
+  cleanup();
+  closings.splice(0).forEach((close) => close());
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  window.history.replaceState(null, "", "/");
+  for (const { name } of [...page.attributes]) page.removeAttribute(name);
+});
+
+/** Starts the page at the address and waits for its first drawing */
+const open = async (search: string) => {
+  window.history.replaceState(null, "", `/${search}`);
+  emptyPage();
+  mockWindows("main");
+  const askedHere = asked;
+  mockIPC(async (name, args) => {
+    askedHere.push({ name, args });
+    const answer = rust[name];
+    const answered: unknown = await (typeof answer === "function" ? (answer as () => unknown)() : answer);
+    // the test is over: its page goes no further, or it would write into the storage of the next one
+    return askedHere === asked ? answered : new Promise(() => {});
+  }, { shouldMockEvents: true });
+  const drawing = new MutationObserver(() => {
+    drawing.disconnect();
+    asked.push({ name: "drawn", args: undefined });
+    firstSeen = { html: { ...page.dataset }, lang: page.lang, text: root().textContent };
+  });
+  drawing.observe(root(), { childList: true });
+  await import("./main");
+  await waitFor(() => expect(firstSeen).toBeDefined());
+};
+
+/** a setting chosen in another window: it is in the storage they share, and the windows are told */
+const chosenElsewhere = async (settings: Record<string, unknown>, message: string) => {
+  store(settings);
+  await emit(message);
+};
+
+const mainQuickAdd = () => screen.findByRole("textbox", { name: "Quick add an event" });
+
+/** the small windows, and what only this one of them has */
+const SMALL = [
+  ["widget", () => screen.findByRole("button", { name: /^\d\d:\d\d, Open calendar$/ })],
+  ["alert", () => screen.findByRole("heading", { name: "Design sync" })],
+  ["agenda", () => screen.findByRole("heading", { name: /^Tomorrow/ })],
+  // pressed until it is heard: the window listens to its keys a moment after it is drawn
+  ["quick", () => waitFor(() => {
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(names()).toContain("hide_quick");
+  })],
+  ["settings", () => screen.findByRole("dialog", { name: "Settings" })],
+] as const;
+
+describe("the address", () => {
+  it.each(["", "?window=main", "?window=unknown"])("'%s' opens the main window", async (search) => {
+    await open(search);
+    await mainQuickAdd();
+    expect(page.dataset.window).toBe("main");
   });
 
-  it.each(["", "?window=widget", "?window=settings"])("at '%s' keeps Tab inside a window over the page", async (search) => {
-    await open(search);
-    document.body.insertAdjacentHTML("beforeend", '<div role="dialog" aria-modal="true"><button type="button">Close</button></div>');
-    // the page has loaded its modules anew
-    const { openLayer } = await import("./ui/layers");
-    const close = openLayer(document.body.lastElementChild as HTMLElement, () => {});
-    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
-    document.body.dispatchEvent(tab);
-    expect(tab.defaultPrevented).toBe(true);
-    expect(document.activeElement?.textContent).toBe("Close");
-    close();
+  it.each(SMALL)("?window=%s opens its own window", async (kind, isShown) => {
+    await open(`?window=${kind}`);
+    await isShown();
+    expect(page.dataset.window).toBe(kind);
   });
+});
 
-  it.each(["", "?window=widget", "?window=quick", "?window=settings", "?window=agenda", "?window=alert"])("at '%s' keeps a press with the control where it began", async (search) => {
-    await open(search);
-    const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
-    document.body.dispatchEvent(held);
-    expect(held.defaultPrevented).toBe(true);
-  });
+describe.each(["main", ...SMALL.map(([kind]) => kind)])("the %s window", (kind) => {
+  it("keeps a held key with the control where it began, and the keys of an input method from every handler", async () => {
+    await open(`?window=${kind}`);
+    expect(fireEvent.keyDown(document.body, { key: "Enter", repeat: true })).toBe(false);
 
-  it.each(["", "?window=widget", "?window=quick", "?window=settings", "?window=agenda", "?window=alert"])("at '%s' keeps the keys of an input method from every handler", async (search) => {
-    await open(search);
     const heard = vi.fn();
     const field = document.body.appendChild(document.createElement("input"));
     field.addEventListener("keydown", heard);
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }));
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
     expect(heard).not.toHaveBeenCalled();
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    // held on after the word is confirmed, the key still belongs to the field
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(true);
     expect(heard).toHaveBeenCalledOnce();
   });
 
-  it("sets up the looks, the language and the date format before the first render; only the main window tells Rust the language, the tray palette and whether its background is solid and cleans up after removed subscriptions", async () => {
-    mocks.render.mockImplementation(() => mocks.setup.push("render"));
-    await open("");
-    expect(mocks.setup).toEqual([
-      "catchUnhandled",
-      "readTheme",
-      "applyTheme(dark)",
-      "followTheme",
-      "startingAppearance(readFirstRun)",
-      "answered",
-      "applyAppearance(soft)",
-      "followAppearance",
-      "followUiSound",
-      "answerQuit",
-      "initGlass",
-      "followLang",
-      "followFormat",
-      "syncLangToRust",
-      "syncTrayIcon(soft)",
-      "syncSolidMain(soft)",
-      "dropRemovedFeeds",
-      "readMine",
-      "render",
-    ]);
-    mocks.setup.length = 0;
-    await open("?window=widget");
-    expect(mocks.setup).not.toContain("syncLangToRust");
-    expect(mocks.setup).not.toContain("syncTrayIcon(soft)");
-    expect(mocks.setup).not.toContain("syncSolidMain(soft)");
-    expect(mocks.setup).not.toContain("dropRemovedFeeds");
-    expect(mocks.setup).not.toContain("readMine");
-    expect(mocks.setup).toContain("followLang");
-    expect(mocks.setup).toContain("followFormat");
-    expect(mocks.setup).toContain("answerQuit");
-  });
-
-  it("opens the main window also when the waiting deletions are not read", async () => {
-    mocks.isMineShut = true;
-    await open("");
-    mocks.isMineShut = false;
-    expect(mocks.setup).toContain("readMine");
-    expect(mocks.render).toHaveBeenCalled();
-  });
-
-  it("draws the same window again in place when the language or a format changes", async () => {
-    const { Root } = await open("?window=widget");
-    const i18n = await import("./shared/i18n");
-    i18n.saveFormatSetting({ timeFormat: i18n.uses12h() ? "24h" : "12h" });
-    expect(mocks.createRoot).toHaveBeenCalledOnce();
-    expect(mocks.render).toHaveBeenCalledTimes(2);
-    const drawn = mocks.render.mock.calls.map(([strict]) => strict.props.children as ReactElement<{ children: ReactElement }>);
-    expect(drawn[1].props.children.type).toBe(Root);
-    expect(drawn[1]).not.toBe(drawn[0]);
-    expect(drawn[1].props.children).not.toBe(drawn[0].props.children);
-    expect(drawn.map((b) => [b.key, b.props.children.key])).toEqual([[null, null], [null, null]]);
-    localStorage.clear();
-  });
-
-  it("breaks on purpose at ?crash=1 in development, so autotests can see the error screen", async () => {
+  it("offers to restart when it cannot be drawn: ?crash=1 breaks it in development", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubEnv("DEV", true);
-    const { Root, compact } = await open("?window=widget&crash=1");
-    expect(compact).toBe(true);
-    expect(Root).not.toBe(mocks.Widget);
-    expect(() => (Root as () => never)()).toThrow("test crash (?crash=1)");
+    await open(`?window=${kind}&crash=1`);
+    const failure = within(await screen.findByRole("alert"));
+    expect(failure.getByRole("heading", { name: "Something went wrong" })).toBeTruthy();
+    expect(failure.getByRole("button", { name: "Restart window" })).toBeTruthy();
+    // the small windows have no room for more than that
+    expect(failure.queryByText(/^This window could not be drawn/) === null).toBe(kind !== "main");
+    expect(logged()).toContainEqual(expect.stringContaining("test crash (?crash=1)"));
+  });
+});
+
+describe.each(["main", "widget"])("the %s window", (kind) => {
+  it("writes the errors nobody handled to the log", async () => {
+    await open(`?window=${kind}`);
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("broken script") }));
+    window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason: new Error("broken promise") }));
+    expect(logged()).toContainEqual(expect.stringContaining("broken script"));
+    expect(logged()).toContainEqual(expect.stringContaining("broken promise"));
   });
 
-  it("never breaks on purpose in a release build", async () => {
-    vi.stubEnv("DEV", false);
-    expect((await open("?crash=1")).Root).toBe(mocks.App);
+  it("answers the end of the app", async () => {
+    await open(`?window=${kind}`);
+    expect(names()).not.toContain("quit_ready");
+    await emit("quit-asked");
+    await waitFor(() => expect(names()).toContain("quit_ready"));
   });
 
-  it("draws the window as usual in development without ?crash", async () => {
-    vi.stubEnv("DEV", true);
-    expect((await open("?window=quick")).Root).toBe(mocks.QuickWindow);
+  it("takes the theme, the style and the glass chosen in another window", async () => {
+    await open(`?window=${kind}`);
+    await chosenElsewhere({ theme: "dark" }, "theme-changed");
+    await chosenElsewhere({ appearance: { style: "paper" } }, "appearance-changed");
+    expect(page.dataset).toMatchObject({ theme: "dark", style: "paper" });
+    expect(page.dataset).not.toHaveProperty("glass");
+    await emit("glass-changed", { glass: true, widget_glass: true });
+    expect(page.dataset).toHaveProperty("glass");
   });
+});
+
+describe("the focus of the keyboard", () => {
+  it.each([
+    ["main", "Sign in"],
+    ["settings", "Settings"],
+  ])("stays inside the dialog over the page in the %s window", async (kind, name) => {
+    store({ demoIntro: false });
+    await open(`?window=${kind}`);
+    const dialog = await screen.findByRole("dialog", { name: new RegExp(name) });
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.focus();
+    expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(false);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it.each(["widget", "alert", "agenda", "quick"])("goes to what stands next when what had it is gone from the %s window", async (kind) => {
+    await open(`?window=${kind}`);
+    document.body.insertAdjacentHTML("beforeend", "<div><button>First</button><button>Second</button></div>");
+    const first = screen.getByRole("button", { name: "First" });
+    fireEvent.keyDown(first, { key: "Tab" });
+    first.focus();
+    first.remove();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Second"));
+  });
+});
+
+describe("before anything is on the screen", () => {
+  it.each(["", "?window=widget"])("at '%s' the theme, the style, the language and the time format are in place", async (search) => {
+    store({ theme: "dark", appearance: { style: "obsidian", accent: "violet" }, lang: "de", timeFormat: "12h" });
+    await open(search);
+    expect(firstSeen).toMatchObject({ html: { theme: "dark", style: "obsidian", accent: "violet" }, lang: "de" });
+    if (search) expect(firstSeen?.text).toMatch(/\d[AP]M\S*(tag|woch)/);
+  });
+
+  it.each(["", "?window=widget"])("at '%s' a new person's style is known, though Rust takes its time to say who is new", async (search) => {
+    localStorage.removeItem("calm.appearance");
+    rust.first_run = () => new Promise((answer) => setTimeout(() => answer(true), 30));
+    await open(search);
+    expect(firstSeen?.html.style).toBe("calm");
+  });
+
+  it("the main window has read the deletions that wait for Google", async () => {
+    rust.mine_read = () => new Promise((answer) => setTimeout(() => {
+      asked.push({ name: "deletions read", args: undefined });
+      answer([]);
+    }, 30));
+    await open("");
+    expect(names().filter((name) => ["deletions read", "drawn"].includes(name))).toEqual(["deletions read", "drawn"]);
+  });
+
+  it("the main window does not wait for the deletions that cannot be read", async () => {
+    rust.mine_read = () => Promise.reject({ kind: "other", message: "the file is shut" });
+    await open("");
+    await mainQuickAdd();
+    expect(names()).toContain("mine_read");
+  });
+});
+
+describe("what one window does for all", () => {
+  const FEED = { id: "kept", url: "https://example.com/a.ics", name: "Kept", color: "#8e63ce" };
+  beforeEach(() => {
+    store({ feeds: [FEED], "feedCache.kept": "", "feedCache.removed": "" });
+  });
+
+  it("the main window tells Rust the language, the tray icon and its solid background, and cleans up after removed subscriptions", async () => {
+    await open("");
+    await waitFor(() => expect(argsOf("set_language")).toEqual([{ language: "en" }]));
+    expect(argsOf("set_tray_icon")).toContainEqual({ palette: "scarlet" });
+    expect(argsOf("set_solid_main")).toContainEqual({ solid: true });
+    expect(localStorage.getItem("calm.feedCache.kept")).not.toBeNull();
+    expect(localStorage.getItem("calm.feedCache.removed")).toBeNull();
+  });
+
+  it.each(SMALL)("the %s window leaves it to the main one", async (kind, isShown) => {
+    await open(`?window=${kind}`);
+    await isShown();
+    for (const command of ["set_language", "set_tray_icon", "set_solid_main", "mine_read"]) expect(names()).not.toContain(command);
+    expect(localStorage.getItem("calm.feedCache.removed")).not.toBeNull();
+  });
+});
+
+describe("a choice in another window", () => {
+  it("of the language is drawn in place: what is typed stays", async () => {
+    await open("");
+    const input = await mainQuickAdd();
+    fireEvent.change(input, { target: { value: "Dinner" } });
+    await chosenElsewhere({ lang: "de" }, "lang-changed");
+    expect(await screen.findByRole("textbox", { name: "Termin schnell hinzufügen" })).toBe(input);
+    expect((input as HTMLInputElement).value).toBe("Dinner");
+  });
+
+  it.each(["main", "widget"])("of the language and the time format reaches the %s window", async (kind) => {
+    await open(`?window=${kind}`);
+    await waitFor(() => expect(document.body.textContent).toMatch(/\d\d:\d\d/));
+    expect(document.body.textContent).not.toMatch(/\d\s?[AP]M/);
+    await chosenElsewhere({ lang: "de" }, "lang-changed");
+    await chosenElsewhere({ timeFormat: "12h" }, "format-changed");
+    await waitFor(() => expect(document.body.textContent).toMatch(/\d\s?[AP]M/));
+    expect(page.lang).toBe("de");
+  });
+
+  it("of the sounds is heard", async () => {
+    const sounds = vi.fn();
+    vi.stubGlobal("AudioContext", sounds);
+    await open("");
+    fireEvent.click(await screen.findByRole("tab", { name: "Tasks" }));
+    expect(sounds).not.toHaveBeenCalled();
+    await chosenElsewhere({ uiSound: true }, "ui-sound-changed");
+    fireEvent.click(screen.getByRole("tab", { name: "Calendars" }));
+    expect(sounds).toHaveBeenCalled();
+  });
+});
+
+it.each([
+  ["a release build", "?crash=1", false],
+  ["development without ?crash", "", true],
+])("%s never breaks on purpose", async (_, search, isDevelopment) => {
+  vi.stubEnv("DEV", isDevelopment);
+  await open(search);
+  await mainQuickAdd();
 });
