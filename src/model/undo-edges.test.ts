@@ -23,7 +23,8 @@ vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof 
 let google: ReturnType<typeof googleThatKeeps>;
 beforeEach(() => {
   google = googleThatKeeps();
-  googleRequest.mockImplementation(google.request);
+  // also an answer that a failed test has left behind
+  googleRequest.mockReset().mockImplementation(google.request);
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -220,7 +221,7 @@ describe("undoing a move", () => {
     const { scope, move } = setup();
     await move(dentist);
     const slow = appWith([lunch, dentist]);
-    google.onTheWay = ({ id }) => (id === "dentist" ? undefined : new Promise((_, no) => (fail = () => no(OFFLINE))));
+    google.onTheWay = (id) => (id === "dentist" ? undefined : new Promise((_, no) => (fail = () => no(OFFLINE))));
     const to = { start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) };
     await allSettled(eventMoved, { scope: slow, params: { event: dentist, ...to } });
     const second = allSettled(eventMoved, { scope: slow, params: { event: lunch, ...to } });
@@ -348,7 +349,7 @@ describe("sign-out during a deletion", () => {
   it("two sign-outs, each waiting for its own deletion, both happen", async () => {
     const answers: Record<string, () => void> = {};
     const signedOut = vi.fn(async (_: string) => undefined);
-    google.onTheWay = ({ id }) => new Promise<void>((done) => (answers[id] = done));
+    google.onTheWay = (id) => new Promise<void>((done) => (answers[id] = done));
     const scope = appWith([dentist, meeting], [[signOutFx, signedOut], [fetchStatusFx, () => null]]);
     for (const e of [dentist, meeting]) {
       void allSettled(deleteRequested, { scope, params: request(e) });

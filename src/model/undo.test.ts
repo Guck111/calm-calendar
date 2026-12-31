@@ -35,7 +35,7 @@ const movedYoga = (from: number, to: number) =>
 
 /** the app with what Google has on the screen */
 const appWith = (events: object[], handlers: [unknown, unknown][] = []) => {
-  google.calendars[CAL] = events.map((e) => ({ ...e }));
+  google.calendars[CAL] = [...events] as Record<string, unknown>[];
   return fork({
     values: [[$status, { clientSource: "file", accounts: [{ email: ME, signedIn: true, features: [] }] }], [$loadedEvents, google.events()]],
     handlers: [
@@ -168,6 +168,9 @@ describe("undo delete", () => {
     await allSettled(deleteClicked, { scope: single.scope });
     await allSettled(scopeChosen, { scope: single.scope, params: "this" });
     expect(single.scope.getState($events).map((e) => e.id)).toEqual([yogaId(11), yogaId(13)]);
+    await single.expire();
+    expect(google.writes).toEqual(["PATCH y", `DELETE ${yogaId(12)}`]);
+    expect(google.events().map((e) => e.id)).toEqual([yogaId(11), yogaId(13)]);
   });
 });
 
@@ -206,6 +209,17 @@ describe("undo move", () => {
     await allSettled(undoClicked, { scope });
     expect(restored[0].event).toMatchObject({ colorId: "11" });
     expect(restored[0]).toMatchObject({ start: dentist.start, end: dentist.end });
+  });
+
+  it("undo restores the time zones too, when they were changed after the move", async () => {
+    const { scope } = setup([DENTIST]);
+    await allSettled(eventMoved, { scope, params: { event: dentist, start, end } });
+    const zones = () => ["start", "end"].map((bound) => (google.calendars[CAL][0][bound] as { timeZone: string }).timeZone);
+    google.calendars[CAL] = [{ ...google.calendars[CAL][0], start: { dateTime: start.toISOString(), timeZone: "Asia/Tokyo" }, end: { dateTime: end.toISOString(), timeZone: "Asia/Dubai" } }];
+    await allSettled($loadedEvents, { scope, params: google.events() });
+    await allSettled(undoClicked, { scope });
+    expect(zones()).toEqual(["Europe/Warsaw", "Europe/Warsaw"]);
+    expect(google.events()).toMatchObject([{ start: dentist.start, end: dentist.end }]);
   });
 
   it("the bar appears only when Google confirmed the move: the undo doesn't overtake it", async () => {

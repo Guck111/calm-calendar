@@ -7,14 +7,13 @@ import type { AppError, CalendarEvent } from "./types";
 
 const EVENTS = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/instances|\/move)?$/;
 type Asked = [account: string, method: string, path: string, query?: Record<string, string>, body?: Record<string, unknown>];
-type Written = { account: string; method: string; id: string };
 
 export const googleThatKeeps = () => {
   const google = {
     /** by the id a calendar has in the app; another one is not there */
     calendars: {} as Record<string, Record<string, unknown>[]>,
-    /** each write passes here on its way: an error thrown is its answer, a promise holds it */
-    onTheWay: undefined as ((write: Written) => unknown) | undefined,
+    /** each write of an event passes here on its way: an error thrown is its answer, a promise holds it */
+    onTheWay: undefined as ((id: string) => unknown) | undefined,
     /** the writes that came, "DELETE e1" */
     writes: [] as string[],
     request: async (...[account, method, path, query = {}, body]: Asked): Promise<unknown> => {
@@ -24,7 +23,7 @@ export const googleThatKeeps = () => {
       if (method !== "GET") {
         const id = decodeURIComponent(parts[2] ?? "");
         google.writes.push(`${method} ${id}`);
-        await google.onTheWay?.({ account, method, id });
+        await google.onTheWay?.(id);
       }
       try {
         return memoryEvents(google.calendars, calendar, parts, () => "made", method, query, body);

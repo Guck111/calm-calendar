@@ -7,8 +7,7 @@ import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 const googleRequest = vi.hoisted(() => vi.fn());
-const disk = new Map<string, string>();
-const mineWrite = vi.fn(mineOn(disk).mineWrite);
+const mineWrite = vi.fn(mineOn(new Map()).mineWrite);
 vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), googleRequest, mineWrite }));
 vi.mock("@/shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
@@ -45,7 +44,6 @@ let google: ReturnType<typeof googleThatKeeps>;
 beforeEach(() => {
   track.mockReset();
   mineWrite.mockClear();
-  disk.clear();
   google = googleThatKeeps();
   googleRequest.mockReset().mockImplementation(google.request);
 });
