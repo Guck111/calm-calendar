@@ -26,17 +26,38 @@ fn made_with_guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool, mak
     is_store_build && is_taken(GUID) && make(GUID)
 }
 
+struct Tries {
+    time: Duration,
+    pause: Duration,
+    /// a try that took longer is the last one
+    slow: Duration,
+}
+
 /// What Windows did not take at the start is offered again until the time is over: the GUID, and an icon by the path that
-/// is not there. Whether the icon has the GUID in the end
-fn settled(time: Duration, pause: Duration, mut with_guid: impl FnMut() -> bool, mut is_there: bool, mut add_again: impl FnMut() -> bool) -> bool {
-    let end = Instant::now() + time;
+/// is not there. Only while the taskbar answers: one that does not would hold the windows. Whether the icon has the GUID
+/// in the end
+fn settled(
+    tries: Tries,
+    mut taskbar_answers: impl FnMut() -> bool,
+    mut with_guid: impl FnMut() -> bool,
+    mut is_there: bool,
+    mut add_again: impl FnMut() -> bool,
+) -> bool {
+    let end = Instant::now() + tries.time;
     while end.checked_duration_since(Instant::now()).is_some() {
-        std::thread::sleep(pause);
+        std::thread::sleep(tries.pause);
+        if !taskbar_answers() {
+            continue;
+        }
+        let began = Instant::now();
         if with_guid() {
             return true;
         }
         if !is_there {
             is_there = add_again();
+        }
+        if tries.slow.checked_sub(began.elapsed()).is_none() {
+            return false;
         }
     }
     false
@@ -44,9 +65,11 @@ fn settled(time: Duration, pause: Duration, mut with_guid: impl FnMut() -> bool,
 
 struct Tray {
     icon: TrayIcon,
+    menu: Menu,
     checks: Checks,
 }
 
+#[derive(Clone)]
 struct Checks {
     widget: CheckMenuItem,
     on_top: CheckMenuItem,
@@ -83,16 +106,17 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     let is_store_build = store::is_store_build();
-    if made_with_guid(is_store_build, |guid| shell::takes(app, guid), |guid| add(app, Some(guid)).unwrap_or(false)) {
+    if made_with_guid(is_store_build, |guid| shell::answers() && shell::takes(app, guid), |guid| add(app, Some(guid)).unwrap_or(false)) {
         return Ok(());
     }
     let is_there = add(app, None)?;
     if is_store_build {
         let app = app.clone();
-        // a thread of its own: a taskbar that does not answer holds each try for seconds
         std::thread::spawn(move || {
             let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| on_main_thread(&app, move |app| add(app, Some(guid))));
-            if !settled(Duration::from_secs(60), Duration::from_secs(1), with_guid, is_there, || on_main_thread(&app, |app| Ok(add_again(app)))) {
+            // the windows, busy at the start, may keep a try waiting for a second or two, a silent taskbar for seven
+            let tries = Tries { time: Duration::from_secs(60), pause: Duration::from_secs(1), slow: Duration::from_secs(5) };
+            if !settled(tries, shell::answers, with_guid, is_there, || on_main_thread(&app, |app| Ok(add_again(app)))) {
                 log::warn!("tray icon: its GUID could not be used, it goes by the path of the app");
             }
         });
@@ -131,13 +155,16 @@ fn picture(app: &AppHandle) -> Option<tray_icon::Icon> {
 }
 
 /// Whether Windows has the new icon. It takes the place of the one before, but with a GUID only when Windows has it: by
-/// the path it may still be added, when the taskbar comes
+/// the path it may still be added, when the taskbar comes. The menu stays the same one: a click on it may still be on its way
 fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<bool> {
-    let (menu, checks) = menu(app)?;
+    let (menu, checks) = match TRAY.with_borrow(|tray| tray.as_ref().map(|tray| (tray.menu.clone(), tray.checks.clone()))) {
+        Some(there) => there,
+        None => menu(app)?,
+    };
     let picture = picture(app);
     let mut builder = TrayIconBuilder::new()
         .with_tooltip(desktop::app_title(app))
-        .with_menu(Box::new(menu))
+        .with_menu(Box::new(menu.clone()))
         .with_menu_on_left_click(false);
     if let Some(picture) = picture.clone() {
         builder = builder.with_icon(picture);
@@ -153,7 +180,7 @@ fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<bool> {
         return Ok(false);
     }
     // dropped after TRAY is free again: Windows may call the app back while it takes an icon away
-    drop(TRAY.replace(Some(Tray { icon, checks })));
+    drop(TRAY.replace(Some(Tray { icon, menu, checks })));
     Ok(confirmed.is_ok())
 }
 
@@ -232,7 +259,8 @@ pub fn rebuild_menu(app: &AppHandle) {
         let Ok((menu, checks)) = menu(&handle) else { return };
         TRAY.with_borrow_mut(|tray| {
             if let Some(tray) = tray {
-                tray.icon.set_menu(Some(Box::new(menu)));
+                tray.icon.set_menu(Some(Box::new(menu.clone())));
+                tray.menu = menu;
                 tray.checks = checks;
             }
         });
@@ -259,8 +287,18 @@ mod shell {
     use windows_sys::Win32::UI::Shell::{
         NIF_GUID, NIF_STATE, NIM_ADD, NIM_DELETE, NIS_HIDDEN, NOTIFYICONDATAW, Shell_NotifyIconW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{RegisterWindowMessageW, SendMessageW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SendMessageTimeoutW, SendMessageW, WM_NULL,
+    };
     use windows_sys::core::{GUID, w};
+
+    /// Asked before the icon is offered: a taskbar that has just stopped answering holds `Shell_NotifyIconW` for 7 seconds
+    /// (measured on Windows Server 2025), and this question for a fifth of one
+    pub fn answers() -> bool {
+        let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), std::ptr::null()) };
+        let mut answer = 0;
+        !taskbar.is_null() && unsafe { SendMessageTimeoutW(taskbar, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 200, &mut answer) } != 0
+    }
 
     /// What Windows says to every window when the taskbar comes: tray-icon adds its icon at it
     pub fn add_again(icon: &tray_icon::TrayIcon) {
@@ -284,6 +322,10 @@ mod shell {
 
 #[cfg(not(windows))]
 mod shell {
+    pub fn answers() -> bool {
+        true
+    }
+
     pub fn add_again(_icon: &tray_icon::TrayIcon) {}
 
     pub fn takes(_app: &tauri::AppHandle, _guid: u128) -> bool {
@@ -309,6 +351,7 @@ mod tests {
 
     const SHIPPED: u128 = 0xed9e96e4_78be_471b_9c5a_5893f3f61313;
     const MINUTE: Duration = Duration::from_secs(60);
+    const TRIES: Tries = Tries { time: MINUTE, pause: Duration::ZERO, slow: MINUTE };
 
     #[test]
     fn only_the_store_build_names_its_icon_and_always_the_same() {
@@ -332,7 +375,7 @@ mod tests {
             let (is_taken, is_confirmed) = answers.next().unwrap();
             made_with_guid(true, |_| is_taken, |_| is_confirmed)
         };
-        assert!(settled(MINUTE, Duration::ZERO, with_guid, true, || panic!("an icon that is there was added again")));
+        assert!(settled(TRIES, || true, with_guid, true, || panic!("an icon that is there was added again")));
         assert_eq!(answers.next(), None);
     }
 
@@ -340,12 +383,36 @@ mod tests {
     fn an_icon_by_the_path_that_is_not_there_is_added_again_until_it_is() {
         let mut guid = [false, false, false, true].into_iter();
         let mut path = [false, true].into_iter();
-        assert!(settled(MINUTE, Duration::ZERO, || guid.next().unwrap(), false, || path.next().unwrap()));
+        assert!(settled(TRIES, || true, || guid.next().unwrap(), false, || path.next().unwrap()));
         assert_eq!(path.next(), None);
     }
 
     #[test]
     fn a_guid_refused_all_along_is_given_up() {
-        assert!(!settled(Duration::from_millis(20), Duration::from_millis(1), || false, true, || true));
+        let tries = Tries { time: Duration::from_millis(20), pause: Duration::from_millis(1), slow: MINUTE };
+        assert!(!settled(tries, || true, || false, true, || true));
+    }
+
+    #[test]
+    fn a_taskbar_that_does_not_answer_is_offered_nothing() {
+        let answers = std::cell::Cell::new(0);
+        let taskbar_answers = || answers.replace(answers.get() + 1) == 2;
+        let offered = || {
+            assert_eq!(answers.get(), 3, "offered to a silent taskbar");
+            true
+        };
+        assert!(settled(TRIES, taskbar_answers, offered, false, offered));
+    }
+
+    #[test]
+    fn a_try_that_held_the_app_is_the_last() {
+        let mut offered = 0;
+        let held = || {
+            offered += 1;
+            std::thread::sleep(Duration::from_millis(5));
+            false
+        };
+        assert!(!settled(Tries { slow: Duration::from_millis(1), ..TRIES }, || true, held, true, || true));
+        assert_eq!(offered, 1);
     }
 }
