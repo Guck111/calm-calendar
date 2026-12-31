@@ -85,8 +85,10 @@ fn add(app: &AppHandle) -> tauri::Result<()> {
         .with_tooltip(desktop::app_title(app))
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false);
-    if let Ok(icon) = tray_mark::image(config::load_settings(app).tray_palette, px()).try_into() {
-        builder = builder.with_icon(icon);
+    match tray_mark::image(config::load_settings(app).tray_palette, px()).try_into() {
+        Ok(icon) => builder = builder.with_icon(icon),
+        // an empty place by the clock still opens the menu, an app that did not start has none
+        Err(e) => log::error!("tray icon: no picture: {e}"),
     }
     if let Some(guid) = guid(store::is_store_build(), |guid| shell::takes(app, guid)) {
         builder = builder.with_guid(guid);
