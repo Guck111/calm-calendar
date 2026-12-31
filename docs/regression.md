@@ -446,6 +446,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Closing the main window hides it to the tray. Claude: close the window, the process and the tray icon stay.
 - Tray icon colors. Auto: `src-tauri/src/tray_mark.rs`, `src/shared/lib/appearance-tray.test.ts`.
 - The icon after an update from Microsoft Store: next to the clock where the person put it; where Windows refuses its GUID, under the arrow, but there. Auto: `src-tauri/src/tray.rs` "only_the_store_build_names_its_icon_and_always_the_same", `src-tauri/src/tray.rs` "a_guid_windows_refuses_is_not_used". User: the first update after 0.22.2, on Windows 11 and, if there is one at hand, on Windows 10.
+- The icon when Windows starts the app before the taskbar is there or answers: one icon, under the GUID in the Store build, never none and never two. Auto: `src-tauri/src/tray.rs` "a_refused_guid_is_offered_again_until_an_icon_with_it_is_confirmed", `src-tauri/src/tray.rs` "a_guid_refused_all_along_is_given_up". Claude, when `src-tauri/src/tray.rs` or `tray-icon` changed, never on the user's computer: on a temporary Windows machine of GitHub Actions, with a build that takes itself for the Store one, end Explorer, start the app with `--hidden --in-tray`, start Explorer: one icon with the GUID (`Shell_NotifyIconGetRect`), its menu and a click work. Start it also with the GUID held by another program: an icon by the path.
+- "Quit" in the tray menu takes the icon away at once, without the mouse over it. Claude: in the check above, choose "Quit", then `Shell_NotifyIconGetRect` finds no icon.
 
 ### Look and feel
 - Theme system, light, dark. Auto: `e2e/ui/app.e2e.ts` "theme: Dark and Light are applied and remembered".

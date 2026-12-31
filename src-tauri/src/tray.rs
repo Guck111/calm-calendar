@@ -4,6 +4,7 @@
 //! it does not compile here (`try_into` in `add`).
 
 use std::cell::RefCell;
+use std::time::{Duration, Instant};
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::{AppHandle, Manager, Resource};
@@ -18,8 +19,23 @@ use crate::{autostart, desktop, i18n, store, tray_mark};
 /// take the icon from each other. Never change it: the icon of everyone would hide once more.
 /// Microsoft promises to keep a GUID for a new path only to a signed exe, and ours is not: Windows 10 may refuse it
 /// after an update. Refused, the icon goes by the path again: under the arrow, but there
-fn guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool) -> Option<u128> {
-    is_store_build.then_some(0xed9e96e4_78be_471b_9c5a_5893f3f61313).filter(|guid| is_taken(*guid))
+const GUID: u128 = 0xed9e96e4_78be_471b_9c5a_5893f3f61313;
+
+/// Tried first and made only when taken: a refused icon with a GUID takes away the icon of the copy that has it when dropped
+fn made_with_guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool, make: impl FnOnce(u128) -> bool) -> bool {
+    is_store_build && is_taken(GUID) && make(GUID)
+}
+
+/// Whether it was made before the time was over
+fn made_in_time(time: Duration, pause: Duration, mut make: impl FnMut() -> bool) -> bool {
+    let end = Instant::now() + time;
+    while Instant::now() < end {
+        std::thread::sleep(pause);
+        if make() {
+            return true;
+        }
+    }
+    false
 }
 
 struct Tray {
@@ -50,7 +66,9 @@ impl Drop for RemovedAtExit {
     }
 }
 
-/// Called on the main thread, once
+/// Called on the main thread, once. The icon is made at once, also without a taskbar: tray-icon adds it when the taskbar
+/// says it is there, and only to an icon made before that. With the GUID refused it goes by the path, and for a minute the
+/// GUID is offered again: at sign-in the taskbar may not answer yet
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     app.resources_table().add(RemovedAtExit(app.clone()));
     app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
@@ -60,40 +78,58 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             desktop::toggle_agenda(app, position.x, position.y);
         }
     });
-    if !store::is_store_build() || shell::has_taskbar() {
-        return add(app);
+    let is_store_build = store::is_store_build();
+    if made_with_guid(is_store_build, |guid| shell::takes(app, guid), |guid| add(app, Some(guid)).is_ok()) {
+        return Ok(());
     }
-    // without a taskbar any icon is refused, which would tell nothing about the GUID
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        while !shell::has_taskbar() {
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-        }
-        let handle = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            if let Err(e) = add(&handle) {
-                log::error!("tray icon: {e}");
+    add(app, None)?;
+    if is_store_build {
+        let app = app.clone();
+        // a thread of its own: a taskbar that does not answer holds each try for seconds
+        std::thread::spawn(move || {
+            let make = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| add_from_another_thread(&app, guid));
+            if !made_in_time(Duration::from_secs(60), Duration::from_secs(1), make) {
+                log::warn!("tray icon: its GUID could not be used, it goes by the path of the app");
             }
         });
-    });
+    }
     Ok(())
 }
 
-fn add(app: &AppHandle) -> tauri::Result<()> {
+fn add_from_another_thread(app: &AppHandle, guid: u128) -> bool {
+    let (tell, told) = std::sync::mpsc::channel();
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let _ = tell.send(add(&handle, Some(guid)).is_ok());
+    });
+    told.recv().unwrap_or(false)
+}
+
+/// In place of the icon there is. That one stays when Windows does not confirm the GUID of the new one
+fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<()> {
     let (menu, checks) = menu(app)?;
+    let picture: Option<tray_icon::Icon> = tray_mark::image(config::load_settings(app).tray_palette, px())
+        .try_into()
+        // an empty place by the clock still opens the menu, an app that did not start has none
+        .inspect_err(|e| log::error!("tray icon: no picture: {e}"))
+        .ok();
     let mut builder = TrayIconBuilder::new()
         .with_tooltip(desktop::app_title(app))
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false);
-    match tray_mark::image(config::load_settings(app).tray_palette, px()).try_into() {
-        Ok(icon) => builder = builder.with_icon(icon),
-        // an empty place by the clock still opens the menu, an app that did not start has none
-        Err(e) => log::error!("tray icon: no picture: {e}"),
+    if let Some(picture) = picture.clone() {
+        builder = builder.with_icon(picture);
     }
-    if let Some(guid) = guid(store::is_store_build(), |guid| shell::takes(app, guid)) {
+    if let Some(guid) = guid {
         builder = builder.with_guid(guid);
     }
-    TRAY.set(Some(Tray { icon: builder.build()?, checks }));
+    let icon = builder.build()?;
+    if guid.is_some() {
+        // the build says nothing about a refusal, a change of the picture does
+        icon.set_icon(picture)?;
+    }
+    // dropped after TRAY is free again: Windows may call the app back while it takes an icon away
+    drop(TRAY.replace(Some(Tray { icon, checks })));
     Ok(())
 }
 
@@ -193,23 +229,16 @@ pub fn set_palette(app: &AppHandle, palette: tray_mark::Palette) {
     });
 }
 
-/// What tray-icon does not tell: it says nothing when Windows refuses the icon
 #[cfg(windows)]
 mod shell {
     use tauri::{AppHandle, Manager};
     use windows_sys::Win32::UI::Shell::{
         NIF_GUID, NIF_STATE, NIM_ADD, NIM_DELETE, NIS_HIDDEN, NOTIFYICONDATAW, Shell_NotifyIconW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
-    use windows_sys::core::{GUID, w};
-
-    pub fn has_taskbar() -> bool {
-        !unsafe { FindWindowW(w!("Shell_TrayWnd"), std::ptr::null()) }.is_null()
-    }
+    use windows_sys::core::GUID;
 
     /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy.
-    /// An icon that could not be taken away keeps the GUID, so it is no longer free. A taskbar that does not answer yet
-    /// refuses too: that start goes by the path, the next one tries again
+    /// An icon that could not be taken away keeps the GUID, so it is no longer free. Any thread may call it
     pub fn takes(app: &AppHandle, guid: u128) -> bool {
         let Some(owner) = app.get_webview_window(crate::desktop::MAIN).and_then(|window| window.hwnd().ok()) else { return false };
         let mut icon: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
@@ -219,20 +248,12 @@ mod shell {
         icon.dwState = NIS_HIDDEN;
         icon.dwStateMask = NIS_HIDDEN;
         icon.guidItem = GUID::from_u128(guid);
-        let is_taken = unsafe { Shell_NotifyIconW(NIM_ADD, &icon) != 0 && Shell_NotifyIconW(NIM_DELETE, &icon) != 0 };
-        if !is_taken {
-            log::warn!("tray icon: Windows refused its GUID, it goes by the path of the app");
-        }
-        is_taken
+        unsafe { Shell_NotifyIconW(NIM_ADD, &icon) != 0 && Shell_NotifyIconW(NIM_DELETE, &icon) != 0 }
     }
 }
 
 #[cfg(not(windows))]
 mod shell {
-    pub fn has_taskbar() -> bool {
-        true
-    }
-
     pub fn takes(_app: &tauri::AppHandle, _guid: u128) -> bool {
         true
     }
@@ -254,14 +275,41 @@ fn px() -> i32 {
 mod tests {
     use super::*;
 
+    const SHIPPED: u128 = 0xed9e96e4_78be_471b_9c5a_5893f3f61313;
+    const MINUTE: Duration = Duration::from_secs(60);
+
     #[test]
     fn only_the_store_build_names_its_icon_and_always_the_same() {
-        assert_eq!(guid(true, |_| true), Some(0xed9e96e4_78be_471b_9c5a_5893f3f61313));
-        assert_eq!(guid(false, |_| panic!("another build tried the GUID of the Store build")), None);
+        let mut made = None;
+        assert!(made_with_guid(true, |guid| guid == SHIPPED, |guid| made.replace(guid).is_none()));
+        assert_eq!(made, Some(SHIPPED));
+        let other = |_| panic!("another build tried the GUID of the Store build");
+        assert!(!made_with_guid(false, other, other));
     }
 
     #[test]
     fn a_guid_windows_refuses_is_not_used() {
-        assert_eq!(guid(true, |tried| tried != 0xed9e96e4_78be_471b_9c5a_5893f3f61313), None);
+        assert!(!made_with_guid(true, |_| false, |_| panic!("an icon was made with a refused GUID")));
+    }
+
+    #[test]
+    fn a_refused_guid_is_offered_again_until_an_icon_with_it_is_confirmed() {
+        // the taskbar does not answer yet, then takes the GUID but not the icon, then both
+        let mut answers = [(false, false), (true, false), (true, true)].into_iter();
+        assert!(made_in_time(MINUTE, Duration::ZERO, || {
+            let (is_taken, is_confirmed) = answers.next().unwrap();
+            made_with_guid(true, |_| is_taken, |_| is_confirmed)
+        }));
+        assert_eq!(answers.next(), None);
+    }
+
+    #[test]
+    fn a_guid_refused_all_along_is_given_up() {
+        let mut tries = 0;
+        assert!(!made_in_time(Duration::from_millis(50), Duration::from_millis(1), || {
+            tries += 1;
+            false
+        }));
+        assert!(tries > 0);
     }
 }
