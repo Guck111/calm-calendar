@@ -26,13 +26,17 @@ fn made_with_guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool, mak
     is_store_build && is_taken(GUID) && make(GUID)
 }
 
-/// Whether it was made before the time was over
-fn made_in_time(time: Duration, pause: Duration, mut make: impl FnMut() -> bool) -> bool {
+/// What Windows did not take at the start is offered again until the time is over: the GUID, and an icon by the path that
+/// is not there. Whether the icon has the GUID in the end
+fn settled(time: Duration, pause: Duration, mut with_guid: impl FnMut() -> bool, mut is_there: bool, mut by_path: impl FnMut() -> bool) -> bool {
     let end = Instant::now() + time;
-    while Instant::now() < end {
+    while end.checked_duration_since(Instant::now()).is_some() {
         std::thread::sleep(pause);
-        if make() {
+        if with_guid() {
             return true;
+        }
+        if !is_there {
+            is_there = by_path();
         }
     }
     false
@@ -68,7 +72,7 @@ impl Drop for RemovedAtExit {
 
 /// Called on the main thread, once. The icon is made at once, also without a taskbar: tray-icon adds it when the taskbar
 /// says it is there, and only to an icon made before that. With the GUID refused it goes by the path, and for a minute the
-/// GUID is offered again: at sign-in the taskbar may not answer yet
+/// Store build tries again: at sign-in the taskbar may not answer yet
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     app.resources_table().add(RemovedAtExit(app.clone()));
     app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
@@ -79,16 +83,16 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     let is_store_build = store::is_store_build();
-    if made_with_guid(is_store_build, |guid| shell::takes(app, guid), |guid| add(app, Some(guid)).is_ok()) {
+    if made_with_guid(is_store_build, |guid| shell::takes(app, guid), |guid| add(app, Some(guid)).unwrap_or(false)) {
         return Ok(());
     }
-    add(app, None)?;
+    let is_there = add(app, None)?;
     if is_store_build {
         let app = app.clone();
         // a thread of its own: a taskbar that does not answer holds each try for seconds
         std::thread::spawn(move || {
-            let make = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| add_from_another_thread(&app, guid));
-            if !made_in_time(Duration::from_secs(60), Duration::from_secs(1), make) {
+            let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| add_again(&app, Some(guid)));
+            if !settled(Duration::from_secs(60), Duration::from_secs(1), with_guid, is_there, || add_again(&app, None)) {
                 log::warn!("tray icon: its GUID could not be used, it goes by the path of the app");
             }
         });
@@ -96,17 +100,21 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn add_from_another_thread(app: &AppHandle, guid: u128) -> bool {
+/// From another thread. Not while the app is quitting: its icon is off the screen by then
+fn add_again(app: &AppHandle, guid: Option<u128>) -> bool {
     let (tell, told) = std::sync::mpsc::channel();
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        let _ = tell.send(add(&handle, Some(guid)).is_ok());
+        let is_there = !handle.state::<crate::quit::Quit>().is_quitting()
+            && add(&handle, guid).inspect_err(|e| log::error!("tray icon: {e}")).unwrap_or(false);
+        let _ = tell.send(is_there);
     });
     told.recv().unwrap_or(false)
 }
 
-/// In place of the icon there is. That one stays when Windows does not confirm the GUID of the new one
-fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<()> {
+/// Whether Windows has the new icon. It takes the place of the one before, but with a GUID only when Windows has it: by
+/// the path it may still be added, when the taskbar comes
+fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<bool> {
     let (menu, checks) = menu(app)?;
     let picture: Option<tray_icon::Icon> = tray_mark::image(config::load_settings(app).tray_palette, px())
         .try_into()
@@ -124,13 +132,15 @@ fn add(app: &AppHandle, guid: Option<u128>) -> tauri::Result<()> {
         builder = builder.with_guid(guid);
     }
     let icon = builder.build()?;
-    if guid.is_some() {
-        // the build says nothing about a refusal, a change of the picture does
-        icon.set_icon(picture)?;
+    // the build says nothing about a refusal, a change of the picture does
+    let confirmed = icon.set_icon(picture);
+    if let (Err(e), Some(_)) = (&confirmed, guid) {
+        log::warn!("tray icon: Windows took the GUID but not the icon: {e}");
+        return Ok(false);
     }
     // dropped after TRAY is free again: Windows may call the app back while it takes an icon away
     drop(TRAY.replace(Some(Tray { icon, checks })));
-    Ok(())
+    Ok(confirmed.is_ok())
 }
 
 fn menu(app: &AppHandle) -> tauri::Result<(Menu, Checks)> {
@@ -296,20 +306,24 @@ mod tests {
     fn a_refused_guid_is_offered_again_until_an_icon_with_it_is_confirmed() {
         // the taskbar does not answer yet, then takes the GUID but not the icon, then both
         let mut answers = [(false, false), (true, false), (true, true)].into_iter();
-        assert!(made_in_time(MINUTE, Duration::ZERO, || {
+        let with_guid = || {
             let (is_taken, is_confirmed) = answers.next().unwrap();
             made_with_guid(true, |_| is_taken, |_| is_confirmed)
-        }));
+        };
+        assert!(settled(MINUTE, Duration::ZERO, with_guid, true, || panic!("an icon that is there was made anew")));
         assert_eq!(answers.next(), None);
     }
 
     #[test]
+    fn an_icon_by_the_path_that_is_not_there_is_made_anew_until_it_is() {
+        let mut guid = [false, false, false, true].into_iter();
+        let mut path = [false, true].into_iter();
+        assert!(settled(MINUTE, Duration::ZERO, || guid.next().unwrap(), false, || path.next().unwrap()));
+        assert_eq!(path.next(), None);
+    }
+
+    #[test]
     fn a_guid_refused_all_along_is_given_up() {
-        let mut tries = 0;
-        assert!(!made_in_time(Duration::from_millis(50), Duration::from_millis(1), || {
-            tries += 1;
-            false
-        }));
-        assert!(tries > 0);
+        assert!(!settled(Duration::from_millis(20), Duration::from_millis(1), || false, true, || true));
     }
 }
