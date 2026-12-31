@@ -55,6 +55,7 @@ const sessionChanged = $editorSession.updates;
 
 /** Number of the form on screen. What comes of an upload, the file or the error, belongs to the form that started it.
  *  "Cancel" ends a form too, though the card of its event stays: "Edit" opens the next one */
+// Stryker disable next-line ArithmeticOperator: the numbers only have to differ
 const $form = createStore(0).on([sessionChanged, editCancelled], (n) => n + 1);
 
 const uploadFailedHere = sample({

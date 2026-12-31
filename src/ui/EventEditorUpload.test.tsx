@@ -232,6 +232,18 @@ describe("an upload belongs to the form that started it", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("a file that comes after its event was saved goes to the Drive trash", async () => {
+    const { upload, done } = later();
+    const { sent } = await show({ opened: draft({ id: "e1", recurringEventId: "master" }), upload });
+    await click(button("Save"));
+    await click(button("Upload from computer"));
+    await click(button("This event"));
+    expect(sent.saved).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await done();
+    expect(sent.trashed).toEqual([{ account: ME, fileId: "f1" }]);
+  });
+
   it("a file that comes after Cancel goes to the Drive trash, not into the event edited again", async () => {
     const { upload, done } = later();
     const { sent } = await edited({ upload });
