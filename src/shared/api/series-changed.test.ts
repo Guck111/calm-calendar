@@ -23,7 +23,6 @@ const refusal = (status: number): AppError => ({ kind: "google", status, message
 const SERIES_CHANGED: AppError = { kind: "series_changed", message: t.errors.seriesChanged };
 
 let google: ReturnType<typeof googleThatKeeps>;
-let isFormSaved: boolean;
 const EVENTS = "/calendar/v3/calendars/primary/events";
 /** what a request for an event of the calendar gets instead of its answer, by its method */
 let instead: Partial<Record<"GET" | "PATCH", () => unknown>>;
@@ -34,10 +33,9 @@ beforeEach(() => {
   forgetMovesOfOthers([]);
   google = googleThatKeeps();
   instead = {};
-  isFormSaved = false;
   googleRequest.mockReset().mockImplementation(async (...asked: Asked) => {
     const [account, method, path] = asked;
-    const answer = isFormSaved && account === "me@x" && /\/events\/s_[^/]+$/.test(path) ? instead[method as "GET"] : undefined;
+    const answer = account === "me@x" && /\/events\/s_[^/]+$/.test(path) ? instead[method as "GET"] : undefined;
     return answer ? answer() : google.request(...asked);
   });
   // every day at 10 in Berlin
@@ -61,7 +59,6 @@ const saveAfter = async (elsewhere: () => unknown, over: Partial<EventDraft>, fo
   await elsewhere();
   const before = JSON.stringify(google.events());
   googleRequest.mockClear();
-  isFormSaved = true;
   const error = await saveEditedEvent({ ...form, ...over }, "this").then(() => undefined, (e: AppError) => e);
   return { error, isSame: JSON.stringify(google.events()) === before };
 };
