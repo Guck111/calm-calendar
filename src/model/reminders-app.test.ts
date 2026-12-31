@@ -2,8 +2,9 @@
 import { deleted, written } from "@/shared/api/changes.test-utils";
 import { allSettled, fork } from "effector";
 import { invoke } from "@tauri-apps/api/core";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import * as api from "@/shared/api/calendar";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { asRead, googleToRead } from "@/shared/api/google.test-utils";
+import { calendarRef, splitRef } from "@/shared/api/ref";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { formatTimeRange, localTimeZone } from "@/shared/lib/date";
@@ -21,7 +22,13 @@ import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRe
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("@/shared/api/bus", () => ({ inTauri: true, broadcast: vi.fn(), subscribe: vi.fn(() => () => {}), openMain: vi.fn() }));
-vi.mock("@/shared/api/calendar", async (original) => ({ ...(await original<typeof import("@/shared/api/calendar")>()), listEvents: vi.fn() }));
+const googleRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
+const { listEvents, request } = googleToRead();
+beforeEach(() => {
+  listEvents.mockReset();
+  googleRequest.mockImplementation(request);
+});
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
@@ -143,13 +150,16 @@ describe("schedule sent to the app", () => {
   it("loads events of two days around now, by calendar, naming those that failed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
-    vi.mocked(api.listEvents).mockImplementation(async (id) => {
-      if (id === "bad") throw new Error("offline");
-      return [ev(30)];
+    const [good, bad] = ["good", "bad"].map((name) => calendarRef("me@x", name));
+    const call = asRead(ev(30, { calendarId: good }));
+    listEvents.mockImplementation(async (id) => {
+      if (id === bad) throw { kind: "network", message: "offline" };
+      return [call];
     });
-    const { value } = await allSettled(loadReminderEventsFx, { scope: fork(), params: { calendars: [{ id: "c" }, { id: "bad" }] as Calendar[], id: 1 } });
-    expect(value).toEqual({ byCalendar: { c: [ev(30)] }, failed: ["bad"] });
-    expect(vi.mocked(api.listEvents)).toHaveBeenCalledWith("c", { start: new Date(now.getTime() - 60_000), end: new Date(now.getTime() + 48 * 3_600_000) }, expect.any(Function));
+    const { value } = await allSettled(loadReminderEventsFx, { scope: fork(), params: { calendars: [{ id: good }, { id: bad }] as Calendar[], id: 1 } });
+    expect(value).toEqual({ byCalendar: { [good]: [call] }, failed: [bad] });
+    const days = { start: new Date(now.getTime() - 60_000), end: new Date(now.getTime() + 48 * 3_600_000) };
+    expect(listEvents.mock.calls).toEqual([[good, days], [bad, days]]);
   });
 
   it("reminders and alerts go to Rust with its field names", async () => {
@@ -269,22 +279,23 @@ describe("schedule sent to the app", () => {
 
   describe("after a change", () => {
     const opened = async () => {
-      const calendars = ["a", "b", "c"].map((id) => ({ id, googleId: id, account: "me@x", selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
+      const calendars = ["a", "b", "c"].map((name) => ({ id: calendarRef("me@x", name), googleId: name, account: "me@x", selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
       const failing = new Set<string>();
       const state = { held: Promise.resolve() };
-      vi.mocked(api.listEvents).mockImplementation(async (id) => {
+      const nameOf = (id: string) => splitRef(id).googleId;
+      listEvents.mockImplementation(async (id) => {
         await state.held;
-        if (failing.has(id)) throw { kind: "google", status: 503, message: "" };
-        return [ev(30, { key: id, id, calendarId: id })];
+        if (failing.has(nameOf(id))) throw { kind: "google", status: 503, message: "" };
+        return [ev(30, { id: nameOf(id), calendarId: id })];
       });
       const send = vi.fn(async (_: { events: CalendarEvent[] }) => 0);
       const scope = fork({ handlers: [
         [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
         [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })], [fetchEventsFx, () => new Promise(() => {})], [sendRemindersFx, send],
       ] });
-      const read = () => vi.mocked(api.listEvents).mock.calls.splice(0).map(([id]) => id);
+      const read = () => listEvents.mock.calls.splice(0).map(([id]) => nameOf(id));
       const run = (unit: typeof rereadRequested) => void allSettled(unit, { scope });
-      const touch = (id: string) => void allSettled(calendarsTouched, { scope, params: { calendarIds: [id] } });
+      const touch = (name: string) => void allSettled(calendarsTouched, { scope, params: { calendarIds: [calendarRef("me@x", name)] } });
       const settle = () => new Promise((done) => setTimeout(done));
       void allSettled(fetchStatusFx, { scope });
       await settle();
@@ -299,7 +310,7 @@ describe("schedule sent to the app", () => {
       reread();
       await settle();
       expect(read()).toEqual(["b"]);
-      expect(send.mock.lastCall?.[0].events.map((e) => e.calendarId)).toEqual(["a", "b", "c"]);
+      expect(send.mock.lastCall?.[0].events.map((e) => e.id)).toEqual(["a", "b", "c"]);
       reread();
       await settle();
       expect(read()).toEqual([]);
@@ -320,6 +331,7 @@ describe("schedule sent to the app", () => {
       let answer = () => {};
       state.held = new Promise<void>((done) => (answer = done));
       reload();
+      await settle();
       reread();
       answer();
       await settle();
@@ -335,6 +347,7 @@ describe("schedule sent to the app", () => {
       let answer = () => {};
       state.held = new Promise<void>((done) => (answer = done));
       reload();
+      await settle();
       state.held = new Promise<void>(() => {});
       reread();
       reload();
@@ -345,13 +358,13 @@ describe("schedule sent to the app", () => {
 
     it.each([
       { name: "moved into the two days", view: "week", earlier: 3 * 24 * 60, before: [] },
-      { name: "moved in them with another month on screen", view: "month", earlier: 90, before: [["me@x", 90], ["work@x", 90]] },
+      { name: "moved in them with another month on screen", view: "month", earlier: 90, before: ["me@x", "work@x"].map((account) => [calendarRef(account, account), 90]) },
     ] as const)("a meeting of two accounts $name, the answer lost: both copies are reminded of, and read once more later", async ({ view, earlier, before }) => {
       vi.useFakeTimers({ now, toFake: ["Date"] });
-      const [me, work] = ["me@x", "work@x"].map((id) => ({ id, googleId: id, account: id, selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
+      const [me, work] = ["me@x", "work@x"].map((account) => ({ id: calendarRef(account, account), googleId: account, account, selected: true, accessRole: "owner", defaultReminders: [] }) as unknown as Calendar);
       const minutes = { [me.id]: earlier, [work.id]: earlier };
-      vi.mocked(api.listEvents).mockImplementation(async (id, range) =>
-        [ev(minutes[id], { key: id, id: "m", iCalUID: "m@g", calendarId: id, account: id })].filter((e) => e.start < range.end && e.end > range.start));
+      listEvents.mockImplementation(async (id, range) =>
+        [ev(minutes[id], { id: "m", iCalUID: "m@g", calendarId: id })].filter((e) => e.start < range.end && e.end > range.start));
       const send = vi.fn(async (_: { events: CalendarEvent[] }) => 0);
       let copiesThere = () => {};
       const scope = fork({ handlers: [
@@ -384,6 +397,7 @@ describe("schedule sent to the app", () => {
       let answer = () => {};
       state.held = new Promise<void>((done) => (answer = done));
       reload();
+      await settle();
       touch("c");
       answer();
       await settle();
