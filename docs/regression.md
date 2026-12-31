@@ -209,6 +209,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - "This and following" saved in the form from a day, then at once from a later day still on screen from before: both are saved, and the form of that day shows the rule of the new series, also when another day, or the same day before the split, was opened and closed just before it and its rule comes late. Auto: `src/model/changes.test.ts` "the next one saved in the form too, with the old days on screen", `src/model/changes.test.ts` "a day opened before the rule of another one came".
 - Attach a Drive file by link, other links refused. Auto: `e2e/ui/attachments.e2e.ts` "attach a Drive file by its link, refuse other links, remove one".
 - Upload from the computer. Auto: `src/ui/EventEditorUpload.test.tsx`, `src/model/upload.test.ts`, `e2e/ui/upload.e2e.ts`.
+- The error of a failed upload is in view without scrolling, also in a low window. Auto: `e2e/ui/upload.e2e.ts` "the error of an upload is seen without scrolling".
 - The Windows file dialog of Upload from computer. Claude: the file name goes into the dialog with WM_SETTEXT (acceptance tooling).
 - One event's color. Auto: `e2e/ui/color.e2e.ts` "pick Tomato for one event, then go back to the calendar color".
 - Duplicate. Auto: `e2e/ui/duplicate.e2e.ts` "an occurrence of a series is copied as a single event", `e2e/app/keys.app.mjs` "Ctrl+D on an event opens the form of a copy".

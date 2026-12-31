@@ -41,9 +41,9 @@ const draft = (over: Partial<EventDraft> = {}): EventDraft => ({
   ...over,
 });
 
-type Options = { opened?: EventDraft; allowed?: boolean; upload?: () => Promise<Attachment | null> };
+type Options = { opened?: EventDraft; allowed?: boolean; upload?: () => Promise<Attachment | null>; save?: () => Promise<void> };
 
-const show = async ({ opened = draft(), allowed = true, upload = async () => report }: Options = {}) => {
+const show = async ({ opened = draft(), allowed = true, upload = async () => report, save = async () => {} }: Options = {}) => {
   const sent = {
     uploads: [] as string[],
     saved: [] as EventDraft[],
@@ -55,7 +55,7 @@ const show = async ({ opened = draft(), allowed = true, upload = async () => rep
     features: { [ME]: allowed ? ["drive"] : [] },
     handlers: [
       [uploadFx, async ({ account }: { account: string }) => (sent.uploads.push(account), upload())],
-      [saveFx, async ({ draft: d }: { draft: EventDraft }) => void sent.saved.push(d)],
+      [saveFx, async ({ draft: d }: { draft: EventDraft }) => (sent.saved.push(d), save())],
       [shareFx, async (shares: unknown[]) => void sent.shared.push(...shares)],
       [trashFx, async (files: unknown[]) => void sent.trashed.push(...files)],
       [signInFx, async (hint: unknown) => (sent.signIns.push(hint), ME)],
@@ -93,11 +93,49 @@ describe("upload from the computer", () => {
 
   it("says why the upload failed", async () => {
     await show({ upload: () => Promise.reject({ kind: "file_too_large", message: "The file is larger than 100 MB" }) });
-    // nothing is said next to the button until an upload fails
-    expect(button("Upload from computer").nextElementSibling).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     await click(button("Upload from computer"));
     expect(screen.getByRole("alert").textContent).toBe("The file is larger than 100 MB");
     expect(button("Upload from computer").disabled).toBe(false);
+  });
+
+  it("the error of an upload goes away when the event is saved", async () => {
+    await show({ upload: () => Promise.reject({ kind: "network", message: "No connection" }), save: () => new Promise(() => {}) });
+    await click(button("Upload from computer"));
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    await click(button("Save"));
+    expect(button("Saving…").disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the error of an upload that failed while a question was open goes away when the answer saves the event", async () => {
+    const uploads = [async () => report, () => Promise.reject({ kind: "network", message: "No connection" })];
+    await show({
+      opened: draft({ guests: [{ email: "anna@example.com" }] }),
+      upload: () => (uploads.shift() as () => Promise<Attachment>)(),
+      save: () => new Promise(() => {}),
+    });
+    await click(button("Upload from computer"));
+    await click(button("Save"));
+    await click(button("Upload from computer"));
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    await click(button("Don't share"));
+    expect(button("Saving…").disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a save and an upload that failed for one reason say it once, for two reasons both", async () => {
+    const reasons = ["No connection", "The file is larger than 100 MB"];
+    await show({
+      save: () => Promise.reject({ kind: "network", message: "No connection" }),
+      upload: () => Promise.reject({ kind: "network", message: reasons.shift() }),
+    });
+    const said = () => screen.getAllByRole("alert").map((alert) => alert.textContent);
+    await click(button("Save"));
+    await click(button("Upload from computer"));
+    expect(said()).toEqual(["No connection"]);
+    await click(button("Upload from computer"));
+    expect(said()).toEqual(["No connection", "The file is larger than 100 MB"]);
   });
 
   it("an account without the permission is asked for it when the button is pressed", async () => {

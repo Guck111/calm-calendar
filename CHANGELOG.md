@@ -12,6 +12,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Task lists can be collapsed**: the arrow next to a list's name in the task panel leaves only the name and the number of open tasks. The calendar still shows those tasks, and the app remembers what you collapsed.
 
+### Fixed
+
+- **You see at once why a file was not uploaded**: when "Upload from computer" failed, for example without internet, the message was hidden behind the bar with "Save" until you scrolled the form. Now it is in that bar, always in view.
+
 ## 0.22.0 — 2026-12-30
 
 ### Changed
