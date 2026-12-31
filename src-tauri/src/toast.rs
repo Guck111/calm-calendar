@@ -93,29 +93,13 @@ fn app_id_for(identifier: &str, exe_dir: Option<&str>) -> String {
     if dev { POWERSHELL_APP_ID.to_owned() } else { identifier.to_owned() }
 }
 
-pub fn show(
-    identifier: &str,
-    title: &str,
-    body: &str,
-    action: Option<Action>,
-    silent: bool,
-    link: Option<String>,
-    on_open: impl Fn() + Send + Sync + 'static,
-) -> windows::core::Result<()> {
-    show_as(&app_id(identifier), title, body, action, silent, link, on_open)
+pub fn show(identifier: &str, content: &str, on_open: impl Fn() + Send + Sync + 'static) -> windows::core::Result<()> {
+    show_as(&app_id(identifier), content, on_open)
 }
 
-fn show_as(
-    app_id: &str,
-    title: &str,
-    body: &str,
-    action: Option<Action>,
-    silent: bool,
-    link: Option<String>,
-    on_open: impl Fn() + Send + Sync + 'static,
-) -> windows::core::Result<()> {
+fn show_as(app_id: &str, content: &str, on_open: impl Fn() + Send + Sync + 'static) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
-    doc.LoadXml(&HSTRING::from(xml(title, body, action, silent, link.as_deref())))?;
+    doc.LoadXml(&HSTRING::from(content))?;
     let toast = ToastNotification::CreateToastNotification(&doc)?;
     toast.Activated(&TypedEventHandler::new(move |_, args| on_activated(arguments(args), &on_open)))?;
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
@@ -197,7 +181,7 @@ mod tests {
     fn a_notification_shown_is_kept_so_that_its_click_is_heard() {
         let app_id = HSTRING::from("calm-calendar-tests");
         let before = SHOWN.lock().unwrap().len();
-        let shown = show_as(&app_id.to_string_lossy(), "Calm Calendar: test", "Never shown", None, true, None, || {});
+        let shown = show_as(&app_id.to_string_lossy(), &xml("Calm Calendar: test", "Never shown", None, true, None), || {});
         let _ = ToastNotificationManager::History().and_then(|history| history.ClearWithId(&app_id));
         assert_eq!(SHOWN.lock().unwrap().len() > before, shown.is_ok(), "{shown:?}");
     }
@@ -220,23 +204,17 @@ mod tests {
     #[test]
     #[ignore]
     fn shows() {
-        show(
-            "com.arseni.calmcalendar",
-            "Calm Calendar: test",
-            "Starting now · Join opens calmcalendar.co.uk",
-            Some(("Join", "https://calmcalendar.co.uk/")),
-            false,
-            None,
-            || {},
-        )
-        .unwrap();
+        let join = Some(("Join", "https://calmcalendar.co.uk/"));
+        let content = xml("Calm Calendar: test", "Starting now · Join opens calmcalendar.co.uk", join, false, None);
+        show("com.arseni.calmcalendar", &content, || {}).unwrap();
     }
 
     #[test]
     #[ignore]
     fn hears_a_click() {
         let (clicked, heard) = std::sync::mpsc::channel();
-        show_as(POWERSHELL_APP_ID, "Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, None, move || {
+        let content = xml("Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, None);
+        show_as(POWERSHELL_APP_ID, &content, move || {
             let _ = clicked.send(());
         })
         .unwrap();

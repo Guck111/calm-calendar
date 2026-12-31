@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // A file from the computer in the event form, and the question about the guests' access before saving
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { allSettled } from "effector";
+import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { signInFx } from "@/model/auth";
-import { $draft, draftOpened, saveFx } from "@/model/editor";
+import { $draft, draftOpened, eventOpened, saveFx } from "@/model/editor";
 import { shareFx, trashFx, uploadFx } from "@/model/upload";
 import type { Attachment, EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import { MAX_ATTACHMENTS } from "@/shared/lib/attachments";
-import { ME, MINE, appScope, renderIn } from "./app-scope.test-utils";
+import { ME, MINE, appScope, event, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 
 beforeEach(() => setLang("en"));
@@ -108,6 +108,15 @@ describe("upload from the computer", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("the error of an upload goes away as Save is pressed, before the question which days of the series to save", async () => {
+    await show({ opened: draft({ id: "e1", recurringEventId: "master" }), upload: () => Promise.reject({ kind: "network", message: "No connection" }) });
+    await click(button("Upload from computer"));
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    await click(button("Save"));
+    expect(screen.getByRole("group", { name: "Save recurring event" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("the error of an upload that failed while a question was open goes away when the answer saves the event", async () => {
     const uploads = [async () => report, () => Promise.reject({ kind: "network", message: "No connection" })];
     await show({
@@ -158,6 +167,92 @@ describe("upload from the computer", () => {
     await click(button("Upload from computer"));
     await click(button("Remove Report.pdf"));
     expect(scope.getState($draft)?.attachments).toEqual([]);
+    expect(sent.trashed).toEqual([{ account: ME, fileId: "f1" }]);
+  });
+});
+
+describe("an upload belongs to the form that started it", () => {
+  const lost = { kind: "network", message: "No connection" };
+  const more = () => fireEvent.click(button(/More/));
+  /** an upload whose answer comes when the test says so */
+  const later = () => {
+    let done!: (file: Attachment) => void;
+    let fail!: (e: unknown) => void;
+    const answer = new Promise<Attachment>((resolve, reject) => ([done, fail] = [resolve, reject]));
+    return { upload: () => answer, done: () => act(async () => done(report)), fail: () => act(async () => fail(lost)) };
+  };
+  /** a saved event in its form, opened by "Edit" */
+  const edited = async (options: Options) => {
+    const shown = await show(options);
+    await act(async () => void (await allSettled(eventOpened, { scope: shown.scope, params: event() })));
+    await click(button("Edit"));
+    more();
+    return shown;
+  };
+  // not awaited: it would wait for the upload too
+  const openLunch = (scope: Scope) => act(async () => void allSettled(draftOpened, { scope, params: draft({ title: "Lunch" }) }));
+  const title = () => (screen.getByPlaceholderText("Title") as HTMLInputElement).value;
+
+  it("one that fails after its form was closed says nothing in the form of another event", async () => {
+    const { upload, fail } = later();
+    const { scope } = await show({ upload });
+    await click(button("Upload from computer"));
+    await openLunch(scope);
+    await fail();
+    expect(title()).toBe("Lunch");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the error of one does not go over to the form of another event", async () => {
+    const { scope } = await show({ upload: () => Promise.reject(lost) });
+    await click(button("Upload from computer"));
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    await openLunch(scope);
+    expect(title()).toBe("Lunch");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the error of one leaves with Cancel and is not there when the event is edited again", async () => {
+    await edited({ upload: () => Promise.reject(lost) });
+    await click(button("Upload from computer"));
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    await click(button("Cancel"));
+    await click(button("Edit"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("one that fails after Cancel says nothing when the event is edited again", async () => {
+    const { upload, fail } = later();
+    await edited({ upload });
+    await click(button("Upload from computer"));
+    await click(button("Cancel"));
+    await click(button("Edit"));
+    await fail();
+    expect(button("Save")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a file that comes after its event was saved goes to the Drive trash", async () => {
+    const { upload, done } = later();
+    const { sent } = await show({ opened: draft({ id: "e1", recurringEventId: "master" }), upload });
+    await click(button("Save"));
+    await click(button("Upload from computer"));
+    await click(button("This event"));
+    expect(sent.saved).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await done();
+    expect(sent.trashed).toEqual([{ account: ME, fileId: "f1" }]);
+  });
+
+  it("a file that comes after Cancel goes to the Drive trash, not into the event edited again", async () => {
+    const { upload, done } = later();
+    const { sent } = await edited({ upload });
+    await click(button("Upload from computer"));
+    await click(button("Cancel"));
+    await click(button("Edit"));
+    more();
+    await done();
+    expect(screen.queryByText("Report.pdf")).toBeNull();
     expect(sent.trashed).toEqual([{ account: ME, fileId: "f1" }]);
   });
 });
