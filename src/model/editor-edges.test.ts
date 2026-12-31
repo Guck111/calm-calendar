@@ -1,14 +1,15 @@
 // Event card and form edge cases: real request handlers, drafts, validation and what follows each action
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { respondToEvent } from "@/shared/api/attendance";
-import { saveEditedEvent } from "@/shared/api/event-save";
-import { loadSeriesOf, type SeriesInfo } from "@/shared/api/series/read";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type RawEvent, toCalendarEvent } from "@/shared/api/google-events";
+import { memoryEvents } from "@/shared/api/memory";
+import type { SeriesInfo } from "@/shared/api/series/read";
 import { splitRef } from "@/shared/api/ref";
-import type { AppError, Calendar, CalendarEvent, EventDraft } from "@/shared/api/types";
+import type { AppError, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
-import { addDays, formatDayMonth, formatDayMonthYear } from "@/shared/lib/date";
+import { addDays, formatDayMonth, formatDayMonthYear, localTimeZone, toDateKey } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
+import { utcStamp } from "@/shared/lib/rrule";
 import { $accounts, fetchStatusFx, sessionLost, signInFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import {
@@ -45,23 +46,46 @@ import {
 import { applyChange, duplicateDraft, fromEvent, validate } from "./event-draft";
 import { $actionError, actionErrorClosed, actionFailed, fetchEventsFx, rereadRequested } from "./events";
 
-vi.mock("@/shared/api/event-save", async (original) => ({
-  ...(await original<typeof import("@/shared/api/event-save")>()),
-  saveEditedEvent: vi.fn(async () => undefined),
-}));
-vi.mock("@/shared/api/attendance", async (original) => ({
-  ...(await original<typeof import("@/shared/api/attendance")>()),
-  respondToEvent: vi.fn(async () => undefined),
-}));
-vi.mock("@/shared/api/series/read", async (original) => ({
-  ...(await original<typeof import("@/shared/api/series/read")>()),
-  loadSeriesOf: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
-}));
+const googleRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
 });
+
+type Json = Record<string, unknown>;
+const EVENTS = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/instances|\/move)?$/;
+type Asked = [account: string, method: string, path: string, query?: Record<string, string>, body?: Json];
+/** a thrown error is what the request gets instead of the answer, a promise holds it */
+type Trouble = (account: string, method: string) => unknown;
+/** what Google has: one account with one calendar */
+let google: { primary: Json[] };
+/** on the way to Google: it does not get the request */
+let onTheWay: Trouble | undefined;
+/** Google does what it is asked, its answer does not come back */
+let isAnswerLost: boolean;
+beforeEach(() => {
+  google = { primary: [] };
+  onTheWay = undefined;
+  isAnswerLost = false;
+  googleRequest.mockImplementation(async (...[account, method, path, query, body]: Asked) => {
+    await onTheWay?.(account, method);
+    const event = EVENTS.exec(path);
+    // the list of calendars, read again after a change
+    if (!event) return { items: [] };
+    if (account !== "me@x" || event[1] !== "primary") throw { kind: "google", status: 404, message: "404: Not Found" };
+    try {
+      return JSON.parse(JSON.stringify(memoryEvents(google, "primary", event, () => "made", method, query ?? {}, body))) as unknown;
+    } catch (e) {
+      throw { ...(e as AppError), status: Number((e as AppError).message.slice(0, 3)) };
+    } finally {
+      if (isAnswerLost) throw OFFLINE;
+    }
+  });
+});
+const requests = () => googleRequest.mock.calls as Asked[];
+const OFFLINE: AppError = { kind: "network", message: "offline" };
 
 const CAL = "me@x\u0000primary";
 const ev = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
@@ -81,13 +105,20 @@ const watch = (scope: EffectorScope, unit: Parameters<typeof createWatch>[0]["un
 
 describe("real request handlers", () => {
   it("save, answer and series loading go to the calendar API", async () => {
+    const path = "/calendar/v3/calendars/primary/events";
+    const at = (hour: number) => ({ dateTime: new Date(2026, 10, 4, hour).toISOString(), timeZone: localTimeZone() });
+    const attendees = [{ email: "me@x", self: true }];
+    google.primary = [{ id: "e1", start: at(9), end: at(10), attendees }, { id: "s", start: at(9), end: at(10), recurrence: ["RRULE:FREQ=DAILY"] }];
     const scope = fork();
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
-    await allSettled(rsvpFx, { scope, params: { event: ev(), status: "accepted" } });
+    await allSettled(rsvpFx, { scope, params: { event: ev({ attendees }), status: "accepted" } });
     await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s", day: occurrence } });
-    expect(vi.mocked(saveEditedEvent)).toHaveBeenCalledWith(base, "this");
-    expect(vi.mocked(respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
-    expect(vi.mocked(loadSeriesOf)).toHaveBeenCalledWith(occurrence);
+    expect(requests()).toEqual([
+      ["me@x", "POST", path, undefined, expect.objectContaining({ summary: "x", start: { ...at(9), date: null }, end: { ...at(10), date: null } })],
+      ["me@x", "PATCH", `${path}/e1`, { sendUpdates: "all" }, { attendeesOmitted: true, attendees: [{ email: "me@x", responseStatus: "accepted" }] }],
+      ["me@x", "GET", `${path}/s`, undefined, undefined],
+    ]);
+    expect(scope.getState($series)).toMatchObject({ lines: ["RRULE:FREQ=DAILY"], start: at(9) });
   });
 
   let accountsNow: string[];
@@ -99,25 +130,59 @@ describe("real request handlers", () => {
   };
   const inWords = (day: Date) =>
     (day.getFullYear() === new Date().getFullYear() ? formatDayMonth(day) : formatDayMonthYear(day));
+  const day = (n: number, hour = 0) => addDays(new Date(new Date().setHours(hour, 0, 0, 0)), n);
+
+  let made = 0;
+  /** A daily yoga from ten days ago, all day or twice on the days deleted from it, and the form of its first day. Google
+   *  makes the days of a series moved to another day anew, the deleted ones too */
+  const openYoga = async (scope: EffectorScope, deleted: number[], { allDay = false, ...over }: Partial<EventDraft> = {}) => {
+    const id = `yoga${++made}`;
+    const at = (n: number, hour: number) => (allDay ? { date: toDateKey(day(n)) } : { dateTime: day(n, hour).toISOString(), timeZone: localTimeZone() });
+    // Google names a day of a series by its time
+    const idOf = (time: { date?: string; dateTime?: string }) => `${id}_${time.date?.replaceAll("-", "") ?? utcStamp(new Date(String(time.dateTime)))}`;
+    const planned = deleted.flatMap((n) => (allDay ? [at(n, 0)] : [at(n, 9), at(n, 18)]));
+    const yoga = { id, iCalUID: id, summary: "Yoga", start: at(-10, 9), end: allDay ? at(-9, 0) : at(-10, 10) };
+    google.primary = [
+      { ...yoga, recurrence: ["RRULE:FREQ=DAILY", ...(allDay ? [] : deleted.map((n) => `RDATE:${utcStamp(day(n, 18))}`))] },
+      ...planned.map((originalStartTime) => ({ id: idOf(originalStartTime), iCalUID: id, recurringEventId: id, status: "cancelled", originalStartTime })),
+    ];
+    const first = { ...yoga, id: idOf(yoga.start), recurringEventId: id, originalStartTime: yoga.start } as RawEvent;
+    await allSettled(eventOpened, { scope, params: toCalendarEvent(CAL, first) as CalendarEvent });
+    await allSettled(draftChanged, { scope, params: { startDate: toDateKey(day(-11)), ...over } });
+  };
+  const saveSeries = async (scope: EffectorScope) => {
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+  };
+  const offline: Trouble = (_, method) => {
+    if (method === "PATCH") throw OFFLINE;
+  };
+  /** the change waits on its way to Google until it fails; @returns fails it */
+  const held = () => {
+    let fail = () => {};
+    onTheWay = (_, method) => (method === "PATCH" ? new Promise((_done, reject) => (fail = () => reject(OFFLINE))) : undefined);
+    return () => fail();
+  };
+
   it.each([
-    ["past ones are not named", [-9, -1], undefined],
-    ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8]],
-    ["today counts, of many the first three are named, and how many more there are", [0, 4, 1, 3, 2], [0, 1, 2]],
-  ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named) => {
-    const day = (n: number) => addDays(new Date(new Date().setHours(0, 0, 0, 0)), n);
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [...days, ...days].map(day) });
+    ["past ones are not named", [-9, -1], undefined, false],
+    ["the nearest ahead first, up to three", [-1, 8, 3, 5], [3, 5, 8], false],
+    ["today counts, of many the first three are named, and how many more there are", [0, 4, 1, 3, 2], [0, 1, 2], true],
+  ])("days deleted from a series that a save may have brought back are named in the bar: %s", async (_, days, named, allDay) => {
     const scope = await signedIn(splitRef(base.calendarId).account);
-    await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    await openYoga(scope, days, { allDay });
+    await saveSeries(scope);
     const dates = named?.map((n) => (inWords(day(n)))).join(", ");
     const more = new Set(days.filter((n) => n >= 0)).size - 3;
+    expect(scope.getState($draft)).toBeNull();
     expect(scope.getState($actionError)).toBe(dates ? t.errors.deletedMayBeBack("Yoga", dates + (more > 0 ? ` +${more}` : "")) : null);
   });
 
   it("signed out while the save was on its way: its days are named no longer than the list of accounts has that one", async () => {
     const account = splitRef(base.calendarId).account;
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [addDays(new Date(), 3)] });
     const scope = await signedIn(account);
-    await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    await openYoga(scope, [3]);
+    await saveSeries(scope);
     expect(scope.getState($actionError)).toContain("Yoga");
     accountsNow = [account, "fourth@x"];
     await allSettled(fetchStatusFx, { scope });
@@ -131,16 +196,15 @@ describe("real request handlers", () => {
     ["closed while the save was on its way", true],
     ["closed after the save failed", false],
   ])("the days a failed save may have brought back are named once its form is gone: %s", async (_, isClosedBefore) => {
-    const day = addDays(new Date(new Date().setHours(0, 0, 0, 0)), 3);
-    let fail = (_e: unknown) => {};
-    vi.mocked(saveEditedEvent).mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const fail = held();
     const scope = await signedIn(splitRef(base.calendarId).account);
-    await allSettled(draftOpened, { scope, params: { ...base, title: "Yoga" } });
-    const saving = allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
+    await openYoga(scope, [3]);
+    const saving = saveSeries(scope);
+    await vi.waitFor(() => expect(requests().at(-1)?.[1]).toBe("PATCH"));
     if (isClosedBefore) void allSettled(editorClosed, { scope });
-    fail({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: day.toISOString() }] } });
+    fail();
     await saving;
-    const expected = t.errors.deletedMayBeBack("Yoga", inWords(day));
+    const expected = t.errors.deletedMayBeBack("Yoga", inWords(day(3)));
     if (!isClosedBefore) {
       expect(scope.getState($actionError)).toBeNull();
       await allSettled(editorClosed, { scope });
@@ -158,10 +222,10 @@ describe("real request handlers", () => {
     ["stay when another account signs out", splitRef(base.calendarId).account, true],
   ])("the days of a failed save %s", async (_, left, isTold) => {
     const account = splitRef(base.calendarId).account;
-    vi.mocked(saveEditedEvent).mockRejectedValueOnce({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: addDays(new Date(), 3).toISOString() }] } });
+    onTheWay = offline;
     const scope = await signedIn(account);
-    await allSettled(draftOpened, { scope, params: base });
-    await allSettled(saveFx, { scope, params: { draft: base, scope: "following" } });
+    await openYoga(scope, [3]);
+    await saveSeries(scope);
     for (const now of [[left, "fourth@x"], [account, "third@x"]]) {
       accountsNow = now;
       await allSettled(fetchStatusFx, { scope });
@@ -172,16 +236,16 @@ describe("real request handlers", () => {
 
   it("a save that fails after its account has signed out tells no days, then or later", async () => {
     const account = splitRef(base.calendarId).account;
-    let fail = (_e: unknown) => {};
-    vi.mocked(saveEditedEvent).mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const fail = held();
     const scope = await signedIn(account);
-    await allSettled(draftOpened, { scope, params: base });
-    const saving = allSettled(saveFx, { scope, params: { draft: base, scope: "following" } });
+    await openYoga(scope, [3]);
+    const saving = saveSeries(scope);
+    await vi.waitFor(() => expect(requests().at(-1)?.[1]).toBe("PATCH"));
     void allSettled(editorClosed, { scope });
     accountsNow = ["third@x"];
     void allSettled(fetchStatusFx, { scope });
     await vi.waitFor(() => expect(scope.getState($accounts)).toHaveLength(1));
-    fail({ kind: "network", message: "offline", draft: { mayBeBack: [{ dateTime: addDays(new Date(), 3).toISOString() }] } });
+    fail();
     await saving;
     accountsNow = [account];
     await allSettled(fetchStatusFx, { scope });
@@ -191,41 +255,55 @@ describe("real request handlers", () => {
   });
 
   it("sent again and refused, the save still tells the days of the first try once its form is gone", async () => {
-    const mayBeBack = [{ dateTime: addDays(new Date(), 3).toISOString() }];
-    vi.mocked(saveEditedEvent).mockRejectedValueOnce({ kind: "series_changed", message: "changed" });
+    onTheWay = offline;
     const scope = await signedIn(splitRef(base.calendarId).account);
-    const draft = { ...base, title: "Yoga", mayBeBack };
-    await allSettled(draftOpened, { scope, params: draft });
-    await allSettled(saveFx, { scope, params: { draft, scope: "following" } });
+    await openYoga(scope, [3], { recurrence: ["RRULE:FREQ=DAILY;COUNT=100"] });
+    await saveSeries(scope);
+    onTheWay = undefined;
+    // another device gave the series another repeat meanwhile
+    google.primary[0].recurrence = ["RRULE:FREQ=WEEKLY"];
+    await saveSeries(scope);
+    expect(scope.getState($editorError)).toBe(t.errors.seriesChanged);
     await allSettled(editorClosed, { scope });
-    expect(scope.getState($actionError)).toBe(t.errors.deletedMayBeBack("Yoga", inWords(addDays(new Date(), 3))));
+    expect(scope.getState($actionError)).toBe(t.errors.deletedMayBeBack("Yoga", inWords(day(3))));
   });
 
   it("such days of another year are named with it, and none once the account has signed out", async () => {
-    const day = addDays(new Date(), 400);
-    
     for (const email of [splitRef(base.calendarId).account, "other@x"]) {
-      vi.mocked(saveEditedEvent).mockResolvedValueOnce({ mayBeBack: [day] });
       const scope = await signedIn(email);
-      await allSettled(saveFx, { scope, params: { draft: { ...base, title: "Yoga" }, scope: "following" } });
-      const expected = t.errors.deletedMayBeBack("Yoga", formatDayMonthYear(day));
+      await openYoga(scope, [400]);
+      await saveSeries(scope);
+      const expected = t.errors.deletedMayBeBack("Yoga", formatDayMonthYear(day(400)));
+      expect(scope.getState($draft)).toBeNull();
       expect(scope.getState($actionError)).toBe(email === "other@x" ? null : expected);
     }
   });
 
+  /** marks a meeting that is also in other accounts to remind in quiet, where these accounts fail */
+  const markMeeting = async (scope: EffectorScope, alsoIn: MeetingCopy[], errors: Record<string, AppError>) => {
+    google.primary = [{ id: "e1", start: { dateTime: ev().start.toISOString() }, end: { dateTime: ev().end.toISOString() } }];
+    onTheWay = (account) => {
+      if (errors[account]) throw errors[account];
+    };
+    await allSettled(eventOpened, { scope, params: ev({ alsoIn }) });
+    await allSettled(draftChanged, { scope, params: { remindInQuiet: true } });
+    await allSettled(saveClicked, { scope });
+    expect(google.primary[0].extendedProperties).toEqual({ private: { calmRemindInQuiet: "1" } });
+  };
+  const copyIn = (account: string, calendar = "primary"): MeetingCopy => ({ calendarId: `${account}\u0000${calendar}`, id: "e1" });
+  const unreachable: AppError = { kind: "network", message: "Can't reach Google" };
+
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {
-    const offline = { kind: "network", message: "Can't reach Google" } as const;
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }] });
     const scope = fork();
     const session = watch(scope, sessionLost);
-    await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
+    await markMeeting(scope, [copyIn("work@x")], { "work@x": unreachable });
     expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google", 1));
     expect(vi.mocked(logError)).not.toHaveBeenCalled();
 
-    const odd = { kind: "other", message: "Bad body" } as const;
-    const expired = { kind: "not_signed_in", message: "expired" } as const;
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }, { account: "team@x", error: odd }] });
-    await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
+    const odd: AppError = { kind: "other", message: "Bad body" };
+    const expired: AppError = { kind: "not_signed_in", message: "expired" };
+    const both = [copyIn("work@x"), copyIn("team@x")];
+    await markMeeting(scope, both, { "work@x": unreachable, "team@x": odd });
     expect(scope.getState($actionError)?.split(" · ")).toEqual([
       t.errors.markNotCopied(["work@x"], "Can't reach Google", 1),
       t.errors.markNotCopied(["team@x"], "Bad body", 1),
@@ -235,8 +313,7 @@ describe("real request handlers", () => {
 
     // an expired sign-in behind another error still asks to sign in again
     const bar = watch(scope, actionFailed);
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({ notMarked: [{ account: "work@x", error: offline }, { account: "team@x", error: expired }] });
-    await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
+    await markMeeting(scope, both, { "work@x": unreachable, "team@x": expired });
     expect(session).toHaveBeenCalledTimes(1);
     expect(bar).toHaveBeenCalledWith(
       `${t.errors.markNotCopied(["team@x"], "expired", 1)} · ${t.errors.markNotCopied(["work@x"], "Can't reach Google", 1)}`,
@@ -244,15 +321,8 @@ describe("real request handlers", () => {
   });
 
   it("two copies in one account that kept the old mark are named as copies, the account once", async () => {
-    const offline = { kind: "network", message: "Can't reach Google" } as const;
-    vi.mocked(saveEditedEvent).mockResolvedValueOnce({
-      notMarked: [
-        { account: "work@x", error: offline },
-        { account: "work@x", error: offline },
-      ],
-    });
     const scope = fork();
-    await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
+    await markMeeting(scope, [copyIn("work@x"), copyIn("work@x", "team")], { "work@x": unreachable });
     expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google", 2));
   });
 });
@@ -871,14 +941,18 @@ describe("a save whose answer is lost", () => {
   const lost: AppError = { kind: "network", message: "offline", draft: { creation } };
 
   it("the form keeps what the person wrote and what was asked of Google, the next Save sends both", async () => {
-    vi.mocked(saveEditedEvent).mockRejectedValueOnce(lost);
+    isAnswerLost = true;
     const scope = fork();
     await allSettled(draftOpened, { scope, params: base });
     await allSettled(saveClicked, { scope });
-    expect(scope.getState($draft)).toEqual({ ...base, creation });
+    const { id } = requests()[0][4] as Json;
+    expect(scope.getState($draft)).toEqual({ ...base, creation: { id, calendarId: CAL, tried: [expect.objectContaining({ summary: '"x"' })] } });
     expect(scope.getState($editorError)).toBe("offline");
+    isAnswerLost = false;
+    await allSettled(draftChanged, { scope, params: { title: "y" } });
     await allSettled(saveClicked, { scope });
-    expect(vi.mocked(saveEditedEvent)).toHaveBeenLastCalledWith({ ...base, creation }, "this");
+    // the same event, not a second one
+    expect(google.primary).toEqual([expect.objectContaining({ id, summary: "y" })]);
     expect(scope.getState($draft)).toBeNull();
   });
 
