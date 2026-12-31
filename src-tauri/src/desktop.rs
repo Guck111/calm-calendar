@@ -1,16 +1,13 @@
-//! Windows, tray icon and autostart.
+//! Windows and autostart.
 //! The main window hides on close, the app keeps living in the tray and in the widget.
 
 use crate::autostart;
 use crate::config::{self, Settings, WidgetSettings};
-use crate::i18n;
-use crate::tray_mark;
+use crate::tray;
 use crate::windowing::{self, AGENDA_SIZE};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use serde::Serialize;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::{Color, Effect, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow, WebviewWindowBuilder, Wry};
 
@@ -21,7 +18,6 @@ const DEV_IDENTIFIER_SUFFIX: &str = ".dev";
 pub const ALERT: &str = "alert";
 /// agenda for today and tomorrow on a click on the tray icon
 pub const AGENDA: &str = "agenda";
-const TRAY: &str = "main";
 
 #[derive(Clone, Serialize)]
 struct OpenDate {
@@ -174,32 +170,19 @@ pub fn desktop_state(app: &AppHandle) -> DesktopState {
     }
 }
 
-fn tray_items(app: &AppHandle) -> Option<CheckItems> {
-    app.state::<TrayItems>().0.lock().ok().and_then(|i| i.clone())
-}
-
-/// A failure to write the widget settings is logged and counted
-fn save_widget(app: &AppHandle, settings: WidgetSettings) {
-    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::save_widget(app, settings));
-}
-
-/// Show or hide the widget, keep it on top or not: from the UI; the tray menu checkboxes follow
+/// Show or hide the widget, keep it on top or not: from the UI; the tray menu checkboxes follow.
+/// A failure to write the settings is logged and counted
 pub fn set_widget(app: &AppHandle, settings: WidgetSettings) {
-    save_widget(app, settings);
+    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::save_widget(app, settings));
     apply_widget(app, settings);
-    if let Some(items) = tray_items(app) {
-        let _ = items.widget.set_checked(settings.visible);
-        let _ = items.on_top.set_checked(settings.on_top);
-    }
+    tray::check_widget(app, settings);
 }
 
 /// Turns autostart on or off; returns what actually happened (it can be disabled
 /// in Task Manager). The tray menu checkbox reflects the actual state
 pub fn set_launch(app: &AppHandle, want: bool) -> bool {
     let actual = autostart::set_enabled(app, want);
-    if let Some(items) = tray_items(app) {
-        let _ = items.launch.set_checked(actual);
-    }
+    tray::check_launch(app, actual);
     actual
 }
 
@@ -458,7 +441,7 @@ pub fn show_agenda(app: &AppHandle) {
 }
 
 /// Left click on the icon: show the agenda or hide it if it's open
-fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
+pub fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     let hidden_at = app.state::<AgendaHidden>().0.lock().ok().and_then(|at| *at);
     if windowing::recently_hidden(hidden_at, std::time::Instant::now()) {
         return;
@@ -585,101 +568,7 @@ pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         });
     }
     apply_glass(app, &config::load_settings(app));
-    build_tray(app)
-}
-
-/// Tray menu items with checkboxes. The handler reads them from here because on a language change
-/// the menu is recreated entirely.
-#[derive(Default)]
-pub struct TrayItems(Mutex<Option<CheckItems>>);
-
-#[derive(Clone)]
-struct CheckItems {
-    widget: CheckMenuItem<Wry>,
-    on_top: CheckMenuItem<Wry>,
-    launch: CheckMenuItem<Wry>,
-}
-
-fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let text = i18n::tray(i18n::current(app));
-    let widget = config::load_widget(app);
-    let open = MenuItem::with_id(app, "open", text.open, true, None::<&str>)?;
-    let show_widget = CheckMenuItem::with_id(app, "widget", text.widget, true, widget.visible, None::<&str>)?;
-    let on_top = CheckMenuItem::with_id(app, "on_top", text.on_top, true, widget.on_top, None::<&str>)?;
-    let launch =
-        CheckMenuItem::with_id(app, "autostart", text.autostart, true, autostart::is_enabled(app), None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", text.quit, true, None::<&str>)?;
-    let separator = PredefinedMenuItem::separator(app)?;
-    let separator2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &separator, &show_widget, &on_top, &launch, &separator2, &quit])?;
-    if let Ok(mut items) = app.state::<TrayItems>().0.lock() {
-        *items = Some(CheckItems { widget: show_widget, on_top, launch });
-    }
-    Ok(menu)
-}
-
-/// Tray menu anew: after a language change
-pub fn rebuild_tray_menu(app: &AppHandle) {
-    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY), build_menu(app)) {
-        let _ = tray.set_menu(Some(menu));
-    }
-}
-
-fn on_menu(app: &AppHandle, id: &str) {
-    let items = app.state::<TrayItems>().0.lock().ok().and_then(|i| i.clone());
-    match (id, items) {
-        ("open", _) => show_main(app, None),
-        ("quit", _) => {
-            if crate::quit::begin(app) {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });
-            }
-        }
-        ("widget" | "on_top", Some(items)) => {
-            let settings = WidgetSettings {
-                visible: items.widget.is_checked().unwrap_or(true),
-                on_top: items.on_top.is_checked().unwrap_or(false),
-            };
-            save_widget(app, settings);
-            apply_widget(app, settings);
-            crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
-        }
-        ("autostart", Some(items)) => {
-            // failed (e.g. autostart is disabled in Task Manager) — the checkbox reflects the actual state
-            set_launch(app, items.launch.is_checked().unwrap_or(false));
-        }
-        _ => {}
-    }
-}
-
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let menu = build_menu(app)?;
-    let tray = TrayIconBuilder::with_id(TRAY)
-        .tooltip(app_title(app))
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
-        .on_tray_icon_event(|tray, event| {
-            // left click — agenda for today and tomorrow, right click — menu
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                position,
-                ..
-            } = event
-            {
-                toggle_agenda(tray.app_handle(), position.x, position.y);
-            }
-        })
-        .icon(tray_mark::image(config::load_settings(app).tray_palette, tray_px()));
-    tray.build(app)?;
-    Ok(())
-}
-
-fn show_tray(app: &AppHandle, visible: bool) {
-    if let Some(tray) = app.tray_by_id(TRAY) {
-        let _ = tray.set_visible(visible);
-    }
+    tray::setup(app)
 }
 
 /// Nothing in it can answer
@@ -703,11 +592,11 @@ impl crate::quit::Host for AppHandle {
         for window in self.webview_windows().values() {
             let _ = window.hide();
         }
-        show_tray(self, false);
+        tray::show(self, false);
     }
 
     fn put_back(&self) {
-        show_tray(self, true);
+        tray::show(self, true);
         apply_widget(self, config::load_widget(self));
         let app = self.clone();
         tauri::async_runtime::spawn(async move {
@@ -724,24 +613,6 @@ impl crate::quit::Host for AppHandle {
     fn end(&self) {
         self.exit(0);
     }
-}
-
-pub fn set_tray_palette(app: &AppHandle, palette: tray_mark::Palette) {
-    if let Some(tray) = app.tray_by_id(TRAY) {
-        let _ = tray.set_icon(Some(tray_mark::image(palette, tray_px())));
-    }
-}
-
-/// The size of a tray icon in pixels at the screen scale
-#[cfg(windows)]
-fn tray_px() -> i32 {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
-    unsafe { GetSystemMetrics(SM_CXSMICON) }
-}
-
-#[cfg(not(windows))]
-fn tray_px() -> i32 {
-    32
 }
 
 #[cfg(test)]

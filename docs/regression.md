@@ -444,6 +444,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Right-click menu entries. Claude: the menu opened through the tray window, screenshot.
 - Closing the main window hides it to the tray. Claude: close the window, the process and the tray icon stay.
 - Tray icon colors. Auto: `src-tauri/src/tray_mark.rs`, `src/shared/lib/appearance-tray.test.ts`.
+- The icon after an update from Microsoft Store: next to the clock where the person put it; where Windows refuses its GUID, under the arrow, but there. Auto: `src-tauri/src/tray.rs` "only_the_store_build_names_its_icon_and_always_the_same", `src-tauri/src/tray.rs` "a_guid_windows_refuses_is_not_used". User: the first update after 0.22.2, on Windows 11 and, if there is one at hand, on Windows 10.
 
 ### Look and feel
 - Theme system, light, dark. Auto: `e2e/ui/app.e2e.ts` "theme: Dark and Light are applied and remembered".

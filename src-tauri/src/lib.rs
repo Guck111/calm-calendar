@@ -47,6 +47,7 @@ mod test_server;
 #[cfg(windows)]
 mod toast;
 mod traffic;
+mod tray;
 mod tray_mark;
 mod update_schedule;
 mod updater;
@@ -576,7 +577,7 @@ fn set_language(app: AppHandle, language: String) -> Result<()> {
         s.language = Some(lang.code().to_owned());
         Ok(())
     })?;
-    desktop::rebuild_tray_menu(&app);
+    tray::rebuild_menu(&app);
     Ok(())
 }
 
@@ -587,7 +588,7 @@ fn set_tray_icon(app: AppHandle, palette: tray_mark::Palette) -> Result<()> {
         s.tray_palette = palette;
         Ok(())
     })?;
-    desktop::set_tray_palette(&app, palette);
+    tray::set_palette(&app, palette);
     Ok(())
 }
 
@@ -678,7 +679,6 @@ pub fn run() {
         .manage(traffic::Traffic::default())
         .manage(reminders::Reminders::default())
         .manage(sound::Player::default())
-        .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .manage(quit::Quit::default())
         .manage(held::Held::default())
@@ -912,8 +912,8 @@ mod tests {
         };
         told_after("\npub fn apply_widget(", "if settings.visible { w.show() } else { w.hide() };");
         told_after("\npub fn hide_agenda(", "w.hide();");
-        told_after("\nfn toggle_agenda(", "w.hide();");
-        told_after("\nfn toggle_agenda(", "w.show();");
+        told_after("\npub fn toggle_agenda(", "w.hide();");
+        told_after("\npub fn toggle_agenda(", "w.show();");
         assert!(function_source(include_str!("lib.rs"), "\nfn ask_shown_windows(").ends_with("\n    desktop::tell_shown(&app);"));
         assert!(run_source().contains("\n            ask_shown_windows,\n"));
         let closed = "if let WindowEvent::Destroyed = event\n                && [desktop::WIDGET, desktop::AGENDA].contains(&window.label())\n            {\n                desktop::tell_shown(window.app_handle());\n            }\n";
@@ -996,15 +996,15 @@ mod tests {
 
     #[test]
     fn a_chosen_style_and_the_glass_switch_reach_the_window_the_widget_and_the_tray_at_once() {
-        let (lib, desktop) = (include_str!("lib.rs"), include_str!("desktop.rs"));
+        let (lib, desktop, tray) = (include_str!("lib.rs"), include_str!("desktop.rs"), include_str!("tray.rs"));
         for (file, function, call) in [
             (lib, "\nfn set_solid_main(", "\n    if changed {\n        desktop::apply_main_glass(&app, &settings);\n"),
-            (lib, "\nfn set_tray_icon(", "\n    desktop::set_tray_palette(&app, palette);\n"),
+            (lib, "\nfn set_tray_icon(", "\n    tray::set_palette(&app, palette);\n"),
             (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
             (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.widget_glass());\n"),
             (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
             (desktop, "\npub fn apply_main_glass(", "\n        #[cfg(windows)]\n        keep_main_glass(&w);\n"),
-            (desktop, "\npub fn set_tray_palette(", " tray.set_icon(Some(tray_mark::image(palette, tray_px())));\n"),
+            (tray, "\npub fn set_palette(", " tray_mark::image(palette, px()).try_into() {\n            let _ = tray.icon.set_icon(Some(icon));\n"),
         ] {
             assert!(function_source(file, function).contains(call), "{call}");
         }
@@ -1134,10 +1134,10 @@ mod tests {
     #[test]
     fn quit_in_the_tray_menu_lets_the_pages_send_what_waits_and_a_new_start_calls_it_off() {
         let desktop = include_str!("desktop.rs").replace("\r\n", "\n");
-        assert!(desktop.contains("(\"quit\", _) => {\n            if crate::quit::begin(app) {\n                let app = app.clone();\n                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });"));
+        assert!(include_str!("tray.rs").replace("\r\n", "\n").contains("\"quit\" => {\n            if crate::quit::begin(app) {\n                let app = app.clone();\n                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });"));
         let host = &desktop[desktop.find("impl crate::quit::Host for AppHandle {").unwrap()..];
         let put_back = &host[host.find("fn put_back(").unwrap()..host.find("fn ask_pages(").unwrap()];
-        for back in ["show_tray(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {
+        for back in ["tray::show(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {
             assert!(put_back.contains(back), "{back}");
         }
         assert!(run_source().contains("init(|app, args, _cwd| {\n            if link::handed_over(app, &args, || quit::call_off(app)) {"));

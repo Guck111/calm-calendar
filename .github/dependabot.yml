@@ -19,6 +19,9 @@ updates:
     groups:
       rust:
         patterns: ["*"]
+    # goes up by hand together with tauri, which has to use the same version (src-tauri/src/tray.rs)
+    ignore:
+      - dependency-name: tray-icon
 
   - package-ecosystem: github-actions
     directory: "/"

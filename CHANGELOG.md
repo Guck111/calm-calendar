@@ -8,6 +8,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Letting go of an event or a task sounds like a drop of water**: with "Quiet sounds" on, moving something in the calendar used to end with a dull thud. Now it is a short, light drop with a quiet echo.
 
+### Fixed
+
+- **On Windows 11, the icon by the clock should no longer hide after an update from Microsoft Store**: each update used to put it under the arrow again. With the update to this version it hides once more: drag it from under the arrow back to the clock. On Windows 10 it may still hide after an update.
+
 ## 0.22.1 — 2026-12-31
 
 ### Added

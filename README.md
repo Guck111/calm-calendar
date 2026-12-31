@@ -252,7 +252,8 @@ src-tauri/src/
   drive.rs      upload of a file from the computer to Google Drive
   feeds.rs      .ics calendar subscriptions
   config.rs     OAuth client, account, widget and app settings
-  desktop.rs    windows, tray, autostart, glass effect
+  desktop.rs    windows, autostart, glass effect
+  tray.rs       the tray icon, its menu and what Windows knows it by
   pages.rs      a window whose page crashed is brought back; revive.rs decides how, place.rs keeps its place,
                 held.rs what other windows asked of it meanwhile, resent.rs a deletion it sends again
   tray_mark.rs  the tray icon: the small mark in the palette of the chosen style

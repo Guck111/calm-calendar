@@ -1,0 +1,267 @@
+//! The tray icon and its menu.
+//! Made with the tray-icon crate itself, because tauri's builder has no GUID (tauri-apps/tauri#16007). It has to be the
+//! copy of the crate tauri uses: tauri hands the clicks on the icon and on its menu over to the app. Another version of
+//! it does not compile here (`try_into` in `add`).
+
+use std::cell::RefCell;
+
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+use tauri::{AppHandle, Manager, Resource};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tray_icon::{TrayIcon, TrayIconBuilder};
+
+use crate::config::{self, WidgetSettings};
+use crate::{autostart, desktop, i18n, store, tray_mark};
+
+/// Whose icon it is to Windows, which remembers by it that the person put the icon next to the clock. Without it that is
+/// the path of the exe, and a Store update changes the path. Only for the Store build: two running copies with one GUID
+/// take the icon from each other. Never change it: the icon of everyone would hide once more.
+/// Microsoft promises to keep a GUID for a new path only to a signed exe, and ours is not: Windows 10 may refuse it
+/// after an update. Refused, the icon goes by the path again: under the arrow, but there
+fn guid(is_store_build: bool, is_taken: impl FnOnce(u128) -> bool) -> Option<u128> {
+    is_store_build.then_some(0xed9e96e4_78be_471b_9c5a_5893f3f61313).filter(|guid| is_taken(*guid))
+}
+
+struct Tray {
+    icon: TrayIcon,
+    checks: Checks,
+}
+
+struct Checks {
+    widget: CheckMenuItem,
+    on_top: CheckMenuItem,
+    launch: CheckMenuItem,
+}
+
+thread_local! {
+    /// Set on the main thread only: the icon and its menu belong to it
+    static TRAY: RefCell<Option<Tray>> = const { RefCell::new(None) };
+}
+
+/// Takes the icon away when tauri drops its resources before any end of the app: otherwise it stays by the clock
+/// until the mouse touches it
+struct RemovedAtExit(AppHandle);
+
+impl Resource for RemovedAtExit {}
+
+impl Drop for RemovedAtExit {
+    fn drop(&mut self) {
+        let _ = self.0.run_on_main_thread(|| drop(TRAY.take()));
+    }
+}
+
+/// Called on the main thread, once
+pub fn setup(app: &AppHandle) -> tauri::Result<()> {
+    app.resources_table().add(RemovedAtExit(app.clone()));
+    app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
+    app.on_tray_icon_event(|app, event| {
+        // left click — agenda for today and tomorrow, right click — menu
+        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } = event {
+            desktop::toggle_agenda(app, position.x, position.y);
+        }
+    });
+    if !store::is_store_build() || shell::has_taskbar() {
+        return add(app);
+    }
+    // without a taskbar any icon is refused, which would tell nothing about the GUID
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while !shell::has_taskbar() {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Err(e) = add(&handle) {
+                log::error!("tray icon: {e}");
+            }
+        });
+    });
+    Ok(())
+}
+
+fn add(app: &AppHandle) -> tauri::Result<()> {
+    let (menu, checks) = menu(app)?;
+    let mut builder = TrayIconBuilder::new()
+        .with_tooltip(desktop::app_title(app))
+        .with_menu(Box::new(menu))
+        .with_menu_on_left_click(false);
+    match tray_mark::image(config::load_settings(app).tray_palette, px()).try_into() {
+        Ok(icon) => builder = builder.with_icon(icon),
+        // an empty place by the clock still opens the menu, an app that did not start has none
+        Err(e) => log::error!("tray icon: no picture: {e}"),
+    }
+    if let Some(guid) = guid(store::is_store_build(), |guid| shell::takes(app, guid)) {
+        builder = builder.with_guid(guid);
+    }
+    TRAY.set(Some(Tray { icon: builder.build()?, checks }));
+    Ok(())
+}
+
+fn menu(app: &AppHandle) -> tauri::Result<(Menu, Checks)> {
+    let text = i18n::tray(i18n::current(app));
+    let widget = config::load_widget(app);
+    let checks = Checks {
+        widget: CheckMenuItem::with_id("widget", text.widget, true, widget.visible, None),
+        on_top: CheckMenuItem::with_id("on_top", text.on_top, true, widget.on_top, None),
+        launch: CheckMenuItem::with_id("autostart", text.autostart, true, autostart::is_enabled(app), None),
+    };
+    let menu = Menu::with_items(&[
+        &MenuItem::with_id("open", text.open, true, None),
+        &PredefinedMenuItem::separator(),
+        &checks.widget,
+        &checks.on_top,
+        &checks.launch,
+        &PredefinedMenuItem::separator(),
+        &MenuItem::with_id("quit", text.quit, true, None),
+    ])?;
+    Ok((menu, checks))
+}
+
+fn on_menu(app: &AppHandle, id: &str) {
+    match id {
+        "open" => desktop::show_main(app, None),
+        "quit" => {
+            if crate::quit::begin(app) {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { crate::quit::end(&app).await });
+            }
+        }
+        "widget" | "on_top" => {
+            let chosen = checked(|checks| WidgetSettings { visible: checks.widget.is_checked(), on_top: checks.on_top.is_checked() });
+            if let Some(settings) = chosen {
+                desktop::set_widget(app, settings);
+                crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
+            }
+        }
+        "autostart" => {
+            // failed (e.g. autostart is disabled in Task Manager) — the checkbox reflects the actual state
+            if let Some(want) = checked(|checks| checks.launch.is_checked()) {
+                desktop::set_launch(app, want);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What the menu says, on the main thread, where its clicks come
+fn checked<T>(read: impl FnOnce(&Checks) -> T) -> Option<T> {
+    TRAY.with_borrow(|tray| tray.as_ref().map(|tray| read(&tray.checks)))
+}
+
+fn with_tray(app: &AppHandle, act: impl FnOnce(&Tray) + Send + 'static) {
+    let _ = app.run_on_main_thread(move || {
+        TRAY.with_borrow(|tray| tray.as_ref().map(act));
+    });
+}
+
+pub fn check_widget(app: &AppHandle, settings: WidgetSettings) {
+    with_tray(app, move |tray| {
+        tray.checks.widget.set_checked(settings.visible);
+        tray.checks.on_top.set_checked(settings.on_top);
+    });
+}
+
+pub fn check_launch(app: &AppHandle, is_on: bool) {
+    with_tray(app, move |tray| tray.checks.launch.set_checked(is_on));
+}
+
+/// The menu anew: after a language change
+pub fn rebuild_menu(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Ok((menu, checks)) = menu(&handle) else { return };
+        TRAY.with_borrow_mut(|tray| {
+            if let Some(tray) = tray {
+                tray.icon.set_menu(Some(Box::new(menu)));
+                tray.checks = checks;
+            }
+        });
+    });
+}
+
+pub fn show(app: &AppHandle, visible: bool) {
+    with_tray(app, move |tray| {
+        let _ = tray.icon.set_visible(visible);
+    });
+}
+
+pub fn set_palette(app: &AppHandle, palette: tray_mark::Palette) {
+    with_tray(app, move |tray| {
+        if let Ok(icon) = tray_mark::image(palette, px()).try_into() {
+            let _ = tray.icon.set_icon(Some(icon));
+        }
+    });
+}
+
+/// What tray-icon does not tell: it says nothing when Windows refuses the icon
+#[cfg(windows)]
+mod shell {
+    use tauri::{AppHandle, Manager};
+    use windows_sys::Win32::UI::Shell::{
+        NIF_GUID, NIF_STATE, NIM_ADD, NIM_DELETE, NIS_HIDDEN, NOTIFYICONDATAW, Shell_NotifyIconW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+    use windows_sys::core::{GUID, w};
+
+    pub fn has_taskbar() -> bool {
+        !unsafe { FindWindowW(w!("Shell_TrayWnd"), std::ptr::null()) }.is_null()
+    }
+
+    /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy.
+    /// An icon that could not be taken away keeps the GUID, so it is no longer free. A taskbar that does not answer yet
+    /// refuses too: that start goes by the path, the next one tries again
+    pub fn takes(app: &AppHandle, guid: u128) -> bool {
+        let Some(owner) = app.get_webview_window(crate::desktop::MAIN).and_then(|window| window.hwnd().ok()) else { return false };
+        let mut icon: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+        icon.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+        icon.hWnd = owner.0 as _;
+        icon.uFlags = NIF_GUID | NIF_STATE;
+        icon.dwState = NIS_HIDDEN;
+        icon.dwStateMask = NIS_HIDDEN;
+        icon.guidItem = GUID::from_u128(guid);
+        let is_taken = unsafe { Shell_NotifyIconW(NIM_ADD, &icon) != 0 && Shell_NotifyIconW(NIM_DELETE, &icon) != 0 };
+        if !is_taken {
+            log::warn!("tray icon: Windows refused its GUID, it goes by the path of the app");
+        }
+        is_taken
+    }
+}
+
+#[cfg(not(windows))]
+mod shell {
+    pub fn has_taskbar() -> bool {
+        true
+    }
+
+    pub fn takes(_app: &tauri::AppHandle, _guid: u128) -> bool {
+        true
+    }
+}
+
+/// The size of a tray icon in pixels at the screen scale
+#[cfg(windows)]
+fn px() -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+    unsafe { GetSystemMetrics(SM_CXSMICON) }
+}
+
+#[cfg(not(windows))]
+fn px() -> i32 {
+    32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_store_build_names_its_icon_and_always_the_same() {
+        assert_eq!(guid(true, |_| true), Some(0xed9e96e4_78be_471b_9c5a_5893f3f61313));
+        assert_eq!(guid(false, |_| panic!("another build tried the GUID of the Store build")), None);
+    }
+
+    #[test]
+    fn a_guid_windows_refuses_is_not_used() {
+        assert_eq!(guid(true, |tried| tried != 0xed9e96e4_78be_471b_9c5a_5893f3f61313), None);
+    }
+}
