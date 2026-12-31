@@ -1,38 +1,47 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { listEvents } from "./calendar";
-import { savedAt } from "./saved-parts";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { clearCache } from "./cache";
+import { asRead, googleToRead } from "./google.test-utils";
 import { composeCalendars, hasEventsFor, loadEvents, type CalendarAnswers, type CalendarRange } from "./load";
-import { FEED_ACCOUNT } from "@/shared/lib/feeds";
+import { calendarRef, splitRef } from "./ref";
+import type { DateRange } from "@/shared/lib/date";
+import { FEED_ACCOUNT, FEEDS_KEY } from "@/shared/lib/feeds";
 import type { AppError, Calendar, CalendarEvent } from "./types";
 
-vi.mock("./calendar", async (original) => ({
-  ...(await original<typeof import("./calendar")>()),
-  listEvents: vi.fn(),
-}));
-vi.mock("./saved-parts", () => ({ savedAt: vi.fn(), listSavedPart: vi.fn() }));
+const bridge = vi.hoisted(() => ({ googleRequest: vi.fn(), fetchFeed: vi.fn() }));
+vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), ...bridge }));
 
-const events = vi.mocked(listEvents);
-afterEach(() => {
-  vi.clearAllMocks();
-  vi.mocked(savedAt).mockReset();
+/** what Google, or the site of a subscription, answers for a calendar; a call is a request it got */
+const events = vi.fn<(id: string, asked?: DateRange) => Promise<CalendarEvent[]>>();
+const google = googleToRead();
+beforeEach(() => {
+  clearCache();
+  events.mockReset();
+  google.listEvents.mockImplementation((calendarId, asked) => events(splitRef(calendarId).googleId, asked));
+  bridge.googleRequest.mockImplementation(google.request);
+  bridge.fetchFeed.mockImplementation(() => events("feed"));
 });
 
 const range = { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) };
 const cal = (id: string, account: string, over: Partial<Calendar> = {}): Calendar => ({
-  id, googleId: id, account, name: id, color: "#000", textColor: "#fff", accessRole: "owner", primary: false,
+  id: calendarRef(account, id), googleId: id, account, name: id, color: "#000", textColor: "#fff", accessRole: "owner", primary: false,
   selected: true, defaultReminders: [], ...over,
 });
-const ev = (key: string, calendarId: string, account: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
-  key, id: key, calendarId, account, title: key, start: new Date(2026, 10, 10, 9), end: new Date(2026, 10, 10, 10),
-  allDay: false, recurring: false, ...over,
+const ev = (id: string, calendarId: string, account: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+  ...asRead({
+    key: id, id, calendarId: calendarRef(account, calendarId), account, title: id, start: new Date(2026, 10, 10, 9), end: new Date(2026, 10, 10, 10),
+    allDay: false, recurring: false, ...over,
+  }),
+  ...over,
 });
+/** by the id a calendar has at Google */
+const byCalendar = (answers: CalendarAnswers | undefined) => Object.fromEntries(Object.entries(answers ?? {}).map(([id, answer]) => [splitRef(id).googleId, answer]));
 const error = (kind: AppError["kind"], message: string = kind): AppError => ({ kind, message });
 
 describe("events of several calendars", () => {
   it("come from every calendar for the same range, in calendar order", async () => {
     events.mockImplementation(async (id) => [ev(`from ${id}`, id, "me@x")]);
     const loaded = await loadEvents([cal("work", "me@x"), cal("home", "me@x")], range);
-    expect(events.mock.calls).toEqual([["work", range, expect.any(Function)], ["home", range, expect.any(Function)]]);
+    expect(events.mock.calls).toEqual([["work", range], ["home", range]]);
     expect(loaded).toMatchObject({ events: [ev("from work", "work", "me@x"), ev("from home", "home", "me@x")], failed: [], lost: false });
   });
 
@@ -45,20 +54,22 @@ describe("events of several calendars", () => {
           : [ev("own copy", "own", "b@x", { iCalUID: "meeting" }), ev("alone", "own", "b@x")],
       );
       const loaded = await loadEvents([cal("guest", "a@x", { accessRole: "reader" }), cal("own", "b@x", { accessRole })], range);
-      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: [{ calendarId: "guest", id: "guest copy", readOnly: true, notifiesGuests: true }] }), ev("alone", "own", "b@x")]);
+      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: [{ calendarId: calendarRef("a@x", "guest"), id: "guest copy", readOnly: true, notifiesGuests: true }] }), ev("alone", "own", "b@x")]);
     },
   );
 
   it("mark the copy in a calendar its account owns", async () => {
-    events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "shown" ? "a@x" : "b@x", { iCalUID: "meeting" })]);
+    // of a meeting of its own account that copy would be the one shown
+    const invited = { iCalUID: "meeting", organizerSelf: false, attendees: [{ email: "b@x", self: true, responseStatus: "accepted" as const }] };
+    events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "shown" ? "a@x" : "b@x", invited)]);
     const loaded = await loadEvents([cal("shown", "a@x"), cal("own", "b@x", { owned: true })], range);
-    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true, attendance: "possible", notifiesGuests: true }]);
+    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: calendarRef("b@x", "own"), id: "own copy", own: true, attendance: "possible", notifiesGuests: false }]);
   });
 
   it("don't take a colleague's calendar I can write to for mine", async () => {
     events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "mine" ? "a@x" : "b@x", { iCalUID: "meeting" })]);
     const loaded = await loadEvents([cal("mine", "a@x", { owned: true }), cal("kate", "b@x", { accessRole: "writer" })], range);
-    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "kate", id: "kate copy", notifiesGuests: true }]);
+    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: calendarRef("b@x", "kate"), id: "kate copy", notifiesGuests: true }]);
   });
 
   it("leave out the copy of a calendar that did not answer: deleting the meeting does not reach it", async () => {
@@ -97,22 +108,32 @@ describe("events of several calendars", () => {
     it("are only those of the range, all of them are kept", async () => {
       events.mockResolvedValue(list);
       const loaded = await loadEvents([cal("work", "me@x")], range, {}, { read: around });
-      expect(events.mock.calls).toEqual([["work", around, expect.any(Function)]]);
-      expect(loaded.events.map((e) => e.key)).toEqual(["over the start", "no length", "inside", "over the end"]);
-      expect(loaded).toMatchObject({ answers: { work: { range: around, events: list, at: expect.any(Number) as number } } });
+      expect(events.mock.calls).toEqual([["work", around]]);
+      expect(loaded.events.map((e) => e.id)).toEqual(["over the start", "no length", "inside", "over the end"]);
+      expect(byCalendar(loaded.answers)).toMatchObject({ work: { range: around, events: list, at: expect.any(Number) as number } });
     });
 
     it("are looked for alone after a lost network or a locked sign-in, and only in the calendar that failed", async () => {
-      vi.mocked(savedAt).mockImplementation((_, asked) => (asked === range ? 2 : 1));
+      const [work, home] = [cal("work", "me@x"), cal("home", "me@x")];
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => void vi.useRealTimers());
+      // both periods were read before, the range itself later
+      for (const [known, period] of [[list, around], [[list[3]], range]] as const) {
+        events.mockResolvedValue([...known]);
+        await loadEvents([work], period);
+        vi.setSystemTime(Date.now() + 60_000);
+      }
       for (const kind of ["network", "unavailable"] as const) {
-        events.mockClear();
-        events.mockImplementation(async (id, asked) => {
-          if (id === "work" && asked === around) throw error(kind);
-          return [list[3]];
+        events.mockReset();
+        events.mockImplementation(async (id) => {
+          if (id === "work") throw error(kind);
+          return [ev("at home", "home", "me@x")];
         });
-        const loaded = await loadEvents([cal("work", "me@x"), cal("home", "me@x")], range, {}, { read: around });
-        expect(loaded).toMatchObject({ failed: [], answers: { work: { range }, home: { range: around } } });
-        expect(events.mock.calls.map(([id, asked]) => [id, asked])).toEqual([["work", around], ["home", around], ["work", range]]);
+        const loaded = await loadEvents([work, home], range, {}, { read: around });
+        expect(loaded.failed).toEqual([]);
+        expect(loaded.events.map((e) => e.id)).toEqual(["inside", "at home"]);
+        expect(byCalendar(loaded.answers)).toMatchObject({ work: { range }, home: { range: around } });
+        expect(events.mock.calls).toEqual([["work", around], ["home", around]]);
       }
     });
 
@@ -121,6 +142,9 @@ describe("events of several calendars", () => {
       ["the site of a subscription does not answer", cal("feed", FEED_ACCOUNT), error("network"), around],
       ["the range itself was asked for", cal("work", "me@x"), error("network"), range],
     ])("are asked for once when %s", async (_, calendar, failure, read) => {
+      const stored = JSON.stringify([{ id: "feed", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]);
+      vi.stubGlobal("localStorage", { getItem: (key: string) => (key === FEEDS_KEY ? stored : null) });
+      onTestFinished(() => void vi.unstubAllGlobals());
       events.mockRejectedValue(failure);
       await expect(loadEvents([calendar], range, {}, { read })).rejects.toMatchObject({ kind: failure.kind });
       expect(events).toHaveBeenCalledTimes(1);
@@ -128,19 +152,20 @@ describe("events of several calendars", () => {
 
     it("are not asked for in a calendar whose answer is new enough; its refusal is still told", async () => {
       const denied = { ...error("google", "closed"), status: 403 };
+      const [work, closed, home, added] = ["work", "closed", "home", "new"].map((id) => cal(id, "me@x"));
       events.mockResolvedValue([]);
       const known: CalendarAnswers = {
-        work: { range: around, events: list, at: 5 },
-        closed: { range: around, events: [], at: 5, refused: denied },
+        [work.id]: { range: around, events: list, at: 5 },
+        [closed.id]: { range: around, events: [], at: 5, refused: denied },
       };
-      const loaded = await loadEvents(["work", "closed", "home"].map((id) => cal(id, "me@x")), range, known, { read: around, fresh: ["work", "closed"] });
+      const loaded = await loadEvents([work, closed, home], range, known, { read: around, fresh: [work.id, closed.id] });
       expect(events.mock.calls.map(([id]) => id)).toEqual(["home"]);
       expect(loaded.events).toHaveLength(4);
       expect(loaded.failed).toEqual(["closed"]);
       expect(loaded.answers).toMatchObject(known);
-      expect(loaded.answers?.closed).toBe(known.closed);
+      expect(loaded.answers?.[closed.id]).toBe(known[closed.id]);
       events.mockClear();
-      await loadEvents([cal("new", "me@x")], range, {}, { fresh: ["new"] });
+      await loadEvents([added], range, {}, { fresh: [added.id] });
       expect(events).toHaveBeenCalledTimes(1);
     });
   });
@@ -154,7 +179,7 @@ describe("events of several calendars", () => {
     };
     events.mockImplementation((id) => answers[id]());
     const load = (...ids: string[]) => loadEvents(ids.map((id) => cal(id, "me@x", { name: `${id} name` })), range);
-    expect(await load("fine", "paused", "closed")).toMatchObject({ failed: ["paused name", "closed name"], temporarilyFailed: ["paused name"], waiting: ["paused"], retryIn: 60_000 });
+    expect(await load("fine", "paused", "closed")).toMatchObject({ failed: ["paused name", "closed name"], temporarilyFailed: ["paused name"], waiting: [calendarRef("me@x", "paused")], retryIn: 60_000 });
     expect((await load("fine", "paused", "offline")).retryIn).toBeUndefined();
     expect(await load("fine", "closed")).not.toHaveProperty("waiting");
   });
@@ -214,7 +239,7 @@ describe("a calendar Google refuses for a while", () => {
   const home = cal("home", "b@x");
   const busy = { ...error("google"), status: 429 };
   const wider = { start: new Date(2026, 10, 1), end: new Date(2026, 11, 1) };
-  const earlier: CalendarAnswers = { work: { range: wider, events: [ev("standup", "work", "a@x")] } };
+  const earlier: CalendarAnswers = { [work.id]: { range: wider, events: [ev("standup", "work", "a@x")] } };
   const refuse = (id: string, e: AppError) =>
     events.mockImplementation(async (calendarId) => {
       if (calendarId === id) throw e;
@@ -224,10 +249,10 @@ describe("a calendar Google refuses for a while", () => {
   it("keeps the events it gave before, and is still named as failed", async () => {
     refuse("work", busy);
     const loaded = await loadEvents([work, home], range, earlier);
-    expect(loaded.events.map((e) => e.key)).toEqual(["standup", "from home"]);
+    expect(loaded.events.map((e) => e.id)).toEqual(["standup", "from home"]);
     expect(loaded).toMatchObject({ failed: ["work"], temporarilyFailed: ["work"] });
     expect(loaded.error).toBeUndefined();
-    expect(loaded.answers).toEqual({ work: earlier.work, home: { range, events: [ev("from home", "home", "b@x")], at: expect.any(Number) as number, asked: expect.any(Number) as number } });
+    expect(loaded.answers).toEqual({ ...earlier, [home.id]: { range, events: [ev("from home", "home", "b@x")], at: expect.any(Number) as number, asked: expect.any(Number) as number } });
   });
 
   it.each([
@@ -235,31 +260,31 @@ describe("a calendar Google refuses for a while", () => {
     ["ends earlier", { start: wider.start, end: new Date(2026, 10, 15) }],
   ])("shows none of them for a period they do not cover (%s), but does not forget them", async (_, loadedRange) => {
     refuse("work", busy);
-    const partly = { work: { range: loadedRange, events: [ev("standup", "work", "a@x")] } };
+    const partly = { [work.id]: { range: loadedRange, events: [ev("standup", "work", "a@x")] } };
     const loaded = await loadEvents([work, home], range, partly);
-    expect(loaded.events.map((e) => e.key)).toEqual(["from home"]);
-    expect(loaded.answers?.work).toEqual(partly.work);
+    expect(loaded.events.map((e) => e.id)).toEqual(["from home"]);
+    expect(loaded.answers?.[work.id]).toEqual(partly[work.id]);
   });
 
   it("its earlier answer is no longer new: the calendar is asked again", async () => {
     refuse("work", busy);
-    const known = { work: { ...(earlier.work as CalendarRange), at: 5 } };
-    expect((await loadEvents([work, home], range, known)).answers?.work).toEqual({ ...known.work, at: undefined });
-    expect((await loadEvents([work, home], range)).answers).not.toHaveProperty("work");
+    const known = { ...(earlier[work.id] as CalendarRange), at: 5 };
+    expect((await loadEvents([work, home], range, { [work.id]: known })).answers?.[work.id]).toEqual({ ...known, at: undefined });
+    expect((await loadEvents([work, home], range)).answers).not.toHaveProperty([work.id]);
   });
 
   it("shows them for exactly the same period", async () => {
     refuse("work", busy);
-    const same = { work: { range, events: [ev("standup", "work", "a@x")] } };
-    expect((await loadEvents([work, home], range, same)).events.map((e) => e.key)).toEqual(["standup", "from home"]);
+    const same = { [work.id]: { range, events: [ev("standup", "work", "a@x")] } };
+    expect((await loadEvents([work, home], range, same)).events.map((e) => e.id)).toEqual(["standup", "from home"]);
   });
 
   it.each([["closed for good", { ...error("google"), status: 403 }], ["signed out", error("not_signed_in")]])(
     "is no such calendar when %s: its events go", async (_, e) => {
       refuse("work", e);
       const loaded = await loadEvents([work, home], range, earlier);
-      expect(loaded.events.map((x) => x.key)).toEqual(["from home"]);
-      expect(loaded.answers?.work?.events ?? []).toEqual([]);
+      expect(loaded.events.map((x) => x.id)).toEqual(["from home"]);
+      expect(loaded.answers?.[work.id]?.events ?? []).toEqual([]);
     },
   );
 
@@ -267,16 +292,16 @@ describe("a calendar Google refuses for a while", () => {
     const denied = { ...error("google"), status: 403 };
     refuse("work", denied);
     const { answers } = await loadEvents([work, home], range, earlier);
-    expect(answers?.work).toEqual({ range, events: [], at: expect.any(Number) as number, refused: denied });
+    expect(answers?.[work.id]).toEqual({ range, events: [], at: expect.any(Number) as number, refused: denied });
     events.mockRejectedValue(busy);
     await expect(loadEvents([work], range, answers)).rejects.toEqual(busy);
     refuse("work", error("not_signed_in"));
-    expect((await loadEvents([work, home], range, earlier)).answers).not.toHaveProperty("work");
+    expect((await loadEvents([work, home], range, earlier)).answers).not.toHaveProperty([work.id]);
   });
 
   it("is not shown once it is hidden", async () => {
     refuse("work", busy);
-    expect((await loadEvents([home], range, earlier)).events.map((e) => e.key)).toEqual(["from home"]);
+    expect((await loadEvents([home], range, earlier)).events.map((e) => e.id)).toEqual(["from home"]);
   });
 
   it("keeps its copy of a meeting, so the copy in another account is still shown once", async () => {
@@ -285,15 +310,15 @@ describe("a calendar Google refuses for a while", () => {
       if (id === "work") throw busy;
       return [ev("home copy", "home", "b@x", meeting)];
     });
-    const before = { work: { range, events: [ev("work copy", "work", "a@x", meeting)] } };
+    const before = { [work.id]: { range, events: [ev("work copy", "work", "a@x", meeting)] } };
     const loaded = await loadEvents([work, home], range, before);
-    expect(loaded.events.map((e) => [e.key, e.alsoIn?.map((c) => c.id)])).toEqual([["work copy", ["home copy"]]]);
+    expect(loaded.events.map((e) => [e.id, e.alsoIn?.map((c) => c.id)])).toEqual([["work copy", ["home copy"]]]);
   });
 
   it("does not empty the screen when no calendar answers, and the reason is told", async () => {
     events.mockRejectedValue(busy);
     const loaded = await loadEvents([work, home], range, earlier);
-    expect(loaded.events.map((e) => e.key)).toEqual(["standup"]);
+    expect(loaded.events.map((e) => e.id)).toEqual(["standup"]);
     expect(loaded).toMatchObject({ error: busy, failed: ["work", "home"] });
     await expect(loadEvents([home], range, earlier)).rejects.toEqual(busy);
   });
