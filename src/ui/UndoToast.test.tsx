@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@/model/deletions-send";
 import { deleteClicked, eventMoved, eventOpened } from "@/model/editor";
 import "@/model/undo-move";
-import { undoDismissed, undoPaused } from "@/model/undo-bar";
+import { UNDO_MS, UNDO_RESUME_MS, undoDismissed, undoPaused } from "@/model/undo-bar";
 import { googleThatKeeps } from "@/shared/api/memory.test-utils";
 import type { CalendarEvent } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -39,6 +39,8 @@ afterEach(() => {
 
 const toast = () => document.querySelector("[class*=toast]") as HTMLElement;
 const said = () => toast().firstElementChild?.textContent;
+/** longer than a bar stays by itself, also after it was held */
+const LONG_MS = UNDO_MS + UNDO_RESUME_MS;
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 const remove = async (id: Id) => {
@@ -170,7 +172,7 @@ describe("undo bar", () => {
     const paused = vi.fn();
     createWatch({ unit: undoPaused, scope, fn: paused });
     const stays = async () => {
-      await pass(20_000);
+      await pass(LONG_MS);
       expect(said()).toBe("Deleted: Dentist");
     };
     fireEvent.mouseEnter(toast());
@@ -185,7 +187,7 @@ describe("undo bar", () => {
     await stays();
     expect(google.writes).toEqual([]);
     fireEvent.blur(screen.getByRole("button", { name: "Close" }), { relatedTarget: document.body });
-    await pass(20_000);
+    await pass(LONG_MS);
     expect(toast()).toBeNull();
     expect(google.writes).toEqual(["DELETE e1"]);
   });
@@ -201,7 +203,7 @@ describe("undo bar", () => {
     // the browser tells a new element of the mouse that is on it already
     expect(toast()).not.toBe(before);
     fireEvent.mouseEnter(toast());
-    await pass(20_000);
+    await pass(LONG_MS);
     expect(said()).toContain(title);
   });
 });
