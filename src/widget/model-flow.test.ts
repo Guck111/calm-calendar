@@ -4,7 +4,7 @@ import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $offlineText, offlineText, savedDataText } from "@/model/connection";
 import { localeChanged } from "@/model/locale";
-import { getAuthStatus, googleRequest } from "@/shared/api/bridge";
+import { fetchFeed, getAuthStatus, googleRequest } from "@/shared/api/bridge";
 import { broadcast } from "@/shared/api/bus";
 import { clearCache } from "@/shared/api/cache";
 import { VISIBILITY_KEY } from "@/shared/api/calendar";
@@ -44,7 +44,7 @@ import {
 } from "./model";
 import { schedule } from "./schedule.test-utils";
 
-vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn(), googleRequest: vi.fn() }));
+vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn(), googleRequest: vi.fn(), fetchFeed: vi.fn() }));
 const tauri = vi.hoisted(() => ({ on: true }));
 vi.mock("@/shared/api/bus", async (original) => ({
   ...(await original()),
@@ -400,9 +400,11 @@ describe("in a browser, where no main window answers", () => {
   });
 
   it("nothing is read while nobody is signed in", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "f", url: "https://x/y.ics", name: "Matches", color: "#123456" }]));
     authStatus.mockResolvedValue(status());
     await started();
     expect(googleRequest).not.toHaveBeenCalled();
+    expect(fetchFeed).not.toHaveBeenCalled();
   });
 });
 

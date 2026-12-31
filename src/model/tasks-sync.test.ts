@@ -79,7 +79,7 @@ const fromGoogle = async (account: string, _method: string, path: string, query:
   if (!list) return { items: [] };
   if (query.updatedMin) {
     const { changed, gone = [] } = await api.listChangedTasks(list, query.updatedMin);
-    return { items: [...changed.map(rawTask), ...gone.map((one) => ({ ...one, deleted: true }))] };
+    return { items: [...changed.map(rawTask), ...(query.showDeleted === "true" ? gone.map((one) => ({ ...one, deleted: true })) : [])] };
   }
   return { items: (await api.listTasks(list)).filter(({ completed }) => completed === (query.showCompleted === "true")).map(rawTask) };
 };
