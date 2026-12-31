@@ -456,7 +456,7 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
             const editor = block.querySelector<HTMLFormElement>("[data-task-editor]");
             if (editor && !editor.contains(document.activeElement) && editor.checkValidity()) editor.requestSubmit();
             // so does a typed subtask in a line that came back after a sign-in and never had the focus
-            block.querySelector<HTMLInputElement>("[data-new-subtask]")?.focus();
+            block.querySelector<HTMLInputElement>("[data-new-subtask]")?.focus({ preventScroll: true });
             // an editor closed by this click has taken the focus back to its task, which is about to be hidden
             e.currentTarget.focus();
             fold(list.id);

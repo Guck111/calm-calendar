@@ -219,7 +219,7 @@ const toBeSeen = merge([taskOpened, taskResumed, subtaskResumed, askedAgain]).fi
 export const expanded = (v: Record<string, boolean>, id: string) => (v[id] ? { ...v, [id]: false } : v);
 // a completed task opens nowhere: there is nothing to see
 $collapsedTaskLists.on(
-  sample({ clock: toBeSeen, source: $tasks, filter: (tasks, key) => tasks.some((x) => x.key === key && !x.completed), fn: (_, key) => key }),
+  sample({ clock: toBeSeen, source: $tasks, filter: (tasks, key) => !tasks.some((x) => x.key === key && x.completed), fn: (_, key) => key }),
   (v, key) => expanded(v, listOfKey(key)),
 );
 

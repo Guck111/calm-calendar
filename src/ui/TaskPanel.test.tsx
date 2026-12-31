@@ -1410,7 +1410,10 @@ describe("a collapsed list", () => {
     arrow().focus();
     await act(() => allSettled(subtaskResumed, { scope, params: tap.key }));
     expect(document.activeElement).toBe(arrow());
+    const focused = vi.spyOn(within(list("My Tasks")).getByRole("textbox", { name: "New subtask" }), "focus");
     await fold();
+    // the line is about to be hidden: the panel must not scroll to it
+    expect(focused).toHaveBeenCalledWith({ preventScroll: true });
     expect(scope.getState($typedLines)).toEqual({});
     expect(within(list("My Tasks")).queryByRole("textbox", { name: "New subtask", hidden: true })).toBeNull();
     await fold();
