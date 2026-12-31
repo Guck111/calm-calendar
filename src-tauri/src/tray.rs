@@ -114,7 +114,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         let app = app.clone();
         std::thread::spawn(move || {
             let with_guid = || made_with_guid(true, |guid| shell::takes(&app, guid), |guid| on_main_thread(&app, move |app| add(app, Some(guid))));
-            // the windows, busy at the start, may keep a try waiting for a second or two, a silent taskbar for seven
+            // the windows, busy at the start, may keep a try waiting for a second or two, a silent taskbar for seven or more
             let tries = Tries { time: Duration::from_secs(60), pause: Duration::from_secs(1), slow: Duration::from_secs(5) };
             if !settled(tries, shell::answers, with_guid, is_there, || on_main_thread(&app, |app| Ok(add_again(app)))) {
                 log::warn!("tray icon: its GUID could not be used, it goes by the path of the app");
@@ -292,8 +292,8 @@ mod shell {
     };
     use windows_sys::core::{GUID, w};
 
-    /// Asked before the icon is offered: a taskbar that has just stopped answering holds `Shell_NotifyIconW` for 7 seconds
-    /// (measured on Windows Server 2025), and this question for a fifth of one
+    /// Asked before the icon is offered: a taskbar that has just stopped answering holds `Shell_NotifyIconW` for 7 seconds on
+    /// Windows Server 2025 and for as long as it is silent on Server 2022 (both measured), and this question for a fifth of one
     pub fn answers() -> bool {
         let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), std::ptr::null()) };
         let mut answer = 0;
