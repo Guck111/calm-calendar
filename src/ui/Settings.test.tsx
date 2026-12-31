@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $feeds, $holidayRegion, $weekNumbers } from "@/model/display";
 import { $uiSound, uiSoundToggled } from "@/model/ui-sound";
 import { $secondZoneSetting } from "@/model/zones";
+import { listFeedEvents } from "@/shared/api/feeds";
 import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang, t } from "@/shared/i18n";
+import { feedCalendar, FEEDS_KEY } from "@/shared/lib/feeds";
 import { APP_VERSION, WHATS_NEW_URL } from "@/shared/lib/version";
 import { renderRedrawn } from "./redraw.test-utils";
 import { SettingsDialog } from "./Settings";
@@ -18,8 +20,7 @@ const mocks = vi.hoisted(() => ({
   heard: new Map<string, (payload: unknown) => void>(),
   openExternal: vi.fn(async (_href: string) => {}),
   openLogsFolder: vi.fn(async () => {}),
-  downloadFeed: vi.fn(async (_url: string): Promise<{ name?: string }> => ({ name: "Matches" })),
-  dropFeedCache: vi.fn(),
+  fetchFeed: vi.fn(async (_url: string) => "BEGIN:VCALENDAR\r\nX-WR-CALNAME:Matches\r\nEND:VCALENDAR"),
   readDesktop: vi.fn(async () => ({ widget: false, on_top: false, autostart: false })),
   readSettings: vi.fn(
     async (): Promise<{
@@ -68,7 +69,7 @@ vi.mock("@/shared/api/bus", async (real) => ({
 vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
 vi.mock("@/shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track, setUsageStats: mocks.setUsageStats }));
 vi.mock("@/shared/api/store", () => ({ isStoreBuild: async () => false }));
-vi.mock("@/shared/api/feeds", () => ({ downloadFeed: mocks.downloadFeed, dropFeedCache: mocks.dropFeedCache }));
+vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), fetchFeed: mocks.fetchFeed }));
 vi.mock("@/shared/lib/log", async (real) => ({ ...(await real<object>()), openLogsFolder: mocks.openLogsFolder }));
 vi.mock("@/shared/lib/glass", () => ({
   get glassSupported() {
@@ -506,7 +507,7 @@ describe("Calendar", () => {
   it("errors written in the old language go with it", async () => {
     mocks.setQuickHotkey.mockImplementation(failing);
     mocks.setNotifications.mockImplementation(failing);
-    mocks.downloadFeed.mockImplementation(failing);
+    mocks.fetchFeed.mockImplementation(failing);
     await show();
     open("Quick access");
     fireEvent.change(select("Quick add from anywhere"), { target: { value: "off" } });
@@ -563,7 +564,7 @@ describe("calendar subscriptions", () => {
     expect(add().disabled).toBe(false);
     fireEvent.click(add());
     await waitFor(() => expect(screen.getByText("Matches")).toBeTruthy());
-    expect(mocks.downloadFeed).toHaveBeenCalledWith("https://example.com/sport.ics");
+    expect(mocks.fetchFeed).toHaveBeenCalledWith("https://example.com/sport.ics");
     expect(scope.getState($feeds)[0]).toMatchObject({ url: "https://example.com/sport.ics", name: "Matches" });
     expect(link().value).toBe("");
     expect(link().disabled).toBe(false);
@@ -571,7 +572,7 @@ describe("calendar subscriptions", () => {
   });
 
   it("a calendar without a name is named after its site", async () => {
-    mocks.downloadFeed.mockResolvedValueOnce({});
+    mocks.fetchFeed.mockResolvedValueOnce("BEGIN:VCALENDAR\r\nEND:VCALENDAR");
     const { scope } = await show();
     open("Calendar");
     fireEvent.change(link(), { target: { value: "https://example.com/a.ics" } });
@@ -588,19 +589,19 @@ describe("calendar subscriptions", () => {
     fireEvent.change(link(), { target: { value: "https://sport" } });
     fireEvent.click(add());
     await error("Couldn't download a calendar from this link.");
-    expect(mocks.downloadFeed).not.toHaveBeenCalled();
+    expect(mocks.fetchFeed).not.toHaveBeenCalled();
 
     fireEvent.change(link(), { target: { value: "https://EXAMPLE.com/sport.ics/" } });
     expect(screen.queryByText("Couldn't download a calendar from this link.")).toBeNull();
     fireEvent.click(add());
     await error("This calendar is already added.");
 
-    mocks.downloadFeed.mockRejectedValueOnce(new Error("This link doesn't lead to an .ics calendar."));
+    mocks.fetchFeed.mockResolvedValueOnce("<!doctype html><title>Sport</title>");
     fireEvent.change(link(), { target: { value: "https://example.com/page" } });
     fireEvent.click(add());
     await error("This link doesn't lead to an .ics calendar.");
 
-    mocks.downloadFeed.mockRejectedValueOnce(null);
+    mocks.fetchFeed.mockRejectedValueOnce(null);
     fireEvent.click(add());
     await error("Couldn't download a calendar from this link.");
     expect(link().value).toBe("https://example.com/page");
@@ -614,7 +615,7 @@ describe("calendar subscriptions", () => {
     fireEvent.change(link(), { target: { value: "https://example.com/a.ics\u00a0" } });
     fireEvent.click(add());
     await waitFor(() => expect(screen.getByText("Matches")).toBeTruthy());
-    expect(mocks.downloadFeed).toHaveBeenCalledWith("https://example.com/a.ics");
+    expect(mocks.fetchFeed).toHaveBeenCalledWith("https://example.com/a.ics");
   });
 
   it("a blank field adds nothing", async () => {
@@ -622,30 +623,34 @@ describe("calendar subscriptions", () => {
     open("Calendar");
     fireEvent.change(link(), { target: { value: "   " } });
     fireEvent.submit(link().form as HTMLFormElement);
-    expect(mocks.downloadFeed).not.toHaveBeenCalled();
+    expect(mocks.fetchFeed).not.toHaveBeenCalled();
     expect(screen.queryByText("Couldn't download a calendar from this link.")).toBeNull();
   });
 
   it("the same link tried again takes the old error away while it downloads", async () => {
-    mocks.downloadFeed.mockRejectedValueOnce(null).mockImplementationOnce(() => new Promise(() => {}));
+    mocks.fetchFeed.mockRejectedValueOnce(null).mockImplementationOnce(() => new Promise(() => {}));
     await show();
     open("Calendar");
     fireEvent.change(link(), { target: { value: "https://example.com/a.ics" } });
     fireEvent.click(add());
     await error("Couldn't download a calendar from this link.");
     fireEvent.click(add());
-    expect(mocks.downloadFeed).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchFeed).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("Couldn't download a calendar from this link.")).toBeNull();
   });
 
   it("a subscription is removed with its cache", async () => {
     const feed = { id: "f1", url: "https://example.com/sport.ics", name: "Sport", color: "#f00" };
+    const savedFiles = () => Object.values({ ...localStorage }).filter((text) => String(text).includes("BEGIN:VCALENDAR"));
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([feed]));
+    await listFeedEvents(feedCalendar(feed).id, { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) });
+    expect(savedFiles()).toHaveLength(1);
     const { scope } = await show({}, [[$feeds, [feed]]]);
     open("Calendar");
     expect(screen.getByText("Sport").getAttribute("title")).toBe(feed.url);
     fireEvent.click(screen.getByRole("button", { name: "Remove Sport" }));
     expect(scope.getState($feeds)).toEqual([]);
-    expect(mocks.dropFeedCache).toHaveBeenCalledWith("f1");
+    expect(savedFiles()).toHaveLength(0);
     expect(mocks.broadcast).toHaveBeenCalledWith("display-changed");
   });
 });
@@ -1249,8 +1254,8 @@ describe("settings in detail", () => {
   });
 
   it("subscriptions: no list without them, each with its color, the field locked while downloading", async () => {
-    let done = (_c: { name?: string }) => {};
-    mocks.downloadFeed.mockImplementationOnce(() => new Promise((r) => (done = r)));
+    let done = (_text: string) => {};
+    mocks.fetchFeed.mockImplementationOnce(() => new Promise((r) => (done = r)));
     await show({}, [[$feeds, [{ id: "f1", url: "https://example.com/a.ics", name: "A", color: "rgb(255, 0, 0)" }]]]);
     open("Calendar");
     expect((screen.getByText("A").previousElementSibling as HTMLElement).style.background).toBe("rgb(255, 0, 0)");
@@ -1259,7 +1264,7 @@ describe("settings in detail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(field.disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => done({ name: "B" }));
+    await act(async () => done("BEGIN:VCALENDAR\r\nX-WR-CALNAME:B\r\nEND:VCALENDAR"));
     expect(field.disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Remove A" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove B" }));
@@ -1273,7 +1278,7 @@ describe("settings in detail", () => {
     const field = screen.getByRole("textbox", { name: "Calendar link (.ics)" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "https://example.com/c.ics" } });
     expect(fireEvent.submit(field.form as HTMLFormElement)).toBe(false);
-    await waitFor(() => expect(mocks.downloadFeed).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.fetchFeed).toHaveBeenCalled());
   });
 
   it("no shortcut error until one fails", async () => {

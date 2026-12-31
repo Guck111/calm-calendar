@@ -12,11 +12,14 @@ vi.mock(import("@/shared/api/invoke"), async (importOriginal) => ({
   },
 }));
 
-const session = vi.hoisted(() => ({ demo: false }));
-vi.mock("@/shared/api/active-account", () => ({ inDemo: () => session.demo }));
+/** the examples in place of an account, for the modules in use now: after vi.resetModules they are others */
+const preview = async (on: boolean) => {
+  const { DEMO, setCurrent } = await import("@/shared/api/active-account");
+  setCurrent({ clientSource: "none", accounts: [{ email: on ? DEMO : "me@example.com", signedIn: true, features: [] }] });
+};
 
-it("distinguishes preview use from account activity and sends no event details", () => {
-  session.demo = true;
+it("distinguishes preview use from account activity and sends no event details", async () => {
+  await preview(true);
   try {
     track("demo_closed", {});
     track("tasks_state", { open: "1-9", panel: "tasks" });
@@ -27,7 +30,7 @@ it("distinguishes preview use from account activity and sends no event details",
       ["track", { name: "demo_used", props: {} }],
     ]);
   } finally {
-    session.demo = false;
+    await preview(false);
   }
 });
 
@@ -39,7 +42,7 @@ it.each(["tasks_panel_opened", "task_created", "task_completed"] as const)("coun
     track("tasks_state", { open: "1-9", panel: "tasks" });
   };
   const act = () => action === "task_created" ? track(action, { kind: "task" }) : track(action, {});
-  session.demo = true;
+  await preview(true);
   try {
     load();
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -47,7 +50,7 @@ it.each(["tasks_panel_opened", "task_created", "task_completed"] as const)("coun
     act();
     expect(mocks.invoke.mock.calls).toEqual([["track", { name: "demo_used", props: {} }]]);
   } finally {
-    session.demo = false;
+    await preview(false);
   }
   mocks.invoke.mockClear();
   load();
@@ -158,14 +161,15 @@ describe("anonymous usage statistics from the interface", () => {
 });
 
 it("in the preview counts its use once and keeps the other events as they are", async () => {
-  session.demo = true;
   try {
     mocks.tauri = false;
     vi.resetModules();
+    await preview(true);
     (await import("./track")).track("event_deleted", {});
     expect(mocks.invoke).not.toHaveBeenCalled();
     mocks.tauri = true;
     vi.resetModules();
+    await preview(true);
     const { track } = await import("./track");
     track("demo_used", {});
     track("demo_used", {});
@@ -176,6 +180,6 @@ it("in the preview counts its use once and keeps the other events as they are", 
       ["track", { name: "settings_changed", props: { key: "style", from: "classic", to: "calm" } }],
     ]);
   } finally {
-    session.demo = false;
+    await preview(false);
   }
 });

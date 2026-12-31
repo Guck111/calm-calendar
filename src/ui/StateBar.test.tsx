@@ -10,7 +10,7 @@ import { setLang } from "@/shared/i18n";
 import { appScope, MINE, renderIn, WORK_CAL } from "./app-scope.test-utils";
 import { StateBar } from "./StateBar";
 
-vi.mock("@/shared/api/mine", () => ({ readMine: async () => [], writeMine: async () => {} }));
+vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), ...(await import("@/shared/api/mine.test-utils")).mineOn(new Map()) }));
 class NoResize { observe() {} disconnect() {} }
 beforeEach(() => {
   setLang("en");
