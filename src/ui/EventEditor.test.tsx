@@ -1321,6 +1321,10 @@ describe("draft opened from elsewhere", () => {
 });
 
 describe("details of the card and the form", () => {
+  // a date of another year is shown with its year
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 10, 10, 12) }));
+  afterEach(() => void vi.useRealTimers());
+
   const cls = (el: Element | null | undefined) => el?.className ?? "";
 
   it("the occurrences question: deleting is red without a fill, saving offers this event first", async () => {
