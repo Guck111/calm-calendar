@@ -215,10 +215,13 @@ export const $openTask = createStore<string | null>(null)
 // what is opened or comes back must be seen: its list expands
 const askedAgain = sample({ clock: openTaskRequested, source: $openTask });
 const toBeSeen = merge([taskOpened, taskResumed, subtaskResumed, askedAgain]).filterMap((key) => key ?? undefined);
-$collapsedTaskLists.on(toBeSeen, (v, key) => {
-  const id = listOfKey(key);
-  return v[id] ? { ...v, [id]: false } : v;
-});
+/** a collapsed list expands; any other id changes nothing */
+export const expanded = (v: Record<string, boolean>, id: string) => (v[id] ? { ...v, [id]: false } : v);
+// a completed task opens nowhere: there is nothing to see
+$collapsedTaskLists.on(
+  sample({ clock: toBeSeen, source: $tasks, filter: (tasks, key) => !tasks.some((x) => x.key === key && x.completed), fn: (_, key) => key }),
+  (v, key) => expanded(v, listOfKey(key)),
+);
 
 // --- reading ---
 

@@ -334,6 +334,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
         <input
           ref={input}
           className={s.addInput}
+          data-new-subtask=""
           value={title}
           maxLength={TITLE_MAX}
           onChange={(e) => setTitle(e.target.value)}
@@ -454,9 +455,15 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
             const block = e.currentTarget.closest("[data-task-list]") as HTMLElement;
             const editor = block.querySelector<HTMLFormElement>("[data-task-editor]");
             if (editor && !editor.contains(document.activeElement) && editor.checkValidity()) editor.requestSubmit();
+            // so does a typed subtask in a line that came back after a sign-in and never had the focus
+            block.querySelector<HTMLInputElement>("[data-new-subtask]")?.focus({ preventScroll: true });
             // an editor closed by this click has taken the focus back to its task, which is about to be hidden
             e.currentTarget.focus();
             fold(list.id);
+          }}
+          onKeyDown={(e) => {
+            // a held Enter would collapse and expand the list over and over
+            if (e.key === "Enter" && e.repeat) e.preventDefault();
           }}
           aria-expanded={!collapsed}
           aria-controls={body}

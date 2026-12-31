@@ -42,3 +42,12 @@ it.each([
   await allSettled(signOutFx, { scope, params: email });
   expect(scope.getState($collapsedTaskLists)).toEqual(left);
 });
+
+// the widget can ask for a task while the main window still loads: nothing is read yet
+it("a task opened before the tasks are read expands its list", async () => {
+  localStorage.setItem(TASK_COLLAPSED_KEY, JSON.stringify({ [home]: true }));
+  const [{ $collapsedTaskLists, taskOpened }] = await load();
+  const scope = fork();
+  await allSettled(taskOpened, { scope, params: `${home}\u0000tap` });
+  expect(scope.getState($collapsedTaskLists)).toEqual({ [home]: false });
+});
