@@ -98,7 +98,10 @@ describe("search while Google asked the app to wait", () => {
     vi.useFakeTimers();
     onTestFinished(() => void vi.useRealTimers());
     const search = searchEvents.mockReset();
-    search.mockImplementation(async (id) => (refusals[id] ? Promise.reject(refusals[id]) : id === HOME ? [found] : []));
+    search.mockImplementation(async (id) => {
+      if (refusals[id]) throw refusals[id];
+      return id === HOME ? [found] : [];
+    });
     const scope = fork({ handlers: [
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
       [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })],
