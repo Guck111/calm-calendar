@@ -205,7 +205,9 @@ mod shell {
         !unsafe { FindWindowW(w!("Shell_TrayWnd"), std::ptr::null()) }.is_null()
     }
 
-    /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy
+    /// Tried with a hidden icon, taken away only if it was added: the GUID of a refused one may be the icon of another copy.
+    /// An icon that could not be taken away keeps the GUID, so it is no longer free. A taskbar that does not answer yet
+    /// refuses too: that start goes by the path, the next one tries again
     pub fn takes(app: &AppHandle, guid: u128) -> bool {
         let Some(owner) = app.get_webview_window(crate::desktop::MAIN).and_then(|window| window.hwnd().ok()) else { return false };
         let mut icon: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
@@ -215,10 +217,8 @@ mod shell {
         icon.dwState = NIS_HIDDEN;
         icon.dwStateMask = NIS_HIDDEN;
         icon.guidItem = GUID::from_u128(guid);
-        let is_taken = unsafe { Shell_NotifyIconW(NIM_ADD, &icon) } != 0;
-        if is_taken {
-            unsafe { Shell_NotifyIconW(NIM_DELETE, &icon) };
-        } else {
+        let is_taken = unsafe { Shell_NotifyIconW(NIM_ADD, &icon) != 0 && Shell_NotifyIconW(NIM_DELETE, &icon) != 0 };
+        if !is_taken {
             log::warn!("tray icon: Windows refused its GUID, it goes by the path of the app");
         }
         is_taken
