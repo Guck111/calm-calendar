@@ -20,6 +20,8 @@ exclude_re = [
   '^src/kept_glass\.rs:.*(replace|in) (follow|title_bars|contrast_theme)( |$)',
   # a window of a test never has the focus
   '^src/kept_glass\.rs:.*replace has_focus -> bool with false$',
+  # the arguments and rights of this process, the registry entry of an installed release: called from lib.rs
+  '^src/link\.rs:.*(replace|in) (launch|own_scheme|to|register|windows_side::has_more_rights_than_the_taskbar)( |$)',
   '^src/logging\.rs:.*(replace|in) (plugin|install_panic_hook|open_folder)( |$)',
   # the folder of the running app; that it is called before the windows open is checked in lib.rs
   '^src/mine\.rs:.*(replace|in) setup( |$)',

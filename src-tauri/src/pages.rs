@@ -398,7 +398,7 @@ fn tell(app: &AppHandle, window: Option<&str>) {
         Way::Notification => {
             let host = app.clone();
             let open = move || desktop::show_main(&host, None);
-            if let Err(e) = crate::toast::show(&app.config().identifier, &desktop::app_title(app), told, None, false, open) {
+            if let Err(e) = crate::toast::show(&app.config().identifier, &desktop::app_title(app), told, None, false, None, open) {
                 log::warn!("not told that the main window stopped: {e}");
             }
         }

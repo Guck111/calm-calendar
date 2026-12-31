@@ -30,6 +30,8 @@ $fontLicenses = 'FONT-LICENSES.txt'
 $manufacturerKey = "Software\$($config.bundle.publisher)"
 $productKey = "$manufacturerKey\$product"
 $runKey = 'Software\Microsoft\Windows\CurrentVersion\Run'
+$exeLink = 'Software\Classes\calmcalendar'
+$msiLink = 'Software\Classes\calmcalendar-msi'
 $settings = @(Join-Path $env:APPDATA $config.identifier; Join-Path $env:LOCALAPPDATA $config.identifier)
 
 $nsisDir = Join-Path $env:LOCALAPPDATA $product
@@ -155,6 +157,7 @@ function Reset-Computer {
     }
     foreach ($root in $hkcu, $hklm) { $root.DeleteSubKeyTree($manufacturerKey, $false) }
     Remove-Value $runKey $product
+    foreach ($link in $exeLink, $msiLink) { $hkcu.DeleteSubKeyTree($link, $false) }
 }
 
 function Test-Case([string]$Name, [scriptblock]$Body) {
@@ -201,6 +204,18 @@ function Set-Autostart([string]$Dir, [switch]$Unquoted) {
     $path = Join-Path $Dir $binary
     if (-not $Unquoted) { $path = "`"$path`"" }
     Set-Value $runKey $product "$path --hidden"
+}
+
+# As the .exe copy does at its start (src-tauri/src/link.rs)
+function Set-ExeLink([string]$Dir = $nsisDir) {
+    Set-Value $exeLink 'URL Protocol' ''
+    Set-Value "$exeLink\shell\open\command" '' "`"$(Join-Path $Dir $binary)`" `"%1`""
+}
+
+function Assert-Link([string]$Link, [string]$Dir) {
+    Assert-That "HKCU\$Link is marked as a link" ('' -eq (Get-Value $Link 'URL Protocol')) (Get-Value $Link 'URL Protocol')
+    $command = Get-Value "$Link\shell\open\command" ''
+    Assert-That "HKCU\$Link starts the app in $Dir" ($command -eq "`"$(Join-Path $Dir $binary)`" `"%1`"") $command
 }
 
 function Add-Settings {
@@ -365,6 +380,36 @@ foreach ($unquoted in $false, $true) {
         Uninstall-Nsis
         Assert-That 'the autostart of the .exe copy is removed' ($null -eq (Get-Value $runKey $product)) (Get-Value $runKey $product)
     }
+}
+
+Test-Case '(d) an .exe uninstall removes its link of the notifications, not that of the .msi, and an update keeps it' {
+    Install-Both
+    Set-ExeLink
+    Uninstall-Nsis '/UPDATE'
+    Assert-Link $exeLink $nsisDir
+    Install-Nsis
+    Uninstall-Nsis
+    Assert-That "HKCU\$exeLink is gone" (-not (Test-Key $exeLink))
+    Assert-Link $msiLink $programFilesDir
+}
+
+Test-Case '(d) an .exe uninstall leaves a link that starts the app in another folder' {
+    Install-Nsis
+    Set-ExeLink $chosenDir
+    Uninstall-Nsis
+    Assert-Link $exeLink $chosenDir
+}
+
+Test-Case '(e) an .msi registers its link of the notifications, keeps it in an update and removes it alone' {
+    Install-Nsis
+    Set-ExeLink
+    foreach ($package in $Msi, $nextMsi) {
+        Install-Msi "INSTALLDIR=`"$chosenDir`"" $package
+        Assert-Link $msiLink $chosenDir
+    }
+    Invoke-Msi "/x `"$nextMsi`""
+    Assert-That "HKCU\$msiLink is gone" (-not (Test-Key $msiLink))
+    Assert-Link $exeLink $nsisDir
 }
 
 foreach ($nsis in $false, $true) {
