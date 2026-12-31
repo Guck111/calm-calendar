@@ -59,28 +59,28 @@ const EVENTS = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/ins
 type Asked = [account: string, method: string, path: string, query?: Record<string, string>, body?: Json];
 /** a thrown error is what the request gets instead of the answer, a promise holds it */
 type Trouble = (account: string, method: string) => unknown;
-/** what Google has in the calendar of the tests */
-let inGoogle: Json[];
+/** what Google has: one account with one calendar */
+let google: { primary: Json[] };
 /** on the way to Google: it does not get the request */
 let onTheWay: Trouble | undefined;
-/** on the way back: Google has done it */
-let onTheWayBack: Trouble | undefined;
+/** Google does what it is asked, its answer does not come back */
+let isAnswerLost: boolean;
 beforeEach(() => {
-  inGoogle = [];
-  onTheWay = onTheWayBack = undefined;
+  google = { primary: [] };
+  onTheWay = undefined;
+  isAnswerLost = false;
   googleRequest.mockImplementation(async (...[account, method, path, query, body]: Asked) => {
     await onTheWay?.(account, method);
     const event = EVENTS.exec(path);
     // the list of calendars, read again after a change
     if (!event) return { items: [] };
-    const lists = { primary: inGoogle };
+    if (account !== "me@x" || event[1] !== "primary") throw { kind: "google", status: 404, message: "404: Not Found" };
     try {
-      return JSON.parse(JSON.stringify(memoryEvents(lists, "primary", event, () => "made", method, query ?? {}, body))) as unknown;
+      return JSON.parse(JSON.stringify(memoryEvents(google, "primary", event, () => "made", method, query ?? {}, body))) as unknown;
     } catch (e) {
       throw { ...(e as AppError), status: Number((e as AppError).message.slice(0, 3)) };
     } finally {
-      inGoogle = lists.primary;
-      await onTheWayBack?.(account, method);
+      if (isAnswerLost) throw OFFLINE;
     }
   });
 });
@@ -108,7 +108,7 @@ describe("real request handlers", () => {
     const path = "/calendar/v3/calendars/primary/events";
     const at = (hour: number) => ({ dateTime: new Date(2026, 10, 4, hour).toISOString(), timeZone: localTimeZone() });
     const attendees = [{ email: "me@x", self: true }];
-    inGoogle = [{ id: "e1", start: at(9), end: at(10), attendees }, { id: "s", start: at(9), end: at(10), recurrence: ["RRULE:FREQ=DAILY"] }];
+    google.primary = [{ id: "e1", start: at(9), end: at(10), attendees }, { id: "s", start: at(9), end: at(10), recurrence: ["RRULE:FREQ=DAILY"] }];
     const scope = fork();
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(rsvpFx, { scope, params: { event: ev({ attendees }), status: "accepted" } });
@@ -138,13 +138,15 @@ describe("real request handlers", () => {
   const openYoga = async (scope: EffectorScope, deleted: number[], { allDay = false, ...over }: Partial<EventDraft> = {}) => {
     const id = `yoga${++made}`;
     const at = (n: number, hour: number) => (allDay ? { date: toDateKey(day(n)) } : { dateTime: day(n, hour).toISOString(), timeZone: localTimeZone() });
+    // Google names a day of a series by its time
+    const idOf = (time: { date?: string; dateTime?: string }) => `${id}_${time.date?.replaceAll("-", "") ?? utcStamp(new Date(String(time.dateTime)))}`;
     const planned = deleted.flatMap((n) => (allDay ? [at(n, 0)] : [at(n, 9), at(n, 18)]));
     const yoga = { id, iCalUID: id, summary: "Yoga", start: at(-10, 9), end: allDay ? at(-9, 0) : at(-10, 10) };
-    inGoogle = [
+    google.primary = [
       { ...yoga, recurrence: ["RRULE:FREQ=DAILY", ...(allDay ? [] : deleted.map((n) => `RDATE:${utcStamp(day(n, 18))}`))] },
-      ...planned.map((originalStartTime, i) => ({ id: `${id}_${i}`, iCalUID: id, recurringEventId: id, status: "cancelled", originalStartTime })),
+      ...planned.map((originalStartTime) => ({ id: idOf(originalStartTime), iCalUID: id, recurringEventId: id, status: "cancelled", originalStartTime })),
     ];
-    const first = { ...yoga, id: `${id}_first`, recurringEventId: id, originalStartTime: yoga.start } as RawEvent;
+    const first = { ...yoga, id: idOf(yoga.start), recurringEventId: id, originalStartTime: yoga.start } as RawEvent;
     await allSettled(eventOpened, { scope, params: toCalendarEvent(CAL, first) as CalendarEvent });
     await allSettled(draftChanged, { scope, params: { startDate: toDateKey(day(-11)), ...over } });
   };
@@ -157,12 +159,9 @@ describe("real request handlers", () => {
   };
   /** the change waits on its way to Google until it fails; @returns fails it */
   const held = () => {
-    let fail: (() => void) | undefined;
+    let fail = () => {};
     onTheWay = (_, method) => (method === "PATCH" ? new Promise((_done, reject) => (fail = () => reject(OFFLINE))) : undefined);
-    return async () => {
-      await vi.waitFor(() => expect(fail).toBeDefined());
-      fail?.();
-    };
+    return () => fail();
   };
 
   it.each([
@@ -201,9 +200,9 @@ describe("real request handlers", () => {
     const scope = await signedIn(splitRef(base.calendarId).account);
     await openYoga(scope, [3]);
     const saving = saveSeries(scope);
-    await vi.waitFor(() => expect(scope.getState($busy)).toBe(true));
+    await vi.waitFor(() => expect(requests().at(-1)?.[1]).toBe("PATCH"));
     if (isClosedBefore) void allSettled(editorClosed, { scope });
-    await fail();
+    fail();
     await saving;
     const expected = t.errors.deletedMayBeBack("Yoga", inWords(day(3)));
     if (!isClosedBefore) {
@@ -241,12 +240,12 @@ describe("real request handlers", () => {
     const scope = await signedIn(account);
     await openYoga(scope, [3]);
     const saving = saveSeries(scope);
-    await vi.waitFor(() => expect(scope.getState($busy)).toBe(true));
+    await vi.waitFor(() => expect(requests().at(-1)?.[1]).toBe("PATCH"));
     void allSettled(editorClosed, { scope });
     accountsNow = ["third@x"];
     void allSettled(fetchStatusFx, { scope });
     await vi.waitFor(() => expect(scope.getState($accounts)).toHaveLength(1));
-    await fail();
+    fail();
     await saving;
     accountsNow = [account];
     await allSettled(fetchStatusFx, { scope });
@@ -262,7 +261,7 @@ describe("real request handlers", () => {
     await saveSeries(scope);
     onTheWay = undefined;
     // another device gave the series another repeat meanwhile
-    inGoogle[0].recurrence = ["RRULE:FREQ=WEEKLY"];
+    google.primary[0].recurrence = ["RRULE:FREQ=WEEKLY"];
     await saveSeries(scope);
     expect(scope.getState($editorError)).toBe(t.errors.seriesChanged);
     await allSettled(editorClosed, { scope });
@@ -282,14 +281,14 @@ describe("real request handlers", () => {
 
   /** marks a meeting that is also in other accounts to remind in quiet, where these accounts fail */
   const markMeeting = async (scope: EffectorScope, alsoIn: MeetingCopy[], errors: Record<string, AppError>) => {
-    inGoogle = [{ id: "e1", start: { dateTime: ev().start.toISOString() }, end: { dateTime: ev().end.toISOString() } }];
+    google.primary = [{ id: "e1", start: { dateTime: ev().start.toISOString() }, end: { dateTime: ev().end.toISOString() } }];
     onTheWay = (account) => {
       if (errors[account]) throw errors[account];
     };
     await allSettled(eventOpened, { scope, params: ev({ alsoIn }) });
     await allSettled(draftChanged, { scope, params: { remindInQuiet: true } });
     await allSettled(saveClicked, { scope });
-    expect(inGoogle[0].extendedProperties).toEqual({ private: { calmRemindInQuiet: "1" } });
+    expect(google.primary[0].extendedProperties).toEqual({ private: { calmRemindInQuiet: "1" } });
   };
   const copyIn = (account: string, calendar = "primary"): MeetingCopy => ({ calendarId: `${account}\u0000${calendar}`, id: "e1" });
   const unreachable: AppError = { kind: "network", message: "Can't reach Google" };
@@ -942,20 +941,18 @@ describe("a save whose answer is lost", () => {
   const lost: AppError = { kind: "network", message: "offline", draft: { creation } };
 
   it("the form keeps what the person wrote and what was asked of Google, the next Save sends both", async () => {
-    onTheWayBack = () => {
-      throw OFFLINE;
-    };
+    isAnswerLost = true;
     const scope = fork();
     await allSettled(draftOpened, { scope, params: base });
     await allSettled(saveClicked, { scope });
     const { id } = requests()[0][4] as Json;
     expect(scope.getState($draft)).toEqual({ ...base, creation: { id, calendarId: CAL, tried: [expect.objectContaining({ summary: '"x"' })] } });
     expect(scope.getState($editorError)).toBe("offline");
-    onTheWayBack = undefined;
+    isAnswerLost = false;
     await allSettled(draftChanged, { scope, params: { title: "y" } });
     await allSettled(saveClicked, { scope });
     // the same event, not a second one
-    expect(inGoogle).toEqual([expect.objectContaining({ id, summary: "y" })]);
+    expect(google.primary).toEqual([expect.objectContaining({ id, summary: "y" })]);
     expect(scope.getState($draft)).toBeNull();
   });
 
