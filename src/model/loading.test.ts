@@ -72,6 +72,7 @@ beforeEach(() => {
   markOnline();
   listEvents.mockReset();
   listCalendars.mockReset();
+  bridge.fetchFeed.mockReset();
   bridge.googleRequest.mockImplementation(request);
 });
 afterEach(() => {

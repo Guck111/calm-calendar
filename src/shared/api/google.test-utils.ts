@@ -24,7 +24,8 @@ export const googleToRead = () => {
   const listEvents = vi.fn<(calendarId: string, range: DateRange) => Promise<CalendarEvent[]>>(async () => []);
   /** the calendars of an account */
   const listCalendars = vi.fn<(account: string) => Promise<Calendar[]>>(async () => []);
-  const request = async (account: string, _method: string, path: string, query: Record<string, string>) => {
+  const request = async (account: string, method: string, path: string, query: Record<string, string>) => {
+    if (method !== "GET") throw { kind: "google", status: 405, message: "405: only reads are answered here" };
     if (path === "/calendar/v3/users/me/calendarList") return { items: (await listCalendars(account)).map(rawCalendar) };
     const [, googleId] = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(path) as RegExpExecArray;
     const range = { start: new Date(query.timeMin), end: new Date(query.timeMax) };
