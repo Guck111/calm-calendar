@@ -6,7 +6,6 @@ import { applyChange, remindInQuietChange } from "@/model/event-draft";
 import { bodyBaseline } from "./google-events";
 import { calendarRef, splitRef } from "./ref";
 import { respondToEvent } from "./attendance";
-import { deleteOccurrence } from "./event-delete";
 import { moveEvent, saveEditedEvent, saveEvent } from "./event-save";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "./types";
 import { forgetMovesOfOthers } from "./write-queue";
@@ -668,51 +667,11 @@ describe("a move to another calendar when an answer is lost", () => {
     expect(await failed({ ...renamed(), calendarId: HOME })).toEqual(failures.lost);
   });
 
-  it.each<[Fault, string]>([
-    ["lost", "sport"],
-    ["never sent", "home"],
-  ])("deleted after a move that was %s: it is deleted where it is, its copies where they are", async (fault, from) => {
-    calendars.office.set("copy", { id: "copy", summary: "Dinner" });
-    faults = [[MOVE, fault]];
-    const next = await left(renamed());
-    log = [];
-    await deleteOccurrence({ ...next, alsoIn: [{ calendarId: ELSEWHERE, id: "copy", own: true, notifiesGuests: false }] as EventDraft["alsoIn"] }, "this");
-    expect([...log].sort()).toEqual([`DELETE ${from}`, "DELETE office", "GET sport", `GET ${from}`, "GET office"].sort());
-    expect([titles("home"), titles("sport"), titles("office")]).toEqual([[], [], []]);
-  });
-
   describe("a change chosen while the event was still on screen in the first calendar", () => {
     const seen = (): EventDraft & { id: string } => {
       const before = draft({ id: "e", originalCalendarId: HOME });
       return { ...before, id: "e", baseline: bodyBaseline(before) };
     };
-
-    it.each<[Fault | undefined, string]>([
-      [undefined, "sport"],
-      ["lost", "sport"],
-      ["never sent", "home"],
-    ])("a deletion during a save whose move is %s takes the event out of %s", async (fault, from) => {
-      if (fault) faults = [[MOVE, fault]];
-      const saving = saveEvent(renamed()).catch(() => undefined);
-      await deleteOccurrence(seen(), "this");
-      await saving;
-      expect(log.at(-1)).toBe(`DELETE ${from}`);
-      expect([titles("home"), titles("sport")]).toEqual([[], []]);
-    });
-
-    it("a deletion sent after the save ended, when \"Undo\" was over", async () => {
-      await saveEvent(renamed());
-      await deleteOccurrence(seen(), "this");
-      expect([titles("home"), titles("sport")]).toEqual([[], []]);
-    });
-
-    it("a deletion while the new calendar cannot be read fails, to be sent again, and deletes nothing", async () => {
-      await saveEvent(renamed());
-      faults = [["GET sport", "never sent"]];
-      await expect(deleteOccurrence(seen(), "this")).rejects.toEqual(failures["never sent"]);
-      expect(titles("sport")).toEqual(["Supper"]);
-      expect(log).not.toContain("DELETE home");
-    });
 
     it("a drag", async () => {
       const saving = saveEvent(renamed());
@@ -749,19 +708,6 @@ describe("a move to another calendar when an answer is lost", () => {
       expect(live("sport")).toMatchObject([{ start: { dateTime: "2026-11-11T17:00:00.000Z" } }]);
     });
 
-    it.each<[Fault | undefined, string]>([
-      [undefined, "team"],
-      ["lost", "team"],
-      ["never sent", "sport"],
-    ])("a deletion after two moves, the second %s, takes the event out of %s", async (fault, from) => {
-      await saveEvent(renamed());
-      if (fault) faults = [["POST sport move", fault]];
-      await saveEvent({ ...seen(), originalCalendarId: SPORT, calendarId: TEAM }).catch(() => undefined);
-      await deleteOccurrence(seen(), "this");
-      expect(log.at(-1)).toBe(`DELETE ${from}`);
-      expect([titles("home"), titles("sport"), titles("team")]).toEqual([[], [], []]);
-    });
-
     it("an answer to the invitation, and the Do not disturb mark for this copy of a meeting", async () => {
       await saveEvent(renamed());
       log = [];
@@ -786,21 +732,20 @@ describe("a move to another calendar when an answer is lost", () => {
       await saveEvent(renamed());
       setCurrent(null);
       log = [];
-      await deleteOccurrence(seen(), "this").catch(() => undefined);
-      expect(log).toEqual(["GET home", "DELETE home"]);
+      await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" }).catch(() => undefined);
+      expect(log).toEqual(["PATCH home"]);
     });
 
     it("of an account signed out nothing is remembered", async () => {
       await saveEvent(renamed());
       forgetMovesOfOthers([ME]);
       log = [];
-      await deleteOccurrence(seen(), "this");
-      // looked for where the move took it, then read before it is deleted
-      expect(log).toEqual(["GET sport", "GET sport", "DELETE sport"]);
+      await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" });
+      expect(log).toEqual(["GET sport", "PATCH sport"]);
       forgetMovesOfOthers([]);
       log = [];
-      await deleteOccurrence(seen(), "this").catch(() => undefined);
-      expect(log).toEqual(["GET home", "DELETE home"]);
+      await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" }).catch(() => undefined);
+      expect(log).toEqual(["PATCH home"]);
     });
   });
 });

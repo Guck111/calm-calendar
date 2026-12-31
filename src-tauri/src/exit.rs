@@ -1,12 +1,15 @@
+use crate::mine::Mine;
 use crate::oauth::Auth;
 use crate::telemetry;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::AppHandleExt;
 
 /// The app quits, by Exit or by the installer of an update: the copied sign-in link, which carries the email, leaves
-/// the clipboard before the wait for the statistics, as Windows may end the process during that wait
-pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
+/// the clipboard before the wait for the statistics, as Windows may end the process during that wait. So is mine.db
+/// closed: the app started next, after an installer that failed too, finds it free
+pub(crate) fn prepare(host: &impl telemetry::Host, mine: &Mine, auth: &Auth) {
     auth.take_off_copied_link();
+    mine.close();
     telemetry::save_waiting(host);
 }
 
@@ -18,7 +21,7 @@ pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
 pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {
     end_in_order(
         ended_on_return,
-        || prepare(app, &app.state::<Auth>()),
+        || prepare(app, &app.state::<Mine>(), &app.state::<Auth>()),
         || app.save_window_state(crate::SAVED_WINDOW_STATE),
         || app.exit(0),
     );
@@ -93,12 +96,20 @@ mod tests {
         let link = Copied { app: app.clone(), saved_when_taken_off: saved_when_taken_off.clone() };
         auth.copy_sign_in_link(move |_| Some(Box::new(link) as Box<dyn CopiedLink>));
         crate::counted(&app, telemetry::Op::SettingsSave, &crate::error::Error::Timeout);
+        let dir = std::env::temp_dir().join(format!("calm-calendar-exit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mine = Mine::default();
+        mine.open(&dir);
+        assert!(mine.read().is_ok());
+        // from here on it is a matter of time: a slow disk has had its turn
         let worker = app.clone();
         let working = std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(100));
             worker.work();
         });
-        prepare(&app, &auth);
+        prepare(&app, &mine, &auth);
+        assert!(mine.read().is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(*saved_when_taken_off.lock().unwrap(), Some(Vec::<String>::new()));
         assert_eq!(app.saved(), ["error"]);
         working.join().unwrap();

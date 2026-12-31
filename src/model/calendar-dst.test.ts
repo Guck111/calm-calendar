@@ -1,5 +1,5 @@
 import { allSettled, fork } from "effector";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyChange } from "./event-draft";
 import { draftOpened, saveClicked, saveFx } from "./editor";
 import { draftToBody } from "@/shared/api/google-events";
@@ -53,6 +53,7 @@ describe("calendar DST regressions", () => {
     if (!eastern && localTimeZone() !== WARSAW) vi.stubEnv("TZ", WARSAW);
   });
   afterAll(() => vi.unstubAllEnvs());
+  afterEach(() => vi.useRealTimers());
 
   it("1. validates the same instants the editor sends to Google", async () => {
     const dateDraft = (date: string, timeZone: string) => ({ ...draft, startDate: date, endDate: date, timeZone });
@@ -126,17 +127,22 @@ describe("calendar DST regressions", () => {
   });
 
   it("7. keeps the selected month until the date changes", async () => {
+    // the last day of a month and of a year; the clock moves with the ticks, as it does in the app
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 31, 8) });
     const statuses = { clientSource: "build" as const, accounts: [{ email: "user@example.com", signedIn: true, features: [] }] };
     const ask = vi.fn(async (_: { accounts: string[]; month?: Date }) => null);
     const scope = fork({ values: [[$status, statuses]], handlers: [[askScheduleFx, ask]] });
     await allSettled(monthShown, { scope });
     const today = startOfDay(new Date());
-    const tick = (date: Date) => allSettled(minuteTicked, { scope, params: date });
+    const tick = (date: Date) => {
+      vi.setSystemTime(date);
+      return allSettled(minuteTicked, { scope, params: date });
+    };
 
     const morning = new Date(today);
     morning.setHours(8);
     await tick(morning);
-    await allSettled(monthShifted, { scope, params: 1 });
+    await allSettled(monthShifted, { scope, params: -1 });
     const selected = scope.getState($month);
     ask.mockClear();
 

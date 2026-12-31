@@ -9,6 +9,8 @@ export interface Place {
   lang: Lang;
   period: Period;
   version: string | null;
+  /** when the numbers were counted, milliseconds since 1970 */
+  countedAt: number;
 }
 
 export interface Part {
@@ -288,7 +290,7 @@ export function layout(place: Place, span: Span, body: string): string {
 <a class="lang" href="${esc(href({ ...place, lang: other }))}" hreflang="${other}" lang="${other}">${esc(TEXTS[other].name)}</a>
 <nav class="menu" aria-label="${esc(t.menu.label)}">${sections.join("")}</nav>
 <nav class="periods" aria-label="${esc(t.periods.label)}">${periods.join("")}</nav>
-<p class="note">${esc(t.intro(span.current.to))} ${esc(windowNote(span, t))}</p>
+<p class="note">${esc(t.intro(span.current.to))} ${esc(windowNote(span, t))} ${esc(t.counted(new Date(place.countedAt).toISOString()))}</p>
 </header>
 ${body}
 </main>

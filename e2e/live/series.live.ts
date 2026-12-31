@@ -1,11 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { deleteOccurrence } from "@/shared/api/event-delete";
+import { deleteNow } from "@/shared/api/deletion-send.test-utils";
 import { saveEditedEvent } from "@/shared/api/event-save";
 import { applyChange } from "@/model/event-draft";
 import type { RawEvent } from "@/shared/api/google-events";
 import type { EventDraft } from "@/shared/api/types";
 import { scope } from "./bridge";
-import { failureUnlessLimited } from "./limits";
 import {
   cancel,
   createSeries,
@@ -21,8 +20,7 @@ import {
   titled,
   type Calendars,
   type Series,
-  type Shown,
-} from "./kit";
+  type Shown } from "./kit";
 
 let calendars: Calendars;
 beforeAll(async () => {
@@ -135,7 +133,7 @@ describe("“This and following” against real Google", () => {
     const split = plannedAt(occurrences[layout.from]);
     const draft = await opened(series, occurrences[layout.from]);
 
-    await deleteOccurrence(draft, "following");
+    await deleteNow(draft, "following");
 
     expect(seen(await timeline(series))).toEqual(seen(beforePlanned(before, split)));
   });
@@ -201,21 +199,21 @@ describe("a pending deletion meets a series changed elsewhere, against real Goog
   };
 
   it.each(["following", "this"] as const)(
-    "deleting “%s” of an occurrence the series no longer has deletes nothing and says so",
+    "deleting “%s” of an occurrence the series no longer has deletes nothing",
     async (scopeOfDeletion) => {
       const { series, draft, before } = await openedThenCut(5, "20270120");
 
-      expect(await failureUnlessLimited(deleteOccurrence(draft, scopeOfDeletion))).toMatchObject({ kind: "series_changed" });
+      expect(await deleteNow(draft, scopeOfDeletion)).toMatchObject({ ends: {}, done: [] });
 
       expect(seen(await timeline(series))).toEqual(seen(before));
     },
   );
 
-  it("deleting from an occurrence the shorter series still has leaves the ones before it and says the series changed", async () => {
+  it("deleting from an occurrence the shorter series still has leaves the ones before it", async () => {
     const { series, draft, before } = await openedThenCut(5, "20270217");
     const split = draft.originalStart?.dateTime ? new Date(draft.originalStart.dateTime).toISOString() : "";
 
-    expect(await deleteOccurrence(draft, "following")).toEqual({ seriesChanged: true });
+    await deleteNow(draft, "following");
 
     expect(seen(await timeline(series))).toEqual(seen(beforePlanned(before, split)));
   });
@@ -238,7 +236,7 @@ describe("an all-day series ended by a count, chosen while the computer was in a
   it("deleting only its last day deletes that day", async () => {
     const { series, last, before } = await allDay("delete only the last day");
 
-    await deleteOccurrence(await openedFarWest(series, last), "this");
+    await deleteNow(await openedFarWest(series, last), "this");
 
     expect(seen(await timeline(series))).toEqual(seen(before.slice(0, 2)));
   });
@@ -395,7 +393,7 @@ describe("“This and following” keeps the account's own answer in the team ca
 });
 
 describe("a pending deletion meets a counted rule the app cannot follow, cut elsewhere, against real Google", () => {
-  it("deleting from an occurrence the shorter series no longer has deletes nothing and says so", async () => {
+  it("deleting from an occurrence the shorter series no longer has deletes nothing", async () => {
     const title = titled("pending deletion of occurrence 5 of the third weekday of a month, COUNT cut to 3 elsewhere");
     const rule = "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=3";
     const series = await createSeries(calendars.primary, { start: "2027-01-05T09:00", recurrence: [`${rule};COUNT=6`], title });
@@ -403,7 +401,7 @@ describe("a pending deletion meets a counted rule the app cannot follow, cut els
     await patchSeries(series, { recurrence: [`${rule};COUNT=3`] });
     const before = await timeline(series);
 
-    expect(await failureUnlessLimited(deleteOccurrence(draft, "following"))).toMatchObject({ kind: "series_changed" });
+    expect(await deleteNow(draft, "following")).toMatchObject({ ends: {}, done: [] });
 
     expect(seen(await timeline(series))).toEqual(seen(before));
   });

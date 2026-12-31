@@ -9,10 +9,10 @@ import { loadEvents } from "@/shared/api/load";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { withWritten } from "@/shared/api/written";
 import { addDays, addMinutes, localTimeZone } from "@/shared/lib/date";
+import { $status } from "./auth";
 import { deleteClicked, deleteRequested, draftChanged, eventMoved, eventOpened, eventPatched, saveClicked, scopeChosen } from "./editor";
-import { fromEvent } from "./event-draft";
 import { buildReminders, remindedOnce } from "./reminders";
-import "./undo";
+import "./deletions-send";
 import { undoDismissed, undoTimerFx } from "./undo-bar";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -32,6 +32,8 @@ beforeEach(() => {
     if (decodeURIComponent(calendar ?? "") !== account) throw new Error(`no such calendar: ${account} ${path}`);
     if (!id && method === "GET") return { items: google[account].filter((e) => !e.recurrence) };
     const own = google[account].find((e) => e.id === id);
+    // the accounts are invited to days of a series they do not see
+    if (!own && id === "s" && method === "GET") return { id, status: "cancelled" };
     if (!own) throw { kind: "google", status: 404, message: "404: Not Found" };
     if (method === "PATCH") {
       const { colorId: _, ...shared } = body ?? {};
@@ -58,7 +60,10 @@ const calendar = (account: string, over: Partial<Calendar> = {}) =>
   ({ id: calendarRef(account, account), googleId: account, primary: true, account, name: account, color: "#fff", accessRole: "owner", owned: true, ...over }) as Calendar;
 const range = { start: new Date(2026, 10, 1), end: new Date(2026, 11, 1) };
 const shown = async (calendars: Calendar[]) => (await loadEvents(calendars, range)).events;
-const app = () => fork({ handlers: [[undoTimerFx, () => -1]] });
+const app = () => fork({
+  values: [[$status, { clientSource: "file" as const, accounts: [HOST, GUEST].map((email) => ({ email, signedIn: true, features: [] })) }]],
+  handlers: [[undoTimerFx, () => -1]],
+});
 
 const timed = (day: number, hour = 10) => ({
   start: { dateTime: new Date(2026, 10, day, hour).toISOString(), timeZone: localTimeZone() },
@@ -240,7 +245,7 @@ describe("the copy on screen is still the first one that can be edited", () => {
       const events = await shown(both(TEAM, {}));
       expect(events.map((e) => [e.account, e.alsoIn?.length])).toEqual([[GUEST, 2]]);
       const scope = app();
-      await allSettled(deleteRequested, { scope, params: { draft: { ...fromEvent(events[0]), id: "m" }, scope: "this", event: events[0] } });
+      await allSettled(deleteRequested, { scope, params: { scope: "this", event: events[0] } });
       await allSettled(undoDismissed, { scope });
       expect(writes().map(([account, method, path]) => [account, method, decodeURIComponent(String(path)).split("/")[4]]).sort()).toEqual([[GUEST, "DELETE", GUEST], [HOST, "DELETE", HOST], [HOST, "DELETE", TEAM]]);
     });

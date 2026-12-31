@@ -2,7 +2,33 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
-## Unreleased
+## 0.22.1 — 2026-12-31
+
+### Added
+
+- **Task lists can be collapsed**: the arrow next to a list's name in the task panel leaves only the name and the number of open tasks. The calendar still shows those tasks, and the app remembers what you collapsed.
+
+### Fixed
+
+- **A click on a reminder in the notification center of Windows opens the calendar**: it opens on the day of the event, also after you quit the app. Before, only a click on the pop-up worked, so with Do not disturb on, or when the pop-up was gone too soon, the reminder just left the list. An app started as administrator still hears only the pop-up.
+- **You see at once why a file was not uploaded**: when "Upload from computer" failed, for example without internet, the message was hidden behind the bar with "Save" until you scrolled the form. Now it is in that bar, always in view.
+- **When a save asks you to choose the repeat again, the form takes you to it**: this happens when a series gets another time zone and its repeat cannot be moved exactly. The "Repeat" field could be out of sight above, and you had to look for it. Now the form scrolls to it, and you can choose at once, also with the keyboard.
+- **A file that finishes uploading after you press "Cancel" stays out of the event**: if the event was still open, the file was attached to it, and the next save kept it. Now it goes to the trash in Google Drive.
+
+## 0.22.0 — 2026-12-30
+
+### Changed
+
+- **What you delete stays off the screen, also without a connection**: an event deleted offline used to come back until the network did, as if nothing had been deleted. Now it is gone at once and leaves Google when it can, also after a restart. Until then it cannot be changed in the app, unless you bring it back.
+- **You see what has not reached Google**: a bar over the calendar counts the deletions that wait, and "Show" lists them with the reason: no network, an account to sign in to, or Google did not allow it. "Restore" brings an event back. × hides the bar: it returns at the next start if something is still in the list, or as soon as one more deletion does not go through.
+- **An event Google does not let you delete no longer comes back by itself**: it stays hidden, named in red in that bar, until you restore it.
+- **An event that has become a different one in Google is not deleted**: for example, you deleted Monday's lesson offline, and on your phone the lessons were moved to another hour. The app shows the lesson and says why.
+- **No cancellation emails about meetings that are over**: deleting a past meeting or one past day of a series writes to nobody. "This and following events" still sends the guests the cancellation.
+- **Signing out asks first when a deletion has not reached Google**: the app names the events, and you can stay signed in until they are gone. If you sign out anyway, they stay in Google, and nothing about them is left on the computer. Before, such a deletion waited for your next sign-in; one still waiting that way when you update is forgotten, and its event stays in Google.
+- **A meeting in two of your accounts**, deleted in one and changed in the other: the app now names both accounts.
+- **The privacy policy says what is kept about a deletion**: the title, the time and the identifiers of the event and its calendar, without guests and description, until the deletion reaches Google or you undo it. A note that an event was not deleted, or had been moved, stays until you close it, or for seven days.
+
+## 0.21.5 — 2026-12-30
 
 ### Added
 
@@ -10,10 +36,11 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **Search no longer finds an event you have just deleted**: while the "Undo" bar was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and "Undo" puts it back.
-- **The next "Undo" line has its own 8 seconds**: if you had moved the mouse over the line and then deleted or moved another event at once, the new line could close after 4 seconds or less, and the deletion went to Google. The new line also stays under the mouse when both events have the same name.
+- **The background of the calendar no longer jumps when you open Settings or another program**: with the glass effect on, the calendar turned opaque, almost white or almost black, each time its window lost the focus. Now the glass stays as it is. On Windows 11 the paler text of the title bar shows that another window has the focus.
+- **Search no longer finds an event you have just deleted**: while the "Undo" message was shown, search still found the event. You could open and change it there, and it was deleted all the same, with your change. Now it leaves the results at once, and "Undo" puts it back.
+- **The next "Undo" message no longer closes too early**: if you had moved the mouse over the message and then deleted or moved another event at once, the next message could close after 4 seconds or less, and the deletion went to Google. It also stays while the mouse is over it when both events have the same name.
 - **"Moved: …" no longer appears for an account you have just signed out of**, when Google confirmed the move only after the sign-out.
-- **An event made a series on your phone is no longer lost to an earlier deletion**: you deleted a single event, and it was made a repeating one on another device before the deletion reached Google, for example while you were offline. The whole series was deleted. The same could happen to a series made a single event on a later day. Now it stays, and the app says why it was not deleted.
+- **An event made a series on your phone is no longer lost to an earlier deletion**: you deleted a single event, and it was made a repeating one on another device before the deletion reached Google, for example while you were offline. The whole series was deleted. It could also happen the other way round: you deleted a day of a series with the following ones, the series was made a single event on a later day, and that event was deleted. Now it stays, and the app says why it was not deleted.
 
 ## 0.21.4 — 2026-12-29
 

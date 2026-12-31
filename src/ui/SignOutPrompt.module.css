@@ -1,0 +1,29 @@
+.dialog {
+  width: min(420px, 100%);
+}
+
+.dialog h2,
+.dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog h2 {
+  font-size: 18px;
+}
+
+.dialog p {
+  color: var(--text-2);
+}
+
+.text {
+  display: grid;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

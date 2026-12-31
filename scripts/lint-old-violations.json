@@ -1,5 +1,5 @@
 {
-  "nestedTernaries": 97,
+  "nestedTernaries": 95,
   "files": {
     "analytics/src/alerts.ts": {
       "eslint(max-params): Arrow function has too many parameters (5). Maximum allowed is 4.": 1
@@ -303,7 +303,7 @@
       "jsx-a11y(no-static-element-interactions): Static HTML elements with event handlers require a role.": 1
     },
     "src/ui/EventForm.tsx": {
-      "eslint(complexity): function has a complexity of 47. Maximum allowed is 20.": 1
+      "eslint(complexity): function has a complexity of 46. Maximum allowed is 20.": 1
     },
     "src/ui/FreeSlots.tsx": {
       "jsx-a11y(no-noninteractive-element-interactions): Non-interactive elements should not be assigned mouse or keyboard event listeners.": 1,

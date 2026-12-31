@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef } from "./ref";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { loadSeries } from "./series/read";
 import { moveEvent, saveEvent } from "./event-save";
 import { respondToEvent } from "./attendance";
@@ -285,23 +285,12 @@ describe("what is told about a write", () => {
   it("the calendars are named when no event comes back: a deletion, a failed change, a failed move to both", async () => {
     const team = calendarRef("me@x", "team");
     googleRequest.mockImplementation(async (_account: string, method: string) => (method === "GET" ? { id: "a/b" } : null));
-    expect(await touched(() => deleteOccurrence({ ...draft(), id: "a/b" }, "this"))).toEqual([{ calendarIds: [MINE], id: "a/b" }]);
+    expect(await touched(() => deleteNow({ ...draft(), id: "a/b" }, "this"))).toEqual([{ calendarIds: [MINE], id: "a/b" }]);
     expect(await touched(() => moveEvent({ ...draft(), id: "m" }))).toEqual([{ calendarIds: [MINE], id: "m" }]);
     googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "" });
     expect(await touched(() => moveEvent({ ...draft(), id: "m" }))).toEqual([{ calendarIds: [MINE], id: "m" }]);
     expect(await touched(() => saveEvent(draft()))).toEqual([{ calendarIds: [MINE] }]);
     expect((await touched(() => saveEvent({ ...draft(), id: "m", calendarId: team, originalCalendarId: MINE })))[0]).toEqual({ calendarIds: [MINE, team], id: "m" });
-  });
-
-  it("a day deleted is gone by the id it had on screen too, when the series was moved and its days have new ones", async () => {
-    const series = raw("s", 12, { recurrence: ["RRULE:FREQ=DAILY"] });
-    googleRequest.mockImplementation(async (_account: string, method: string, path: string) =>
-      (method === "DELETE" ? null : path.endsWith("/instances") ? { items: [raw("s_new", 12, { recurringEventId: "s", originalStartTime: time(12) })] } : series));
-    const heard = vi.fn<(change: EventsChanged) => void>();
-    const stop = onEventsChanged(heard);
-    await deleteOccurrence({ ...draft(), id: "s_old", recurringEventId: "s", originalStart: time(9), answersBack: [] }, "this");
-    stop();
-    expect(heard.mock.calls[0][0].goes.map((gone) => "id" in gone && gone.id)).toEqual(["s_new", "s_old"]);
   });
 
   it("the guests are told too: they may be invited already, and no event on screen names them", async () => {

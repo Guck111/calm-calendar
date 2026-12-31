@@ -7,7 +7,7 @@ import { addDays, toDateKey, toTimeKey } from "@/shared/lib/date";
 import { wallClock } from "@/shared/lib/tz";
 import { amendSaved, cacheKey, clearCache, remember } from "./cache";
 import { calendarRef } from "./ref";
-import { deleteOccurrence } from "./event-delete";
+import { deleteNow } from "./deletion-send.test-utils";
 import { listEvents } from "./calendar";
 import { moveEvent, patchEvent, saveEvent } from "./event-save";
 import { respondToEvent } from "./attendance";
@@ -50,8 +50,11 @@ const saved = async (google: Google) => {
   const event = (id: string) => mine.find((e) => e.id === id) as CalendarEvent;
   /** answers: by method, or by the event asked for */
   const change = async (run: () => Promise<unknown>, answers: Record<string, unknown>) => {
-    googleRequest.mockImplementation(async (_a: string, method: string) => {
-      const answer = answers[method];
+    const known = Object.values(google).flat();
+    googleRequest.mockImplementation(async (_a: string, method: string, path: string) => {
+      // a deletion asks what stands there now
+      const asked = method === "GET" ? known.find(({ id }) => id === path.split("/").at(-1)) : undefined;
+      const answer = asked ?? answers[method];
       if (answer && typeof answer === "object" && "kind" in answer) throw answer;
       return answer;
     });
@@ -67,7 +70,7 @@ const saved = async (google: Google) => {
   return { event, change, shown };
 };
 const draftOf = (e: CalendarEvent) => ({ ...fromEvent(e), id: e.id });
-const remove = (e: CalendarEvent, scope: Scope, series?: string[]) => () => deleteOccurrence(fromEvent(e, series), scope);
+const remove = (e: CalendarEvent, scope: Scope, series?: string[]) => () => deleteNow(fromEvent(e, series), scope);
 
 describe("without a network after a change", () => {
   beforeEach(() => void googleRequest.mockReset());
@@ -131,7 +134,7 @@ describe("without a network after a change", () => {
     expect(await run(() => moveEvent(draft), { PATCH: raw("a", 18, 15, { reminders: { useDefault: true } }) })).toEqual(["a 18/15", "b 11/9"]);
     expect((await listEvents(TEAM_AT_WORK, weeks[1]))[0].reminders).toEqual([5]);
     expect(await run(() => saveEvent({ ...draft, id: undefined }), { POST: raw("new", 12, 9) })).toEqual(["a 10/9", "b 11/9", "new 12/9"]);
-    expect(await run(() => deleteOccurrence(draft, "this"), { DELETE: undefined })).toEqual(["b 11/9"]);
+    expect(await run(() => deleteNow(draft, "this"), { DELETE: undefined })).toEqual(["b 11/9"]);
     expect(await run(() => saveEvent({ ...draft, calendarId: MINE, originalCalendarId: TEAM }), { POST: a, GET: a })).toEqual(["b 11/9"]);
   });
 

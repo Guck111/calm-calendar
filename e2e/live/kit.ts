@@ -60,6 +60,29 @@ export const testCalendars = async (): Promise<Calendars> => {
   return { primary, team };
 };
 
+/** Another test account, for a check of two: its own primary calendar alone. It is known by a team calendar of its own, as the
+ *  first one is: an account that may only be invited has none */
+export const secondAccount = async (): Promise<string> => {
+  const [email] = [...scope.guests];
+  if (!email || email === scope.account) throw new Error("set CALM_LIVE_GUESTS to another test account");
+  const own = new Set<string>();
+  scope.others?.set(email, own);
+  const { items = [] } = await google<Page<ListedCalendar>>({ account: email, method: "GET", path: "/calendar/v3/users/me/calendarList" });
+  const primary = items.find((c) => c.primary)?.id;
+  if (primary?.toLowerCase() !== email) throw new Error(`the primary calendar of ${email} is not in its list`);
+  if (!teamCalendarOf(items)) throw new Error(`${email} owns no calendar named like ${TEAM_CALENDAR}: it is no test account`);
+  own.add(primary);
+  return primary;
+};
+
+/** public holidays, which nobody may delete: a real refusal of Google */
+export const holidayCalendar = async (): Promise<string> => {
+  const found = (await calendarList()).find((c) => c.accessRole === "reader" && c.id.endsWith("#holiday@group.v.calendar.google.com"));
+  if (!found) throw new Error(`${scope.account} has no calendar of public holidays`);
+  scope.readOnly?.add(found.id);
+  return found.id;
+};
+
 let cases = 0;
 const started = new Date();
 const run = started.getTime().toString(36);
@@ -87,6 +110,29 @@ export const createSeries = async (
     ...extra,
   });
   return { calendar, ref: calendarRef(scope.account, calendar), tag, id: created.id };
+};
+
+/** @param day "2027-04-05"; @param hour in New York */
+export const createEvent = (calendar: string, day: string, hour: number, title: string, extra: Record<string, unknown> = {}): Promise<RawEvent> => {
+  const at = (h: number) => ({ dateTime: `${day}T${String(h).padStart(2, "0")}:00:00`, timeZone: ZONE });
+  return raw<RawEvent>(calendar, "POST", "", undefined, { summary: title, start: at(hour), end: at(hour + 1), extendedProperties: { private: { [MARK]: "1", [CASE]: `${run}-${++cases}` } }, ...extra });
+};
+
+export const patchEvent = (calendar: string, id: string, body: Record<string, unknown>): Promise<RawEvent> =>
+  raw<RawEvent>(calendar, "PATCH", `/${encodeURIComponent(id)}`, undefined, body);
+
+export const moveEvent = (calendar: string, id: string, destination: string): Promise<RawEvent> =>
+  raw<RawEvent>(calendar, "POST", `/${encodeURIComponent(id)}/move`, { destination });
+
+/** what stands in Google, in words: "confirmed 2027-04-05T13:00:00.000Z", "cancelled", "not found" */
+export const stands = async (calendar: string, id: string, account = scope.account): Promise<string> => {
+  try {
+    const event = await google<RawEvent>({ account, method: "GET", path: eventsPath(calendar, `/${encodeURIComponent(id)}`) });
+    return event.status === "cancelled" ? "cancelled" : `${event.status} ${instantOf(event.start)}${event.recurrence ? " series" : ""}`;
+  } catch (e) {
+    if (/^40[4]|^410/.test((e as { message?: string }).message ?? "")) return "not found";
+    throw e;
+  }
 };
 
 export const instances = (s: Series, showDeleted = false): Promise<RawEvent[]> =>

@@ -33,7 +33,7 @@ export const markCopies = async (send: Send, draft: EventDraft, scope: Scope): P
 /** copies of a meeting deleted together with it: those in the other accounts' own calendars */
 export const deletedCopies = (draft: EventDraft): MeetingCopy[] => draft.alsoIn?.filter((c) => c.own) ?? [];
 
-export const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: MeetingCopy): EventDraft => ({
+const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: MeetingCopy): EventDraft => ({
   ...draft,
   calendarId,
   originalCalendarId: calendarId,

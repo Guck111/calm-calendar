@@ -16,7 +16,9 @@ import { titleOf } from "@/shared/lib/title";
 import { DEMO } from "@/shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere, withoutHidden, type Hidden } from "./events";
+import { $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, savedElsewhere } from "./events";
+import type { Deletion } from "./deletion";
+import { $deletions, withoutDeleted } from "./deletions";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -304,22 +306,22 @@ $reminderEvents
   .on(daysKept, inEach);
 $remindedCalendars.on(changed, (_, r) => r.calendars);
 
-const scheduleOf = ({ reminded: { calendars, known, unread }, hidden }: { reminded: StoreValue<typeof $reminded>; hidden: Hidden[] }) => ({
-  calendars, unread, events: withoutHidden(Object.values(known).flat(), hidden),
+const scheduleOf = ({ reminded: { calendars, known, unread }, deletions }: { reminded: StoreValue<typeof $reminded>; deletions: Deletion[] }) => ({
+  calendars, unread, events: withoutDeleted(Object.values(known).flat(), deletions),
 });
 
 // an event whose deletion still waits for Google is not on screen: no reminder of it either
 sample({
   clock: changed,
-  source: { reminded: $reminded, hidden: $hidden },
+  source: { reminded: $reminded, deletions: $deletions },
   fn: scheduleOf,
   target: sendRemindersFx,
 });
 
 // Rust keeps the texts ready to show; "Undo" of a deletion brings the reminder back
 sample({
-  clock: [localeChanged, $hidden.updates],
-  source: { reminded: $reminded, hidden: $hidden },
+  clock: [localeChanged, $deletions.updates],
+  source: { reminded: $reminded, deletions: $deletions },
   filter: ({ reminded }) => Object.keys(reminded.known).length > 0,
   fn: scheduleOf,
   target: sendRemindersFx,

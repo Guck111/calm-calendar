@@ -25,9 +25,9 @@
   </Company_Info>
   <Program_Info>
     <Program_Name>Calm Calendar</Program_Name>
-    <Program_Version>0.21.4</Program_Version>
+    <Program_Version>0.22.1</Program_Version>
     <Program_Release_Month>12</Program_Release_Month>
-    <Program_Release_Day>29</Program_Release_Day>
+    <Program_Release_Day>31</Program_Release_Day>
     <Program_Release_Year>2026</Program_Release_Year>
     <Program_Cost_Dollars>0.00</Program_Cost_Dollars>
     <Program_Type>Freeware</Program_Type>
@@ -35,14 +35,14 @@
     <Program_Install_Support>Install and Uninstall</Program_Install_Support>
     <Program_OS_Support>WinOther</Program_OS_Support>
     <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Korean,Hindi,Bengali,Arabic</Program_Language>
-    <Program_Change_Info>The desktop widget no longer gets stuck above other windows after Win+D. A window that comes back after a crash is on top or not, as your settings say.</Program_Change_Info>
+    <Program_Change_Info>Task lists can be collapsed. A click on a reminder in the Windows notification center opens the day of the event. A failed upload is shown next to Save. Cancel keeps a late upload out of the event.</Program_Change_Info>
     <Program_Specific_Category>Business</Program_Specific_Category>
     <Program_Category_Class>Business::PIMS &amp; Calendars</Program_Category_Class>
     <Program_System_Requirements>Windows 10 1809 or later or Windows 11 (x64). Google account and internet for sign-in and sync.</Program_System_Requirements>
     <File_Info>
-      <File_Size_Bytes>5311005</File_Size_Bytes>
-      <File_Size_K>5186.53</File_Size_K>
-      <File_Size_MB>5.06</File_Size_MB>
+      <File_Size_Bytes>6099280</File_Size_Bytes>
+      <File_Size_K>5956.33</File_Size_K>
+      <File_Size_MB>5.82</File_Size_MB>
     </File_Info>
     <Expire_Info>
       <Has_Expire_Info>N</Has_Expire_Info>
@@ -77,8 +77,8 @@ Choose from six visual styles, each with light and dark modes. Calm Calendar has
       <Application_XML_File_URL>https://calmcalendar.co.uk/pad_file.xml</Application_XML_File_URL>
     </Application_URLs>
     <Download_URLs>
-      <Primary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.21.4/Calm.Calendar_0.21.4_x64-setup.exe</Primary_Download_URL>
-      <Secondary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.21.4/Calm.Calendar_0.21.4_x64_en-US.msi</Secondary_Download_URL>
+      <Primary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.22.1/Calm.Calendar_0.22.1_x64-setup.exe</Primary_Download_URL>
+      <Secondary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.22.1/Calm.Calendar_0.22.1_x64_en-US.msi</Secondary_Download_URL>
     </Download_URLs>
   </Web_Info>
   <Permissions>

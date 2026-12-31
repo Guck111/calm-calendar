@@ -1,4 +1,5 @@
 import { SIGNATURE } from "../alerts";
+import type { Reader } from "../kept";
 import { addDays, everyDay, type Period, type Span } from "../period";
 import { bound, byVersion, COUNTED, IN_WINDOW, loadSpan, results, type Row, NOT_STATS_OFF, versionsOf } from "./common";
 
@@ -185,7 +186,7 @@ function byDay(rows: Row[], days: string[]): Errors["daily"] {
   return days.map((day) => ({ day, kinds: kinds.get(day) ?? {} }));
 }
 
-export async function loadErrors(db: D1Database, today: string, period: Period, version: string | null): Promise<Errors> {
+export async function loadErrors(db: Reader, today: string, period: Period, version: string | null): Promise<Errors> {
   const span = await loadSpan(db, today, period);
   const { current, previous } = span;
   const chosen = version ?? "";

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { allSettled, type Scope } from "effector";
+import { allSettled, type EventCallable, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskStarted, taskOpened, taskResumed, taskSet } from "@/model/tasks";
+import { $openTask, $taskListVisibility, $taskLists, $tasks, $tasksError, openTaskRequested, subtaskResumed, subtaskStarted, taskOpened, taskResumed, taskSet } from "@/model/tasks";
 import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, taskChanged, taskScheduled } from "@/model/tasks-changes";
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrafts, $typedLines, lineTyped, taskTyped } from "@/model/task-drafts";
@@ -16,6 +16,7 @@ import { formatShortDate } from "@/shared/lib/date";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskChip } from "./TaskChip";
 import { TaskPanel, dueText } from "./TaskPanel";
+import s from "./TaskPanel.module.css";
 import { tasksRequested } from "@/model/tasks-reading";
 import "@/model/tasks-shared";
 
@@ -944,6 +945,19 @@ describe("typed text", () => {
       expect(newTask().value).toBe("");
     });
 
+    it("a new task that comes back expands its collapsed list", async () => {
+      let refuse!: (error: unknown) => void;
+      const { now, accountsAre } = await signing([bank, tap], [mine, home], [[createTaskFx, () => new Promise((_, no) => (refuse = no))]]);
+      now.accounts = [...mail(false)];
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      await click(screen.getByRole("button", { name: "Home" }));
+      await act(async () => refuse({ kind: "not_signed_in", message: "Sign in again" }));
+      await accountsAre(...mail(true));
+      expect(screen.getByRole("button", { name: /^Home/ }).getAttribute("aria-expanded")).toBe("true");
+      expect(newTask().value).toBe("Water the plants");
+    });
+
     it("a new subtask is back in its line under its task", async () => {
       const { accountsAre } = await expired();
       await click(button("Fix the tap"));
@@ -1317,4 +1331,136 @@ it("names the list of the preview as an example, not by its inner account", asyn
   renderIn(scope, <TaskPanel />);
   expect(screen.getByRole("group", { name: t.demo.label }).textContent).toContain(t.demo.label);
   expect(screen.queryByText("demo")).toBeNull();
+});
+
+it("fills the square of a list only while its tasks are in the calendar", async () => {
+  await show();
+  const box = check("Show the tasks of “My Tasks” in the calendar");
+  const filled = () => box.nextElementSibling!.classList.contains(s.on);
+  expect(filled()).toBe(true);
+  await click(box);
+  expect(filled()).toBe(false);
+});
+
+describe("a collapsed list", () => {
+  const arrow = (name: RegExp | string = /^My Tasks/) => screen.getByRole("button", { name });
+  const fold = () => click(arrow());
+
+  it("shows its name and the number of open tasks, subtasks too, and hides the rest", async () => {
+    await show();
+    expect(arrow("My Tasks").getAttribute("aria-expanded")).toBe("true");
+    expect(within(list("My Tasks")).queryByText("4")).toBeNull();
+    await fold();
+    expect(arrow("My Tasks 4").getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(arrow("My Tasks 4"));
+    const block = within(list("My Tasks"));
+    expect(block.getByText("4")).toBeTruthy();
+    expect(block.queryByRole("button", { name: "Fix the tap" })).toBeNull();
+    expect(block.queryByRole("textbox", { name: "New task" })).toBeNull();
+    expect(block.getByText("Completed (1)").closest("[hidden]")).toBeTruthy();
+    // the other list stays as it was
+    expect(within(list("Home")).getByRole("textbox", { name: "New task" })).toBeTruthy();
+    await fold();
+    expect(block.getByRole("button", { name: "Fix the tap" })).toBeTruthy();
+    expect(block.queryByText("4")).toBeNull();
+  });
+
+  it("keeps its tasks in the calendar, and its box still switches them", async () => {
+    const { scope } = await show();
+    await fold();
+    expect(scope.getState($taskListVisibility)).toEqual({});
+    await click(check("Show the tasks of “My Tasks” in the calendar"));
+    expect(scope.getState($taskListVisibility)).toEqual({ mine: false });
+    expect(arrow().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps what is typed for a new task", async () => {
+    await show();
+    const field = () => within(list("My Tasks")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    type(field(), "Water the plants");
+    await fold();
+    await fold();
+    expect(field().value).toBe("Water the plants");
+  });
+
+  it("a click on the number leaves its tasks in the calendar", async () => {
+    await show();
+    await fold();
+    await click(within(list("My Tasks")).getByText("4"));
+    expect((check("Show the tasks of “My Tasks” in the calendar") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("saves an open task that had lost the focus before", async () => {
+    const { sent } = await show();
+    await click(button("Fix the tap"));
+    type(screen.getByRole("textbox", { name: "Notes" }), "The one in the kitchen");
+    // a click on an empty place leaves the editor open
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(sent.patches).toEqual([]);
+    await fold();
+    expect(sent.patches).toEqual([expect.objectContaining({ notes: "The one in the kitchen" })]);
+    await fold();
+    expect(screen.queryByRole("textbox", { name: "Notes" })).toBeNull();
+  });
+
+  // a sign-in resumed it while the focus was elsewhere: leaving it cannot add what is typed
+  it("adds a typed subtask of a line that never had the focus", async () => {
+    const { scope } = await show();
+    await act(() => allSettled(lineTyped, { scope, params: { id: tap.key, account: ME, text: "Buy a washer" } }));
+    arrow().focus();
+    await act(() => allSettled(subtaskResumed, { scope, params: tap.key }));
+    expect(document.activeElement).toBe(arrow());
+    const focused = vi.spyOn(within(list("My Tasks")).getByRole("textbox", { name: "New subtask" }), "focus");
+    await fold();
+    // the line is about to be hidden: the panel must not scroll to it
+    expect(focused).toHaveBeenCalledWith({ preventScroll: true });
+    expect(scope.getState($typedLines)).toEqual({});
+    expect(within(list("My Tasks")).queryByRole("textbox", { name: "New subtask", hidden: true })).toBeNull();
+    await fold();
+    expect(screen.getByRole("button", { name: "Buy a washer" })).toBeTruthy();
+  });
+
+  it("a held Enter does not press its arrow again", async () => {
+    await show();
+    // false: the browser is told not to click
+    expect(fireEvent.keyDown(arrow(), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(arrow(), { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(arrow(), { key: "a", repeat: true })).toBe(true);
+  });
+
+  it("stays collapsed when a completed task is opened from its day", async () => {
+    const { scope } = await show();
+    await fold();
+    renderIn(scope, <TaskChip task={rent} />);
+    await click(button("Pay the rent"));
+    expect(arrow().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("is expanded when one of its tasks is opened from its day", async () => {
+    const { scope } = await show();
+    await fold();
+    await click(arrow(/^Home/));
+    renderIn(scope, <TaskChip task={tap} />);
+    await click(button("Fix the tap"));
+    // the other list stays collapsed
+    expect(arrow(/^Home/).getAttribute("aria-expanded")).toBe("false");
+    expect(arrow().getAttribute("aria-expanded")).toBe("true");
+    expect(within(list("My Tasks")).getByRole("textbox", { name: "Title" })).toBeTruthy();
+  });
+
+  it.each([
+    ["the open task is asked for again", openTaskRequested, undefined],
+    ["a task comes back after a sign-in", taskResumed, tap.key],
+    ["a subtask line comes back after a sign-in", subtaskResumed, tap.key],
+  ])("is expanded when %s", async (_, event, params) => {
+    const { scope } = await show();
+    if (event === openTaskRequested) {
+      // only a task with a wrong date stays open in a collapsed list
+      await click(button("Fix the tap"));
+      type(screen.getByRole("textbox", { name: "Date" }), "no such day");
+    }
+    await fold();
+    await act(() => allSettled(event as EventCallable<string | undefined>, { scope, params: params as string | undefined }));
+    expect(arrow().getAttribute("aria-expanded")).toBe("true");
+  });
 });

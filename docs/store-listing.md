@@ -132,8 +132,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - The desktop widget no longer gets stuck above other windows after Win+D.
-> - A window that comes back after a crash is on top or not, as your settings say.
+> - Task lists can be collapsed: a list shows just its name and the number of open tasks.
+> - A click on a reminder in the Windows notification center now opens the calendar on the day of the event, also after you quit the app.
+> - When "Upload from computer" fails, you see why right away, next to "Save".
+> - When you have to choose the repeat again, the form takes you to it.
+> - A file that finishes uploading after "Cancel" no longer gets into the event.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -239,8 +242,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Виджет на рабочем столе больше не застревает поверх других окон после Win+D.
-> - Окно, вернувшееся после сбоя, стоит поверх остальных или нет, как задано в ваших настройках.
+> - Списки задач можно сворачивать: остаются только название и число невыполненных задач.
+> - Щелчок по напоминанию в центре уведомлений Windows теперь открывает календарь на дне события, даже если приложение было закрыто.
+> - Если «Загрузить с компьютера» не удалось, причина сразу видна рядом с кнопкой «Сохранить».
+> - Когда повтор нужно выбрать заново, форма сама прокручивается к нему.
+> - Файл, который догрузился после «Отмены», больше не попадает в событие.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -346,8 +352,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджет на робочому столі більше не застрягає поверх інших вікон після Win+D.
-> - Вікно, що повернулося після збою, стоїть поверх інших чи ні, як задано у ваших налаштуваннях.
+> - Списки завдань можна згортати: залишаються тільки назва й кількість невиконаних завдань.
+> - Клацання по нагадуванню в центрі сповіщень Windows тепер відкриває календар на дні події, навіть якщо застосунок було закрито.
+> - Якщо «Завантажити з комп’ютера» не вдалося, причину одразу видно поруч із кнопкою «Зберегти».
+> - Коли повтор треба вибрати знову, форма сама прокручується до нього.
+> - Файл, який довантажився після «Скасувати», більше не потрапляє в подію.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -453,8 +462,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Віджэт на працоўным стале больш не захрасае па-над іншымі вокнамі пасля Win+D.
-> - Акно, якое вярнулася пасля збою, стаіць па-над іншымі ці не, як зададзена ў вашых наладах.
+> - Спісы задач можна згортваць: застаюцца толькі назва і колькасць нявыкананых задач.
+> - Пстрычка па напаміне ў цэнтры апавяшчэнняў Windows цяпер адкрывае каляндар на дні падзеі, нават калі праграма была закрыта.
+> - Калі «Загрузіць з камп’ютара» не атрымалася, прычыну адразу відаць побач з кнопкай «Захаваць».
+> - Калі паўтор трэба выбраць нанава, форма сама прагортваецца да яго.
+> - Файл, які дагрузіўся пасля «Скасаваць», больш не трапляе ў падзею.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -560,8 +572,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - El widget de escritorio ya no se queda atascado por encima de otras ventanas tras Win+D.
-> - Una ventana que vuelve tras un fallo queda encima o no, según tus ajustes.
+> - Las listas de tareas se pueden contraer: quedan solo el nombre y el número de tareas pendientes.
+> - Un clic en un recordatorio del centro de notificaciones de Windows ahora abre el calendario en el día del evento, incluso si habías cerrado la aplicación.
+> - Si «Subir desde el equipo» falla, el motivo se ve enseguida junto a «Guardar».
+> - Cuando hay que elegir de nuevo la repetición, el formulario te lleva hasta ella.
+> - Un archivo que termina de subirse después de «Cancelar» ya no entra en el evento.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -667,8 +682,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Le widget de bureau ne reste plus bloqué au-dessus des autres fenêtres après Win+D.
-> - Une fenêtre qui revient après un plantage reste au premier plan ou non, selon vos réglages.
+> - Les listes de tâches peuvent être réduites : il ne reste que le nom et le nombre de tâches à faire.
+> - Un clic sur un rappel dans le centre de notifications de Windows ouvre désormais l’agenda au jour de l’événement, même si l’application était fermée.
+> - Quand « Importer depuis l’ordinateur » échoue, la raison apparaît tout de suite à côté de « Enregistrer ».
+> - Quand il faut choisir à nouveau la répétition, le formulaire vous y amène.
+> - Un fichier dont l’importation se termine après « Annuler » n’entre plus dans l’événement.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -774,8 +792,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - O widget da área de trabalho não fica mais preso acima das outras janelas depois de Win+D.
-> - Uma janela que volta após uma falha fica no topo ou não, conforme as suas configurações.
+> - As listas de tarefas podem ser recolhidas: ficam só o nome e o número de tarefas pendentes.
+> - Um clique em um lembrete na central de notificações do Windows agora abre o calendário no dia do evento, mesmo que o app tenha sido fechado.
+> - Quando “Enviar do computador” falha, o motivo aparece na hora, ao lado de “Salvar”.
+> - Quando é preciso escolher a repetição de novo, o formulário leva você até ela.
+> - Um arquivo que termina de ser enviado depois de “Cancelar” não entra mais no evento.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -881,8 +902,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Das Desktop-Widget bleibt nach Win+D nicht mehr über anderen Fenstern hängen.
-> - Ein Fenster, das nach einem Absturz zurückkommt, liegt im Vordergrund oder nicht, wie du es eingestellt hast.
+> - Aufgabenlisten lassen sich einklappen: Dann stehen nur der Name und die Zahl der offenen Aufgaben da.
+> - Ein Klick auf eine Erinnerung im Benachrichtigungscenter von Windows öffnet jetzt den Kalender am Tag des Termins, auch wenn die App beendet war.
+> - Wenn „Vom Computer hochladen“ fehlschlägt, siehst du den Grund sofort neben „Speichern“.
+> - Wenn du die Wiederholung neu wählen musst, führt dich das Formular direkt dorthin.
+> - Eine Datei, die erst nach „Abbrechen“ fertig hochgeladen ist, kommt nicht mehr in den Termin.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -988,8 +1012,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D の後、デスクトップ ウィジェットがほかのウィンドウより手前に残ったままにならなくなりました。
-> - 異常終了後に戻るウィンドウは、設定に従って常に手前に表示されるかどうかが決まります。
+> - タスクのリストを折りたためるようになりました。名前と未完了のタスク数だけが表示されます。
+> - Windows の通知センターでリマインダーをクリックすると、アプリを終了した後でも、予定の日のカレンダーが開くようになりました。
+> - 「パソコンからアップロード」に失敗すると、理由が「保存」のそばにすぐ表示されます。
+> - 繰り返しを選び直す必要があるときは、フォームがその場所まで移動します。
+> - 「キャンセル」の後にアップロードが終わったファイルは、予定に追加されなくなりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1095,8 +1122,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D를 누른 뒤 바탕 화면 위젯이 다른 창 위에 계속 남아 있던 문제를 고쳤습니다.
-> - 오류 후 다시 열리는 창은 설정에 따라 항상 위에 표시되거나 표시되지 않습니다.
+> - 할 일 목록을 접을 수 있습니다. 이름과 남은 할 일 수만 표시됩니다.
+> - 이제 Windows 알림 센터에서 알림을 클릭하면, 앱을 종료한 뒤에도 일정이 있는 날짜의 캘린더가 열립니다.
+> - “컴퓨터에서 업로드”가 실패하면 “저장” 옆에서 바로 이유를 볼 수 있습니다.
+> - 반복을 다시 선택해야 하면 양식이 해당 위치로 이동합니다.
+> - “취소” 후에 업로드가 끝난 파일은 더 이상 일정에 들어가지 않습니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1202,8 +1232,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 按 Win+D 后，桌面小组件不再卡在其他窗口上方。
-> - 崩溃后恢复的窗口是否置顶，以你的设置为准。
+> - 任务列表现在可以折叠：只显示名称和未完成任务的数量。
+> - 在 Windows 通知中心点击提醒，现在会打开日历并定位到活动当天，即使应用已经退出。
+> - “从电脑上传”失败时，原因会立即显示在“保存”旁边。
+> - 需要重新选择重复方式时，表单会自动滚动到那里。
+> - 点击“取消”之后才上传完的文件，不会再进入活动。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1309,8 +1342,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D के बाद डेस्कटॉप विजेट अब दूसरी विंडो के ऊपर अटका नहीं रहता।
-> - क्रैश के बाद वापस आई विंडो आपकी सेटिंग के मुताबिक सबसे ऊपर रहती है या नहीं रहती।
+> - टास्क सूचियाँ अब समेटी जा सकती हैं: सिर्फ़ नाम और बाकी टास्क की संख्या दिखती है।
+> - Windows के सूचना केंद्र में रिमाइंडर पर क्लिक करने से अब कैलेंडर इवेंट के दिन पर खुलता है, ऐप बंद करने के बाद भी।
+> - "कंप्यूटर से अपलोड करें" विफल होने पर कारण तुरंत "सहेजें" के पास दिखता है।
+> - जब दोहराव फिर से चुनना हो, तो फ़ॉर्म आपको वहाँ तक ले जाता है।
+> - "रद्द करें" के बाद पूरी अपलोड हुई फ़ाइल अब इवेंट में नहीं जुड़ती।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1416,8 +1452,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - لم تعد أداة سطح المكتب تعلق فوق النوافذ الأخرى بعد الضغط على Win+D.
-> - النافذة التي تعود بعد تعطل تبقى في المقدمة أو لا، حسب إعداداتك.
+> - يمكن الآن طيّ قوائم المهام: يبقى الاسم وعدد المهام غير المنجزة فقط.
+> - النقر على تذكير في مركز الإشعارات في Windows يفتح الآن التقويم على يوم الحدث، حتى بعد إغلاق التطبيق.
+> - إذا فشل «رفع من الحاسوب»، يظهر السبب فورًا بجانب «حفظ».
+> - عندما يلزم اختيار التكرار من جديد، ينقلك النموذج إليه.
+> - الملف الذي يكتمل رفعه بعد «إلغاء» لم يعد يدخل في الحدث.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1523,8 +1562,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Win+D চাপার পর ডেস্কটপ উইজেট আর অন্য উইন্ডোর ওপরে আটকে থাকে না।
-> - ক্র্যাশের পর ফিরে আসা উইন্ডো সবার ওপরে থাকবে কি না, তা আপনার সেটিংস অনুযায়ী ঠিক হয়।
+> - টাস্কের তালিকা এখন গুটিয়ে রাখা যায়: শুধু নাম আর বাকি টাস্কের সংখ্যা দেখা যায়।
+> - Windows-এর নোটিফিকেশন সেন্টারে রিমাইন্ডারে ক্লিক করলে এখন ইভেন্টের দিনেই ক্যালেন্ডার খোলে, অ্যাপ বন্ধ করার পরেও।
+> - "কম্পিউটার থেকে আপলোড করুন" ব্যর্থ হলে কারণটি সঙ্গে সঙ্গে "সংরক্ষণ করুন"-এর পাশে দেখা যায়।
+> - পুনরাবৃত্তি আবার বেছে নিতে হলে ফর্মটি আপনাকে সেখানে নিয়ে যায়।
+> - "বাতিল" চাপার পরে আপলোড শেষ হওয়া ফাইল আর ইভেন্টে যুক্ত হয় না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 

@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
-import { hiddenFor } from "./editor";
-import { fromEvent } from "./event-draft";
-import { eventsHidden, fetchEventsFx } from "./events";
+import { deletionChosen } from "./deletions";
+import { deletionFor } from "./deletions.test-utils";
+import { eventsChanged, fetchEventsFx } from "./events";
 import { $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
 import { t } from "@/shared/i18n";
 import { searchEvents } from "@/shared/api/calendar";
@@ -209,7 +209,7 @@ describe("more matches than the list shows", () => {
   it("the days of a series just deleted take no room from the other matches", async () => {
     vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: [...series, day(300)] });
     const { scope, shown } = await shownFrom([home]);
-    await allSettled(eventsHidden, { scope, params: [hiddenFor({ draft: fromEvent(series[1]), scope: "following" })] });
+    await allSettled(deletionChosen, { scope, params: deletionFor(series[1], "following") });
     expect(shown().map((e) => e.id)).toEqual(["1", "300"]);
   });
 });
@@ -263,6 +263,50 @@ describe("a meeting several accounts were invited to", () => {
     const [meeting] = (found.value as { results: CalendarEvent[] }).results;
     expect(meeting.alsoIn).toEqual([expect.objectContaining({ calendarId: "me@x|primary", own: true })]);
     expect(meeting).toMatchObject({ calendarId: "work@x|primary", attendees: guests });
+  });
+
+  describe("deleted in Google while the list is open", () => {
+    const mine = { ...calendar("me@x"), id: "me@x\u0000me@x", owned: true as const, selected: true };
+    const goes = (...events: CalendarEvent[]) => ({ goes: events.map(({ calendarId, id }) => ({ calendarId, id, at: { run: "r", n: 1, wall: 1 } })), comes: [], touched: [] });
+
+    it.each([
+      ["of someone else, seen through another account", "ann@x", { accessRole: "reader" }],
+      ["of one's own second account, which Google did not let go", "work@x", { owned: true as const }],
+    ])("gives way to the living copy %s", async (_, whose, more) => {
+      const theirs = { ...calendar("work@x"), id: `work@x\u0000${whose}`, selected: true, ...more } as Calendar;
+      const [own, other] = [mine, theirs].map(({ id, account }) => copy(account, { calendarId: id, key: id }));
+      vi.mocked(searchEvents).mockImplementation(async (id) => ({ events: [id === mine.id ? own : other] }));
+      const { scope, shown } = await shownFrom([mine, theirs]);
+      expect(shown().map((e) => e.calendarId)).toEqual([mine.id]);
+      await allSettled(eventsChanged, { scope, params: goes(own) });
+      expect(shown().map((e) => e.calendarId)).toEqual([theirs.id]);
+      await allSettled(eventsChanged, { scope, params: goes(other) });
+      expect(shown()).toEqual([]);
+    });
+
+    it("leaves what the other calendars gave while one of them did not answer", async () => {
+      const silent = calendar("work@x");
+      const [first, second] = ["first", "second"].map((id) => copy("me@x", { calendarId: mine.id, key: id, id, iCalUID: id }));
+      vi.mocked(searchEvents).mockImplementation(async (id) => {
+        if (id === mine.id) return { events: [first, second] };
+        throw { kind: "network", message: "offline" };
+      });
+      const { scope, shown } = await shownFrom([mine, silent]);
+      expect(shown()).toEqual([first, second]);
+      await allSettled(eventsChanged, { scope, params: goes(first) });
+      expect(shown()).toEqual([second]);
+    });
+
+    it("leaves the others in their order, up to 40, and none from after the end of an answer Google cut short", async () => {
+      const at = (id: string, start: Date) => copy("me@x", { calendarId: mine.id, key: id, id, iCalUID: id, start, end: new Date(+start + 60_000) });
+      const coming = Array.from({ length: 60 }, (_, minute) => at(`m${minute}`, new Date(2030, 0, 6, 0, minute)));
+      const past = at("past", new Date(2020, 0, 1));
+      vi.mocked(searchEvents).mockResolvedValue({ events: [past, ...coming], completeBefore: new Date(2030, 0, 6, 0, 45) });
+      const { scope, shown } = await shownFrom([mine]);
+      expect(shown()).toEqual(coming.slice(0, 40));
+      await allSettled(eventsChanged, { scope, params: goes(...coming.slice(3, 10)) });
+      expect(shown()).toEqual([...coming.slice(0, 3), ...coming.slice(10, 45), past]);
+    });
   });
 
   it("keeps the copies of one meeting together within the 40 results", async () => {

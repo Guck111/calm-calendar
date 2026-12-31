@@ -35,7 +35,7 @@ export const saveRequested = createEvent();
 export const shareAnswered = createEvent<boolean>();
 export const shareCancelled = createEvent();
 
-type Uploading = { account: string; session: number };
+type Uploading = { account: string; form: number };
 export const uploadFx = createEffect<Uploading, Attachment | null, AppError>(({ account }) => uploadAttachment(account));
 
 type DriveFile = { account: string; fileId: string };
@@ -53,9 +53,21 @@ export const $uploading = uploadFx.pending;
 
 const sessionChanged = $editorSession.updates;
 
+/** Number of the form on screen. What comes of an upload, the file or the error, belongs to the form that started it.
+ *  "Cancel" ends a form too, though the card of its event stays: "Edit" opens the next one */
+// Stryker disable next-line ArithmeticOperator: the numbers only have to differ
+const $form = createStore(0).on([sessionChanged, editCancelled], (n) => n + 1);
+
+const uploadFailedHere = sample({
+  clock: uploadFx.fail,
+  source: $form,
+  filter: (form, { params }) => form === params.form,
+  fn: (_, { error }) => error.message,
+});
+
 export const $uploadError = createStore<string | null>(null)
-  .on(uploadFx.failData, (_, e) => e.message)
-  .reset([uploadFx, sessionChanged, languageChanged]);
+  .on(uploadFailedHere, (_, message) => message)
+  .reset([uploadFx, saveRequested, saveFx, $form.updates, languageChanged]);
 
 const asDriveFile = (a: Attachment): DriveFile[] =>
   a.uploadedBy && a.fileId ? [{ account: a.uploadedBy, fileId: a.fileId }] : [];
@@ -64,20 +76,20 @@ const asDriveFile = (a: Attachment): DriveFile[] =>
 
 sample({
   clock: uploadClicked,
-  source: { draft: $draft, session: $editorSession, uploading: $uploading },
+  source: { draft: $draft, form: $form, uploading: $uploading },
   filter: ({ draft, uploading }) => Boolean(draft) && !uploading && (draft?.attachments?.length ?? 0) < MAX_ATTACHMENTS,
-  fn: ({ draft, session }) => ({ account: splitRef((draft as EventDraft).calendarId).account, session }),
+  fn: ({ draft, form }) => ({ account: splitRef((draft as EventDraft).calendarId).account, form }),
   target: uploadFx,
 });
 
 const uploaded = sample({
   clock: uploadFx.done,
-  source: { draft: $draft, session: $editorSession },
+  source: { draft: $draft, form: $form },
   filter: (_, { result }) => result !== null,
-  fn: ({ draft, session }, { params, result }) => ({
+  fn: ({ draft, form }, { params, result }) => ({
     file: result as Attachment,
     // the form the file was uploaded for is still on screen
-    wanted: draft !== null && session === params.session,
+    wanted: draft !== null && form === params.form,
     attachments: draft?.attachments ?? [],
   }),
 });

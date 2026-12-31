@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import migration from "../migrations/0007_install_days.sql?raw";
 
 export const TODAY = "2026-11-30";
 
@@ -21,6 +22,13 @@ export const COUNTRIES = ["AT", "BE", "BR", "CA", "CH", "CZ", "DE", "DK", "ES", 
 
 let counter = 0;
 
+const FILL = migration.slice(migration.indexOf("INSERT OR REPLACE"));
+
+/** The days of the installs counted from the events, as the migration does it */
+export async function countInstallDays(): Promise<void> {
+  await env.DB.batch([env.DB.prepare("DELETE FROM install_days"), env.DB.prepare(FILL)]);
+}
+
 export async function seed(events: Seed[]): Promise<void> {
   const insert = env.DB.prepare(
     "INSERT INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -41,6 +49,7 @@ export async function seed(events: Seed[]): Promise<void> {
       ),
     ),
   );
+  await countInstallDays();
 }
 
 /**

@@ -1,6 +1,6 @@
 [package]
 name = "calm-calendar"
-version = "0.21.4"
+version = "0.22.1"
 description = "Calendar for Windows without ads"
 authors = ["Arseni"]
 license = "LicenseRef-PolyForm-Shield-1.0.0"
@@ -40,6 +40,8 @@ time = { version = "0.3", features = ["formatting", "macros"] }
 tauri-plugin-global-shortcut = "2"
 log = { version = "0.4", features = ["kv"] }
 tauri-plugin-dialog = "2"
+# mine.db: what has not reached Google yet (mine.rs). SQLite is built in, so it is the same one on every Windows
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 # the random install id of the anonymous usage statistics
 uuid = "1"
 getrandom = "0.4"
@@ -87,6 +89,6 @@ tauri = { version = "2.13", features = ["tray-icon", "test"] }
 rustls = "0.23"
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 # the sign-in as 0.19.1 saved it in the Windows password store
 keyring3 = { package = "keyring", version = "3", features = ["windows-native"] }

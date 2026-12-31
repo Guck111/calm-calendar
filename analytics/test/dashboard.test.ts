@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EVENTS } from "../src/events";
 import worker from "../src/index";
+import { DAY_ROWS } from "../src/kept";
 import { LIMITS } from "../src/limits";
 import { renderErrors } from "../src/pages/errors";
 import { countChange, type Place, shareChange } from "../src/pages/layout";
@@ -47,7 +48,7 @@ function open(init: { jwt?: string; method?: string; vars?: Partial<Env>; path?:
   return worker.fetch(request, { ...env, TEAM_DOMAIN, POLICY_AUD, ...init.vars });
 }
 
-const at = (section: Section, lang: Lang = "en", period: Period = "30", version: string | null = null): Place => ({ section, lang, period, version });
+const at = (section: Section, lang: Lang = "en", period: Period = "30", version: string | null = null): Place => ({ section, lang, period, version, countedAt: NOW });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const tips = (html: string) => Array.from(html.matchAll(/data-tip="([^"]*)"/g), (m) => m[1]);
 
@@ -63,7 +64,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(["events", "install_days", "usage", "rejections", "pages"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
   const jwk = { ...(await exportJWK(access.publicKey)), kid: "key-1", alg: "RS256", use: "sig" };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -95,6 +96,21 @@ describe("the dashboard pages", () => {
   it.each(["/dashboard/errors", "/dashboard/service", "/dashboard/look"])("keep %s closed without a token", async (path) => {
     expect((await open({ path })).status).toBe(403);
     expect((await open({ path: `${path}?lang=en&period=all` })).status).toBe(403);
+  });
+
+  it("keep the numbers counted for a visitor closed without a token", async () => {
+    expect((await open({ jwt: await token(access) })).status).toBe(200);
+    const response = await open();
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("");
+  });
+
+  it("say so when the rows of the day are spent and the page has no numbers kept", async () => {
+    await env.DB.prepare("INSERT INTO pages (key, counted_at, rows_read, numbers) VALUES ('another', ?, ?, '{}')").bind(NOW, DAY_ROWS).run();
+    const response = await open({ jwt: await token(access), path: "/dashboard?lang=en" });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe(TEXTS.en.spent);
   });
 
   it.each(["/dashboard/", "/dashboard/other", "/dashboard/errors/more", "/dashboards"])("answer 404 at %s", async (path) => {
@@ -700,7 +716,7 @@ describe("service", () => {
     const html = text(renderService(service, at("service")));
     expect(html).toContain("Where Got as far as Installs in the notice after an update nothing on record 2");
     expect(html).toContain("Reason Times Days a value not on the list 7 3 future_reason 1 1");
-    expect(html).toContain("Events received (including left out) 12,500 of 12,500");
+    expect(html).toContain("Events received (including left out) 11,000 of 11,000");
     expect(html).toContain("A limit is reached");
     service.limits = { events: 12, installs: 3 };
     expect(text(renderService(service, at("service")))).not.toContain("A limit is reached");
@@ -710,7 +726,7 @@ describe("service", () => {
     const service = await loadService(env.DB, TODAY, "30");
     service.limits = { events: LIMITS.dayEvents, installs: 3 };
     const html = text(renderService(service, at("service", "ru")));
-    expect(html).toContain("Событий пришло (с отброшенными) 12 500 из 12 500");
+    expect(html).toContain("Событий пришло (с отброшенными) 11 000 из 11 000");
     expect(html).toContain("Потолок достигнут");
   });
 

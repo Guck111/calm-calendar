@@ -12,7 +12,11 @@ mod feeds;
 mod google;
 mod held;
 mod i18n;
+#[cfg(windows)]
+mod kept_glass;
+mod link;
 mod logging;
+mod mine;
 mod oauth;
 #[cfg(windows)]
 mod pages;
@@ -609,6 +613,18 @@ async fn schedule_reminders(
     Ok(())
 }
 
+/// What has not reached Google yet, as the main window saved it. Not on the main thread: the disk may take its time. The
+/// page waits for one answer before it writes again, or the later write may come first
+#[tauri::command(async)]
+fn mine_read(window: tauri::WebviewWindow, mine: State<'_, mine::Mine>) -> Result<Vec<(String, String)>> {
+    mine.of_window(window.label())?.read()
+}
+
+#[tauri::command(async)]
+fn mine_write(window: tauri::WebviewWindow, mine: State<'_, mine::Mine>, put: Vec<(String, String)>, remove: Vec<String>) -> Result<()> {
+    mine.of_window(window.label())?.write(&put, &remove)
+}
+
 #[cfg(windows)]
 fn webview2_ready() -> bool {
     use windows::ApplicationModel::Package;
@@ -626,6 +642,8 @@ fn webview2_ready() -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // first of all: nothing may read what a wrong link brought
+    let Ok(asked_day) = link::launch() else { return };
     logging::install_panic_hook();
     #[cfg(windows)]
     if store::is_store_build() && !webview2_ready() {
@@ -636,11 +654,12 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.manage(pages::Pages::default()).plugin(pages::plugin());
     builder
+        .manage(link::without_link(tauri::Env::default(), asked_day.as_deref()))
         // a second launch (e.g. from a shortcut) doesn't create a second instance, but shows the window
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            quit::call_off(app);
-            desktop::show_main(app, None);
-            updater::started_again(app, args);
+            if link::handed_over(app, &args, || quit::call_off(app)) {
+                updater::started_again(app, args);
+            }
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -663,8 +682,9 @@ pub fn run() {
         .manage(desktop::AgendaHidden::default())
         .manage(quit::Quit::default())
         .manage(held::Held::default())
+        .manage(mine::Mine::default())
         .manage(resent::Unheard::default())
-        .setup(|app| {
+        .setup(move |app| {
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
             logging::lifecycle(logging::Lifecycle::Started, &details);
             app.manage(Auth::new(app.config().identifier.clone()));
@@ -678,6 +698,8 @@ pub fn run() {
             let start = windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);
             // statistics read the autostart switch of this run and count its failure once they are set up
             let autostart = autostart::setup(app.handle());
+            #[cfg(windows)]
+            link::register(app.handle());
             telemetry::setup(app.handle(), first_run, start.at_sign_in);
             if let Err(e) = autostart {
                 autostart::failed(app.handle(), &e);
@@ -689,8 +711,12 @@ pub fn run() {
             }
             updater::start(app.handle());
             held::watch(app.handle());
+            mine::setup(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
+            if asked_day.is_some() {
+                link::opened(app.handle(), asked_day);
+            }
             #[cfg(windows)]
             if autostart::is_packaged(app.handle()) {
                 restart::after_update(app.handle(), start.at_sign_in);
@@ -800,13 +826,15 @@ pub fn run() {
             set_usage_stats,
             stats_notice,
             stats_notice_answered,
-            quit_ready
+            quit_ready,
+            mine_read,
+            mine_write
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                exit::prepare(app, &app.state::<Auth>());
+                exit::prepare(app, &app.state::<mine::Mine>(), &app.state::<Auth>());
             }
             // only a quit ends the app, and it has a code: no window may be left while they are made anew (pages.rs)
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
@@ -975,6 +1003,7 @@ mod tests {
             (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
             (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.widget_glass());\n"),
             (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
+            (desktop, "\npub fn apply_main_glass(", "\n        #[cfg(windows)]\n        keep_main_glass(&w);\n"),
             (desktop, "\npub fn set_tray_palette(", " tray.set_icon(Some(tray_mark::image(palette, tray_px())));\n"),
         ] {
             assert!(function_source(file, function).contains(call), "{call}");
@@ -1026,6 +1055,7 @@ mod tests {
         let handlers = &handlers[..handlers.find("])").unwrap()];
         let registered: Vec<&str> = handlers.lines().skip(1).map(|line| line.trim().trim_end_matches(',')).filter(|name| !name.is_empty()).collect();
         let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let source = source.replace("\n#[tauri::command(async)]\n", "\n#[tauri::command]\n");
         let commands: Vec<&str> = source
             .split("\n#[tauri::command]\n")
             .skip(1)
@@ -1065,6 +1095,17 @@ mod tests {
     }
 
     #[test]
+    fn a_start_with_a_wrong_link_ends_before_anything_else_and_a_right_one_opens_its_day_once_the_windows_are_there() {
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        let first = run.split_once("pub fn run() {").unwrap().1.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with("//"));
+        assert_eq!(first, Some("let Ok(asked_day) = link::launch() else { return };"));
+        assert!(run.contains(".manage(link::without_link(tauri::Env::default(), asked_day.as_deref()))"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("link::register(app.handle());"));
+        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("link::opened(app.handle(), asked_day);"));
+    }
+
+    #[test]
     fn the_window_shows_after_an_update_and_the_updater_and_statistics_start_after_autostart_is_known() {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
@@ -1099,9 +1140,18 @@ mod tests {
         for back in ["show_tray(self, true)", "apply_widget(self,", "open_alerts().await.is_empty() {\n                show_alert(&app);"] {
             assert!(put_back.contains(back), "{back}");
         }
-        assert!(run_source().contains("init(|app, args, _cwd| {\n            quit::call_off(app);\n            desktop::show_main(app, None);"));
-        assert!(run_source().contains("\n            quit_ready\n"));
+        assert!(run_source().contains("init(|app, args, _cwd| {\n            if link::handed_over(app, &args, || quit::call_off(app)) {"));
+        assert!(run_source().contains("\n            quit_ready,\n"));
         assert!(function_source(include_str!("lib.rs"), "\nfn quit_ready(").contains("quit.answered(window.label());"));
+    }
+
+    #[test]
+    fn the_file_of_what_waits_for_google_is_open_before_the_windows_and_answers_the_main_one_alone() {
+        let run = run_source();
+        assert!(run.find("mine::setup(app.handle());").unwrap() < run.find("desktop::setup(app.handle(), start.hidden)?;").unwrap());
+        for command in [command!(mine_read), command!(mine_write)] {
+            assert!(function_source(include_str!("lib.rs"), &format!("\nfn {command}(")).contains("mine.of_window(window.label())?"));
+        }
     }
 
     #[test]
@@ -1109,7 +1159,7 @@ mod tests {
         assert!(run_source().contains("app.manage(Auth::new(app.config().identifier.clone()));\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
         let exit = include_str!("exit.rs").replace("\r\n", "\n");
         assert!(exit.contains(
-            "        || prepare(app, &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
+            "        || prepare(app, &app.state::<Mine>(), &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
         ));
     }
 
@@ -1183,9 +1233,9 @@ mod tests {
 
     #[test]
     fn both_exits_take_the_sign_in_link_off_before_they_wait_for_the_statistics() {
-        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<Auth>());\n            }"));
+        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<mine::Mine>(), &app.state::<Auth>());\n            }"));
         let updater = include_str!("updater.rs").replace("\r\n", "\n");
-        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());"));
+        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::mine::Mine>(), &app.state::<crate::oauth::Auth>());"));
         let mut waiting: Vec<_> = sources(&src()).into_iter().filter(|(path, app, _)| app.contains("save_waiting(") && !path.ends_with("wiring_tests.rs")).map(|(path, ..)| path).collect();
         waiting.sort();
         assert_eq!(waiting, [src().join("exit.rs"), src().join("telemetry").join("mod.rs")]);

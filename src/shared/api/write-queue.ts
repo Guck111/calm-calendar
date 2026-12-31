@@ -6,10 +6,6 @@ import type { From } from "./changes";
 import type { EventDraft, EventTime } from "./types";
 
 const lastWriteByEvent = new Map<string, Promise<unknown>>();
-/** by calendar and series: where this app's own deletion cut a series, known to the writes queued behind it */
-export const cutInQueue = new Map<string, number>();
-/** by calendar and series: where this app's own "this and following" save split a series, known to the deletions queued behind it */
-export const splitInQueue = new Map<string, number>();
 /** id: of the event, the series it is a day of, or the task. Its calendar does not matter: an event keeps its id when it
  *  is moved to another one, and a calendar two accounts have in their lists shows it in both */
 export const afterEarlierWrites = <T>(id: string, write: () => Promise<T>): Promise<T> => {
@@ -19,7 +15,6 @@ export const afterEarlierWrites = <T>(id: string, write: () => Promise<T>): Prom
   return current.finally(() => {
     if (lastWriteByEvent.get(id) !== current) return;
     lastWriteByEvent.delete(id);
-    for (const places of [cutInQueue, splitInQueue]) for (const key of places.keys()) if (key.endsWith(eventKey("", id))) places.delete(key);
   });
 };
 
@@ -36,12 +31,13 @@ export const asWrite = <T>(create: () => Promise<T>): Promise<T> =>
   afterEarlierWrites(`new ${++created}`, create);
 
 /** Once no write of this window is on its way or waits for another, the ones that failed too. The answer to a write may
- *  start the next one, as when completed tasks are deleted one by one: it is there by the next task */
+ *  start the next one, as when completed tasks are deleted one by one: it is there by the next task. So is one that the end
+ *  of the app itself has just let go */
 export const changesSent = async (): Promise<void> => {
-  while (lastWriteByEvent.size) {
+  do {
     await Promise.allSettled(lastWriteByEvent.values());
     await nextTask();
-  }
+  } while (lastWriteByEvent.size);
 };
 
 /** A day waits with its series: "This and following" takes the days changed before it along */

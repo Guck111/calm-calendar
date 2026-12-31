@@ -6,10 +6,9 @@ import { createFromDraft } from "@/shared/api/event-create";
 import { alreadyGone, getEvent, invite, notify, notifyOfChange, one } from "@/shared/api/event-requests";
 import { bodyBaseline, changedFields, cleanAttendee, draftToBody, type FullEvent, instant, organizesIt } from "@/shared/api/google-events";
 import { addressOf, answered, answerOf, answersOf, differs } from "@/shared/api/guest-lists";
-import { eventKey } from "@/shared/api/ref";
 import { notInGoogle, sameRule } from "@/shared/api/repeated-save";
 import type { AppError, Attendee, DayAnswers, EventDraft, EventTime } from "@/shared/api/types";
-import { noteSeriesChange, splitInQueue } from "@/shared/api/write-queue";
+import { noteSeriesChange } from "@/shared/api/write-queue";
 import { t } from "@/shared/i18n";
 import { withDeleted } from "./hidden-days";
 import { type CarriedDay, deletedOf, type FollowingPlan, hasCount, isMovedFrom, noOccurrenceFrom, needsRepeatChosen, planFollowing, recurrenceEdited, ruleLines, sameLines, seriesZone, splitPoint, trimBefore } from "./plan";
@@ -169,7 +168,7 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
   // a deletion of this day and the later ones, sent before the save, has cut the series
   const isCutOff = split && ((master.recurrence ?? []).length === 0 || noOccurrenceFrom(master, split, zone, last));
   if (isCutOff || isRuleChanged(draft, master)) await refuse(send, calendarId, draft);
-  if (needsRepeatChosen(draft, master)) throw { kind: "other", message: t.errors.repeatNotInZone } satisfies AppError;
+  if (needsRepeatChosen(draft, master)) throw { kind: "other", message: t.errors.repeatNotInZone, field: "repeat" } satisfies AppError;
   const plan = planFollowing(draft, master, countBefore, days, last);
   doubts.push(...plan.mayBeBack.map((day) => (day.date ? day : { dateTime: (instant(day, zone) as Date).toISOString() })));
   if (plan.kind === "series") {
@@ -192,7 +191,6 @@ const changeOrSplit = async (write: Write, draft: EventDraft, doubts: EventTime[
     return day;
   };
   const splitDone = (): SavedFollowing => {
-    splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
     if (repeats) {
       tellSplit({ ...old, into });
       noteSeriesChange(calendarId, master.id, {

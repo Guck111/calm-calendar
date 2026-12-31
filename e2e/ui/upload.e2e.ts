@@ -115,6 +115,22 @@ test("a file over the limit and a closed dialog leave the list as it was", async
   await expect(form.getByRole("button", { name: t.editor.removeAttachment(FILE) })).toHaveCount(0);
 });
 
+for (const height of [720, 480]) {
+  test(`the error of an upload is seen without scrolling in a window ${height} px high`, async ({ page, t }) => {
+    await page.setViewportSize({ width: 900, height });
+    const form = await openForm(page, t);
+    await setUpload(page, "too_large");
+    await form.getByRole("button", { name: t.editor.upload }).click();
+    const error = form.getByText(t.editor.uploadTooLarge);
+    await expect(error).toBeVisible();
+    const onTop = await error.evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return [top + 2, bottom - 2].every((y) => document.elementFromPoint((left + right) / 2, y) === el);
+    });
+    expect(onTop).toBe(true);
+  });
+}
+
 test.describe("an account that has not allowed Drive", () => {
   test.use({ storage: { mockFeatures: ["tasks"] } });
 

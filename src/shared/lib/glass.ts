@@ -127,12 +127,6 @@ export const initGlass = (onChange?: (calendar: boolean, widget: boolean) => voi
     setAttr(root.dataset.window === "widget" ? widget_glass : glass);
     onChange?.(glass, widget_glass);
   };
-  // Acrylic in Windows fades without focus — then CSS restores an opaque background
-  const onFocus = () => (root.dataset.focused = "");
-  const onBlur = () => delete root.dataset.focused;
-  if (document.hasFocus()) onFocus();
-  window.addEventListener("focus", onFocus);
-  window.addEventListener("blur", onBlur);
   const off = subscribe<GlassState>("glass-changed", apply, () => {
     void readGlass().then((state) => {
       if (pending && state) apply(state);
@@ -140,8 +134,6 @@ export const initGlass = (onChange?: (calendar: boolean, widget: boolean) => voi
   });
   return () => {
     pending = false;
-    window.removeEventListener("focus", onFocus);
-    window.removeEventListener("blur", onBlur);
     off();
   };
 };

@@ -76,7 +76,7 @@ describe("the fence of live Google checks", () => {
   });
 
   it("refuses a move the URL parser finds only after the fence looked", () => {
-    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move#x") }, scope)).toThrow(/move events only to the test calendars/);
+    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move#x") }, scope)).toThrow(/only to the test calendars/);
   });
 
   it.each([
@@ -107,5 +107,49 @@ describe("the fence of live Google checks", () => {
 
   it("sends no email on a write that asked nothing", () => {
     expect(fenced({ account: "a@test", method: "DELETE", path: events("a@test", "/abc") }, scope).query).toEqual([["sendUpdates", "none"]]);
+  });
+
+  it.each([
+    ["the whole calendar", "DELETE", events("a@test")],
+    ["the whole calendar", "PATCH", events("a@test")],
+    ["an event behind an encoded slash", "DELETE", events("a@test", "/abc_%2Fold")],
+    ["an event behind encoded dots", "DELETE", events("a@test", "/abc_%2F..%2Fold")],
+    ["an event with a query in its path", "DELETE", events("a@test", "/abc?sendUpdates=all")],
+    ["an event with a space", "DELETE", events("a@test", "/abc_%20old")],
+    ["an event whose id begins with an underscore", "POST", events("a@test", "/_60q30c1g/move")],
+    ["an event whose id begins with an underscore", "DELETE", events("a@test", "/_60q30c1g")],
+  ])("refuses a write to %s by %s %s", (_, method, path) => {
+    expect(() => fenced({ account: "a@test", method, path, query: [["destination", "team@group.calendar.google.com"]] }, scope)).toThrow(/^live checks/);
+  });
+
+  describe("in a check of two accounts", () => {
+    const HOLIDAYS = "pl.polish#holiday@group.v.calendar.google.com";
+    const both: Scope = { ...scope, guests: new Set(["c@test"]), others: new Map([["c@test", new Set(["c@test"])]]), readOnly: new Set([HOLIDAYS, "shared@group.calendar.google.com"]) };
+    const ask = (account: string, method: string, path: string, more: object = {}) => () => fenced({ account, method, path, ...more }, both);
+
+    it("lets the second account read, and write to its own calendar events of this run", () => {
+      expect(ask("C@test", "GET", "/calendar/v3/users/me/calendarList")().method).toBe("GET");
+      expect(ask("c@test", "DELETE", events("c@test", "/abc"))().query).toEqual([["sendUpdates", "none"]]);
+    });
+
+    it("refuses each account the calendars of the other one, a move there too", () => {
+      expect(ask("c@test", "DELETE", events("a@test", "/abc"))).toThrow(/only to the test calendars/);
+      expect(ask("a@test", "DELETE", events("c@test", "/abc"))).toThrow(/only to the test calendars/);
+      expect(ask("c@test", "POST", events("c@test", "/abc/move"), { query: [["destination", "a@test"]] })).toThrow(/only to the test calendars/);
+    });
+
+    it("refuses the second account events of other runs, strangers as guests, and any third account", () => {
+      expect(ask("c@test", "DELETE", events("c@test", "/old"))).toThrow(/only events this run created/);
+      expect(ask("c@test", "POST", events("c@test"), { body: { attendees: [{ email: "me@home.test" }] } })).toThrow(/only allowed guests/);
+      expect(ask("b@test", "GET", events("b@test"))).toThrow(/only as a@test, c@test/);
+    });
+
+    it("lets a deletion of a public holiday go, to be refused by Google, and nothing else in a calendar it may only read", () => {
+      expect(ask("a@test", "DELETE", events(HOLIDAYS, "/day"))().query).toEqual([["sendUpdates", "none"]]);
+      expect(ask("a@test", "PATCH", events(HOLIDAYS, "/day"))).toThrow(/only to the test calendars/);
+      expect(ask("a@test", "POST", events(HOLIDAYS))).toThrow(/only to the test calendars/);
+      expect(ask("a@test", "DELETE", events("shared@group.calendar.google.com", "/day"))).toThrow(/only to the test calendars/);
+      expect(() => fenced({ account: "a@test", method: "DELETE", path: events(HOLIDAYS, "/day") }, scope)).toThrow(/only to the test calendars/);
+    });
   });
 });

@@ -2,7 +2,6 @@
 // What each write leaves on screen, in the widget, in the reminders and in the saved answers while Google cannot be
 // read: the whole app over a Google that keeps its events and series
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { t } from "@/shared/i18n";
 import { moment } from "@/shared/api/changes.test-utils";
 import { flatten, memoryEvents } from "@/shared/api/memory";
 import type { SharedSchedule } from "@/shared/api/schedule";
@@ -11,7 +10,7 @@ import { localTimeZone } from "@/shared/lib/date";
 import { fromEvent, remindInQuietChange } from "./event-draft";
 
 const mocks = vi.hoisted(() => ({
-  google: vi.fn(), logError: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[],
+  google: vi.fn(), logError: vi.fn(), broadcast: vi.fn(), invoke: vi.fn(async (_command: string, _args?: unknown) => undefined), accounts: [] as string[], disk: new Map<string, string>(),
 }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
@@ -19,6 +18,7 @@ vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>())
 vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<object>()),
   googleRequest: mocks.google,
+  ...(await import("@/shared/api/mine.test-utils")).mineOn(mocks.disk),
   signOut: async (account: string) => {
     mocks.accounts = mocks.accounts.filter((a) => a !== account);
     (await import("@/shared/api/cache")).clearCache(account);
@@ -79,6 +79,7 @@ const answerOf = (path: string, method: string, query: Record<string, string>, b
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"], now: NOW });
   localStorage.clear();
+  mocks.disk.clear();
   mocks.accounts = [ME];
   lists = { [ME]: [ME, "team"], [WORK]: [WORK, "team"] };
   events = { [ME]: [], [WORK]: [], team: [] };
@@ -121,9 +122,11 @@ const started = async () => {
   mocks.broadcast.mockClear();
   mocks.invoke.mockClear();
   const [auth, model, editor, undo, sync, view, schedule, locale] = await Promise.all([
-    import("./auth"), import("./events"), import("./editor"), import("./undo-bar"), import("./sync"), import("./view"), import("./schedule"), import("./locale"), import("./reminders"), import("./undo"),
+    import("./auth"), import("./events"), import("./editor"), import("./undo-bar"), import("./sync"), import("./view"), import("./schedule"), import("./locale"), import("./reminders"), import("./deletions-send"), import("./moved-meanwhile"), import("./undo-move"),
   ]);
   sync.retryFx.use(() => new Promise(() => {}));
+  // as main.tsx does before the first event is on the screen
+  await (await import("./deletions")).readDeletionsFx();
   view.viewChanged("week");
   schedule.windowsShown({ widget: true, agenda: false, number: 1 });
   auth.appStarted();
@@ -156,7 +159,7 @@ const started = async () => {
     return saved;
   };
   const remove = async (e: CalendarEvent, scope: Scope = "this") => {
-    editor.deleteRequested({ draft: draftOf(e, {}), scope, event: e });
+    editor.deleteRequested({ scope, event: e });
     undo.undoDismissed();
     await wait();
   };
@@ -829,13 +832,13 @@ describe("this and following", () => {
   it("deleted, after the series was made a single event elsewhere: nothing is sent, and that event is there", async () => {
     const app = await started();
     const day = app.find("Daily", 11);
-    const draft = { ...app.draftOf(day, {}), id: day.id };
     delete events[ME][0].recurrence;
-    app.editor.deleteRequested({ draft, scope: "following", event: day });
+    app.editor.deleteRequested({ scope: "following", event: day });
     app.undo.undoDismissed();
     await wait();
     expect(requests).toEqual([]);
-    expect(app.model.$actionError.getState()).toBe(t.errors.deleteDroppedAsSingle("Daily"));
+    const { $ended } = await import("./deletions");
+    expect($ended.getState().map(({ over }) => over.why)).toEqual(["single"]);
     expect(app.screen()).toEqual(days(9));
     expect(app.widget()).toEqual(days(9));
   });
@@ -851,7 +854,7 @@ describe("this and following", () => {
       own(ME, 12, whole);
       const app = await started();
       const event = app.find("Whole", day);
-      app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "following", event });
+      app.editor.deleteRequested({ scope: "following", event });
       await wait();
       expect(app.screen()).toEqual([...left].sort());
       app.undo.undoClicked();
@@ -907,9 +910,8 @@ describe("this and following", () => {
   ] as [string, Scope, number, Json, string[]][])("deleted when Google has other days than the screen: it is read again at once (%s)", async (_, scope, day, elsewhere, left) => {
     const app = await started();
     const event = app.find("Daily", day);
-    const draft = { ...app.draftOf(event, {}), id: event.id };
     Object.assign(events[ME][0], elsewhere);
-    app.editor.deleteRequested({ draft, scope, event });
+    app.editor.deleteRequested({ scope, event });
     app.undo.undoDismissed();
     await wait(1_000);
     expect(requests).toEqual([]);
@@ -1094,60 +1096,12 @@ describe("an event", () => {
       reads = () => (requests.length ? PAUSED : undefined);
       await app.save(app.find("Lunch", 10), { calendarId: TEAM });
       const event = app.find("Lunch", 10);
-      app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
+      app.editor.deleteRequested({ scope: "this", event });
       await wait();
       expect(app.screen()).toEqual(["Other 11/12"]);
       app.undo.undoClicked();
       await wait();
       expect(at(app)).toEqual([["Lunch", 12, TEAM, "default", true]]);
-    });
-
-    describe("deleted before the answer to the move came", () => {
-      const deletedMeanwhile = async () => {
-        const app = await started();
-        reads = () => (requests.length ? PAUSED : undefined);
-        const event = app.find("Lunch", 10);
-        held = [];
-        const saving = app.editor.saveFx({ draft: app.draftOf(event, { calendarId: TEAM }), scope: "this" }).catch(() => undefined);
-        await wait();
-        expect(held).toHaveLength(1);
-        app.editor.deleteRequested({ draft: app.draftOf(event, {}), scope: "this", event });
-        await wait();
-        const [move] = held;
-        held = undefined;
-        move.answer();
-        await wait();
-        expect([app.screen(), app.widget()]).toEqual([["Other 11/12"], ["Other 11/12"]]);
-        return { app, saving };
-      };
-      const inTeam = () => events.team.filter(({ status }) => status !== "cancelled").map(({ summary }) => summary);
-
-      it("it stays off the screen and goes from its new calendar", async () => {
-        const { app, saving } = await deletedMeanwhile();
-        app.undo.undoDismissed();
-        await wait();
-        await saving;
-        expect([app.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
-      });
-
-      it("undone, it is there in its new calendar", async () => {
-        const { app } = await deletedMeanwhile();
-        app.undo.undoClicked();
-        await wait();
-        expect([at(app).map(([title, , calendar]) => [title, calendar]), inTeam()]).toEqual([[["Lunch", TEAM]], ["Lunch"]]);
-      });
-
-      it("the app closed before it was sent: after the next start it goes from its new calendar, and is not shown meanwhile", async () => {
-        await deletedMeanwhile();
-        expect(inTeam()).toEqual(["Lunch"]);
-        reads = () => undefined;
-        refused = () => LIMIT;
-        const next = await started();
-        expect([next.screen(), inTeam()]).toEqual([["Other 11/12"], ["Lunch"]]);
-        refused = () => undefined;
-        const last = await started();
-        expect([last.screen(), inTeam()]).toEqual([["Other 11/12"], []]);
-      });
     });
   });
 
@@ -1179,8 +1133,19 @@ describe("an event", () => {
       return app;
     };
 
-    it.each(["in time", "never"] as const)("deleted from that card, the answer came %s: it goes off the screen at once, and from the new calendar after a restart", async (answered) => {
-      const app = await reopened(answered);
+    it("deleted from that card, the answer came never: it is not deleted, as it is not where it was seen, and is seen in its new calendar", async () => {
+      const app = await reopened("never");
+      app.editor.deleteClicked();
+      await wait();
+      expect([app.screen(), app.widget()]).toEqual([["Other 11/12"], ["Other 11/12"]]);
+      app.undo.undoDismissed();
+      [reads, lost] = [() => undefined, () => false];
+      await app.refresh();
+      expect([app.screen(), inTeam(), mocks.disk.size]).toEqual([["Lunch 10/12", "Other 11/12"], ["Lunch"], 0]);
+    });
+
+    it("deleted from that card, the answer came in time: it goes off the screen at once, and from the new calendar after a restart", async () => {
+      const app = await reopened();
       app.editor.deleteClicked();
       await wait();
       expect([app.screen(), app.widget()]).toEqual([["Other 11/12"], ["Other 11/12"]]);
@@ -1287,7 +1252,7 @@ describe("an event", () => {
     reads = () => (requests.length ? PAUSED : undefined);
     await app.remove(app.find("Lunch", 10));
     await app.refresh();
-    expect([app.screen(), app.widget(), app.model.$actionError.getState()]).toEqual([["Lunch 10/12"], ["Lunch 10/12"], expect.any(String)]);
+    expect([app.screen(), app.widget(), app.model.$actionError.getState()]).toEqual([["Lunch 10/12"], ["Lunch 10/12"], null]);
   });
 
   it("Google answers 404 for stays until it is read: the account may only have lost its access", async () => {
@@ -1316,19 +1281,22 @@ describe("a meeting of two accounts", () => {
   });
 
   it.each([["its sign-in expired", { kind: "not_signed_in", message: "" }], ["it has no network", OFFLINE]] as [string, AppError][])(
-    "deleted in one, not in the other as %s: only the copy left is shown", async (_, failure) => {
+    "deleted in one, not in the other as %s: it is hidden in both, and goes from the other later", async (_, failure) => {
       const app = await started();
       refused = ({ path }) => (path.includes(encodeURIComponent(WORK)) ? failure : undefined);
       reads = () => (requests.length ? PAUSED : undefined);
       await app.remove(app.find("Call", 10));
       await app.refresh();
-      expect(app.screen()).toEqual(["work: Call 10/12"]);
-      expect(app.widget()).toEqual(["work: Call 10/12"]);
+      expect([app.screen(), app.widget()]).toEqual([[], []]);
+      refused = () => undefined;
+      reads = () => undefined;
+      await app.refresh();
+      expect([app.screen(), events[WORK].filter(({ status }) => status !== "cancelled")]).toEqual([[], []]);
     });
 
-  it.each([404, 410])("deleted in both, though Google does not know the second copy any more (%s): both go at once", async (status) => {
+  it("deleted in both, though Google has deleted the second copy before: both go at once", async () => {
     const app = await started();
-    refused = ({ path }) => (path.includes(encodeURIComponent(WORK)) ? { kind: "google", status, message: `${status}` } : undefined);
+    refused = ({ path }) => (path.includes(encodeURIComponent(WORK)) ? { kind: "google", status: 410, message: "410" } : undefined);
     reads = () => (requests.length ? PAUSED : undefined);
     await app.remove(app.find("Call", 10));
     await app.refresh();
@@ -1438,7 +1406,8 @@ describe("answers to changes made at once", () => {
       const lunch = app.find("Lunch", 10);
       color(app, "5");
       await wait(5);
-      void app.editor.deleteFx({ draft: { ...fromEvent(lunch), id: lunch.id }, scope: "this" });
+      app.editor.deleteRequested({ scope: "this", event: lunch });
+      app.undo.undoDismissed();
     }, (app) => expect(app.screen()).toEqual([]));
   });
 });

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { t } from "@/shared/i18n";
 import { draftRule, seriesRule } from "@/shared/api/series/plan";
 import { draftZone } from "@/shared/api/google-events";
@@ -23,10 +23,13 @@ import {
   type RuleEnd,
   type Weekday,
 } from "@/shared/lib/rrule";
+import { repeatRefused } from "@/model/editor";
 import { draftStart } from "@/model/event-draft";
 import { cx } from "./Button";
 import { DateField } from "./DateField";
 import s from "./EventEditor.module.css";
+import { isTyping } from "./isTyping";
+import { topWindow } from "./layers";
 
 const clamp = (value: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
 
@@ -169,9 +172,28 @@ type Props = {
   onChange: (recurrence: string[]) => void;
 };
 
+/** A save asked for another repeat: the field comes into view and takes the focus, once it can be used. Not from a field
+ *  being typed in, where the next letter would choose a repeat, nor from a window opened over the form */
+const useAskedAgain = (field: RefObject<HTMLSelectElement | null>, loading: boolean) => {
+  const [asked, setAsked] = useState(false);
+  // Stryker disable next-line ArrayDeclaration: any list that never changes runs it once
+  useEffect(() => repeatRefused.watch(() => setAsked(true)), []);
+  useEffect(() => {
+    if (!asked || loading) return;
+    setAsked(false);
+    const select = field.current;
+    // no date, no field
+    if (!select) return;
+    select.labels[0].scrollIntoView({ block: "nearest" });
+    if (topWindow()?.contains(select) && !isTyping(document.activeElement)) select.focus();
+  }, [asked, loading, field]);
+};
+
 /** "Repeat" field: presets from the start date and a custom rule */
 export const RepeatField = ({ draft, loading, locked = false, note, onChange }: Props) => {
   const [customOpen, setCustomOpen] = useState(false);
+  const presets = useRef<HTMLSelectElement>(null);
+  useAskedAgain(presets, loading);
   const r = t.repeat;
   if (Number.isNaN(draftStart(draft).getTime())) return null;
 
@@ -199,7 +221,7 @@ export const RepeatField = ({ draft, loading, locked = false, note, onChange }: 
     <>
       <label className={s.field}>
         <span>{r.label}</span>
-        <select value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading || locked}>
+        <select ref={presets} value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading || locked}>
           {loading && <option value="loading">{r.loading}</option>}
           <option value="none">{r.none}</option>
           {PRESETS.map((id) => (
