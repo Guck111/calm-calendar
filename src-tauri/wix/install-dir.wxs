@@ -7,10 +7,20 @@
      update would take such an install for one of NSIS alone and move it. The template also looks in the 32-bit view of
      HKLM, where only an x86 MSI writes: we never made one.
      AppSearch runs in both sequences and writes the registry folder over INSTALLDIR, also over the one chosen in the
-     setup dialog or given on the command line: that one is kept aside before AppSearch and put back after it. -->
+     setup dialog or given on the command line: that one is kept aside before AppSearch and put back after it.
+     The link of the notifications (src-tauri/src/link.rs): the app writes the same values at each start, for every person
+     who uses it, and the .msi takes away those of the one who uninstalls it. The .exe copy has a link of its own. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
-    <ComponentGroup Id="MachineInstallDir" />
+    <ComponentGroup Id="MachineInstallDir">
+      <Component Id="NotificationLink" Directory="INSTALLDIR" Guid="8F6D040B-004B-4A6B-B1D8-E770253602DA">
+        <RegistryKey Root="HKCU" Key="Software\Classes\calmcalendar-msi" ForceDeleteOnUninstall="yes">
+          <RegistryValue Type="string" Value="URL:Calm Calendar" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLDIR]calm-calendar.exe&quot; &quot;%1&quot;" KeyPath="yes" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
     <Property Id="NSISINSTALLDIR">
       <RegistrySearch Id="NsisInstallDir" Root="HKCU" Key="Software\Arseni\Calm Calendar" Type="raw" />
     </Property>

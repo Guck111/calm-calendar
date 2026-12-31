@@ -132,11 +132,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - A deleted event now stays off the screen, also offline, and is deleted in Google when it can be.
-> - Above the calendar you see what has not been sent yet and why, and you can restore an event from there.
-> - An event that has become a different one in Google is not deleted, and the app says why.
-> - No cancellation emails when you delete a past meeting or one past day of a series.
-> - Signing out asks first if something you deleted has not reached Google.
+> - Task lists can be collapsed: a list shows just its name and the number of open tasks.
+> - A click on a reminder in the Windows notification center now opens the calendar on the day of the event, also after you quit the app.
+> - When "Upload from computer" fails, you see why right away, next to "Save".
+> - When you have to choose the repeat again, the form takes you to it.
+> - A file that finishes uploading after "Cancel" no longer gets into the event.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -242,11 +242,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Удалённое событие больше не возвращается на экран, даже без сети, и удаляется в Google, когда это возможно.
-> - Над календарём видно, что ещё не отправлено и почему. Оттуда событие можно вернуть.
-> - Событие, которое в Google стало другим, не удаляется, и приложение объясняет почему.
-> - Удаление прошедшей встречи или одного прошедшего дня серии больше не рассылает писем об отмене.
-> - Перед выходом из аккаунта приложение спросит, если что-то удалённое ещё не дошло до Google.
+> - Списки задач можно сворачивать: остаются только название и число невыполненных задач.
+> - Щелчок по напоминанию в центре уведомлений Windows теперь открывает календарь на дне события, даже если приложение было закрыто.
+> - Если «Загрузить с компьютера» не удалось, причина сразу видна рядом с кнопкой «Сохранить».
+> - Когда повтор нужно выбрать заново, форма сама прокручивается к нему.
+> - Файл, который догрузился после «Отмены», больше не попадает в событие.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -352,11 +352,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Видалена подія більше не повертається на екран, навіть без мережі, і видаляється в Google, коли це можливо.
-> - Над календарем видно, що ще не надіслано і чому. Звідти подію можна повернути.
-> - Подія, яка в Google стала іншою, не видаляється, і застосунок пояснює чому.
-> - Видалення минулої зустрічі чи одного минулого дня серії більше не надсилає листів про скасування.
-> - Перед виходом з облікового запису застосунок запитає, якщо щось видалене ще не дійшло до Google.
+> - Списки завдань можна згортати: залишаються тільки назва й кількість невиконаних завдань.
+> - Клацання по нагадуванню в центрі сповіщень Windows тепер відкриває календар на дні події, навіть якщо застосунок було закрито.
+> - Якщо «Завантажити з комп’ютера» не вдалося, причину одразу видно поруч із кнопкою «Зберегти».
+> - Коли повтор треба вибрати знову, форма сама прокручується до нього.
+> - Файл, який довантажився після «Скасувати», більше не потрапляє в подію.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -462,11 +462,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Выдаленая падзея больш не вяртаецца на экран, нават без сеткі, і выдаляецца ў Google, калі гэта магчыма.
-> - Над календаром відаць, што яшчэ не адпраўлена і чаму. Адтуль падзею можна вярнуць.
-> - Падзея, якая ў Google стала іншай, не выдаляецца, і праграма тлумачыць чаму.
-> - Выдаленне мінулай сустрэчы ці аднаго мінулага дня серыі больш не рассылае лістоў пра адмену.
-> - Перад выхадам з уліковага запісу праграма спытае, калі нешта выдаленае яшчэ не дайшло да Google.
+> - Спісы задач можна згортваць: застаюцца толькі назва і колькасць нявыкананых задач.
+> - Пстрычка па напаміне ў цэнтры апавяшчэнняў Windows цяпер адкрывае каляндар на дні падзеі, нават калі праграма была закрыта.
+> - Калі «Загрузіць з камп’ютара» не атрымалася, прычыну адразу відаць побач з кнопкай «Захаваць».
+> - Калі паўтор трэба выбраць нанава, форма сама прагортваецца да яго.
+> - Файл, які дагрузіўся пасля «Скасаваць», больш не трапляе ў падзею.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -572,11 +572,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Un evento eliminado ya no vuelve a la pantalla, ni sin conexión, y se elimina en Google en cuanto se puede.
-> - Encima del calendario ves lo que aún no se ha enviado y por qué, y desde ahí puedes recuperar un evento.
-> - Un evento que en Google ha pasado a ser otro no se elimina, y la app explica por qué.
-> - Al eliminar una reunión pasada o un día pasado de una serie ya no se envían correos de cancelación.
-> - Al cerrar sesión, la app pregunta antes si algo eliminado aún no ha llegado a Google.
+> - Las listas de tareas se pueden contraer: quedan solo el nombre y el número de tareas pendientes.
+> - Un clic en un recordatorio del centro de notificaciones de Windows ahora abre el calendario en el día del evento, incluso si habías cerrado la aplicación.
+> - Si «Subir desde el equipo» falla, el motivo se ve enseguida junto a «Guardar».
+> - Cuando hay que elegir de nuevo la repetición, el formulario te lleva hasta ella.
+> - Un archivo que termina de subirse después de «Cancelar» ya no entra en el evento.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -682,11 +682,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Un événement supprimé ne revient plus à l’écran, même hors connexion, et il est supprimé dans Google dès que possible.
-> - Au-dessus du calendrier, vous voyez ce qui n’est pas encore envoyé et pourquoi, et vous pouvez y rétablir un événement.
-> - Un événement devenu différent dans Google n’est pas supprimé, et l’application dit pourquoi.
-> - Supprimer une réunion passée ou un jour passé d’une série n’envoie plus d’e-mails d’annulation.
-> - Avant une déconnexion, l’application demande confirmation si une suppression n’est pas encore arrivée dans Google.
+> - Les listes de tâches peuvent être réduites : il ne reste que le nom et le nombre de tâches à faire.
+> - Un clic sur un rappel dans le centre de notifications de Windows ouvre désormais l’agenda au jour de l’événement, même si l’application était fermée.
+> - Quand « Importer depuis l’ordinateur » échoue, la raison apparaît tout de suite à côté de « Enregistrer ».
+> - Quand il faut choisir à nouveau la répétition, le formulaire vous y amène.
+> - Un fichier dont l’importation se termine après « Annuler » n’entre plus dans l’événement.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -792,11 +792,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Um evento excluído não volta mais para a tela, nem sem conexão, e é excluído no Google assim que possível.
-> - Acima do calendário você vê o que ainda não foi enviado e por quê, e pode restaurar um evento por ali.
-> - Um evento que no Google passou a ser outro não é excluído, e o app explica o motivo.
-> - Excluir uma reunião passada ou um dia passado de uma série não envia mais e-mails de cancelamento.
-> - Antes de sair da conta, o app pergunta se algo que você excluiu ainda não chegou ao Google.
+> - As listas de tarefas podem ser recolhidas: ficam só o nome e o número de tarefas pendentes.
+> - Um clique em um lembrete na central de notificações do Windows agora abre o calendário no dia do evento, mesmo que o app tenha sido fechado.
+> - Quando “Enviar do computador” falha, o motivo aparece na hora, ao lado de “Salvar”.
+> - Quando é preciso escolher a repetição de novo, o formulário leva você até ela.
+> - Um arquivo que termina de ser enviado depois de “Cancelar” não entra mais no evento.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -902,11 +902,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Ein gelöschter Termin kommt nicht mehr auf den Bildschirm zurück, auch offline, und wird in Google gelöscht, sobald es geht.
-> - Über dem Kalender siehst du, was noch nicht gesendet ist und warum. Dort kannst du einen Termin wiederherstellen.
-> - Ein Termin, der in Google ein anderer geworden ist, wird nicht gelöscht, und die App sagt, warum.
-> - Wenn du ein vergangenes Treffen oder einen vergangenen Tag einer Serie löschst, gehen keine Absage-E-Mails mehr raus.
-> - Vor dem Abmelden fragt die App nach, wenn etwas Gelöschtes noch nicht bei Google angekommen ist.
+> - Aufgabenlisten lassen sich einklappen: Dann stehen nur der Name und die Zahl der offenen Aufgaben da.
+> - Ein Klick auf eine Erinnerung im Benachrichtigungscenter von Windows öffnet jetzt den Kalender am Tag des Termins, auch wenn die App beendet war.
+> - Wenn „Vom Computer hochladen“ fehlschlägt, siehst du den Grund sofort neben „Speichern“.
+> - Wenn du die Wiederholung neu wählen musst, führt dich das Formular direkt dorthin.
+> - Eine Datei, die erst nach „Abbrechen“ fertig hochgeladen ist, kommt nicht mehr in den Termin.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1012,11 +1012,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 削除した予定は、オフラインでも画面に戻らず、可能になった時点で Google から削除されます。
-> - まだ送信されていない削除とその理由がカレンダーの上に表示され、そこから予定を元に戻せます。
-> - Google 上で別の内容になった予定は削除されず、その理由が表示されます。
-> - 終了した会議や、繰り返し予定の過ぎた 1 日を削除しても、キャンセルのメールは送られません。
-> - 削除した内容がまだ Google に届いていない場合は、ログアウトの前に確認します。
+> - タスクのリストを折りたためるようになりました。名前と未完了のタスク数だけが表示されます。
+> - Windows の通知センターでリマインダーをクリックすると、アプリを終了した後でも、予定の日のカレンダーが開くようになりました。
+> - 「パソコンからアップロード」に失敗すると、理由が「保存」のそばにすぐ表示されます。
+> - 繰り返しを選び直す必要があるときは、フォームがその場所まで移動します。
+> - 「キャンセル」の後にアップロードが終わったファイルは、予定に追加されなくなりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1122,11 +1122,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 삭제한 일정은 오프라인에서도 화면에 다시 나타나지 않으며, 가능해지면 Google에서 삭제됩니다.
-> - 캘린더 위에서 아직 전송되지 않은 삭제와 그 이유를 확인하고, 그곳에서 일정을 복원할 수 있습니다.
-> - Google에서 다른 일정으로 바뀐 일정은 삭제하지 않고 그 이유를 알려 줍니다.
-> - 지난 회의나 반복 일정의 지난 하루를 삭제하면 더 이상 취소 메일을 보내지 않습니다.
-> - 삭제한 항목이 아직 Google에 전달되지 않았다면 로그아웃하기 전에 먼저 묻습니다.
+> - 할 일 목록을 접을 수 있습니다. 이름과 남은 할 일 수만 표시됩니다.
+> - 이제 Windows 알림 센터에서 알림을 클릭하면, 앱을 종료한 뒤에도 일정이 있는 날짜의 캘린더가 열립니다.
+> - “컴퓨터에서 업로드”가 실패하면 “저장” 옆에서 바로 이유를 볼 수 있습니다.
+> - 반복을 다시 선택해야 하면 양식이 해당 위치로 이동합니다.
+> - “취소” 후에 업로드가 끝난 파일은 더 이상 일정에 들어가지 않습니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1232,11 +1232,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 删除的活动不会再回到屏幕上，离线时也一样，并会在可以的时候从 Google 中删除。
-> - 日历上方会显示尚未发送的删除及原因，你可以在那里恢复活动。
-> - 在 Google 中已变成另一项的活动不会被删除，应用会说明原因。
-> - 删除已结束的会议或重复活动中已过去的某一天时，不再发送取消邮件。
-> - 如果删除的内容还没有送达 Google，退出登录前会先询问你。
+> - 任务列表现在可以折叠：只显示名称和未完成任务的数量。
+> - 在 Windows 通知中心点击提醒，现在会打开日历并定位到活动当天，即使应用已经退出。
+> - “从电脑上传”失败时，原因会立即显示在“保存”旁边。
+> - 需要重新选择重复方式时，表单会自动滚动到那里。
+> - 点击“取消”之后才上传完的文件，不会再进入活动。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1342,11 +1342,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - हटाया गया इवेंट अब स्क्रीन पर वापस नहीं आता, इंटरनेट के बिना भी, और मौका मिलते ही Google से हट जाता है।
-> - कैलेंडर के ऊपर दिखता है कि क्या अभी नहीं भेजा गया और क्यों, और वहीं से इवेंट वापस ला सकते हैं।
-> - जो इवेंट Google में कुछ और बन गया है, वह नहीं हटाया जाता, और ऐप कारण बताता है।
-> - बीत चुकी मीटिंग या शृंखला का बीता हुआ एक दिन हटाने पर अब रद्द होने के ईमेल नहीं जाते।
-> - अगर हटाई गई कोई चीज़ अभी Google तक नहीं पहुँची, तो साइन आउट से पहले ऐप पूछता है।
+> - टास्क सूचियाँ अब समेटी जा सकती हैं: सिर्फ़ नाम और बाकी टास्क की संख्या दिखती है।
+> - Windows के सूचना केंद्र में रिमाइंडर पर क्लिक करने से अब कैलेंडर इवेंट के दिन पर खुलता है, ऐप बंद करने के बाद भी।
+> - "कंप्यूटर से अपलोड करें" विफल होने पर कारण तुरंत "सहेजें" के पास दिखता है।
+> - जब दोहराव फिर से चुनना हो, तो फ़ॉर्म आपको वहाँ तक ले जाता है।
+> - "रद्द करें" के बाद पूरी अपलोड हुई फ़ाइल अब इवेंट में नहीं जुड़ती।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1452,11 +1452,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - الحدث المحذوف لم يعد يعود إلى الشاشة، حتى دون اتصال، ويُحذف من Google عندما يصبح ذلك ممكنًا.
-> - يظهر فوق التقويم ما لم يُرسل بعد والسبب، ويمكنك استعادة الحدث من هناك.
-> - الحدث الذي صار حدثًا آخر في Google لا يُحذف، ويوضح التطبيق السبب.
-> - حذف اجتماع منتهٍ أو يوم ماضٍ من سلسلة لم يعد يرسل رسائل إلغاء.
-> - قبل تسجيل الخروج يسألك التطبيق إذا كان شيء حذفته لم يصل إلى Google بعد.
+> - يمكن الآن طيّ قوائم المهام: يبقى الاسم وعدد المهام غير المنجزة فقط.
+> - النقر على تذكير في مركز الإشعارات في Windows يفتح الآن التقويم على يوم الحدث، حتى بعد إغلاق التطبيق.
+> - إذا فشل «رفع من الحاسوب»، يظهر السبب فورًا بجانب «حفظ».
+> - عندما يلزم اختيار التكرار من جديد، ينقلك النموذج إليه.
+> - الملف الذي يكتمل رفعه بعد «إلغاء» لم يعد يدخل في الحدث.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1562,11 +1562,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - মুছে ফেলা ইভেন্ট আর স্ক্রিনে ফিরে আসে না, সংযোগ না থাকলেও, এবং সম্ভব হলেই Google থেকে মুছে যায়।
-> - কী এখনও পাঠানো হয়নি আর কেন, তা ক্যালেন্ডারের ওপরে দেখা যায়, আর সেখান থেকে ইভেন্ট ফিরিয়ে আনা যায়।
-> - যে ইভেন্ট Google-এ অন্য কিছু হয়ে গেছে, তা মোছা হয় না, আর অ্যাপ কারণ জানায়।
-> - শেষ হয়ে যাওয়া মিটিং বা সিরিজের অতীত একটি দিন মুছলে আর বাতিলের ইমেল যায় না।
-> - মোছা কিছু এখনও Google-এ না পৌঁছালে সাইন আউটের আগে অ্যাপ জিজ্ঞেস করে।
+> - টাস্কের তালিকা এখন গুটিয়ে রাখা যায়: শুধু নাম আর বাকি টাস্কের সংখ্যা দেখা যায়।
+> - Windows-এর নোটিফিকেশন সেন্টারে রিমাইন্ডারে ক্লিক করলে এখন ইভেন্টের দিনেই ক্যালেন্ডার খোলে, অ্যাপ বন্ধ করার পরেও।
+> - "কম্পিউটার থেকে আপলোড করুন" ব্যর্থ হলে কারণটি সঙ্গে সঙ্গে "সংরক্ষণ করুন"-এর পাশে দেখা যায়।
+> - পুনরাবৃত্তি আবার বেছে নিতে হলে ফর্মটি আপনাকে সেখানে নিয়ে যায়।
+> - "বাতিল" চাপার পরে আপলোড শেষ হওয়া ফাইল আর ইভেন্টে যুক্ত হয় না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 

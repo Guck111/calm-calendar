@@ -666,7 +666,7 @@ test("a collapsed list shows its open tasks as a number, after a restart too; th
   // a click on its task in the calendar brings the list back
   await chip(page, "Call the bank").getByRole("button", { name: "Call the bank" }).click();
   await expect(arrow).toHaveAttribute("aria-expanded", "true");
-  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toBeVisible();
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toBeFocused();
 });
 
 test("collapsing saves an open task and adds a typed subtask, as a click elsewhere does; the focus stays on the arrow", async ({ page, t }) => {

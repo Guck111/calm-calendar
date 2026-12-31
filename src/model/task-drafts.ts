@@ -4,7 +4,7 @@ import { createEvent, createStore, sample } from "effector";
 import { taskKey, type Task, type TaskChanges } from "@/shared/api/tasks";
 import { $accounts } from "./auth";
 import { createTaskFx, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
-import { $newSubtaskOf, $openTask, $taskAccounts, $tasks, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
+import { $collapsedTaskLists, $newSubtaskOf, $openTask, $taskAccounts, $tasks, expanded, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
 export type TaskDraft = { title?: string; notes?: string; due?: string };
@@ -94,6 +94,9 @@ export const $typedLines = createStore<Kept<{ text: string; next?: string[] }>>(
   })
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
+
+// the line of a new task comes back where it is seen. A subtask's line has its task's key and expands as it comes back
+$collapsedTaskLists.on(refusedLine, (v, { id }) => expanded(v, id));
 
 /** accounts whose sign-in expired and whose tasks were not read since */
 // Stryker disable next-line ArrayDeclaration: no account has the name Stryker puts in

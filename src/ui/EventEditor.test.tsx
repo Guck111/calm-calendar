@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteArmed, deleteRequested, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "@/model/editor";
-import type { Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
+import type { AppError, Calendar, CalendarEvent, EventDraft, EventTime } from "@/shared/api/types";
 import { toCalendarEvent } from "@/shared/api/google-events";
 import { oneCopyPerMeeting } from "@/shared/api/load";
 import { setLang, t } from "@/shared/i18n";
@@ -12,7 +12,7 @@ import { formatFullDate, formatShortDate, formatTime, formatTimeRange, localTime
 import { fromZoned, wallClock } from "@/shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
-import { isCovered } from "./layers";
+import { isCovered, openLayer } from "./layers";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_href: string) => {}) }));
 vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
@@ -37,20 +37,25 @@ type Setup = {
   /** when the series starts */
   seriesStart?: EventTime;
   seriesFails?: boolean;
+  /** the rule of the series comes after it */
+  seriesLater?: Promise<void>;
   saving?: Promise<void>;
 };
 
-const show = async ({ open, accounts, calendars, events, series = [], seriesStart, seriesFails, saving }: Setup) => {
+const show = async ({ open, accounts, calendars, events, series = [], seriesStart, seriesFails, seriesLater, saving }: Setup) => {
   const saves = vi.fn(async (_p: { draft: EventDraft; scope: string }) => saving);
   const answers = vi.fn(async (_p: { event: CalendarEvent; status: string }) => {});
   const series$ = async () => {
+    await seriesLater;
     if (seriesFails) throw { kind: "other", message: "no series" };
     return { recurrence: series, start: seriesStart ?? null };
   };
   const scope = await appScope({ accounts, calendars, events, handlers: [[saveFx, saves], [rsvpFx, answers], [loadSeriesFx, series$]] });
   const deletes = vi.fn();
   createWatch({ unit: deleteRequested, scope, fn: deletes });
-  await allSettled(open[0], { scope, params: open[1] });
+  const opening = allSettled(open[0], { scope, params: open[1] });
+  // it would wait for the rule too
+  if (!seriesLater) await opening;
   renderIn(scope, <EventEditor />);
   return { scope, saves, answers, deletes };
 };
@@ -708,6 +713,109 @@ describe("event form", () => {
     fireEvent.click(button("Save"));
     fireEvent.click(button("This and following events"));
     await waitFor(() => expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "following" })));
+  });
+
+  describe("a save of the series that failed", () => {
+    const scrolled = vi.fn();
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = function (this: Element, where) {
+        scrolled(this.textContent?.startsWith("Repeat"), where);
+      };
+    });
+    afterEach(() => void Reflect.deleteProperty(Element.prototype, "scrollIntoView"));
+
+    const repeat = () => screen.getByRole("combobox", { name: "Repeat" });
+    /** "This and following events" chosen, the answer is on its way; `fail` brings it */
+    const saved = async (mark: Partial<AppError>, rest: Partial<Setup> = {}) => {
+      let refuse!: (e: AppError) => void;
+      const saving = new Promise<void>((_, reject) => (refuse = reject));
+      const { scope } = await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"], saving, ...rest });
+      fireEvent.click(button("Edit"));
+      fireEvent.click(button("Save"));
+      fireEvent.click(button("This and following events"));
+      const failLate = () => act(async () => refuse({ kind: "other", message: "Not saved", ...mark }));
+      const fail = async () => {
+        await failLate();
+        expect(screen.getByRole("alert").textContent).toBe("Not saved");
+      };
+      return { fail, failLate, scope };
+    };
+
+    it("asking for another repeat, brings the repeat field into view and gives it the focus", async () => {
+      const { fail } = await saved({ field: "repeat" });
+      await fail();
+      expect(document.activeElement).toBe(repeat());
+      expect(scrolled.mock.calls).toEqual([[true, { block: "nearest" }]]);
+    });
+
+    it("for another reason, leaves the form where it is", async () => {
+      const { fail } = await saved({});
+      await fail();
+      expect(document.activeElement).not.toBe(repeat());
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("after its form was closed, leaves the form of another event where it is", async () => {
+      const { failLate, scope } = await saved({ field: "repeat" });
+      // not awaited: it would wait for the save too
+      await act(async () => void allSettled(slotClicked, { scope, params: { start: new Date(2026, 10, 11, 9, 0) } }));
+      const calendars = screen.getByRole("combobox", { name: "Calendar" });
+      calendars.focus();
+      await failLate();
+      expect(document.activeElement).toBe(calendars);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("does not take the focus from a field being typed in: the next letter would choose a repeat", async () => {
+      const { fail } = await saved({ field: "repeat" });
+      const title = screen.getByPlaceholderText("Title");
+      title.focus();
+      await fail();
+      expect(document.activeElement).toBe(title);
+      expect(scrolled.mock.calls).toEqual([[true, { block: "nearest" }]]);
+    });
+
+    it("does not take the focus from a window opened over the form", async () => {
+      const { fail } = await saved({ field: "repeat" });
+      const over = document.body.appendChild(document.createElement("div"));
+      const inside = over.appendChild(document.createElement("button"));
+      const close = openLayer(over, () => {});
+      inside.focus();
+      await fail();
+      expect(document.activeElement).toBe(inside);
+      close();
+      over.remove();
+    });
+
+    it("does not take the focus under the sign-in card, which makes the form inert", async () => {
+      const { fail } = await saved({ field: "repeat" });
+      (dialog() as HTMLElement).setAttribute("inert", "");
+      await fail();
+      expect(document.activeElement).not.toBe(screen.getByRole("combobox", { name: "Repeat", hidden: true }));
+    });
+
+    it("while the draft had no date, and so the form no repeat field, does not lose the next request", async () => {
+      const { fail, scope } = await saved({ field: "repeat" });
+      // the date field itself never empties the draft
+      // not awaited: it would wait for the save too
+      const dated = (startDate: string) => act(() => void allSettled(draftChanged, { scope, params: { startDate } }));
+      dated("");
+      expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
+      await fail();
+      dated("2026-11-11");
+      fireEvent.click(button("Save"));
+      await act(async () => void fireEvent.click(button("This and following events")));
+      expect(document.activeElement).toBe(repeat());
+    });
+
+    it("gives the focus to the repeat field once the rule of the series is loaded", async () => {
+      let load!: () => void;
+      const { fail } = await saved({ field: "repeat" }, { seriesLater: new Promise<void>((done) => (load = done)) });
+      await fail();
+      expect(document.activeElement).not.toBe(repeat());
+      await act(async () => load());
+      expect(document.activeElement).toBe(repeat());
+    });
   });
 
   it("a changed repeat rule leaves only this and following", async () => {
