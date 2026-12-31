@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Changed
+
+- **Letting go of an event or a task sounds like a drop of water**: with "Quiet sounds" on, moving something in the calendar used to end with a dull thud. Now it is a short, light drop with a quiet echo.
+
 ## 0.22.1 — 2026-12-31
 
 ### Added

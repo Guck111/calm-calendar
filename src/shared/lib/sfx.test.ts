@@ -113,28 +113,31 @@ describe("the sounds", () => {
     ]);
   });
 
-  it("drop: a soft thud of a sine 150 → 58 Hz and low-pass noise together", () => {
-    const { voices: [[tone, toneGain], [noise, filter, noiseGain]] } = play("drop");
-    close(tone.log, [
-      ["freq.set", 150, 1.005],
-      ["freq.ramp", 58, 1.175],
+  it("drop: a water drop, a sine rising 600 → 1300 Hz, and its quieter, higher echo 75 ms later", () => {
+    const { voices: heard } = play("drop");
+    expect(heard).toHaveLength(2);
+    const [[drop, dropGain], [echo, echoGain]] = heard;
+    expect([drop.type, echo.type]).toEqual(["sine", "sine"]);
+    close(drop.log, [
+      ["freq.set", 600, 1.005],
+      ["freq.ramp", 1300, 1.065],
       ["start", 1.005],
-      ["stop", 1.195],
+      ["stop", 1.085],
     ]);
-    close(toneGain.log, [
-      ["gain.set", 0.28, 1.005],
-      ["gain.ramp", 0.0001, 1.175],
+    close(dropGain.log, [
+      ["gain.set", 0.09, 1.005],
+      ["gain.ramp", 0.0001, 1.065],
     ]);
-    expect([filter.type, (filter.frequency as { value: number }).value, (filter.Q as { value: number }).value]).toEqual([
-      "lowpass",
-      520,
-      0.7,
+    close(echo.log, [
+      ["freq.set", 900, 1.08],
+      ["freq.ramp", 1700, 1.13],
+      ["start", 1.08],
+      ["stop", 1.15],
     ]);
-    close(noiseGain.log, [
-      ["gain.set", 0.07, 1.005],
-      ["gain.ramp", 0.0001, 1.075],
+    close(echoGain.log, [
+      ["gain.set", 0.035, 1.08],
+      ["gain.ramp", 0.0001, 1.13],
     ]);
-    expect(noise.log[0]).toEqual(["start", 1.005]);
   });
 
   it("switch: two band-pass clicks, 3600 Hz then 2200 Hz 32 ms later", () => {

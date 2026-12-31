@@ -11,8 +11,8 @@ const SOUNDS: Record<Sound, Voice[]> = {
   pick: [{ at: 0, filter: "bandpass", freq: 2400, q: 1.4, gain: 0.08, dur: 0.03 }],
   tick: [{ at: 0, from: 2600, to: 2400, gain: 0.02, dur: 0.012 }],
   drop: [
-    { at: 0, from: 150, to: 58, gain: 0.28, dur: 0.17 },
-    { at: 0, filter: "lowpass", freq: 520, q: 0.7, gain: 0.07, dur: 0.07 },
+    { at: 0, from: 600, to: 1300, gain: 0.09, dur: 0.06 },
+    { at: 0.075, from: 900, to: 1700, gain: 0.035, dur: 0.05 },
   ],
   switch: [
     { at: 0, filter: "bandpass", freq: 3600, q: 2, gain: 0.12, dur: 0.016 },

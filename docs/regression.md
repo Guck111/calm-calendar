@@ -458,6 +458,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Right to left for Arabic. Auto: `e2e/ui/app.e2e.ts` "Arabic, right to left".
 - Nothing moves at rest. Auto: `e2e/ui/idle.e2e.ts`.
 - Reduce motion. Auto: `src/ui/TimeGrid.test.tsx` "with reduce motion the event steps from slot to slot".
+- Quiet sounds, off by default: picking up, each new slot, letting go, ticking a task. Auto: `src/model/ui-sound.test.ts` "a sound asked for plays only while sounds are on", `src/shared/lib/sfx.test.ts` "drop: a water drop". User: how they sound.
 - App icon in installers, window and taskbar. Claude: screenshots of the installer, the window and the taskbar.
 
 ### Languages and regions
