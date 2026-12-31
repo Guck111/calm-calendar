@@ -134,7 +134,7 @@ Expected rating: 3+ / Everyone.
 
 > - With "Quiet sounds" on, letting go of an event or a task now sounds like a drop of water.
 > - On Windows 11, the icon by the clock should no longer hide after a Store update. This time it hides once more: drag it back to the clock.
-> - If a series is moved on another device while you are editing one of its events, the app now says that the series has changed.
+> - If a series was moved on another device while you were editing one of its events, saving now says that the series has changed.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -242,7 +242,7 @@ Expected rating: 3+ / Everyone.
 
 > - С «Тихими звуками» отпущенное событие или задача теперь звучит как капля воды.
 > - В Windows 11 значок у часов больше не должен прятаться после обновления из Store. В этот раз он спрячется ещё раз: перетащите его обратно к часам.
-> - Если серию перенесли на другом устройстве, пока вы меняли одно из её событий, приложение теперь так и говорит: серия изменилась.
+> - Если серию перенесли на другом устройстве, пока вы меняли одно из её событий, при сохранении приложение теперь так и говорит: серия изменилась.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -350,7 +350,7 @@ Expected rating: 3+ / Everyone.
 
 > - З «Тихими звуками» відпущена подія чи завдання тепер звучить як крапля води.
 > - У Windows 11 значок біля годинника більше не має ховатися після оновлення зі Store. Цього разу він сховається ще раз: перетягніть його назад до годинника.
-> - Якщо серію перенесли на іншому пристрої, поки ви змінювали одну з її подій, застосунок тепер так і каже: серія змінилася.
+> - Якщо серію перенесли на іншому пристрої, поки ви змінювали одну з її подій, під час збереження застосунок тепер так і каже: серія змінилася.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -458,7 +458,7 @@ Expected rating: 3+ / Everyone.
 
 > - З «Ціхімі гукамі» адпушчаная падзея ці задача цяпер гучыць як кропля вады.
 > - У Windows 11 значок ля гадзінніка больш не павінен хавацца пасля абнаўлення са Store. Гэтым разам ён схаваецца яшчэ раз: перацягніце яго назад да гадзінніка.
-> - Калі серыю перанеслі на іншай прыладзе, пакуль вы мянялі адну з яе падзей, праграма цяпер так і кажа: серыя змянілася.
+> - Калі серыю перанеслі на іншай прыладзе, пакуль вы мянялі адну з яе падзей, пры захаванні праграма цяпер так і кажа: серыя змянілася.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -566,7 +566,7 @@ Expected rating: 3+ / Everyone.
 
 > - Con «Sonidos suaves», al soltar un evento o una tarea ahora suena una gota de agua.
 > - En Windows 11, el icono junto al reloj ya no debería ocultarse tras una actualización de la Store. Esta vez se ocultará una vez más: arrástralo de nuevo junto al reloj.
-> - Si una serie se mueve en otro dispositivo mientras editas uno de sus eventos, la aplicación ahora dice que la serie ha cambiado.
+> - Si una serie se movió en otro dispositivo mientras editabas uno de sus eventos, al guardar la aplicación ahora dice que la serie ha cambiado.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -674,7 +674,7 @@ Expected rating: 3+ / Everyone.
 
 > - Avec « Sons discrets », lâcher un événement ou une tâche fait maintenant le bruit d’une goutte d’eau.
 > - Sous Windows 11, l’icône près de l’horloge ne devrait plus se cacher après une mise à jour du Store. Cette fois, elle se cache encore : faites-la glisser près de l’horloge.
-> - Si une série est déplacée sur un autre appareil pendant que vous modifiez l’un de ses événements, l’application indique maintenant que la série a changé.
+> - Si une série a été déplacée sur un autre appareil pendant que vous modifiiez l’un de ses événements, l’application indique maintenant à l’enregistrement que la série a changé.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -780,9 +780,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Com "Sons discretos", soltar um evento ou uma tarefa agora soa como uma gota d’água.
+> - Com “Sons discretos”, soltar um evento ou uma tarefa agora soa como uma gota d’água.
 > - No Windows 11, o ícone ao lado do relógio não deve mais se esconder depois de uma atualização da Store. Desta vez ele se esconde de novo: arraste-o de volta para perto do relógio.
-> - Se uma série for movida em outro dispositivo enquanto você edita um dos eventos dela, o app agora avisa que a série mudou.
+> - Se uma série foi movida em outro dispositivo enquanto você editava um dos eventos dela, ao salvar o app agora avisa que a série mudou.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -890,7 +890,7 @@ Expected rating: 3+ / Everyone.
 
 > - Mit „Leise Töne“ klingt das Loslassen eines Termins oder einer Aufgabe jetzt wie ein Wassertropfen.
 > - Unter Windows 11 sollte sich das Symbol neben der Uhr nach einem Store-Update nicht mehr verstecken. Diesmal passiert es noch einmal: Zieh es zurück neben die Uhr.
-> - Wird eine Serie auf einem anderen Gerät verschoben, während du einen ihrer Termine bearbeitest, sagt die App jetzt, dass sich die Serie geändert hat.
+> - Wurde eine Serie auf einem anderen Gerät verschoben, während du einen ihrer Termine bearbeitet hast, sagt die App jetzt beim Speichern, dass sich die Serie geändert hat.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -996,9 +996,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 「控えめなサウンド」がオンのとき、予定やタスクを離すと水滴の音がします。
-> - Windows 11 では、Store の更新後に時計の横のアイコンが隠れなくなるはずです。今回だけはもう一度隠れるので、時計の横へドラッグして戻してください。
-> - 繰り返しの予定の 1 つを編集中に、別のデバイスでその繰り返しが移動された場合、変更されたことを表示します。
+> - 「控えめなサウンド」がオンのとき、予定やタスクを離すと水滴の音がするようになりました。
+> - Windows 11 では、Store の更新後に時計の横のアイコンが隠れなくなるはずです。今回はもう一度隠れるので、時計の横へドラッグして戻してください。
+> - 繰り返しの予定の 1 つを編集中に、別のデバイスでその繰り返しが移動された場合、保存時に変更されたことを表示するようになりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1104,9 +1104,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ‘잔잔한 효과음’을 켜면 일정이나 할 일을 놓을 때 물방울 소리가 납니다.
+> - ‘잔잔한 효과음’을 켜면 이제 일정이나 할 일을 놓을 때 물방울 소리가 납니다.
 > - Windows 11에서는 Store 업데이트 뒤에 시계 옆 아이콘이 더 이상 숨지 않을 것입니다. 이번에는 한 번 더 숨으니 시계 옆으로 다시 끌어다 놓으세요.
-> - 반복 일정 하나를 수정하는 동안 다른 기기에서 반복 일정이 옮겨지면, 이제 반복 일정이 변경되었다고 알려 줍니다.
+> - 반복 일정 중 하나를 수정하는 동안 다른 기기에서 반복 일정이 옮겨졌다면, 이제 저장할 때 반복 일정이 변경되었다고 알려 줍니다.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1212,9 +1212,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 开启“轻柔音效”后，松开活动或任务时会发出水滴声。
+> - 开启“轻柔音效”后，现在松开活动或任务时会发出水滴声。
 > - 在 Windows 11 上，时钟旁的图标在 Store 更新后应该不会再被隐藏。这次它还会隐藏一次：请把它拖回时钟旁。
-> - 如果在您编辑重复活动中的某一次时，该重复活动在另一台设备上被移动，应用现在会提示它已更改。
+> - 如果在你编辑重复活动中的某一次时，该重复活动在另一台设备上被移动，现在保存时应用会提示它已更改。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1322,7 +1322,7 @@ Expected rating: 3+ / Everyone.
 
 > - "हल्की आवाज़ें" चालू होने पर इवेंट या टास्क छोड़ने पर अब पानी की बूँद जैसी आवाज़ आती है।
 > - Windows 11 पर घड़ी के पास वाला आइकन अब Store अपडेट के बाद नहीं छिपना चाहिए। इस बार यह एक बार और छिपेगा: इसे वापस घड़ी के पास खींच लाएँ।
-> - अगर आप किसी शृंखला का इवेंट बदल रहे हों और वह शृंखला दूसरे डिवाइस पर खिसका दी जाए, तो ऐप अब बताता है कि शृंखला बदल गई है।
+> - अगर आपके किसी शृंखला का इवेंट बदलते समय वह शृंखला दूसरे डिवाइस पर खिसका दी गई हो, तो अब सहेजने पर ऐप बताता है कि शृंखला बदल गई है।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1429,8 +1429,8 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - مع تشغيل «أصوات هادئة»، صار إفلات حدث أو مهمة يُصدر صوت قطرة ماء.
-> - في Windows 11 ينبغي ألا تختفي الأيقونة بجانب الساعة بعد تحديث المتجر. هذه المرة ستختفي مرة أخيرة: اسحبها إلى جانب الساعة.
-> - إذا نُقلت سلسلة على جهاز آخر وأنت تعدّل أحد أحداثها، يخبرك التطبيق الآن بأن السلسلة تغيّرت.
+> - في Windows 11 ينبغي ألا تختفي الأيقونة بجانب الساعة بعد تحديث المتجر. هذه المرة ستختفي مرة أخرى: اسحبها إلى جانب الساعة.
+> - إذا نُقلت سلسلة على جهاز آخر وأنت تعدّل أحد أحداثها، يخبرك التطبيق الآن عند الحفظ بأن السلسلة تغيّرت.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1538,7 +1538,7 @@ Expected rating: 3+ / Everyone.
 
 > - "মৃদু শব্দ" চালু থাকলে ইভেন্ট বা টাস্ক ছেড়ে দিলে এখন পানির ফোঁটার মতো শব্দ হয়।
 > - Windows 11-এ Store আপডেটের পর ঘড়ির পাশের আইকন আর লুকানোর কথা নয়। এবার আরেকবার লুকাবে: টেনে আবার ঘড়ির পাশে আনুন।
-> - কোনো সিরিজের ইভেন্ট সম্পাদনার সময় অন্য ডিভাইসে সিরিজটি সরানো হলে, অ্যাপ এখন জানায় যে সিরিজটি বদলে গেছে।
+> - কোনো সিরিজের ইভেন্ট সম্পাদনার সময় অন্য ডিভাইসে সিরিজটি সরানো হলে, সংরক্ষণ করার সময় অ্যাপ এখন জানায় যে সিরিজটি বদলে গেছে।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
