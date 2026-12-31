@@ -3,7 +3,8 @@ import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as bridge from "@/shared/api/bridge";
 import { broadcast } from "@/shared/api/bus";
-import * as api from "@/shared/api/calendar";
+import { asRead, googleToRead } from "@/shared/api/google.test-utils";
+import { calendarRef } from "@/shared/api/ref";
 import type { Calendar, CalendarEvent } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import {
@@ -24,12 +25,10 @@ import {
 } from "./auth";
 import { $query, $results, $searchProblem, queryChanged, searchClosed, searchFx, searchRequested } from "./search";
 
-vi.mock("@/shared/api/calendar", async (original) => ({
-  ...(await original<typeof import("@/shared/api/calendar")>()),
-  searchEvents: vi.fn(),
-}));
+const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<typeof import("@/shared/api/bridge")>()),
+  googleRequest,
   signIn: vi.fn(async () => "me@x"),
   reopenSignIn: vi.fn(async () => undefined),
   copySignInLink: vi.fn(async () => null),
@@ -40,21 +39,23 @@ vi.mock("@/shared/api/bridge", async (original) => ({
 vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<typeof import("@/shared/api/bus")>()), broadcast: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
-const cal = (id: string): Calendar => ({ id, name: id } as Calendar);
+const cal = (name: string): Calendar => ({ id: calendarRef("me@x", name), name } as Calendar);
 const found = (id: string): CalendarEvent => ({
   key: id, id, calendarId: "c", account: "me@x", title: id, start: new Date(2026, 10, 4, 9), end: new Date(2026, 10, 4, 10), allDay: false, recurring: false,
 });
 
 describe("search request", () => {
-  const searchEvents = vi.mocked(api.searchEvents);
+  const { searchEvents, request } = googleToRead();
+  beforeEach(() => void googleRequest.mockImplementation(request));
 
   it("names calendars that didn't answer", async () => {
+    const e = asRead({ ...found("e"), calendarId: cal("me").id });
     searchEvents.mockImplementation(async (id) => {
-      if (id === "work") throw { kind: "network", message: "offline" };
-      return { events: [found("e")] };
+      if (id === cal("work").id) throw { kind: "network", message: "offline" };
+      return [e];
     });
     const { value } = await allSettled(searchFx, { scope: fork(), params: { query: "e", calendars: [cal("me"), cal("work")], id: 3 } });
-    expect(value).toMatchObject({ id: 3, failed: ["work"], results: [found("e")] });
+    expect(value).toMatchObject({ id: 3, failed: ["work"], results: [e] });
   });
 
   it("nothing answering is a failure with the first error", async () => {
