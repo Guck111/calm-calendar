@@ -22,61 +22,64 @@ pub(crate) fn replace_file(finished: &Path, saved: &Path) -> Result<()> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::io::Error;
     use std::path::PathBuf;
+    use std::rc::Rc;
 
-    const NOT_SAME_DEVICE: i32 = 17;
     const ACCESS_DENIED: i32 = 5;
+    const NOT_SAME_DEVICE: i32 = 17;
 
-    #[derive(Clone, Copy)]
-    enum Windows {
-        AsUsual,
-        /// refuses what a packaged app on another drive is refused: a rename by any path but the real one
-        OnAnotherDrive,
-        Refuses(i32),
-    }
+    /// What Windows answers to a rename in place of doing it
+    type Refusal = Box<dyn FnMut(&Path) -> Option<i32>>;
 
-    thread_local!(static WINDOWS: Cell<Windows> = const { Cell::new(Windows::AsUsual) });
-
-    fn really_lies_there(path: &Path) -> bool {
-        path.parent().is_some_and(|dir| dir.canonicalize().is_ok_and(|real| real.as_os_str() == dir.as_os_str()))
-    }
+    thread_local!(static REFUSAL: RefCell<Option<Refusal>> = const { RefCell::new(None) });
 
     pub(super) fn rename(from: &Path, to: impl AsRef<Path>) -> Result<()> {
-        let to = to.as_ref();
-        match WINDOWS.get() {
-            Windows::Refuses(code) => Err(Error::from_raw_os_error(code)),
-            Windows::OnAnotherDrive if !(really_lies_there(from) && really_lies_there(to)) => Err(Error::from_raw_os_error(NOT_SAME_DEVICE)),
-            _ => std::fs::rename(from, to),
+        match REFUSAL.with_borrow_mut(|refusal| refusal.as_mut().and_then(|code| code(from))) {
+            Some(code) => Err(Error::from_raw_os_error(code)),
+            None => std::fs::rename(from, to),
         }
     }
 
-    fn while_windows<T>(does: Windows, work: impl FnOnce() -> T) -> T {
-        WINDOWS.set(does);
+    fn while_refused<T>(refusal: impl FnMut(&Path) -> Option<i32> + 'static, work: impl FnOnce() -> T) -> T {
+        REFUSAL.set(Some(Box::new(refusal)));
         let done = work();
-        WINDOWS.set(Windows::AsUsual);
+        REFUSAL.set(None);
         done
     }
 
-    pub(crate) fn on_another_drive<T>(work: impl FnOnce() -> T) -> T {
-        while_windows(Windows::OnAnotherDrive, work)
+    /// Refuses the first renames with these codes, one each, and does the ones after them
+    pub(crate) fn refused<T>(codes: &'static [i32], work: impl FnOnce() -> T) -> T {
+        let mut codes = codes.iter().copied();
+        while_refused(move |_| codes.next(), work)
     }
 
-    /// Its real path starts with \\?\, so to Windows::OnAnotherDrive this one is not real, as the package sees its folder
-    pub(crate) fn redirected_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("calm-calendar-replace-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    /// A rename is refused by any path but the real one, which starts with \\?\. Work that never asks for a refused
+    /// rename went past `replace_file`
+    pub(crate) fn on_another_drive<T>(work: impl FnOnce() -> T) -> T {
+        let asked = Rc::new(Cell::new(false));
+        let refused = asked.clone();
+        let done = while_refused(
+            move |from| {
+                let real = from.canonicalize().is_ok_and(|real| real.as_os_str() == from.as_os_str());
+                refused.set(refused.get() || !real);
+                (!real).then_some(NOT_SAME_DEVICE)
+            },
+            work,
+        );
+        assert!(asked.get(), "no rename was refused");
+        done
     }
 
     fn files(name: &str) -> (PathBuf, PathBuf) {
-        let dir = redirected_dir(name);
-        let (saved, finished) = (dir.join("saved.json"), dir.join("saved.json.tmp"));
-        std::fs::write(&saved, "old").unwrap();
+        let dir = std::env::temp_dir().join(format!("calm-calendar-replace-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (finished, saved) = (dir.join("saved.json.tmp"), dir.join("saved.json"));
         std::fs::write(&finished, "new").unwrap();
-        (saved, finished)
+        std::fs::write(&saved, "old").unwrap();
+        (finished, saved)
     }
 
     fn text(file: &Path) -> String {
@@ -85,7 +88,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_file_is_saved_when_windows_keeps_apps_on_another_drive() {
-        let (saved, finished) = files("another-drive");
+        let (finished, saved) = files("another-drive");
         on_another_drive(|| replace_file(&finished, &saved)).unwrap();
         assert_eq!(text(&saved), "new");
         assert!(!finished.exists());
@@ -97,22 +100,31 @@ pub(crate) mod tests {
         assert!(!finished.exists());
     }
 
+    /// One more try than expected would save the file
     #[test]
     fn a_refused_file_leaves_the_old_one_whole_and_says_why() {
-        for code in [ACCESS_DENIED, NOT_SAME_DEVICE] {
-            let (saved, finished) = files(&format!("refused-{code}"));
-            let refused = while_windows(Windows::Refuses(code), || replace_file(&finished, &saved)).unwrap_err();
-            assert_eq!(refused.raw_os_error(), Some(code));
-            assert_eq!(text(&saved), "old");
+        let (finished, saved) = files("refused");
+        let cases: [(&'static [i32], i32); 6] = [
+            (&[ACCESS_DENIED], ACCESS_DENIED),
+            (&[2], 2),
+            (&[32], 32),
+            (&[112], 112),
+            (&[NOT_SAME_DEVICE, ACCESS_DENIED], ACCESS_DENIED),
+            (&[NOT_SAME_DEVICE, NOT_SAME_DEVICE], NOT_SAME_DEVICE),
+        ];
+        for (codes, told) in cases {
+            let error = refused(codes, || replace_file(&finished, &saved)).unwrap_err();
+            assert_eq!(error.raw_os_error(), Some(told), "{codes:?}");
+            assert_eq!(text(&saved), "old", "{codes:?}");
         }
     }
 
     #[test]
     fn a_finished_file_that_is_gone_keeps_the_reason_of_the_refusal() {
-        let (saved, finished) = files("gone");
+        let (finished, saved) = files("gone");
         std::fs::remove_file(&finished).unwrap();
-        let refused = on_another_drive(|| replace_file(&finished, &saved)).unwrap_err();
-        assert_eq!(refused.raw_os_error(), Some(NOT_SAME_DEVICE));
+        let error = refused(&[NOT_SAME_DEVICE], || replace_file(&finished, &saved)).unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(NOT_SAME_DEVICE));
         assert_eq!(text(&saved), "old");
     }
 }

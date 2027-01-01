@@ -698,7 +698,7 @@ mod tests {
 
     #[test]
     fn files_are_saved_and_saved_again_when_windows_keeps_apps_on_another_drive() {
-        let dir = crate::replace::tests::redirected_dir("config");
+        let dir = temp_dir("another-drive");
         for email in ["first@gmail.com", "second@gmail.com"] {
             let accounts = vec![Account { email: email.into(), features: vec![] }];
             crate::replace::tests::on_another_drive(|| write_json(&dir, ACCOUNTS_FILE, &accounts)).unwrap();
@@ -772,6 +772,9 @@ mod tests {
         let settings = write_json(&dir.join("missing"), SETTINGS_FILE, &[0]).unwrap_err();
         let accounts = write_json(&dir.join("missing"), ACCOUNTS_FILE, &[0]).unwrap_err();
         assert_ne!(line(&settings), line(&accounts));
+        let refused = crate::replace::tests::refused(&[5], || write_json(&dir, SETTINGS_FILE, &[0])).unwrap_err();
+        let refused_again = crate::replace::tests::refused(&[5], || write_json(&dir, SETTINGS_FILE, &[0])).unwrap_err();
+        assert_ne!(line(&refused), line(&refused_again));
         std::fs::write(dir.join("file"), "").unwrap();
         let unknown = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();
         let unknown_again = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();

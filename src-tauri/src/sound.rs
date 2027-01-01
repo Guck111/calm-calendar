@@ -890,7 +890,7 @@ pub(crate) mod tests {
         let dir = temp_dir("another-drive");
         let picked = dir.join("mine.wav");
         std::fs::write(&picked, wav(32)).unwrap();
-        let settings = crate::replace::tests::redirected_dir("sound");
+        let settings = temp_dir("another-drive-settings");
         assert_eq!(crate::replace::tests::on_another_drive(|| store_custom(&settings, &picked)).unwrap(), "mine.wav");
         assert_eq!(load(Sound::Custom, Some("mine.wav"), &settings).unwrap().0.as_ref(), wav(32));
     }
