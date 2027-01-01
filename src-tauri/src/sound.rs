@@ -4,6 +4,7 @@
 
 use crate::config::Settings;
 use crate::error::{Error, Result};
+use crate::replace::replace_file;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -148,7 +149,7 @@ fn store_custom_within(dir: &Path, picked: &Path, max_bytes: u64) -> Result<Stri
     // written next to the file and renamed over it: a failed write leaves the sound chosen before whole
     let unfinished = dir.join(format!("{}.tmp", format.stored()));
     std::fs::write(&unfinished, bytes)?;
-    std::fs::rename(&unfinished, dir.join(format.stored()))?;
+    replace_file(&unfinished, &dir.join(format.stored()))?;
     Ok(name.to_owned())
 }
 
@@ -882,6 +883,16 @@ pub(crate) mod tests {
 
         assert_eq!(kind(store_custom(&settings, &dir.join("missing.wav"))), "other");
         assert_eq!(kind(store_custom(&settings, Path::new(".."))), "unsupported_file");
+    }
+
+    #[test]
+    fn the_users_file_is_kept_when_windows_keeps_apps_on_another_drive() {
+        let dir = temp_dir("another-drive");
+        let picked = dir.join("mine.wav");
+        std::fs::write(&picked, wav(32)).unwrap();
+        let settings = crate::replace::tests::redirected_dir("sound");
+        assert_eq!(crate::replace::tests::on_another_drive(|| store_custom(&settings, &picked)).unwrap(), "mine.wav");
+        assert_eq!(load(Sound::Custom, Some("mine.wav"), &settings).unwrap().0.as_ref(), wav(32));
     }
 
     #[test]

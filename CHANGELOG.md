@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **Signing in works when Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the app from Microsoft Store could not save your account there. The sign-in to Google ended with a message that it was not saved, and your settings and your own reminder sound were not kept either. Now they are saved on that drive too.
+
 ## 0.22.2 — 2027-01-01
 
 ### Changed

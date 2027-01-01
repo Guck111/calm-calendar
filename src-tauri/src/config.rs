@@ -10,6 +10,7 @@
 
 use crate::error::{Error, Result};
 use crate::oauth::Feature;
+use crate::replace::replace_file;
 use crate::sound::Sound;
 use crate::tray_mark::Palette;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -101,7 +102,7 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
     let mut written = std::fs::File::create(&unfinished)?;
     written.write_all(serde_json::to_string_pretty(value)?.as_bytes())?;
     written.sync_all()?;
-    std::fs::rename(&unfinished, dir.join(file))?;
+    replace_file(&unfinished, &dir.join(file))?;
     Ok(written.sync_all()?)
 }
 
@@ -693,6 +694,17 @@ mod tests {
         let settings = Settings { alerts: AlertMode::All, ..Settings::default() };
         write_json(&dir, SETTINGS_FILE, &settings).unwrap();
         assert_eq!(read_json::<Settings>(&dir, SETTINGS_FILE).unwrap().alerts, AlertMode::All);
+    }
+
+    #[test]
+    fn files_are_saved_and_saved_again_when_windows_keeps_apps_on_another_drive() {
+        let dir = crate::replace::tests::redirected_dir("config");
+        for email in ["first@gmail.com", "second@gmail.com"] {
+            let accounts = vec![Account { email: email.into(), features: vec![] }];
+            crate::replace::tests::on_another_drive(|| write_json(&dir, ACCOUNTS_FILE, &accounts)).unwrap();
+            assert_eq!(read_accounts(&dir).unwrap(), accounts);
+        }
+        assert!(!dir.join("accounts.json.tmp").exists());
     }
 
     #[test]
