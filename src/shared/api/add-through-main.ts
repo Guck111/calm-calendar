@@ -1,5 +1,5 @@
-// A new event from the widget or the quick add window. They write nothing to Google: they ask the main window, where all
-// changes of events go one after another, and wait for its answer.
+// A new event from the widget or the quick add window. They write nothing to Google: they ask the main window, where the
+// changes of one event go one after another, and wait for its answer.
 import { t } from "@/shared/i18n";
 import type { FromJson } from "@/shared/lib/json";
 import { broadcast, inTauri, subscribe } from "./bus";
