@@ -781,7 +781,7 @@ describe("a move to another calendar when an answer is lost", () => {
           form = { ...form, calendarId: pick([HOME, SPORT, TEAM]), reminders: pick<EventDraft["reminders"]>([[45], [45], [30], "default"]), startTime: pick(["10:00", "10:00", "10:30"]) };
           const requests = ["home", "sport", "team"].flatMap((name) => [`POST ${name} move`, `PATCH ${name}`, `GET ${name}`]);
           faults = press < 5 ? [[pick(requests), pick<Fault>(["lost", "never sent", "forbidden"])], [pick(requests), pick<Fault>(["lost", "never sent"])]] : [];
-          chain.push([splitRef(form.calendarId).googleId, form.reminders, [...faults]]);
+          chain.push([splitRef(form.calendarId).googleId, form.reminders, form.startTime, [...faults]]);
           const [was, emails] = [timeNow(), invitations.length];
           const error = await saveEvent(form).then(() => null, (e: AppError) => e);
           if (timeNow() === was) expect(invitations, JSON.stringify(chain)).toHaveLength(emails);
