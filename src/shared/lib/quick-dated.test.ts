@@ -49,6 +49,7 @@ describe("quick add: a number after a weekday that may be something else is read
     ["pt", "reunião sexta 13 às 18h", at(6, 13), at(6, 18)],
     ["fr", "dentiste mardi 10 à 15h", at(10, 10), at(10, 15)],
     ["pt", "reunião sexta dia 14 às 18h", at(6, 14), at(6, 18)],
+    ["pt", "reunião quarta dia 13 às 18h", at(4, 13), at(4, 18)],
     // the word of a date belongs to another one
     ["pt", "academia todo dia 9 às 18h", at(5, 9), at(5, 18)],
     ["pt", "academia todo o dia 9 às 18h", at(5, 9), at(5, 18)],

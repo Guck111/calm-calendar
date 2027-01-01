@@ -88,6 +88,6 @@ export const readDated = (phrase: string, lang: Lang, now: Date, read: (phrase: 
   const written = words.written(one.date.getDate(), one.date.getMonth() + 1);
   const result = read(`${phrase.slice(0, one.from)}${written}${phrase.slice(one.to)}`);
   if (result.allDay || result.start < now || /\d/u.test(result.title)) return null;
-  const left = read(result.title);
-  return left.allDay && left.start.getTime() === startOfDay(now).getTime() ? result : null;
+  // a weekday left in the title is a second day
+  return read(result.title).title === result.title ? result : null;
 };
