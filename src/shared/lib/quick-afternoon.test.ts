@@ -72,6 +72,15 @@ it.each<[Lang, string, Date, Date]>([
   expect(parseQuick(phrase, now, [], lang)).toMatchObject({ start, end });
 });
 
+it.each<[string, Date, boolean]>([
+  ["اجتماع بعد الظهر 6 نوفمبر", at(6, 0), true],
+  ["اجتماع بعد الظهر 6/11", at(6, 0), true],
+  ["اجتماع غدا بعد الظهر 50 دقيقة", at(5, 0), true],
+  ["اجتماع غدا بعد الظهر 3 أشخاص", at(5, 0), true],
+])("quick add in Arabic: the number of «%s» is no hour", (phrase, start, allDay) => {
+  expect(parseQuick(phrase, now, [], "ar")).toMatchObject({ start, allDay });
+});
+
 it("quick add in French: an afternoon with no hour is not noon", () => {
   expect(parseQuick("vendredi après-midi réunion", now, [], "fr")).toMatchObject({ title: "Après-midi réunion", start: at(6, 0), allDay: true });
 });
