@@ -10,6 +10,20 @@ No GitHub account, or something you would rather not post in public? In the app,
 
 Security problems are reported privately, not in an issue: see [SECURITY.md](SECURITY.md).
 
+## What the labels of a bug mean
+
+All known bugs are in the [issues](https://github.com/Guck111/calm-calendar/issues?q=is%3Aissue+is%3Aopen+label%3Abug), the ones we found ourselves too. Only security problems are kept private until the fix is out.
+
+- `priority: showstopper`: no release goes out with it. Already out: a fix is released at once.
+- `priority: high`: fixed before the next release.
+- `priority: medium`: fixed when the fix is simple, otherwise later.
+- `priority: low`: small or very rare. It stays open, and a report from you raises it.
+- `found by us`: found in a review or a test, nobody has reported it.
+- `not confirmed`: a suspicion, not checked yet.
+- `in progress`: somebody works on it now.
+
+The priority comes from two things: how bad it is (lost data first, then what reaches other people) and what has to coincide for it to happen.
+
 ## Build and test
 
 - [Building on Windows](README.md#building-on-windows)
