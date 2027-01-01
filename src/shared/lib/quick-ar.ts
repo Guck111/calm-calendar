@@ -66,7 +66,7 @@ const DUALS: [RegExp, string][] = [
 ];
 
 /** «بعد الظهر الساعة 3» is «الساعة 3 بعد الظهر» */
-const AFTERNOON_FIRST = /(بعد\s+الظهر)\s+(الساعة\s+\d{1,2}(?::\d{2})?)(?!\d)/u;
+const AFTERNOON_FIRST = /(?<![\p{L}\p{M}])(بعد\s+الظهر)\s+(الساعة\s+\d{1,2}(?::\d{2})?)(?!\d)/u;
 
 export const parseQuickAr = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
   parse(

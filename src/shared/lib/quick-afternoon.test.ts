@@ -18,7 +18,13 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["zh", "明晚7点 上课", { title: "上课", start: at(5, 19), end: at(5, 20) }],
   ["zh", "和小王明晚7点吃饭", { title: "和小王 吃饭", start: at(5, 19), end: at(5, 20) }],
   ["zh", "明晚0点 值班", { title: "值班", start: at(5, 0), end: at(5, 1) }],
+  // an hour of the night is the one that is said
+  ["zh", "明晚1点 看球", { title: "看球", start: at(5, 1), end: at(5, 2) }],
+  ["ja", "明晩1時 番組", { title: "番組", start: at(5, 1), end: at(5, 2) }],
+  ["zh", "妈妈说明晚7点吃饭", { title: "妈妈说 吃饭", start: at(5, 19), end: at(5, 20) }],
+  ["zh", "出发明早8点", { title: "出发", start: at(5, 8), end: at(5, 9) }],
   // «明» is the end of another word
+  ["zh", "清明早8点扫墓", { title: "清明早 扫墓", start: at(4, 8), end: at(4, 9) }],
   ["zh", "周五交证明早上9点", { title: "交证明", start: at(6, 9), end: at(6, 10) }],
   ["zh", "周五说明晚会流程 9点", { title: "说明晚会流程", start: at(6, 9), end: at(6, 10) }],
   ["ar", "غدا بعد الظهر الساعة 3:30 اجتماع", { title: "اجتماع", start: at(5, 15, 30), end: at(5, 16, 30) }],
@@ -45,6 +51,9 @@ it.each<[Lang, string, Date, Date]>([
   ["zh", "今晚11点到12点 聚会", at(4, 23), at(5, 0)],
   ["zh", "今晚8点到0点 值班", at(4, 20), at(5, 0)],
   ["zh", "晚上8点到0点 值班", at(4, 20), at(5, 0)],
+  ["zh", "明晚11点到1点 聚会", at(5, 23), at(6, 1)],
+  ["zh", "明晚1点到3点 看球", at(5, 1), at(5, 3)],
+  ["zh", "明晚8点到0点 值班", at(5, 20), at(6, 0)],
   // said as midnight, or a whole day
   ["zh", "上午10点到0点 值班", at(4, 10), at(5, 0)],
   ["hi", "कल सुबह 10 से 0:30 बजे ड्यूटी", at(5, 10), at(6, 0, 30)],

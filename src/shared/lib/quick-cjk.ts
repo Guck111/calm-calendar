@@ -81,16 +81,20 @@ const KANJI_NUMBER = new RegExp(
 
 export const kanjiToDigits = (s: string): string => s.replace(KANJI_NUMBER, (n) => String(kanjiNumber(n)));
 
+/** «明晚1点» is an hour of the night, and is left as it is said */
+const TOMORROW_NIGHT = 4;
+
 export const makeCjkParser = (v: CjkVocab) => {
   const rx = (body: string) => new RegExp(body, "iu");
 
-  type DateHit = { date: Date; evening?: boolean };
+  /** evening: the first hour that the evening in the day makes one of the afternoon */
+  type DateHit = { date: Date; evening?: number };
 
   const parseDate = (cut: Cut, now: Date): DateHit | null => {
     const today = startOfDay(now);
     if (cut.take(rx(v.dayAfterTomorrow))) return { date: addDays(today, 2) };
-    if (cut.take(rx(v.tonight))) return { date: today, evening: true };
-    if (cut.take(rx(v.tomorrowNight))) return { date: addDays(today, 1), evening: true };
+    if (cut.take(rx(v.tonight))) return { date: today, evening: 0 };
+    if (cut.take(rx(v.tomorrowNight))) return { date: addDays(today, 1), evening: TOMORROW_NIGHT };
     if (cut.take(rx(v.tomorrow))) return { date: addDays(today, 1) };
     if (cut.take(rx(v.today))) return { date: today };
 
@@ -142,13 +146,12 @@ export const makeCjkParser = (v: CjkVocab) => {
     return { h: Number(m[3]), m: m[5] ? 30 : Number(m[4] ?? m[6] ?? 0), part };
   };
   const to24 = (c: Clock, part: "am" | "pm" | undefined, evening: boolean): number => {
-    if (!part && evening && c.h === 0) return 0;
     if (part === "pm" || (!part && evening)) return c.h < 12 ? c.h + 12 : c.h;
     if (part === "am" && c.h === 12) return 0;
     return c.h;
   };
 
-  const parseTime = (cut: Cut, evening: boolean): TimeRange | null => {
+  const parseTime = (cut: Cut, eveningFrom = Infinity): TimeRange | null => {
     if (cut.take(rx(v.noon))) return { h: 12, m: 0 };
 
     const range = cut.take(rx(`(${TIME})\\s*${GAP}?\\s*(?:${v.rangeSep})\\s*(${TIME})`));
@@ -156,6 +159,7 @@ export const makeCjkParser = (v: CjkVocab) => {
       const a = readClock(range[1]);
       const b = readClock(range[2]);
       if (a && b) {
+        const evening = a.h >= eveningFrom;
         // «午後7時から9時»: an end without a part of day uses the same part as the start
         const h = to24(a, a.part ?? b.part, evening);
         const own = to24(b, b.part ?? a.part, evening);
@@ -170,7 +174,7 @@ export const makeCjkParser = (v: CjkVocab) => {
     if (one) {
       const c = readClock(one[0]);
       if (c) {
-        const h = to24(c, c.part, evening);
+        const h = to24(c, c.part, c.h >= eveningFrom);
         if (validTime(h, c.m)) return { h, m: c.m };
       }
     }
@@ -205,7 +209,7 @@ export const makeCjkParser = (v: CjkVocab) => {
     const cut = cutter(kanjiToDigits(input), LOOSE);
     const tags = takeTags(cut, calendars);
     const date = parseDate(cut, now);
-    const time = parseTime(cut, date?.evening ?? false);
+    const time = parseTime(cut, date?.evening);
     const duration = parseDuration(cut);
     return assemble({ title: cleanTitle(cut.text), date: date?.date ?? null, time, duration, ...tags }, now);
   };
