@@ -30,14 +30,8 @@ const refusedText = sample({
   clock: changeRefused,
   source: $accounts,
   filter: (accounts, { typed, task }) => Boolean(typed) && accounts.some((a) => a.email === task.account),
-  fn: (_, { task, changes: { title, notes, due }, error }): { task: Task; back: TaskDraft; error: AppError } => ({
-    task,
-    back: {
-      ...(title === undefined ? {} : { title }),
-      ...(notes === undefined ? {} : { notes }),
-      ...(due === undefined ? {} : { due: due ?? "" }),
-    },
-    error,
+  fn: (_, { task, changes: { completed: _ticked, due, ...texts }, error }): { task: Task; back: TaskDraft; error: AppError } => ({
+    task, back: { ...texts, ...(due === undefined ? {} : { due: due ?? "" }) }, error,
   }),
 });
 const refusedLine = sample({
@@ -82,18 +76,16 @@ export const $taskDrafts = createStore<Kept<Draft>>({})
 /** byEnter: Google may have the task already, so only the person sends it again, and leaving the line does not */
 export type TypedLine = { text: string; byEnter?: boolean };
 /** the line and the titles of refused saves after it. They come into the line one by one, each once the one before has left it */
-const lineOf = (account: string, [first, ...next]: TypedLine[]) => ({ account, ...first, next });
-const inLine = (line?: TypedLine & { next: TypedLine[] }): TypedLine[] => (line ? [{ text: line.text, byEnter: line.byEnter }, ...line.next] : []);
-export const $typedLines = createStore<Kept<TypedLine & { next: TypedLine[] }>>({})
+export const $typedLines = createStore<Kept<{ lines: TypedLine[] }>>({})
   .on(lineTyped, (all, { id, account, text }) => {
-    const [first, ...next] = inLine(all[id]);
+    const [first, ...next] = all[id]?.lines ?? [];
     const lines = text ? [{ ...first, text }, ...next] : next;
-    return lines.length ? { ...all, [id]: lineOf(account, lines) } : without(all, [id]);
+    return lines.length ? { ...all, [id]: { account, lines } } : without(all, [id]);
   })
-  .on(refusedLine, (all, { id, account, text, byEnter }) => ({ ...all, [id]: lineOf(account, [...inLine(all[id]), { text, byEnter }]) }))
+  .on(refusedLine, (all, { id, account, text, byEnter }) => ({ ...all, [id]: { account, lines: [...(all[id]?.lines ?? []), { text, byEnter }] } }))
   .on(lineLeft, (all, id) => {
-    const waiting = inLine(all[id]).filter(({ byEnter }) => byEnter);
-    return waiting.length ? { ...all, [id]: lineOf(all[id].account, waiting) } : without(all, [id]);
+    const lines = (all[id]?.lines ?? []).filter(({ byEnter }) => byEnter);
+    return lines.length ? { ...all, [id]: { ...all[id], lines } } : without(all, [id]);
   })
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);

@@ -308,8 +308,9 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
  *  behind the one in the line, it stays open with the next of them. One that Google may have added already goes again only
  *  by Enter: leaving closes the line, and the title waits in it. Going to another window leaves it as it is */
 const NewSubtask = ({ task }: { task: Task }) => {
-  const [create, close, lines, typed, left] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped, lineLeft]);
-  const { text: title = "", byEnter, next = [] } = lines[task.key] ?? {};
+  const [create, close, allLines, typed, left] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped, lineLeft]);
+  const lines = allLines[task.key]?.lines ?? [];
+  const { text: title, byEnter } = lines[0] ?? { text: "" };
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
   const sayIfCut = useCutPaste();
   const input = useRef<HTMLInputElement>(null);
@@ -324,12 +325,12 @@ const NewSubtask = ({ task }: { task: Task }) => {
     setTitle("");
   };
   const closeIfLast = () => {
-    if (next.length === 0) close(null);
+    if (lines.length < 2) close(null);
   };
   // another task opened from the widget or its day closes the line
   useEffect(() => taskOpened.watch((key) => {
     if (key === null) return;
-    [{ text: title, byEnter }, ...next].filter((line) => !line.byEnter).forEach(({ text }) => send(text));
+    lines.filter((line) => !line.byEnter).forEach(({ text }) => send(text));
     left(task.key);
   }));
   return (
@@ -370,7 +371,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const [create, lines, typed] = useUnit([taskCreated, $typedLines, lineTyped]);
-  const title = lines[list.id]?.text ?? "";
+  const title = lines[list.id]?.lines[0].text ?? "";
   const sayIfCut = useCutPaste();
   const setTitle = (text: string) => typed({ id: list.id, account: list.account, text });
   return (
