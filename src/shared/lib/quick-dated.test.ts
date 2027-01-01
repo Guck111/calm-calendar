@@ -34,6 +34,10 @@ describe("quick add: a weekday with its day of the month", () => {
     ["fr", "école le 9 à 12h", "École", at(9, 12)],
     ["es", "reunión el 9 a las 14", "Reunión", at(9, 14)],
     ["es", "reunión día 9 a las 14", "Reunión", at(9, 14)],
+    ["pt", "reunião sexta dia 13 às 14h", "Reunião", at(13, 14)],
+    ["pt", "reunião na sexta-feira, dia 13 às 14h", "Reunião", at(13, 14)],
+    ["fr", "réunion vendredi le 13 à 14h", "Réunion", at(13, 14)],
+    ["es", "reunión el viernes día 13 a las 14", "Reunión", at(13, 14)],
   ])("%s: «%s» has a word of a date", (lang, phrase, title, start) => {
     expect(read(lang, phrase)).toMatchObject({ title, start, allDay: false });
   });
@@ -44,10 +48,19 @@ describe("quick add: a number after a weekday that may be something else is read
     // in French and Portuguese it may be a range
     ["pt", "reunião sexta 13 às 18h", at(6, 13), at(6, 18)],
     ["fr", "dentiste mardi 10 à 15h", at(10, 10), at(10, 15)],
+    ["pt", "reunião sexta dia 14 às 18h", at(6, 14), at(6, 18)],
+    // the word of a date belongs to another one
+    ["pt", "academia todo dia 9 às 18h", at(5, 9), at(5, 18)],
+    ["pt", "academia todo o dia 9 às 18h", at(5, 9), at(5, 18)],
+    ["pt", "academia cada dia 9 às 18h", at(5, 9), at(5, 18)],
+    ["fr", "rappelle-le 9 à 12h", at(5, 9), at(5, 12)],
+    ["es", "curso último día 9 a las 18", at(4, 18), at(4, 19)],
     // the weekday does not fall on that day soon
     ["en", "Friday 14 at Anna's", at(6, 14), at(6, 15)],
     ["en", "Friday 14 at 8 dinner", at(6, 14), at(6, 15)],
     // the number is not beside an hour
+    ["en", "run Saturday 14 at 10 km", at(7, 14), at(7, 15)],
+    ["en", "sale Friday 13 at 20% off", at(6, 20), at(6, 21)],
     ["en", "fri 13 cinema", at(6, 13), at(6, 14)],
     ["en", "fri 13 dinner at 5 Elm Street", at(6, 13), at(6, 14)],
     // a second day
@@ -58,8 +71,12 @@ describe("quick add: a number after a weekday that may be something else is read
     expect(read(lang, phrase)).toMatchObject({ start, end });
   });
 
-  // Known and accepted: the 13th is that Friday, and nothing says that "5 Guys" is a name
-  it.each([["lunch Friday 13 at 5 Guys", at(13, 5)], ["dinner Friday 20 at 8 Hoxton Square", at(20, 8)]])("en: «%s» is taken for an hour", (phrase, start) => {
-    expect(read("en", phrase).start).toEqual(start);
+  // Known and accepted: the 13th is that Friday, and nothing says that the number after "at" is not an hour
+  it.each<[Lang, string, Date]>([
+    ["en", "lunch Friday 13 at 5 Guys", at(13, 5)],
+    ["en", "dinner Friday 20 at 8 Hoxton Square", at(20, 8)],
+    ["ru", "в пятницу 13 в 5 кабинете собрание", at(13, 5)],
+  ])("%s: «%s» is taken for an hour", (lang, phrase, start) => {
+    expect(read(lang, phrase).start).toEqual(start);
   });
 });

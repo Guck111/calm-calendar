@@ -4,6 +4,9 @@ import { betweenHs, monthsOf } from "./quick-words";
 
 const MAÑANA = "ma[ñn]ana";
 
+/** «el día», «día», «el» of a date, not of «todo el día» */
+export const ES_DATE_WORD = "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|primer|buen|medio|el)\\s+)d[ií]a|(?<!todo\\s+)el";
+
 /** from Monday */
 export const ES_WEEKDAYS = [
   "lun(?:es)?",
@@ -40,7 +43,7 @@ export const parseQuickEs = makeEuParser({
   ]),
   of: "de|del",
   // not «todo el día 14 de noviembre»
-  onDate: "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|primer|buen|medio|el)\\s+)d[ií]a|(?<!todo\\s+)el",
+  onDate: ES_DATE_WORD,
   numericDate: "slash",
   weekdays: ES_WEEKDAYS,
   on: "el|este",

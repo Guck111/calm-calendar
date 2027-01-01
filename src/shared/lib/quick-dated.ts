@@ -7,27 +7,34 @@ import { WEEKDAYS as BE_WEEKDAYS } from "./quick-be";
 import { mondayIndex, re, type QuickResult } from "./quick-core";
 import { DE_WEEKDAYS } from "./quick-de";
 import { WEEKDAYS as EN_WEEKDAYS } from "./quick-en";
-import { ES_WEEKDAYS } from "./quick-es";
+import { ES_DATE_WORD, ES_WEEKDAYS } from "./quick-es";
+import { FR_WEEKDAYS } from "./quick-fr";
+import { PT_DATE_WORD, PT_WEEKDAYS } from "./quick-pt";
 import { WEEKDAYS as RU_WEEKDAYS } from "./quick-ru";
 import { WEEKDAYS as UK_WEEKDAYS } from "./quick-uk";
 import { withoutTags } from "./quick-whole";
+import { NOT_AMOUNT } from "./quick-words";
 
 /** Pieces of regular expressions */
 type DatedWords = {
   /** from Monday */
-  weekdays?: string[];
+  weekdays: string[];
   /** before a weekday */
-  on?: string;
+  on: string;
   /** the number, its group is the day */
   number?: string;
   /** what makes a number a day with no weekday */
   dateWord?: string;
+  /** a number right after a weekday may begin a range: it is a day only after the word of a date */
+  hasRanges?: boolean;
   at: string;
   /** the date as the parser of the language reads it */
   written: (day: number, month: number) => string;
 };
 
 const NUMBER = "(\\d{1,2})";
+/** «cada dia», «segundo día» */
+const OTHER_DAY = "(?<!(?:cada|segundo)\\s+)";
 const slashed = (day: number, month: number) => `${day}/${month}`;
 const dotted = (day: number, month: number) => `${day}.${String(month).padStart(2, "0")}`;
 
@@ -43,9 +50,9 @@ const WORDS: Partial<Record<Lang, DatedWords>> = {
   uk: { weekdays: UK_WEEKDAYS, on: "[ув]", at: "об?", written: dotted },
   be: { weekdays: BE_WEEKDAYS, on: "[уўв]", at: "а", written: dotted },
   de: { weekdays: DE_WEEKDAYS, on: "(?:am|diesen|kommenden)", number: `(?:den\\s+)?${NUMBER}\\.?`, at: "um|gegen", written: (day, month) => `${day}.${month}.` },
-  es: { weekdays: ES_WEEKDAYS, on: "(?:el|este)", dateWord: "(?:el\\s+)?d[ií]a|el", at: "a\\s+las?", written: slashed },
-  fr: { dateWord: "le", at: "à", written: slashed },
-  pt: { dateWord: "(?:n?o\\s+)?dia", at: "[àa]s?", written: slashed },
+  es: { weekdays: ES_WEEKDAYS, on: "(?:el|este)", dateWord: `${OTHER_DAY}(?:${ES_DATE_WORD})`, at: "a\\s+las?", written: slashed },
+  fr: { weekdays: FR_WEEKDAYS, on: "(?:le|ce)", dateWord: "(?<!-)le", hasRanges: true, at: "à", written: slashed },
+  pt: { weekdays: PT_WEEKDAYS, on: "(?:n[ao]|nest[ae]|est[ae])", dateWord: `${OTHER_DAY}(?:${PT_DATE_WORD})`, hasRanges: true, at: "[àa]s?", written: slashed },
 };
 
 /** The next five such weekdays: nobody says "Friday 13" of a Friday further away */
@@ -59,15 +66,17 @@ const dayAhead = (now: Date, number: number, weekday?: number): Date | undefined
 
 type Found = { from: number; to: number; date: Date };
 
-const datesIn = (text: string, { weekdays = [], on = "(?!)", number = NUMBER, dateWord, at }: DatedWords, now: Date): Found[] => {
-  const before = [...weekdays.map((day) => `(?:${on}\\s+)?(?:${day})\\.?,?`), ...(dateWord ? [dateWord] : [])];
-  return before.flatMap((words, i) => {
-    const found = [...text.matchAll(new RegExp(re(`(?:${words})\\s+${number}(?=,?\\s+(?:${at})\\s+\\d)`).source, "giu"))];
-    return found.flatMap((match) => {
-      const date = dayAhead(now, Number(match[1]), i < weekdays.length ? i : undefined);
+const datesIn = (text: string, { weekdays, on, number = NUMBER, dateWord, hasRanges, at }: DatedWords, now: Date): Found[] => {
+  const between = dateWord ? `(?:(?:${dateWord})\\s+)${hasRanges ? "" : "?"}` : "";
+  const find = (words: string, weekday?: number): Found[] =>
+    [...text.matchAll(new RegExp(re(`${words}${number}(?=,?\\s+(?:${at})\\s+\\d{1,2}(?!\\d)${NOT_AMOUNT})`).source, "giu"))].flatMap((match) => {
+      const date = dayAhead(now, Number(match[1]), weekday);
       return date ? [{ from: match.index, to: match.index + match[0].length, date }] : [];
     });
-  });
+  const named = weekdays.flatMap((day, i) => find(`(?:${on}\\s+)?(?:${day})\\.?,?\\s+${between}`, i));
+  const alone = dateWord ? find(`(?:${dateWord})\\s+`) : [];
+  // «sexta dia 13» is one day and not two
+  return [...named, ...alone.filter(({ to }) => !named.some((one) => one.to === to))];
 };
 
 /** The event of a phrase with exactly one such day; null: it has none, or another day or number beside it */
