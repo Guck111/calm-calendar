@@ -284,6 +284,8 @@ export const de: Dict = {
     empty: "Keine Aufgaben",
     loadFailed: (message: string) => `Aufgaben konnten nicht geladen werden: ${message}`,
     saveFailed: (message: string) => `Aufgabe konnte nicht gespeichert werden: ${message}`,
+    textKept: (title: string, message: string) => `„${title}“ konnte nicht gespeichert werden: ${message}. Dein Text bleibt in der Aufgabe erhalten`,
+    mayBeAdded: (message: string) => `${message}. Die Aufgabe wurde möglicherweise hinzugefügt: Sieh in der Liste nach, bevor du es noch einmal versuchst`,
     pasteCut: (max: number) => `Google speichert hier höchstens ${max} Zeichen: Das Ende des eingefügten Textes wurde abgeschnitten`,
     noCalendar: "In diesem Konto gibt es keinen Kalender, in den du Termine eintragen kannst",
   },

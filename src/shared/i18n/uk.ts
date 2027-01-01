@@ -304,6 +304,8 @@ export const uk: Dict = {
     empty: "Завдань немає",
     loadFailed: (message: string) => `Не вдалося завантажити завдання: ${message}`,
     saveFailed: (message: string) => `Не вдалося зберегти завдання: ${message}`,
+    textKept: (title: string, message: string) => `Не вдалося зберегти «${title}»: ${message}. Набране залишилося в завданні`,
+    mayBeAdded: (message: string) => `${message}. Завдання могло додатися: подивіться у списку, перш ніж пробувати знову`,
     pasteCut: (max: number) => `Google зберігає тут не більше ${max} символів: кінець вставленого тексту обрізано`,
     noCalendar: "У цьому обліковому записі немає календаря, куди можна додати подію",
   },

@@ -1,7 +1,9 @@
-// What is typed in the tasks and not saved yet. An expired sign-in takes the lists off the panel, and the editor with
-// them: the text waits here, and the task opens with it again once its account is read after the next sign-in.
-import { createEvent, createStore, sample } from "effector";
+// What is typed in the tasks and not saved yet. A save that failed gives its text back, and the task opens with it again.
+// An expired sign-in takes the lists off the panel, and the editor with them: the text waits here until the account is
+// read after the next sign-in.
+import { createEvent, createStore, sample, type Event, type EventCallable, type Store } from "effector";
 import { taskKey, type Task, type TaskChanges } from "@/shared/api/tasks";
+import type { AppError } from "@/shared/api/types";
 import { $accounts } from "./auth";
 import { createTaskFx, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
 import { $collapsedTaskLists, $newSubtaskOf, $openTask, $taskAccounts, $tasks, expanded, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
@@ -25,28 +27,27 @@ const without = <T>(all: Record<string, T>, keys: string[]) => Object.fromEntrie
 const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
   Object.fromEntries(Object.entries(all).filter(([, x]) => accounts.some((a) => a.email === x.account)));
 
-/** A save that found the sign-in expired gives its text back, unless the account signed out meanwhile. A field that a
+/** A save that failed gives its text back, unless the account signed out meanwhile. A field that a
  *  later change of the task has already changed is not given back: the later one is newer */
 const refusedText = sample({
   clock: patchTaskFx.fail,
   source: { accounts: $accounts, newest: $newest },
-  filter: ({ accounts }, { params, error }) =>
-    Boolean(params.typed) && error.kind === "not_signed_in" && accounts.some((a) => a.email === params.task.account),
-  fn: ({ newest }, { params: { task, changes: { title, notes, due }, version } }): { task: Task; back: TaskDraft } => {
+  filter: ({ accounts }, { params }) => Boolean(params.typed) && accounts.some((a) => a.email === params.task.account),
+  fn: ({ newest }, { params: { task, changes: { title, notes, due }, version }, error }): { task: Task; back: TaskDraft; error: AppError } => {
     const back = {
       ...(title === undefined ? {} : { title }),
       ...(notes === undefined ? {} : { notes }),
       ...(due === undefined ? {} : { due: due ?? "" }),
     };
     const later = Object.entries(newest[task.key]).filter(([, changed]) => changed > version);
-    return { task, back: without(back as Record<string, string>, later.map(([field]) => field)) };
+    return { task, back: without(back as Record<string, string>, later.map(([field]) => field)), error };
   },
 });
 const refusedLine = sample({
   clock: createTaskFx.fail,
   source: $accounts,
-  filter: (accounts, { params, error }) => error.kind === "not_signed_in" && accounts.some((a) => a.email === params.list.account),
-  fn: (_, { params: { list, title, parent } }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title }),
+  filter: (accounts, { params }) => accounts.some((a) => a.email === params.list.account),
+  fn: (_, { params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error }),
 });
 
 type Draft = { typed: TaskDraft; back?: TaskDraft };
@@ -118,3 +119,17 @@ const back = sample({
 $away.on(back, (away, { read }) => away.filter((a) => !read.includes(a)));
 sample({ clock: back.filterMap(({ task }) => task), target: taskResumed });
 sample({ clock: back.filterMap(({ line }) => line), target: subtaskResumed });
+
+/** A refused text is seen again at once, unless another task or line is open: then it waits in its own. After an expired
+ *  sign-in there is no place for it until the next read */
+const openAgain = (refused: Event<{ id: string; error: AppError }>, $typed: Store<Record<string, unknown>>, $open: Store<string | null>, target: EventCallable<string>) =>
+  sample({
+    clock: refused,
+    source: { typed: $typed, open: $open, tasks: $tasks },
+    filter: ({ typed, open, tasks }, { id, error }) =>
+      error.kind !== "not_signed_in" && open === null && id in typed && tasks.some((x) => x.key === id && !x.completed),
+    fn: (_, { id }) => id,
+    target,
+  });
+openAgain(refusedText.map(({ task, error }) => ({ id: task.key, error })), $taskDrafts, $openTask, taskResumed);
+openAgain(refusedLine, $typedLines, $newSubtaskOf, subtaskResumed);

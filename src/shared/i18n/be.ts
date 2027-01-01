@@ -352,6 +352,8 @@ export const be: Dict = {
     empty: "Задач няма",
     loadFailed: (message: string) => `Не ўдалося загрузіць задачы: ${message}`,
     saveFailed: (message: string) => `Не ўдалося захаваць задачу: ${message}`,
+    textKept: (title: string, message: string) => `Не ўдалося захаваць «${title}»: ${message}. Набранае засталося ў задачы`,
+    mayBeAdded: (message: string) => `${message}. Задача магла дадацца: паглядзіце ў спісе, перш чым спрабаваць зноў`,
     pasteCut: (max: number) => `Google захоўвае тут не больш за ${max} сімвалаў: канец устаўленага тэксту абрэзаны`,
     noCalendar: "У гэтым уліковым запісе няма календара, куды можна дадаць падзею",
   },

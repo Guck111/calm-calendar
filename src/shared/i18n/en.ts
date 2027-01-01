@@ -285,6 +285,10 @@ export const en: Dict = {
     empty: "No tasks",
     loadFailed: (message: string) => `Couldn't load tasks: ${message}`,
     saveFailed: (message: string) => `Couldn't save the task: ${message}`,
+    /** typed in an open task and not saved; message: why */
+    textKept: (title: string, message: string) => `Couldn't save “${title}”: ${message}. What you typed is kept in the task`,
+    /** the answer to a new task was lost; message: why */
+    mayBeAdded: (message: string) => `${message}. The task may have been added: look in the list before you try again`,
     /** a field of a task takes no more than Google keeps */
     pasteCut: (max: number) => `Google keeps ${max} characters here: the end of the pasted text was cut off`,
     noCalendar: "This account has no calendar you can add events to",

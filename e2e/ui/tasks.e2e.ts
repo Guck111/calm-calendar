@@ -425,6 +425,30 @@ test("without a network a tick goes back and the reason is shown", async ({ page
   await expect(mine.locator("details summary")).toHaveText(t.tasks.completed(1));
 });
 
+test("without a network what was typed in a task and in the line of a new one stays, and goes with the next try", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const outage = (kind: string) => page.evaluate((v) => ((globalThis as unknown as { calmMock: { outage: string } }).calmMock.outage = v), kind);
+  const notes = mine.getByRole("textbox", { name: t.tasks.notes });
+  const line = mine.getByRole("textbox", { name: t.tasks.add });
+  await outage("network");
+  await mine.getByRole("button", { name: "Call the bank", exact: true }).click();
+  await notes.fill("Ask Anna");
+  await mine.getByRole("button", { name: t.common.save }).click();
+  await expect(page.getByText(t.tasks.textKept("Call the bank", t.errors.network))).toBeVisible();
+  await expect(notes).toHaveValue("Ask Anna");
+  await page.keyboard.press("Escape");
+  await line.fill("Water the plants");
+  await line.press("Enter");
+  await expect(page.getByText(t.tasks.mayBeAdded(t.errors.network))).toBeVisible();
+  await expect(line).toHaveValue("Water the plants");
+  await expect(line).toBeFocused();
+  await outage("");
+  await line.press("Enter");
+  await expect(line).toHaveValue("");
+  await expect.poll(() => openTitles(page, "My Tasks")).toContain("Water the plants");
+});
+
 test("Ctrl+K: \"Tasks\" opens the tasks in the panel", async ({ page, t }) => {
   await openApp(page);
   await page.keyboard.press("Control+k");

@@ -2,9 +2,12 @@
 // and goes to Google after; a refusal puts the screen back and says why.
 import { createEffect, createEvent, createStore, combine, merge, sample, type Effect, type Event } from "effector";
 import { clearCompleted, createTask, deleteTask, moveTask, patchTask, taskKey, type Task, type TaskChanges, type TaskList, type TaskPlace } from "@/shared/api/tasks";
+import { overLimit } from "@/shared/api/bridge";
+import { answerLost } from "@/shared/api/create-once";
 import type { AppError } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { isTemp, lastOpenSubtask, nesting } from "@/shared/lib/tasks";
+import { titleOf } from "@/shared/lib/title";
 import { actionFailed, actionStarted } from "./events";
 import { sessionLost } from "./auth";
 import { $taskLists, $tasks, accountGone, isGone, taskAdded, taskReplaced, taskSet, tasksRemoved, tasksRestored } from "./tasks";
@@ -38,12 +41,14 @@ export const deleteTaskFx = createEffect<Task, void, AppError>(deleteTask);
 export const clearCompletedFx = createEffect<Task[], void, AppError>(clearCompleted);
 
 /** Google's refusal of a change says why only while the account of the task is still signed in */
-const refusedWhileSignedIn = <P, D>(fx: Effect<P, D, AppError>, accountOf: (params: P) => string) =>
+const refusedWhileSignedIn = <P, D>(
+  fx: Effect<P, D, AppError>, accountOf: (params: P) => string, text = ({ message }: AppError, _: P) => t.tasks.saveFailed(message),
+) =>
   sample({
     clock: fx.fail,
     source: $taskLists,
     filter: (lists, { params }) => lists.some((x) => x.account === accountOf(params)),
-    fn: (_, { error }) => t.tasks.saveFailed(error.message),
+    fn: (_, { params, error }) => text(error, params),
     target: actionFailed,
   });
 
@@ -159,7 +164,8 @@ const lastChangeAnswered = sample({
 sample({ clock: lastChangeAnswered, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
 sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });
-refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account);
+refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account, ({ message }, { task, typed }) =>
+  typed ? t.tasks.textKept(titleOf(task), message) : t.tasks.saveFailed(message));
 
 // --- creating ---
 
@@ -195,7 +201,10 @@ sample({
 sample({ clock: creation, target: createTaskFx });
 sample({ clock: createTaskFx.done, fn: ({ params, result }) => ({ key: params.tempKey, task: result }), target: taskReplaced });
 sample({ clock: createTaskFx.fail, fn: ({ params }) => [params.tempKey], target: tasksRemoved });
-refusedWhileSignedIn(createTaskFx, ({ list }) => list.account);
+/** Google may have added the task though its answer did not come. Too many requests is a refusal */
+const mayBeAdded = (e: AppError): boolean => answerLost(e) && !overLimit(e);
+refusedWhileSignedIn(createTaskFx, ({ list }) => list.account, (e) => (mayBeAdded(e) ? t.tasks.mayBeAdded : t.tasks.saveFailed)(e.message));
+export const creationUnanswered = createTaskFx.failData.filter({ fn: mayBeAdded });
 
 // --- moving under another task and out ---
 

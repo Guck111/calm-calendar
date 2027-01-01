@@ -284,6 +284,8 @@ export const fr: Dict = {
     empty: "Aucune tâche",
     loadFailed: (message: string) => `Impossible de charger les tâches : ${message}`,
     saveFailed: (message: string) => `Impossible d’enregistrer la tâche : ${message}`,
+    textKept: (title: string, message: string) => `Impossible d’enregistrer « ${title} » : ${message}. Votre texte est conservé dans la tâche`,
+    mayBeAdded: (message: string) => `${message}. La tâche a peut-être été ajoutée : regardez dans la liste avant de réessayer`,
     pasteCut: (max: number) => `Google conserve ici ${max} caractères au plus : la fin du texte collé a été coupée`,
     noCalendar: "Ce compte n’a aucun agenda où ajouter des événements",
   },
