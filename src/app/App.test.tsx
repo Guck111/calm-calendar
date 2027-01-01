@@ -2,7 +2,6 @@
 // The main window with its real parts: what it shows for each sign-in state, and its timers, bus messages and hotkeys.
 // Replaced are Rust, the messages between windows, the statistics and what jsdom lacks
 import { setCurrent } from "@/shared/api/active-account";
-import { written as change } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,11 +11,12 @@ import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
 import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
-import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
+import { actionFailed, refreshRequested, reloadRequested } from "@/model/events";
 import { quickFocusRequested } from "@/model/quick";
 import { $ratingState } from "@/model/rating";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
 import { taskDragStarted } from "@/model/task-drag";
+import { quickAsked } from "@/model/quick";
 import { $tasks, taskOpened } from "@/model/tasks";
 import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
 import { tasksShareAsked } from "@/model/tasks-shared";
@@ -737,18 +737,12 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("reads all again after a change in the settings, and only the calendar of an event created in a small window", async () => {
+  it("reads all again after a change in the settings", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { reloadRequested, rereadRequested, calendarsTouched });
+    const calls = watch(scope, { reloadRequested });
     show(scope);
     send("events-changed");
     expect(calls).toEqual([["reloadRequested", undefined]]);
-    calls.length = 0;
-    send("events-changed", { calendarId: "work" });
-    expect(calls).toEqual([
-      ["calendarsTouched", { calendarIds: ["work"] }],
-      ["rereadRequested", undefined],
-    ]);
   });
 
   it("reads the events of the small windows on screen, sends them when asked, and reads all again when one asks for it", async () => {
@@ -766,7 +760,7 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("goes on for the small windows when the calendar fails to draw: reads again, sends them the events, takes their changes", async () => {
+  it("goes on for the small windows when the calendar fails to draw: reads again, sends them the events, adds what they ask for", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const scope = await signedInApp();
@@ -774,17 +768,17 @@ describe("messages from other windows", () => {
     vi.stubGlobal("ResizeObserver", undefined);
     renderIn(scope, <ErrorBoundary><App /></ErrorBoundary>);
     expect(screen.getByRole("alert").textContent).toContain("Restart window");
-    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, eventsChanged, viewChanged });
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, quickAsked, viewChanged });
     send("windows-shown", { widget: true, agenda: false, number: 1 });
     send("events-asked", {});
-    const written = change({ calendarId: MINE, raw: { id: "e" } });
-    send("events-written", written);
+    const asked = { id: "e1", at: 0, draft: DRAFT };
+    send("event-asked", asked);
     act(() => void vi.advanceTimersByTime(5 * 60_000));
     fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
     expect(calls).toEqual([
       ["windowsShown", { widget: true, agenda: false, number: 1 }],
       ["scheduleAsked", {}],
-      ["eventsChanged", written],
+      ["quickAsked", asked],
       ["refreshRequested", undefined],
     ]);
   });
@@ -867,13 +861,13 @@ describe("messages from other windows", () => {
     expect(asked()).toBe(1);
   });
 
-  it("takes an event written in a small window as Google answered with it", async () => {
+  it("adds an event the widget or the quick add window asks for", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { eventsChanged });
+    const calls = watch(scope, { quickAsked });
     show(scope);
-    const written = change({ calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } });
-    send("events-written", written);
-    expect(calls).toEqual([["eventsChanged", written]]);
+    const asked = { id: "e1", at: 0, draft: DRAFT };
+    send("event-asked", asked);
+    expect(calls).toEqual([["quickAsked", asked]]);
   });
 
   it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {
@@ -929,7 +923,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-asked", "events-changed", "events-written", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "update-found", "windows-shown"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-asked", "events-asked", "events-changed", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "update-found", "windows-shown"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

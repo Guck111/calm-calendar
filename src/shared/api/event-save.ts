@@ -108,8 +108,9 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft)).catch((e: unknown) => {
       const error = toAppError(e);
-      // refused now, an earlier try may still have made it
-      throw draft.creation?.calendarId === draft.calendarId || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
+      // refused now, an earlier try may still have made it; an id alone was given by a small window
+      const isTriedBefore = draft.creation?.calendarId === draft.calendarId && draft.creation.tried.length > 0;
+      throw isTriedBefore || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
     });
     return {};
   }

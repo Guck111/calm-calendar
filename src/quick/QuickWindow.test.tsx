@@ -5,9 +5,9 @@ import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef } from "@/shared/api/ref";
 import type { AuthStatus, Calendar } from "@/shared/api/types";
-import { setLang, t } from "@/shared/i18n";
+import { setLang } from "@/shared/i18n";
 import { CALENDARS, ME, MINE, SHARED } from "@/ui/app-scope.test-utils";
-import { addedIn, addQuickly, created, FAILURES, hourFrom, quickLine as line } from "@/ui/quick-add.test-utils";
+import { addedIn, addQuickly, besideMain, created, FAILURES, hourFrom, quickLine as line } from "@/ui/quick-add.test-utils";
 import { askScheduleFx, askTasksFx, fetchStatusFx } from "@/widget/model";
 import { schedule } from "@/widget/schedule.test-utils";
 import { QuickWindow } from "./QuickWindow";
@@ -28,8 +28,9 @@ vi.mock("@/shared/api/bus", async (real) => ({
   },
   openMain: mocks.openMain,
   broadcast: mocks.broadcast,
-  subscribe: (name: string, handler: () => void) => {
+  subscribe: (name: string, handler: () => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
+    listening?.();
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -47,6 +48,7 @@ beforeEach(() => {
   setLang("en");
   mocks.tauri = true;
   mocks.google.mockReset().mockImplementation(created);
+  mocks.broadcast.mockImplementation(besideMain(mocks.listeners));
 });
 afterEach(() => {
   cleanup();
@@ -137,26 +139,24 @@ describe("quick add window", () => {
     expect(line().closest("div")?.className).toContain("popup");
   });
 
-  it("Enter creates in a writable calendar, tells the calendar window and hides", async () => {
+  it("Enter has the main window add to a writable calendar, and hides", async () => {
     await show({ calendars: [CALENDARS.find((c) => c.id === SHARED) as Calendar, ...CALENDARS] });
     addQuickly();
     await flush();
     expect(addedIn(mocks.google.mock.calls)).toEqual([[MINE, "Gym", ...hourFrom(new Date(2026, 10, 12, 19))]]);
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { calendarId: MINE });
-    expect(mocks.track).toHaveBeenCalledWith("event_created", { via: "quick_add" });
+    // counted by the main window
+    expect(mocks.track).not.toHaveBeenCalled();
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
 
-  it.each(FAILURES)("an event that %s keeps the window open; the calendar hears of it when it may be there", async (_, answer, times) => {
+  it.each(FAILURES)("an event that %s keeps the window open and the line in it, with the reason", async (_, answer, reason) => {
     mocks.google.mockRejectedValue(answer);
     await show();
     addQuickly();
     await flush();
-    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
-    expect(mocks.track).not.toHaveBeenCalled();
     expect(mocks.invoke).not.toHaveBeenCalledWith("hide_quick");
     expect(line().value).toBe("tomorrow 7pm gym");
-    expect(screen.getByText(times > 0 ? t.errors.mayBeAdded(answer.message) : answer.message)).toBeTruthy();
+    expect(screen.getByText(reason)).toBeTruthy();
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form and hides", async () => {
