@@ -132,9 +132,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - With "Quiet sounds" on, letting go of an event or a task now sounds like a drop of water.
-> - On Windows 11, the icon by the clock should no longer hide after a Store update. This time it hides once more: drag it back to the clock.
-> - If a series was moved on another device while you were editing one of its events, saving now says that the series has changed.
+> - Signing in to Google now works when Windows keeps apps on a drive other than C:. Your account, settings and your own reminder sound are saved.
+> - If your account was not saved before, sign in once more after this update.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -240,9 +239,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - С «Тихими звуками» отпущенное событие или задача теперь звучит как капля воды.
-> - В Windows 11 значок у часов больше не должен прятаться после обновления из Store. В этот раз он спрячется ещё раз: перетащите его обратно к часам.
-> - Если серию перенесли на другом устройстве, пока вы меняли одно из её событий, при сохранении приложение теперь так и говорит: серия изменилась.
+> - Вход в Google теперь работает и тогда, когда Windows хранит приложения не на диске C:. Аккаунт, настройки и свой звук напоминания сохраняются.
+> - Если раньше аккаунт не сохранялся, войдите ещё раз после этого обновления.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -348,9 +346,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - З «Тихими звуками» відпущена подія чи завдання тепер звучить як крапля води.
-> - У Windows 11 значок біля годинника більше не має ховатися після оновлення зі Store. Цього разу він сховається ще раз: перетягніть його назад до годинника.
-> - Якщо серію перенесли на іншому пристрої, поки ви змінювали одну з її подій, під час збереження застосунок тепер так і каже: серія змінилася.
+> - Вхід у Google тепер працює й тоді, коли Windows зберігає застосунки не на диску C:. Обліковий запис, налаштування та власний звук нагадування зберігаються.
+> - Якщо раніше обліковий запис не зберігався, увійдіть ще раз після цього оновлення.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -456,9 +453,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - З «Ціхімі гукамі» адпушчаная падзея ці задача цяпер гучыць як кропля вады.
-> - У Windows 11 значок ля гадзінніка больш не павінен хавацца пасля абнаўлення са Store. Гэтым разам ён схаваецца яшчэ раз: перацягніце яго назад да гадзінніка.
-> - Калі серыю перанеслі на іншай прыладзе, пакуль вы мянялі адну з яе падзей, пры захаванні праграма цяпер так і кажа: серыя змянілася.
+> - Уваход у Google цяпер працуе і тады, калі Windows захоўвае праграмы не на дыску C:. Уліковы запіс, налады і ўласны гук напаміну захоўваюцца.
+> - Калі раней уліковы запіс не захоўваўся, увайдзіце яшчэ раз пасля гэтага абнаўлення.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -564,9 +560,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Con «Sonidos suaves», al soltar un evento o una tarea ahora suena una gota de agua.
-> - En Windows 11, el icono junto al reloj ya no debería ocultarse tras una actualización de la Store. Esta vez se ocultará una vez más: arrástralo de nuevo junto al reloj.
-> - Si una serie se movió en otro dispositivo mientras editabas uno de sus eventos, al guardar, la aplicación ahora dice que la serie ha cambiado.
+> - Iniciar sesión con Google ahora funciona también cuando Windows guarda las aplicaciones en una unidad que no es C:. Se guardan tu cuenta, los ajustes y tu propio sonido de recordatorio.
+> - Si antes no se guardaba tu cuenta, vuelve a iniciar sesión después de esta actualización.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -672,9 +667,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Avec « Sons discrets », lâcher un événement ou une tâche fait maintenant le bruit d’une goutte d’eau.
-> - Sous Windows 11, l’icône près de l’horloge ne devrait plus se cacher après une mise à jour du Store. Cette fois, elle se cache encore : faites-la glisser près de l’horloge.
-> - Si une série a été déplacée sur un autre appareil pendant que vous modifiiez l’un de ses événements, l’application indique maintenant à l’enregistrement que la série a changé.
+> - La connexion à Google fonctionne désormais aussi quand Windows place les applications sur un autre lecteur que C:. Votre compte, vos paramètres et votre propre son de rappel sont enregistrés.
+> - Si votre compte n’était pas enregistré avant, connectez-vous encore une fois après cette mise à jour.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -780,9 +774,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Com “Sons discretos”, soltar um evento ou uma tarefa agora soa como uma gota d’água.
-> - No Windows 11, o ícone ao lado do relógio não deve mais se esconder depois de uma atualização da Store. Desta vez ele se esconde de novo: arraste-o de volta para perto do relógio.
-> - Se uma série foi movida em outro dispositivo enquanto você editava um dos eventos dela, ao salvar o app agora avisa que a série mudou.
+> - O login com o Google agora funciona também quando o Windows guarda os aplicativos em uma unidade diferente de C:. Sua conta, as configurações e seu próprio som de lembrete são salvos.
+> - Se antes sua conta não era salva, faça login mais uma vez depois desta atualização.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -888,9 +881,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Mit „Leise Töne“ klingt das Loslassen eines Termins oder einer Aufgabe jetzt wie ein Wassertropfen.
-> - Unter Windows 11 sollte sich das Symbol neben der Uhr nach einem Store-Update nicht mehr verstecken. Diesmal passiert es noch einmal: Zieh es zurück neben die Uhr.
-> - Wurde eine Serie auf einem anderen Gerät verschoben, während du einen ihrer Termine bearbeitet hast, sagt die App jetzt beim Speichern, dass sich die Serie geändert hat.
+> - Die Anmeldung bei Google klappt jetzt auch, wenn Windows Apps auf einem anderen Laufwerk als C: speichert. Dein Konto, die Einstellungen und dein eigener Erinnerungston werden gespeichert.
+> - Wurde dein Konto bisher nicht gespeichert, melde dich nach diesem Update noch einmal an.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -996,9 +988,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 「控えめなサウンド」がオンのとき、予定やタスクを離すと水滴の音がするようになりました。
-> - Windows 11 では、Store の更新後に時計の横のアイコンが隠れなくなるはずです。今回はもう一度隠れるので、時計の横へドラッグして戻してください。
-> - 繰り返しの予定の 1 つを編集中に、別のデバイスでその繰り返しが移動された場合、変更されたことを保存時に表示するようになりました。
+> - Windows がアプリを C: 以外のドライブに保存している場合も、Google にログインできるようになりました。アカウント、設定、自分で選んだ通知音が保存されます。
+> - これまでアカウントが保存されなかった場合は、この更新の後にもう一度ログインしてください。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1104,9 +1095,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ‘잔잔한 효과음’을 켜면 이제 일정이나 할 일을 놓을 때 물방울 소리가 납니다.
-> - Windows 11에서는 Store 업데이트 뒤에 시계 옆 아이콘이 더 이상 숨지 않을 것입니다. 이번에는 한 번 더 숨으니 시계 옆으로 다시 끌어다 놓으세요.
-> - 반복 일정 중 하나를 수정하는 동안 다른 기기에서 반복 일정이 옮겨졌다면, 이제 저장할 때 반복 일정이 변경되었다고 알려 줍니다.
+> - 이제 Windows가 앱을 C: 이외의 드라이브에 저장하는 경우에도 Google 로그인이 됩니다. 계정, 설정, 직접 고른 알림 소리가 저장됩니다.
+> - 이전에 계정이 저장되지 않았다면 이번 업데이트 후 한 번 더 로그인하세요.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1212,9 +1202,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 开启“轻柔音效”后，现在松开活动或任务时会发出水滴声。
-> - 在 Windows 11 上，时钟旁的图标在 Store 更新后应该不会再被隐藏。这次它还会隐藏一次：请把它拖回时钟旁。
-> - 如果在你编辑重复活动中的某一次时，该重复活动在另一台设备上被移动，现在保存时应用会提示它已更改。
+> - 当 Windows 把应用保存在 C: 以外的驱动器时，现在也可以登录 Google 了。账号、设置和你自选的提醒声音都会保存。
+> - 如果之前账号没有保存成功，请在这次更新后重新登录一次。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1320,9 +1309,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - "हल्की आवाज़ें" चालू होने पर इवेंट या टास्क छोड़ने पर अब पानी की बूँद जैसी आवाज़ आती है।
-> - Windows 11 पर घड़ी के पास वाला आइकन अब Store अपडेट के बाद नहीं छिपना चाहिए। इस बार यह एक बार और छिपेगा: इसे वापस घड़ी के पास खींच लाएँ।
-> - अगर आपके किसी शृंखला का इवेंट बदलते समय वह शृंखला दूसरे डिवाइस पर खिसका दी गई हो, तो अब सहेजने पर ऐप बताता है कि शृंखला बदल गई है।
+> - अब Google में साइन इन तब भी काम करता है, जब Windows ऐप्स को C: के बजाय किसी दूसरी ड्राइव पर रखता है। आपका खाता, सेटिंग और आपकी चुनी हुई रिमाइंडर की ध्वनि सहेजी जाती हैं।
+> - अगर पहले आपका खाता सहेजा नहीं गया था, तो इस अपडेट के बाद एक बार फिर साइन इन करें।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1428,9 +1416,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - مع تشغيل «أصوات هادئة»، صار إفلات حدث أو مهمة يُصدر صوت قطرة ماء.
-> - في Windows 11 ينبغي ألا تختفي الأيقونة بجانب الساعة بعد تحديث المتجر. هذه المرة ستختفي مرة أخرى: اسحبها إلى جانب الساعة.
-> - إذا نُقلت سلسلة على جهاز آخر وأنت تعدّل أحد أحداثها، يخبرك التطبيق الآن عند الحفظ بأن السلسلة تغيّرت.
+> - يعمل تسجيل الدخول إلى Google الآن حتى عندما يحفظ Windows التطبيقات على محرك أقراص غير C:. يُحفظ حسابك وإعداداتك وصوت التذكير الذي اخترته.
+> - إذا لم يكن حسابك يُحفظ من قبل، فسجّل الدخول مرة أخرى بعد هذا التحديث.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1536,9 +1523,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - "মৃদু শব্দ" চালু থাকলে ইভেন্ট বা টাস্ক ছেড়ে দিলে এখন পানির ফোঁটার মতো শব্দ হয়।
-> - Windows 11-এ Store আপডেটের পর ঘড়ির পাশের আইকন আর লুকানোর কথা নয়। এবার আরেকবার লুকাবে: টেনে আবার ঘড়ির পাশে আনুন।
-> - কোনো সিরিজের ইভেন্ট সম্পাদনার সময় অন্য ডিভাইসে সিরিজটি সরানো হলে, সংরক্ষণ করার সময় অ্যাপ এখন জানায় যে সিরিজটি বদলে গেছে।
+> - Windows যখন অ্যাপ C: ছাড়া অন্য ড্রাইভে রাখে, তখনও এখন Google-এ সাইন ইন করা যায়। আপনার অ্যাকাউন্ট, সেটিংস আর রিমাইন্ডারের নিজের শব্দ সংরক্ষিত হয়।
+> - আগে অ্যাকাউন্ট সংরক্ষিত না হয়ে থাকলে এই আপডেটের পরে আরেকবার সাইন ইন করুন।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
