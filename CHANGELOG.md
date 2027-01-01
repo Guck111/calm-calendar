@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **The log is kept when it is full and Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the log of the app from Microsoft Store took no new lines after it grew to 1 MB, so it could not help to find a later problem. In rare cases the app did not open at all because of it. Now a new log is started, as on drive C:.
+
 ## 0.22.3 — 2027-01-01
 
 ### Fixed
