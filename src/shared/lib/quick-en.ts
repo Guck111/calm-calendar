@@ -37,7 +37,7 @@ const MONTHS = monthsOf([
 ]);
 const MONTH = `(${MONTHS.name})\\.?`;
 /** Monday first */
-const WEEKDAYS = [
+export const WEEKDAYS = [
   "mon(?:day)?",
   "tue(?:s(?:day)?)?",
   "wed(?:nesday)?",

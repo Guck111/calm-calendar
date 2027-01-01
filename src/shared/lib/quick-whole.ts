@@ -80,7 +80,7 @@ const expressionsIn = (text: string, words: WholeWords, now: Date, lang: Lang): 
 };
 
 /** the phrase without its tags, every other character at its place */
-const withoutTags = (text: string): string => text.replace(/(?:^|\s)[#@]\S+/gu, (tag) => " ".repeat(tag.length));
+export const withoutTags = (text: string): string => text.replace(/(?:^|\s)[#@]\S+/gu, (tag) => " ".repeat(tag.length));
 
 const replaced = (text: string, { from, to, day }: Expression, clock: string): string =>
   [text.slice(0, from), day, clock, text.slice(to).replace(MARK_AFTER, "")].map((piece) => piece.trim()).filter(Boolean).join(" ");

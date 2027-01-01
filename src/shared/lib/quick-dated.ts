@@ -1,0 +1,84 @@
+// A day of the month right before an hour: "Friday 13 at 8", when that Friday is the 13th, and «dia 9 às 14h». It is given to
+// the parser as a date, when the phrase has no other day and no number that nothing explains. In French and Portuguese
+// «sexta 13 às 18h» may be a range, so there only a word of a date makes a number a day.
+import type { Lang } from "@/shared/i18n";
+import { addDays, startOfDay } from "./date";
+import { WEEKDAYS as BE_WEEKDAYS } from "./quick-be";
+import { mondayIndex, re, type QuickResult } from "./quick-core";
+import { DE_WEEKDAYS } from "./quick-de";
+import { WEEKDAYS as EN_WEEKDAYS } from "./quick-en";
+import { ES_WEEKDAYS } from "./quick-es";
+import { WEEKDAYS as RU_WEEKDAYS } from "./quick-ru";
+import { WEEKDAYS as UK_WEEKDAYS } from "./quick-uk";
+import { withoutTags } from "./quick-whole";
+
+/** Pieces of regular expressions */
+type DatedWords = {
+  /** from Monday */
+  weekdays?: string[];
+  /** before a weekday */
+  on?: string;
+  /** the number, its group is the day */
+  number?: string;
+  /** what makes a number a day with no weekday */
+  dateWord?: string;
+  at: string;
+  /** the date as the parser of the language reads it */
+  written: (day: number, month: number) => string;
+};
+
+const NUMBER = "(\\d{1,2})";
+const slashed = (day: number, month: number) => `${day}/${month}`;
+const dotted = (day: number, month: number) => `${day}.${String(month).padStart(2, "0")}`;
+
+const WORDS: Partial<Record<Lang, DatedWords>> = {
+  en: {
+    weekdays: EN_WEEKDAYS,
+    on: "(?:on|this|next)",
+    number: `(?:the\\s+)?${NUMBER}(?:st|nd|rd|th)?`,
+    at: "at",
+    written: (day, month) => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]} ${day}`,
+  },
+  ru: { weekdays: RU_WEEKDAYS, on: "во?", at: "в", written: dotted },
+  uk: { weekdays: UK_WEEKDAYS, on: "[ув]", at: "об?", written: dotted },
+  be: { weekdays: BE_WEEKDAYS, on: "[уўв]", at: "а", written: dotted },
+  de: { weekdays: DE_WEEKDAYS, on: "(?:am|diesen|kommenden)", number: `(?:den\\s+)?${NUMBER}\\.?`, at: "um|gegen", written: (day, month) => `${day}.${month}.` },
+  es: { weekdays: ES_WEEKDAYS, on: "(?:el|este)", dateWord: "(?:el\\s+)?d[ií]a|el", at: "a\\s+las?", written: slashed },
+  fr: { dateWord: "le", at: "à", written: slashed },
+  pt: { dateWord: "(?:n?o\\s+)?dia", at: "[àa]s?", written: slashed },
+};
+
+/** The next five such weekdays: nobody says "Friday 13" of a Friday further away */
+const WEEKDAY_DAYS = 7 * 5;
+const MONTH_DAYS = 62;
+
+const dayAhead = (now: Date, number: number, weekday?: number): Date | undefined =>
+  Array.from({ length: weekday === undefined ? MONTH_DAYS : WEEKDAY_DAYS }, (_, i) => addDays(startOfDay(now), i)).find(
+    (day) => day.getDate() === number && (weekday === undefined || mondayIndex(day) === weekday),
+  );
+
+type Found = { from: number; to: number; date: Date };
+
+const datesIn = (text: string, { weekdays = [], on = "(?!)", number = NUMBER, dateWord, at }: DatedWords, now: Date): Found[] => {
+  const before = [...weekdays.map((day) => `(?:${on}\\s+)?(?:${day})\\.?,?`), ...(dateWord ? [dateWord] : [])];
+  return before.flatMap((words, i) => {
+    const found = [...text.matchAll(new RegExp(re(`(?:${words})\\s+${number}(?=,?\\s+(?:${at})\\s+\\d)`).source, "giu"))];
+    return found.flatMap((match) => {
+      const date = dayAhead(now, Number(match[1]), i < weekdays.length ? i : undefined);
+      return date ? [{ from: match.index, to: match.index + match[0].length, date }] : [];
+    });
+  });
+};
+
+/** The event of a phrase with exactly one such day; null: it has none, or another day or number beside it */
+export const readDated = (phrase: string, lang: Lang, now: Date, read: (phrase: string) => QuickResult): QuickResult | null => {
+  const words = WORDS[lang];
+  const [one, ...others] = words ? datesIn(withoutTags(phrase), words, now) : [];
+  if (!words || !one || others.length) return null;
+
+  const written = words.written(one.date.getDate(), one.date.getMonth() + 1);
+  const result = read(`${phrase.slice(0, one.from)}${written}${phrase.slice(one.to)}`);
+  if (result.allDay || result.start < now || /\d/u.test(result.title)) return null;
+  const left = read(result.title);
+  return left.allDay && left.start.getTime() === startOfDay(now).getTime() ? result : null;
+};

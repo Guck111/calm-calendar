@@ -38,7 +38,7 @@ const MONTHS = monthsOf([
   "грудня/4|грудень/4",
 ]);
 /** from Monday */
-const WEEKDAYS = [
+export const WEEKDAYS = [
   "пн|пон(?:еділ(?:ок|ка))?",
   "вт|вів(?:тор(?:ок|ка))?",
   "ср|серед[аиу]?",

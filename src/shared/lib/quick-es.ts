@@ -4,6 +4,17 @@ import { betweenHs, monthsOf } from "./quick-words";
 
 const MAÑANA = "ma[ñn]ana";
 
+/** from Monday */
+export const ES_WEEKDAYS = [
+  "lun(?:es)?",
+  "mar(?:tes)?",
+  "mi[ée]rcoles|mi[ée]",
+  "jue(?:ves)?",
+  "vie(?:rnes)?",
+  "s[áa]bado|s[áa]b",
+  "domingo|dom",
+];
+
 export const parseQuickEs = makeEuParser({
   today: "hoy",
   // «de la mañana», «por la mañana» mean morning, not "tomorrow"
@@ -31,15 +42,7 @@ export const parseQuickEs = makeEuParser({
   // not «todo el día 14 de noviembre»
   onDate: "(?<!todo\\s+)el\\s+d[ií]a|(?<!(?:último|primer|buen|medio|el)\\s+)d[ií]a|(?<!todo\\s+)el",
   numericDate: "slash",
-  weekdays: [
-    "lun(?:es)?",
-    "mar(?:tes)?",
-    "mi[ée]rcoles|mi[ée]",
-    "jue(?:ves)?",
-    "vie(?:rnes)?",
-    "s[áa]bado|s[áa]b",
-    "domingo|dom",
-  ],
+  weekdays: ES_WEEKDAYS,
   on: "el|este",
   nextBefore: "pr[óo]xim[oa]",
   nextAfter: "que\\s+viene",
