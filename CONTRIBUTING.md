@@ -12,17 +12,18 @@ Security problems are reported privately, not in an issue: see [SECURITY.md](SEC
 
 ## What the labels of a bug mean
 
-All known bugs are in the [issues](https://github.com/Guck111/calm-calendar/issues?q=is%3Aissue+is%3Aopen+label%3Abug), the ones we found ourselves too. Only security problems are kept private until the fix is out.
+All known bugs are in the [issues](https://github.com/Guck111/calm-calendar/issues?q=is%3Aissue+is%3Aopen+label%3Abug), including those found in our own reviews and tests. Only security problems are kept private until the fix is out.
 
-- `priority: showstopper`: no release goes out with it. Already out: a fix is released at once.
+- `priority: showstopper`: no release goes out with it. If it is already out, a separate release with the fix follows as soon as it is ready.
 - `priority: high`: fixed before the next release.
 - `priority: medium`: fixed when the fix is simple, otherwise later.
-- `priority: low`: small or very rare. It stays open, and a report from you raises it.
+- `priority: low`: a trifle, or something very rare with no data at risk. It stays open, and a report from you raises it.
 - `found by us`: found in a review or a test, nobody has reported it.
 - `not confirmed`: a suspicion, not checked yet.
-- `in progress`: somebody works on it now.
 
-The priority comes from two things: how bad it is (lost data first, then what reaches other people) and what has to coincide for it to happen.
+The status of an issue says how far it is: `Backlog` is known, `Todo` comes next, `In progress` and `In review` are being fixed.
+
+The priority comes from two things: how bad it is (lost data first, then what reaches other people) and how many things have to go wrong at once for it to happen.
 
 ## Build and test
 

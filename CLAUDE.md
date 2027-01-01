@@ -27,7 +27,7 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 
 ## Documents
 
-- `docs/features.md`: what the app does. `docs/regression.md`: every check before a release. Both are long: search for the section. A changed feature updates both and "Unreleased" in `CHANGELOG.md`. Bugs: GitHub Issues, labels in `CONTRIBUTING.md`; work on a bug starts with `in progress` on its card and ends with `Fixes #n` in the PR.
+- `docs/features.md`: what the app does. `docs/regression.md`: every check before a release. Both are long: search for the section. A changed feature updates both and "Unreleased" in `CHANGELOG.md`. Bugs: GitHub Issues, labels in `CONTRIBUTING.md`. Work on a bug with a card starts with its status `In progress` (`gh api -X PATCH repos/Guck111/calm-calendar/issues/<n> -f status="In progress"`); the PR says `Fixes #n`, or `Part of #n` when a person reported the bug or only a part is fixed.
 - `README.md`, "Checks": how each kind of test runs. `docs/security-operations.md`: releases and incidents. A link to the Store for people (post, README, site) always names its channel: `https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=<channel>` (`telegram`, `github`, `reddit`, `website`).
 
 ## Language
