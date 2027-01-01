@@ -108,7 +108,7 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const rest = replaced(text, one, "");
   const bare = read(rest);
   // a number in the title may be an hour that nobody marked, and a day in it is the second one
-  const isOnlyTime = bare.allDay && !hasTimeWords(rest, words, lang) && !/\d/u.test(bare.title) && isNothing(read(bare.title), today);
+  const isOnlyTime = bare.allDay && !hasTimeWords(rest, words, lang) && !/\d/u.test(bare.title) && read(bare.title).title === bare.title;
   if (one.needsDay && isNothing(bare, today) && !(words.today && pattern(words.today, lang).test(rest))) return null;
   if (!isOnlyTime || (one.moment && !isNothing(bare, today))) return null;
 
