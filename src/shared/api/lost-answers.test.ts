@@ -446,6 +446,19 @@ describe("'this and following' when an answer is lost", () => {
     expect(invitations).toHaveLength(1);
   });
 
+  it("the answer, the call and the guests' rights of the series changed before the second save: the new series takes them", async () => {
+    const asked = (responseStatus: string, more: Partial<Stored>) => calendars.home.set("s", { ...series(), attendees: [GUEST, { email: ME, self: true, responseStatus }], ...more });
+    const call = (conferenceId: string) => ({ conferenceData: { conferenceId, entryPoints: [{ uri: `https://meet.google.com/${conferenceId}` }] } });
+    asked("needsAction", call("old"));
+    faults = [["POST home", "lost"]];
+    const next = await left(occurrence({ guests: undefined }), "following");
+    asked("accepted", { ...call("new"), guestsCanInviteOthers: false });
+    await again(next);
+    const made = live("home").find(({ id }) => id !== "s") as Stored;
+    expect(made).toMatchObject({ ...call("new"), guestsCanInviteOthers: false });
+    expect((made.attendees as Attendee[]).find(({ email }) => email === ME)?.responseStatus).toBe("accepted");
+  });
+
   it("the old series was shortened and only the answer is lost: the save is done", async () => {
     faults = [["PATCH home", "lost"]];
     expect(await saveEditedEvent(occurrence(), "following")).toEqual({ newSeries: true });
@@ -1071,8 +1084,12 @@ describe("a change of an event when its answer is lost", () => {
       "%s is cancelled by then: the person is told that, not to open it again", async (_, over, message) => {
         faults = [["PATCH home", "lost"]];
         const next = { ...(await left({ ...later(), ...over })), startTime: "15:00", endTime: "16:00" };
-        calendars.home.set("e", { ...event(), status: "cancelled" });
+        calendars.home.set("e", { ...event(), ...over, status: "cancelled" });
+        const told: EventsChanged[] = [];
+        const off = onEventsChanged((change) => told.push(change));
         expect((await failed(next)).message).toBe(message);
+        off();
+        expect(told.flatMap(({ goes }) => goes)).toMatchObject([{ calendarId: HOME, id: "e" }]);
       });
 
     it("whatever is typed, lost, cancelled or changed by a colleague: what ends as saved is in Google, and no lost change stays in silence", async () => {
@@ -1216,6 +1233,62 @@ describe("a new event saved again and again", () => {
     log = [];
     await saveEvent(third);
     expect(log).toEqual(["POST home", "GET home"]);
+  });
+
+  it("the correction is lost, the form is closed, and the event on the screen is dragged to the same time: no second email", async () => {
+    faults = [["POST home", "lost"], ["PATCH home", "lost"]];
+    await failed({ ...(await left(draft())), startTime: "17:00", endTime: "18:00" });
+    log = [];
+    await moveEvent(draft({ id: live("home")[0].id, originalCalendarId: HOME, startTime: "17:00", endTime: "18:00" }) as EventDraft & { id: string });
+    expect(log).toEqual(["GET home"]);
+    expect(invitations).toHaveLength(2);
+  });
+
+  it("whatever is created, saved again, closed, dragged and edited while answers are lost: one event, no email about what is there already", async () => {
+    let seed = 23;
+    const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
+    const at = (hour: number) => ({ startTime: `${hour}:00`, endTime: `${hour + 1}:00` });
+    const states = () => JSON.stringify(live("home"));
+    let lostEdits = 0;
+    for (let run = 0; run < 1500; run++) {
+      forgetMovesOfOthers([]);
+      calendars.home = new Map();
+      const chain: unknown[] = [];
+      let form: EventDraft | undefined = draft(at(10));
+      /** the event as the screen has it: after a lost answer it may be behind Google */
+      let seen: EventDraft | undefined;
+      const read = () => {
+        const [stored] = live("home");
+        if (!stored) return;
+        const now = draft({ id: stored.id, originalCalendarId: HOME, title: stored.summary as string, ...at(new Date((stored.start as EventTime).dateTime as string).getUTCHours()) });
+        seen = { ...now, baseline: bodyBaseline(now) };
+      };
+      for (let step = 0; step < 8; step++) {
+        const asked = pick(["save", "save", "close", "drag", "open", "read"]);
+        const change = { ...at(pick([10, 12, 17])), title: pick(["Dinner", "Doctor"]) };
+        faults = [pick<[string, Fault]>([["POST home", "lost"], ["PATCH home", "lost"], ["PATCH home", "lost"], ["PATCH home", "never sent"], ["GET home", "never sent"], ["none", "lost"]])];
+        const [was, emails] = [states(), invitations.length];
+        let write: Promise<unknown> | undefined;
+        if (asked === "save" && form) {
+          form = { ...form, ...change };
+          write = saveEvent(form);
+        } // not under the open form of the same event: then the same time is asked for twice, and both are answered
+        else if (asked === "drag" && seen && !form?.id && seen.startTime !== change.startTime) write = moveEvent({ ...seen, startTime: change.startTime, endTime: change.endTime } as EventDraft & { id: string });
+        else if (asked === "close") form = undefined;
+        else if (asked === "open" && !form) form = seen;
+        else if (asked === "read") read();
+        const error = await write?.then(() => null, (e: AppError) => e);
+        chain.push({ asked, change, fault: faults, error: error?.kind, google: live("home").map(({ summary, start }) => [summary, start]) });
+        if (write && !error) {
+          read();
+          if (asked === "save") form = undefined;
+        } else if (error?.draft && form && asked === "save") form = { ...form, ...error.draft };
+        if (error && asked !== "save") lostEdits++;
+        expect(live("home").length, JSON.stringify(chain)).toBeLessThan(2);
+        expect(invitations.length > emails, JSON.stringify(chain)).toBe(states() !== was);
+      }
+    }
+    expect(lostEdits).toBeGreaterThan(100);
   });
 
   it("what was changed on the phone meanwhile stays, when the form did not change it", async () => {

@@ -3,7 +3,6 @@
 import { isTransient, overLimit, toAppError, type HttpMethod } from "./bridge";
 import { withCallSite } from "./invoke";
 import type { FullEvent } from "./google-events";
-import { notInGoogle } from "./repeated-save";
 import type { AppError, Creation, EventDraft } from "./types";
 
 type Body = Record<string, unknown>;
@@ -74,8 +73,12 @@ const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Ful
   }
 };
 
+/** What is done with the event an earlier request made */
+type Seen = { look: () => (event: FullEvent) => void; lacks: (event: FullEvent, body: Body) => Body };
+
 /** @param look called before Google is asked for an event of an earlier request; what it returns is told of that event when
  *  it is as it is to be: no request brings it then
+ *  @param lacks the part of a correction the event does not have: the last of the earlier requests may have made it
  *  @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
  *  @returns id of the event */
 export const createOnce = async (
@@ -83,7 +86,7 @@ export const createOnce = async (
   creation: Creation,
   body: Body,
   query: Query | undefined,
-  look: () => (event: FullEvent) => void,
+  { look, lacks }: Seen,
   idsLeft = creation.tried.length,
 ): Promise<string> => {
   const { id, calendarId, tried } = creation;
@@ -99,10 +102,9 @@ export const createOnce = async (
   const made = await madeBefore(send, creation);
   if (!made) {
     if (!idsLeft) throw taken;
-    return createOnce(send, { ...creation, id: nextId(id) }, body, query, look, idsLeft - 1);
+    return createOnce(send, { ...creation, id: nextId(id) }, body, query, { look, lacks }, idsLeft - 1);
   }
-  // the last of the earlier requests may have done it already
-  const changed = notInGoogle(made, changedSince(tried, body));
+  const changed = lacks(made, changedSince(tried, body));
   if (Object.keys(changed).length) {
     await send(calendarId, "PATCH", `/${id}`, "conferenceData" in changed ? { conferenceDataVersion: "1", ...query } : query, changed);
   } else found(made);

@@ -1,14 +1,12 @@
 // A change of one event, however many times it is asked for. Its answer may be lost after Google applied it: the next change
 // of that event, from the form, by a drag or an answer to an invitation, reads it first and sends only what it lacks.
-import { toAppError } from "./bridge";
 import type { Write } from "./changes";
-import { answerLost } from "./create-once";
 import { getEvent, one } from "./event-requests";
 import type { FullEvent } from "./google-events";
 import { notInGoogle } from "./repeated-save";
 import { seriesChanged } from "./series/opened-day";
 import type { AppError } from "./types";
-import { isUnanswered, noteUnanswered } from "./write-queue";
+import { isUnanswered } from "./write-queue";
 import { t } from "@/shared/i18n";
 
 type Body = Record<string, unknown>;
@@ -35,10 +33,5 @@ export const changeOnce = async (write: Write, { calendarId, id, query, body, kn
       return event;
     }
   }
-  try {
-    return await send<FullEvent>(calendarId, "PATCH", one(id), query, left);
-  } catch (e) {
-    if (answerLost(toAppError(e))) noteUnanswered(calendarId, id);
-    throw e;
-  }
+  return send<FullEvent>(calendarId, "PATCH", one(id), query, left);
 };

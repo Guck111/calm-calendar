@@ -7,7 +7,6 @@ import { currentCalendar, getEvent } from "./event-requests";
 import { changedFields, cleanAttachment, eventBody, type FullEvent, REMIND_IN_QUIET_KEY, TRAVEL_KEY } from "./google-events";
 import { addressOf, guestsNowIn, keptInGoogle, openedGuests } from "./guest-lists";
 import { notInGoogle } from "./repeated-save";
-import { dayAlive } from "./series/opened-day";
 import { openedDayNow } from "./series/read";
 import type { AppError, Attendee, EventDraft, EventTime } from "./types";
 import { t } from "@/shared/i18n";
@@ -51,8 +50,7 @@ export const unlessPutBack = async (write: Write, draft: EventDraft): Promise<vo
 
   const calendarId = await currentCalendar(draft);
   const found = write.look(calendarId);
-  const read = getEvent(calendarId, (await openedDayNow(draft))?.id ?? (draft.id as string));
-  const event = unlessCancelled(write, calendarId, await (draft.recurringEventId ? dayAlive(read) : read));
+  const event = unlessCancelled(write, calendarId, await getEvent(calendarId, (await openedDayNow(draft))?.id ?? (draft.id as string)));
   const isAsOpened =
     Object.keys(notInGoogle(asInForm(event, opened), Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&
     hidden.every((key) => hiddenIn(event, key) === hiddenIn(opened, key)) &&
