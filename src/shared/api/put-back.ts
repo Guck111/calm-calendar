@@ -23,12 +23,13 @@ const hiddenIn = (fields: Body, key: string): number =>
   Number((fields[HIDDEN] as FullEvent["extendedProperties"])?.private?.[key] ?? 0);
 
 /** The guests the lost save added, took out or made optional, and the form has again as it was opened */
-const guestsBack = (opened: Attendee[], sent: Attendee[], asked: Attendee[]): { guest: string; wasThere: boolean }[] => {
-  const [before, then, now] = [opened, sent, asked].map(guestsIn);
-  return [...new Set([...before, ...then])].filter((guest) => before.has(guest) !== then.has(guest) && before.has(guest) === now.has(guest))
-    .map((guest) => ({ guest, wasThere: before.has(guest) }));
+const guestsBack = (opened: Attendee[], sent: Attendee[], asked: Attendee[]): Attendee[] =>
+  [...opened, ...sent].filter((a) => placeOf(opened, a) !== placeOf(sent, a) && placeOf(opened, a) === placeOf(asked, a));
+/** undefined: not among the guests */
+const placeOf = (guests: Attendee[], guest: Attendee): "optional" | "required" | undefined => {
+  const found = guests.find((a) => addressOf(a) === addressOf(guest));
+  return found && (found.optional ? "optional" : "required");
 };
-const guestsIn = (guests: Attendee[]): Set<string> => new Set(guests.map((a) => `${addressOf(a)} ${Boolean(a.optional)}`));
 
 /** The event as the form has it: texts without the spaces around, a time without a zone in the one the form took for it */
 const asInForm = (event: FullEvent, opened: Body): FullEvent => {
@@ -54,7 +55,7 @@ export const unlessPutBack = async (write: Write, draft: EventDraft): Promise<vo
   const isAsOpened =
     Object.keys(notInGoogle(asInForm(event, opened), Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&
     hidden.every((key) => hiddenIn(event, key) === hiddenIn(opened, key)) &&
-    guests.every(({ guest, wasThere }) => guestsIn(event.attendees ?? []).has(guest) === wasThere);
+    guests.every((guest) => placeOf(event.attendees ?? [], guest) === placeOf(openedGuests(draft), guest));
   if (isAsOpened) return;
   // the next form is to open with what Google has
   found(event);

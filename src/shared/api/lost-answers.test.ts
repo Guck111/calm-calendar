@@ -901,6 +901,17 @@ describe("a change of an event when its answer is lost", () => {
       expect(log).toEqual(["GET home"]);
     });
 
+  it("a day cancelled by then goes from the screen when the form asks again", async () => {
+    faults = [["PATCH home", "lost"]];
+    const next = await left({ ...later(), recurringEventId: "s", originalStart: at(15) });
+    calendars.home.set("e", { ...event(), recurringEventId: "s", status: "cancelled" });
+    const told: EventsChanged[] = [];
+    const off = onEventsChanged((change) => told.push(change));
+    expect(await failed(next)).toMatchObject({ kind: "series_changed" });
+    off();
+    expect(told.flatMap(({ goes }) => goes)).toMatchObject([{ calendarId: HOME, id: "e" }]);
+  });
+
   it("a day of a series that was moved has another id since: the drag is refused as a change of the series, and the old day goes from the screen", async () => {
     faults = [["PATCH home", "lost"]];
     const day = { ...later(), recurringEventId: "s", originalStart: at(15) };
@@ -1018,6 +1029,13 @@ describe("a change of an event when its answer is lost", () => {
       const next = await left({ ...before, baseline: bodyBaseline(before), guests: [BORIS] });
       await saveEvent({ ...next, guests: [], title: "Doctor" });
       expect(event()).toMatchObject({ summary: "Doctor" });
+    });
+
+    it("a guest added and taken back, whom a colleague made optional meanwhile, is still there: nothing is sent", async () => {
+      faults = [["PATCH home", "lost"]];
+      const next = await left({ ...opened(), guests: [ANNA, BORIS] });
+      calendars.home.set("e", { ...event(), attendees: [ANNA, { ...BORIS, optional: true }] });
+      expect(await failed({ ...next, guests: [ANNA], title: "Doctor" })).toEqual(unsure);
     });
 
     it("a guest made optional again, by Cancel: Google has them as required, and nothing is sent", async () => {

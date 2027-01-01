@@ -1,7 +1,7 @@
 // Saves an event: from the form, and by a quick change without it.
 import { t } from "@/shared/i18n";
 import { toAppError } from "./bridge";
-import { changeOnce } from "./change-once";
+import { changeOnce, unlessCancelled } from "./change-once";
 import { inOneMessage, type Write } from "./changes";
 import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
@@ -139,7 +139,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   const day = await dayAlive(openedDayNow(draft));
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
-    const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id)) : getEvent(calendarId, id));
+    const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id).then((now) => unlessCancelled(write, calendarId, now))) : getEvent(calendarId, id));
     // read here: a failed read is no lost save
     const known = changed.attendees || isUnanswered(id) ? await read() : undefined;
     const attendees = known?.attendees;
