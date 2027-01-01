@@ -33,7 +33,7 @@ const hasGuestsOf = (event: FullEvent, draft: EventDraft, { sent, asked }: { sen
 
 /** The event as the form has it: texts without the spaces around, a time without a zone in the one the form took for it */
 const asInForm = (event: FullEvent, opened: Body): FullEvent => {
-  const inZone = (bound: "start" | "end"): EventTime => ({ timeZone: (opened[bound] as EventTime | undefined)?.timeZone, ...event[bound] });
+  const inZone = (bound: "start" | "end"): EventTime => ({ timeZone: (opened[bound] as EventTime).timeZone, ...event[bound] });
   return { ...event, summary: event.summary?.trim(), location: event.location?.trim(), description: event.description?.trim(), start: inZone("start"), end: inZone("end") };
 };
 

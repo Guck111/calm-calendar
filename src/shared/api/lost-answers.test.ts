@@ -1213,6 +1213,17 @@ describe("a new event saved again and again", () => {
     expect(log).toEqual(["POST home", "GET home"]);
   });
 
+  it("what was changed on the phone meanwhile stays, when the form did not change it", async () => {
+    faults = [["POST home", "lost"]];
+    const next = await left(draft({ addMeet: true }));
+    const [made] = live("home");
+    const onPhone = { location: "Hall", start: { dateTime: "2026-11-11T12:00:00.000Z", timeZone: "UTC" }, end: { dateTime: "2026-11-11T13:00:00.000Z", timeZone: "UTC" } };
+    calendars.home.set(made.id, { ...made, ...onPhone, conferenceData: undefined });
+    await saveEvent({ ...next, title: "Doctor" });
+    expect((googleRequest.mock.calls.at(-1) as unknown[])[4]).toEqual({ summary: "Doctor" });
+    expect(live("home")).toMatchObject([{ summary: "Doctor", ...onPhone }]);
+  });
+
   it("a drag of the event waits for a correction on its way: the later choice stays", async () => {
     faults = [["POST home", "lost"]];
     const first = await left(draft());
