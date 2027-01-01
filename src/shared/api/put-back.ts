@@ -23,7 +23,7 @@ const hiddenIn = (fields: Body, key: string): number =>
 
 /** the guests the lost save added or took out: Google has each of them as the form has */
 const hasGuestsOf = (event: FullEvent, draft: EventDraft, { sent, asked }: { sent: Body; asked: Body }): boolean => {
-  const addresses = (guests: unknown) => new Set((guests as Attendee[] | undefined ?? []).map(addressOf));
+  const addresses = (guests: unknown) => new Set((guests as Attendee[]).map(addressOf));
   const [before, then, now] = [openedGuests(draft), sent[GUESTS], asked[GUESTS]].map(addresses);
   const merged = addresses(guestsNowIn(draft, keptInGoogle(draft, asked, event.attendees), event.attendees)[GUESTS]);
   return [...before, ...then].every((address) => before.has(address) === then.has(address) || merged.has(address) === now.has(address));
@@ -36,19 +36,18 @@ const trimmed = (event: FullEvent): FullEvent => ({
 
 /** @throws when a field put back since a save without an answer is not in Google as the form was opened */
 export const unlessPutBack = async ({ look }: Write, draft: EventDraft): Promise<void> => {
-  if (!draft.id || !draft.unanswered) return;
   const sent = parsed(draft.unanswered);
   const asked = eventBody(draft);
   const changed = changedFields(asked, draft.baseline);
   const opened: Body = { recurrence: [], ...parsed(draft.baseline) };
-  const guestsDiffer = GUESTS in sent && JSON.stringify(asked[GUESTS]) !== draft.unanswered[GUESTS];
-  const hidden = [TRAVEL_KEY, REMIND_IN_QUIET_KEY].filter((key) => hiddenIn(sent, key) !== hiddenIn(opened, key) && hiddenIn(asked, key) === hiddenIn(opened, key));
+  const guestsDiffer = GUESTS in sent && JSON.stringify(asked[GUESTS]) !== JSON.stringify(sent[GUESTS]);
+  const hidden = [TRAVEL_KEY, REMIND_IN_QUIET_KEY].filter((key) => HIDDEN in sent && hiddenIn(sent, key) !== hiddenIn(opened, key) && hiddenIn(asked, key) === hiddenIn(opened, key));
   const back = Object.keys(sent).filter((field) => field !== GUESTS && field !== HIDDEN && !(field in changed));
   if (!guestsDiffer && !hidden.length && !back.length) return;
 
   const calendarId = await currentCalendar(draft);
   const found = look(calendarId);
-  const read = getEvent(calendarId, draft.id);
+  const read = getEvent(calendarId, draft.id as string);
   const event = unlessCancelled(await (draft.recurringEventId ? dayAlive(read) : read));
   const isAsOpened =
     Object.keys(notInGoogle(trimmed(event), Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&

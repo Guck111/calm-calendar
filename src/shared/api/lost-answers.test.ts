@@ -980,6 +980,35 @@ describe("a change of an event when its answer is lost", () => {
       expect(event().attendees).toEqual([ANNA, VERA]);
     });
 
+    it.each<[string, Partial<Stored>, Partial<EventDraft>, Partial<EventDraft>]>([
+      ["a guest a colleague took out", { attendees: [] }, { guests: [ANNA, BORIS] }, { guests: [ANNA] }],
+      ["an event without a title", { summary: undefined }, { title: "Doctor" }, { title: "" }],
+      ["spaces around a place", { location: " Hall " }, { location: "Yard" }, { location: "Hall" }],
+      ["spaces around a description", { description: " Bring it \n" }, { description: "No" }, { description: "Bring it" }],
+      ["a hidden field of another app", { extendedProperties: { private: { other: "1" } } }, marked(true, opened()), marked(false, opened())],
+      ["a shared field of another app", { extendedProperties: { shared: { other: "1" } } }, marked(true, opened()), marked(false, opened())],
+    ])("%s is no doubt either: the rest is saved", async (_, stored, asked, back) => {
+      calendars.home.set("e", { ...event(), ...stored });
+      faults = [["PATCH home", "never sent"]];
+      const before = { ...opened(), title: stored.summary === undefined && "summary" in stored ? "" : "Dentist", location: String(stored.location ?? ""), description: String(stored.description ?? "") };
+      const next = await left({ ...before, baseline: bodyBaseline(before), ...asked });
+      await saveEvent({ ...next, ...back, colorId: "5" });
+      expect(event().colorId).toBe("5");
+    });
+
+    it("a travel time the lost save did not touch is no field put back", async () => {
+      const before = { ...opened(), travelMinutes: 30 };
+      faults = [["PATCH home", "lost"]];
+      await saveEvent(await left({ ...before, baseline: bodyBaseline(before), title: "Doctor" }));
+      expect(log).toEqual(["PATCH home", "GET home"]);
+    });
+
+    it("the same mark asked for again is no field put back", async () => {
+      faults = [["PATCH home", "lost"]];
+      await saveEvent(await left(marked(true, opened())));
+      expect(log).toEqual(["PATCH home", "GET home"]);
+    });
+
     it("the read of the guests failed, so nothing was sent: put back, nothing is asked and nobody gets an email", async () => {
       faults = [["GET home", "never sent"]];
       const error = await failed({ ...later(), guests: [ANNA, BORIS] });
