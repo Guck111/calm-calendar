@@ -43,6 +43,11 @@ describe("quick add: a weekday with its day of the month", () => {
   });
 });
 
+it("quick add: a calendar between the weekday and its date is kept", () => {
+  const calendars = [{ id: "work", name: "Work" }];
+  expect(parseQuick("Friday #work 13 at 8 dinner", now, calendars, "en")).toMatchObject({ title: "Dinner", start: at(13, 8), calendarId: "work" });
+});
+
 describe("quick add: a number after a weekday that may be something else is read as before", () => {
   it.each<[Lang, string, Date, Date]>([
     // in French and Portuguese it may be a range
@@ -61,6 +66,7 @@ describe("quick add: a number after a weekday that may be something else is read
     ["en", "Friday 14 at 8 dinner", at(6, 14), at(6, 15)],
     // the number is not beside an hour
     ["en", "run Saturday 14 at 10 km", at(7, 14), at(7, 15)],
+    ["en", "run Saturday 14 at 10.50 km", at(7, 10, 50), at(7, 11, 50)],
     ["en", "sale Friday 13 at 20% off", at(6, 20), at(6, 21)],
     ["en", "fri 13 cinema", at(6, 13), at(6, 14)],
     ["en", "fri 13 dinner at 5 Elm Street", at(6, 13), at(6, 14)],

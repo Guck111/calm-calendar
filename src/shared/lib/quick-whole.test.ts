@@ -50,6 +50,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["en", "dinner on friday at 10 at night", "Dinner", at(6, 22)],
     ["en", "Dec 5 at 3 in the afternoon dentist", "Dentist", at(5, 15, 0, 12)],
     ["de", "Kino Samstagabend um 7", "Kino", at(7, 19)],
+    ["de", "Kino am Samstagabend um 7", "Kino", at(7, 19)],
     ["de", "Kino Freitag Abend um 8 Uhr", "Kino", at(6, 20)],
     ["de", "Arzt morgen Nachmittag um 3", "Arzt", at(5, 15)],
     ["de", "Arzt morgen früh um 9", "Arzt", at(5, 9)],
@@ -67,6 +68,8 @@ describe("quick add: an hour with its part of the day", () => {
     ["ru", "завтра в 9 часов врач", "Врач", at(5, 9)],
     ["ru", "завтра в 3 часа врач", "Врач", at(5, 3)],
     ["ru", "сегодня в 18 часов ужин", "Ужин", at(4, 18)],
+    ["ru", "в среду в 18 часов ужин", "Ужин", at(4, 18)],
+    ["ru", "4 ноября в 18 часов ужин", "Ужин", at(4, 18)],
     ["uk", "завтра о 9 годині лікар", "Лікар", at(5, 9)],
     ["be", "заўтра а 9 гадзіне доктар", "Доктар", at(5, 9)],
   ])("%s: «%s» is the hour as it is said", (...phrase) => isRead(phrase));
@@ -86,7 +89,25 @@ describe("quick add: an hour with its part of the day", () => {
   });
 });
 
+it("quick add: a calendar and a place inside a time expression are kept", () => {
+  const calendars = [{ id: "work", name: "Work" }];
+  expect(parseQuick("dinner tomorrow evening #work @Office at 8", now, calendars, "en")).toMatchObject({
+    title: "Dinner", start: at(5, 20), calendarId: "work", location: "Office",
+  });
+});
+
 describe("quick add: a time counted from now", () => {
+  it("is that many minutes away, also over a change of the clock", () => {
+    const hour = 3_600_000;
+    const hours = Array.from({ length: 366 * 24 }, (_, i) => new Date(Date.UTC(2026, 0, 1, i, 45, 12)));
+    const changes = hours.filter((moment) => moment.getTimezoneOffset() !== new Date(moment.getTime() + hour).getTimezoneOffset());
+    const moments = [hours[0], ...changes.flatMap((change) => [-hour, 0, hour].map((shift) => new Date(change.getTime() + shift)))];
+    for (const moment of moments) {
+      const { start, end } = read("en", "call in 30 minutes", moment);
+      expect([start.getTime() - moment.getTime(), end.getTime() - start.getTime()]).toEqual([30 * 60_000 - 12_000, hour]);
+    }
+  });
+
   it.each<Case>([
     ["en", "call in 30 min", "Call", at(4, 10, 30)],
     ["en", "in 2 hours call Ola", "Call Ola", at(4, 12)],
@@ -194,6 +215,7 @@ describe("quick add: with more than one whole time expression the phrase is read
 
   it.each<[Lang, string]>([
     ["en", "report in 2 hours tomorrow"],
+    ["en", "wednesday call in 24 hours"],
     ["en", "train in 1 hour and 20 minutes"],
     ["en", "in 1 hour 20 minutes train"],
     ["en", "in an hour and a half lunch"],

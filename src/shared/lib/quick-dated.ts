@@ -12,7 +12,7 @@ import { FR_WEEKDAYS } from "./quick-fr";
 import { PT_DATE_WORD, PT_WEEKDAYS } from "./quick-pt";
 import { WEEKDAYS as RU_WEEKDAYS } from "./quick-ru";
 import { WEEKDAYS as UK_WEEKDAYS } from "./quick-uk";
-import { withoutTags } from "./quick-whole";
+import { tagsOf, withoutTags } from "./quick-whole";
 import { NOT_AMOUNT } from "./quick-words";
 
 /** Pieces of regular expressions */
@@ -69,7 +69,7 @@ type Found = { from: number; to: number; date: Date };
 const datesIn = (text: string, { weekdays, on, number = NUMBER, dateWord, hasRanges, at }: DatedWords, now: Date): Found[] => {
   const between = dateWord ? `(?:(?:${dateWord})\\s+)${hasRanges ? "" : "?"}` : "";
   const find = (words: string, weekday?: number): Found[] =>
-    [...text.matchAll(new RegExp(re(`${words}${number}(?=,?\\s+(?:${at})\\s+\\d{1,2}(?!\\d)${NOT_AMOUNT})`).source, "giu"))].flatMap((match) => {
+    [...text.matchAll(new RegExp(re(`${words}${number}(?=,?\\s+(?:${at})\\s+\\d{1,2}(?:[:.,]\\d{1,2})?(?!\\d|[:.,]\\d)${NOT_AMOUNT})`).source, "giu"))].flatMap((match) => {
       const date = dayAhead(now, Number(match[1]), weekday);
       return date ? [{ from: match.index, to: match.index + match[0].length, date }] : [];
     });
@@ -86,7 +86,7 @@ export const readDated = (phrase: string, lang: Lang, now: Date, read: (phrase: 
   if (!words || !one || others.length) return null;
 
   const written = words.written(one.date.getDate(), one.date.getMonth() + 1);
-  const result = read(`${phrase.slice(0, one.from)}${written}${phrase.slice(one.to)}`);
+  const result = read(`${phrase.slice(0, one.from)}${written}${tagsOf(phrase.slice(one.from, one.to))}${phrase.slice(one.to)}`);
   if (result.allDay || result.start < now || /\d/u.test(result.title)) return null;
   // a weekday left in the title is a second day
   return read(result.title).title === result.title ? result : null;
