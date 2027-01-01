@@ -18,7 +18,22 @@ const KEEP_FILES: usize = 5;
 const RELEASE: bool = !cfg!(debug_assertions);
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    builder(RELEASE, [Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.into()) }), Target::new(TargetKind::Stdout)]).build()
+    tauri::plugin::Builder::new("log")
+        .setup(|app, _| {
+            let file = log_file(&app.path().app_log_dir()?)?;
+            let (_, level, logger) = builder(RELEASE, [file, Target::new(TargetKind::Stdout)]).split(app)?;
+            Ok(tauri_plugin_log::attach_logger(level, logger)?)
+        })
+        .build()
+}
+
+/// The log goes by the real path of its file. When Windows keeps apps on another drive, a rename by the usual path is
+/// refused (see `replace.rs`): a full log would take no more lines, and could keep the app from starting
+fn log_file(dir: &Path) -> std::io::Result<Target> {
+    std::fs::create_dir_all(dir)?;
+    // only a file that is there tells where it lies
+    std::fs::OpenOptions::new().create(true).append(true).open(dir.join(format!("{FILE_NAME}.log")))?;
+    Ok(Target::new(TargetKind::Folder { path: real_folder(dir), file_name: Some(FILE_NAME.into()) }))
 }
 
 fn builder(release: bool, targets: impl IntoIterator<Item = Target>) -> tauri_plugin_log::Builder {
@@ -186,9 +201,9 @@ pub fn from_ui(level: &str, window: &str, error_type: Option<&str>, message: &st
     log::log!(target: "ui", level, diagnostic = diagnostic.as_str(); "[{window}] {text}");
 }
 
-/// Where Explorer finds the logs. Windows keeps new files of a packaged app in a folder of the package and shows them
-/// under the usual path to the app alone, but a usual folder that was there before the package stays in use: only the
-/// log file itself tells where it lies
+/// Where the logs really lie, for a rename and for Explorer. Windows keeps new files of a packaged app in a folder of
+/// the package and shows them under the usual path to the app alone, but a usual folder that was there before the
+/// package stays in use: only the log file itself tells where it lies
 fn real_folder(dir: &Path) -> PathBuf {
     let log = std::fs::canonicalize(dir.join(format!("{FILE_NAME}.log")));
     let on_a_drive = |file: PathBuf| file.to_str()?.strip_prefix(r"\\?\").filter(|path| path.as_bytes().get(1) == Some(&b':')).map(PathBuf::from);
@@ -246,6 +261,46 @@ mod tests {
     use tauri_plugin_log::fern;
 
     const LOGGING: &str = "calm_calendar_lib::logging";
+
+    /// A folder of a package, `real`, and the usual path that leads to it, `shown`
+    #[cfg(windows)]
+    fn package_folder(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let home = std::env::temp_dir().join(format!("calm-calendar-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let (real, shown) = (home.join("package"), home.join("usual"));
+        std::fs::create_dir_all(&real).unwrap();
+        let mut cmd = std::process::Command::new("cmd");
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, crate::updater::CREATE_NO_WINDOW);
+        let link = cmd.args(["/c", "mklink", "/J"]).args([&shown, &real]).output().unwrap();
+        assert!(link.status.success(), "{link:?}");
+        (home, real, shown)
+    }
+
+    /// Windows refuses a rename by the usual path when it leads to another drive. Here that path is gone once the log
+    /// is found, so only a log that goes by its real path is renamed and written on
+    #[cfg(windows)]
+    #[test]
+    fn a_log_on_another_drive_goes_on_past_its_limit_while_the_app_runs_and_at_its_start() {
+        let limit = MAX_FILE_SIZE as usize;
+        for (case, size, dated) in [("new", 0, None), ("nearly full", limit - 10, Some(limit - 10)), ("full", limit, Some(limit)), ("past the limit", limit + 200_000, Some(limit + 200_000))] {
+            let (home, real, shown) = package_folder("log-limit");
+            let live = real.join("calm-calendar.log");
+            if size > 0 {
+                std::fs::write(&live, "x".repeat(size)).unwrap();
+            }
+            let file = log_file(&shown).unwrap();
+            std::fs::remove_dir(&shown).unwrap();
+            let app = tauri::test::mock_app();
+            let (_, _, logger) = builder(true, [file]).split(app.handle()).unwrap();
+            logger.log(&log::Record::builder().level(Level::Info).target("diagnostic").module_path_static(Some(LOGGING)).key_values(&[("diagnostic", "newest")]).build());
+            drop(logger);
+            let written = std::fs::read_to_string(&live).unwrap_or_default();
+            let others: Vec<_> = std::fs::read_dir(&real).unwrap().map(|entry| entry.unwrap()).filter(|entry| entry.path() != live).map(|entry| entry.metadata().unwrap().len() as usize).collect();
+            std::fs::remove_dir_all(&home).unwrap();
+            assert!(written.ends_with("INFO newest\n") && written.lines().count() == 1, "{case}: {} bytes", written.len());
+            assert_eq!(others, Vec::from_iter(dated), "{case}");
+        }
+    }
 
     fn written(release: bool, write: impl FnOnce(&dyn log::Log)) -> Vec<String> {
         let lines = Arc::new(Mutex::new(Vec::new()));
@@ -435,14 +490,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn the_folder_opened_is_the_one_the_log_really_lies_in_the_usual_one_or_the_one_of_the_package() {
-        let home = std::env::temp_dir().join(format!("calm-calendar-logs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&home);
-        let (real, shown) = (home.join("package"), home.join("usual"));
-        std::fs::create_dir_all(&real).unwrap();
-        let mut cmd = std::process::Command::new("cmd");
-        std::os::windows::process::CommandExt::creation_flags(&mut cmd, crate::updater::CREATE_NO_WINDOW);
-        let link = cmd.args(["/c", "mklink", "/J"]).args([&shown, &real]).output().unwrap();
-        assert!(link.status.success(), "{link:?}");
+        let (home, real, shown) = package_folder("logs");
         assert_eq!(real_folder(&shown), shown, "no log yet");
         let usual = std::fs::canonicalize(&home).unwrap().join("before the package");
         std::fs::create_dir_all(&usual).unwrap();
