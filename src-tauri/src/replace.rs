@@ -31,18 +31,18 @@ pub(crate) mod tests {
     const NOT_SAME_DEVICE: i32 = 17;
 
     /// What Windows answers to a rename in place of doing it
-    type Refusal = Box<dyn FnMut(&Path) -> Option<i32>>;
+    type Refusal = Box<dyn FnMut(&Path, &Path) -> Option<i32>>;
 
     thread_local!(static REFUSAL: RefCell<Option<Refusal>> = const { RefCell::new(None) });
 
     pub(super) fn rename(from: &Path, to: impl AsRef<Path>) -> Result<()> {
-        match REFUSAL.with_borrow_mut(|refusal| refusal.as_mut().and_then(|code| code(from))) {
+        match REFUSAL.with_borrow_mut(|refusal| refusal.as_mut().and_then(|code| code(from, to.as_ref()))) {
             Some(code) => Err(Error::from_raw_os_error(code)),
             None => std::fs::rename(from, to),
         }
     }
 
-    fn while_refused<T>(refusal: impl FnMut(&Path) -> Option<i32> + 'static, work: impl FnOnce() -> T) -> T {
+    fn while_refused<T>(refusal: impl FnMut(&Path, &Path) -> Option<i32> + 'static, work: impl FnOnce() -> T) -> T {
         REFUSAL.set(Some(Box::new(refusal)));
         let done = work();
         REFUSAL.set(None);
@@ -52,7 +52,11 @@ pub(crate) mod tests {
     /// Refuses the first renames with these codes, one each, and does the ones after them
     pub(crate) fn refused<T>(codes: &'static [i32], work: impl FnOnce() -> T) -> T {
         let mut codes = codes.iter().copied();
-        while_refused(move |_| codes.next(), work)
+        while_refused(move |_, _| codes.next(), work)
+    }
+
+    fn lies_there(file: &Path) -> bool {
+        file.parent().is_some_and(|dir| dir.canonicalize().is_ok_and(|real| real.as_os_str() == dir.as_os_str()))
     }
 
     /// A rename is refused by any path but the real one, which starts with \\?\. Work that never asks for a refused
@@ -61,8 +65,8 @@ pub(crate) mod tests {
         let asked = Rc::new(Cell::new(false));
         let refused = asked.clone();
         let done = while_refused(
-            move |from| {
-                let real = from.canonicalize().is_ok_and(|real| real.as_os_str() == from.as_os_str());
+            move |from, to| {
+                let real = lies_there(from) && lies_there(to);
                 refused.set(refused.get() || !real);
                 (!real).then_some(NOT_SAME_DEVICE)
             },
