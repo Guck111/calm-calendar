@@ -106,13 +106,6 @@ describe("dragging a task", () => {
     expect(scope.getState($actionError)).toBe(`${t.errors.createFailed}: Can't reach Google`);
   });
 
-  it("when Google refuses the event for too many requests, it is said that there is no event", async () => {
-    const { scope } = await started([personal], () => Promise.reject({ kind: "google", status: 429, message: "wait", draft: { creation: { id: "a1", calendarId: "personal", tried: [] } } }));
-    await drag(scope, bank, { kind: "time", day: "2026-11-11", minutes: 600 });
-    await allSettled(taskDropped, { scope });
-    expect(scope.getState($actionError)).toBe(`${t.errors.createFailed}: wait`);
-  });
-
   it("when the answer to the event is lost, the reason does not say that there is no event", async () => {
     const message = t.errors.mayBeAdded("offline");
     const { scope } = await started([personal], () => Promise.reject({ kind: "network", message, draft: { creation: { id: "a1", calendarId: "personal", tried: [] } } }));

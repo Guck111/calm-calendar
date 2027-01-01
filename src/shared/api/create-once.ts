@@ -1,6 +1,6 @@
 // One event from one draft, however many times it is saved. A request may reach Google while its answer is lost on the
 // way back; the next one has the same id, so Google says that the event is there instead of making a second one.
-import { isTransient, overLimit, toAppError, type HttpMethod } from "./bridge";
+import { isTransient, toAppError, type HttpMethod } from "./bridge";
 import { withCallSite } from "./invoke";
 import type { FullEvent } from "./google-events";
 import type { AppError, Creation, EventDraft } from "./types";
@@ -13,8 +13,8 @@ export type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, q
  *  never left the computer */
 export const answerLost = (e: AppError): boolean => (isTransient(e) && e.kind !== "unavailable") || e.kind === "timeout" || e.kind === "other";
 
-/** The error of a new event that may be in Google all the same. Too many requests is a refusal */
-export const mayBeMade = (e: AppError): boolean => e.draft?.creation !== undefined && !overLimit(e);
+/** The error of a new event that may be in Google all the same */
+export const mayBeMade = (e: AppError): boolean => e.draft?.creation !== undefined;
 
 /** The error together with what the save has already done: the next save of the draft starts from it */
 export const withProgress = (e: unknown, draft: Partial<EventDraft>, message = toAppError(e).message): AppError =>

@@ -959,7 +959,6 @@ describe("a save whose answer is lost", () => {
   it.each<[string, AppError, EventDraft, string]>([
     ["a new event without an answer: it may be there", { ...lost, message: t.errors.mayBeAdded("offline") }, base, t.errors.mayBeAdded("offline")],
     ["a refusal: the change is not there", { kind: "google", message: "403" }, base, t.errors.changeFailed("403")],
-    ["too many requests: the event is not there", { kind: "paused", message: "wait", draft: { creation } }, base, t.errors.changeFailed("wait")],
     ["a split of a series without an answer: as before", lost, { ...base, id: "e1" }, t.errors.changeFailed("offline")],
   ])("the form is closed by then, %s", async (_, error, draft, text) => {
     let answer!: () => void;

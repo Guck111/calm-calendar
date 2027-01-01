@@ -1386,6 +1386,12 @@ describe("what the person is told when a new event may be in Google", () => {
     expect((await failed(draft())).message).toBe(t.errors.mayBeAdded(failures[fault].message));
   });
 
+  it("refused twice for too many requests, no answer was lost: only the reason, both times", async () => {
+    const busy = { kind: "google", status: 429, message: "429: Too many" };
+    googleRequest.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy);
+    expect((await failed(await left(draft()))).message).toBe("429: Too many");
+  });
+
   it("refused after an earlier answer was lost: the event may still be there", async () => {
     faults = [["POST home", "lost"]];
     const next = await left(draft());

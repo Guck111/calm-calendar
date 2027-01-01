@@ -1,7 +1,7 @@
 // A new event from the form. The one an earlier try may have made is continued or taken back, so there are never two.
 import { t } from "@/shared/i18n";
 import { isRemoved } from "./active-account";
-import { toAppError } from "./bridge";
+import { overLimit, toAppError } from "./bridge";
 import type { Write } from "./changes";
 import { answerLost, createOnce, newCreation, removeCreated, type Send, triedOnce, withProgress } from "./create-once";
 import { notify } from "./event-requests";
@@ -41,6 +41,8 @@ export const createFromDraft = async (
   try {
     return { now: { ...after, id: await createOnce(send, creation, body, query, { look: () => look(calendarId), lacks }) }, creation: after };
   } catch (e) {
-    throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
+    const error = toAppError(e);
+    // too many requests is a refusal: nothing was made
+    throw answerLost(error) && !overLimit(error) ? withProgress(e, { creation: after }) : e;
   }
 };
