@@ -310,7 +310,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
 const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close, allLines, typed, left] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped, lineLeft]);
   const lines = allLines[task.key]?.lines ?? [];
-  const { text: title, byEnter } = lines[0] ?? { text: "" };
+  const { text: title, doubt } = lines[0] ?? { text: "" };
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
   const sayIfCut = useCutPaste();
   const input = useRef<HTMLInputElement>(null);
@@ -330,7 +330,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
   // another task opened from the widget or its day closes the line
   useEffect(() => taskOpened.watch((key) => {
     if (key === null) return;
-    lines.filter((line) => !line.byEnter).forEach(({ text }) => send(text));
+    lines.filter((line) => line.doubt === undefined).forEach(({ text }) => send(text));
     left(task.key);
   }));
   return (
@@ -355,7 +355,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
           }}
           onBlur={() => {
             if (!document.hasFocus()) return;
-            if (byEnter) close(null);
+            if (doubt !== undefined) close(null);
             else {
               add();
               closeIfLast();

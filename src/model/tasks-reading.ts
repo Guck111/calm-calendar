@@ -113,6 +113,8 @@ const $readWaiting = createStore<ReadKind | null>(null)
   .on(sample({ clock: readAsked, source: $readHeld, filter: Boolean, fn: (_, kind) => kind }), stronger)
   .on(readDropped, stronger)
   .on(signOutFx, (waiting) => stronger(waiting, CHANGES))
+  // a new task that Google may have added: the person is asked to look for it before adding it again
+  .on(creationUnanswered, (waiting) => stronger(waiting, CHANGES))
   .reset(readStarted);
 
 sample({
@@ -125,8 +127,6 @@ sample({
 
 // a clearing that stopped halfway: the list is read again to show what is left
 sample({ clock: clearCompletedFx.fail, target: tasksRequested });
-// a new task that Google may have added: the person is asked to look for it before adding it again
-sample({ clock: creationUnanswered, fn: () => CHANGES, target: readKindAsked });
 
 /** within this time of the last attempt to read, the timer reads nothing: checked every 5 minutes, it reads once an hour */
 const FRESH_ON_TIMER_MS = 55 * 60_000;

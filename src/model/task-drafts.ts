@@ -1,12 +1,14 @@
 // What is typed in the tasks and not saved yet. A save that failed gives its text back, and the task opens with it again.
 // An expired sign-in takes the lists off the panel, and the editor with them: the text waits here until the account is
 // read after the next sign-in.
-import { createEvent, createStore, sample, type Event, type EventCallable, type Store } from "effector";
+import { combine, createEvent, createStore, sample, type Event, type EventCallable, type Store } from "effector";
 import { taskKey, type Task, type TaskChanges } from "@/shared/api/tasks";
 import type { AppError } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
 import { $accounts } from "./auth";
-import { changeRefused, createTaskFx, mayBeAdded, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
-import { $collapsedTaskLists, $newSubtaskOf, $openTask, $taskAccounts, $tasks, expanded, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
+import { actionFailed } from "./events";
+import { changeRefused, createTaskFx, mayBeAdded, patchTaskFx, reasonOf, taskChanged, taskScheduled } from "./tasks-changes";
+import { $collapsedTaskLists, $newSubtaskOf, $openTask, $taskAccounts, $tasks, accountGone, expanded, isGone, subtaskResumed, subtaskStarted, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
 export type TaskDraft = { title?: string; notes?: string; due?: string };
@@ -24,21 +26,25 @@ const without = <T>(all: Record<string, T>, keys: string[]) => Object.fromEntrie
 const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
   Object.fromEntries(Object.entries(all).filter(([, x]) => accounts.some((a) => a.email === x.account)));
 
+/** signed out, and still among the accounts until they are read again */
+const $gone = createStore<(string | null)[]>([]).on(accountGone, (gone, account) => [...gone, account]).reset($accounts);
+const $present = combine($accounts, $gone, (accounts, gone) => accounts.map(({ email }) => email).filter((account) => !gone.some((left) => isGone({ account }, left))));
+
 /** A save that failed gives its text back, unless the account signed out meanwhile. A field that a
  *  later change of the task has already changed is not given back: the later one is newer */
 const refusedText = sample({
   clock: changeRefused,
-  source: $accounts,
-  filter: (accounts, { typed, task }) => Boolean(typed) && accounts.some((a) => a.email === task.account),
+  source: $present,
+  filter: (present, { typed, task }) => Boolean(typed) && present.includes(task.account),
   fn: (_, { task, changes: { completed: _ticked, due, ...texts }, error }): { task: Task; back: TaskDraft; error: AppError } => ({
     task, back: { ...texts, ...(due === undefined ? {} : { due: due ?? "" }) }, error,
   }),
 });
 const refusedLine = sample({
   clock: createTaskFx.fail,
-  source: $accounts,
-  filter: (accounts, { params }) => accounts.some((a) => a.email === params.list.account),
-  fn: (_, { params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error, byEnter: mayBeAdded(error) }),
+  source: $present,
+  filter: (present, { params }) => present.includes(params.list.account),
+  fn: (_, { params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error, doubt: mayBeAdded(error) ? reasonOf(error) : undefined }),
 });
 
 type Draft = { typed: TaskDraft; back?: TaskDraft };
@@ -73,8 +79,8 @@ export const $taskDrafts = createStore<Kept<Draft>>({})
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
 
-/** byEnter: Google may have the task already, so only the person sends it again, and leaving the line does not */
-export type TypedLine = { text: string; byEnter?: boolean };
+/** doubt: why there was no answer. Google may have the task already, so only Enter sends it again, and leaving the line does not */
+export type TypedLine = { text: string; doubt?: string };
 /** the line and the titles of refused saves after it. They come into the line one by one, each once the one before has left it */
 export const $typedLines = createStore<Kept<{ lines: TypedLine[] }>>({})
   .on(lineTyped, (all, { id, account, text }) => {
@@ -82,13 +88,21 @@ export const $typedLines = createStore<Kept<{ lines: TypedLine[] }>>({})
     const lines = text ? [{ ...first, text }, ...next] : next;
     return lines.length ? { ...all, [id]: { account, lines } } : without(all, [id]);
   })
-  .on(refusedLine, (all, { id, account, text, byEnter }) => ({ ...all, [id]: { account, lines: [...(all[id]?.lines ?? []), { text, byEnter }] } }))
+  .on(refusedLine, (all, { id, account, text, doubt }) => ({ ...all, [id]: { account, lines: [...(all[id]?.lines ?? []), { text, doubt }] } }))
   .on(lineLeft, (all, id) => {
-    const lines = (all[id]?.lines ?? []).filter(({ byEnter }) => byEnter);
+    const lines = (all[id]?.lines ?? []).filter(({ doubt }) => doubt !== undefined);
     return lines.length ? { ...all, [id]: { ...all[id], lines } } : without(all, [id]);
   })
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
+
+// What was said of such a title may be gone by the time it comes into the line, or its line is opened
+const doubtSeen = sample({
+  clock: [lineTyped.filter({ fn: ({ text }) => !text }).map(({ id }) => id), subtaskStarted, subtaskResumed],
+  source: $typedLines,
+  fn: (all, id) => all[id ?? ""]?.lines[0].doubt,
+});
+sample({ clock: doubtSeen.filterMap((doubt) => (doubt === undefined ? undefined : t.tasks.mayBeAdded(doubt))), target: actionFailed });
 
 // the line of a new task comes back where it is seen. A subtask's line has its task's key and expands as it comes back
 $collapsedTaskLists.on(refusedLine, (v, { id }) => expanded(v, id));

@@ -7,7 +7,7 @@ import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, 
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrafts, $typedLines, lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
-import { $accounts, fetchStatusFx, signInFx } from "@/model/auth";
+import { $accounts, fetchStatusFx, signInFx, signOutFx } from "@/model/auth";
 import { $actionError, actionErrorClosed, actionFailed } from "@/model/events";
 import { $today } from "@/model/view";
 import type { Task, TaskList } from "@/shared/api/tasks";
@@ -1382,6 +1382,71 @@ describe("typed text", () => {
       type(newTask(), "Water the plants");
       await enter(newTask());
       expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+    });
+
+    /** every change waits until the test answers it */
+    const waiting = async () => {
+      const answers: { yes: (task: Task) => void; no: (error: unknown) => void }[] = [];
+      const wait = () => new Promise<Task>((yes, no) => void answers.push({ yes, no }));
+      return { ...(await failing(offline, [[patchTaskFx, wait], [createTaskFx, wait], [signOutFx, async () => undefined], [fetchStatusFx, () => new Promise(() => {})]])), answers };
+    };
+
+    it("a title saved over the refused one before the answer: nothing is said of the older text", async () => {
+      const { answers, said } = await waiting();
+      for (const [was, title] of [["Call the bank", "Call the bank now"], ["Call the bank now", "Call the bank today"]]) {
+        await click(button(was));
+        type(field("Title"), title);
+        await click(button("Save"));
+      }
+      await act(async () => answers[0].no(forbidden));
+      await act(async () => answers[1].yes({ ...bank, title: "Call the bank today" }));
+      expect(said()).toBeNull();
+      expect(button("Call the bank today")).toBeTruthy();
+    });
+
+    it("a title that may be in Google comes into the line after another one was added: the app says it again", async () => {
+      const { answers, said } = await waiting();
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      type(newTask(), "Feed the cat");
+      await act(async () => answers[0].no(busy));
+      expect(newTask().value).toBe("Feed the cat");
+      await enter(newTask());
+      await act(async () => answers[1].yes(task("cat", { listId: "home", title: "Feed the cat" })));
+      expect(newTask().value).toBe("Water the plants");
+      expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+    });
+
+    it("a subtask that may be in Google: its line opened again says it again", async () => {
+      const { scope, said } = await failing(busy);
+      vi.spyOn(document, "hasFocus").mockReturnValue(true);
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+      await enter(field("New subtask"));
+      fireEvent.blur(field("New subtask"));
+      await settle();
+      act(() => void allSettled(actionErrorClosed, { scope }));
+      expect(said()).toBeNull();
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+    });
+
+    it("refused after the account signed out, before the accounts are read again: nothing of it stays in memory", async () => {
+      const { answers, scope } = await waiting();
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      await click(button("Fix the tap"));
+      type(field("Title"), "Fix both taps");
+      await click(button("Save"));
+      await act(async () => {
+        void allSettled(signOutFx, { scope, params: ME });
+        await Promise.resolve();
+      });
+      expect(answers).toHaveLength(2);
+      await act(async () => answers.forEach(({ no }) => no(offline)));
+      expect([scope.getState($taskDrafts), scope.getState($typedLines)]).toEqual([{}, {}]);
     });
 
     it("a task Google added without an answer is in the list at once", async () => {
