@@ -7,6 +7,7 @@ import {
   SPACES,
   assemble,
   cutter,
+  endAfter,
   mondayIndex,
   nextWeekday,
   takeTags,
@@ -25,6 +26,8 @@ export type CjkVocab = {
   dayAfterTomorrow: string;
   /** "this evening": «8時» means 20:00 */
   tonight: string;
+  /** the same of tomorrow, in one word: «明晚» */
+  tomorrowNight: string;
   /** one group — the number: «3日後», «3天后» */
   inDays: string;
   inWeeks: string;
@@ -87,6 +90,7 @@ export const makeCjkParser = (v: CjkVocab) => {
     const today = startOfDay(now);
     if (cut.take(rx(v.dayAfterTomorrow))) return { date: addDays(today, 2) };
     if (cut.take(rx(v.tonight))) return { date: today, evening: true };
+    if (cut.take(rx(v.tomorrowNight))) return { date: addDays(today, 1), evening: true };
     if (cut.take(rx(v.tomorrow))) return { date: addDays(today, 1) };
     if (cut.take(rx(v.today))) return { date: today };
 
@@ -153,7 +157,8 @@ export const makeCjkParser = (v: CjkVocab) => {
       if (a && b) {
         // «午後7時から9時»: an end without a part of day uses the same part as the start
         const h = to24(a, a.part ?? b.part, evening);
-        const endH = to24(b, b.part ?? a.part, evening);
+        const own = to24(b, b.part ?? a.part, evening);
+        const endH = !b.part && (a.part || evening) ? endAfter([h, a.m], [own, b.m]) : own;
         if (validTime(h, a.m) && validTime(endH, b.m)) return { h, m: a.m, endH, endM: b.m };
       }
     }

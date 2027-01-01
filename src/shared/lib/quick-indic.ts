@@ -6,6 +6,7 @@ import {
   assemble,
   cleanTitle,
   cutter,
+  endAfter,
   nextWeekday,
   re,
   takeTags,
@@ -165,7 +166,9 @@ export const makeIndicParser = (raw: IndicVocab) => {
       const [a, b] = pair(range);
       if (a && b) {
         const h = to24(a.h, a.part ?? b.part, evening);
-        const endH = to24(b.h, b.part ?? a.part, evening);
+        const own = to24(b.h, b.part ?? a.part, evening);
+        // at night the hours after midnight are known already
+        const endH = !b.part && (a.part === "am" || a.part === "pm") ? endAfter([h, a.m], [own, b.m]) : own;
         if (validTime(h, a.m) && validTime(endH, b.m)) return { h, m: a.m, endH, endM: b.m };
       }
     }

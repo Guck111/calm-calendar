@@ -6,9 +6,10 @@ const AFTER = "(?:以?后|以?後|之后|之後)";
 
 export const parseQuickZh = makeCjkParser({
   today: "今天|今日",
-  tomorrow: "明天|明日",
+  tomorrow: "明天|明日|明早",
   dayAfterTomorrow: "后天|後天",
   tonight: "今晚|今天晚上|今夜",
+  tomorrowNight: "明晚",
   inDays: `(\\d+)\\s*天${AFTER}`,
   inWeeks: `(\\d+)\\s*(?:个|個)?${WEEK}${AFTER}`,
   daySuffix: "日|号|號",

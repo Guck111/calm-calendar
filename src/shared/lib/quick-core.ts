@@ -133,6 +133,11 @@ export const cutter = (input: string, loose?: RegExp): Cut => {
 
 export const validTime = (h: number, m: number) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
 
+/** The end of a range that has only the part of the day of its start: «午前10時から12時» is to noon, «晚上10点到2点» to two at
+ *  night. It is the first such hour after the start */
+export const endAfter = ([h, m]: [number, number], [endH, endM]: [number, number]): number =>
+  endH * 60 + endM > h * 60 + m ? endH : (endH + 12) % 24;
+
 const withTime = (day: Date, h: number, m: number) =>
   new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
 

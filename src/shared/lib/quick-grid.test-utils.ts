@@ -316,7 +316,9 @@ export const edgesOf = function* (lang: GridLang): Generator<GridPhrase> {
   // «turno 8 hs a las 9 hs»: from 8 to 9, and not 8 hours from 9; «sala 5 às 9hs»: from 5 to 9
   // «sexta 13 jantar 9 hs»: from 13:00 for 9 hours, as the grid reads «sexta 18 jantar 8hs»
   const isLong = (parts: Part[]) => parts.some(({ text }) => text.endsWith("sexta 13")) && parts.some(({ text }) => text === "Jantar") && parts.some(({ text }) => text === "9 hs");
-  const isClear = (parts: Part[], sep: string) => !isLong(parts) && !parts.slice(1).some((next, i) => UNCLEAR["a number before the word that joins a range"](parts[i], next, parts, sep));
+  // «Après-midi vendredi 6 12h»: up to 0.22.3 at noon by chance, for the «midi» of the title; «Dîner vendredi 6 12h» was from 6:00 for 12 hours
+  const isNoonOfTitle = (parts: Part[]) => parts.some(({ text }) => text === "Après-midi") && parts.some(({ text }) => text === "12h");
+  const isClear = (parts: Part[], sep: string) => !isLong(parts) && !isNoonOfTitle(parts) && !parts.slice(1).some((next, i) => UNCLEAR["a number before the word that joins a range"](parts[i], next, parts, sep));
   const times = [...timesOf(lang).filter(({ kind, around }) => kind !== "bare" && !around), ...edges.hours.map(([text, start]): Time => ({ kind: "hour", text, start }))];
   const allDays = [...edges.days.map((text): [string, string] => [text, "6"]), ...edges.later, ...days.filter(([, day]) => day === "6")];
   for (const day of allDays) {

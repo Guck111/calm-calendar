@@ -8,7 +8,7 @@ const TANWEEN = "(?:اً|ًا|ا|ً)?";
 const GHADAN = `غد${TANWEEN}|بكر[ةه]`;
 
 const AM = `صباح${TANWEEN}|الصبح|ص`;
-const PM = `مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`;
+const PM = `بعد\\s+الظهر|العصر|مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`;
 
 const parse = makeEuParser({
   today: "اليوم",
@@ -46,7 +46,7 @@ const parse = makeEuParser({
   hourWord: "(?!)",
   am: AM,
   pm: PM,
-  noon: "الظهر|منتصف\\s+النهار",
+  noon: "(?<!بعد\\s+)الظهر|منتصف\\s+النهار",
   midnight: "منتصف\\s+الليل",
   forWord: "لمدة|مدة",
   minute: "دقيقة|دقائق|دقيقه|د",
