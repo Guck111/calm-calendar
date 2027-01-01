@@ -10,8 +10,8 @@ import { isUnanswered } from "./write-queue";
 import { t } from "@/shared/i18n";
 
 type Body = Record<string, unknown>;
-/** known: the event, when it has just been read */
-type Change = { calendarId: string; id: string; query?: Record<string, string>; body: Body; known?: FullEvent };
+/** known: the event, when it has just been read; queryOf: of the part of the body that is sent, as whom to email depends on it */
+type Change = { calendarId: string; id: string; queryOf: (sent: Body) => Record<string, string> | undefined; body: Body; known?: FullEvent };
 
 /** A cancelled one goes from the screen. It may be deleted, moved to another calendar, or a day whose series was moved */
 export const unlessCancelled = ({ goes }: Write, calendarId: string, event: FullEvent): FullEvent => {
@@ -21,7 +21,7 @@ export const unlessCancelled = ({ goes }: Write, calendarId: string, event: Full
 };
 
 /** @param lacks the part of the body the event does not have */
-export const changeOnce = async (write: Write, { calendarId, id, query, body, known }: Change, lacks: (event: FullEvent, body: Body) => Body = notInGoogle): Promise<FullEvent> => {
+export const changeOnce = async (write: Write, { calendarId, id, queryOf, body, known }: Change, lacks: (event: FullEvent, body: Body) => Body = notInGoogle): Promise<FullEvent> => {
   const { send, look } = write;
   let left = body;
   if (isUnanswered(id)) {
@@ -33,5 +33,5 @@ export const changeOnce = async (write: Write, { calendarId, id, query, body, kn
       return event;
     }
   }
-  return send<FullEvent>(calendarId, "PATCH", one(id), query, left);
+  return send<FullEvent>(calendarId, "PATCH", one(id), queryOf(left), left);
 };

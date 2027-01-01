@@ -59,7 +59,7 @@ const patchDay = <T>(
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
-        await changeOnce(write, { calendarId, id: day.id, query: saveQuery(draft, notifyOfChange(draft)), body });
+        await changeOnce(write, { calendarId, id: day.id, queryOf: () => saveQuery(draft, notifyOfChange(draft)), body });
         return known;
       })));
 };
@@ -147,7 +147,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
     if (!Object.keys(patch).length) return;
-    const sent = changeOnce(write, { calendarId, id, query: saveQuery(draft, notifyOfChange(draft, patch)), body: patch, known }).catch((e: unknown) => {
+    const sent = changeOnce(write, { calendarId, id, queryOf: (sent) => saveQuery(draft, notifyOfChange(draft, sent)), body: patch, known }).catch((e: unknown) => {
       const unanswered = Object.fromEntries(Object.entries(changed).map(([field, value]) => [field, JSON.stringify(value)]));
       throw answerLost(toAppError(e)) ? withProgress(e, { unanswered }) : e;
     });

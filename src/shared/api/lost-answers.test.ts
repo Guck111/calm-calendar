@@ -724,6 +724,14 @@ describe("a move to another calendar when an answer is lost", () => {
       expect(reminders()).toEqual(own(45));
     });
 
+    it.each<[string, string]>([["in the same calendar", HOME], ["with a move", SPORT]])("a new time is there, its answer lost, then another reminder %s: one email, about the time", async (_, calendarId) => {
+      faults = [[calendarId === HOME ? "PATCH home" : "PATCH sport", "lost"]];
+      const next = await left(moved({ startTime: "10:30", calendarId }));
+      await saveEvent({ ...next, reminders: [30] });
+      expect(invitations).toEqual(["changed e"]);
+      expect(reminders(calendarId === HOME ? "home" : "sport")).toEqual(own(30));
+    });
+
     it.each<[Fault, string[]]>([
       ["never sent", ["GET sport", "PATCH sport"]],
       ["forbidden", ["PATCH sport"]],
@@ -760,20 +768,23 @@ describe("a move to another calendar when an answer is lost", () => {
       expect(reminders()).toEqual(own(45));
     });
 
-    it("whatever is chosen and lost on the way: once saved, the event is in the chosen calendar with the chosen reminder", async () => {
+    it("whatever is chosen and lost on the way: once saved, the event is in the chosen calendar with the chosen reminder, and the guests hear only of a new time", async () => {
       let seed = 7;
       const pick = <T,>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
       for (let run = 0; run < 1000; run++) {
         calendars = { home: new Map([["e", { id: "e", summary: "Dinner", reminders: own(45) }]]), sport: new Map(), team: new Map() };
         forgetMovesOfOthers([]);
         let form = moved();
+        const timeNow = () => JSON.stringify(["home", "sport", "team"].flatMap(live)[0].start);
         const chain: unknown[] = [];
         for (let press = 0, isSaved = false; !isSaved; press++) {
-          form = { ...form, calendarId: pick([HOME, SPORT, TEAM]), reminders: pick<EventDraft["reminders"]>([[45], [45], [30], "default"]) };
+          form = { ...form, calendarId: pick([HOME, SPORT, TEAM]), reminders: pick<EventDraft["reminders"]>([[45], [45], [30], "default"]), startTime: pick(["10:00", "10:00", "10:30"]) };
           const requests = ["home", "sport", "team"].flatMap((name) => [`POST ${name} move`, `PATCH ${name}`, `GET ${name}`]);
           faults = press < 5 ? [[pick(requests), pick<Fault>(["lost", "never sent", "forbidden"])], [pick(requests), pick<Fault>(["lost", "never sent"])]] : [];
           chain.push([splitRef(form.calendarId).googleId, form.reminders, [...faults]]);
+          const [was, emails] = [timeNow(), invitations.length];
           const error = await saveEvent(form).then(() => null, (e: AppError) => e);
+          if (timeNow() === was) expect(invitations, JSON.stringify(chain)).toHaveLength(emails);
           // a field put back after a lost answer: the person is asked to open the event again
           if (error?.kind === "series_changed") break;
           form = { ...form, ...error?.draft };
