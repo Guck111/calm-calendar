@@ -48,7 +48,7 @@ const inZoneOf = (sent: EventTime, now?: EventTime): EventTime | undefined =>
 export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent, patch: T): Partial<T> => {
   const { start, end } = patch as unknown as { start: EventTime; end: EventTime };
   const has = (k: string, v: unknown): boolean => {
-    if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
+    if (k === "attendees" && v) return sameGuests(v as Attendee[], event.attendees ?? []);
     if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? [], event.start?.timeZone);
     if (k === "start" || k === "end") return sameTime(start, inZoneOf(start, event.start)) && sameTime(end, inZoneOf(end, event.end));
     if (k === "conferenceData" && v) return Boolean(event.conferenceData);

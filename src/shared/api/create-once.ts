@@ -2,6 +2,8 @@
 // way back; the next one has the same id, so Google says that the event is there instead of making a second one.
 import { isTransient, overLimit, toAppError, type HttpMethod } from "./bridge";
 import { withCallSite } from "./invoke";
+import type { FullEvent } from "./google-events";
+import { notInGoogle } from "./repeated-save";
 import type { AppError, Creation, EventDraft } from "./types";
 
 type Body = Record<string, unknown>;
@@ -62,11 +64,9 @@ const changedSince = (tried: Creation["tried"], body: Body): Body => {
     [field, field === HIDDEN ? hiddenNow(tried, body[HIDDEN] as Hidden | undefined) : (body[field] ?? CLEARED[field] ?? null)]));
 };
 
-type Made = { id: string; status?: string };
-
-const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Made | undefined> => {
+const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<FullEvent | undefined> => {
   try {
-    const event = await send<Made>(calendarId, "GET", `/${id}`);
+    const event = await send<FullEvent>(calendarId, "GET", `/${id}`);
     return event.status === "cancelled" ? undefined : event;
   } catch (e) {
     if (toAppError(e).status === 404) return undefined;
@@ -83,7 +83,7 @@ export const createOnce = async (
   creation: Creation,
   body: Body,
   query: Query | undefined,
-  look: () => (event: Made) => void,
+  look: () => (event: FullEvent) => void,
   idsLeft = creation.tried.length,
 ): Promise<string> => {
   const { id, calendarId, tried } = creation;
@@ -101,7 +101,8 @@ export const createOnce = async (
     if (!idsLeft) throw taken;
     return createOnce(send, { ...creation, id: nextId(id) }, body, query, look, idsLeft - 1);
   }
-  const changed = changedSince(tried, body);
+  // the last of the earlier requests may have done it already
+  const changed = notInGoogle(made, changedSince(tried, body));
   if (Object.keys(changed).length) {
     await send(calendarId, "PATCH", `/${id}`, "conferenceData" in changed ? { conferenceDataVersion: "1", ...query } : query, changed);
   } else found(made);

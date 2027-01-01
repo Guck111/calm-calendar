@@ -17,7 +17,7 @@ import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, type SavedFollowing, saveFollowing } from "./series/save";
 import type { CalendarEvent, EventDraft, Scope } from "./types";
-import { afterEarlierWritesOf, asWrite, isUnanswered, noteMove } from "./write-queue";
+import { afterEarlierWrites, afterEarlierWritesOf, asWrite, isUnanswered, noteMove } from "./write-queue";
 
 /** Fields of the request body that a form field writes */
 const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
@@ -77,9 +77,12 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
   await inOneMessage(api, (write) => saveAndTell(write, draft, scope));
 };
 
+/** a new event saved again may be on the screen already, and a change of it there waits for this one */
+const createInTurn = <T>(draft: EventDraft, create: () => Promise<T>): Promise<T> => (draft.creation ? afterEarlierWrites(draft.creation.id, create) : asWrite(create));
+
 /** a save that failed after Google was only asked found something else there than on screen */
 const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> =>
-  (draft.id ? afterEarlierWritesOf(draft, () => onDayNow(write, draft, (now) => saveShown(write, now, scope))) : asWrite(() => saveShown(write, draft, scope))).catch((e: unknown) => {
+  (draft.id ? afterEarlierWritesOf(draft, () => onDayNow(write, draft, (now) => saveShown(write, now, scope))) : createInTurn(draft, () => saveShown(write, draft, scope))).catch((e: unknown) => {
     write.touch(draft.originalCalendarId ?? draft.calendarId);
     throw e;
   });

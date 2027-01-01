@@ -868,9 +868,21 @@ describe("a change of an event when its answer is lost", () => {
       await expect(moveEvent(later())).rejects.toEqual(failures.lost);
       calendars.home.set("e", { ...event(), status: "cancelled" });
       log = [];
-      await expect(ask(later())).rejects.toEqual({ kind: "deleted", message: t.errors.deletedHere });
+      await expect(ask(later())).rejects.toEqual({ kind: "deleted", message: t.errors.notInCalendar });
       expect(log).toEqual(["GET home"]);
     });
+
+  it("a day of a series that was moved has another id since: the drag is refused as a change of the series, and the old day goes from the screen", async () => {
+    faults = [["PATCH home", "lost"]];
+    const day = { ...later(), recurringEventId: "s", originalStart: at(15) };
+    await expect(moveEvent(day)).rejects.toEqual(failures.lost);
+    calendars.home.set("e", { ...event(), recurringEventId: "s", status: "cancelled" });
+    const told: EventsChanged[] = [];
+    const off = onEventsChanged((change) => told.push(change));
+    await expect(moveEvent(day)).rejects.toEqual({ kind: "series_changed", message: t.errors.seriesChanged });
+    off();
+    expect(told.flatMap(({ goes }) => goes)).toMatchObject([{ calendarId: HOME, id: "e" }]);
+  });
 
   it("guests are read once, so nobody who came or answered meanwhile is lost between two reads", async () => {
     faults = [["PATCH home", "never sent"]];
@@ -933,6 +945,25 @@ describe("a change of an event when its answer is lost", () => {
       ["a file, by Cancel", { attachments: [FILE], attachmentsChanged: true }, { attachments: [], attachmentsChanged: undefined }],
     ];
 
+    it.each<[Fault, boolean]>([["lost", false], ["never sent", true]])("a file taken out, then Cancel, and the change was %s: saved only when Google still has the file", async (fault, isSaved) => {
+      calendars.home.set("e", { ...event(), attachments: [{ ...FILE, iconLink: "https://drive.google.com/icon" }] });
+      const before = { ...opened(), attachments: [FILE] };
+      faults = [["PATCH home", fault]];
+      const next = { ...(await left({ ...before, attachments: [], attachmentsChanged: true })), attachments: [FILE], attachmentsChanged: undefined, title: "Doctor" };
+      const error = await saveEvent(next).then(() => null, (e: AppError) => e);
+      expect(error).toEqual(isSaved ? null : unsure);
+      expect(event().summary).toBe(isSaved ? "Doctor" : "Dentist");
+    });
+
+    it("the first day of a series moved meanwhile by this form is read by the id it has now", async () => {
+      calendars.home.set("s", { id: "s", start: at(15) });
+      calendars.home.set("e_new", { ...event(), id: "e_new" });
+      calendars.home.set("e", { ...event(), status: "cancelled" });
+      instances = [{ id: "e_new", originalStartTime: at(15) }];
+      await saveEvent({ ...opened(), recurringEventId: "s", originalStart: at(15), answersBack: [], unanswered: { summary: '"Doctor"' } });
+      expect(log).toEqual(["GET home", "GET home"]);
+    });
+
     it.each(PUT_BACK)("%s, and Google has the change: nothing is sent, nor what was typed since", async (_, asked, back) => {
       faults = [["PATCH home", "lost"]];
       const next = { ...(await left({ ...opened(), ...asked })), ...back, description: "Typed since", calendarId: SPORT };
@@ -982,6 +1013,7 @@ describe("a change of an event when its answer is lost", () => {
 
     it.each<[string, Partial<Stored>, Partial<EventDraft>, Partial<EventDraft>]>([
       ["a guest a colleague took out", { attendees: [] }, { guests: [ANNA, BORIS] }, { guests: [ANNA] }],
+      ["an event without a zone of its own", { start: { dateTime: at(15).dateTime }, end: { dateTime: at(16).dateTime } }, { startTime: "17:00", endTime: "18:00" }, { startTime: "15:00", endTime: "16:00" }],
       ["an event without a title", { summary: undefined }, { title: "Doctor" }, { title: "" }],
       ["spaces around a place", { location: " Hall " }, { location: "Yard" }, { location: "Hall" }],
       ["spaces around a description", { description: " Bring it \n" }, { description: "No" }, { description: "Bring it" }],
@@ -1035,7 +1067,7 @@ describe("a change of an event when its answer is lost", () => {
       expect(log).toEqual(["GET home"]);
     });
 
-    it.each<[string, Partial<EventDraft>, string]>([["an event", {}, t.errors.deletedHere], ["a day of a series", { recurringEventId: "s" }, t.errors.seriesChanged]])(
+    it.each<[string, Partial<EventDraft>, string]>([["an event", {}, t.errors.notInCalendar], ["a day of a series", { recurringEventId: "s" }, t.errors.seriesChanged]])(
       "%s is cancelled by then: the person is told that, not to open it again", async (_, over, message) => {
         faults = [["PATCH home", "lost"]];
         const next = { ...(await left({ ...later(), ...over })), startTime: "15:00", endTime: "16:00" };
@@ -1157,6 +1189,48 @@ describe("a change of an event when its answer is lost", () => {
       await respondToEvent(invited, "declined");
       expect(event().attendees).toMatchObject([{ responseStatus: "declined" }]);
     });
+  });
+});
+
+describe("a new event saved again and again", () => {
+  it("a correction whose answer is lost too is not sent a second time", async () => {
+    faults = [["POST home", "lost"], ["PATCH home", "lost"]];
+    const second = { ...(await left(draft())), title: "Doctor" };
+    const third = { ...second, ...(await failed(second)).draft };
+    log = [];
+    await saveEvent(third);
+    expect(log).toEqual(["POST home", "GET home"]);
+    expect(titles("home")).toEqual(["Doctor"]);
+    expect(invitations).toHaveLength(2);
+  });
+
+  it("guests and hidden fields taken back: what Google no longer has is not taken back again", async () => {
+    faults = [["POST home", "lost"], ["PATCH home", "lost"]];
+    const second = { ...(await left(draft({ colorId: "5", remindInQuiet: true, addMeet: true }))), guests: [], colorId: "", remindInQuiet: undefined, addMeet: false };
+    const third = { ...second, ...(await failed(second)).draft };
+    log = [];
+    await saveEvent(third);
+    expect(log).toEqual(["POST home", "GET home"]);
+  });
+
+  it("a drag of the event waits for a correction on its way: the later choice stays", async () => {
+    faults = [["POST home", "lost"]];
+    const first = await left(draft());
+    const real = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let release!: () => void;
+    const late = new Promise<void>((done) => (release = done));
+    googleRequest.mockImplementation(async (...args: unknown[]) => {
+      if (args[1] === "PATCH" && JSON.stringify(args[4]).includes("17:00")) await late;
+      return real(...args);
+    });
+    const saving = saveEvent({ ...first, startTime: "17:00", endTime: "18:00" });
+    await new Promise((done) => setTimeout(done));
+    const shown = draft({ id: live("home")[0].id, originalCalendarId: HOME, startTime: "19:00", endTime: "20:00" }) as EventDraft & { id: string };
+    const dragging = moveEvent(shown);
+    await new Promise((done) => setTimeout(done));
+    release();
+    await Promise.all([saving, dragging]);
+    expect(live("home")).toMatchObject([{ start: { dateTime: "2026-11-11T19:00:00.000Z" } }]);
   });
 });
 

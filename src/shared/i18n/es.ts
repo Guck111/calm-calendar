@@ -73,6 +73,7 @@ export const es: Dict = {
     createFailed: "No se pudo crear el evento",
     mayBeAdded: (message: string) => `${message}. Es posible que el evento se haya añadido: míralo en el calendario antes de volver a intentarlo`,
     putBackUnsure: "Es posible que el último guardado haya llegado a Google, y el evento allí no es como en este formulario. Ahora no se ha guardado nada. Cierra el formulario y vuelve a abrir el evento. Lo que has escrito aquí se perderá: cópialo antes si lo necesitas",
+    notInCalendar: "Este evento ya no está en este calendario de Google",
     titleRequired: "Añade un título",
     settingFailed: "No se pudo guardar el ajuste",
     notificationsFailed: "No se pudieron cambiar las notificaciones",

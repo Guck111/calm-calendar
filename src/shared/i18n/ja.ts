@@ -63,6 +63,7 @@ export const ja: Dict = {
     createFailed: "予定を作成できませんでした",
     mayBeAdded: (message: string) => `${message}。予定が追加されている可能性があります。もう一度試す前にカレンダーをご確認ください`,
     putBackUnsure: "前回の保存が Google に届いている可能性があり、Google の予定はこのフォームの内容と異なります。今回は何も保存されていません。フォームを閉じて、予定を開き直してください。ここに入力した内容は失われるため、必要な場合は先にコピーしてください",
+    notInCalendar: "この予定は Google のこのカレンダーにはもうありません",
     titleRequired: "タイトルを入力してください",
     settingFailed: "設定を保存できませんでした",
     notificationsFailed: "通知を切り替えられませんでした",

@@ -78,7 +78,7 @@ export type RawEvent = {
 };
 
 /** attachment without extra fields: the UI doesn't load the icon image (iconLink), it has its own icon */
-const cleanAttachment = (a: Attachment): Attachment => ({
+export const cleanAttachment = (a: Attachment): Attachment => ({
   fileUrl: a.fileUrl,
   title: a.title || a.fileUrl,
   ...(a.mimeType ? { mimeType: a.mimeType } : {}),

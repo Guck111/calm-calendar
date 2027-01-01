@@ -4,18 +4,20 @@
 import { unlessCancelled } from "./change-once";
 import type { Write } from "./changes";
 import { currentCalendar, getEvent } from "./event-requests";
-import { changedFields, eventBody, type FullEvent, REMIND_IN_QUIET_KEY, TRAVEL_KEY } from "./google-events";
+import { changedFields, cleanAttachment, eventBody, type FullEvent, REMIND_IN_QUIET_KEY, TRAVEL_KEY } from "./google-events";
 import { addressOf, guestsNowIn, keptInGoogle, openedGuests } from "./guest-lists";
 import { notInGoogle } from "./repeated-save";
 import { dayAlive } from "./series/opened-day";
-import type { AppError, Attendee, EventDraft } from "./types";
+import { openedDayNow } from "./series/read";
+import type { AppError, Attendee, EventDraft, EventTime } from "./types";
 import { t } from "@/shared/i18n";
 
 type Body = Record<string, unknown>;
 const GUESTS = "attendees";
 const HIDDEN = "extendedProperties";
 
-const parsed = (fields: Record<string, string> = {}): Body => Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, JSON.parse(value) as unknown]));
+/** an empty text: the form has sent the field, and the event had none of it */
+const parsed = (fields: Record<string, string> = {}): Body => Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, JSON.parse(value || "null") as unknown]));
 
 /** the app's own hidden fields: one that is not there is the same as none or off */
 const hiddenIn = (fields: Body, key: string): number =>
@@ -29,28 +31,30 @@ const hasGuestsOf = (event: FullEvent, draft: EventDraft, { sent, asked }: { sen
   return [...before, ...then].every((address) => before.has(address) === then.has(address) || merged.has(address) === now.has(address));
 };
 
-/** Google gives a text as it was typed, the form has it without the spaces around */
-const trimmed = (event: FullEvent): FullEvent => ({
-  ...event, summary: event.summary?.trim(), location: event.location?.trim(), description: event.description?.trim(),
-});
+/** The event as the form has it: texts without the spaces around, a time without a zone in the one the form took for it */
+const asInForm = (event: FullEvent, opened: Body): FullEvent => {
+  const inZone = (bound: "start" | "end"): EventTime => ({ timeZone: (opened[bound] as EventTime | undefined)?.timeZone, ...event[bound] });
+  return { ...event, summary: event.summary?.trim(), location: event.location?.trim(), description: event.description?.trim(), start: inZone("start"), end: inZone("end") };
+};
 
 /** @throws when a field put back since a save without an answer is not in Google as the form was opened */
-export const unlessPutBack = async ({ look }: Write, draft: EventDraft): Promise<void> => {
+export const unlessPutBack = async (write: Write, draft: EventDraft): Promise<void> => {
   const sent = parsed(draft.unanswered);
   const asked = eventBody(draft);
   const changed = changedFields(asked, draft.baseline);
-  const opened: Body = { recurrence: [], ...parsed(draft.baseline) };
+  // files that are not among the changed fields are the ones the form was opened with
+  const opened: Body = { recurrence: [], attachments: draft.attachments?.map(cleanAttachment), ...parsed(draft.baseline) };
   const guestsDiffer = GUESTS in sent && JSON.stringify(asked[GUESTS]) !== JSON.stringify(sent[GUESTS]);
   const hidden = [TRAVEL_KEY, REMIND_IN_QUIET_KEY].filter((key) => HIDDEN in sent && hiddenIn(sent, key) !== hiddenIn(opened, key) && hiddenIn(asked, key) === hiddenIn(opened, key));
   const back = Object.keys(sent).filter((field) => field !== GUESTS && field !== HIDDEN && !(field in changed));
   if (!guestsDiffer && !hidden.length && !back.length) return;
 
   const calendarId = await currentCalendar(draft);
-  const found = look(calendarId);
-  const read = getEvent(calendarId, draft.id as string);
-  const event = unlessCancelled(await (draft.recurringEventId ? dayAlive(read) : read));
+  const found = write.look(calendarId);
+  const read = getEvent(calendarId, (await openedDayNow(draft))?.id ?? (draft.id as string));
+  const event = unlessCancelled(write, calendarId, await (draft.recurringEventId ? dayAlive(read) : read));
   const isAsOpened =
-    Object.keys(notInGoogle(trimmed(event), Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&
+    Object.keys(notInGoogle(asInForm(event, opened), Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&
     hidden.every((key) => hiddenIn(event, key) === hiddenIn(opened, key)) &&
     (!guestsDiffer || hasGuestsOf(event, draft, { sent, asked }));
   if (isAsOpened) return;
