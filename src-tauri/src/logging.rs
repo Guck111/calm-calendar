@@ -27,8 +27,13 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
+/// The log goes by the real path of its file. When Windows keeps apps on another drive, a rename by the usual path is
+/// refused (see `replace.rs`): a full log would take no more lines, and the app would not start with it
 fn log_file(dir: &Path) -> std::io::Result<Target> {
-    Ok(Target::new(TargetKind::Folder { path: dir.to_owned(), file_name: Some(FILE_NAME.into()) }))
+    std::fs::create_dir_all(dir)?;
+    // only a file that is there tells where it lies
+    std::fs::OpenOptions::new().create(true).append(true).open(dir.join(format!("{FILE_NAME}.log")))?;
+    Ok(Target::new(TargetKind::Folder { path: real_folder(dir), file_name: Some(FILE_NAME.into()) }))
 }
 
 fn builder(release: bool, targets: impl IntoIterator<Item = Target>) -> tauri_plugin_log::Builder {
@@ -196,7 +201,7 @@ pub fn from_ui(level: &str, window: &str, error_type: Option<&str>, message: &st
     log::log!(target: "ui", level, diagnostic = diagnostic.as_str(); "[{window}] {text}");
 }
 
-/// Where Explorer finds the logs. Windows keeps new files of a packaged app in a folder of the package and shows them
+/// Where the logs really lie, for a rename and for Explorer. Windows keeps new files of a packaged app in a folder of the package and shows them
 /// under the usual path to the app alone, but a usual folder that was there before the package stays in use: only the
 /// log file itself tells where it lies
 fn real_folder(dir: &Path) -> PathBuf {
