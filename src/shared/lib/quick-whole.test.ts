@@ -164,6 +164,7 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["en", "lunch tomorrow at noon, evening at 8", at(5, 12), false],
     ["en", "lunch at noon, back this evening at 8", at(4, 12), false],
     ["en", "friday evening at 7 gym, call monday", at(9, 7), false],
+    ["en", "monday evening at 7 gym, call wednesday", at(9, 7), false],
     // a number nobody explains, a range, another part of the day
     ["ru", "кабинет 5 завтра в 3 часа дня", at(5, 0), true],
     ["en", "tomorrow evening at 7 to 9 gym", at(5, 7), false],
