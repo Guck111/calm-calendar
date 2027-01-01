@@ -18,7 +18,17 @@ const KEEP_FILES: usize = 5;
 const RELEASE: bool = !cfg!(debug_assertions);
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    builder(RELEASE, [Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.into()) }), Target::new(TargetKind::Stdout)]).build()
+    tauri::plugin::Builder::new("log")
+        .setup(|app, _| {
+            let file = log_file(&app.path().app_log_dir()?)?;
+            let (_, level, logger) = builder(RELEASE, [file, Target::new(TargetKind::Stdout)]).split(app)?;
+            Ok(tauri_plugin_log::attach_logger(level, logger)?)
+        })
+        .build()
+}
+
+fn log_file(dir: &Path) -> std::io::Result<Target> {
+    Ok(Target::new(TargetKind::Folder { path: dir.to_owned(), file_name: Some(FILE_NAME.into()) }))
 }
 
 fn builder(release: bool, targets: impl IntoIterator<Item = Target>) -> tauri_plugin_log::Builder {
@@ -247,6 +257,46 @@ mod tests {
 
     const LOGGING: &str = "calm_calendar_lib::logging";
 
+    /// A folder of a package, `real`, and the usual path that leads to it, `shown`
+    #[cfg(windows)]
+    fn package_folder(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let home = std::env::temp_dir().join(format!("calm-calendar-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let (real, shown) = (home.join("package"), home.join("usual"));
+        std::fs::create_dir_all(&real).unwrap();
+        let mut cmd = std::process::Command::new("cmd");
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, crate::updater::CREATE_NO_WINDOW);
+        let link = cmd.args(["/c", "mklink", "/J"]).args([&shown, &real]).output().unwrap();
+        assert!(link.status.success(), "{link:?}");
+        (home, real, shown)
+    }
+
+    /// Windows refuses a rename by the usual path when it leads to another drive. Here that path is gone once the log
+    /// is found, so only a log that goes by its real path is renamed and written on
+    #[cfg(windows)]
+    #[test]
+    fn a_log_on_another_drive_goes_on_past_its_limit_while_the_app_runs_and_at_its_start() {
+        let limit = MAX_FILE_SIZE as usize;
+        for (case, size, dated) in [("new", 0, None), ("nearly full", limit - 10, Some(limit - 10)), ("full", limit, Some(limit)), ("past the limit", limit + 200_000, Some(limit + 200_000))] {
+            let (home, real, shown) = package_folder("log-limit");
+            let live = real.join("calm-calendar.log");
+            if size > 0 {
+                std::fs::write(&live, "x".repeat(size)).unwrap();
+            }
+            let file = log_file(&shown).unwrap();
+            std::fs::remove_dir(&shown).unwrap();
+            let app = tauri::test::mock_app();
+            let (_, _, logger) = builder(true, [file]).split(app.handle()).unwrap();
+            logger.log(&log::Record::builder().level(Level::Info).target("diagnostic").module_path_static(Some(LOGGING)).key_values(&[("diagnostic", "newest")]).build());
+            drop(logger);
+            let written = std::fs::read_to_string(&live).unwrap_or_default();
+            let others: Vec<_> = std::fs::read_dir(&real).unwrap().map(|entry| entry.unwrap()).filter(|entry| entry.path() != live).map(|entry| entry.metadata().unwrap().len() as usize).collect();
+            std::fs::remove_dir_all(&home).unwrap();
+            assert!(written.ends_with("INFO newest\n") && written.lines().count() == 1, "{case}: {} bytes", written.len());
+            assert_eq!(others, Vec::from_iter(dated), "{case}");
+        }
+    }
+
     fn written(release: bool, write: impl FnOnce(&dyn log::Log)) -> Vec<String> {
         let lines = Arc::new(Mutex::new(Vec::new()));
         let sink = lines.clone();
@@ -435,14 +485,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn the_folder_opened_is_the_one_the_log_really_lies_in_the_usual_one_or_the_one_of_the_package() {
-        let home = std::env::temp_dir().join(format!("calm-calendar-logs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&home);
-        let (real, shown) = (home.join("package"), home.join("usual"));
-        std::fs::create_dir_all(&real).unwrap();
-        let mut cmd = std::process::Command::new("cmd");
-        std::os::windows::process::CommandExt::creation_flags(&mut cmd, crate::updater::CREATE_NO_WINDOW);
-        let link = cmd.args(["/c", "mklink", "/J"]).args([&shown, &real]).output().unwrap();
-        assert!(link.status.success(), "{link:?}");
+        let (home, real, shown) = package_folder("logs");
         assert_eq!(real_folder(&shown), shown, "no log yet");
         let usual = std::fs::canonicalize(&home).unwrap().join("before the package");
         std::fs::create_dir_all(&usual).unwrap();
