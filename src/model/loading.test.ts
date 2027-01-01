@@ -461,7 +461,7 @@ describe("a calendar Google refuses for a while", () => {
 
   it("a series that lost its rule is one event while Google refuses its calendar", async () => {
     const { scope, refused, shown } = await loadedOnce();
-    const days = [9, 14].map((h) => ev(`s_${h}`, mine.id, mine.account, h, { ...today, id: `s_${h}`, recurringEventId: "s", iCalUID: "s@g", start: noon(h), end: noon(h + 1) }));
+    const days = [9, 14].map((h) => ev(`s_${h}`, mine.id, mine.account, h, { ...today, id: `s_${h}`, recurring: true, recurringEventId: "s", iCalUID: "s@g", start: noon(h), end: noon(h + 1) }));
     listEvents.mockImplementation(async (id) => {
       if (refused.has(id)) throw busy;
       return id === mine.id ? days : [];
@@ -621,7 +621,7 @@ describe("turning the pages", () => {
   const team = Array.from({ length: 20 }, (_, i) => cal(`me@x\u0000${i}`, "me@x"));
   const weekly = (range: { start: Date; end: Date }, id: string) => {
     const days = Array.from({ length: 120 }, (_, i) => new Date(2026, 10, 2 + 7 * i, 10));
-    return days.filter((d) => d >= range.start && d < range.end).map((start) => ev(`${id} ${start.toDateString()}`, id, "me@x", 9, { start, end: new Date(start.getTime() + 3_600_000) }));
+    return days.filter((d) => d >= range.start && d < range.end).map((start) => ev(`${id} ${start.toDateString()}`, id, splitRef(id).account, 9, { start, end: new Date(start.getTime() + 3_600_000) }));
   };
 
   const opened = async (calendars = team, view: "week" | "month" | "day" = "week") => {
