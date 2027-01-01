@@ -61,6 +61,7 @@ export const zh: Dict = {
     endBeforeStart: "结束时间早于开始时间",
     repeatEndsBeforeStart: "重复的结束日期早于日程的开始日期",
     createFailed: "无法创建活动",
+    mainSilent: "日历窗口没有响应",
     mayBeAdded: (message: string) => `${message}。活动可能已添加，重试前请先查看日历`,
     putBackUnsure: "上次保存可能已到达 Google，而那里的活动与此表单不一致。这次没有保存任何内容。请关闭表单并重新打开活动。此处输入的内容会丢失，如有需要请先复制",
     notInCalendar: "Google 的此日历中已没有这个活动",

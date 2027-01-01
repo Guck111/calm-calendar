@@ -215,12 +215,28 @@ describe("quick add model", () => {
     const { quickAsked } = await import("./quick");
     const { $status } = await import("./auth");
     const { DEMO } = await import("@/shared/api/demo");
-    const asked = { id: "abc12", at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } };
+    const asked = { at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } };
     const inMain = (email: string) => fork({ values: [[$status, { clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] }]] });
     await allSettled(quickAsked, { scope: inMain(DEMO), params: asked as never });
     expect(googleRequest).not.toHaveBeenCalled();
     await allSettled(quickAsked, { scope: inMain("me@x"), params: asked as never });
     expect(googleRequest.mock.calls).toEqual([["me@x", "POST", "/calendar/v3/calendars/primary/events", undefined, expect.objectContaining({ summary: "x", id: "abc12" })]]);
+  });
+
+  it("an event of a small window leaves the failure this window tells of in its bar", async () => {
+    const { quickAsked } = await import("./quick");
+    const { $status } = await import("./auth");
+    const { $actionError, actionFailed, calendarsTouched, rereadRequested } = await import("./events");
+    const scope = fork({ values: [[$status, { clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] }]] });
+    await allSettled(actionFailed, { scope, params: "the move failed" });
+    const calls: unknown[] = [];
+    createWatch({ unit: calendarsTouched, fn: (calendars) => calls.push(calendars), scope });
+    createWatch({ unit: rereadRequested, fn: () => calls.push("read again"), scope });
+    await allSettled(quickAsked, { scope, params: { at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } } as never });
+    expect(googleRequest).toHaveBeenCalledTimes(1);
+    expect(scope.getState($actionError)).toBe("the move failed");
+    // its calendar is read again, for that window too
+    expect(calls).toEqual([{ calendarIds: [draft.calendarId] }, "read again"]);
   });
 
   it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {

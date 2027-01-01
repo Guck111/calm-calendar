@@ -771,7 +771,7 @@ describe("messages from other windows", () => {
     const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, quickAsked, viewChanged });
     send("windows-shown", { widget: true, agenda: false, number: 1 });
     send("events-asked", {});
-    const asked = { id: "e1", at: 0, draft: DRAFT };
+    const asked = { at: 0, draft: DRAFT };
     send("event-asked", asked);
     act(() => void vi.advanceTimersByTime(5 * 60_000));
     fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
@@ -865,7 +865,7 @@ describe("messages from other windows", () => {
     const scope = await signedInApp();
     const calls = watch(scope, { quickAsked });
     show(scope);
-    const asked = { id: "e1", at: 0, draft: DRAFT };
+    const asked = { at: 0, draft: DRAFT };
     send("event-asked", asked);
     expect(calls).toEqual([["quickAsked", asked]]);
   });

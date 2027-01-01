@@ -71,6 +71,7 @@ export const pt: Dict = {
     endBeforeStart: "O evento termina antes de começar",
     repeatEndsBeforeStart: "A repetição termina antes de o evento começar",
     createFailed: "Não foi possível criar o evento",
+    mainSilent: "A janela do calendário não respondeu",
     mayBeAdded: (message: string) => `${message}. O evento pode ter sido adicionado: confira no calendário antes de tentar de novo`,
     putBackUnsure: "O último salvamento pode ter chegado ao Google, e o evento lá não está como neste formulário. Nada foi salvo agora. Feche o formulário e abra o evento de novo. O que você digitou aqui será perdido: copie antes, se precisar",
     notInCalendar: "Este evento não está mais nesta agenda no Google",

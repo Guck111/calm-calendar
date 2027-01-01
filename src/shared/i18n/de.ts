@@ -71,6 +71,7 @@ export const de: Dict = {
     endBeforeStart: "Der Termin endet, bevor er beginnt",
     repeatEndsBeforeStart: "Die Wiederholung endet, bevor der Termin beginnt",
     createFailed: "Termin konnte nicht erstellt werden",
+    mainSilent: "Das Kalenderfenster hat nicht geantwortet",
     mayBeAdded: (message: string) => `${message}. Der Termin wurde möglicherweise hinzugefügt: Sieh im Kalender nach, bevor du es noch einmal versuchst`,
     putBackUnsure: "Das letzte Speichern hat Google möglicherweise erreicht, und der Termin dort ist anders als in diesem Formular. Jetzt wurde nichts gespeichert. Schließe das Formular und öffne den Termin erneut. Was du hier eingegeben hast, geht verloren: Kopiere es vorher, wenn du es brauchst",
     notInCalendar: "Dieser Termin ist in Google nicht mehr in diesem Kalender",

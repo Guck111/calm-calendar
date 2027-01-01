@@ -122,6 +122,17 @@ describe("a new event from the widget or the quick add window", () => {
     expect(titles()).toEqual(["Lunch"]);
   });
 
+  it("nobody took it, and then Google refuses it: nothing was sent before, so only the reason is told", async () => {
+    const first = failure(addThroughMain(line()));
+    await vi.advanceTimersByTimeAsync(5_000);
+    const { draft } = await first;
+    openMain();
+    fault = "refused";
+    const second = failure(addThroughMain({ ...line(), ...draft }));
+    await vi.runAllTimersAsync();
+    expect((await second).message).toBe(refused.message);
+  });
+
   it.each([[2_999, ["Lunch"]], [3_001, []], [10_000, []]])("a main window busy for %i ms: what the person was told not to be added is not added later", async (ms, added) => {
     openMain(ms);
     const adding = addThroughMain(line()).then(() => true, () => false);
@@ -150,7 +161,7 @@ describe("a new event from the widget or the quick add window", () => {
     bus.isMainGone = true;
     await vi.advanceTimersByTimeAsync(3 * 60_000);
     const error = await first;
-    expect(error.message).toBe(t.errors.mayBeAdded(t.errors.createFailed));
+    expect(error.message).toBe(t.errors.mayBeAdded(t.errors.mainSilent));
     answerNow();
     await saveEvent({ ...line("Late lunch"), ...error.draft });
     expect(titles()).toEqual(["Late lunch"]);
