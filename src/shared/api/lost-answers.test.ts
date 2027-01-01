@@ -1198,8 +1198,13 @@ describe("a new event saved again and again", () => {
     const second = { ...(await left(draft())), title: "Doctor" };
     const third = { ...second, ...(await failed(second)).draft };
     log = [];
+    const told: EventsChanged[] = [];
+    const off = onEventsChanged((change) => told.push(change));
     await saveEvent(third);
+    off();
     expect(log).toEqual(["POST home", "GET home"]);
+    // no request brings the event to the screen then
+    expect(told.flatMap(({ comes }) => comes.map(({ raw }) => raw.summary))).toEqual(["Doctor"]);
     expect(titles("home")).toEqual(["Doctor"]);
     expect(invitations).toHaveLength(2);
   });
