@@ -56,6 +56,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["de", "Arzt morgen früh um 9", "Arzt", at(5, 9)],
     ["de", "Kino morgen um 8 Uhr am Abend", "Kino", at(5, 20)],
     ["es", "mañana por la tarde a las 5 dentista", "Dentista", at(5, 17)],
+    ["es", "mañana por la tarde a las 5 p. m. dentista", "Dentista", at(5, 17)],
     ["es", "esta tarde a las 5 dentista", "Dentista", at(4, 17)],
     ["fr", "demain soir à 8h dîner", "Dîner", at(5, 20)],
     ["fr", "dentiste cet après-midi à 3h", "Dentiste", at(4, 15)],
