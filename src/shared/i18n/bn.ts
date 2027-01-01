@@ -67,6 +67,7 @@ export const bn: Dict = {
     endBeforeStart: "ইভেন্টটি শুরুর আগেই শেষ হচ্ছে",
     repeatEndsBeforeStart: "ইভেন্ট শুরুর আগেই পুনরাবৃত্তি শেষ হচ্ছে",
     createFailed: "ইভেন্ট তৈরি করা যায়নি",
+    mayBeAdded: (message: string) => `${message}। ইভেন্টটি হয়তো যোগ হয়ে গেছে: আবার চেষ্টা করার আগে ক্যালেন্ডারে দেখে নিন`,
     titleRequired: "একটি শিরোনাম লিখুন",
     settingFailed: "সেটিং সংরক্ষণ করা যায়নি",
     notificationsFailed: "বিজ্ঞপ্তি পরিবর্তন করা যায়নি",

@@ -94,6 +94,7 @@ export const uk: Dict = {
     endBeforeStart: "Кінець події раніше за початок",
     repeatEndsBeforeStart: "Повтор закінчується раніше, ніж починається подія",
     createFailed: "Не вдалося створити подію",
+    mayBeAdded: (message: string) => `${message}. Подія могла додатися: подивіться в календарі, перш ніж пробувати знову`,
     titleRequired: "Додайте назву",
     settingFailed: "Не вдалося зберегти налаштування",
     notificationsFailed: "Не вдалося перемкнути сповіщення",

@@ -71,6 +71,7 @@ export const fr: Dict = {
     endBeforeStart: "L’événement se termine avant de commencer",
     repeatEndsBeforeStart: "La répétition se termine avant le début de l’événement",
     createFailed: "Impossible de créer l’événement",
+    mayBeAdded: (message: string) => `${message}. L’événement a peut-être été ajouté : regardez dans le calendrier avant de réessayer`,
     titleRequired: "Ajoutez un titre",
     settingFailed: "Impossible d’enregistrer le paramètre",
     notificationsFailed: "Impossible de modifier les notifications",

@@ -1562,7 +1562,7 @@ describe("consecutive drags", () => {
     const first = drag("e", "10:00", "11:00");
     const second = drag("e", "11:00", "12:00");
     await drag("other", "12:00", "13:00");
-    const sent = () => requests().map(([, path, , body]) => [path, (body as { start: { dateTime: string } }).start.dateTime]);
+    const sent = () => requests().filter(([method]) => method === "PATCH").map(([, path, , body]) => [path, (body as { start: { dateTime: string } }).start.dateTime]);
     const before = sent();
     finish();
     if (fail) await expect(first).rejects.toEqual(offline);

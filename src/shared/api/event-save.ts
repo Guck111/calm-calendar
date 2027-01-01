@@ -1,11 +1,12 @@
 // Saves an event: from the form, and by a quick change without it.
 import { t } from "@/shared/i18n";
-import { toAppError } from "./bridge";
+import { overLimit, toAppError } from "./bridge";
+import { changeOnce, withUnanswered } from "./change-once";
 import { inOneMessage, type Write } from "./changes";
 import { answerLost, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
-import { changedFields, draftToBody, eventBody, type FullEvent, toCalendarEvent } from "./google-events";
+import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { splitRef } from "./ref";
@@ -57,7 +58,7 @@ const patchDay = <T>(
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
-        await write.send(calendarId, "PATCH", one(day.id), saveQuery(draft, notifyOfChange(draft)), body);
+        await changeOnce(write, { calendarId, id: day.id, query: saveQuery(draft, notifyOfChange(draft)), body });
         return known;
       })));
 };
@@ -100,7 +101,10 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
-    await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft));
+    await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft)).catch((e: unknown) => {
+      const error = toAppError(e);
+      throw answerLost(error) && !overLimit(error) && error.draft?.creation ? withProgress(e, error.draft, t.errors.mayBeAdded(error.message)) : e;
+    });
     return {};
   }
   // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
@@ -122,7 +126,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     noteMove(originalCalendarId, draft.id, draft.calendarId);
     calendarId = draft.calendarId;
   }
-  const changed = changedFields(body, draft.baseline);
+  const changed = withUnanswered(body, changedFields(body, draft.baseline), draft.unanswered);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(changed).length) return {};
   const day = await dayAlive(openedDayNow(draft));
@@ -133,11 +137,15 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
     if (!Object.keys(patch).length) return;
-    const sent = send<FullEvent>(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
+    const emails = saveQuery(draft, notifyOfChange(draft));
+    const query = "conferenceData" in patch ? { conferenceDataVersion: "1", ...emails } : emails;
+    const sent = changeOnce(write, { calendarId, id, query, body: patch });
     await (draft.recurringEventId ? changeDay(calendarId, id, sent) : sent);
   };
   await sendChanged().catch((e: unknown) => {
-    throw stays ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
+    const isLost = answerLost(toAppError(e));
+    if (stays && !isLost) throw e;
+    throw withProgress(e, { ...(stays ? {} : { originalCalendarId: calendarId, movingTo: undefined }), ...(isLost ? { unanswered: Object.keys(changed) } : {}) });
   });
   return {};
 };
@@ -149,6 +157,7 @@ const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(
  *  an earlier save did not give back go to Google with any save */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
   !draft.answersBack &&
+  !(draft.unanswered && scope === "this") &&
   !fieldsChanged(draft) &&
   (draft.recurringEventId && scope === "following"
     ? !draft.creation && !recurrenceEdited(draft)

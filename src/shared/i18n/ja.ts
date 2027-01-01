@@ -61,6 +61,7 @@ export const ja: Dict = {
     endBeforeStart: "終了が開始より前になっています",
     repeatEndsBeforeStart: "繰り返しの終了日が開始日より前になっています",
     createFailed: "予定を作成できませんでした",
+    mayBeAdded: (message: string) => `${message}。予定が追加されている可能性があります。もう一度試す前にカレンダーをご確認ください`,
     titleRequired: "タイトルを入力してください",
     settingFailed: "設定を保存できませんでした",
     notificationsFailed: "通知を切り替えられませんでした",

@@ -94,6 +94,7 @@ export const ru = {
     endBeforeStart: "Конец события раньше начала",
     repeatEndsBeforeStart: "Повтор заканчивается раньше, чем начинается событие",
     createFailed: "Не удалось создать событие",
+    mayBeAdded: (message: string) => `${message}. Событие могло добавиться: посмотрите в календаре, прежде чем пробовать снова`,
     titleRequired: "Добавьте название",
     settingFailed: "Не удалось сохранить настройку",
     notificationsFailed: "Не удалось переключить уведомления",

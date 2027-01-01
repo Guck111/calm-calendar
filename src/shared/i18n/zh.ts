@@ -61,6 +61,7 @@ export const zh: Dict = {
     endBeforeStart: "结束时间早于开始时间",
     repeatEndsBeforeStart: "重复的结束日期早于日程的开始日期",
     createFailed: "无法创建活动",
+    mayBeAdded: (message: string) => `${message}。活动可能已添加，重试前请先查看日历`,
     titleRequired: "请输入标题",
     settingFailed: "无法保存设置",
     notificationsFailed: "无法更改通知设置",

@@ -64,6 +64,7 @@ export const ko: Dict = {
     endBeforeStart: "종료가 시작보다 빠릅니다",
     repeatEndsBeforeStart: "반복 종료일이 일정 시작일보다 빠릅니다",
     createFailed: "일정을 만들지 못했습니다",
+    mayBeAdded: (message: string) => `${message}. 일정이 추가되었을 수 있습니다. 다시 시도하기 전에 캘린더를 확인하세요`,
     titleRequired: "제목을 입력하세요",
     settingFailed: "설정을 저장하지 못했습니다",
     notificationsFailed: "알림 설정을 변경하지 못했습니다",

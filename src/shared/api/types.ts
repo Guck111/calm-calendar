@@ -195,6 +195,8 @@ export type EventDraft = {
   splitSeries?: string[];
   /** Google was asked to move the event to this calendar and did not answer: it is there or still where it was */
   movingTo?: string;
+  /** fields of the request (see baseline) sent by saves of this form that got no answer: Google may have them */
+  unanswered?: string[];
   /** days of the series whose guests' answers Google changed with a change of the series, and an earlier save did not
    *  give back. Set, even empty, once a save changed the whole series or may have: the opened day was its first one,
    *  wherever the series starts now */

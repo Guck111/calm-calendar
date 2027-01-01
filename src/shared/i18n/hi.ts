@@ -69,6 +69,7 @@ export const hi: Dict = {
     endBeforeStart: "इवेंट शुरू होने से पहले खत्म हो रहा है",
     repeatEndsBeforeStart: "इवेंट शुरू होने से पहले ही दोहराना खत्म हो रहा है",
     createFailed: "इवेंट नहीं बनाया जा सका",
+    mayBeAdded: (message: string) => `${message}। हो सकता है इवेंट जुड़ गया हो: फिर से कोशिश करने से पहले कैलेंडर में देख लें`,
     titleRequired: "शीर्षक लिखें",
     settingFailed: "सेटिंग सहेजी नहीं जा सकी",
     notificationsFailed: "सूचनाएँ बदली नहीं जा सकीं",

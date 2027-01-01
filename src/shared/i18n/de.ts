@@ -71,6 +71,7 @@ export const de: Dict = {
     endBeforeStart: "Der Termin endet, bevor er beginnt",
     repeatEndsBeforeStart: "Die Wiederholung endet, bevor der Termin beginnt",
     createFailed: "Termin konnte nicht erstellt werden",
+    mayBeAdded: (message: string) => `${message}. Der Termin wurde möglicherweise hinzugefügt: Sieh im Kalender nach, bevor du es noch einmal versuchst`,
     titleRequired: "Titel eingeben",
     settingFailed: "Einstellung konnte nicht gespeichert werden",
     notificationsFailed: "Benachrichtigungen konnten nicht geändert werden",

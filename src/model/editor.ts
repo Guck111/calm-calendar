@@ -150,7 +150,8 @@ const saveFailedAfterForm = sample({
   fn: (_, e) => e,
 });
 // the form is already closed: the error goes to the bar above the calendar
-sample({ clock: saveFailedAfterForm, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
+// without an answer a new event may be there, and its message says so
+sample({ clock: saveFailedAfterForm, fn: (e) => (e.draft?.creation ? e.message : t.errors.changeFailed(e.message)), target: actionFailed });
 /** no save is on the way, and the form that could send the last one again is closed */
 export const saveOver = merge([
   sample({ clock: $editorSession.updates, source: saveFx.pending, filter: (isSaving) => !isSaving }),
@@ -237,7 +238,7 @@ sample({
 
 /** what earlier saves left in Google: the form needs it, whatever is typed there */
 const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
-  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack, mayBeBack: d.mayBeBack, sentRecurrences: d.sentRecurrences } : {};
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, unanswered: d.unanswered, answersBack: d.answersBack, mayBeBack: d.mayBeBack, sentRecurrences: d.sentRecurrences } : {};
 
 // "Cancel" in the form of an existing event restores the original values
 sample({

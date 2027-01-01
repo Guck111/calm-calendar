@@ -69,6 +69,8 @@ export const en: Dict = {
     endBeforeStart: "The event ends before it starts",
     repeatEndsBeforeStart: "The repeat ends before the event starts",
     createFailed: "Couldn't create the event",
+    /** the answer to a new event was lost; message: why */
+    mayBeAdded: (message: string) => `${message}. The event may have been added: look in the calendar before you try again`,
     titleRequired: "Add a title",
     settingFailed: "Couldn't save the setting",
     notificationsFailed: "Couldn't change notifications",

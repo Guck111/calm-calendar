@@ -6,7 +6,8 @@ import { applyChange, remindInQuietChange } from "@/model/event-draft";
 import { bodyBaseline } from "./google-events";
 import { calendarRef, splitRef } from "./ref";
 import { respondToEvent } from "./attendance";
-import { moveEvent, saveEditedEvent, saveEvent } from "./event-save";
+import { type EventsChanged, onEventsChanged } from "./changes";
+import { moveEvent, patchEvent, saveEditedEvent, saveEvent } from "./event-save";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "./types";
 import { forgetMovesOfOthers } from "./write-queue";
 
@@ -662,9 +663,9 @@ describe("a move to another calendar when an answer is lost", () => {
     expect(log).toEqual(["POST sport move", "PATCH team"]);
   });
 
-  it("an ordinary change that fails has nothing to remember", async () => {
-    faults = [["PATCH home", "lost"]];
-    expect(await failed({ ...renamed(), calendarId: HOME })).toEqual(failures.lost);
+  it("an ordinary change Google refused has nothing to remember", async () => {
+    faults = [["PATCH home", "forbidden"]];
+    expect(await failed({ ...renamed(), calendarId: HOME })).toEqual(failures.forbidden);
   });
 
   describe("a change chosen while the event was still on screen in the first calendar", () => {
@@ -747,5 +748,211 @@ describe("a move to another calendar when an answer is lost", () => {
       await moveEvent({ ...seen(), startTime: "16:00", endTime: "17:00" }).catch(() => undefined);
       expect(log).toEqual(["PATCH home"]);
     });
+  });
+});
+
+describe("a change of an event when its answer is lost", () => {
+  const ANNA = { email: "anna@example.com" };
+  const at = (hour: number) => ({ dateTime: new Date(Date.UTC(2027, 0, 11, hour)).toISOString(), timeZone: "UTC" });
+  /** the event as the form opens it, at 15:00 */
+  const opened = (): EventDraft & { id: string } => {
+    const before = draft({ id: "e", originalCalendarId: HOME, title: "Dentist", startDate: "2027-01-11", startTime: "15:00", endDate: "2027-01-11", endTime: "16:00", guests: [ANNA], colorId: "" });
+    return { ...before, id: "e", baseline: bodyBaseline(before) };
+  };
+  const later = () => ({ ...opened(), startTime: "17:00", endTime: "18:00" });
+  const event = () => calendars.home.get("e") as Stored;
+
+  beforeEach(() => void calendars.home.set("e", { id: "e", summary: "Dentist", start: at(15), end: at(16), attendees: [ANNA] }));
+
+  it.each(DONE)("the form saved again after the answer was %s: no second change, no second email", async (fault) => {
+    faults = [["PATCH home", fault]];
+    await saveEvent(await left(later()));
+    expect(log).toEqual(["PATCH home", "GET home"]);
+    expect(event().start).toMatchObject(at(17));
+    expect(invitations).toHaveLength(1);
+  });
+
+  it("never sent, the form saved again sends it", async () => {
+    faults = [["PATCH home", "never sent"]];
+    await saveEvent(await left(later()));
+    expect(event().start).toMatchObject(at(17));
+    expect(invitations).toHaveLength(1);
+  });
+
+  it("a place added before the second save: only the place is sent", async () => {
+    faults = [["PATCH home", "lost"]];
+    await saveEvent({ ...(await left(later())), location: "Room 1" });
+    expect(Object.keys((googleRequest.mock.calls.at(-1) as unknown[])[4] as object)).toEqual(["location"]);
+    expect(event()).toMatchObject({ location: "Room 1", start: at(17) });
+  });
+
+  it("the old time set again before the second save: Google gets the old time", async () => {
+    faults = [["PATCH home", "lost"]];
+    await saveEvent({ ...(await left(later())), startTime: "15:00", endTime: "16:00" });
+    expect([event().start, event().end]).toMatchObject([at(15), at(16)]);
+  });
+
+  it("the old time set again while the second answer is lost too: the third save sends nothing", async () => {
+    faults = [["PATCH home", "lost"], ["PATCH home", "lost"]];
+    const back = { ...(await left(later())), startTime: "15:00", endTime: "16:00" };
+    const third = await left(back);
+    log = [];
+    await saveEvent(third);
+    expect(log).toEqual(["GET home"]);
+    expect(event().start).toMatchObject(at(15));
+  });
+
+  it("a call and a repeat given, then taken back before the second save: Google has neither", async () => {
+    calendars.home.set("e", { ...event(), conferenceData: undefined });
+    faults = [["PATCH home", "lost"]];
+    const first = await left({ ...opened(), addMeet: true, recurrence: ["RRULE:FREQ=DAILY"] });
+    expect(event()).toMatchObject({ conferenceData: {}, recurrence: ["RRULE:FREQ=DAILY"] });
+    await saveEvent({ ...first, addMeet: false, recurrence: [] });
+    expect([event().conferenceData, event().recurrence]).toEqual([undefined, []]);
+    expect((googleRequest.mock.calls.at(-1) as unknown[])[3]).toMatchObject({ conferenceDataVersion: "1" });
+  });
+
+  it("a guest taken out, never sent: saved again, the guest is out and is not taken for one added elsewhere", async () => {
+    faults = [["PATCH home", "never sent"]];
+    await saveEvent(await left({ ...opened(), guests: [] }));
+    expect(event().attendees).toEqual([]);
+  });
+
+  it("a guest Google has lost meanwhile is not invited again by the second save", async () => {
+    faults = [["PATCH home", "never sent"]];
+    const next = await left({ ...opened(), guests: [ANNA, { email: "boris@example.com" }] });
+    calendars.home.set("e", { ...event(), attendees: [] });
+    await saveEvent(next);
+    expect(event().attendees).toEqual([{ email: "boris@example.com" }]);
+  });
+
+  it("the form closed and opened anew: no second change", async () => {
+    faults = [["PATCH home", "lost"]];
+    await failed(later());
+    await saveEvent(later());
+    expect(invitations).toHaveLength(1);
+  });
+
+  it("dragged again: no second change, and the window is told where the event is", async () => {
+    faults = [["PATCH home", "lost"]];
+    await expect(moveEvent(later())).rejects.toEqual(failures.lost);
+    const told: EventsChanged[] = [];
+    const off = onEventsChanged((change) => told.push(change));
+    await moveEvent(later());
+    off();
+    expect(log).toEqual(["PATCH home", "GET home"]);
+    expect(invitations).toHaveLength(1);
+    expect(told.flatMap(({ comes }) => comes.map(({ raw }) => raw.start))).toMatchObject([at(17)]);
+  });
+
+  it.each<[string, Partial<EventDraft>]>([["a color", { colorId: "5" }], ["a call", { addMeet: true }]])("%s chosen again: no second change", async (_, patch) => {
+    faults = [["PATCH home", "lost"]];
+    const change = () => patchEvent({ ...opened(), ...patch }, Object.keys(patch) as (keyof EventDraft)[]);
+    await expect(change()).rejects.toEqual(failures.lost);
+    await change();
+    expect(log).toEqual(["PATCH home", "GET home"]);
+  });
+
+  it("dragged on to another time: the new time is sent", async () => {
+    faults = [["PATCH home", "lost"]];
+    await expect(moveEvent(later())).rejects.toEqual(failures.lost);
+    await moveEvent({ ...opened(), startTime: "18:00", endTime: "19:00" });
+    expect(event().start).toMatchObject(at(18));
+  });
+
+  it("cancelled in Google meanwhile: the repeat is refused, not taken for done", async () => {
+    faults = [["PATCH home", "lost"]];
+    const next = await left(later());
+    calendars.home.set("e", { ...event(), status: "cancelled" });
+    expect(await failed(next)).toMatchObject(deleted);
+  });
+
+  it("only the event whose answer was lost is read first, and not after a sign-out", async () => {
+    calendars.home.set("other", { ...event(), id: "other" });
+    faults = [["PATCH home", "lost"]];
+    await expect(moveEvent(later())).rejects.toEqual(failures.lost);
+    log = [];
+    await moveEvent({ ...later(), id: "other" });
+    expect(log).toEqual(["PATCH home"]);
+    forgetMovesOfOthers([]);
+    await moveEvent(later());
+    expect(log).toEqual(["PATCH home", "PATCH home"]);
+  });
+
+  it("moved to another calendar after the lost answer: what Google has is not sent there", async () => {
+    faults = [["PATCH home", "lost"]];
+    await saveEvent({ ...(await left(later())), calendarId: SPORT });
+    expect(log).toEqual(["PATCH home", "POST home move", "GET sport"]);
+    expect(invitations).toHaveLength(1);
+  });
+
+  /** as Google gives a guest it knows; one typed again in the form has no answer yet */
+  const INVITED = { ...ANNA, responseStatus: "needsAction" as const };
+  it("whatever is typed and whichever answers are lost: Google ends as the form, and no email tells of nothing", async () => {
+    let seed = 7;
+    const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
+    for (let run = 0; run < 300; run++) {
+      const opening: Stored = { id: "e", summary: "Dentist", start: at(15), end: at(16), attendees: [INVITED] };
+      forgetMovesOfOthers([]);
+      calendars.home.set("e", opening);
+      const before = { ...opened(), guests: [INVITED], baseline: undefined };
+      let form: EventDraft = { ...before, baseline: bodyBaseline(before) };
+      let isSaved = false;
+      for (let press = 0; press < 5 && !isSaved; press++) {
+        const hour = pick([15, 17, 18]);
+        form = { ...form, title: pick(["Dentist", "Doctor"]), location: pick(["", "Room 1"]), startTime: `${hour}:00`, endTime: `${hour + 1}:00`, colorId: pick(["", "5"]), guests: pick([[], (form.guests ?? []).length > 0 ? form.guests : [ANNA]]) };
+        faults = press < 4 ? [["PATCH home", pick<Fault>(["lost", "never sent", "timed out"])]] : [];
+        const before = JSON.stringify(event());
+        const emails = invitations.length;
+        const error = await saveEvent(form).then(() => null, (e: AppError) => e);
+        if (invitations.length > emails) expect(JSON.stringify(event())).not.toBe(before);
+        isSaved = !error;
+        form = { ...form, ...error?.draft };
+      }
+      expect(isSaved).toBe(true);
+      const { summary, location, start, colorId, attendees } = event();
+      expect({ summary, location: location ?? "", start, colorId: colorId ?? "", attendees }, `run ${run}`)
+        .toMatchObject({ summary: form.title, location: form.location, start: at(Number(form.startTime.slice(0, 2))), colorId: form.colorId, attendees: form.guests?.map(({ email }) => ({ email })) });
+    }
+  });
+
+  describe("an answer to an invitation", () => {
+    const ME_IN = (responseStatus: string) => ({ email: ME, self: true, responseStatus });
+    const invited = { id: "e", calendarId: HOME, attendees: [ME_IN("needsAction")] } as CalendarEvent;
+    beforeEach(() => void calendars.home.set("e", { id: "e", attendees: [ME_IN("needsAction")] }));
+
+    it("given again after the first one was lost: one email to the organizer", async () => {
+      faults = [["PATCH home", "lost"]];
+      await expect(respondToEvent(invited, "accepted")).rejects.toEqual(failures.lost);
+      await respondToEvent(invited, "accepted");
+      expect(log).toEqual(["PATCH home", "GET home"]);
+      expect(invitations).toHaveLength(1);
+    });
+
+    it("never sent, given again: it goes, though the same guest is in the list", async () => {
+      faults = [["PATCH home", "never sent"]];
+      await expect(respondToEvent(invited, "declined")).rejects.toEqual(failures.lost);
+      await respondToEvent(invited, "declined");
+      expect(event().attendees).toMatchObject([{ email: ME, responseStatus: "declined" }]);
+    });
+
+    it("another answer after the lost one is sent", async () => {
+      faults = [["PATCH home", "lost"]];
+      await expect(respondToEvent(invited, "accepted")).rejects.toEqual(failures.lost);
+      await respondToEvent(invited, "declined");
+      expect(event().attendees).toMatchObject([{ responseStatus: "declined" }]);
+    });
+  });
+});
+
+describe("what the person is told when a new event may be in Google", () => {
+  it.each(DONE)("the answer was %s: it may have been added, look in the calendar", async (fault) => {
+    faults = [["POST home", fault]];
+    expect((await failed(draft())).message).toBe(t.errors.mayBeAdded(failures[fault].message));
+  });
+
+  it.each<AppError>([failures.forbidden, { kind: "google", status: 429, message: "429: Too many" }, { kind: "unavailable", message: "locked" }])("Google or the computer refused it ($message): only the reason", async (refusal) => {
+    googleRequest.mockRejectedValueOnce(refusal);
+    expect((await failed(draft())).message).toBe(refusal.message);
   });
 });

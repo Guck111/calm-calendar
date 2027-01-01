@@ -142,6 +142,7 @@ export const be: Dict = {
     endBeforeStart: "Канец падзеі раней за пачатак",
     repeatEndsBeforeStart: "Паўтор заканчваецца раней, чым пачынаецца падзея",
     createFailed: "Не ўдалося стварыць падзею",
+    mayBeAdded: (message: string) => `${message}. Падзея магла дадацца: паглядзіце ў календары, перш чым спрабаваць зноў`,
     titleRequired: "Дадайце назву",
     settingFailed: "Не ўдалося захаваць наладу",
     notificationsFailed: "Не ўдалося пераключыць апавяшчэнні",

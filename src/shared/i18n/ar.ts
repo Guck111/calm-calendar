@@ -86,6 +86,7 @@ export const ar: Dict = {
     endBeforeStart: "ينتهي الحدث قبل أن يبدأ",
     repeatEndsBeforeStart: "ينتهي التكرار قبل أن يبدأ الحدث",
     createFailed: "تعذّر إنشاء الحدث",
+    mayBeAdded: (message: string) => `${message}. ربما أُضيف الحدث: تحقّق من التقويم قبل أن تحاول مرة أخرى`,
     titleRequired: "أضف عنوانًا",
     settingFailed: "تعذّر حفظ الإعداد",
     notificationsFailed: "تعذّر تغيير الإشعارات",

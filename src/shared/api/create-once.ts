@@ -35,7 +35,7 @@ export const triedOnce = (creation: Creation, body: Body): Creation => ({
 });
 
 /** "As in the calendar" also drops the event's own list of reminders. No repeat is an empty list, as for a series */
-const CLEARED: Body = { reminders: { useDefault: true, overrides: null }, recurrence: [] };
+export const CLEARED: Body = { reminders: { useDefault: true, overrides: null }, recurrence: [] };
 
 const HIDDEN = "extendedProperties";
 type Hidden = Record<string, Record<string, unknown>>;

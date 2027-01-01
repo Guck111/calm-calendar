@@ -80,7 +80,8 @@ sample({ clock: mayBeInGoogle, fn: () => undefined, target: rereadRequested });
 
 sample({
   clock: scheduleTaskFx.failData,
-  fn: (e) => `${t.errors.createFailed}: ${e.message}`,
+  // without an answer the event may be there, and the message says so
+  fn: (e) => (e.draft?.creation ? e.message : `${t.errors.createFailed}: ${e.message}`),
   target: actionFailed,
 });
 sample({ clock: scheduleTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: sessionLost });
