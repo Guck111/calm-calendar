@@ -5,16 +5,11 @@ import { createEvent, createStore, sample, type Event, type EventCallable, type 
 import { taskKey, type Task, type TaskChanges } from "@/shared/api/tasks";
 import type { AppError } from "@/shared/api/types";
 import { $accounts } from "./auth";
-import { createTaskFx, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
+import { changeRefused, createTaskFx, mayBeAdded, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
 import { $collapsedTaskLists, $newSubtaskOf, $openTask, $taskAccounts, $tasks, expanded, subtaskResumed, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
 export type TaskDraft = { title?: string; notes?: string; due?: string };
-/** the number of the latest change of each field of a task */
-const $newest = createStore<Record<string, Partial<Record<keyof TaskChanges, number>>>>({}).on(patchTaskFx, (all, { task, changes, version }) => ({
-  ...all,
-  [task.key]: { ...all[task.key], ...Object.fromEntries(Object.keys(changes).map((field) => [field, version])) },
-}));
 type Kept<T> = Record<string, T & { account: string }>;
 
 export const taskTyped = createEvent<{ task: Task; typed: TaskDraft }>();
@@ -22,6 +17,8 @@ export const taskTyped = createEvent<{ task: Task; typed: TaskDraft }>();
 export const taskDraftDone = createEvent<string>();
 /** the line for a new task (id: the list's) or a new subtask (id: its task's key) */
 export const lineTyped = createEvent<{ id: string; account: string; text: string }>();
+/** all that leaving the line sends is sent */
+export const lineLeft = createEvent<string>();
 
 const without = <T>(all: Record<string, T>, keys: string[]) => Object.fromEntries(Object.entries(all).filter(([key]) => !keys.includes(key)));
 const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
@@ -30,24 +27,24 @@ const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
 /** A save that failed gives its text back, unless the account signed out meanwhile. A field that a
  *  later change of the task has already changed is not given back: the later one is newer */
 const refusedText = sample({
-  clock: patchTaskFx.fail,
-  source: { accounts: $accounts, newest: $newest },
-  filter: ({ accounts }, { params }) => Boolean(params.typed) && accounts.some((a) => a.email === params.task.account),
-  fn: ({ newest }, { params: { task, changes: { title, notes, due }, version }, error }): { task: Task; back: TaskDraft; error: AppError } => {
-    const back = {
+  clock: changeRefused,
+  source: $accounts,
+  filter: (accounts, { typed, task }) => Boolean(typed) && accounts.some((a) => a.email === task.account),
+  fn: (_, { task, changes: { title, notes, due }, error }): { task: Task; back: TaskDraft; error: AppError } => ({
+    task,
+    back: {
       ...(title === undefined ? {} : { title }),
       ...(notes === undefined ? {} : { notes }),
       ...(due === undefined ? {} : { due: due ?? "" }),
-    };
-    const later = Object.entries(newest[task.key]).filter(([, changed]) => changed > version);
-    return { task, back: without(back as Record<string, string>, later.map(([field]) => field)), error };
-  },
+    },
+    error,
+  }),
 });
 const refusedLine = sample({
   clock: createTaskFx.fail,
   source: $accounts,
   filter: (accounts, { params }) => accounts.some((a) => a.email === params.list.account),
-  fn: (_, { params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error }),
+  fn: (_, { params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error, byEnter: mayBeAdded(error) }),
 });
 
 type Draft = { typed: TaskDraft; back?: TaskDraft };
@@ -82,16 +79,21 @@ export const $taskDrafts = createStore<Kept<Draft>>({})
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);
 
-/** next: the titles of refused saves. They come into the line one by one, each once the one before has left it */
-export const $typedLines = createStore<Kept<{ text: string; next?: string[] }>>({})
+/** byEnter: Google may have the task already, so only the person sends it again, and leaving the line does not */
+export type TypedLine = { text: string; byEnter?: boolean };
+/** the line and the titles of refused saves after it. They come into the line one by one, each once the one before has left it */
+const lineOf = (account: string, [first, ...next]: TypedLine[]) => ({ account, ...first, next });
+const inLine = (line?: TypedLine & { next: TypedLine[] }): TypedLine[] => (line ? [{ text: line.text, byEnter: line.byEnter }, ...line.next] : []);
+export const $typedLines = createStore<Kept<TypedLine & { next: TypedLine[] }>>({})
   .on(lineTyped, (all, { id, account, text }) => {
-    const { next = [] } = all[id] ?? {};
-    if (text) return { ...all, [id]: { account, text, next } };
-    return next.length ? { ...all, [id]: { account, text: next[0], next: next.slice(1) } } : without(all, [id]);
+    const [first, ...next] = inLine(all[id]);
+    const lines = text ? [{ ...first, text }, ...next] : next;
+    return lines.length ? { ...all, [id]: lineOf(account, lines) } : without(all, [id]);
   })
-  .on(refusedLine, (all, { id, account, text }) => {
-    const line = all[id];
-    return { ...all, [id]: line ? { ...line, next: [...(line.next ?? []), text] } : { account, text } };
+  .on(refusedLine, (all, { id, account, text, byEnter }) => ({ ...all, [id]: lineOf(account, [...inLine(all[id]), { text, byEnter }]) }))
+  .on(lineLeft, (all, id) => {
+    const waiting = inLine(all[id]).filter(({ byEnter }) => byEnter);
+    return waiting.length ? { ...all, [id]: lineOf(all[id].account, waiting) } : without(all, [id]);
   })
   .on(tasksRemoved, without)
   .on($accounts, ofAccounts);

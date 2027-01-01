@@ -4,6 +4,7 @@ import { createEffect, createEvent, createStore, combine, merge, sample, type Ef
 import { clearCompleted, createTask, deleteTask, moveTask, patchTask, taskKey, type Task, type TaskChanges, type TaskList, type TaskPlace } from "@/shared/api/tasks";
 import { overLimit } from "@/shared/api/bridge";
 import { answerLost } from "@/shared/api/create-once";
+import { alreadyGone } from "@/shared/api/event-requests";
 import type { AppError } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { isTemp, lastOpenSubtask, nesting } from "@/shared/lib/tasks";
@@ -42,13 +43,13 @@ export const clearCompletedFx = createEffect<Task[], void, AppError>(clearComple
 
 /** Google's refusal of a change says why only while the account of the task is still signed in */
 const refusedWhileSignedIn = <P, D>(
-  fx: Effect<P, D, AppError>, accountOf: (params: P) => string, text = ({ message }: AppError, _: P) => t.tasks.saveFailed(message),
+  fx: Effect<P, D, AppError>, accountOf: (params: P) => string, text = ({ message }: AppError, _params: P, _tasks: Task[]) => t.tasks.saveFailed(message),
 ) =>
   sample({
     clock: fx.fail,
-    source: $taskLists,
-    filter: (lists, { params }) => lists.some((x) => x.account === accountOf(params)),
-    fn: (_, { params, error }) => text(error, params),
+    source: { lists: $taskLists, tasks: $tasks },
+    filter: ({ lists }, { params }) => lists.some((x) => x.account === accountOf(params)),
+    fn: ({ tasks }, { params, error }) => text(error, params, tasks),
     target: actionFailed,
   });
 
@@ -58,6 +59,21 @@ const refusedWhileSignedIn = <P, D>(
 const $versions = createStore<Record<string, number>>({});
 export const versionBumped = createEvent<string>();
 $versions.on(versionBumped, (v, key) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
+
+/** the number of the latest change of each field of a task */
+const $newest = createStore<Record<string, Partial<Record<keyof TaskChanges, number>>>>({}).on(patchTaskFx, (all, { task, changes, version }) => ({
+  ...all,
+  [task.key]: { ...all[task.key], ...Object.fromEntries(Object.keys(changes).map((field) => [field, version])) },
+}));
+/** a refused change, without the fields a later change of the task has: those are newer */
+export const changeRefused = sample({
+  clock: patchTaskFx.fail,
+  source: $newest,
+  fn: (newest, { params, error }) => ({
+    ...params, error,
+    changes: Object.fromEntries(Object.entries(params.changes).filter(([field]) => newest[params.task.key][field as keyof TaskChanges] === params.version)) as TaskChanges,
+  }),
+});
 
 const withOne = (all: Record<string, number>, key: string) => ({ ...all, [key]: (all[key] ?? 0) + 1 });
 const withoutOne = (all: Record<string, number>, key: string) => {
@@ -162,10 +178,26 @@ const lastChangeAnswered = sample({
   fn: ({ inGoogle }, { params: { task } }) => inGoogle[task.key] ?? task,
 });
 sample({ clock: lastChangeAnswered, target: taskSet });
+// Refused while a later change is on its way: it goes off the screen at once. Left there, it would pass for saved, and the
+// same text saved again would not be sent
+const refusedOffScreen = sample({
+  clock: changeRefused,
+  source: { tasks: $tasks, versions: $versions, inGoogle: $inGoogle },
+  fn: ({ tasks, versions, inGoogle }, refused) => {
+    const shown = tasks.find((x) => x.key === refused.task.key);
+    if (!shown || isCurrent(versions, refused)) return undefined;
+    const { title, notes = "", due = null, completed } = inGoogle[shown.key];
+    const before = { title, notes, due, completed };
+    return applyChanges(shown, Object.fromEntries(Object.keys(refused.changes).map((field) => [field, before[field as keyof TaskChanges]])));
+  },
+}).filterMap((task) => task);
+sample({ clock: refusedOffScreen, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
 sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });
-refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account, ({ message }, { task, typed }) =>
-  typed ? t.tasks.textKept(titleOf(task), message) : t.tasks.saveFailed(message));
+/** a reason before another sentence: Google's own may end with a full stop */
+const reasonOf = ({ message }: AppError) => message.replace(/\.$/, "");
+refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account, (e, { task, typed }, tasks) =>
+  typed && !alreadyGone(e) && tasks.some((x) => x.key === task.key) ? t.tasks.textKept(titleOf(task), reasonOf(e)) : t.tasks.saveFailed(e.message));
 
 // --- creating ---
 
@@ -202,8 +234,8 @@ sample({ clock: creation, target: createTaskFx });
 sample({ clock: createTaskFx.done, fn: ({ params, result }) => ({ key: params.tempKey, task: result }), target: taskReplaced });
 sample({ clock: createTaskFx.fail, fn: ({ params }) => [params.tempKey], target: tasksRemoved });
 /** Google may have added the task though its answer did not come. Too many requests is a refusal */
-const mayBeAdded = (e: AppError): boolean => answerLost(e) && !overLimit(e);
-refusedWhileSignedIn(createTaskFx, ({ list }) => list.account, (e) => (mayBeAdded(e) ? t.tasks.mayBeAdded : t.tasks.saveFailed)(e.message));
+export const mayBeAdded = (e: AppError): boolean => answerLost(e) && !overLimit(e);
+refusedWhileSignedIn(createTaskFx, ({ list }) => list.account, (e) => (mayBeAdded(e) ? t.tasks.mayBeAdded(reasonOf(e)) : t.tasks.saveFailed(e.message)));
 export const creationUnanswered = createTaskFx.failData.filter({ fn: mayBeAdded });
 
 // --- moving under another task and out ---
