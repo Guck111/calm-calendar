@@ -124,10 +124,9 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "und|oder",
   },
   es: {
-    hours: [`${ES_PART}\\s+a\\s+las?\\s+${H}(?:\\s*h)?`],
+    hours: [`${ES_PART}\\s+a\\s+las?\\s+${H}(?:\\s*h)?(?:\\s*[ap]\\.?\\s?m\\.?)?`],
     parts: [["(?:(?:por|de)\\s+la|esta)\\s+ma[ñn]ana", "morning"], [".*tarde", "day"], [".*noche", "evening"]],
     today: "hoy",
-    otherTime: "[ap]\\.?\\s?m",
     beforeHour: "las?|de|desde|a|hasta|sobre",
     fromNow: fromNow("en|dentro\\s+de", "min(?:utos?)?", "(?:h|horas?)", "(?<half>media\\s+hora)|(?:una\\s+hora)"),
     otherEvent: "despu[ée]s|antes|tras",
