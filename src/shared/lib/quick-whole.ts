@@ -20,12 +20,19 @@ type Expression = {
   moment?: Date;
 };
 
-/** «в 7 вечера» is 19. null: nobody says so («в 11 часов дня»), or it is not clear of which day: twelve at night */
-const HOURS: Record<PartOfDay, (h: number) => number | null> = {
-  morning: (h) => (h >= 4 && h < 12 ? h : null),
-  day: (h) => (h >= 1 && h <= 7 ? h + 12 : h >= 12 && h <= 18 ? h : null),
-  evening: (h) => (h >= 4 && h < 12 ? h + 12 : h >= 16 && h <= 23 ? h : null),
-  night: (h) => (h >= 8 && h < 12 ? h + 12 : (h >= 1 && h <= 3) || h === 22 || h === 23 ? h : null),
+/** The hours a part of the day is said with, and what to add to them: «в 7 вечера» is 19. No other hour fits it, and of
+ *  twelve at night it is not clear which night is meant */
+const HOURS: Record<PartOfDay, [from: number, to: number, add: number][]> = {
+  morning: [[4, 11, 0]],
+  day: [[1, 7, 12], [12, 18, 0]],
+  evening: [[4, 11, 12], [16, 23, 0]],
+  night: [[1, 3, 0], [8, 11, 12], [22, 23, 0]],
+};
+
+const hourOf = (said: number, part: PartOfDay | undefined): number | undefined => {
+  if (!part) return said < 24 ? said : undefined;
+  const fits = HOURS[part].find(([from, to]) => said >= from && said <= to);
+  return fits && said + fits[2];
 };
 
 /** Chinese and Japanese have no spaces between words */
@@ -34,9 +41,9 @@ const pattern = (body: string, lang: Lang): RegExp =>
 
 const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Expression | null => {
   const { h, m = "0", part, day = "", today } = found.groups ?? {};
-  const partOfDay = part && words.parts.find(([said]) => pattern(said, lang).test(part))?.[1];
-  const hour = partOfDay ? HOURS[partOfDay](Number(h)) : Number(h);
-  if (hour === null || hour > 23) return null;
+  const partOfDay = part ? words.parts.find(([said]) => pattern(said, lang).test(part))?.[1] : undefined;
+  const hour = hourOf(Number(h), partOfDay);
+  if (hour === undefined) return null;
   const from = found.index ?? 0;
   return { from, to: from + found[0].length, day: today ? (words.today ?? "") : day, h: hour, m: Number(m) };
 };
