@@ -17,7 +17,7 @@ import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, type SavedFollowing, saveFollowing } from "./series/save";
 import type { CalendarEvent, EventDraft, Scope } from "./types";
-import { afterEarlierWrites, afterEarlierWritesOf, asWrite, noteMove } from "./write-queue";
+import { afterEarlierWrites, afterEarlierWritesOf, asWrite, isUnanswered, noteMove } from "./write-queue";
 
 /** Fields of the request body that a form field writes */
 const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
@@ -108,7 +108,8 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft)).catch((e: unknown) => {
       const error = toAppError(e);
-      throw mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
+      // refused now, an earlier try may still have made it
+      throw draft.creation?.calendarId === draft.calendarId || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
     });
     return {};
   }
@@ -138,7 +139,8 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
     const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id)) : getEvent(calendarId, id));
-    const known = changed.attendees ? await read() : undefined;
+    // read here: a failed read is no lost save
+    const known = changed.attendees || isUnanswered(id) ? await read() : undefined;
     const attendees = known?.attendees;
     const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;

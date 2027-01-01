@@ -5,7 +5,7 @@ import { unlessCancelled } from "./change-once";
 import type { Write } from "./changes";
 import { currentCalendar, getEvent } from "./event-requests";
 import { changedFields, cleanAttachment, eventBody, type FullEvent, REMIND_IN_QUIET_KEY, TRAVEL_KEY } from "./google-events";
-import { addressOf, guestsNowIn, keptInGoogle, openedGuests } from "./guest-lists";
+import { addressOf, openedGuests } from "./guest-lists";
 import { notInGoogle } from "./repeated-save";
 import { openedDayNow } from "./series/read";
 import type { AppError, Attendee, EventDraft, EventTime } from "./types";
@@ -22,13 +22,13 @@ const parsed = (fields: Record<string, string> = {}): Body => Object.fromEntries
 const hiddenIn = (fields: Body, key: string): number =>
   Number((fields[HIDDEN] as FullEvent["extendedProperties"])?.private?.[key] ?? 0);
 
-/** the guests the lost save added or took out: Google has each of them as the form has */
-const hasGuestsOf = (event: FullEvent, draft: EventDraft, { sent, asked }: { sent: Body; asked: Body }): boolean => {
-  const addresses = (guests: unknown) => new Set((guests as Attendee[]).map(addressOf));
-  const [before, then, now] = [openedGuests(draft), sent[GUESTS], asked[GUESTS]].map(addresses);
-  const merged = addresses(guestsNowIn(draft, keptInGoogle(draft, asked, event.attendees), event.attendees)[GUESTS]);
-  return [...before, ...then].every((address) => before.has(address) === then.has(address) || merged.has(address) === now.has(address));
+/** The guests the lost save added, took out or made optional, and the form has again as it was opened */
+const guestsBack = (opened: Attendee[], sent: Attendee[], asked: Attendee[]): { guest: string; wasThere: boolean }[] => {
+  const [before, then, now] = [opened, sent, asked].map(guestsIn);
+  return [...new Set([...before, ...then])].filter((guest) => before.has(guest) !== then.has(guest) && before.has(guest) === now.has(guest))
+    .map((guest) => ({ guest, wasThere: before.has(guest) }));
 };
+const guestsIn = (guests: Attendee[]): Set<string> => new Set(guests.map((a) => `${addressOf(a)} ${Boolean(a.optional)}`));
 
 /** The event as the form has it: texts without the spaces around, a time without a zone in the one the form took for it */
 const asInForm = (event: FullEvent, opened: Body): FullEvent => {
@@ -43,10 +43,10 @@ export const unlessPutBack = async (write: Write, draft: EventDraft): Promise<vo
   const changed = changedFields(asked, draft.baseline);
   // files that are not among the changed fields are the ones the form was opened with
   const opened: Body = { recurrence: [], attachments: draft.attachments?.map(cleanAttachment), ...parsed(draft.baseline) };
-  const guestsDiffer = GUESTS in sent && JSON.stringify(asked[GUESTS]) !== JSON.stringify(sent[GUESTS]);
+  const guests = GUESTS in sent ? guestsBack(openedGuests(draft), sent[GUESTS] as Attendee[], asked[GUESTS] as Attendee[]) : [];
   const hidden = [TRAVEL_KEY, REMIND_IN_QUIET_KEY].filter((key) => HIDDEN in sent && hiddenIn(sent, key) !== hiddenIn(opened, key) && hiddenIn(asked, key) === hiddenIn(opened, key));
   const back = Object.keys(sent).filter((field) => field !== GUESTS && field !== HIDDEN && !(field in changed));
-  if (!guestsDiffer && !hidden.length && !back.length) return;
+  if (!guests.length && !hidden.length && !back.length) return;
 
   const calendarId = await currentCalendar(draft);
   const found = write.look(calendarId);
@@ -54,7 +54,7 @@ export const unlessPutBack = async (write: Write, draft: EventDraft): Promise<vo
   const isAsOpened =
     Object.keys(notInGoogle(asInForm(event, opened), Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&
     hidden.every((key) => hiddenIn(event, key) === hiddenIn(opened, key)) &&
-    (!guestsDiffer || hasGuestsOf(event, draft, { sent, asked }));
+    guests.every(({ guest, wasThere }) => guestsIn(event.attendees ?? []).has(guest) === wasThere);
   if (isAsOpened) return;
   // the next form is to open with what Google has
   found(event);

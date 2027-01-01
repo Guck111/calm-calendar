@@ -42,6 +42,10 @@ const holds = (now: unknown, sent: unknown): boolean => {
 const inZoneOf = (sent: EventTime, now?: EventTime): EventTime | undefined =>
   knownZone(now?.timeZone) && sent.timeZone && sameZone(sent.timeZone, now?.timeZone as string) ? { ...now, timeZone: sent.timeZone } : now;
 
+/** https://developers.google.com/workspace/calendar/api/v3/reference/events (conferenceData.createRequest.status) */
+const isCallFailed = (call: unknown): boolean =>
+  (call as { createRequest?: { status?: { statusCode?: string } } }).createRequest?.status?.statusCode === "failure";
+
 /** a field the series or the day already has, as after a change Google applied while its answer was lost, is not sent
  *  again. Only for a repeated save: on a first one the opened day may differ from the series in that field. Start
  *  and end go together; a video meeting is asked for by a new id every time, so any Google has is the one */
@@ -53,7 +57,10 @@ export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent,
     if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
     if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? [], event.start?.timeZone);
     if (k === "start" || k === "end") return sameTime(start, inZoneOf(start, event.start)) && sameTime(end, inZoneOf(end, event.end));
-    if (k === "conferenceData") return Boolean(event.conferenceData);
+    // one Google could not make is asked for again
+    if (k === "conferenceData") return Boolean(event.conferenceData) && !isCallFailed(event.conferenceData);
+    // left out: those of the calendar
+    if (k === "reminders") return holds(event.reminders ?? { useDefault: true }, v);
     return holds(event[k], v);
   };
   return Object.fromEntries(Object.entries(patch).filter(([k, v]) => !has(k, v))) as Partial<T>;

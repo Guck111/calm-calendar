@@ -372,7 +372,7 @@ describe("a new event whose answer is lost", () => {
       if (googleRequest.mock.calls.length > 20) throw new Error("endless");
       throw method === "POST" ? taken : missing;
     });
-    expect(await failed(next)).toEqual(taken);
+    expect(await failed(next)).toMatchObject({ ...taken, message: t.errors.mayBeAdded(taken.message) });
   });
 
   it("every id is said to be deleted: as many are taken out of the first calendar as were asked for", async () => {
@@ -849,6 +849,22 @@ describe("a change of an event when its answer is lost", () => {
     expect(log).toEqual(["PATCH home", "GET home"]);
   });
 
+  it("the call Google could not make is asked for again", async () => {
+    faults = [["PATCH home", "lost"]];
+    const change = () => patchEvent({ ...opened(), addMeet: true }, ["addMeet"]);
+    await expect(change()).rejects.toEqual(failures.lost);
+    calendars.home.set("e", { ...event(), conferenceData: { createRequest: { status: { statusCode: "failure" } } } });
+    await change();
+    expect(log).toEqual(["PATCH home", "GET home", "PATCH home"]);
+  });
+
+  it("no reminder is not taken for the reminders of the calendar, which Google may leave out", async () => {
+    calendars.home.set("e", { ...event(), reminders: undefined });
+    faults = [["PATCH home", "never sent"]];
+    await saveEvent(await left({ ...opened(), reminders: [] }));
+    expect(event().reminders).toEqual({ useDefault: false, overrides: [] });
+  });
+
   it("dragged on to another time: the new time is sent", async () => {
     faults = [["PATCH home", "lost"]];
     await expect(moveEvent(later())).rejects.toEqual(failures.lost);
@@ -992,6 +1008,35 @@ describe("a change of an event when its answer is lost", () => {
       faults = [["PATCH home", "never sent"]];
       await saveEvent({ ...(await left({ ...opened(), ...asked })), ...back, description: "Typed since" });
       expect(event()).toMatchObject({ summary: "Dentist", description: "Typed since", start: at(15) });
+      expect(invitations).toHaveLength(1);
+    });
+
+    it("the only guest was never sent and is taken out: an event without guests is as it was opened", async () => {
+      calendars.home.set("e", { ...event(), attendees: undefined });
+      const before = { ...opened(), guests: [] };
+      faults = [["PATCH home", "never sent"]];
+      const next = await left({ ...before, baseline: bodyBaseline(before), guests: [BORIS] });
+      await saveEvent({ ...next, guests: [], title: "Doctor" });
+      expect(event()).toMatchObject({ summary: "Doctor" });
+    });
+
+    it("a guest made optional again, by Cancel: Google has them as required, and nothing is sent", async () => {
+      const before = { ...opened(), guests: [{ ...ANNA, optional: true }] };
+      calendars.home.set("e", { ...event(), attendees: before.guests });
+      faults = [["PATCH home", "lost"]];
+      const next = await left({ ...before, baseline: bodyBaseline(before), guests: [ANNA] });
+      expect(await failed({ ...next, guests: before.guests, title: "Doctor" })).toEqual(unsure);
+      expect(event().summary).toBe("Dentist");
+    });
+
+    it("a place typed for a save that could not even read the event was never sent: taken back, it is no doubt", async () => {
+      faults = [["PATCH home", "lost"]];
+      const next = { ...(await left({ ...opened(), title: "Doctor" })), location: "Room 1" };
+      faults = [["GET home", "never sent"]];
+      const again = { ...next, ...(await failed(next)).draft, location: "" };
+      calendars.home.set("e", { ...event(), location: "Hall" });
+      await saveEvent(again);
+      expect(event()).toMatchObject({ summary: "Doctor", location: "Hall" });
       expect(invitations).toHaveLength(1);
     });
 
@@ -1339,6 +1384,13 @@ describe("what the person is told when a new event may be in Google", () => {
   it.each(DONE)("the answer was %s: it may have been added, look in the calendar", async (fault) => {
     faults = [["POST home", fault]];
     expect((await failed(draft())).message).toBe(t.errors.mayBeAdded(failures[fault].message));
+  });
+
+  it("refused after an earlier answer was lost: the event may still be there", async () => {
+    faults = [["POST home", "lost"]];
+    const next = await left(draft());
+    googleRequest.mockRejectedValueOnce({ kind: "google", status: 429, message: "429: Too many" });
+    expect((await failed(next)).message).toBe(t.errors.mayBeAdded("429: Too many"));
   });
 
   it.each<AppError>([failures.forbidden, { kind: "google", status: 429, message: "429: Too many" }, { kind: "unavailable", message: "locked" }])("Google or the computer refused it ($message): only the reason", async (refusal) => {
