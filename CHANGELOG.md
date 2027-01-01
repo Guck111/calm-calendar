@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### Changed
+
+- **Events from the widget and the quick add window are added by the calendar window**: all your changes now go to Google one after another, from one place. If the calendar window is just starting again after a failure, the line says that the event could not be created and keeps your text: press Enter once more.
+
 ### Fixed
 
 - **Trying again after a lost connection no longer sends the same change twice**: if the connection broke while an event was being saved, moved or answered, Google may already have the change. When you try again without closing the app, it first looks at the event in Google and sends only what is missing, so your guests should not get a second email about the same thing. If a new event may have been added without an answer, the app says so and asks you to look in the calendar. If you put a field back after such a save and the event in Google is different from your form, nothing is saved, your text stays in the form, and the app asks you to open the event again.

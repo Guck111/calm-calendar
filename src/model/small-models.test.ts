@@ -211,6 +211,18 @@ describe("quick add model", () => {
     }
   });
 
+  it("an event a small window asks for is added, answered and counted once; examples and real accounts do not mix", async () => {
+    const { quickAsked } = await import("./quick");
+    const { $status } = await import("./auth");
+    const { DEMO } = await import("@/shared/api/demo");
+    const asked = { id: "abc12", at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } };
+    const inMain = (email: string) => fork({ values: [[$status, { clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] }]] });
+    await allSettled(quickAsked, { scope: inMain(DEMO), params: asked as never });
+    expect(googleRequest).not.toHaveBeenCalled();
+    await allSettled(quickAsked, { scope: inMain("me@x"), params: asked as never });
+    expect(googleRequest.mock.calls).toEqual([["me@x", "POST", "/calendar/v3/calendars/primary/events", undefined, expect.objectContaining({ summary: "x", id: "abc12" })]]);
+  });
+
   it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {
     const { quickCreateFx } = await import("./quick");
     const { scheduleTaskFx } = await import("./task-drag");
