@@ -608,7 +608,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ## Added by release
 
-- Unreleased: the files of the Store version on another drive (Installation and updates).
+- 0.22.3: the files of the Store version on another drive (Installation and updates).
 - 0.22.2: "This event" after a move or a deletion on another device (Recurring events); the tray icon after a Store update, at a start before the taskbar, and at the end of the app (Tray).
 - 0.22.1: collapsed task lists (Tasks); a click in the notification center and the link of the app (Reminders); a failed or late upload (Attachments); the repeat that has to be chosen again (Recurring events).
 - 0.22.0: deletions that wait, the bar and the list of what is not sent, reasons and "Restore", a sign-out with waiting deletions (Events, Recurring events, Sign-in).
