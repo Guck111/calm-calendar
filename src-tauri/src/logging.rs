@@ -28,17 +28,14 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 
 type Logger = (log::LevelFilter, Box<dyn log::Log>);
 
-/// The app starts without the log file when Windows does not let it open, or rename when it is full
+/// The app starts without the log file when Windows does not let it open, a full one be renamed or an old one deleted
 fn logger<R: Runtime>(app: &AppHandle<R>, dir: tauri::Result<PathBuf>, output: &dyn Fn() -> Target) -> std::result::Result<Logger, tauri_plugin_log::Error> {
     let split = |targets| builder(RELEASE, targets).split(app).map(|(_, level, logger)| (level, logger));
-    match dir.ok().and_then(|dir| log_file(&dir).ok()).map(|file| split(vec![file, output()])) {
-        Some(Ok(with_file)) => Ok(with_file),
-        _ => split(vec![output()]),
-    }
+    dir.map_err(Into::into).and_then(|dir| split(vec![log_file(&dir)?, output()])).or_else(|_| split(vec![output()]))
 }
 
 /// The log goes by the real path of its file. When Windows keeps apps on another drive, a rename by the usual path is
-/// refused (see `replace.rs`): a full log would take no more lines, and could keep the app from starting
+/// refused (see `replace.rs`): a full log would take no more lines
 fn log_file(dir: &Path) -> std::io::Result<Target> {
     std::fs::create_dir_all(dir)?;
     // only a file that is there tells where it lies
@@ -314,7 +311,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn the_app_starts_without_the_log_file_that_cannot_be_opened_or_renamed() {
+    fn the_app_starts_without_the_log_file_that_windows_does_not_let_it_open_rename_or_clear() {
         use std::os::windows::fs::OpenOptionsExt;
         let home = std::env::temp_dir().join(format!("calm-calendar-no-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
@@ -323,22 +320,28 @@ mod tests {
             std::fs::create_dir_all(&dir).unwrap();
             dir
         };
-        let held = |name: &str, size: usize, share: u32| {
-            let dir = folder(name);
-            let live = dir.join("calm-calendar.log");
-            std::fs::write(&live, "x".repeat(size)).unwrap();
-            (dir, std::fs::OpenOptions::new().read(true).share_mode(share).open(live).unwrap())
+        let held_file = |dir: PathBuf, file: &str, size: usize, share: u32| {
+            let file = dir.join(file);
+            std::fs::write(&file, "x".repeat(size)).unwrap();
+            (dir, std::fs::OpenOptions::new().read(true).share_mode(share).open(file).unwrap())
         };
+        let held = |name: &str, size: usize, share: u32| held_file(folder(name), "calm-calendar.log", size, share);
         std::fs::write(folder("blocked").join("logs"), "a file in place of the folder").unwrap();
         std::fs::create_dir_all(folder("taken").join("calm-calendar.log")).unwrap();
         let (locked, _locked) = held("locked", 1, 0);
         // others may read and write it, as an editor lets them, but not rename it
         let (full, _full) = held("full", MAX_FILE_SIZE as usize, 1 | 2);
+        let old = folder("old");
+        for day in 2..=KEEP_FILES + 1 {
+            std::fs::write(old.join(format!("calm-calendar_2026-12-0{day}_10-00-00.log")), "old").unwrap();
+        }
+        let (old, _old) = held_file(old, "calm-calendar_2026-12-01_10-00-00.log", 1, 1 | 2);
         let asked = [
             ("a file in place of the folder", Ok(home.join("blocked").join("logs"))),
             ("a folder in place of the file", Ok(home.join("taken"))),
             ("held by another program", Ok(locked)),
             ("full and held by another program", Ok(full)),
+            ("an old one to delete is held by another program", Ok(old)),
             ("no folder from Windows", Err(tauri::Error::UnknownPath)),
         ];
         for (case, dir) in asked {
@@ -349,7 +352,7 @@ mod tests {
         let lines = written_with(|app, lines| logger(app, Ok(usual.clone()), lines).unwrap().1);
         assert!(lines.len() == 1 && lines[0].ends_with("still here"), "{lines:?}");
         assert!(std::fs::read_to_string(usual.join("calm-calendar.log")).unwrap().ends_with("still here\n"));
-        drop((_locked, _full));
+        drop((_locked, _full, _old));
         std::fs::remove_dir_all(&home).unwrap();
     }
 
