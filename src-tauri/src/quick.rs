@@ -36,10 +36,10 @@ pub fn register(app: &AppHandle, hotkey: Option<&str>) -> Result<()> {
 }
 
 /// At startup: the hotkey from settings. Taken by another program — the first free one from the list,
-/// and it is saved in settings so they show which one works. All taken — only a log record
+/// and it is saved in settings so they show which one works. All taken, or the settings were not read — only a log record
 pub fn setup(app: &AppHandle) {
-    let settings = config::load_settings(app);
-    if let Some(chosen) = settings.quick_hotkey.clone() {
+    let settings = crate::checked(app, crate::telemetry::Op::HotkeyRegister, "read the quick add shortcut", config::saved_settings(app));
+    if let Some(chosen) = settings.ok().and_then(|settings| settings.quick_hotkey) {
         match config::pick_hotkey(&chosen, |hotkey| register(app, Some(hotkey))) {
             Some(hotkey) if hotkey != chosen => {
                 log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");

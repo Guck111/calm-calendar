@@ -346,20 +346,21 @@ fn hide_quick(app: AppHandle) {
 }
 
 /// Hotkey for quick add from anywhere; None — turn off.
-/// Taken by another program — an error, the setting doesn't change, the previous hotkey is restored
+/// Taken by another program or not saved — an error, the setting doesn't change, the previous hotkey is restored
 #[tauri::command]
 fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
-    let previous = config::load_settings(&app).quick_hotkey;
-    if let Err(e) = quick::register(&app, hotkey.as_deref()) {
+    let previous = checked(&app, telemetry::Op::HotkeyRegister, "read the quick add shortcut", config::saved_settings(&app))?.quick_hotkey;
+    let registered = checked(&app, telemetry::Op::HotkeyRegister, "quick add shortcut", quick::register(&app, hotkey.as_deref()));
+    let saved = registered.and_then(|()| {
+        save_settings(&app, |s| {
+            s.quick_hotkey = hotkey;
+            Ok(())
+        })
+    });
+    if saved.is_err() {
         let _ = quick::register(&app, previous.as_deref());
-        failed(&app, telemetry::Op::HotkeyRegister, "quick add shortcut", &e);
-        return Err(e);
     }
-    save_settings(&app, |s| {
-        s.quick_hotkey = hotkey;
-        Ok(())
-    })?;
-    Ok(())
+    saved.map(drop)
 }
 
 /// An event of the anonymous usage statistics from the interface; names and props outside the list are ignored
@@ -402,9 +403,8 @@ fn get_desktop(app: AppHandle) -> desktop::DesktopState {
 
 /// visible, on_top: what to change; whatever isn't passed stays as it was
 #[tauri::command]
-fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
-    telemetry::record(&app, telemetry::Fact::WidgetChanged);
-    desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
+fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) -> Result<()> {
+    desktop::set_widget(&app, visible, on_top)
 }
 
 /// Every change of this window has reached Google or failed: the app may quit
