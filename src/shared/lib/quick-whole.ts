@@ -16,6 +16,8 @@ type Expression = {
   day: string;
   h: number;
   m: number;
+  /** «в 9 часов» with no part of the day: «раз в 8 часов» is no time */
+  needsDay?: boolean;
   /** counted from now: the moment itself */
   moment?: Date;
 };
@@ -45,7 +47,7 @@ const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Exp
   const hour = hourOf(Number(h), partOfDay);
   if (hour === undefined) return null;
   const from = found.index ?? 0;
-  return { from, to: from + found[0].length, day: today ? (words.today ?? "") : day, h: hour, m: Number(m) };
+  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m), needsDay: !part };
 };
 
 const minutesFromNow = ({ n, minute, half }: Record<string, string | undefined>): number => {
@@ -53,13 +55,16 @@ const minutesFromNow = ({ n, minute, half }: Record<string, string | undefined>)
   return n ? Number(n) * (minute ? 1 : 60) : 60;
 };
 
-/** It begins or ends the phrase: «таблетка через час после еды» is counted from the meal */
+/** The mark after an expression goes with it: "call in 30 min.", "at 7 this evening: dinner" */
+const MARK_AFTER = /^\s*[.,:;!]+(?!\S)/u;
+
+/** It begins or ends the phrase, and nothing in the phrase makes it longer or counts it from another event */
 const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (found: RegExpMatchArray): Expression | null => {
   const from = found.index ?? 0;
   const to = from + found[0].length;
-  const [before, after] = [text.slice(0, from), text.slice(to)].map((side) => side.replace(/^[\s,.!]+|[\s,]+$/gu, ""));
-  if (before && after) return null;
-  if (pattern(`^(?:${words.goesOn})`, lang).test(after) || /\d/u.test(before + after)) return null;
+  const [before, after] = [text.slice(0, from), text.slice(to).replace(MARK_AFTER, "")].map((side) => side.trim());
+  if ((before && after) || /^[-–—]|\d/u.test(before + after) || pattern(`^(?:${words.goesOn})`, lang).test(after)) return null;
+  if (words.otherEvent && pattern(words.otherEvent, lang).test(before + after)) return null;
   const moment = addMinutes(now, minutesFromNow(found.groups ?? {}));
   moment.setSeconds(0, 0);
   return { from, to, day: "", h: moment.getHours(), m: moment.getMinutes(), moment };
@@ -78,7 +83,7 @@ const expressionsIn = (text: string, words: WholeWords, now: Date, lang: Lang): 
 const withoutTags = (text: string): string => text.replace(/(?:^|\s)[#@]\S+/gu, (tag) => " ".repeat(tag.length));
 
 const replaced = (text: string, { from, to, day }: Expression, clock: string): string =>
-  [text.slice(0, from), day, clock, text.slice(to)].map((piece) => piece.trim()).filter(Boolean).join(" ");
+  [text.slice(0, from), day, clock, text.slice(to).replace(MARK_AFTER, "")].map((piece) => piece.trim()).filter(Boolean).join(" ");
 
 const isNothing = ({ start, end, allDay }: QuickResult, today: Date): boolean =>
   allDay && start.getTime() === today.getTime() && end.getTime() === addDays(today, 1).getTime();
@@ -104,6 +109,8 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const bare = read(rest);
   // a number in the title may be an hour that nobody marked, and a day in it is the second one
   const isOnlyTime = bare.allDay && !hasTimeWords(rest, words, lang) && !/\d/u.test(bare.title) && isNothing(read(bare.title), today);
+  const hasDay = !isNothing(bare, today) || pattern(words.today, lang).test(rest);
+  if (one.needsDay && !hasDay) return null;
   if (!isOnlyTime || (one.moment && !isNothing(bare, today))) return null;
 
   const result = read(replaced(text, one, clockOf(one)));

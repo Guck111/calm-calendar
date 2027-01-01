@@ -1,5 +1,6 @@
 // A whole time expression, "this evening at 8" or "in 30 min", when it is the only one of its phrase. With anything else
 // that may be a time, a phrase is read as it was up to 0.22.3
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Lang } from "@/shared/i18n";
 import { parseQuick } from "./quick";
@@ -25,6 +26,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["ru", "завтра в 11 часов ночи поезд", "Поезд", at(5, 23)],
     ["ru", "завтра в 12 часов дня обед", "Обед", at(5, 12)],
     ["ru", "завтра вечером в 7 кино", "Кино", at(5, 19)],
+    ["ru", "завтра вечером в 7 ч кино", "Кино", at(5, 19)],
     ["ru", "завтра вечером в 7:30 кино", "Кино", at(5, 19, 30)],
     ["ru", "завтра в 7 часов вечером кино", "Кино", at(5, 19)],
     ["ru", "завтра днём в 3 врач 30 мин", "Врач", at(5, 15), at(5, 15, 30)],
@@ -64,9 +66,17 @@ describe("quick add: an hour with its part of the day", () => {
   it.each<Case>([
     ["ru", "завтра в 9 часов врач", "Врач", at(5, 9)],
     ["ru", "завтра в 3 часа врач", "Врач", at(5, 3)],
+    ["ru", "сегодня в 18 часов ужин", "Ужин", at(4, 18)],
     ["uk", "завтра о 9 годині лікар", "Лікар", at(5, 9)],
     ["be", "заўтра а 9 гадзіне доктар", "Доктар", at(5, 9)],
   ])("%s: «%s» is the hour as it is said", (...phrase) => isRead(phrase));
+
+  it.each<Case>([
+    ["en", "at 7 this evening: dinner", "Dinner", at(4, 19)],
+    ["ru", "ужин завтра в 7 часов вечера.", "Ужин", at(5, 19)],
+    ["en", "call in 30 min.", "Call", at(4, 10, 30)],
+    ["ru", "через час. Позвонить Оле", "Позвонить Оле", at(4, 11)],
+  ])("%s: «%s» loses the mark after the time", (...phrase) => isRead(phrase));
 
   it("keeps the calendar and the place, whatever their names say", () => {
     const calendars = [{ id: "work", name: "вечером в 7" }, { id: "own", name: "Личное" }];
@@ -104,6 +114,44 @@ describe("quick add: a time counted from now", () => {
   ])("%s: «%s»", (...phrase) => isRead(phrase));
 });
 
+describe("quick add: a name that ends in \"-in\" and a length", () => {
+  it.each<[Lang, string, string]>([
+    ["en", "Check-in 30 min", "Check-in"],
+    ["en", "Drop-in 1 hour", "Drop-in"],
+    ["de", "Check-in 1 Stunde", "Check-in"],
+  ])("%s: «%s» stays all day", (lang, phrase, title) => {
+    expect(read(lang, phrase)).toMatchObject({ title, allDay: true });
+  });
+});
+
+describe("quick add: whatever the title is", () => {
+  const TITLES = { en: ["dinner", "Ola", "gym", "Check-in", "late shift", "report"], ru: ["ужин", "Оля", "врач", "онлайн-встреча", "отчёт"] };
+  const WHOLE = { en: ["tomorrow evening at 7", "tomorrow at 7 in the evening"], ru: ["завтра вечером в 7", "завтра в 7 часов вечера"] };
+  const phrase = fc.constantFrom("en" as const, "ru" as const).chain((lang) =>
+    fc.record({
+      lang: fc.constant(lang),
+      time: fc.constantFrom(...WHOLE[lang]),
+      before: fc.array(fc.constantFrom(...TITLES[lang]), { maxLength: 3 }),
+      after: fc.array(fc.constantFrom(...TITLES[lang]), { maxLength: 3 }),
+    }),
+  );
+  const joined = (...pieces: string[]) => pieces.filter(Boolean).join(" ");
+
+  it("the time is found and every word of the title stays", async () => {
+    await fc.assert(fc.property(phrase, ({ lang, time, before, after }) => {
+      const { title, start } = read(lang, joined(...before, time, ...after));
+      expect({ title: title.toLowerCase(), start }).toEqual({ title: joined(...before, ...after).toLowerCase(), start: at(5, 19) });
+    }));
+  });
+
+  it("a second hour in the phrase decides, as without the whole expression", async () => {
+    await fc.assert(fc.property(phrase, fc.boolean(), ({ lang, time, before, after }, isFirst) => {
+      const words = joined(...before, time, ...after);
+      expect(read(lang, isFirst ? `11:15 ${words}` : `${words}, 11:15`).start).toEqual(at(5, 11, 15));
+    }));
+  });
+});
+
 describe("quick add: with more than one whole time expression the phrase is read as before", () => {
   type Start = [lang: Lang, phrase: string, start: Date, allDay: boolean];
   it.each<Start>([
@@ -128,6 +176,14 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["en", "tomorrow at 10 at Night Market with Ann", at(5, 10), false],
     // already past
     ["ru", "сегодня в 2 часа ночи поезд", at(4, 0), true],
+    // minutes in words
+    ["ru", "завтра в 18 часов 30 минут собрание", at(5, 0), true],
+    ["ru", "завтра вечером в 7 часов 30 минут кино", at(5, 0), true],
+    ["ru", "завтра в 9 часов с половиной врач", at(5, 0), true],
+    // how long or how often, and not when
+    ["ru", "таблетка раз в 8 часов", at(4, 0), true],
+    ["ru", "завтра таблетка раз в 8 часов", at(5, 0), true],
+    ["ru", "сделать отчёт в 2 часа", at(4, 0), true],
   ])("%s: «%s»", (lang, phrase, start, allDay) => {
     expect(read(lang, phrase)).toMatchObject({ start, allDay });
   });
@@ -160,6 +216,25 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["zh", "1个半小时后开会"],
     ["ar", "دواء بعد ساعة من الأكل"],
     ["ar", "بعد ساعة من الأكل دواء"],
+    ["ar", "بعد ساعة ونصف اجتماع"],
+    ["ar", "الدواء بعد الأكل بعد ساعة"],
+    ["ru", "таблетка после еды через 2 часа"],
+    ["uk", "таблетка після їжі через годину"],
+    ["be", "таблетка пасля яды праз гадзіну"],
+    ["de", "Kuchen nach dem Essen in 1 Stunde"],
+    ["es", "pastilla después de comer en 2 horas"],
+    ["fr", "médicament après le repas dans 1 heure"],
+    ["pt", "remédio depois do almoço em 2 horas"],
+    ["hi", "दवा खाने के 30 मिनट बाद"],
+    ["hi", "कॉल साढ़े 3 घंटे बाद"],
+    ["bn", "ওষুধ খাওয়ার 30 মিনিট পরে"],
+    ["ja", "薬 食後30分後"],
+    ["zh", "吃药 饭后30分钟后"],
+    ["zh", "下班半小时后"],
+    ["en", "in an hour or two call Ola"],
+    ["ru", "через час или два позвонить"],
+    ["ru", "через час-два позвонить"],
+    ["en", "in 99999999999999 hours call"],
   ])("%s: «%s» is not counted from now", (lang, phrase) => {
     const { start } = read(lang, phrase);
     expect([start.getHours(), start.getMinutes()]).toEqual([0, 0]);
