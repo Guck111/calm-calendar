@@ -969,6 +969,14 @@ describe("a change of an event when its answer is lost", () => {
       expect(invitations).toHaveLength(0);
     });
 
+    it("never sent, and Google shows no guests by then: the answer goes", async () => {
+      faults = [["PATCH home", "never sent"]];
+      await expect(respondToEvent(invited, "accepted")).rejects.toEqual(failures.lost);
+      calendars.home.set("e", { id: "e" });
+      await respondToEvent(invited, "accepted");
+      expect(invitations).toHaveLength(1);
+    });
+
     it("another answer after the lost one is sent", async () => {
       faults = [["PATCH home", "lost"]];
       await expect(respondToEvent(invited, "accepted")).rejects.toEqual(failures.lost);
