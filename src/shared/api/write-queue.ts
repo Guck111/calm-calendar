@@ -1,7 +1,7 @@
 // Writes of one event, or of one task, go to Google one after another.
 import { nextTask } from "@/shared/lib/slices";
 import { isRemoved } from "./active-account";
-import { calendarRef, eventKey, splitRef } from "./ref";
+import { eventKey, splitRef } from "./ref";
 import type { From } from "./changes";
 import type { EventDraft, EventTime } from "./types";
 
@@ -72,7 +72,7 @@ export const changesOf = <Day>(calendarId: string, series: string): (Split<Day> 
 /** Events with a change whose answer was lost: Google may have it, whatever the screen shows. By account and event, as the
  *  calendar may be another one since */
 const unanswered = new Set<string>();
-const inAccount = (calendarId: string, id: string): string => eventKey(calendarRef(splitRef(calendarId).account, ""), id);
+const inAccount = (calendarId: string, id: string): string => eventKey(splitRef(calendarId).account, id);
 export const noteUnanswered = (calendarId: string, id: string): void => {
   if (!isRemoved(splitRef(calendarId).account)) unanswered.add(inAccount(calendarId, id));
 };

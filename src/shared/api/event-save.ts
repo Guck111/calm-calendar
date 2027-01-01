@@ -157,7 +157,6 @@ const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(
  *  an earlier save did not give back go to Google with any save */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
   !draft.answersBack &&
-  !(draft.unanswered && scope === "this") &&
   !fieldsChanged(draft) &&
   (draft.recurringEventId && scope === "following"
     ? !draft.creation && !recurrenceEdited(draft)

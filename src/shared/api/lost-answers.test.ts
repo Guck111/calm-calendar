@@ -826,6 +826,23 @@ describe("a change of an event when its answer is lost", () => {
     expect(event().attendees).toEqual([{ email: "boris@example.com" }]);
   });
 
+  it("the Do not disturb mark sent and then no more in the form, as after Cancel: nothing is made up for it", async () => {
+    faults = [["PATCH home", "lost"]];
+    const { unanswered } = await left({ ...opened(), remindInQuiet: true });
+    expect(unanswered).toEqual(["extendedProperties"]);
+    await saveEvent({ ...opened(), unanswered, title: "Doctor" });
+    expect((googleRequest.mock.calls.at(-1) as unknown[])[4]).toEqual({ summary: "Doctor" });
+  });
+
+  it("the answer was lost to a sign-out: nothing is remembered", async () => {
+    faults = [["PATCH home", "lost"]];
+    setCurrent({ clientSource: "file", accounts: [] });
+    await expect(moveEvent(later())).rejects.toEqual(failures.lost);
+    setCurrent(null);
+    await moveEvent(later());
+    expect(log).toEqual(["PATCH home", "PATCH home"]);
+  });
+
   it("the form closed and opened anew: no second change", async () => {
     faults = [["PATCH home", "lost"]];
     await failed(later());
@@ -934,6 +951,22 @@ describe("a change of an event when its answer is lost", () => {
       await expect(respondToEvent(invited, "declined")).rejects.toEqual(failures.lost);
       await respondToEvent(invited, "declined");
       expect(event().attendees).toMatchObject([{ email: ME, responseStatus: "declined" }]);
+    });
+
+    it("never sent, and another guest has answered the same: one's own answer goes", async () => {
+      calendars.home.set("e", { id: "e", attendees: [{ ...ANNA, responseStatus: "accepted" }, ME_IN("needsAction")] });
+      faults = [["PATCH home", "never sent"]];
+      await expect(respondToEvent(invited, "accepted")).rejects.toEqual(failures.lost);
+      await respondToEvent(invited, "accepted");
+      expect(invitations).toHaveLength(1);
+    });
+
+    it("another guest's other answer does not hide that one's own is there", async () => {
+      calendars.home.set("e", { id: "e", attendees: [{ ...ANNA, responseStatus: "declined" }, ME_IN("accepted")] });
+      faults = [["PATCH home", "never sent"]];
+      await expect(respondToEvent(invited, "accepted")).rejects.toEqual(failures.lost);
+      await respondToEvent(invited, "accepted");
+      expect(invitations).toHaveLength(0);
     });
 
     it("another answer after the lost one is sent", async () => {

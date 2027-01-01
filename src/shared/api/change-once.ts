@@ -34,6 +34,7 @@ export const changeOnce = async ({ send, look }: Write, { calendarId, id, query,
 
 /** What the form asks for: the fields changed in it and those a save without an answer sent, also when they are again as
  *  they were. A call and a repeat taken back are not in the body */
+// Stryker disable next-line ArrayDeclaration: no field of the request has the name Stryker puts in
 export const withUnanswered = (body: Body, changed: Body, fields: string[] = []): Body => ({
   ...Object.fromEntries(fields.flatMap((field) => {
     if (field in body) return [[field, body[field]]];
