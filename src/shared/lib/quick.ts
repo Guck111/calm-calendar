@@ -64,7 +64,7 @@ const parseText = (
   // for the parsers two spaces in a row show where a piece was cut out, so the ones a person typed become one
   const text = normalizeInput(input).replace(new RegExp(SPACES, "g"), " ");
   const phraseLanguage = phraseLang(text, language);
-  const parse = (phrase: string) => PARSERS[phraseLanguage](phrase, now, calendars);
+  const parse = (phrase: string, when = now) => PARSERS[phraseLanguage](phrase, when, calendars);
   const parsed = readWhole(text, phraseLanguage, now, parse) ?? parse(text);
   const result = { ...parsed, title: capitalizeTitle(parsed.title.replace(/\s+/g, " ").trim(), phraseLanguage) };
   // «в 25:30» is not dropped quietly turning the event into an all-day one: the hint asks to check the time
