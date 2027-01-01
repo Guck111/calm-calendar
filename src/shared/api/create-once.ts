@@ -2,6 +2,7 @@
 // way back; the next one has the same id, so Google says that the event is there instead of making a second one.
 import { isTransient, toAppError, type HttpMethod } from "./bridge";
 import { withCallSite } from "./invoke";
+import type { FullEvent } from "./google-events";
 import type { AppError, Creation, EventDraft } from "./types";
 
 type Body = Record<string, unknown>;
@@ -11,6 +12,9 @@ export type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, q
 /** Google may have done the request: its answer did not come, or could not be read. Without the saved sign-in the request
  *  never left the computer */
 export const answerLost = (e: AppError): boolean => (isTransient(e) && e.kind !== "unavailable") || e.kind === "timeout" || e.kind === "other";
+
+/** The error of a new event that may be in Google all the same */
+export const mayBeMade = (e: AppError): boolean => e.draft?.creation !== undefined;
 
 /** The error together with what the save has already done: the next save of the draft starts from it */
 export const withProgress = (e: unknown, draft: Partial<EventDraft>, message = toAppError(e).message): AppError =>
@@ -59,11 +63,9 @@ const changedSince = (tried: Creation["tried"], body: Body): Body => {
     [field, field === HIDDEN ? hiddenNow(tried, body[HIDDEN] as Hidden | undefined) : (body[field] ?? CLEARED[field] ?? null)]));
 };
 
-type Made = { id: string; status?: string };
-
-const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Made | undefined> => {
+const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<FullEvent | undefined> => {
   try {
-    const event = await send<Made>(calendarId, "GET", `/${id}`);
+    const event = await send<FullEvent>(calendarId, "GET", `/${id}`);
     return event.status === "cancelled" ? undefined : event;
   } catch (e) {
     if (toAppError(e).status === 404) return undefined;
@@ -71,8 +73,12 @@ const madeBefore = async (send: Send, { calendarId, id }: Creation): Promise<Mad
   }
 };
 
+/** What is done with the event an earlier request made */
+type Seen = { look: () => (event: FullEvent) => void; lacks: (event: FullEvent, body: Body) => Body };
+
 /** @param look called before Google is asked for an event of an earlier request; what it returns is told of that event when
  *  it is as it is to be: no request brings it then
+ *  @param lacks the part of a correction the event does not have: the last of the earlier requests may have made it
  *  @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
  *  @returns id of the event */
 export const createOnce = async (
@@ -80,7 +86,7 @@ export const createOnce = async (
   creation: Creation,
   body: Body,
   query: Query | undefined,
-  look: () => (event: Made) => void,
+  { look, lacks }: Seen,
   idsLeft = creation.tried.length,
 ): Promise<string> => {
   const { id, calendarId, tried } = creation;
@@ -96,9 +102,9 @@ export const createOnce = async (
   const made = await madeBefore(send, creation);
   if (!made) {
     if (!idsLeft) throw taken;
-    return createOnce(send, { ...creation, id: nextId(id) }, body, query, look, idsLeft - 1);
+    return createOnce(send, { ...creation, id: nextId(id) }, body, query, { look, lacks }, idsLeft - 1);
   }
-  const changed = changedSince(tried, body);
+  const changed = lacks(made, changedSince(tried, body));
   if (Object.keys(changed).length) {
     await send(calendarId, "PATCH", `/${id}`, "conferenceData" in changed ? { conferenceDataVersion: "1", ...query } : query, changed);
   } else found(made);

@@ -1,11 +1,13 @@
 // A new event from the form. The one an earlier try may have made is continued or taken back, so there are never two.
 import { t } from "@/shared/i18n";
 import { isRemoved } from "./active-account";
-import { toAppError } from "./bridge";
+import { overLimit, toAppError } from "./bridge";
 import type { Write } from "./changes";
 import { answerLost, createOnce, newCreation, removeCreated, type Send, triedOnce, withProgress } from "./create-once";
 import { notify } from "./event-requests";
+import type { FullEvent } from "./google-events";
 import { splitRef } from "./ref";
+import { notInGoogle } from "./repeated-save";
 import type { Creation, EventDraft } from "./types";
 
 /** The event the earlier try may have made cannot be taken back once its account is signed out. With an expired sign-in
@@ -34,9 +36,13 @@ export const createFromDraft = async (
   const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
   if (earlier && earlier !== creation) await takeBack(send, earlier, notify(draft));
   const after = triedOnce(creation, body);
+  // a new series out of an old one takes answers, a call and the guests' rights along, and these are to be as they are now
+  const lacks = draft.recurringEventId ? (_: FullEvent, correction: Record<string, unknown>) => correction : notInGoogle;
   try {
-    return { now: { ...after, id: await createOnce(send, creation, body, query, () => look(calendarId)) }, creation: after };
+    return { now: { ...after, id: await createOnce(send, creation, body, query, { look: () => look(calendarId), lacks }) }, creation: after };
   } catch (e) {
-    throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
+    const error = toAppError(e);
+    // too many requests is a refusal: nothing was made
+    throw answerLost(error) && !overLimit(error) ? withProgress(e, { creation: after }) : e;
   }
 };

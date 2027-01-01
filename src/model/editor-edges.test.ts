@@ -947,7 +947,7 @@ describe("a save whose answer is lost", () => {
     await allSettled(saveClicked, { scope });
     const { id } = requests()[0][4] as Json;
     expect(scope.getState($draft)).toEqual({ ...base, creation: { id, calendarId: CAL, tried: [expect.objectContaining({ summary: '"x"' })] } });
-    expect(scope.getState($editorError)).toBe("offline");
+    expect(scope.getState($editorError)).toBe(t.errors.mayBeAdded("offline"));
     isAnswerLost = false;
     await allSettled(draftChanged, { scope, params: { title: "y" } });
     await allSettled(saveClicked, { scope });
@@ -956,8 +956,23 @@ describe("a save whose answer is lost", () => {
     expect(scope.getState($draft)).toBeNull();
   });
 
+  it.each<[string, AppError, EventDraft, string]>([
+    ["a new event without an answer: it may be there", { ...lost, message: t.errors.mayBeAdded("offline") }, base, t.errors.mayBeAdded("offline")],
+    ["a refusal: the change is not there", { kind: "google", message: "403" }, base, t.errors.changeFailed("403")],
+    ["a split of a series without an answer: as before", lost, { ...base, id: "e1" }, t.errors.changeFailed("offline")],
+  ])("the form is closed by then, %s", async (_, error, draft, text) => {
+    let answer!: () => void;
+    const scope = fork({ handlers: [[saveFx, () => new Promise((_ok, no) => (answer = () => no(error)))]] as never });
+    await allSettled(draftOpened, { scope, params: draft });
+    const saving = allSettled(saveClicked, { scope });
+    void allSettled(editorClosed, { scope });
+    answer();
+    await saving;
+    expect(scope.getState($actionError)).toBe(text);
+  });
+
   it("Cancel takes back what the person wrote, not what may be in Google", async () => {
-    const draft = { creation, splitSeries: ["RRULE:FREQ=DAILY"], answersBack: [{ id: "s_1", guests: [{ email: "ann@x", responseStatus: "declined" as const }], series: [{ email: "ann@x" }] }] };
+    const draft = { creation, unanswered: { summary: '"typed"' }, splitSeries: ["RRULE:FREQ=DAILY"], answersBack: [{ id: "s_1", guests: [{ email: "ann@x", responseStatus: "declined" as const }], series: [{ email: "ann@x" }] }] };
     const scope = failing({ ...lost, draft });
     await allSettled(eventOpened, { scope, params: ev() });
     const opened = scope.getState($draft);

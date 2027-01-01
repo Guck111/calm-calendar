@@ -5,7 +5,7 @@ import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef } from "@/shared/api/ref";
 import type { AuthStatus, Calendar } from "@/shared/api/types";
-import { setLang } from "@/shared/i18n";
+import { setLang, t } from "@/shared/i18n";
 import { CALENDARS, ME, MINE, SHARED } from "@/ui/app-scope.test-utils";
 import { addedIn, addQuickly, created, FAILURES, hourFrom, quickLine as line } from "@/ui/quick-add.test-utils";
 import { askScheduleFx, askTasksFx, fetchStatusFx } from "@/widget/model";
@@ -156,7 +156,7 @@ describe("quick add window", () => {
     expect(mocks.track).not.toHaveBeenCalled();
     expect(mocks.invoke).not.toHaveBeenCalledWith("hide_quick");
     expect(line().value).toBe("tomorrow 7pm gym");
-    expect(screen.getByText(answer.message)).toBeTruthy();
+    expect(screen.getByText(times > 0 ? t.errors.mayBeAdded(answer.message) : answer.message)).toBeTruthy();
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form and hides", async () => {

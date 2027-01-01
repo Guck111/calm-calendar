@@ -69,6 +69,11 @@ export const en: Dict = {
     endBeforeStart: "The event ends before it starts",
     repeatEndsBeforeStart: "The repeat ends before the event starts",
     createFailed: "Couldn't create the event",
+    /** the answer to a new event was lost; message: why */
+    mayBeAdded: (message: string) => `${message}. The event may have been added: look in the calendar before you try again`,
+    /** a field of a save without an answer was put back as it was, and Google has it otherwise */
+    putBackUnsure: "Your last save may have reached Google, and the event there is not as this form shows it. Nothing was saved now. Close the form and open the event again. What you typed here will be lost, so copy it first if you need it",
+    notInCalendar: "This event is no longer in this calendar in Google",
     titleRequired: "Add a title",
     settingFailed: "Couldn't save the setting",
     notificationsFailed: "Couldn't change notifications",

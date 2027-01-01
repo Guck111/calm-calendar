@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef } from "@/shared/api/ref";
 import type { Task } from "@/shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
-import { setLang } from "@/shared/i18n";
+import { setLang, t } from "@/shared/i18n";
 import { formatTime } from "@/shared/lib/date";
 import { CALENDARS, ME, MINE, SHARED, event } from "@/ui/app-scope.test-utils";
 import { addedIn, addQuickly, created, FAILURES, hourFrom, quickLine } from "@/ui/quick-add.test-utils";
@@ -469,7 +469,7 @@ describe("quick add in the widget", () => {
     await flush();
     expect(addedIn(mocks.google.mock.calls)).toHaveLength(1);
     expect(quickLine().value).toBe("tomorrow 7pm gym");
-    expect(screen.getByText(answer.message)).toBeTruthy();
+    expect(screen.getByText(times > 0 ? t.errors.mayBeAdded(answer.message) : answer.message)).toBeTruthy();
     expect(track).not.toHaveBeenCalled();
     expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
   });

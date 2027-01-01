@@ -1562,17 +1562,18 @@ describe("consecutive drags", () => {
     const first = drag("e", "10:00", "11:00");
     const second = drag("e", "11:00", "12:00");
     await drag("other", "12:00", "13:00");
-    const sent = () => requests().map(([, path, , body]) => [path, (body as { start: { dateTime: string } }).start.dateTime]);
+    const sent = () => requests().map(([method, path, , body]) => [method, path, (body as { start: { dateTime: string } } | undefined)?.start.dateTime]);
     const before = sent();
     finish();
     if (fail) await expect(first).rejects.toEqual(offline);
     else await first;
     await second;
     expect(before).toEqual([
-      [EVENTS + "/e", "2026-11-04T10:00:00.000Z"],
-      [EVENTS + "/other", "2026-11-04T12:00:00.000Z"],
+      ["PATCH", EVENTS + "/e", "2026-11-04T10:00:00.000Z"],
+      ["PATCH", EVENTS + "/other", "2026-11-04T12:00:00.000Z"],
     ]);
-    expect(sent().at(-1)).toEqual([EVENTS + "/e", "2026-11-04T11:00:00.000Z"]);
+    // without an answer to the first one the event is read
+    expect(sent().slice(2)).toEqual([...(fail ? [["GET", EVENTS + "/e", undefined]] : []), ["PATCH", EVENTS + "/e", "2026-11-04T11:00:00.000Z"]]);
   });
 });
 

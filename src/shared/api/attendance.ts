@@ -1,6 +1,9 @@
 // Our own answer to an invitation, in this account and in the copies of the meeting in the others.
+import { changeOnce } from "./change-once";
 import { inOneMessage } from "./changes";
-import { api, currentCalendar, one } from "./event-requests";
+import { api, currentCalendar } from "./event-requests";
+import type { FullEvent } from "./google-events";
+import { addressOf } from "./guest-lists";
 import { sameCalendar, splitRef } from "./ref";
 import { onDayNow } from "./series/read";
 import { afterEarlierWritesOf } from "./write-queue";
@@ -48,10 +51,10 @@ export const declinedInAccount = (e: CalendarEvent): boolean =>
 export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): Promise<void> => {
   const me = e.attendees?.find((a) => a.self);
   if (!me) throw { kind: "other", message: "not invited" };
-  await afterEarlierWritesOf(e, () => inOneMessage(api, (write) => onDayNow(write, e, async (day) => write.send(await currentCalendar(day), "PATCH", one(day.id), { sendUpdates: "all" }, {
-    attendeesOmitted: true,
-    attendees: [{ email: me.email, responseStatus: status }],
-  }))));
+  const body = { attendeesOmitted: true, attendees: [{ email: me.email, responseStatus: status }] };
+  const lacks = ({ attendees }: FullEvent) => (attendees?.some((a) => addressOf(a) === addressOf(me) && a.responseStatus === status) ? {} : body);
+  await afterEarlierWritesOf(e, () => inOneMessage(api, (write) => onDayNow(write, e, async (day) =>
+    changeOnce(write, { calendarId: await currentCalendar(day), id: day.id, query: { sendUpdates: "all" }, body }, lacks))));
 };
 
 const sameGoogleEvent = (copy: MeetingCopy, e: CalendarEvent): boolean =>
