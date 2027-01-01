@@ -1244,51 +1244,63 @@ describe("a new event saved again and again", () => {
     expect(invitations).toHaveLength(2);
   });
 
-  it("whatever is created, saved again, closed, dragged and edited while answers are lost: one event, no email about what is there already", async () => {
-    let seed = 23;
-    const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
+  describe("created, saved again, closed, dragged and edited", () => {
     const at = (hour: number) => ({ startTime: `${hour}:00`, endTime: `${hour + 1}:00` });
-    const states = () => JSON.stringify(live("home"));
-    let lostEdits = 0;
-    for (let run = 0; run < 1500; run++) {
-      forgetMovesOfOthers([]);
-      calendars.home = new Map();
-      const chain: unknown[] = [];
+    type Change = ReturnType<typeof at> & { title: string };
+    type Asked = "save" | "close" | "drag" | "open" | "read";
+    const inGoogle = (): (EventDraft & { id: string }) | undefined => {
+      const [stored] = live("home");
+      if (!stored) return undefined;
+      const now = draft({ originalCalendarId: HOME, title: stored.summary as string, ...at(new Date((stored.start as EventTime).dateTime as string).getUTCHours()) });
+      return { ...now, id: stored.id, baseline: bodyBaseline({ ...now, id: stored.id }) };
+    };
+    /** The person at the form and the calendar. seen: the event as the screen has it, behind Google after a lost answer */
+    const person = () => {
       let form: EventDraft | undefined = draft(at(10));
-      /** the event as the screen has it: after a lost answer it may be behind Google */
-      let seen: EventDraft | undefined;
-      const read = () => {
-        const [stored] = live("home");
-        if (!stored) return;
-        const now = draft({ id: stored.id, originalCalendarId: HOME, title: stored.summary as string, ...at(new Date((stored.start as EventTime).dateTime as string).getUTCHours()) });
-        seen = { ...now, baseline: bodyBaseline(now) };
+      let seen: ReturnType<typeof inGoogle>;
+      const save = async (change: Change) => {
+        if (!form) return;
+        form = { ...form, ...change };
+        const error = await saveEvent(form).then(() => null, (e: AppError) => e);
+        if (error) form = { ...form, ...error.draft };
+        else [form, seen] = [undefined, inGoogle()];
       };
-      for (let step = 0; step < 8; step++) {
-        const asked = pick(["save", "save", "close", "drag", "open", "read"]);
-        const change = { ...at(pick([10, 12, 17])), title: pick(["Dinner", "Doctor"]) };
-        faults = [pick<[string, Fault]>([["POST home", "lost"], ["PATCH home", "lost"], ["PATCH home", "lost"], ["PATCH home", "never sent"], ["GET home", "never sent"], ["none", "lost"]])];
-        const [was, emails] = [states(), invitations.length];
-        let write: Promise<unknown> | undefined;
-        if (asked === "save" && form) {
-          form = { ...form, ...change };
-          write = saveEvent(form);
-        } // not under the open form of the same event: then the same time is asked for twice, and both are answered
-        else if (asked === "drag" && seen && !form?.id && seen.startTime !== change.startTime) write = moveEvent({ ...seen, startTime: change.startTime, endTime: change.endTime } as EventDraft & { id: string });
-        else if (asked === "close") form = undefined;
-        else if (asked === "open" && !form) form = seen;
-        else if (asked === "read") read();
-        const error = await write?.then(() => null, (e: AppError) => e);
-        chain.push({ asked, change, fault: faults, error: error?.kind, google: live("home").map(({ summary, start }) => [summary, start]) });
-        if (write && !error) {
-          read();
-          if (asked === "save") form = undefined;
-        } else if (error?.draft && form && asked === "save") form = { ...form, ...error.draft };
-        if (error && asked !== "save") lostEdits++;
-        expect(live("home").length, JSON.stringify(chain)).toBeLessThan(2);
-        expect(invitations.length > emails, JSON.stringify(chain)).toBe(states() !== was);
+      const drag = async ({ startTime, endTime }: Change) => {
+        // not under the open form of the same event: then the same time is asked for twice, and both are answered
+        if (!seen || form?.id || seen.startTime === startTime) return;
+        if (await moveEvent({ ...seen, startTime, endTime }).then(() => true, () => false)) seen = inGoogle();
+      };
+      return (asked: Asked, change: Change): Promise<void> | void => {
+        if (asked === "save") return save(change);
+        if (asked === "drag") return drag(change);
+        if (asked === "close") form = undefined;
+        if (asked === "open") form ??= seen;
+        if (asked === "read") seen = inGoogle();
+      };
+    };
+
+    it("whatever answers are lost: one event, and no email about what is there already", async () => {
+      let seed = 23;
+      const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
+      let lost = 0;
+      for (let run = 0; run < 1500; run++) {
+        forgetMovesOfOthers([]);
+        calendars.home = new Map();
+        const act = person();
+        const chain: unknown[] = [];
+        for (let step = 0; step < 8; step++) {
+          const [asked, change] = [pick<Asked>(["save", "save", "close", "drag", "open", "read"]), { ...at(pick([10, 12, 17])), title: pick(["Dinner", "Doctor"]) }];
+          faults = [pick<[string, Fault]>([["POST home", "lost"], ["PATCH home", "lost"], ["PATCH home", "lost"], ["PATCH home", "never sent"], ["GET home", "never sent"], ["none", "lost"]])];
+          const [was, emails] = [JSON.stringify(live("home")), invitations.length];
+          chain.push([asked, change, ...faults]);
+          await act(asked, change);
+          if (!faults.length) lost++;
+          expect(live("home").length, JSON.stringify(chain)).toBeLessThan(2);
+          expect(invitations.length > emails, JSON.stringify(chain)).toBe(JSON.stringify(live("home")) !== was);
+        }
       }
-    }
-    expect(lostEdits).toBeGreaterThan(100);
+      expect(lost).toBeGreaterThan(500);
+    });
   });
 
   it("what was changed on the phone meanwhile stays, when the form did not change it", async () => {
