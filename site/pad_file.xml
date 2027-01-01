@@ -35,7 +35,7 @@
     <Program_Install_Support>Install and Uninstall</Program_Install_Support>
     <Program_OS_Support>WinOther</Program_OS_Support>
     <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Korean,Hindi,Bengali,Arabic</Program_Language>
-    <Program_Change_Info>Letting go of an event sounds like a drop of water. On Windows 11 the tray icon should no longer hide after a Store update. A clear message for a series moved on another device.</Program_Change_Info>
+    <Program_Change_Info>Letting go of an event sounds like a drop of water. Windows 11: the tray icon should stay after Store updates, but hides once more on this one. Clear message if a series was moved or an event deleted on another device.</Program_Change_Info>
     <Program_Specific_Category>Business</Program_Specific_Category>
     <Program_Category_Class>Business::PIMS &amp; Calendars</Program_Category_Class>
     <Program_System_Requirements>Windows 10 1809 or later or Windows 11 (x64). Google account and internet for sign-in and sync.</Program_System_Requirements>
