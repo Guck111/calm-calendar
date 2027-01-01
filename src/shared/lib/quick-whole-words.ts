@@ -12,7 +12,7 @@ export type WholeWords = {
   today?: string;
   /** what stands before an hour: a number left after such a word is a second hour */
   beforeHour: string;
-  /** a time counted from now; groups: n, minute, half, one */
+  /** a time counted from now; groups: n, minute, half; none of them: one hour */
   fromNow: string;
   /** with such a word in the phrase it is counted from another event: «через час после еды» */
   otherEvent?: string;
@@ -28,9 +28,9 @@ const fromNow = (before: string, minute: string, hour: string, rest: string): st
 /** What the time is counted from stands right before it, «饭后30分钟后», so only the start of the phrase is from now */
 const AFTER_START = "(?<=^\\s*)";
 
-type SlavicWords = Omit<WholeWords, "hours" | "parts" | "fromNow"> & { at: string; counted: [before: string, hour: string, rest: string]; hour: string; minute: string; said: WholeWords["parts"]; after: WholeWords["parts"] };
+type SlavicWords = Omit<WholeWords, "hours" | "parts" | "fromNow"> & { at: string; counted: [before: string, rest: string]; hour: string; minute: string; said: WholeWords["parts"]; after: WholeWords["parts"] };
 /** Russian, Ukrainian, Belarusian: «в 3 часа дня», «в 9 часов», «вечером в 7», «в 7 вечером», but not «в 18 часов 30 минут» */
-const slavic = ({ at, hour, minute, counted: [before, hours, rest], said, after, ...words }: SlavicWords): WholeWords => {
+const slavic = ({ at, hour, minute, counted: [before, rest], said, after, ...words }: SlavicWords): WholeWords => {
   const [saidWords, afterWords] = [said, after].map((parts) => parts.map(([words]) => words).join("|"));
   const end = `(?!\\s+(?:(?:${hour})|(?:[иій]\\s+|та\\s+)?\\d+\\s*(?:${minute})|[зс]\\s+п[ао]лов\\p{L}+)(?!\\p{L}))`;
   return {
@@ -41,7 +41,7 @@ const slavic = ({ at, hour, minute, counted: [before, hours, rest], said, after,
       `(?:${at})\\s+${H}(?:\\s+(?:${hour}))?\\s+(?<part>${saidWords})`,
     ],
     parts: [...said, ...after],
-    fromNow: fromNow(before, minute, hours, rest),
+    fromNow: fromNow(before, minute, hour, rest),
   };
 };
 
@@ -66,7 +66,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     beforeHour: "в|к|с|до|после",
     said: [["утром", "morning"], ["дн[её]м", "day"], ["вечером", "evening"], ["ночью", "night"]],
     after: [["утра", "morning"], ["дня", "day"], ["вечера", "evening"], ["ночи", "night"]],
-    counted: ["через", "ч(?:ас(?:а|ов)?)?", "(?<half>полчаса)|(?<one>час)"],
+    counted: ["через", "(?<half>полчаса)|(?:час)"],
     otherEvent: "после|до|перед",
     goesOn: "или|и|с\\s+половиной|пик",
   }),
@@ -74,11 +74,11 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     at: "об?",
     minute: "хв(?:илин[уи]?)?",
     today: "сьогодні",
-    hour: "год(?:ин[іиу])?",
+    hour: "год(?:ин[іиу]?)?",
     beforeHour: "об?|з|із|від|до|після",
     said: [["вранці|зранку", "morning"], ["вдень|удень", "day"], ["[ву]вечері", "evening"], ["вночі|уночі", "night"]],
     after: [["ранку", "morning"], ["дня", "day"], ["вечора", "evening"], ["ночі", "night"]],
-    counted: ["через", "год(?:ин[уи]?)?", "(?<half>півгодини)|(?<one>годину)"],
+    counted: ["через", "(?<half>півгодини)|(?:годину)"],
     otherEvent: "після|до|перед",
     goesOn: "або|чи|і|й|та|з\\s+половиною",
   }),
@@ -86,11 +86,11 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     at: "а",
     minute: "хв(?:ілін[уы]?)?",
     today: "сёння",
-    hour: "гадз(?:ін[еыу])?",
+    hour: "гадз(?:ін[еыу]?)?",
     beforeHour: "а|з|ад|да|пасля",
     said: [["раніцай", "morning"], ["[уў]дзень", "day"], ["[уў]вечары|вечарам", "evening"], ["[уў]начы|ноччу", "night"]],
     after: [["раніцы", "morning"], ["дня", "day"], ["вечара", "evening"], ["ночы", "night"]],
-    counted: ["праз", "гадз(?:ін[уы]?)?", "(?<half>паўгадзіны)|(?<one>гадзіну)"],
+    counted: ["праз", "(?<half>паўгадзіны)|(?:гадзіну)"],
     otherEvent: "пасля|да|перад",
     goesOn: "або|ці|і|й|з\\s+паловай",
   }),
@@ -105,7 +105,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     parts: [["morning", "morning"], ["afternoon", "day"], ["evening|tonight", "evening"], ["night", "night"]],
     today: "today",
     beforeHour: "at|from|to|until|till|by|after|before|around|about",
-    fromNow: fromNow("in", "m|mins?|minutes?", "(?:h|hrs?|hours?)", "(?<half>half\\s+an\\s+hour)|(?<one>an\\s+hour)"),
+    fromNow: fromNow("in", "m|mins?|minutes?", "(?:h|hrs?|hours?)", "(?<half>half\\s+an\\s+hour)|(?:an\\s+hour)"),
     otherEvent: "after|before",
     goesOn: "and|or|from|of|long",
   },
@@ -116,7 +116,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     ],
     parts: [["fr[üu]h|vormittags?|morgens", "morning"], ["nachmittags?", "day"], ["abends?", "evening"], ["nachts?", "night"]],
     beforeHour: "um|von|ab|bis|gegen|vor|nach",
-    fromNow: fromNow("in", "min(?:uten?)?", "(?:h|std|stunden?)", "(?<half>einer\\s+halben\\s+stunde)|(?<one>einer\\s+stunde)"),
+    fromNow: fromNow("in", "min(?:uten?)?", "(?:h|std|stunden?)", "(?<half>einer\\s+halben\\s+stunde)|(?:einer\\s+stunde)"),
     otherEvent: "nach|vor",
     goesOn: "und|oder",
   },
@@ -125,7 +125,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     parts: [["(?:(?:por|de)\\s+la|esta)\\s+ma[ñn]ana", "morning"], [".*tarde", "day"], [".*noche", "evening"]],
     today: "hoy",
     beforeHour: "las?|de|desde|a|hasta|sobre",
-    fromNow: fromNow("en|dentro\\s+de", "min(?:utos?)?", "(?:h|horas?)", "(?<half>media\\s+hora)|(?<one>una\\s+hora)"),
+    fromNow: fromNow("en|dentro\\s+de", "min(?:utos?)?", "(?:h|horas?)", "(?<half>media\\s+hora)|(?:una\\s+hora)"),
     otherEvent: "despu[ée]s|antes|tras",
     goesOn: "y|o|de",
   },
@@ -134,7 +134,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     parts: [["matin", "morning"], ["apr[èe]s[-\\s]midi", "day"], ["soir", "evening"]],
     today: "aujourd'hui",
     beforeHour: "à|a|de|entre|vers|avant|apr[èe]s",
-    fromNow: fromNow("dans", "min(?:utes?)?|mn", "h(?:eures?)?", "(?<half>une\\s+demi[-\\s]heure)|(?<one>une\\s+heure)"),
+    fromNow: fromNow("dans", "min(?:utes?)?|mn", "h(?:eures?)?", "(?<half>une\\s+demi[-\\s]heure)|(?:une\\s+heure)"),
     otherEvent: "apr[èe]s|avant",
     goesOn: "et|ou|de",
   },
@@ -143,7 +143,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     parts: [["manh[ãa]", "morning"], ["tarde", "day"], ["noite", "evening"]],
     today: "hoje",
     beforeHour: "[àa]s?|das?|de|desde|at[ée]",
-    fromNow: fromNow("em|daqui\\s+a|dentro\\s+de", "min(?:utos?)?", "h(?:oras?)?", "(?<half>meia\\s+hora)|(?<one>uma\\s+hora)"),
+    fromNow: fromNow("em|daqui\\s+a|dentro\\s+de", "min(?:utos?)?", "h(?:oras?)?", "(?<half>meia\\s+hora)|(?:uma\\s+hora)"),
     otherEvent: "depois|antes|ap[óo]s",
     goesOn: "e|ou|de",
   },
@@ -151,7 +151,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     hours: [],
     parts: [],
     beforeHour: "الساعة",
-    fromNow: fromNow("بعد", "دقيقة|دقائق", "(?:ساعة|ساعات)", "(?<half>نصف\\s+ساعة)|(?<one>ساعة)"),
+    fromNow: fromNow("بعد", "دقيقة|دقائق", "(?:ساعة|ساعات)", "(?<half>نصف\\s+ساعة)|(?:ساعة)"),
     otherEvent: "قبل|بعد",
     goesOn: "من|إلا|أو|و\\p{L}*",
   },
@@ -159,14 +159,14 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     hours: [],
     parts: [],
     beforeHour: "से",
-    fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>मिनट)|घंट[ेा])|(?<half>आध[ेा]\\s+घंट[ेा])|(?<one>एक\\s+घंट[ेा]))\\s+(?:के\\s+)?बाद",
+    fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>मिनट)|घंट[ेा])|(?<half>आध[ेा]\\s+घंट[ेा])|(?:एक\\s+घंट[ेा]))\\s+(?:के\\s+)?बाद",
     goesOn: "और",
   },
   bn: {
     hours: [],
     parts: [],
     beforeHour: "থেকে",
-    fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>মিনিট)|ঘণ্টা)|(?<half>আধা?\\s+ঘণ্টা)|(?<one>এক\\s+ঘণ্টা))\\s+পরে?",
+    fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>মিনিট)|ঘণ্টা)|(?<half>আধা?\\s+ঘণ্টা)|(?:এক\\s+ঘণ্টা))\\s+পরে?",
     goesOn: "এবং|পর",
   },
   ja: {
