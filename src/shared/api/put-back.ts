@@ -33,8 +33,8 @@ const placeOf = (guests: Attendee[], guest: Attendee): "optional" | "required" |
   return found && (found.optional ? "optional" : "required");
 };
 
-/** The event as the form has it: texts without the spaces around, a time without a zone in the one the form took for it */
 const BOUNDS = ["start", "end"] as const;
+/** The event as the form has it: texts without the spaces around, a time without a zone in the one the form took for it */
 const asInForm = (event: FullEvent, opened: Body): FullEvent => {
   const inZone = (bound: (typeof BOUNDS)[number]): EventTime => ({ timeZone: (opened[bound] as EventTime).timeZone, ...event[bound] });
   return { ...event, summary: event.summary?.trim(), location: event.location?.trim(), description: event.description?.trim(), start: inZone("start"), end: inZone("end") };
