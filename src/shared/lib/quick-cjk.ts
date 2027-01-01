@@ -142,6 +142,7 @@ export const makeCjkParser = (v: CjkVocab) => {
     return { h: Number(m[3]), m: m[5] ? 30 : Number(m[4] ?? m[6] ?? 0), part };
   };
   const to24 = (c: Clock, part: "am" | "pm" | undefined, evening: boolean): number => {
+    if (!part && evening && c.h === 0) return 0;
     if (part === "pm" || (!part && evening)) return c.h < 12 ? c.h + 12 : c.h;
     if (part === "am" && c.h === 12) return 0;
     return c.h;
@@ -158,7 +159,9 @@ export const makeCjkParser = (v: CjkVocab) => {
         // «午後7時から9時»: an end without a part of day uses the same part as the start
         const h = to24(a, a.part ?? b.part, evening);
         const own = to24(b, b.part ?? a.part, evening);
-        const endH = !b.part && (a.part || evening) ? endAfter([h, a.m], [own, b.m]) : own;
+        // «到0点» is midnight already
+        const isShared = !b.part && (a.part || evening) && !(b.h === 0 && own === 0);
+        const endH = isShared ? endAfter([h, a.m], [own, b.m]) : own;
         if (validTime(h, a.m) && validTime(endH, b.m)) return { h, m: a.m, endH, endM: b.m };
       }
     }

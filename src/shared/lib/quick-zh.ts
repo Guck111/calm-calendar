@@ -4,12 +4,17 @@ import { makeCjkParser } from "./quick-cjk";
 const WEEK = "(?:星期|周|週|礼拜|禮拜)";
 const AFTER = "(?:以?后|以?後|之后|之後)";
 
+/** not the end of another word: «说明», «证明», «透明» */
+const TOMORROW = "(?<![说說证證声聲透文清黎光聪聰发發表阐闡])明";
+/** «明早上8点», but «明晚上课» is a lesson */
+const IN = "(?:上(?=\\s|\\d|$))?";
+
 export const parseQuickZh = makeCjkParser({
   today: "今天|今日",
-  tomorrow: "明天|明日|明早",
+  tomorrow: `明天|明日|${TOMORROW}早${IN}`,
   dayAfterTomorrow: "后天|後天",
   tonight: "今晚|今天晚上|今夜",
-  tomorrowNight: "明晚",
+  tomorrowNight: `${TOMORROW}晚${IN}`,
   inDays: `(\\d+)\\s*天${AFTER}`,
   inWeeks: `(\\d+)\\s*(?:个|個)?${WEEK}${AFTER}`,
   daySuffix: "日|号|號",
