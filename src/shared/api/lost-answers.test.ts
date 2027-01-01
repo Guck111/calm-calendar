@@ -1058,6 +1058,14 @@ describe("a change of an event when its answer is lost", () => {
       expect(invitations).toHaveLength(1);
     });
 
+    it.each<[string, Fault, number]>([["came to Google", "lost", 17], ["never came", "never sent", 15]])("the start alone is put back, and the change %s: compared on its own, sent with the end", async (_, fault, hour) => {
+      faults = [["PATCH home", fault]];
+      const next = { ...(await left(later())), startTime: "15:00", endTime: "18:00" };
+      const error = await saveEvent(next).then(() => null, (e: AppError) => e);
+      expect(error).toEqual(fault === "lost" ? unsure : null);
+      expect([event().start, event().end]).toMatchObject([at(hour), at(18)]);
+    });
+
     it("everything is put back and nothing came to Google: no request but the read, and no email", async () => {
       faults = [["PATCH home", "never sent"]];
       const next = await left(later());
@@ -1375,6 +1383,35 @@ describe("a new event saved again and again", () => {
     await saveEvent({ ...next, title: "Doctor" });
     expect((googleRequest.mock.calls.at(-1) as unknown[])[4]).toEqual({ summary: "Doctor" });
     expect(live("home")).toMatchObject([{ summary: "Doctor", ...onPhone }]);
+  });
+
+  it("deleted in Google and made anew without an answer: the next save and a drag of the new one wait for each other", async () => {
+    faults = [["POST home", "lost"]];
+    const first = await left(draft());
+    const [gone] = live("home");
+    calendars.home.set(gone.id, { ...gone, status: "cancelled" });
+    const real = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let posts = 0;
+    let release!: () => void;
+    const late = new Promise<void>((done) => (release = done));
+    googleRequest.mockImplementation(async (...args: unknown[]) => {
+      const isCorrection = args[1] === "PATCH" && JSON.stringify(args[4]).includes("17:00");
+      if (isCorrection) await late;
+      const answer = await real(...args);
+      // the second event is made, and its answer is lost
+      if (args[1] === "POST" && ++posts === 1) throw failures.lost;
+      return answer;
+    });
+    const second = await left(first);
+    const [made] = live("home");
+    expect(made.id).not.toBe(gone.id);
+    const saving = saveEvent({ ...second, startTime: "17:00", endTime: "18:00" });
+    await new Promise((done) => setTimeout(done));
+    const dragging = moveEvent(draft({ id: made.id, originalCalendarId: HOME, startTime: "19:00", endTime: "20:00" }) as EventDraft & { id: string });
+    await new Promise((done) => setTimeout(done));
+    release();
+    await Promise.all([saving, dragging]);
+    expect(live("home")).toMatchObject([{ start: { dateTime: "2026-11-11T19:00:00.000Z" } }]);
   });
 
   it("a drag of the event waits for a correction on its way: the later choice stays", async () => {

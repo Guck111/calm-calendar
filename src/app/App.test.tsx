@@ -15,7 +15,7 @@ import { actionFailed, refreshRequested, reloadRequested } from "@/model/events"
 import { quickFocusRequested } from "@/model/quick";
 import { $ratingState } from "@/model/rating";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
-import { taskDragStarted } from "@/model/task-drag";
+import { scheduleTaskFx, taskDragStarted } from "@/model/task-drag";
 import { quickAsked } from "@/model/quick";
 import { $tasks, taskOpened } from "@/model/tasks";
 import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
@@ -24,7 +24,7 @@ import { retryClicked, retryFx } from "@/model/sync";
 import { $undo, undoDismissed } from "@/model/undo-bar";
 import { $welcomeOpen } from "@/model/welcome";
 import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "@/model/view";
-import type { EventDraft } from "@/shared/api/types";
+import type { AppError, EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import type { ViewMode } from "@/shared/lib/date";
 import { CALENDARS, ME, MINE, appScope, event, renderIn } from "@/ui/app-scope.test-utils";
@@ -651,6 +651,30 @@ describe("the bar above the calendar", () => {
       "Could not saveClose",
       `${offlineText(since)}Retry`,
     ]);
+  });
+
+  const LOST: AppError = { kind: "network", message: "offline. The event may have been added", draft: { creation: { id: "a1", calendarId: MINE, tried: [] } } };
+  it.each<[string, AppError, Partial<EventDraft>, string]>([
+    ["a new event without an answer: it may be there", LOST, {}, LOST.message],
+    ["a refusal: the change is not there", { kind: "google", message: "403" }, {}, "Couldn't change the event: 403"],
+    ["a split of a series without an answer: as before", LOST, { id: "e1" }, `Couldn't change the event: ${LOST.message}`],
+  ])("a save failed after its form was closed, %s", async (_, error, over, text) => {
+    let fail!: () => void;
+    const scope = await appScope({ handlers: [[saveFx, () => new Promise((_ok, no) => (fail = () => no(error)))]] });
+    show(scope);
+    const saving = allSettled(saveFx, { scope, params: { draft: { ...DRAFT, ...over }, scope: "this" } }).catch(() => {});
+    await act(async () => void allSettled(editorClosed, { scope }));
+    fail();
+    await act(() => saving);
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toContain(`${text}Close`);
+  });
+
+  it("a task dropped on a time, and the answer to its event is lost: the reason does not say that there is no event", async () => {
+    const task = { key: "list\u0000task", id: "task", listId: "list", account: ME, title: "Call", completed: false, position: "1" };
+    const scope = await appScope({ handlers: [[scheduleTaskFx, async () => Promise.reject(LOST)]] });
+    show(scope);
+    await act(() => allSettled(scheduleTaskFx, { scope, params: { draft: DRAFT, task, day: "2026-11-19" } }).then(() => {}));
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toContain(`${LOST.message}Close`);
   });
 
   it("shows a failed action above a load error, with Close instead of Retry", async () => {

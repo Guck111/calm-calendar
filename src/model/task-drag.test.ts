@@ -106,14 +106,6 @@ describe("dragging a task", () => {
     expect(scope.getState($actionError)).toBe(`${t.errors.createFailed}: Can't reach Google`);
   });
 
-  it("when the answer to the event is lost, the reason does not say that there is no event", async () => {
-    const message = t.errors.mayBeAdded("offline");
-    const { scope } = await started([personal], () => Promise.reject({ kind: "network", message, draft: { creation: { id: "a1", calendarId: "personal", tried: [] } } }));
-    await drag(scope, bank, { kind: "time", day: "2026-11-11", minutes: 600 });
-    await allSettled(taskDropped, { scope });
-    expect(scope.getState($actionError)).toBe(message);
-  });
-
   it("the day the app gives the task once its event is made keeps an error that came meanwhile", async () => {
     let made!: () => void;
     const { scope, sent } = await started([personal], () => new Promise<void>((ok) => (made = ok)));
