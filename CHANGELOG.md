@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **The log goes on when it is full and Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the log of the app from Microsoft Store took no new lines after it grew to 1 MB, so it could not help to find a later problem. In rare cases the app did not open at all because of it. Now a new log is started, as on drive C:.
+- **The app opens even when its log cannot**: if Windows did not let the app open its log, or another program held a full one, the app closed at the start and did not say why. Now it opens and works without the log.
 
 ## 0.22.3 — 2027-01-01
 
