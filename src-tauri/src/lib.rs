@@ -26,6 +26,7 @@ mod proxy;
 mod quick;
 mod quit;
 mod reminders;
+mod replace;
 mod resent;
 #[cfg(windows)]
 mod restart;

@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn a_system_failure_goes_by_its_windows_code() {
         let io = |code| cause(std::io::Error::from_raw_os_error(code));
-        for (code, expected) in [(2, "os_2"), (5, "os_5"), (32, "os_32"), (112, "os_112"), (1450, "os_1450"), (87, "os_other")] {
+        for (code, expected) in [(2, "os_2"), (5, "os_5"), (17, "os_17"), (32, "os_32"), (112, "os_112"), (1450, "os_1450"), (87, "os_other")] {
             assert_eq!(io(code), expected, "{code}");
         }
         assert_eq!(io(0x8007_0005_u32 as i32), "os_5");

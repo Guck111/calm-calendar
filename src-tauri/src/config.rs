@@ -10,6 +10,7 @@
 
 use crate::error::{Error, Result};
 use crate::oauth::Feature;
+use crate::replace::replace_file;
 use crate::sound::Sound;
 use crate::tray_mark::Palette;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -101,7 +102,7 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
     let mut written = std::fs::File::create(&unfinished)?;
     written.write_all(serde_json::to_string_pretty(value)?.as_bytes())?;
     written.sync_all()?;
-    std::fs::rename(&unfinished, dir.join(file))?;
+    replace_file(&unfinished, &dir.join(file))?;
     Ok(written.sync_all()?)
 }
 
@@ -696,6 +697,17 @@ mod tests {
     }
 
     #[test]
+    fn files_are_saved_and_saved_again_when_windows_keeps_apps_on_another_drive() {
+        let dir = temp_dir("another-drive");
+        for email in ["first@gmail.com", "second@gmail.com"] {
+            let accounts = vec![Account { email: email.into(), features: vec![] }];
+            crate::replace::tests::on_another_drive(|| write_json(&dir, ACCOUNTS_FILE, &accounts)).unwrap();
+            assert_eq!(read_accounts(&dir).unwrap(), accounts);
+        }
+        assert!(!dir.join("accounts.json.tmp").exists());
+    }
+
+    #[test]
     fn only_a_computer_without_any_accounts_file_has_never_run_the_app() {
         let dir = temp_dir("first-run");
         assert!(never_ran(&dir));
@@ -760,6 +772,9 @@ mod tests {
         let settings = write_json(&dir.join("missing"), SETTINGS_FILE, &[0]).unwrap_err();
         let accounts = write_json(&dir.join("missing"), ACCOUNTS_FILE, &[0]).unwrap_err();
         assert_ne!(line(&settings), line(&accounts));
+        let refused = crate::replace::tests::refused(&[5], || write_json(&dir, SETTINGS_FILE, &[0])).unwrap_err();
+        let refused_again = crate::replace::tests::refused(&[5], || write_json(&dir, SETTINGS_FILE, &[0])).unwrap_err();
+        assert_ne!(line(&refused), line(&refused_again));
         std::fs::write(dir.join("file"), "").unwrap();
         let unknown = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();
         let unknown_again = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();

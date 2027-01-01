@@ -150,16 +150,18 @@ describe("POST /v1/events", () => {
       events: [
         event({ name: "error", at: NOW - 5000, props: codes }),
         event({ name: "error", at: NOW - 4000, props: counted }),
+        event({ name: "error", at: NOW - 3500, props: { ...codes, cause: "os_17" } }),
         event({ name: "error", at: NOW - 3000, props: { ...codes, cause: "none", place: "none" } }),
         event({ name: "error", at: NOW - 2000, props: { ...counted, cause: "Access is denied. (os error 5)" } }),
         event({ name: "error", at: NOW - 1000, props: { ...counted, place: "C:/Users/me/src/config.rs:88" } }),
         event({ name: "error", at: NOW - 500, props: { ...counted, count: "0" } }),
       ],
     });
-    expect(await response.json()).toEqual({ accepted: 3 });
+    expect(await response.json()).toEqual({ accepted: 4 });
     expect((await rows()).map((r) => r.props_json)).toEqual([
       JSON.stringify(codes),
       JSON.stringify(counted),
+      JSON.stringify({ ...codes, cause: "os_17" }),
       JSON.stringify({ ...codes, cause: "none", place: "none" }),
     ]);
   });
