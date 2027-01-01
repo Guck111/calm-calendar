@@ -47,7 +47,7 @@ const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Exp
   const hour = hourOf(Number(h), partOfDay);
   if (hour === undefined) return null;
   const from = found.index ?? 0;
-  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m), needsDay: !part };
+  return { from, to: from + found[0].length, day: today ? (words.today ?? "") : day, h: hour, m: Number(m), needsDay: !part };
 };
 
 const minutesFromNow = ({ n, minute, half }: Record<string, string | undefined>): number => {
@@ -109,8 +109,7 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const bare = read(rest);
   // a number in the title may be an hour that nobody marked, and a day in it is the second one
   const isOnlyTime = bare.allDay && !hasTimeWords(rest, words, lang) && !/\d/u.test(bare.title) && isNothing(read(bare.title), today);
-  const hasDay = !isNothing(bare, today) || pattern(words.today, lang).test(rest);
-  if (one.needsDay && !hasDay) return null;
+  if (one.needsDay && isNothing(bare, today) && !(words.today && pattern(words.today, lang).test(rest))) return null;
   if (!isOnlyTime || (one.moment && !isNothing(bare, today))) return null;
 
   const result = read(replaced(text, one, clockOf(one)));

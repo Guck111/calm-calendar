@@ -179,6 +179,7 @@ describe("quick add: with more than one whole time expression the phrase is read
     // minutes in words
     ["ru", "завтра в 18 часов 30 минут собрание", at(5, 0), true],
     ["ru", "завтра вечером в 7 часов 30 минут кино", at(5, 0), true],
+    ["ru", "завтра в 9 часов и 30 минут врач", at(5, 0), true],
     ["ru", "завтра в 9 часов с половиной врач", at(5, 0), true],
     // how long or how often, and not when
     ["ru", "таблетка раз в 8 часов", at(4, 0), true],
@@ -217,6 +218,8 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["ar", "دواء بعد ساعة من الأكل"],
     ["ar", "بعد ساعة من الأكل دواء"],
     ["ar", "بعد ساعة ونصف اجتماع"],
+    ["ar", "بعد ساعة إلا ربع اجتماع"],
+    ["bn", "২ ঘণ্টা পর পর ওষুধ"],
     ["ar", "الدواء بعد الأكل بعد ساعة"],
     ["ru", "таблетка после еды через 2 часа"],
     ["uk", "таблетка після їжі через годину"],
