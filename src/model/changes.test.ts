@@ -1073,11 +1073,11 @@ describe("an event", () => {
     it.each([
       ["alone", {}, ["Lunch", 12]],
       ["with a new title and time", { title: "Dinner", startDate: "2026-11-10", startTime: "15:00", endDate: "2026-11-10", endTime: "16:00", timeZone: localTimeZone() }, ["Dinner", 15]],
-    ] as [string, Partial<EventDraft>, [string, number]][])("%s: it is there, with the reminders of that calendar, as Google resets its own", async (_, over, [title, hour]) => {
+    ] as [string, Partial<EventDraft>, [string, number]][])("%s: it is there, with its own reminder, which Google drops at the move", async (_, over, [title, hour]) => {
       const app = await started();
       await everywhere(app, async () => {
         expect(await app.save(app.find("Lunch", 10), { calendarId: TEAM, ...over })).toBeUndefined();
-        expect(at(app)).toEqual([[title, hour, TEAM, "default", true]]);
+        expect(at(app)).toEqual([[title, hour, TEAM, [45], true]]);
       }, [`${title} 10/${hour}`, "Other 11/12"]);
     });
 
@@ -1102,12 +1102,12 @@ describe("an event", () => {
       };
       await drag(14);
       await app.save(app.find("Lunch", 10), { calendarId: TEAM });
-      expect(at(app)).toEqual([["Lunch", 14, TEAM, "default", true]]);
+      expect(at(app)).toEqual([["Lunch", 14, TEAM, [45], true]]);
       await drag(16);
       await app.save(app.find("Lunch", 10), { reminders: [5] });
       expect(at(app)).toEqual([["Lunch", 16, TEAM, [5], true]]);
       await app.save(app.find("Lunch", 10), { calendarId: `${ME}\u0000${ME}` });
-      expect(at(app)).toEqual([["Lunch", 16, `${ME}\u0000${ME}`, "default", true]]);
+      expect(at(app)).toEqual([["Lunch", 16, `${ME}\u0000${ME}`, [5], true]]);
       expect(app.widget()).toEqual(["Lunch 10/16", "Other 11/12"]);
     });
 
@@ -1121,7 +1121,7 @@ describe("an event", () => {
       expect(app.screen()).toEqual(["Other 11/12"]);
       app.undo.undoClicked();
       await wait();
-      expect(at(app)).toEqual([["Lunch", 12, TEAM, "default", true]]);
+      expect(at(app)).toEqual([["Lunch", 12, TEAM, [45], true]]);
     });
   });
 

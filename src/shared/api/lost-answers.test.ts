@@ -64,8 +64,8 @@ const perform = (calendar: string, method: string, id: string | undefined, actio
   if (method === "GET") return structuredClone(event);
   if (action === "move") {
     events.delete(event.id);
-    (calendars[query.destination] ??= new Map()).set(event.id, event);
-    // seen live: the answer is of the calendar left
+    // seen live: the event gets the reminders of its new calendar, and the answer is of the one it left
+    (calendars[query.destination] ??= new Map()).set(event.id, { ...event, reminders: { useDefault: true } });
     return { ...event, status: "cancelled" };
   }
   if (method === "DELETE") return void events.set(event.id, { id: event.id, status: "cancelled" });
@@ -681,6 +681,118 @@ describe("a move to another calendar when an answer is lost", () => {
     expect(await failed({ ...renamed(), calendarId: HOME })).toEqual(failures.forbidden);
   });
 
+  describe("the event has a reminder of its own", () => {
+    const own = (...minutes: number[]) => ({ useDefault: false, overrides: minutes.map((m) => ({ method: "popup", minutes: m })) });
+    const AS_IN_CALENDAR = { useDefault: true };
+    const moved = (over: Partial<EventDraft> = {}, before: Partial<EventDraft> = {}): EventDraft => {
+      const was = draft({ id: "e", originalCalendarId: HOME, reminders: [45], ...before });
+      return { ...was, baseline: bodyBaseline(was), calendarId: SPORT, ...over };
+    };
+    const reminders = (calendar = "sport") => live(calendar)[0].reminders;
+    const queries = () => googleRequest.mock.calls.filter(([, method]) => method === "PATCH").map((call) => (call as unknown[])[3]);
+
+    beforeEach(() => void calendars.home.set("e", { id: "e", summary: "Dinner", reminders: own(45) }));
+
+    it.each<[string, Partial<EventDraft>, Partial<EventDraft>, object]>([
+      ["only the calendar is changed: it stays", {}, {}, own(45)],
+      ["another one is chosen with the calendar", { reminders: [30] }, {}, own(30)],
+      ["no reminders at all stays so", {}, { reminders: [] }, own()],
+      ["an email reminder stays beside it", {}, { emailReminders: [60] }, { useDefault: false, overrides: [{ method: "popup", minutes: 45 }, { method: "email", minutes: 60 }] }],
+    ])("%s", async (_, over, before, expected) => {
+      await saveEvent(moved(over, before));
+      expect(log).toEqual([MOVE, "PATCH sport"]);
+      expect(reminders()).toEqual(expected);
+    });
+
+    it.each<[string, Partial<EventDraft>, Partial<EventDraft>]>([
+      ["it was as in the calendar", {}, { reminders: "default" }],
+      ["as in the calendar is chosen with the calendar", { reminders: "default" }, {}],
+    ])("%s: the new calendar has given it that, and nothing more is sent", async (_, over, before) => {
+      await saveEvent(moved(over, before));
+      expect(log).toEqual([MOVE]);
+      expect(reminders()).toEqual(AS_IN_CALENDAR);
+    });
+
+    it("the reminder alone emails nobody; with a new time the guests get one email, and both go in one request", async () => {
+      await saveEvent(moved());
+      expect([invitations, queries()]).toEqual([[], [{ sendUpdates: "none" }]]);
+      calendars = { home: new Map([["e", { id: "e", summary: "Dinner", reminders: own(45) }]]), sport: new Map() };
+      forgetMovesOfOthers([]);
+      log = [];
+      await saveEvent(moved({ startTime: "10:30" }));
+      expect([log, invitations]).toEqual([[MOVE, "PATCH sport"], ["changed e"]]);
+      expect(reminders()).toEqual(own(45));
+    });
+
+    it.each<[Fault, string[]]>([
+      ["never sent", ["GET sport", "PATCH sport"]],
+      ["forbidden", ["PATCH sport"]],
+      ["lost", ["GET sport"]],
+    ])("the request with it is %s: the next save does not move again and sends what is missing", async (fault, requests) => {
+      faults = [["PATCH sport", fault]];
+      const next = await left(moved());
+      log = [];
+      await saveEvent(next);
+      expect(log).toEqual(requests);
+      expect([reminders(), invitations]).toEqual([own(45), []]);
+    });
+
+    it.each<Fault>(["lost", "never sent"])("the answer to the move is %s: the next save brings it all the same", async (fault) => {
+      faults = [[MOVE, fault]];
+      await saveEvent(await left(moved()));
+      expect([titles("home"), reminders()]).toEqual([[], own(45)]);
+    });
+
+    it("the answer to the move is lost, then as in the calendar is chosen: it is so, wherever the event is", async () => {
+      for (const [fault, calendarId, name] of [["lost", SPORT, "sport"], ["never sent", SPORT, "sport"], ["lost", HOME, "home"], ["never sent", HOME, "home"]] as const) {
+        calendars = { home: new Map([["e", { id: "e", summary: "Dinner", reminders: own(45) }]]), sport: new Map() };
+        forgetMovesOfOthers([]);
+        faults = [[MOVE, fault]];
+        await saveEvent({ ...(await left(moved())), calendarId, reminders: "default" });
+        expect([fault, name, reminders(name)]).toMatchObject([fault, name, AS_IN_CALENDAR]);
+      }
+    });
+
+    it("its move got no answer and the next one was refused, then it is to stay where it is: its reminder goes there", async () => {
+      faults = [[MOVE, "lost"], ["POST sport move", "forbidden"]];
+      const next = await left({ ...(await left(moved())), calendarId: TEAM });
+      await saveEvent({ ...next, calendarId: SPORT });
+      expect(reminders()).toEqual(own(45));
+    });
+
+    it("whatever is chosen and lost on the way: once saved, the event is in the chosen calendar with the chosen reminder", async () => {
+      let seed = 7;
+      const pick = <T,>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
+      for (let run = 0; run < 1000; run++) {
+        calendars = { home: new Map([["e", { id: "e", summary: "Dinner", reminders: own(45) }]]), sport: new Map(), team: new Map() };
+        forgetMovesOfOthers([]);
+        let form = moved();
+        const chain: unknown[] = [];
+        for (let press = 0, isSaved = false; !isSaved; press++) {
+          form = { ...form, calendarId: pick([HOME, SPORT, TEAM]), reminders: pick<EventDraft["reminders"]>([[45], [45], [30], "default"]) };
+          const requests = ["home", "sport", "team"].flatMap((name) => [`POST ${name} move`, `PATCH ${name}`, `GET ${name}`]);
+          faults = press < 5 ? [[pick(requests), pick<Fault>(["lost", "never sent", "forbidden"])], [pick(requests), pick<Fault>(["lost", "never sent"])]] : [];
+          chain.push([splitRef(form.calendarId).googleId, form.reminders, [...faults]]);
+          const error = await saveEvent(form).then(() => null, (e: AppError) => e);
+          // a field put back after a lost answer: the person is asked to open the event again
+          if (error?.kind === "series_changed") break;
+          form = { ...form, ...error?.draft };
+          isSaved = !error;
+          if (!isSaved) continue;
+          const held = ["home", "sport", "team"].filter((name) => live(name).length);
+          expect(held, JSON.stringify(chain)).toEqual([splitRef(form.calendarId).googleId]);
+          expect(reminders(held[0]), JSON.stringify(chain)).toMatchObject(form.reminders === "default" ? AS_IN_CALENDAR : own(...(form.reminders as number[])));
+        }
+      }
+    });
+
+    it("moved, its request refused, then the first calendar is chosen again: it is there with the reminder", async () => {
+      faults = [["PATCH sport", "forbidden"]];
+      await saveEvent({ ...(await left(moved())), calendarId: HOME });
+      expect([titles("sport"), reminders("home")]).toEqual([[], own(45)]);
+    });
+  });
+
   describe("a change chosen while the event was still on screen in the first calendar", () => {
     const seen = (): EventDraft & { id: string } => {
       const before = draft({ id: "e", originalCalendarId: HOME });
@@ -993,7 +1105,7 @@ describe("a change of an event when its answer is lost", () => {
       expect(log).toEqual(["GET home", "GET home"]);
     });
 
-    it.each(PUT_BACK)("%s, and Google has the change: nothing is sent, nor what was typed since", async (_, asked, back) => {
+    it.each(PUT_BACK)("%s, and Google has the change: nothing is sent, nor what was typed since", async (name, asked, back) => {
       faults = [["PATCH home", "lost"]];
       const next = { ...(await left({ ...opened(), ...asked })), ...back, description: "Typed since", calendarId: SPORT };
       const before = structuredClone(event());
@@ -1001,7 +1113,8 @@ describe("a change of an event when its answer is lost", () => {
       expect(await failed(next)).toEqual(unsure);
       expect(log).toEqual(["GET home"]);
       expect(event()).toEqual(before);
-      expect(invitations).toHaveLength(1);
+      // a reminder is the person's own: nobody hears of it
+      expect(invitations).toHaveLength(name === "the reminder" ? 0 : 1);
     });
 
     it.each(PUT_BACK)("%s, and the change never came to Google: the rest is saved", async (_, asked, back) => {

@@ -46,9 +46,10 @@ export const notify = (draft: EventDraft): Record<string, string> | undefined =>
 
 /** a change of one's own meeting asks for the emails whoever the form shows: Google writes to the guests the meeting
  *  has then, added elsewhere too, and to the ones the change removed, and to no one when there are none. Someone
- *  else's meeting (no guest list in the form) emails no one */
-export const notifyOfChange = (draft: EventDraft): Record<string, string> | undefined =>
-  draft.guests === undefined ? undefined : { sendUpdates: "all" };
+ *  else's meeting (no guest list in the form) emails no one, and neither does a change of the reminders alone: each
+ *  person has their own (https://developers.google.com/workspace/calendar/api/concepts/reminders) */
+export const notifyOfChange = (draft: EventDraft, body?: Record<string, unknown>): Record<string, string> | undefined =>
+  draft.guests === undefined ? undefined : { sendUpdates: body && Object.keys(body).every((field) => field === "reminders") ? "none" : "all" };
 
 /** save parameters: emails to guests and, for a new video meeting, conferenceData support */
 export const saveQuery = (draft: EventDraft, emails = notify(draft)): Record<string, string> | undefined => {

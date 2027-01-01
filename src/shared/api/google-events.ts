@@ -36,11 +36,13 @@ export const popupMinutes = (list: RawReminder[] | undefined): number[] => minut
 const emailMinutes = (raw: RawEvent): number[] =>
   raw.reminders?.useDefault === false ? minutesOf(raw.reminders.overrides, "email") : [];
 
+const AS_IN_CALENDAR = { useDefault: true, overrides: null };
+
 /** "As in the calendar" also drops the event's own list: a patch would otherwise keep it next to useDefault.
  *  A new event with the calendar's reminders sends nothing */
 const remindersBody = (draft: EventDraft): { reminders?: unknown } => {
   if (draft.reminders === undefined) return {};
-  if (draft.reminders === "default") return draft.id ? { reminders: { useDefault: true, overrides: null } } : {};
+  if (draft.reminders === "default") return draft.id ? { reminders: AS_IN_CALENDAR } : {};
   const overrides = [
     ...[...new Set(draft.reminders)].map((minutes) => ({ method: "popup", minutes })),
     ...(draft.emailReminders ?? []).map((minutes) => ({ method: "email", minutes })),
@@ -231,6 +233,12 @@ export const changedFields = <T extends Record<string, unknown>>(body: T, baseli
   if ("start" in out || "end" in out) Object.assign(out, { start: body.start, end: body.end });
   return out;
 };
+
+/** The fields of an event that is no more in the calendar its form was opened in. At the move Google gives it the
+ *  reminders of the new calendar (seen live). After a move of an earlier save it is not known whether the event's own
+ *  were sent since, so they go again, whatever they are */
+export const baselineAfterMove = (baseline: EventDraft["baseline"], moved: "now" | "earlier"): EventDraft["baseline"] =>
+  baseline && { ...baseline, reminders: moved === "now" ? JSON.stringify(AS_IN_CALENDAR) : "" };
 
 /** the event was opened with the Do not disturb mark */
 export const savedInQuiet = (draft: EventDraft): boolean =>
