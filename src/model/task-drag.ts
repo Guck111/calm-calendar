@@ -1,6 +1,7 @@
 // A task dragged from the side panel or from its day in the calendar. Dropped on a day, it gets that day;
 // dropped on a time, an event is made from it and the task gets the day of the event.
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
+import { mayBeMade } from "@/shared/api/create-once";
 import { saveEvent } from "@/shared/api/event-save";
 import type { Task } from "@/shared/api/tasks";
 import type { AppError, EventDraft } from "@/shared/api/types";
@@ -81,7 +82,7 @@ sample({ clock: mayBeInGoogle, fn: () => undefined, target: rereadRequested });
 sample({
   clock: scheduleTaskFx.failData,
   // without an answer the event may be there, and the message says so
-  fn: (e) => (e.draft?.creation ? e.message : `${t.errors.createFailed}: ${e.message}`),
+  fn: (e) => (mayBeMade(e) ? e.message : `${t.errors.createFailed}: ${e.message}`),
   target: actionFailed,
 });
 sample({ clock: scheduleTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: sessionLost });

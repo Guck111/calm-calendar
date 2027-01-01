@@ -69,14 +69,13 @@ export const noteSeriesChange = <Day>(calendarId: string, series: string, change
 export const changesOf = <Day>(calendarId: string, series: string): (Split<Day> | Shift)[] =>
   (seriesChanges.get(eventKey(calendarId, series)) ?? []) as (Split<Day> | Shift)[];
 
-/** Events with a change whose answer was lost: Google may have it, whatever the screen shows. By account and event, as the
- *  calendar may be another one since */
+/** Events with a change whose answer was lost: Google may have it, whatever the screen shows. By account and event. Asked for
+ *  by the event alone, as the queue: a calendar two accounts share shows it in both */
 const unanswered = new Set<string>();
-const inAccount = (calendarId: string, id: string): string => eventKey(splitRef(calendarId).account, id);
 export const noteUnanswered = (calendarId: string, id: string): void => {
-  if (!isRemoved(splitRef(calendarId).account)) unanswered.add(inAccount(calendarId, id));
+  if (!isRemoved(splitRef(calendarId).account)) unanswered.add(eventKey(splitRef(calendarId).account, id));
 };
-export const isUnanswered = (calendarId: string, id: string): boolean => unanswered.has(inAccount(calendarId, id));
+export const isUnanswered = (id: string): boolean => [...unanswered].some((key) => splitRef(key).googleId === id);
 
 /** the moves, changed series and lost answers of accounts no longer in the app */
 export const forgetMovesOfOthers = (accounts: string[]): void => {

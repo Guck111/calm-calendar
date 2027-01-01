@@ -1,14 +1,15 @@
 // Saves an event: from the form, and by a quick change without it.
 import { t } from "@/shared/i18n";
-import { overLimit, toAppError } from "./bridge";
-import { changeOnce, withUnanswered } from "./change-once";
+import { toAppError } from "./bridge";
+import { changeOnce } from "./change-once";
 import { inOneMessage, type Write } from "./changes";
-import { answerLost, removeCreated, withProgress } from "./create-once";
+import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
 import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
+import { unlessPutBack } from "./put-back";
 import { splitRef } from "./ref";
 import { notInGoogle } from "./repeated-save";
 import { changeDay, dayAlive } from "./series/opened-day";
@@ -16,7 +17,7 @@ import { recurrenceEdited } from "./series/plan";
 import { onDayNow, openedDayNow } from "./series/read";
 import { giveAnswersBack, type SavedFollowing, saveFollowing } from "./series/save";
 import type { CalendarEvent, EventDraft, Scope } from "./types";
-import { afterEarlierWritesOf, asWrite, noteMove } from "./write-queue";
+import { afterEarlierWritesOf, asWrite, isUnanswered, noteMove } from "./write-queue";
 
 /** Fields of the request body that a form field writes */
 const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
@@ -97,13 +98,14 @@ export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promi
 
 const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> => {
   const { send } = write;
+  await unlessPutBack(write, draft);
   if (draft.recurringEventId && scope === "following") return sendsNothing(draft, scope) ? {} : saveFollowing(write, draft);
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft)).catch((e: unknown) => {
       const error = toAppError(e);
-      throw answerLost(error) && !overLimit(error) && error.draft?.creation ? withProgress(e, error.draft, t.errors.mayBeAdded(error.message)) : e;
+      throw mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
     });
     return {};
   }
@@ -126,26 +128,26 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     noteMove(originalCalendarId, draft.id, draft.calendarId);
     calendarId = draft.calendarId;
   }
-  const changed = withUnanswered(body, changedFields(body, draft.baseline), draft.unanswered);
+  const changed = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(changed).length) return {};
   const day = await dayAlive(openedDayNow(draft));
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
     const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id)) : getEvent(calendarId, id));
-    const attendees = changed.attendees ? (await read()).attendees : undefined;
+    const known = changed.attendees || isUnanswered(id) ? await read() : undefined;
+    const attendees = known?.attendees;
     const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
     if (!Object.keys(patch).length) return;
-    const emails = saveQuery(draft, notifyOfChange(draft));
-    const query = "conferenceData" in patch ? { conferenceDataVersion: "1", ...emails } : emails;
-    const sent = changeOnce(write, { calendarId, id, query, body: patch });
+    const sent = changeOnce(write, { calendarId, id, query: saveQuery(draft, notifyOfChange(draft)), body: patch, known }).catch((e: unknown) => {
+      const unanswered = Object.fromEntries(Object.entries(changed).map(([field, value]) => [field, JSON.stringify(value)]));
+      throw answerLost(toAppError(e)) ? withProgress(e, { unanswered }) : e;
+    });
     await (draft.recurringEventId ? changeDay(calendarId, id, sent) : sent);
   };
   await sendChanged().catch((e: unknown) => {
-    const isLost = answerLost(toAppError(e));
-    if (stays && !isLost) throw e;
-    throw withProgress(e, { ...(stays ? {} : { originalCalendarId: calendarId, movingTo: undefined }), ...(isLost ? { unanswered: Object.keys(changed) } : {}) });
+    throw stays ? e : withProgress(e, { ...toAppError(e).draft, originalCalendarId: calendarId, movingTo: undefined });
   });
   return {};
 };

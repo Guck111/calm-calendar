@@ -87,6 +87,7 @@ export const ar: Dict = {
     repeatEndsBeforeStart: "ينتهي التكرار قبل أن يبدأ الحدث",
     createFailed: "تعذّر إنشاء الحدث",
     mayBeAdded: (message: string) => `${message}. ربما أُضيف الحدث: تحقّق من التقويم قبل أن تحاول مرة أخرى`,
+    putBackUnsure: "ربما وصل الحفظ السابق إلى Google، والحدث هناك ليس كما يظهر في هذا النموذج. لم يُحفظ شيء الآن. أغلق النموذج وافتح الحدث من جديد. سيضيع ما كتبته هنا، فانسخه أولًا إن كنت تحتاج إليه",
     titleRequired: "أضف عنوانًا",
     settingFailed: "تعذّر حفظ الإعداد",
     notificationsFailed: "تعذّر تغيير الإشعارات",

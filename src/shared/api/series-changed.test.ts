@@ -153,7 +153,7 @@ describe("any other error stays as it is", () => {
   it.each<[AppError, Partial<EventDraft>?]>([
     [refusal(403)],
     // these may pass by themselves, and the change may be there: the next save asks
-    ...[{ ...refusal(403), reason: "rateLimitExceeded" }, refusal(429), refusal(503), { kind: "network", message: "offline" } as const].map((error): [AppError, Partial<EventDraft>] => [error, { unanswered: ["summary"] }]),
+    ...[{ ...refusal(403), reason: "rateLimitExceeded" }, refusal(429), refusal(503), { kind: "network", message: "offline" } as const].map((error): [AppError, Partial<EventDraft>] => [error, { unanswered: { summary: JSON.stringify(NEW_TITLE.title) } }]),
   ])("$status $kind $reason: the day is not asked for", async (error, draft) => {
       instead = { PATCH: refuse(error) };
       expect(await saveAfter(nothing, NEW_TITLE)).toEqual({ error: { ...error, ...(draft ? { draft } : {}) }, isSame: true });

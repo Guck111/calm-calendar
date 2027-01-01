@@ -72,6 +72,7 @@ export const pt: Dict = {
     repeatEndsBeforeStart: "A repetição termina antes de o evento começar",
     createFailed: "Não foi possível criar o evento",
     mayBeAdded: (message: string) => `${message}. O evento pode ter sido adicionado: confira no calendário antes de tentar de novo`,
+    putBackUnsure: "O último salvamento pode ter chegado ao Google, e o evento lá não está como neste formulário. Nada foi salvo agora. Feche o formulário e abra o evento de novo. O que você digitou aqui será perdido: copie antes, se precisar",
     titleRequired: "Adicione um título",
     settingFailed: "Não foi possível salvar a configuração",
     notificationsFailed: "Não foi possível alterar as notificações",

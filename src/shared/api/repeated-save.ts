@@ -1,14 +1,17 @@
 // A save repeated after a lost answer: what Google already has is not sent again.
+import { knownZone } from "./event-time";
 import { type FullEvent, sameTime } from "./google-events";
 import { addressOf } from "./guest-lists";
 import { sameLines } from "./series/plan";
 import { excludedTimes, withoutExcluded } from "@/shared/lib/rrule";
+import { sameZone } from "@/shared/lib/tz";
 import type { Attendee, EventTime } from "./types";
 
 /** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
 const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
-  const optional = new Map(now.map((a) => [addressOf(a), Boolean(a.optional)]));
-  return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
+  // an address pasted twice is one guest
+  const [asked, known] = [sent, now].map((guests) => new Map(guests.map((a) => [addressOf(a), Boolean(a.optional)])));
+  return asked.size === known.size && [...asked].every(([address, optional]) => known.get(address) === optional);
 };
 
 /** The same recurrence but for the days taken out. Google keeps its lines, the parts of a line and the values of a part in
@@ -35,6 +38,10 @@ const holds = (now: unknown, sent: unknown): boolean => {
   return Object.entries(sent).every(([k, v]) => holds((now as Record<string, unknown> | undefined)?.[k], v));
 };
 
+/** Google may give the other name of a zone */
+const inZoneOf = (sent: EventTime, now?: EventTime): EventTime | undefined =>
+  knownZone(now?.timeZone) && sent.timeZone && sameZone(sent.timeZone, now?.timeZone as string) ? { ...now, timeZone: sent.timeZone } : now;
+
 /** a field the series or the day already has, as after a change Google applied while its answer was lost, is not sent
  *  again. Only for a repeated save: on a first one the opened day may differ from the series in that field. Start
  *  and end go together; a video meeting is asked for by a new id every time, so any Google has is the one */
@@ -43,7 +50,7 @@ export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent,
   const has = (k: string, v: unknown): boolean => {
     if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
     if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? [], event.start?.timeZone);
-    if (k === "start" || k === "end") return sameTime(start, event.start) && sameTime(end, event.end);
+    if (k === "start" || k === "end") return sameTime(start, inZoneOf(start, event.start)) && sameTime(end, inZoneOf(end, event.end));
     if (k === "conferenceData" && v) return Boolean(event.conferenceData);
     return holds(event[k], v);
   };

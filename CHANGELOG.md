@@ -7,7 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **Signing in works when Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the app from Microsoft Store could fail to save your Google account, your settings and your own reminder sound. The sign-in then ended with a message that the account was not saved. Now all of this is saved.
-- **Trying again after a lost connection no longer sends the same change twice**: if the connection broke while an event was being saved, moved or answered, Google may already have the change. When you try again, the app first looks at the event in Google and sends only what is missing, so your guests should not get a second email about the same thing. If the app cannot tell whether a new event was added, it says so and asks you to look in the calendar first.
+- **Trying again after a lost connection no longer sends the same change twice**: if the connection broke while an event was being saved, moved or answered, Google may already have the change. When you try again without closing the app, it first looks at the event in Google and sends only what is missing, so your guests should not get a second email about the same thing. If the app cannot tell whether a new event was added, or whose version of an event is the right one, it changes nothing and says so.
 
 ## 0.22.2 — 2027-01-01
 

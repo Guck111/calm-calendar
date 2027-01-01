@@ -65,6 +65,7 @@ export const ko: Dict = {
     repeatEndsBeforeStart: "반복 종료일이 일정 시작일보다 빠릅니다",
     createFailed: "일정을 만들지 못했습니다",
     mayBeAdded: (message: string) => `${message}. 일정이 추가되었을 수 있습니다. 다시 시도하기 전에 캘린더를 확인하세요`,
+    putBackUnsure: "이전 저장이 Google에 전달되었을 수 있으며, Google의 일정이 이 양식과 다릅니다. 이번에는 아무것도 저장되지 않았습니다. 양식을 닫고 일정을 다시 여세요. 여기에 입력한 내용은 사라지므로 필요하면 먼저 복사하세요",
     titleRequired: "제목을 입력하세요",
     settingFailed: "설정을 저장하지 못했습니다",
     notificationsFailed: "알림 설정을 변경하지 못했습니다",

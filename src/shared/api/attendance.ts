@@ -3,6 +3,7 @@ import { changeOnce } from "./change-once";
 import { inOneMessage } from "./changes";
 import { api, currentCalendar } from "./event-requests";
 import type { FullEvent } from "./google-events";
+import { addressOf } from "./guest-lists";
 import { sameCalendar, splitRef } from "./ref";
 import { onDayNow } from "./series/read";
 import { afterEarlierWritesOf } from "./write-queue";
@@ -51,7 +52,7 @@ export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): 
   const me = e.attendees?.find((a) => a.self);
   if (!me) throw { kind: "other", message: "not invited" };
   const body = { attendeesOmitted: true, attendees: [{ email: me.email, responseStatus: status }] };
-  const lacks = ({ attendees }: FullEvent) => (attendees?.some((a) => a.email === me.email && a.responseStatus === status) ? {} : body);
+  const lacks = ({ attendees }: FullEvent) => (attendees?.some((a) => addressOf(a) === addressOf(me) && a.responseStatus === status) ? {} : body);
   await afterEarlierWritesOf(e, () => inOneMessage(api, (write) => onDayNow(write, e, async (day) =>
     changeOnce(write, { calendarId: await currentCalendar(day), id: day.id, query: { sendUpdates: "all" }, body }, lacks))));
 };

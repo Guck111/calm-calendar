@@ -1,6 +1,6 @@
 // One event from one draft, however many times it is saved. A request may reach Google while its answer is lost on the
 // way back; the next one has the same id, so Google says that the event is there instead of making a second one.
-import { isTransient, toAppError, type HttpMethod } from "./bridge";
+import { isTransient, overLimit, toAppError, type HttpMethod } from "./bridge";
 import { withCallSite } from "./invoke";
 import type { AppError, Creation, EventDraft } from "./types";
 
@@ -11,6 +11,9 @@ export type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, q
 /** Google may have done the request: its answer did not come, or could not be read. Without the saved sign-in the request
  *  never left the computer */
 export const answerLost = (e: AppError): boolean => (isTransient(e) && e.kind !== "unavailable") || e.kind === "timeout" || e.kind === "other";
+
+/** The error of a new event that may be in Google all the same. Too many requests is a refusal */
+export const mayBeMade = (e: AppError): boolean => e.draft?.creation !== undefined && !overLimit(e);
 
 /** The error together with what the save has already done: the next save of the draft starts from it */
 export const withProgress = (e: unknown, draft: Partial<EventDraft>, message = toAppError(e).message): AppError =>
@@ -35,7 +38,7 @@ export const triedOnce = (creation: Creation, body: Body): Creation => ({
 });
 
 /** "As in the calendar" also drops the event's own list of reminders. No repeat is an empty list, as for a series */
-export const CLEARED: Body = { reminders: { useDefault: true, overrides: null }, recurrence: [] };
+const CLEARED: Body = { reminders: { useDefault: true, overrides: null }, recurrence: [] };
 
 const HIDDEN = "extendedProperties";
 type Hidden = Record<string, Record<string, unknown>>;
