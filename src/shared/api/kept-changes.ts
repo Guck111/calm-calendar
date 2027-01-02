@@ -14,7 +14,7 @@ type Asked = Omit<KeptChange, "id" | "kind" | "toldAt">;
 /** @param send gets the promise to wait for before its first request, so that it takes its place in the queue at once.
  *  Without the file the change goes as if there were none
  *  @param isRefused whether a part of it was refused, though nothing was thrown */
-export const kept = async <T>(asked: Asked, send: (written: Promise<void>) => Promise<T>, isRefused: (result: T) => boolean = () => false): Promise<T> => {
+export const kept = async <T>(asked: Asked, send: (written: Promise<void>) => Promise<T>, isRefused?: (result: T) => boolean): Promise<T> => {
   if (isMineShut() || splitRef(asked.calendarId).account === DEMO) return send(Promise.resolve());
   const change: KeptChange = { ...asked, id: crypto.randomUUID(), kind: "change" };
   const answered = (isBad: boolean) => {
@@ -24,8 +24,9 @@ export const kept = async <T>(asked: Asked, send: (written: Promise<void>) => Pr
     void writeMine([], [change.id]).catch(() => {});
   };
   try {
+    // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the id of no record
     const result = await send(writeMine([change], []).catch(() => {}));
-    answered(isRefused(result));
+    answered(Boolean(isRefused?.(result)));
     return result;
   } catch (e) {
     answered(true);

@@ -57,7 +57,7 @@ export const readMineFx = createEffect(async (): Promise<{ deletions: Deletion[]
 });
 /** the changes cut off by the end of the app (src/model/cut-off.ts), and the others */
 const parted = (records: unknown[]): [unknown[], unknown[]] => {
-  const isChange = (record: unknown) => (record as Partial<KeptChange> | null)?.kind === "change";
+  const isChange = (record: unknown) => (record as Partial<KeptChange>).kind === "change";
   return [records.filter(isChange), records.filter((record) => !isChange(record))];
 };
 readMineFx.failData.watch((e) => logError("mine.db is not read", e));

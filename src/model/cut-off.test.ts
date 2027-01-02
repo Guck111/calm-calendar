@@ -3,11 +3,12 @@
 import { allSettled, type EventCallable, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flatten, memoryEvents } from "@/shared/api/memory";
+import { DEMO } from "@/shared/api/demo";
 import { mineOn } from "@/shared/api/mine.test-utils";
 import { calendarRef } from "@/shared/api/ref";
 import type { AppError, CalendarEvent, EventDraft, MeetingCopy } from "@/shared/api/types";
 
-const mocks = vi.hoisted(() => ({ google: vi.fn(), mineRead: vi.fn(), mineWrite: vi.fn(), quitAsked: undefined as (() => void) | undefined }));
+const mocks = vi.hoisted(() => ({ google: vi.fn(), mineRead: vi.fn(), mineWrite: vi.fn(), logError: vi.fn(), quitAsked: undefined as (() => void) | undefined }));
 vi.mock("@/shared/api/bridge", async (original) => ({
   ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest: mocks.google, mineRead: mocks.mineRead, mineWrite: mocks.mineWrite,
 }));
@@ -18,6 +19,7 @@ vi.mock("@/shared/api/bus", async (original) => ({
     return () => {};
   },
 }));
+vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<object>()), logError: mocks.logError }));
 vi.mock("@/shared/telemetry", async (original) => ({ ...(await original<object>()), track: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => undefined }));
 
@@ -61,6 +63,7 @@ beforeEach(() => {
     if (end.when === "after") answer();
     return never();
   });
+  mocks.logError.mockReset();
   mocks.mineRead.mockReset().mockImplementation(async () => mineOn(disk).mineRead());
   mocks.mineWrite.mockReset().mockImplementation(async (put: [string, string][], remove: string[]) => mineOn(disk).mineWrite(put, remove));
 });
@@ -97,7 +100,8 @@ const start = async (accounts = [ME, "work@x"]) => {
     t, save, attendance, opened, inWords,
     lines: () => scope.getState(unsent.$unsentList).ended.map(({ text }) => text),
     words: () => scope.getState(unsent.$unsentList).words,
-    close: () => run(deletions.lineClosed, scope.getState(unsent.$unsentList).ended[0].id),
+    close: (nth = 0) => run(deletions.lineClosed, scope.getState(unsent.$unsentList).ended[nth].id),
+    hide: () => run(unsent.barHidden),
     use: () => run(unsent.windowUsed),
     minute: () => run(view.minuteTicked, new Date()),
     signOut: (account: string) => allSettled(auth.signOutFx, { scope, params: account }),
@@ -236,6 +240,41 @@ describe("the app ends before Google has answered", () => {
     expect(app.lines()).toHaveLength(1);
   });
 
+  it("the days of each line are its own: one seen before keeps its first time", async () => {
+    await cutOff("before", drag);
+    await (await told()).use();
+    await cutOff("before", (app) => app.save.saveEvent(fresh(app)));
+    later(5);
+    const app = await told();
+    expect(app.lines()).toHaveLength(2);
+    await app.use();
+    later(3);
+    await app.minute();
+    expect(app.lines()).toEqual([expect.stringContaining("Lunch")]);
+    mocks.mineWrite.mockClear();
+    await app.use();
+    await app.minute();
+    expect(mocks.mineWrite).not.toHaveBeenCalled();
+  });
+
+  it("a line closed while another one is seen for the first time does not come back", async () => {
+    await cutOff("before", (app) => Promise.all([drag(app), app.save.saveEvent(fresh(app))]));
+    const app = await told();
+    await Promise.all([app.close(1), app.use()]);
+    expect((await told()).lines()).toEqual([expect.stringContaining("Dentist")]);
+  });
+
+  it("a bar hidden before the line was there is back with it", async () => {
+    await cutOff("before", drag);
+    const ended = { id: "d", kind: "delete", scope: "this", before: { title: "Review", from: { day: "2027-01-12" } }, copies: [{ calendarId: HOME, id: "d", state: "waiting" }], over: { at: NOW.getTime(), why: "series" } };
+    disk.set("d", JSON.stringify(ended));
+    const app = await start();
+    await app.hide();
+    expect(app.words()).toEqual({});
+    await settle(10_000);
+    expect(app.words().ended).toBeTruthy();
+  });
+
   it("closed while the disk was busy with the first time it was seen, it is not there at the next start", async () => {
     await cutOff("before", drag);
     const app = await told();
@@ -330,6 +369,20 @@ describe("the app ends before Google has answered", () => {
     expect((await told()).lines()).toHaveLength(1);
   });
 
+  it("a day of a series saved alone is kept, by its title without the spaces around", async () => {
+    google.home.push({ id: "s", summary: "Yoga", start: at(9), end: at(10), recurrence: ["RRULE:FREQ=DAILY"] }, { id: "s_1", recurringEventId: "s", summary: "Yoga", start: at(15), end: at(16) });
+    await cutOff("before", (app) => app.save.saveEditedEvent({ ...app.opened({ id: "s_1", recurringEventId: "s", originalStart: at(15) }), title: " Pool " }));
+    expect((await told()).lines()).toEqual([expect.stringContaining("«Pool»")]);
+    expect(mocks.logError).not.toHaveBeenCalled();
+  });
+
+  it("an example never leaves the memory", async () => {
+    const app = await start();
+    const demo = calendarRef(DEMO, "home");
+    await app.save.moveEvent({ ...app.opened({ calendarId: demo, originalCalendarId: demo }), ...LATER });
+    expect(mocks.mineWrite).not.toHaveBeenCalled();
+  });
+
   it("'This and following' is not kept", async () => {
     google.home.push({ id: "s", summary: "Yoga", start: at(9), end: at(10), recurrence: ["RRULE:FREQ=DAILY"] });
     await cutOff("before", (app) => app.save.saveEditedEvent({ ...app.opened({ id: "s_1", recurringEventId: "s", originalStart: at(15) }), title: "Pool" }, "following"));
@@ -416,6 +469,14 @@ describe("Quit in the tray", () => {
     expect((await told()).lines()).toHaveLength(1);
   });
 
+  it("a form saved in time leaves nothing", async () => {
+    const app = await start();
+    mocks.quitAsked?.();
+    await app.save.saveEditedEvent({ ...app.opened(), ...LATER });
+    await settle();
+    expect(disk.size).toBe(0);
+  });
+
   it("Google answers in time: nothing is left", async () => {
     const app = await start();
     mocks.quitAsked?.();
@@ -474,6 +535,15 @@ describe("the disk", () => {
     expect(app.lines()).toHaveLength(1);
     await settle();
     expect([...disk.keys()]).toEqual([id]);
+    expect(mocks.logError.mock.calls).toEqual([["a change kept on the disk is damaged"]]);
+  });
+
+  it("a damaged record the disk refuses to erase is not shown either", async () => {
+    await cutOff("before", drag);
+    const [[, body]] = [...disk];
+    disk.set("bad", JSON.stringify({ ...(JSON.parse(body) as Json), eventId: "other", from: { day: "2027-02-31" } }));
+    mocks.mineWrite.mockRejectedValue({ kind: "other", message: "13" });
+    expect((await told()).lines()).toHaveLength(1);
   });
 
   it("that refuses to erase is asked again each minute: a line closed, an account signed out of", async () => {

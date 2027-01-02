@@ -2,6 +2,7 @@
 // Google keeps its events here, the disk keeps its records over a new start and may refuse to write
 import { allSettled, createWatch, type EventCallable, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { DEMO } from "@/shared/api/demo";
 import { memoryEvents } from "@/shared/api/memory";
 import type { RawEvent } from "@/shared/api/google-events";
 import { mineOn } from "@/shared/api/mine.test-utils";
@@ -511,6 +512,14 @@ describe("the disk", () => {
     computer.quit();
     expect(app.scope.getState(app.deletions.$deletions).map(({ before }) => before.title).sort()).toEqual(["Dentist", "Lunch"]);
     expect([records().length, computer.read("calm.pendingDeletes")]).toEqual([2, null]);
+  });
+
+  it("has nothing of an example: its deletion is of the memory alone", async () => {
+    const app = await start();
+    await allSettled(app.deletions.deletionChosen, { scope: app.scope, params: {
+      id: "x", kind: "delete", scope: "this", before: { title: "Example", from: { day: "2026-11-09" } }, copies: [{ calendarId: `${DEMO}\u0000sample`, id: "x", state: "waiting" }],
+    } });
+    expect([app.scope.getState(app.deletions.$deletions).map(({ id }) => id), records()]).toEqual([["x"], []]);
   });
 
   it("takes over long names too: a day of a team calendar, of a series that was split before", async () => {
