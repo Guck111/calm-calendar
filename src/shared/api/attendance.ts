@@ -54,7 +54,7 @@ export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): 
   const body = { attendeesOmitted: true, attendees: [{ email: me.email, responseStatus: status }] };
   const lacks = ({ attendees }: FullEvent) => (attendees?.some((a) => addressOf(a) === addressOf(me) && a.responseStatus === status) ? {} : body);
   await afterEarlierWritesOf(e, () => inOneMessage(api, (write) => onDayNow(write, e, async (day) =>
-    changeOnce(write, { calendarId: await currentCalendar(day), id: day.id, query: { sendUpdates: "all" }, body }, lacks))));
+    changeOnce(write, { calendarId: await currentCalendar(day), id: day.id, queryOf: () => ({ sendUpdates: "all" }), body }, lacks))));
 };
 
 const sameGoogleEvent = (copy: MeetingCopy, e: CalendarEvent): boolean =>

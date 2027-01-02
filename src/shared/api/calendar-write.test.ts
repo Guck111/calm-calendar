@@ -1770,6 +1770,20 @@ describe("a change of one's own meeting asks Google to email its guests, whoever
     expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", undefined]]);
   });
 
+  it("one's own meeting, the whole series too: a change of the reminder alone emails no one, with a new place it does", async () => {
+    const series = master({ attendees: [ann] });
+    google(series);
+    const first = occurrence(series, "2026-11-04", { guests: [ann], reminders: [10] });
+    const single = draft({ id: "e", guests: [ann], reminders: [10] });
+    for (const [d, scope] of [[single, "this"], [first, "following"]] as const) {
+      for (const [over, emails] of [[{ reminders: [30] }, "none"], [{ reminders: [30], location: "Room 2" }, "all"]] as [Partial<EventDraft>, string][]) {
+        googleRequest.mockClear();
+        await saveEvent(opened(d, over), scope);
+        expect(requests().filter(([method]) => method === "PATCH").map(([, , query]) => query)).toMatchObject([{ sendUpdates: emails }]);
+      }
+    }
+  });
+
   type Moved = EventDraft & { id: string };
   /** the query beside the emails, and the fields sent: never the guests, whom the app may not know */
   const QUICK: [string, (d: Moved) => Promise<unknown>, object, string[]][] = [

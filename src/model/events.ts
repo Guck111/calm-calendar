@@ -98,10 +98,14 @@ const changeSettled = sample({
 $versions.on(changeSettled, (_, { versions }) => versions);
 const changeToPutIn = changeSettled.filterMap(({ change }) => change);
 changeToPutIn.watch(keepInSaved);
-/** a save took an event to another calendar; was: its key in the one before */
-export const savedElsewhere = changeToPutIn
-  .filterMap(({ comes }) => comes.find(({ from }) => from !== undefined))
-  .map(({ from, calendarId, raw }) => ({ was: deleteKey(from as string, raw.id), calendarId, id: raw.id }));
+/** a save took an event to another calendar; was: its key in the one before; raw: the event after the whole save */
+export const savedElsewhere = changeToPutIn.filterMap(({ comes }) => {
+  const move = comes.find(({ from }) => from);
+  if (!move) return undefined;
+  // no other event of that calendar is in the same save
+  const answers = comes.filter(({ calendarId }) => calendarId === move.calendarId);
+  return { was: deleteKey(move.from as string, move.raw.id), calendarId: move.calendarId, id: move.raw.id, raw: answers[answers.length - 1].raw };
+});
 /** something at Google is not as it was */
 export const changePutIn = changeToPutIn.filter({ fn: ({ goes, comes }) => [...goes, ...comes].length > 0 });
 

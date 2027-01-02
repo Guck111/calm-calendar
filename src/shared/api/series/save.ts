@@ -84,7 +84,7 @@ const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial
 const changeWhole = async (send: Send, calendarId: string, draft: EventDraft, master: FullEvent, plan: Extract<FollowingPlan, { kind: "series" }>): Promise<void> => {
   const patch = draft.answersBack ? notInGoogle(master, plan.patch) : plan.patch;
   if (Object.keys(patch).length) {
-    await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
+    await send(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft, patch) }, patch).catch(
       (e: unknown) => {
         // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the rule of no series
         const sentRecurrences = [...(draft.sentRecurrences ?? []), ...(patch.recurrence ? [patch.recurrence as string[]] : [])];

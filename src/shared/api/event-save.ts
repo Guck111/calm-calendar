@@ -6,7 +6,7 @@ import { inOneMessage, type Write } from "./changes";
 import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
-import { changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
+import { baselineAfterMove, changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { unlessPutBack } from "./put-back";
@@ -59,7 +59,7 @@ const patchDay = <T>(
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
-        await changeOnce(write, { calendarId, id: day.id, query: saveQuery(draft, notifyOfChange(draft)), body });
+        await changeOnce(write, { calendarId, id: day.id, queryOf: () => saveQuery(draft, notifyOfChange(draft)), body });
         return known;
       })));
 };
@@ -118,6 +118,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   let calendarId = await currentCalendar(draft);
   // no other calendar was chosen in this form: an event an earlier save moved stays where that put it
   const stays = !draft.movingTo && draft.calendarId === (draft.originalCalendarId ?? draft.calendarId);
+  let baseline = stays || calendarId === draft.originalCalendarId ? draft.baseline : baselineAfterMove(draft.baseline, false);
   if (calendarId !== draft.calendarId && !stays) {
     const from = splitRef(calendarId);
     const to = splitRef(draft.calendarId);
@@ -127,12 +128,13 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     await send(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
       const mayBeMoved = answerLost(toAppError(e));
       if (mayBeMoved) noteMove(originalCalendarId, draft.id as string, draft.calendarId);
-      throw withProgress(e, { originalCalendarId, movingTo: mayBeMoved ? draft.calendarId : undefined });
+      throw withProgress(e, { originalCalendarId, movingTo: mayBeMoved ? draft.calendarId : undefined, baseline });
     });
     noteMove(originalCalendarId, draft.id, draft.calendarId);
     calendarId = draft.calendarId;
+    baseline = baselineAfterMove(baseline, true);
   }
-  const changed = changedFields(body, draft.baseline);
+  const changed = changedFields(body, baseline);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(changed).length) return {};
   const day = await dayAlive(openedDayNow(draft));
@@ -145,14 +147,14 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
     const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
     if (!Object.keys(patch).length) return;
-    const sent = changeOnce(write, { calendarId, id, query: saveQuery(draft, notifyOfChange(draft)), body: patch, known }).catch((e: unknown) => {
+    const sent = changeOnce(write, { calendarId, id, queryOf: (sent) => saveQuery(draft, notifyOfChange(draft, sent)), body: patch, known }).catch((e: unknown) => {
       const unanswered = Object.fromEntries(Object.entries(changed).map(([field, value]) => [field, JSON.stringify(value)]));
       throw answerLost(toAppError(e)) ? withProgress(e, { unanswered }) : e;
     });
     await (draft.recurringEventId ? changeDay(calendarId, id, sent) : sent);
   };
   await sendChanged().catch((e: unknown) => {
-    throw stays ? e : withProgress(e, { ...toAppError(e).draft, originalCalendarId: calendarId, movingTo: undefined });
+    throw stays ? e : withProgress(e, { ...toAppError(e).draft, originalCalendarId: calendarId, movingTo: undefined, baseline });
   });
   return {};
 };

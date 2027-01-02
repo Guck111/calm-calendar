@@ -166,7 +166,9 @@ export const saveOver = merge([
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
   .on(eventOpened, (_, e) => e)
-  .on(leftByFailedSave, (e, { originalCalendarId }) => (e && originalCalendarId ? movedTo(e, originalCalendarId) : e))
+  // the answer to the move was lost, so savedElsewhere has not told of it: it has the reminders of its new calendar
+  .on(leftByFailedSave, (e, { originalCalendarId }) =>
+    (e && originalCalendarId && originalCalendarId !== e.calendarId ? { ...movedTo(e, originalCalendarId), reminders: "default" as const, emailReminders: undefined } : e))
   .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, deleteRequested]);
 
 /** viewing an existing event or the edit/create form */

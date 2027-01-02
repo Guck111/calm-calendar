@@ -990,7 +990,7 @@ describe("a save whose answer is lost", () => {
     await allSettled(draftChanged, { scope, params: { calendarId: SPORT, title: "typed" } });
     await allSettled(saveClicked, { scope });
     expect(scope.getState($draft)).toMatchObject({ originalCalendarId: SPORT, title: "typed" });
-    expect(scope.getState($opened)).toEqual(ev({ calendarId: SPORT, key: `${SPORT}\u0000e1` }));
+    expect(scope.getState($opened)).toEqual(ev({ calendarId: SPORT, key: `${SPORT}\u0000e1`, reminders: "default" }));
     await allSettled(editCancelled, { scope });
     expect(scope.getState($draft)).toMatchObject({ originalCalendarId: SPORT, calendarId: SPORT, title: "Dentist" });
   });
