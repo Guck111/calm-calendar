@@ -59,6 +59,9 @@ const WORDS: Partial<Record<Lang, DatedWords>> = {
 const WEEKDAY_DAYS = 7 * 5;
 const MONTH_DAYS = 62;
 
+/** "next Friday 13" said on Friday the 13th is another day */
+const NEXT = /^next\s/iu;
+
 const dayAhead = (now: Date, number: number, weekday?: number): Date | undefined =>
   Array.from({ length: weekday === undefined ? MONTH_DAYS : WEEKDAY_DAYS }, (_, i) => addDays(startOfDay(now), i)).find(
     (day) => day.getDate() === number && (weekday === undefined || mondayIndex(day) === weekday),
@@ -70,7 +73,7 @@ const datesIn = (text: string, { weekdays, on, number = NUMBER, dateWord, hasRan
   const between = dateWord ? `(?:(?:${dateWord})\\s+)${hasRanges ? "" : "?"}` : "";
   const find = (words: string, weekday?: number): Found[] =>
     [...text.matchAll(new RegExp(re(`${words}${number}(?=,?\\s+(?:${at})\\s+\\d{1,2}(?:[:.,]\\d{1,2})?(?!\\d|[:.,]\\d)${NOT_AMOUNT})`).source, "giu"))].flatMap((match) => {
-      const date = dayAhead(now, Number(match[1]), weekday);
+      const date = dayAhead(NEXT.test(match[0]) ? addDays(now, 1) : now, Number(match[1]), weekday);
       return date ? [{ from: match.index, to: match.index + match[0].length, date }] : [];
     });
   const named = weekdays.flatMap((day, i) => find(`(?:${on}\\s+)?(?:${day})\\.?,?\\s+${between}`, i));

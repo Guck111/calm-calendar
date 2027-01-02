@@ -43,6 +43,19 @@ describe("quick add: a weekday with its day of the month", () => {
   });
 });
 
+describe("quick add: \"next Friday 13\" said on Friday the 13th", () => {
+  it("is not today, and with no other such Friday soon it is read as before", () => {
+    const friday = new Date(2026, 10, 13, 10);
+    expect(parseQuick("next Friday 13 at 20 dinner", friday, [], "en").start).toEqual(at(20, 13));
+    expect(parseQuick("Friday 13 at 20 dinner", friday, [], "en").start).toEqual(at(13, 20));
+  });
+
+  it("is the one a month later, when there is such", () => {
+    const friday = new Date(2026, 1, 13, 10);
+    expect(parseQuick("next Friday 13 at 20 dinner", friday, [], "en").start).toEqual(at(13, 20, 0, 3));
+  });
+});
+
 it("quick add: a calendar between the weekday and its date is kept", () => {
   const calendars = [{ id: "work", name: "Work" }];
   expect(parseQuick("Friday #work 13 at 8 dinner", now, calendars, "en")).toMatchObject({ title: "Dinner", start: at(13, 8), calendarId: "work" });
