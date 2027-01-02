@@ -215,7 +215,7 @@ const usesMore = (d: EventDraft): boolean =>
 
 /** Create and edit form. Frequent fields on top, description (notes) right after location; time zone, travel time,
  *  color and attachments — under "More". The bottom buttons are always visible, even in a short window */
-export const EventForm = () => {
+export const EventForm = ({ takesFocus }: { takesFocus: boolean }) => {
   // "More" was expanded or collapsed manually: remember it for this event while the form is open
   const [toggled, setToggled] = useState<{ key: string; open: boolean } | null>(null);
   const [draft, error, busy, writable, byId, ask, series, askShare, uploading, uploadError, onlyThis, shared] = useUnit([
@@ -276,7 +276,7 @@ export const EventForm = () => {
           value={draft.title}
           onChange={(e) => change({ title: e.target.value })}
           placeholder={t.editor.titlePlaceholder}
-          autoFocus
+          autoFocus={takesFocus}
         />
         <Button variant="ghost" icon onClick={firstClick(close)} aria-label={t.common.close}>
           <Close />

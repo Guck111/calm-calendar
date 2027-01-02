@@ -28,5 +28,10 @@ const $undoFirst = createStore(false)
   .on(draftSent, () => false);
 
 const $formOpen = combine($draft, $mode, (draft, mode) => draft !== null && mode === "edit");
-const $next = combine($waitingDrafts, $formOpen, $undoFirst, ([first], formOpen, undoFirst) => (formOpen || undoFirst ? undefined : first) ?? null);
+const $next = combine($waitingDrafts, $formOpen, $undoFirst, ([first = null], formOpen, undoFirst) => (formOpen || undoFirst ? null : first));
 sample({ clock: $next, filter: Boolean, target: draftOpened });
+
+const $keptBack = combine($waitingDrafts, $formOpen, $undoFirst, ([first = null], formOpen, undoFirst) => (undoFirst && !formOpen ? first : null));
+/** The draft "Undo" kept back: its form opens by itself, maybe while something is typed elsewhere, so it does not take the
+ *  focus */
+export const $unasked = createStore<EventDraft | null>(null).on($keptBack, (last, draft) => draft ?? last).on(draftSent, () => null);

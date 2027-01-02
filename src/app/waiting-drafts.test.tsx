@@ -3,14 +3,15 @@
 // Replaced are Rust and the messages between windows
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type EventCallable } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fetchStatusFx, signOutFx } from "@/model/auth";
-import { createClicked, deleteRequested, eventOpened, saveFx } from "@/model/editor";
+import { createClicked, deleteRequested, eventMoved, eventOpened, moveFx, saveFx } from "@/model/editor";
 import { dateSelected } from "@/model/view";
 import { setCurrent } from "@/shared/api/active-account";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { appScope, event, ME, MINE, renderIn, WORK, WORK_CAL } from "@/ui/app-scope.test-utils";
+import { appScope, event, ME, MINE, renderIn, SHARED, WORK, WORK_CAL } from "@/ui/app-scope.test-utils";
+import { keepFocus } from "@/ui/focus";
 import { App } from "./App";
 
 const mocks = vi.hoisted(() => {
@@ -45,7 +46,7 @@ const started = async (save: Answer = async () => undefined) => {
   let status = async () => ({ clientSource: "build", accounts });
   const scope = await appScope({
     accounts: [ME, WORK],
-    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => status()], [signOutFx, async () => undefined]],
+    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => status()], [signOutFx, async () => undefined], [moveFx, async () => undefined]],
   });
   renderIn(scope, <App />);
   const run = <T,>(unit: EventCallable<T>, ...[params]: T extends void ? [] : [T]) =>
@@ -68,6 +69,7 @@ const sent = (title: string, over: Partial<EventDraft> = {}) =>
   }));
 const form = () => within(screen.getByRole("dialog"));
 const title = () => form().getByPlaceholderText<HTMLInputElement>("Title").value;
+const focused = () => document.activeElement === form().getByPlaceholderText("Title");
 const type = (text: string) => fireEvent.change(form().getByPlaceholderText("Title"), { target: { value: text } });
 const press = (name: string) => act(async () => void fireEvent.click(form().getByRole("button", { name })));
 const waits = (...titles: string[]) => 
@@ -96,6 +98,7 @@ it.each([["saved", "Save"], ["closed", "Close"]])("leaves the open form as it is
   waits("Gym");
   await press(button);
   expect(title()).toBe("Gym");
+  expect(focused()).toBe(true);
   waits();
   await press("Close");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -219,12 +222,25 @@ describe("after the event of the open form is deleted", () => {
   };
   afterEach(() => void vi.useRealTimers());
 
-  it("opens when it can be undone no more", async () => {
-    await deleted();
+  it("opens when it can be undone no more, and leaves the focus where something is typed", async () => {
+    const app = await deleted();
+    onTestFinished(keepFocus());
+    const line = screen.getByRole("textbox", { name: "Quick add an event" });
+    line.focus();
+    fireEvent.keyDown(line, { key: "L" });
     await act(() => vi.advanceTimersByTimeAsync(7000));
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1001));
     expect(title()).toBe("Gym");
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(document.activeElement).toBe(line);
+    // one the person opens takes it
+    await press("Close");
+    line.focus();
+    fireEvent.keyDown(line, { key: "Enter" });
+    await app.start(eventOpened, event({ calendarId: SHARED }));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
   });
 
   it("opens once it is undone", async () => {
@@ -233,10 +249,11 @@ describe("after the event of the open form is deleted", () => {
     expect(title()).toBe("Gym");
   });
 
-  it("opens at once with another one sent after it", async () => {
+  it("opens at once with another one sent after it, and takes the focus", async () => {
     await deleted();
     await sent("Dentist");
     expect(title()).toBe("Gym");
+    expect(focused()).toBe(true);
     waits("Dentist");
   });
 
@@ -250,6 +267,22 @@ describe("after the event of the open form is deleted", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     expect(title()).toBe("Gym");
   });
+});
+
+it("takes the focus after a form during which an \"Undo\" bar came and went", async () => {
+  const app = await started();
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  await app.start(createClicked, undefined);
+  await sent("Gym");
+  const moved = event();
+  await app.start(eventMoved, { event: moved, start: moved.end, end: new Date(+moved.end + 60_000) });
+  expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(8001));
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  await press("Close");
+  expect(title()).toBe("Gym");
+  expect(focused()).toBe(true);
 });
 
 it("goes with the sign-out at once, also when the accounts are not read after it", async () => {
