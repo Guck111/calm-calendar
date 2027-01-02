@@ -48,7 +48,7 @@ export const $cutOff = $found.map((found) => [...new Map(found.flatMap(({ change
 sample({
   clock: linesSeen,
   source: $found,
-  fn: (found) => found.flatMap(({ change, leaves }) => (leaves || change.toldAt ? [] : [{ ...change, toldAt: Date.now() }])),
+  fn: (found) => found.flatMap(({ change, leaves }) => (leaves || change.toldAt !== undefined ? [] : [{ ...change, toldAt: Date.now() }])),
   target: noteSeenFx,
 });
 

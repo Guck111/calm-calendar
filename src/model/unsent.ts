@@ -51,7 +51,7 @@ const reasonOf = ({ copies }: Deletion, { active, isOffline, failure }: Now): st
 
 const $toldCutOff = combine($cutOff, $told, (cutOff, told) => cutOff.filter(({ id }) => id in told));
 /** a line nobody can have seen yet: the window may be in the tray for days */
-export const $hasUnseen = $toldCutOff.map((cutOff) => cutOff.some(({ toldAt }) => !toldAt));
+export const $hasUnseen = $toldCutOff.map((cutOff) => cutOff.some(({ toldAt }) => toldAt === undefined));
 /** a press of the pointer or a key in the window: one in the tray gets none */
 export const windowUsed = createEvent();
 sample({ clock: windowUsed, filter: $hasUnseen, target: linesSeen });
