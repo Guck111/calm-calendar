@@ -990,30 +990,9 @@ describe("a save whose answer is lost", () => {
     await allSettled(draftChanged, { scope, params: { calendarId: SPORT, title: "typed" } });
     await allSettled(saveClicked, { scope });
     expect(scope.getState($draft)).toMatchObject({ originalCalendarId: SPORT, title: "typed" });
-    expect(scope.getState($opened)).toEqual(ev({ calendarId: SPORT, key: `${SPORT}\u0000e1`, reminders: "default" }));
+    expect(scope.getState($opened)).toEqual(ev({ calendarId: SPORT, key: `${SPORT}\u0000e1` }));
     await allSettled(editCancelled, { scope });
     expect(scope.getState($draft)).toMatchObject({ originalCalendarId: SPORT, calendarId: SPORT, title: "Dentist" });
-  });
-
-  it("the event moved and its own reminder did not follow: the form keeps it, Cancel shows the one the event has now", async () => {
-    const SPORT = "me@x\u0000sport";
-    const scope = failing({ ...lost, draft: { originalCalendarId: SPORT, movingTo: undefined } });
-    await allSettled(eventOpened, { scope, params: ev({ reminders: [45], emailReminders: [60] }) });
-    await allSettled(draftChanged, { scope, params: { calendarId: SPORT } });
-    await allSettled(saveClicked, { scope });
-    expect(scope.getState($draft)?.reminders).toEqual([45]);
-    await allSettled(editCancelled, { scope });
-    expect(scope.getState($draft)?.reminders).toBe("default");
-    expect(scope.getState($draft)?.emailReminders).toBeUndefined();
-  });
-
-  it("the save failed before any move: Cancel shows the event's own reminder", async () => {
-    const scope = failing({ ...lost, draft: { originalCalendarId: CAL, movingTo: undefined } });
-    await allSettled(eventOpened, { scope, params: ev({ reminders: [45] }) });
-    await allSettled(draftChanged, { scope, params: { calendarId: "me@x\u0000sport" } });
-    await allSettled(saveClicked, { scope });
-    await allSettled(editCancelled, { scope });
-    expect(scope.getState($draft)?.reminders).toEqual([45]);
   });
 
   it("nobody knows whether the event moved: it stays the same event, Cancel keeps the question", async () => {

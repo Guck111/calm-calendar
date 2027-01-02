@@ -166,9 +166,7 @@ export const saveOver = merge([
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
   .on(eventOpened, (_, e) => e)
-  // it has the reminders of its new calendar, unless only the answer to the request with its own was lost
-  .on(leftByFailedSave, (e, { originalCalendarId }) =>
-    (e && originalCalendarId && originalCalendarId !== e.calendarId ? { ...movedTo(e, originalCalendarId), reminders: "default" as const, emailReminders: undefined } : e))
+  .on(leftByFailedSave, (e, { originalCalendarId }) => (e && originalCalendarId ? movedTo(e, originalCalendarId) : e))
   .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, deleteRequested]);
 
 /** viewing an existing event or the edit/create form */

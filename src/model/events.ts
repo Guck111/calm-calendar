@@ -101,7 +101,7 @@ changeToPutIn.watch(keepInSaved);
 /** a save took an event to another calendar; was: its key in the one before */
 export const savedElsewhere = changeToPutIn
   .filterMap(({ comes }) => comes.find(({ from }) => from !== undefined))
-  .map(({ from, calendarId, raw }) => ({ was: deleteKey(from as string, raw.id), calendarId, id: raw.id }));
+  .map(({ from, calendarId, raw }) => ({ was: deleteKey(from as string, raw.id), calendarId, id: raw.id, raw }));
 /** something at Google is not as it was */
 export const changePutIn = changeToPutIn.filter({ fn: ({ goes, comes }) => [...goes, ...comes].length > 0 });
 

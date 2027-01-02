@@ -1081,6 +1081,26 @@ describe("an event", () => {
       }, [`${title} 10/${hour}`, "Other 11/12"]);
     });
 
+    it("and its own reminder is refused: the form keeps it, Cancel shows the one of that calendar, and the next save brings it", async () => {
+      const app = await started();
+      const { editor } = app;
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      editor.draftChanged({ calendarId: TEAM });
+      refused = ({ method }) => (method === "PATCH" ? NO : undefined);
+      editor.saveClicked();
+      await vi.waitFor(() => expect(editor.$editorError.getState()).not.toBeNull());
+      expect(editor.$draft.getState()?.reminders).toEqual([45]);
+      editor.editCancelled();
+      expect(editor.$draft.getState()).toMatchObject({ calendarId: TEAM, reminders: "default" });
+      refused = () => undefined;
+      editor.editClicked();
+      editor.draftChanged({ reminders: [45] });
+      editor.saveClicked();
+      await wait();
+      expect(at(app)).toEqual([["Lunch", 12, TEAM, [45], true]]);
+    });
+
     it("that another account has too: it is there for both", async () => {
       mocks.accounts = [ME, WORK];
       const app = await started();

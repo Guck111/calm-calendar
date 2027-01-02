@@ -797,6 +797,16 @@ describe("a move to another calendar when an answer is lost", () => {
       }
     });
 
+    it("as in the calendar, the answer to the move is lost: the next save leaves alone a reminder set on the phone meanwhile", async () => {
+      faults = [[MOVE, "lost"]];
+      const next = await left(moved({}, { reminders: "default" }));
+      calendars.sport.set("e", { ...live("sport")[0], reminders: own(20) });
+      log = [];
+      await saveEvent(next);
+      expect(log).toEqual(["GET sport"]);
+      expect(reminders()).toEqual(own(20));
+    });
+
     it("moved, its request refused, then the first calendar is chosen again: it is there with the reminder", async () => {
       faults = [["PATCH sport", "forbidden"]];
       await saveEvent({ ...(await left(moved())), calendarId: HOME });
