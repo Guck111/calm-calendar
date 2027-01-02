@@ -269,17 +269,20 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const judgeSignOut = ({ gone, by, overtaken, followed }: Taken) => {
     if (by === "deletion" && !followed && !overtaken && lost.has(nameOf(gone))) wrong.add(`signed out, yet deleted: ${nameOf(gone)}`);
   };
+  /** An event that became another one and came back while the deletion waited, also when the person has edited it since, but
+   *  never when they have taken the deletion back */
+  const isCameBack = ({ gone, followed }: Taken, isSeen: boolean) =>
+    (cameBack.has(meetingOf(gone)) || (late.has(placeOf(gone)) && !isSeen)) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)));
   const world: World = googleOfTwo((deleted) => {
     const { gone, by, overtaken, followed } = deleted;
     judgeSignOut(deleted);
     if (by !== "deletion" || !world.shows(gone)) return;
     // the losses the rule leaves (section 7 of the design): a change in the split second between the read and the request; a
-    // copy in an account that did not answer when the person deleted; an event that became another one and came back while
-    // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
+    // copy in an account that did not answer when the person deleted; an event that came back (isCameBack)
     if (overtaken || (followed && (silent.has(meetingOf(gone)) || parted.has(gone.meeting)))) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
     const isSeen = app.sees().some((seen) => nameOf(seen) === nameOf(gone));
-    if ((cameBack.has(meetingOf(gone)) || (late.has(placeOf(gone)) && !isSeen)) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
+    if (isCameBack(deleted, isSeen)) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
     if (kept.has(oneOf(gone))) wrong.add(`kept, yet deleted: ${nameOf(gone)}`);
     // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
