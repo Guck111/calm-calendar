@@ -1165,6 +1165,44 @@ describe("a change of an event when its answer is lost", () => {
     expect(log).toEqual(["PATCH home", "GET home"]);
   });
 
+  const ZONE = "Europe/Berlin";
+  // the clocks go back at 01:00 UTC on 25 October 2026, and 02:30 comes twice
+  const [first, second] = [0, 1].map((hour) => new Date(Date.UTC(2026, 9, 25, hour, 30)));
+  const inZone = (date: Date) => ({ dateTime: date.toISOString(), timeZone: ZONE });
+  const SPECIAL_DAYS: [string, Pick<Stored, "start" | "end">, Partial<EventDraft>, Partial<EventDraft>][] = [
+    ["an all-day event", { start: { date: "2027-01-11" }, end: { date: "2027-01-12" } }, { allDay: true, startDate: "2027-01-11", endDate: "2027-01-11" }, { startDate: "2027-01-13", endDate: "2027-01-13" }],
+    ["the second 2:30 of the night the clocks go back", { start: inZone(second), end: inZone(new Date(second.getTime() + 3_600_000)) },
+      { timeZone: ZONE, startDate: "2026-10-25", startTime: "02:30", endDate: "2026-10-25", endTime: "03:30", originalTimes: { zone: ZONE, start: second, end: new Date(second.getTime() + 3_600_000) } },
+      { startTime: "05:00", endTime: "06:00" }],
+    ["the first 2:30 of that night", { start: inZone(first), end: inZone(new Date(first.getTime() + 3_600_000)) },
+      { timeZone: ZONE, startDate: "2026-10-25", startTime: "02:30", endDate: "2026-10-25", endTime: "02:30", originalTimes: { zone: ZONE, start: first, end: new Date(first.getTime() + 3_600_000) } },
+      { startTime: "05:00", endTime: "06:00" }],
+  ];
+  describe.each(SPECIAL_DAYS)("%s", (_, stored, shown, moved) => {
+    const before = () => {
+      const d = { ...opened(), ...shown };
+      return { ...d, baseline: bodyBaseline(d) };
+    };
+    const back = () => Object.fromEntries(Object.keys(moved).map((field) => [field, before()[field as keyof EventDraft]]));
+    beforeEach(() => void calendars.home.set("e", { ...event(), ...stored }));
+
+    it("moved, the answer lost, saved again: one change, one email", async () => {
+      faults = [["PATCH home", "lost"]];
+      await saveEvent(await left({ ...before(), ...moved }));
+      expect(log).toEqual(["PATCH home", "GET home"]);
+      expect(invitations).toHaveLength(1);
+    });
+
+    it("moved and put back: nothing is sent when Google has the move, the rest is saved when it does not", async () => {
+      faults = [["PATCH home", "lost"]];
+      expect(await failed({ ...(await left({ ...before(), ...moved })), ...back(), description: "Typed since" })).toMatchObject({ message: t.errors.putBackUnsure });
+      calendars.home.set("e", { ...event(), ...stored });
+      faults = [["PATCH home", "never sent"]];
+      await saveEvent({ ...(await left({ ...before(), ...moved })), ...back(), description: "Typed since" });
+      expect(event()).toMatchObject({ ...stored, description: "Typed since" });
+    });
+  });
+
   describe("a field is put back before the second save", () => {
     const BORIS = { email: "boris@example.com" };
     const VERA = { email: "vera@example.com" };
@@ -1643,6 +1681,11 @@ describe("what the person is told when a new event may be in Google", () => {
   it.each(DONE)("the answer was %s: it may have been added, look in the calendar", async (fault) => {
     faults = [["POST home", fault]];
     expect((await failed(draft())).message).toBe(t.errors.mayBeAdded(failures[fault].message));
+  });
+
+  it("a reason of Google that ends with a full stop: the two sentences have one between them", async () => {
+    googleRequest.mockRejectedValueOnce({ kind: "google", status: 503, message: "Service unavailable." });
+    expect((await failed(draft())).message).toBe(t.errors.mayBeAdded("Service unavailable"));
   });
 
   it("refused twice for too many requests, no answer was lost: only the reason, both times", async () => {

@@ -266,6 +266,39 @@ describe("the app ends before Google has answered", () => {
     expect((await told()).lines()).toEqual([expect.stringContaining("Dentist")]);
   });
 
+  it("the cross of the bar closes the line that stands there alone: the next start does not tell it again", async () => {
+    await cutOff("before", drag);
+    const app = await told();
+    await app.hide();
+    expect([app.words(), app.lines(), disk.size]).toEqual([{}, [], 0]);
+    expect((await told()).lines()).toEqual([]);
+  });
+
+  it("the cross of the bar only hides what the bar counts: two lines, or one beside a deletion", async () => {
+    const deletion = { id: "d", kind: "delete", scope: "this", before: { title: "Review", from: { day: "2027-01-12" } }, copies: [{ calendarId: HOME, id: "d", state: "needs_you" }] };
+    for (const more of [
+      () => cutOff("before", (app) => app.save.saveEvent(fresh(app))),
+      async () => void disk.set("d", JSON.stringify({ ...deletion, copies: [{ ...deletion.copies[0], state: "waiting" }], over: { at: NOW.getTime(), why: "series" } })),
+      async () => void disk.set("d", JSON.stringify(deletion)),
+    ]) {
+      disk.clear();
+      await cutOff("before", drag);
+      await more();
+      const app = await told();
+      await app.hide();
+      expect([app.words(), disk.size]).toEqual([{}, 2]);
+      expect((await told()).lines()).toContainEqual(expect.stringContaining("Dentist"));
+    }
+  });
+
+  it("the cross of the bar leaves a note of a deletion that stands there alone", async () => {
+    const over = { id: "d", kind: "delete", scope: "this", before: { title: "Review", from: { day: "2027-01-12" } }, copies: [{ calendarId: HOME, id: "d", state: "waiting" }], over: { at: NOW.getTime(), why: "series" } };
+    disk.set("d", JSON.stringify(over));
+    const app = await told();
+    await app.hide();
+    expect([app.words(), app.lines().length, disk.size]).toEqual([{}, 1, 1]);
+  });
+
   it("a bar hidden before the line was there is back with it", async () => {
     await cutOff("before", drag);
     const ended = { id: "d", kind: "delete", scope: "this", before: { title: "Review", from: { day: "2027-01-12" } }, copies: [{ calendarId: HOME, id: "d", state: "waiting" }], over: { at: NOW.getTime(), why: "series" } };
@@ -597,6 +630,16 @@ describe("the disk", () => {
       expect(disk.size).toBe(0);
       disk = kept;
     }
+  });
+
+  it("that refuses the time the line was first seen is not asked again by each key", async () => {
+    await cutOff("before", drag);
+    const app = await told();
+    mocks.mineWrite.mockClear().mockRejectedValue({ kind: "other", message: "13" });
+    await app.use();
+    await app.use();
+    expect(mocks.mineWrite).toHaveBeenCalledTimes(1);
+    expect(app.lines()).toHaveLength(1);
   });
 
   it("is read once, before the window is shown", async () => {

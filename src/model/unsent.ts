@@ -10,7 +10,7 @@ import { $offlineSince } from "./connection";
 import { $cutOff, cutOffFound, linesSeen } from "./cut-off";
 import type { Deletion } from "./deletion";
 import { inWords, overText } from "./deletion-text";
-import { $deletions, $ended, readMineFx } from "./deletions";
+import { $deletions, $ended, lineClosed, readMineFx } from "./deletions";
 import { $sending, answered, barEnded } from "./deletions-send";
 import { $lang, $uses12h } from "./locale";
 
@@ -96,8 +96,12 @@ const $words = combine($unsent, $ended, $toldCutOff, $endedRows, (unsent, ended,
   return words;
 });
 
-/** The cross of the bar hides the bar and nothing else: every row stays in the list */
+/** The cross of the bar. It closes a cut-off change the bar tells in full, as the cross of its row does, and hides the bar
+ *  with anything else: those rows stay in the list */
 export const barHidden = createEvent();
+/** the cut-off change that is the only row */
+const $aloneCutOff = combine($unsent, $endedRows, $toldCutOff, (unsent, rows, cutOff) => (unsent.length + rows.length === 1 ? cutOff.map(({ id }) => id)[0] ?? null : null));
+sample({ clock: barHidden, source: $aloneCutOff, filter: Boolean, target: lineClosed });
 /** the rows that went wrong or are stuck; one that went through is no failure */
 const $troubles = combine($unsent, $ended, $toldCutOff, (unsent, ended, cutOff) =>
   [...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...[...cutOff, ...ended.filter(({ over }) => over.why !== "rescheduled")].map(({ id }) => ({ id, isFailed: true }))]);

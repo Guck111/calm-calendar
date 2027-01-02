@@ -40,7 +40,8 @@ const $found = createStore<Found[]>([])
   })
   .on(accountsLeft, (found, hasLeft) => leavesIf(({ change }) => hasLeft(splitRef(change.calendarId).account))(found))
   .on(erasedAgain, leavesIf(isOld))
-  .on(noteSeenFx.done, (found, { params: seen }) => found.map((one) => ({ ...one, change: seen.find(({ id }) => id === one.change.id) ?? one.change })))
+  // also when the disk refuses: the days then begin anew at the next start, and not each key writes again
+  .on(noteSeenFx, (found, seen) => found.map((one) => ({ ...one, change: seen.find(({ id }) => id === one.change.id) ?? one.change })))
   .on(eraseFx.done, (found, { params: ids }) => found.filter(({ change }) => !ids.includes(change.id)));
 /** the person is told of these: of each event the last change, by the words it was asked for with */
 export const $cutOff = $found.map((found) => [...new Map(found.flatMap(({ change, leaves }) => (leaves ? [] : [[eventOf(change), change] as const]))).values()]);

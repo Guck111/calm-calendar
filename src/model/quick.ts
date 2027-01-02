@@ -4,6 +4,7 @@ import { DEMO } from "@/shared/api/demo";
 import { saveEvent } from "@/shared/api/event-save";
 import { splitRef } from "@/shared/api/ref";
 import type { AppError, EventDraft } from "@/shared/api/types";
+import { t } from "@/shared/i18n";
 import type { FromJson } from "@/shared/lib/json";
 import { track } from "@/shared/telemetry";
 import { $demo, sessionLost } from "./auth";
@@ -27,14 +28,17 @@ sample({
   target: calendarsTouched,
 });
 sample({ clock: mayBeInGoogle, fn: () => undefined, target: rereadRequested });
+const refuse = (): Promise<never> => Promise.reject({ kind: "other", message: t.errors.createFailed } satisfies AppError);
 /** from the widget or the quick add window */
 export const quickAsked = createEvent<FromJson<EventAsked>>();
 sample({
   clock: quickAsked,
   source: $demo,
-  filter: (demo, { draft }) => (splitRef(draft.calendarId).account === DEMO) === demo,
-  fn: (_, asked) => asked,
-  target: createEffect((asked: FromJson<EventAsked>) => addAsked(asked, createAskedFx)),
+  // The last sign-out or the first sign-in was a moment ago, and the small window does not know yet. A line asked for
+  // before gets no answer: that it is not there could not be told for certain
+  filter: (demo, { draft }) => (splitRef(draft.calendarId).account === DEMO) === demo || !draft.creation.tried.length,
+  fn: (demo, asked) => ({ asked, isOurs: (splitRef(asked.draft.calendarId).account === DEMO) === demo }),
+  target: createEffect(({ asked, isOurs }: { asked: FromJson<EventAsked>; isOurs: boolean }) => addAsked(asked, isOurs ? createAskedFx : refuse)),
 });
 
 created.watch(() => track("event_created", { via: "quick_add" }));

@@ -59,7 +59,7 @@ const shifted = (list: CalendarEvent[], { key, start, end }: Shift) => list.map(
  *  accounts with the same id */
 export const deleteKey = (calendarId: string, id: string): string => `${calendarId}\u0000${id}`;
 
-/** what a write of the user did at Google, made in any window */
+/** what a write of the user did at Google; only this window writes events */
 export const eventsChanged = createEvent<EventsChanged>();
 onEventsChanged(eventsChanged);
 /** something may have changed in these calendars, and no event tells what */
