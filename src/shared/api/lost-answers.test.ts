@@ -704,6 +704,11 @@ describe("a move to another calendar when an answer is lost", () => {
     const queries = () => googleRequest.mock.calls.filter(([, method]) => method === "PATCH").map((call) => (call as unknown[])[3]);
 
     beforeEach(() => void calendars.home.set("e", { id: "e", summary: "Dinner", reminders: own(45) }));
+    /** Google has the reminders the form was opened with */
+    const openedWith = (form: EventDraft) => {
+      calendars.home.set("e", { id: "e", summary: "Dinner", reminders: JSON.parse(form.baseline?.reminders as string) });
+      return form;
+    };
 
     it.each<[string, Partial<EventDraft>, Partial<EventDraft>, object]>([
       ["only the calendar is changed: it stays", {}, {}, own(45)],
@@ -711,7 +716,7 @@ describe("a move to another calendar when an answer is lost", () => {
       ["no reminders at all stays so", {}, { reminders: [] }, own()],
       ["an email reminder stays beside it", {}, { emailReminders: [60] }, { useDefault: false, overrides: [{ method: "popup", minutes: 45 }, { method: "email", minutes: 60 }] }],
     ])("%s", async (_, over, before, expected) => {
-      await saveEvent(moved(over, before));
+      await saveEvent(openedWith(moved(over, before)));
       expect(log).toEqual([MOVE, "PATCH sport"]);
       expect(reminders()).toEqual(expected);
     });
@@ -720,9 +725,44 @@ describe("a move to another calendar when an answer is lost", () => {
       ["it was as in the calendar", {}, { reminders: "default" }],
       ["as in the calendar is chosen with the calendar", { reminders: "default" }, {}],
     ])("%s: the new calendar has given it that, and nothing more is sent", async (_, over, before) => {
-      await saveEvent(moved(over, before));
+      await saveEvent(openedWith(moved(over, before)));
       expect(log).toEqual([MOVE]);
       expect(reminders()).toEqual(AS_IN_CALENDAR);
+    });
+
+    it.each<[string, Partial<EventDraft>, Partial<EventDraft>, object]>([
+      ["it had another one in the form", {}, {}, own(20)],
+      ["it was as in the calendar in the form", {}, { reminders: "default" }, own(20)],
+      ["another one is chosen in the form: that one counts", { reminders: [30] }, {}, own(30)],
+    ])("a reminder set on the phone right before the move, %s", async (_, over, before, expected) => {
+      calendars.home.set("e", { id: "e", summary: "Dinner", reminders: own(20) });
+      await saveEvent(moved(over, before));
+      expect(reminders()).toEqual(expected);
+    });
+
+    it("Google's answer to the move tells no reminders: the one of the form goes", async () => {
+      calendars.home.set("e", { id: "e", summary: "Dinner" });
+      await saveEvent(moved());
+      expect(reminders()).toEqual(own(45));
+    });
+
+    it("as in the calendar was chosen on the phone right before the move: it is so", async () => {
+      calendars.home.set("e", { id: "e", summary: "Dinner", reminders: AS_IN_CALENDAR });
+      await saveEvent(moved());
+      expect([log, reminders()]).toEqual([[MOVE], AS_IN_CALENDAR]);
+    });
+
+    it("a reminder set on the phone right before the move, its request refused: the form has it, and the next save brings it", async () => {
+      const both = { useDefault: false, overrides: [...own(20).overrides, { method: "email", minutes: 60 }] };
+      for (const phone of [both, own(20)]) {
+        calendars = { home: new Map([["e", { id: "e", summary: "Dinner", reminders: phone }]]), sport: new Map() };
+        forgetMovesOfOthers([]);
+        faults = [["PATCH sport", "forbidden"]];
+        const next = await left(moved({}, { emailReminders: [5] }));
+        expect([next.reminders, next.emailReminders]).toEqual([[20], phone === both ? [60] : undefined]);
+        await saveEvent(next);
+        expect(reminders()).toEqual(phone);
+      }
     });
 
     it("the reminder alone emails nobody; with a new time the guests get one email, and both go in one request", async () => {

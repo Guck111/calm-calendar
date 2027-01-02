@@ -6,7 +6,7 @@ import { inOneMessage, type Write } from "./changes";
 import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
-import { baselineAfterMove, changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
+import { baselineAfterMove, changedFields, draftToBody, eventBody, type RawEvent, toCalendarEvent, withRemindersOf } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { unlessPutBack } from "./put-back";
@@ -104,7 +104,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   await unlessPutBack(write, draft);
   if (draft.recurringEventId && scope === "following") return sendsNothing(draft, scope) ? {} : saveFollowing(write, draft);
   await giveAnswersBack(send, draft.originalCalendarId ?? draft.calendarId, draft, [], {});
-  const body = eventBody(draft);
+  let body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft)).catch((e: unknown) => {
       const error = toAppError(e);
@@ -120,19 +120,26 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   // no other calendar was chosen in this form: an event an earlier save moved stays where that put it
   const stays = !draft.movingTo && draft.calendarId === (draft.originalCalendarId ?? draft.calendarId);
   let baseline = stays || calendarId === draft.originalCalendarId ? draft.baseline : baselineAfterMove(draft.baseline, false);
+  let reminders: Pick<EventDraft, "reminders" | "emailReminders"> = {};
   if (calendarId !== draft.calendarId && !stays) {
     const from = splitRef(calendarId);
     const to = splitRef(draft.calendarId);
     // Google moves an event only between calendars of one account; the form doesn't offer others
     if (from.account !== to.account) throw { kind: "other", message: t.errors.otherAccount };
     const originalCalendarId = calendarId;
-    await send(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
+    const before = await send<RawEvent>(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
       const mayBeMoved = answerLost(toAppError(e));
       if (mayBeMoved) noteMove(originalCalendarId, draft.id as string, draft.calendarId);
       throw withProgress(e, { originalCalendarId, movingTo: mayBeMoved ? draft.calendarId : undefined, baseline });
     });
     noteMove(originalCalendarId, draft.id, draft.calendarId);
     calendarId = draft.calendarId;
+    // as they were in Google at the move: they may have been changed there since the form was opened
+    if (before.reminders) {
+      const now = withRemindersOf({ ...draft, baseline }, before);
+      reminders = { reminders: now.reminders, emailReminders: now.emailReminders };
+      body = eventBody(now);
+    }
     baseline = baselineAfterMove(baseline, true);
   }
   const changed = changedFields(body, baseline);
@@ -155,7 +162,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     await (draft.recurringEventId ? changeDay(calendarId, id, sent) : sent);
   };
   await sendChanged().catch((e: unknown) => {
-    throw stays ? e : withProgress(e, { ...toAppError(e).draft, originalCalendarId: calendarId, movingTo: undefined, baseline });
+    throw stays ? e : withProgress(e, { ...toAppError(e).draft, originalCalendarId: calendarId, movingTo: undefined, baseline, ...reminders });
   });
   return {};
 };

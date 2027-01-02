@@ -1146,6 +1146,32 @@ describe("an event", () => {
       expect(editor.$opened.getState()).toMatchObject({ calendarId: TEAM, reminders: [45] });
     });
 
+    it.each<[string, EventDraft["reminders"] | undefined, unknown, object[]]>([
+      ["untouched: it shows the one of that calendar, and the next save leaves alone one set on the phone since", undefined, "default", [{ method: "popup", minutes: 20 }]],
+      ["another one chosen meanwhile: it stays, and the next save brings it", [30], [30], [{ method: "popup", minutes: 30 }]],
+    ])("its own reminder is refused, and the form opened again before the answers, %s", async (_, chosen, shown, sent) => {
+      const app = await started();
+      const { editor } = app;
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      editor.draftChanged({ calendarId: TEAM });
+      refused = ({ method }) => (method === "PATCH" ? NO : undefined);
+      editor.saveClicked();
+      editor.editorClosed();
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      if (chosen) editor.draftChanged({ reminders: chosen });
+      await wait();
+      expect(editor.$draft.getState()).toMatchObject({ calendarId: TEAM, reminders: shown });
+      refused = () => undefined;
+      events.team.find((e) => e.id === "lunch")!.reminders = { useDefault: false, overrides: [{ method: "popup", minutes: 20 }] } as never;
+      editor.draftChanged({ title: "Dinner" });
+      editor.saveClicked();
+      await wait();
+      const saved = events.team.find((e) => e.summary === "Dinner");
+      expect((saved?.reminders as { overrides?: object[] } | undefined)?.overrides ?? []).toEqual(sent);
+    });
+
     it("opened again before the answers, and another account has a copy: its card has the reminder of its own account", async () => {
       const guests = (self: string) => [ME, WORK].map((email) => ({ email, ...(email === self ? { self: true } : {}) }));
       const five = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] } };

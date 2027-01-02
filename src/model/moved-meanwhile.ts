@@ -1,10 +1,10 @@
 // An event a save took to another calendar while its card, opened again before the answer came, still names the old one.
-import { movedTo, type RawEvent, remindersOf } from "@/shared/api/google-events";
+import { movedTo, type RawEvent, remindersOf, withRemindersOf } from "@/shared/api/google-events";
 import type { CalendarEvent, EventDraft } from "@/shared/api/types";
 import { $draft, $opened } from "./editor";
 import { deleteKey, savedElsewhere } from "./events";
 
-type Moved = { was: string; calendarId: string };
+type Moved = { was: string; calendarId: string; raw: RawEvent };
 
 const isOf = ({ was }: Moved, draft: EventDraft): boolean => deleteKey(draft.originalCalendarId as string, draft.id as string) === was;
 
@@ -15,6 +15,6 @@ $opened.on(savedElsewhere, (event, { was, calendarId, raw }) => (event?.key === 
 /** the form goes over to the new calendar, unless another one was chosen in it meanwhile */
 const inNewCalendar = (draft: EventDraft | null, moved: Moved) =>
   draft && isOf(moved, draft)
-    ? { ...draft, ...(draft.calendarId === draft.originalCalendarId ? { calendarId: moved.calendarId } : {}), originalCalendarId: moved.calendarId }
+    ? { ...withRemindersOf(draft, moved.raw), ...(draft.calendarId === draft.originalCalendarId ? { calendarId: moved.calendarId } : {}), originalCalendarId: moved.calendarId }
     : draft;
 $draft.on(savedElsewhere, inNewCalendar);
