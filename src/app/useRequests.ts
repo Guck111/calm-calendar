@@ -11,30 +11,30 @@ import { splitRef } from "@/shared/api/ref";
 import type { EventDraft } from "@/shared/api/types";
 import { fromDateKey } from "@/shared/lib/date";
 import type { FromJson } from "@/shared/lib/json";
-import { draftOpened } from "@/model/editor";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
 import { openTaskRequested, taskOpened } from "@/model/tasks";
 import { dayOpened } from "@/model/view";
+import { draftSent } from "@/model/waiting-drafts";
 import { openTaskIsValid } from "@/ui/openTaskIsValid";
 
 type Held = { name: string; payload: unknown };
 
 /** ready: the calendar is on screen, signed in or with the examples: only then what was held can be shown */
 export const useRequests = (ready: boolean, demo: boolean): void => {
-  const [openDay, openDraft, openTask, openTasks, showOpenTask, revealSignIn] = useUnit([
-    dayOpened, draftOpened, taskOpened, tasksPanelRequested, openTaskRequested, signInPanelRequested,
+  const [openDay, sendDraft, openTask, openTasks, showOpenTask, revealSignIn] = useUnit([
+    dayOpened, draftSent, taskOpened, tasksPanelRequested, openTaskRequested, signInPanelRequested,
   ]);
 
   useEffect(() => {
     const show = {
       "open-date": ({ date }: { date: string }) => openDay(fromDateKey(date)),
-      // Ctrl+Enter in the widget input: open the form with filled fields
+      // Ctrl+Enter in the widget input: the form with filled fields, after the one that is open
       "open-draft": (sent: FromJson<EventDraft>) => {
         const draft = draftFromJson(sent);
         const { account } = splitRef(draft.calendarId);
         if ((account === DEMO) !== demo || isRemoved(account)) return;
         openDay(fromDateKey(draft.startDate));
-        openDraft(draft);
+        sendDraft(draft);
       },
       "open-tasks": ({ key }: { key?: string }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()),
       ...(demo ? { "open-sign-in": () => revealSignIn() } : {}),
@@ -63,5 +63,5 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
       closed = true;
       offs.forEach((off) => off());
     };
-  }, [ready, demo, openDay, openDraft, openTask, openTasks, showOpenTask, revealSignIn]);
+  }, [ready, demo, openDay, sendDraft, openTask, openTasks, showOpenTask, revealSignIn]);
 };

@@ -132,6 +132,7 @@ export const ko: Dict = {
     undoMoved: (title: string) => `이동함: ${title}`,
     undoDeleted: (title: string) => `삭제함: ${title}`,
     saved: (title: string) => `저장함: ${title}`,
+    opensAfter: (titles: string) => `이 양식 다음에 열림: ${titles}`,
     undo: "실행 취소",
     openInGoogle: "Google Calendar에서 열기",
     inGoogle: "Google에서 열기",

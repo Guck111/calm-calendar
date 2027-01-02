@@ -162,6 +162,7 @@ export const uk: Dict = {
     undoMoved: (title: string) => `Перенесено: ${title}`,
     undoDeleted: (title: string) => `Видалено: ${title}`,
     saved: (title: string) => `Збережено: ${title}`,
+    opensAfter: (titles: string) => `Відкриється після цієї форми: ${titles}`,
     undo: "Скасувати",
     openInGoogle: "Відкрити в Google Календарі",
     inGoogle: "У Google",

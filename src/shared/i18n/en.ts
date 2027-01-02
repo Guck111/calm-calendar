@@ -140,6 +140,8 @@ export const en: Dict = {
     undoDeleted: (title: string) => `Deleted: ${title}`,
     /** said by a screen reader once an event is saved */
     saved: (title: string) => `Saved: ${title}`,
+    /** in the open form: what was sent from the widget or quick add meanwhile */
+    opensAfter: (titles: string) => `Opens after this form: ${titles}`,
     undo: "Undo",
     openInGoogle: "Open in Google Calendar",
     inGoogle: "In Google",

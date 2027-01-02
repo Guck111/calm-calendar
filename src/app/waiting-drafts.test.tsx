@@ -2,10 +2,11 @@
 // Ctrl+Enter in the widget or quick add while a form is open in the main window: nothing typed is replaced.
 // Replaced are Rust and the messages between windows
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { allSettled, type Effect, type EventCallable } from "effector";
+import { allSettled, type EventCallable } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fetchStatusFx } from "@/model/auth";
 import { createClicked, eventOpened, saveFx } from "@/model/editor";
+import { dateSelected } from "@/model/view";
 import { setCurrent } from "@/shared/api/active-account";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
@@ -46,11 +47,11 @@ const started = async (save: Answer = async () => undefined) => {
     handlers: [[saveFx, () => save()], [fetchStatusFx, async () => ({ clientSource: "build", accounts })]],
   });
   renderIn(scope, <App />);
-  const run = <T,>(unit: EventCallable<T> | Effect<T, unknown>, ...[params]: T extends void ? [] : [T]) =>
+  const run = <T,>(unit: EventCallable<T>, ...[params]: T extends void ? [] : [T]) =>
     act(() => allSettled(unit as EventCallable<unknown>, { scope, params }));
   const accountsNow = async (next: typeof accounts) => {
     accounts = next;
-    await run(fetchStatusFx);
+    await act(() => allSettled(fetchStatusFx, { scope }));
   };
   return { run, accountsNow, accounts: () => accounts };
 };
@@ -64,7 +65,9 @@ const form = () => within(screen.getByRole("dialog"));
 const title = () => form().getByPlaceholderText<HTMLInputElement>("Title").value;
 const type = (text: string) => fireEvent.change(form().getByPlaceholderText("Title"), { target: { value: text } });
 const press = (name: string) => act(async () => void fireEvent.click(form().getByRole("button", { name })));
-const waits = (...titles: string[]) => expect(form().queryByText(/^Opens after/)?.textContent ?? null).toBe(titles.length ? `Opens after this form: ${titles.join(", ")}` : null);
+const waits = (...titles: string[]) => 
+  // on screen, and for a screen reader
+  expect(form().queryAllByText(/^Opens after/).map((line) => line.textContent)).toEqual(titles.length ? Array(2).fill(`Opens after this form: ${titles.join(", ")}`) : []);
 const typed = async (app: Awaited<ReturnType<typeof started>>) => {
   await app.run(createClicked);
   type("Dinner with Anna");
@@ -93,15 +96,16 @@ it.each([["saved", "Save"], ["closed", "Close"]])("leaves the open form as it is
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("takes the calendar to the day of the draft only when it opens", async () => {
-  await typed(await started());
-  const days = () => screen.getByRole("main").textContent;
-  const before = days();
+it("opening after a form, leaves the calendar where it is, and the message of the save above it", async () => {
+  const failed = [{ account: WORK, error: { kind: "network", message: "No connection" } }];
+  const app = await started(async () => ({ notMarked: failed }) as never);
+  await typed(app);
   await sent("Gym");
-  expect(days()).toBe(before);
-  await press("Close");
-  expect(screen.getByRole("main").textContent).toContain("19");
-  expect(days()).not.toBe(before);
+  await app.run(dateSelected, new Date(2026, 11, 1));
+  await press("Save");
+  expect(title()).toBe("Gym");
+  expect(screen.getAllByRole("status")[0].textContent).toContain("No connection");
+  expect(screen.getByRole("main").textContent).toContain("December 1");
 });
 
 it("waits behind a form where nothing was changed, with what is typed in its guests field", async () => {

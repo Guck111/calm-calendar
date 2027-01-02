@@ -139,6 +139,7 @@ export const pt: Dict = {
     undoMoved: (title: string) => `Movido: ${title}`,
     undoDeleted: (title: string) => `Excluído: ${title}`,
     saved: (title: string) => `Salvo: ${title}`,
+    opensAfter: (titles: string) => `Abrirá depois deste formulário: ${titles}`,
     undo: "Desfazer",
     openInGoogle: "Abrir no Google Agenda",
     inGoogle: "No Google",

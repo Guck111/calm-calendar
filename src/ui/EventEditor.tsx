@@ -10,6 +10,7 @@ import { cx } from "./Button";
 import { EventForm } from "./EventForm";
 import { EventDetails } from "./EventDetails";
 import s from "./EventEditor.module.css";
+import { firstClick } from "./firstClick";
 import { useLayer } from "./layers";
 import { useBeside } from "./useBeside";
 
@@ -47,7 +48,7 @@ export const EventEditor = () => {
   const editable = !opened || writable.some((c) => c.id === opened.calendarId);
 
   return (
-    <div className={cx(s.backdrop, place !== null && s.clear)} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={cx(s.backdrop, place !== null && s.clear)} onMouseDown={(e) => e.target === e.currentTarget && firstClick(close)(e)}>
       <div
         ref={card}
         className={cx(s.dialog, place !== null && s.beside)}
@@ -59,7 +60,7 @@ export const EventEditor = () => {
         aria-describedby={viewed ? "event-title event-when" : undefined}
         style={{ "--c": eventColor(viewed ?? draft, calendar), ...place } as CSSProperties}
       >
-        {viewed ? <EventDetails event={viewed} editable={editable} /> : <EventForm />}
+        {viewed ? <EventDetails event={viewed} editable={editable} /> : <EventForm key={session} />}
       </div>
     </div>
   );
