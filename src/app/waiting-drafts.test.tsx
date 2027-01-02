@@ -176,3 +176,15 @@ it("goes with the sign-out of its account; an expired sign-in keeps it", async (
   await press("Close");
   expect(title()).toBe("Gym");
 });
+
+it.each([
+  ["Close", (detail: number) => fireEvent.click(form().getByRole("button", { name: "Close" }), { detail })],
+  ["the page beside the form", (detail: number) => fireEvent.mouseDown(screen.getByRole("dialog").parentElement!, { detail })],
+])("the second click of a double one on %s does not close the form that opened under it, a single one does", async (_, click) => {
+  await started();
+  await sent("Gym");
+  click(2);
+  expect(title()).toBe("Gym");
+  click(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

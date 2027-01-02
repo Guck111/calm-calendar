@@ -283,3 +283,33 @@ test.describe("a new event", () => {
     expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "DELETE"]);
   });
 });
+
+test("Ctrl+Enter in the widget while an event is typed: nothing typed is replaced, and both end in Google, also after a double click on Close", async ({ desktop, t }) => {
+  const main = await desktop.open();
+  const widget = await desktop.open("widget");
+  const title = dialog(main).getByPlaceholder(t.editor.titlePlaceholder);
+  const send = async (line: string) => {
+    await widget.getByRole("textbox").fill(line);
+    await widget.keyboard.press("Control+Enter");
+  };
+  await main.getByRole("button", { name: t.sidebar.create }).click();
+  await title.fill("Dinner with Anna");
+  await send("Gym 18:00");
+  await expect(dialog(main).getByText(t.editor.opensAfter("Gym")).first()).toBeVisible();
+  await expect(title).toHaveValue("Dinner with Anna");
+  await dialog(main).getByRole("button", { name: t.common.save }).click();
+  await expect(title).toHaveValue("Gym");
+  await expect(title).toBeFocused();
+  await title.fill("Gym with Kate");
+  await send("Haircut 19:00");
+  await dialog(main).getByRole("button", { name: t.common.close }).dblclick();
+  await expect(title).toHaveValue("Haircut");
+  await send("Shopping 20:00");
+  // beside the form
+  await main.mouse.dblclick(5, 5);
+  await expect(title).toHaveValue("Shopping");
+  await dialog(main).getByRole("button", { name: t.common.save }).click();
+  await expect(dialog(main)).toBeHidden();
+  expect((await desktop.titles(ME)).filter((made) => ["Dinner with Anna", "Shopping"].includes(made)).sort()).toEqual(["Dinner with Anna", "Shopping"]);
+  expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "POST"]);
+});

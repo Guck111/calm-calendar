@@ -223,6 +223,8 @@ export class Desktop {
     }
     if (command === "plugin:event|emit") return this.emit(String(args.event), args.payload);
     if (command === "ask_shown_windows") return this.tellShown();
+    // show_main in src-tauri/src/desktop.rs
+    if (command === "open_main") return args.date ? this.emit("open-date", { date: args.date }) : {};
     if (command === "quit_ready") {
       this.quitting?.waitsFor.delete(page);
       if (this.quitting?.waitsFor.size === 0) this.quitting.settled();
