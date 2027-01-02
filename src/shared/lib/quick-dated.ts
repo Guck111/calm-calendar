@@ -60,7 +60,7 @@ const WEEKDAY_DAYS = 7 * 5;
 const MONTH_DAYS = 62;
 
 /** "next Friday 13" said on Friday the 13th is another day */
-const NEXT = /^next\s/iu;
+const NEXT = /next/iu;
 
 const dayAhead = (now: Date, number: number, weekday?: number): Date | undefined =>
   Array.from({ length: weekday === undefined ? MONTH_DAYS : WEEKDAY_DAYS }, (_, i) => addDays(startOfDay(now), i)).find(
@@ -85,12 +85,13 @@ const datesIn = (text: string, { weekdays, on, number = NUMBER, dateWord, hasRan
 /** The event of a phrase with exactly one such day; null: it has none, or another day or number beside it */
 export const readDated = (phrase: string, lang: Lang, now: Date, read: (phrase: string) => QuickResult): QuickResult | null => {
   const words = WORDS[lang];
-  const [one, ...others] = words ? datesIn(withoutTags(phrase), words, now) : [];
-  if (!words || !one || others.length) return null;
+  if (!words) return null;
+  const [one, ...others] = datesIn(withoutTags(phrase), words, now);
+  if (!one || others.length) return null;
 
   const written = words.written(one.date.getDate(), one.date.getMonth() + 1);
   const result = read(`${phrase.slice(0, one.from)}${written}${tagsOf(phrase.slice(one.from, one.to))}${phrase.slice(one.to)}`);
-  if (result.allDay || result.start < now || /\d/u.test(result.title)) return null;
+  if (result.start < now || /\d/u.test(result.title)) return null;
   // a weekday left in the title is a second day
   return read(result.title).title === result.title ? result : null;
 };
