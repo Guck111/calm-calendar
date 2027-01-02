@@ -11,7 +11,7 @@ export type WholeWords = {
   /** the word for it; "this evening" is given to the parser with it, so where the hours have such a group it is one word */
   today: string;
   /** other words of a time: "pm", and the parts of the day where the hours have none */
-  otherTime?: string;
+  otherTime: string;
   /** a time counted from now; groups: n, minute, half; none of them: one hour */
   fromNow: string;
   /** with such a word in the phrase it is counted from another event: «через час после еды» */

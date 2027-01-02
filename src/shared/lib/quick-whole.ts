@@ -102,7 +102,7 @@ const namesDay = (phrase: string, today: RegExp, now: Date, read: Read): boolean
 
 /** Words of another time: a part of the day, "pm", "in 30 min" */
 const hasTimeWords = (text: string, words: WholeWords, lang: Lang): boolean =>
-  pattern([...words.parts.map(([said]) => said), words.otherTime, words.fromNow].filter(Boolean).join("|"), lang).test(withoutTags(text));
+  pattern([...words.parts.map(([said]) => said), words.otherTime, words.fromNow].join("|"), lang).test(withoutTags(text));
 
 const clockOf = ({ h, m }: Expression): string => [h, m].map((n) => String(n).padStart(2, "0")).join(":");
 
