@@ -132,5 +132,5 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const result = read(replaced(text, one, clockOf(one)));
   if (!one.moment) return result.start < now ? null : result;
   const length = (result.end.getTime() - result.start.getTime()) / MINUTE;
-  return { ...result, start: one.moment, end: addMinutes(one.moment, length) };
+  return { ...result, start: one.moment, end: addMinutes(one.moment, length), isFromNow: true };
 };

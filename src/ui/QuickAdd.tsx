@@ -4,7 +4,7 @@ import { $quickError, $quickLine, $quickSaving, quickFailed, quickMayBeAdded, qu
 import { t } from "@/shared/i18n";
 import { toAppError } from "@/shared/api/bridge";
 import type { EventDraft } from "@/shared/api/types";
-import { hasValidQuickDate, isCountedFromNow, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "@/shared/lib/quick";
+import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "@/shared/lib/quick";
 import { cx } from "./Button";
 import { Sparkle } from "./icons";
 import s from "./QuickAdd.module.css";
@@ -48,9 +48,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
 
   const submit = async (expand: boolean) => {
     if (!shown || busy) return;
-    const now = new Date();
     // "in 30 min" is from this Enter; any other line is added at the time the hint has shown
-    const result = !sent && isCountedFromNow(trimmed, now, calendars) ? parseQuick(trimmed, now, calendars) : shown;
+    const result = !sent && shown.isFromNow ? parseQuick(trimmed, new Date(), calendars) : shown;
     // the form too: with no list yet, a calendar named in the line would be lost
     if (!fallback) {
       setError(t.errors.noWritableCalendar);

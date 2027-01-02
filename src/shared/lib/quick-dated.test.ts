@@ -39,6 +39,8 @@ describe("quick add: a weekday with its day of the month", () => {
     ["pt", "reunião dia 9 às 14h", "Reunião", at(9, 14)],
     ["pt", "reunião dia 9 as 14", "Reunião", at(9, 14)],
     ["pt", "reunião dia 9 a 14h", "Reunião", at(9, 14)],
+    ["pt", "consulta dia 9 à 1 da tarde", "Consulta", at(9, 13)],
+    ["pt", "consulta dia 9 à 1.30 da tarde", "Consulta", at(9, 13, 30)],
     ["pt", "reunião dia 9 a 14 horas", "Reunião", at(9, 14)],
     ["pt", "reunião dia 9 à 14:30", "Reunião", at(9, 14, 30)],
     ["pt", "próxima sexta dia 13 às 14h reunião", "Reunião", at(13, 14)],

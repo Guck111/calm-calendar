@@ -60,6 +60,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["en", "at 7 tomorrow evening: gym", "Gym", at(5, 19)],
     ["en", "dinner at 7 tomorrow evening?", "Dinner", at(5, 19)],
     ["en", "dinner at 7 tomorrow evening for 2 hours", "Dinner", at(5, 19), at(5, 21)],
+    ["en", "dinner at 7 tomorrow evening for half an hour", "Dinner", at(5, 19), at(5, 19, 30)],
     ["en", "dinner at 7 tomorrow evening 90 min", "Dinner", at(5, 19), at(5, 20, 30)],
     ["es", "mañana por la tarde a las 5 dentista", "Dentista", at(5, 17)],
     ["es", "mañana por la tarde a las 5 y media dentista", "Dentista", at(5, 17, 30)],
@@ -72,6 +73,10 @@ describe("quick add: an hour with its part of the day", () => {
     ["fr", "demain soir à 8h moins le quart cinéma", "Cinéma", at(5, 19, 45)],
     ["pt", "amanhã à tarde às 5 menos um quarto dentista", "Dentista", at(5, 16, 45)],
     ["pt", "amanhã à tarde às 5 e meia dentista", "Dentista", at(5, 17, 30)],
+    // half an hour long
+    ["pt", "amanhã à tarde às 5:15 e meia hora livre", "Livre", at(5, 17, 15), at(5, 17, 45)],
+    ["pt", "amanhã à tarde às 5h15 e meia hora livre", "Livre", at(5, 17, 15), at(5, 17, 45)],
+    ["pt", "amanhã à tarde às 5 e meia hora livre", "Livre", at(5, 17), at(5, 17, 30)],
     ["pt", "amanhã à tarde às 5 e quarto dentista", "Dentista", at(5, 17, 15)],
     ["es", "mañana por la tarde a las 5 p. m. dentista", "Dentista", at(5, 17)],
     ["es", "mañana por la mañana a las 9 a. m. dentista", "Dentista", at(5, 9)],

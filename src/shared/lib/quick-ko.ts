@@ -519,14 +519,14 @@ const nearPart = (text: string): string | undefined => {
 };
 
 /** What a phrase says about when; length — in minutes, when the phrase gives the end */
-type When = DateHit & { time: Hit; length?: number };
+type When = DateHit & { time: Hit; length?: number; isFromNow?: boolean };
 
 /** «30분 후», «두 시간 뒤»: from this minute on */
 const parseLater = (cut: Cut, now: Date): When | null => {
   const later = cut.take(LATER);
   if (!later) return null;
   const at = addMinutes(now, minutesOf(later[1]));
-  return { date: startOfDay(at), time: { h: at.getHours(), m: at.getMinutes() } };
+  return { date: startOfDay(at), time: { h: at.getHours(), m: at.getMinutes() }, isFromNow: true };
 };
 
 /** The start of a range that may lack its day: «내일 오후 3시부터», «정오부터». Without a day «에서» may also be a move:
@@ -590,7 +590,7 @@ export const parseQuickKo = (input: string, now: Date, calendars: QuickCalendar[
   // «3분 스피치 준비» without a time is a title
   const length = time && when?.length === undefined ? cut.take(LENGTH) : null;
   const afterMidnight = time !== null && time.h >= 24;
-  const result = assemble(
+  const assembled = assemble(
     {
       title: cleanTitle(cut.text),
       date: days && addDays(days.date, afterMidnight ? 1 : 0),
@@ -600,6 +600,7 @@ export const parseQuickKo = (input: string, now: Date, calendars: QuickCalendar[
     },
     now,
   );
+  const result = { ...assembled, isFromNow: when?.isFromNow };
   // «12월 24일부터 26일까지» ends with the 26th; with a time, at that time of the 26th
   return days?.last ? { ...result, end: addDays(result.end, daysBetween(days.date, days.last)) } : result;
 };

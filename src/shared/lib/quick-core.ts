@@ -12,6 +12,8 @@ export type QuickResult = {
   allDay: boolean;
   calendarId?: string;
   location?: string;
+  /** "call in 30 min": later the same phrase is another time */
+  isFromNow?: boolean;
 };
 
 export type TimeRange = { h: number; m: number; endH?: number; endM?: number };

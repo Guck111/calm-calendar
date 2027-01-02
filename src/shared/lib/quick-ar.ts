@@ -91,11 +91,13 @@ const clockOf = (said: string, hour: string, half?: string, quarter?: string): s
 };
 
 const AFTERNOON = /بعد\s+الظهر/u;
+/** «9 صباحا» */
+const MORNING_HOUR = new RegExp(`\\d\\s*(?:${AM})(?![\\p{L}\\p{M}])`, "u");
 
 export const parseQuickAr = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
   const digits = DUALS.reduce((s, [r, to]) => s.replace(r, to), input);
   const text = (AFTERNOON.test(digits) ? digits.replace(PAST, clockOf) : digits).replace(AFTERNOON_FIRST, "$2 $1");
   const result = parse(text, now, calendars);
   // the afternoon is left beside an hour it does not touch: that hour would be at night
-  return !result.allDay && result.start.getHours() < 12 && AFTERNOON.test(result.title) ? parseWithNoon(text, now, calendars) : result;
+  return !result.allDay && result.start.getHours() < 12 && !MORNING_HOUR.test(text) && AFTERNOON.test(result.title) ? parseWithNoon(text, now, calendars) : result;
 };

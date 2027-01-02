@@ -21,8 +21,8 @@ export type WholeWords = {
 };
 
 const H = "(?<h>\\d{1,2})(?:[:.h](?<m>[0-5]\\d))?";
-/** «a las 5 y media», «y cuarto», «menos cuarto» */
-const inWords = (half: string, quarter: string, quarterTo: string): string => `(?:\\s+(?:(?<half>${half})|(?<quarter>${quarter})|(?<quarterTo>${quarterTo})))?`;
+/** «a las 5 y media», «y cuarto», «menos cuarto». Not after minutes in digits, and «y media hora» is a length */
+const inWords = (half: string, quarter: string, quarterTo: string): string => `(?:(?<![:.h]\\d{2}\\s*(?:h\\p{L}*)?)\\s+(?:(?<half>${half})(?![-\\s]+h(?:ora|eure))|(?<quarter>${quarter})|(?<quarterTo>${quarterTo})))?`;
 
 /** not in "Check-in 30 min" */
 const fromNow = (before: string, minute: string, hour: string, rest: string): string =>
@@ -110,7 +110,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
       `${EN_THIS},?\\s+${EN_HOUR}`,
       `${EN_HOUR}\\s+(?<today>this)\\s+${EN_PART}`,
       // only at the end or before a length: "at 10 Friday Night shift"
-      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?]|(?:for\\s+)?\\d|$))`,
+      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?]|(?:for\\s+)?(?:\\d|(?:half\\s+)?an\\s+hour)|$))`,
       `${EN_HOUR}\\s+in\\s+the\\s+(?<part>morning|afternoon|evening)`,
       // only at the end: "at 10 at Night Market"
       `${EN_HOUR}\\s+at\\s+(?<part>night)(?=\\s*$)`,

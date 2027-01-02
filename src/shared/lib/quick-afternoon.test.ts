@@ -45,6 +45,8 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["ar", "غدا الساعة 4 إلا ربعا بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 45), end: at(5, 16, 45) }],
   ["ar", "غدا الساعة 1 إلا ربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 12, 45), end: at(5, 13, 45) }],
   ["ar", "غدا بعد الظهر الساعة 3 ونصف اجتماع", { title: "اجتماع", start: at(5, 15, 30), end: at(5, 16, 30) }],
+  // the hour has a part of the day of its own
+  ["ar", "غدا الساعة 9 صباحا التحضير لاجتماع بعد الظهر", { title: "التحضير لاجتماع بعد الظهر", start: at(5, 9), end: at(5, 10) }],
   // an hour of 24 is the one that is said
   ["ar", "غدا الساعة 15:00 اجتماع بعد الظهر", { title: "اجتماع بعد الظهر", start: at(5, 15), end: at(5, 16) }],
   ["ar", "غدا الساعة 4 العصر اجتماع", { title: "اجتماع", start: at(5, 16), end: at(5, 17) }],

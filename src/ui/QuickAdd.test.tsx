@@ -146,6 +146,16 @@ describe("quick add", () => {
     expect(ctrlKey ? onExpand : onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: "Call", startDate: "2026-11-04", startTime: "19:10", endTime: "20:10" }));
   });
 
+  it("a time counted from now is counted from Enter in Korean too, in the night the clock goes back", async () => {
+    const moment = new Date(2026, 9, 25, 1, 30);
+    vi.setSystemTime(moment);
+    const { input, onCreate } = show();
+    type(input, "30분 후 회의");
+    vi.setSystemTime(new Date(moment.getTime() + 59 * 60_000));
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ startTime: "02:59" })));
+  });
+
   it("any other time is the one of the hint, also when its words mean another day by now", async () => {
     const { input, onCreate } = show();
     type(input, "18:30 call");

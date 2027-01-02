@@ -37,8 +37,8 @@ const IN = "[уўв]";
 const NUMBER = "(\\d{1,2})";
 /** «cada dia», «segundo día» */
 const OTHER_DAY = "(?<!(?:cada|segundo)\\s+)";
-/** «férias dia 9 a 14» is to the 14th: with no «s» the hour has a mark of its own, «a 14h», «a 14:30» */
-const PT_AT = "[àa]s|[àa](?=\\s+\\d{1,2}(?:\\s*h(?:r?s|oras?)?(?!\\p{L})|:\\d))";
+/** «férias dia 9 a 14» is to the 14th: with no «s» the hour has a mark of its own, «a 14h», «a 14:30», «à 1 da tarde» */
+const PT_AT = "[àa]s|[àa](?=\\s+\\d{1,2}(?:\\s*h(?:r?s|oras?)?(?!\\p{L})|[:.]\\d|\\s+da\\s+(?:manh[ãa]|tarde|noite)))";
 const slashed = (day: number, month: number) => `${day}/${month}`;
 const dotted = (day: number, month: number) => `${day}.${month}`;
 
