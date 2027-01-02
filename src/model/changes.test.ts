@@ -1101,6 +1101,38 @@ describe("an event", () => {
       expect(at(app)).toEqual([["Lunch", 12, TEAM, [45], true]]);
     });
 
+    it("the answer came never, and the next save was refused: Cancel shows the reminder of that calendar", async () => {
+      const app = await started();
+      const { editor } = app;
+      const error = () => vi.waitFor(() => expect(editor.$editorError.getState()).not.toBeNull());
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      editor.draftChanged({ calendarId: TEAM });
+      lost = ({ path }) => path.endsWith("/move");
+      editor.saveClicked();
+      await error();
+      lost = () => false;
+      refused = ({ method }) => (method === "PATCH" ? NO : undefined);
+      editor.saveClicked();
+      await vi.waitFor(() => expect(editor.$busy.getState()).toBe(false));
+      await error();
+      editor.editCancelled();
+      expect(editor.$draft.getState()).toMatchObject({ calendarId: TEAM, reminders: "default" });
+    });
+
+    it("and opened again before the answers: its card has its own reminder", async () => {
+      const app = await started();
+      const { editor } = app;
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      editor.draftChanged({ calendarId: TEAM });
+      editor.saveClicked();
+      editor.editorClosed();
+      editor.eventOpened(app.find("Lunch", 10));
+      await wait();
+      expect(editor.$opened.getState()).toMatchObject({ calendarId: TEAM, reminders: [45] });
+    });
+
     it("that another account has too: it is there for both", async () => {
       mocks.accounts = [ME, WORK];
       const app = await started();
