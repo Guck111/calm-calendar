@@ -54,7 +54,7 @@ const $toldCutOff = combine($cutOff, $told, (cutOff, told) => cutOff.filter(({ i
 export const $hasUnseen = $toldCutOff.map((cutOff) => cutOff.some(({ toldAt }) => !toldAt));
 /** a press of the pointer or a key in the window: one in the tray gets none */
 export const windowUsed = createEvent();
-sample({ clock: windowUsed, source: $toldCutOff, target: linesSeen });
+sample({ clock: windowUsed, filter: $hasUnseen, target: linesSeen });
 
 type UnsentRow = { id: string; title: string; when: string; text: string; isRefused: boolean; /** gone from one account, it cannot be put back whole */ canReturn: boolean; isSending: boolean };
 type EndedRow = { id: string; text: string };

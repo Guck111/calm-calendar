@@ -24,7 +24,7 @@ export const cutOffFound = foundAny.map((changes) => changes.filter(isKeptChange
 const eraseFx = createEffect((ids: string[]) => writeMine([], ids));
 /** The lines that were there while the person used the window. The days a line stays are counted from then: it may have been
  *  cut off long before the next start */
-export const linesSeen = createEvent<KeptChange[]>();
+export const linesSeen = createEvent();
 const noteSeenFx = createEffect((changes: KeptChange[]) => writeMine(changes, []));
 
 /** several changes of one event are one line */
@@ -48,8 +48,7 @@ export const $cutOff = $found.map((found) => [...new Map(found.flatMap(({ change
 sample({
   clock: linesSeen,
   source: $found,
-  fn: (found, seen) => found.flatMap(({ change, leaves }) =>
-    (leaves || change.toldAt || !seen.some((one) => eventOf(one) === eventOf(change)) ? [] : [{ ...change, toldAt: Date.now() }])),
+  fn: (found) => found.flatMap(({ change, leaves }) => (leaves || change.toldAt ? [] : [{ ...change, toldAt: Date.now() }])),
   target: noteSeenFx,
 });
 
