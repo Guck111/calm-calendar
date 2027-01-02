@@ -79,18 +79,16 @@ const AFTERNOON_FIRST = new RegExp(
 
 /** «الساعة 3 والنصف», «والربع», «إلا ربعا»: half past three, a quarter past, a quarter to. Only in a line of the afternoon: the
  *  words of night and noon add twelve hours to any hour, and «1 والنصف ليلا» would be at 13:30 */
-const PAST = /(?<=(?<![\p{L}\p{M}])الساع[ةه]\s+)(\d{1,2})\s+(?:(و(?:ال)?نصف)|(و(?:ال)?ربع)|[إا]لا\s+(?:ال)?ربع(?:اً|ًا|ا|ً)?)(?![\p{L}\p{M}])/gu;
+const PAST = /(?<=(?<![\p{L}\p{M}])الساع[ةه]\s)([1-9]\d?)\s(?:(و(?:ال)?نصف)|(و(?:ال)?ربع)|[إا]لا\s(?:ال)?ربع(?:اً|ًا|ا|ً)?)(?![\p{L}\p{M}])/gu;
 
 const clockOf = (said: string, hour: string, half?: string, quarter?: string): string => {
-  const h = Number(hour);
-  if (h < 1 || h > 12) return said;
-  if (half) return `${h}:30`;
-  if (quarter) return `${h}:15`;
+  if (half) return `${hour}:30`;
+  if (quarter) return `${hour}:15`;
   // 11:45 is in another half of the day than twelve
-  return h === 12 ? said : `${h === 1 ? 12 : h - 1}:45`;
+  return hour === "12" ? said : `${Number(hour) - 1}:45`;
 };
 
-const AFTERNOON = /بعد\s+الظهر/u;
+const AFTERNOON = /بعد\sالظهر/u;
 /** «9 صباحا» */
 const MORNING_HOUR = new RegExp(`\\d\\s*(?:${AM})(?![\\p{L}\\p{M}])`, "u");
 

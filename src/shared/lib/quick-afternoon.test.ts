@@ -41,6 +41,9 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["ar", "غدا الساعة 3 بعد الظهر", { title: "", start: at(5, 15), end: at(5, 16) }],
   ["ar", "من 2 إلى 4 بعد الظهر اجتماع غدا", { title: "اجتماع", start: at(5, 14), end: at(5, 16) }],
   ["ar", "غدا الساعة 3 والنصف بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 30), end: at(5, 16, 30) }],
+  ["ar", "غدا الساعة 3 وربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 15), end: at(5, 16, 15) }],
+  ["ar", "غدا الساعة 12 والنصف بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 12, 30), end: at(5, 13, 30) }],
+  ["ar", "غدا الساعة 12:30 اجتماع بعد الظهر", { title: "اجتماع بعد الظهر", start: at(5, 12, 30), end: at(5, 13, 30) }],
   ["ar", "غدا الساعة 3 والربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 15), end: at(5, 16, 15) }],
   ["ar", "غدا الساعة 4 إلا ربعا بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 45), end: at(5, 16, 45) }],
   ["ar", "غدا الساعة 1 إلا ربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 12, 45), end: at(5, 13, 45) }],
@@ -117,7 +120,12 @@ it("quick add in Chinese: an evening party of a name that ends in «明» stays 
   expect(parseQuick("周五小明晚会", now, [], "zh")).toMatchObject({ title: "小明晚会", start: at(6, 0), allDay: true });
 });
 
-it.each(["غدا بعد الظهر في الساعة 3 اجتماع", "غدا بعد الظهر، الساعة 3 اجتماع", "غدا وبعد الظهر الساعة 3 اجتماع", "غدا 3 والنصف بعد الظهر اجتماع"])(
+it("quick add in Arabic: the noon is taken out of the line, as up to 0.22.3", () => {
+  expect(parseQuick("غدا بعد الظهر في الساعة 3 اجتماع", now, [], "ar").title).toBe("بعد في الساعة 3 اجتماع");
+});
+
+// in the first one «ص» begins a word and is not "a. m."
+it.each(["غدا الساعة 3 صيانة بعد الظهر", "غدا بعد الظهر في الساعة 3 اجتماع", "غدا بعد الظهر، الساعة 3 اجتماع", "غدا وبعد الظهر الساعة 3 اجتماع", "غدا 3 والنصف بعد الظهر اجتماع"])(
   "quick add in Arabic: the hour of «%s», which the afternoon does not touch, is not at night",
   (phrase) => {
     expect(parseQuick(phrase, now, [], "ar")).toMatchObject({ start: at(5, 12), allDay: false });
