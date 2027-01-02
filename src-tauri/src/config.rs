@@ -235,8 +235,59 @@ fn never_ran(dir: &Path) -> bool {
     [ACCOUNTS_FILE, LEGACY_ACCOUNT_FILE].iter().all(|file| matches!(dir.join(file).try_exists(), Ok(false)))
 }
 
+/// Settings in a file of their own
+trait Saved: Default + Serialize + DeserializeOwned {
+    const FILE: &'static str;
+
+    /// What a value that cannot be read becomes, and the settings of a file that is no JSON any more
+    fn lost() -> Self {
+        Self::default()
+    }
+}
+
+/// From a damaged file every value that can be read. An error when the file itself was not read: it says nothing of
+/// what the person chose, so nothing may be written over it
+#[track_caller]
+fn read<T: Saved>(dir: &Path) -> Result<T> {
+    match std::fs::read(dir.join(T::FILE)) {
+        Ok(text) => Ok(readable(&text)),
+        // no file yet: nothing was chosen, the defaults hold
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
+        Err(e) => Err(Error::unavailable(e.to_string())),
+    }
+}
+
+/// Every value that can be read stays, a name that is not known is passed over
+fn readable<T: Saved>(text: &[u8]) -> T {
+    let Ok(mut entries) = serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(text) else { return T::lost() };
+    let lost = serde_json::to_value(T::lost()).unwrap_or_default();
+    for (name, value) in &mut entries {
+        if serde_json::from_value::<T>(serde_json::json!({ name: &*value })).is_err() {
+            *value = lost[name].clone();
+        }
+    }
+    serde_json::from_value(entries.into()).unwrap_or_else(|_| T::lost())
+}
+
+fn load<T: Saved>(dir: Result<PathBuf>) -> T {
+    dir.and_then(|dir| read(&dir)).unwrap_or_else(|_| T::lost())
+}
+
+/// Reads the settings, changes them and writes them back under one lock: two settings changed at once are both kept.
+/// A change that returns an error saves nothing. Returns the settings as saved
+#[track_caller]
+fn update<T: Saved>(dir: &Path, change: impl FnOnce(&mut T) -> Result<()>) -> Result<T> {
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut settings = read(dir)?;
+    change(&mut settings)?;
+    write_json(dir, T::FILE, &settings)?;
+    Ok(settings)
+}
+
 /// Widget window settings: whether it's shown and whether it stays on top
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct WidgetSettings {
     pub visible: bool,
     pub on_top: bool,
@@ -255,12 +306,24 @@ impl Default for WidgetSettings {
     }
 }
 
-pub fn load_widget(app: &AppHandle) -> WidgetSettings {
-    config_dir(app).ok().and_then(|d| read_json(&d, WIDGET_FILE)).unwrap_or_default()
+impl Saved for WidgetSettings {
+    const FILE: &'static str = WIDGET_FILE;
 }
 
-pub fn save_widget(app: &AppHandle, settings: WidgetSettings) -> Result<()> {
-    write_json(&config_dir(app)?, WIDGET_FILE, &settings)
+pub fn load_widget(app: &AppHandle) -> WidgetSettings {
+    load(config_dir(app))
+}
+
+/// Saves only what is passed
+pub fn update_widget(app: &AppHandle, visible: Option<bool>, on_top: Option<bool>) -> Result<WidgetSettings> {
+    update_widget_in(&config_dir(app)?, visible, on_top)
+}
+
+fn update_widget_in(dir: &Path, visible: Option<bool>, on_top: Option<bool>) -> Result<WidgetSettings> {
+    update(dir, |widget: &mut WidgetSettings| {
+        *widget = widget.changed(visible, on_top);
+        Ok(())
+    })
 }
 
 /// Prominent reminder: a window on top of all windows a minute before the event starts
@@ -276,7 +339,7 @@ pub enum AlertMode {
 }
 
 /// Shared appearance settings
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub glass: bool,
@@ -346,11 +409,6 @@ impl Settings {
     pub fn main_glass(&self) -> bool {
         self.glass && !self.solid_main
     }
-
-    /// The same settings with the "Send anonymous usage statistics" switch set
-    pub fn with_usage_stats(self, usage_stats: bool) -> Self {
-        Self { usage_stats, ..self }
-    }
 }
 
 impl Default for Settings {
@@ -372,8 +430,22 @@ impl Default for Settings {
     }
 }
 
+/// A choice to send no statistics must not turn into sending, nor hidden titles into shown ones
+impl Saved for Settings {
+    const FILE: &'static str = SETTINGS_FILE;
+
+    fn lost() -> Self {
+        Self { usage_stats: false, private_notifications: true, ..Self::default() }
+    }
+}
+
+/// An error when the file is there but was not read
+pub fn saved_settings(app: &AppHandle) -> Result<Settings> {
+    read(&config_dir(app)?)
+}
+
 pub fn load_settings(app: &AppHandle) -> Settings {
-    config_dir(app).map(|dir| read_settings(&dir)).unwrap_or_else(|_| unreadable_settings())
+    load(config_dir(app))
 }
 
 /// The "Send anonymous usage statistics" switch
@@ -381,34 +453,8 @@ pub fn usage_stats_on(app: &AppHandle) -> bool {
     load_settings(app).usage_stats
 }
 
-/// A settings file that exists but cannot be read gives the defaults with statistics off: a choice to send
-/// nothing must not turn into sending, also when another setting is saved over the damaged file
-fn unreadable_settings() -> Settings {
-    Settings::default().with_usage_stats(false)
-}
-
-fn read_settings(dir: &Path) -> Settings {
-    match std::fs::read_to_string(dir.join(SETTINGS_FILE)) {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| unreadable_settings()),
-        // no settings file yet: nothing was chosen, the defaults hold
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
-        Err(_) => unreadable_settings(),
-    }
-}
-
-/// Reads the settings, changes them and writes them back under one lock: two settings changed at once are both kept.
-/// A change that returns an error saves nothing. Returns the settings as saved
 pub fn update_settings(app: &AppHandle, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
-    update_settings_in(&config_dir(app)?, change)
-}
-
-fn update_settings_in(dir: &Path, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
-    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    let mut settings = read_settings(dir);
-    change(&mut settings)?;
-    write_json(dir, SETTINGS_FILE, &settings)?;
-    Ok(settings)
+    update(&config_dir(app)?, change)
 }
 
 #[cfg(test)]
@@ -472,7 +518,7 @@ mod tests {
 
     impl crate::GlassStore for AppHandle<tauri::test::MockRuntime> {
         fn save_glass(&self, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
-            update_settings_in(&self.state::<PathBuf>(), change)
+            update(&self.state::<PathBuf>(), change)
         }
     }
 
@@ -536,52 +582,151 @@ mod tests {
         assert!(serde_json::to_string(&s).unwrap().contains(r#""usage_stats":false"#));
     }
 
-    #[test]
-    fn the_statistics_switch_changes_and_the_other_settings_stay() {
-        let mine = Settings { glass: false, alerts: AlertMode::Calls, ..Settings::default() };
-        let off = mine.with_usage_stats(false);
-        assert!(!off.usage_stats);
-        assert!(!off.glass);
-        assert_eq!(off.alerts, AlertMode::Calls);
-        let on = off.with_usage_stats(true);
-        assert!(on.usage_stats);
-        assert!(!on.glass);
-        assert_eq!(on.alerts, AlertMode::Calls);
+    fn read_settings(dir: &Path) -> Settings {
+        read(dir).unwrap()
     }
 
     #[test]
-    fn a_damaged_settings_file_never_turns_statistics_on() {
-        let dir = temp_dir("stats-switch");
-        let stats = |dir: &Path| read_settings(dir).usage_stats;
-        // nothing chosen yet
-        assert!(stats(&dir));
-        write_json(&dir, SETTINGS_FILE, &Settings::default()).unwrap();
-        assert!(stats(&dir));
-        write_json(&dir, SETTINGS_FILE, &Settings::default().with_usage_stats(false)).unwrap();
-        assert!(!stats(&dir));
-        std::fs::write(dir.join(SETTINGS_FILE), r#"{"glass":false}"#).unwrap();
-        assert!(stats(&dir));
-        std::fs::write(dir.join(SETTINGS_FILE), r#"{"usage_stats":fal"#).unwrap();
-        assert!(!stats(&dir));
-        std::fs::write(dir.join(SETTINGS_FILE), "").unwrap();
-        assert!(!stats(&dir));
+    fn a_damaged_settings_file_never_turns_statistics_on_nor_shows_hidden_titles() {
+        let dir = temp_dir("private-switches");
+        let switches = |text: &str| {
+            std::fs::write(dir.join(SETTINGS_FILE), text).unwrap();
+            let read = read_settings(&dir);
+            (read.usage_stats, read.private_notifications)
+        };
+        let nothing_chosen = read_settings(&dir);
+        assert_eq!((nothing_chosen.usage_stats, nothing_chosen.private_notifications), (true, false));
+        for (text, expected) in [
+            (r#"{"usage_stats":false,"private_notifications":true}"#, (false, true)),
+            // a whole file of a version that did not have them yet
+            (r#"{"glass":false}"#, (true, false)),
+            (r#"{"usage_stats":true,"private_notifications":false,"glass":7}"#, (true, false)),
+            (r#"{"usage_stats":7,"private_notifications":7}"#, (false, true)),
+            // a file of a newer version
+            (r#"{"usage_stats":true,"private_notifications":false,"new":7}"#, (true, false)),
+            (r#"{"usage_stats":true,"private_notifications":fal"#, (false, true)),
+            ("7", (false, true)),
+            ("[]", (false, true)),
+            ("", (false, true)),
+            ("\0\0\0\0", (false, true)),
+        ] {
+            assert_eq!(switches(text), expected, "{text}");
+        }
         // the file cannot be read at all: a folder stands in its place
-        let blocked = temp_dir("stats-switch-blocked");
+        let blocked = temp_dir("private-switches-blocked");
         std::fs::create_dir_all(blocked.join(SETTINGS_FILE)).unwrap();
-        assert!(!stats(&blocked));
+        let unread: Settings = load(Ok(blocked));
+        assert_eq!((unread.usage_stats, unread.private_notifications), (false, true));
     }
 
     #[test]
-    fn saving_another_setting_over_a_damaged_file_keeps_statistics_off() {
-        let dir = temp_dir("stats-damaged-save");
-        std::fs::write(dir.join(SETTINGS_FILE), r#"{"usage_stats":fal"#).unwrap();
-        // what set_glass and the other commands do: read everything, change one field, save
-        let read = read_settings(&dir);
-        assert!(read.glass && read.notifications, "the other settings fall back to their defaults");
-        write_json(&dir, SETTINGS_FILE, &Settings { glass: false, ..read }).unwrap();
-        let saved = read_settings(&dir);
-        assert!(!saved.glass);
-        assert!(!saved.usage_stats);
+    fn only_the_damaged_value_is_lost_also_when_another_one_is_saved() {
+        let dir = temp_dir("one-damaged");
+        let mine = Settings { glass: false, language: Some("ru".into()), alerts: AlertMode::Calls, sound: Sound::Chime, ..Settings::default() };
+        let whole = serde_json::to_string_pretty(&mine).unwrap();
+        for damaged in ["7", r#""calmly""#, r#"7, "new": {}"#] {
+            std::fs::write(dir.join(SETTINGS_FILE), whole.replace(r#""calls""#, damaged)).unwrap();
+            update(&dir, |s: &mut Settings| {
+                s.solid_main = false;
+                Ok(())
+            })
+            .unwrap();
+            let saved = serde_json::to_value(read_json::<Settings>(&dir, SETTINGS_FILE).unwrap()).unwrap();
+            let expected = Settings { alerts: AlertMode::Off, solid_main: false, ..mine.clone() };
+            assert_eq!(saved, serde_json::to_value(expected).unwrap(), "{damaged}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_value_does_not_change_what_an_old_file_without_a_setting_means() {
+        let dir = temp_dir("old-damaged");
+        for alerts in [r#""off""#, "7"] {
+            std::fs::write(dir.join(SETTINGS_FILE), format!(r#"{{"glass":true,"alerts":{alerts}}}"#)).unwrap();
+            assert!(read_settings(&dir).main_glass(), "{alerts}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_widget_file_loses_only_the_damaged_value() {
+        let dir = temp_dir("widget-damaged");
+        for (text, visible, on_top) in [
+            (r#"{"visible":false,"on_top":true}"#, false, true),
+            (r#"{"visible":false,"on_top":7}"#, false, false),
+            (r#"{"visible":7,"on_top":true}"#, true, true),
+            (r#"{"visible":false,"on_top":tr"#, true, false),
+            (r#"{"visible":false}"#, false, false),
+            ("", true, false),
+        ] {
+            std::fs::write(dir.join(WIDGET_FILE), text).unwrap();
+            assert_eq!(read::<WidgetSettings>(&dir).unwrap(), WidgetSettings { visible, on_top }, "{text}");
+        }
+        std::fs::write(dir.join(WIDGET_FILE), r#"{"visible":false,"on_top":7}"#).unwrap();
+        let shown = WidgetSettings { visible: false, on_top: true };
+        assert_eq!(update_widget_in(&dir, None, Some(true)).unwrap(), shown);
+        assert_eq!(read::<WidgetSettings>(&dir).unwrap(), shown);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn nothing_is_written_over_settings_that_another_program_keeps_from_being_read() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = temp_dir("locked-settings");
+        let mine = Settings { glass: false, usage_stats: false, ..Settings::default() };
+        write_json(&dir, SETTINGS_FILE, &mine).unwrap();
+        write_json(&dir, WIDGET_FILE, &WidgetSettings { visible: false, on_top: true }).unwrap();
+        let files = || [SETTINGS_FILE, WIDGET_FILE].map(|file| std::fs::read(dir.join(file)).unwrap());
+        let before = files();
+        // it may be renamed over, as a file held by a backup program
+        const SHARE_DELETE: u32 = 4;
+        let locks = [SETTINGS_FILE, WIDGET_FILE].map(|file| std::fs::OpenOptions::new().read(true).share_mode(SHARE_DELETE).open(dir.join(file)).unwrap());
+        assert!(matches!(update(&dir, |_: &mut Settings| Ok(())), Err(Error::Unavailable { .. })));
+        assert!(matches!(update_widget_in(&dir, Some(true), None), Err(Error::Unavailable { .. })));
+        drop(locks);
+        assert_eq!(files(), before);
+        assert_eq!(update_widget_in(&dir, Some(true), None).unwrap(), WidgetSettings { visible: true, on_top: true });
+    }
+
+    fn any_settings() -> impl proptest::strategy::Strategy<Value = Settings> {
+        use proptest::{option, prelude::*, sample::select};
+        let switches = (any::<bool>(), option::of(any::<bool>()), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>());
+        let lists = (
+            select(vec![AlertMode::Off, AlertMode::Calls, AlertMode::All]),
+            select(vec![Sound::Off, Sound::Windows, Sound::Custom]),
+            select(vec![Palette::Yellow, Palette::Violet]),
+        );
+        let texts = (option::of(select(vec!["ru", "en"])), option::of(select(QUICK_HOTKEYS.to_vec())), option::of(any::<String>()));
+        (switches, lists, texts).prop_map(|((glass, widget_glass, notifications, private_notifications, usage_stats, solid_main), (alerts, sound, tray_palette), (language, quick_hotkey, custom_sound))| Settings {
+            glass,
+            widget_glass,
+            notifications,
+            private_notifications,
+            language: language.map(str::to_owned),
+            alerts,
+            quick_hotkey: quick_hotkey.map(str::to_owned),
+            usage_stats,
+            sound,
+            custom_sound,
+            tray_palette,
+            solid_main,
+        })
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn only_the_values_that_cannot_be_read_are_lost(mine in any_settings(), damaged in proptest::collection::hash_set(0..12_usize, 0..12)) {
+            let mine = serde_json::to_value(mine).unwrap();
+            let lost = serde_json::to_value(Settings::lost()).unwrap();
+            let (mut file, mut expected) = (mine.clone(), mine);
+            let names: Vec<String> = file.as_object().unwrap().keys().cloned().collect();
+            proptest::prop_assert_eq!(names.len(), 12);
+            for name in damaged.into_iter().map(|at| &names[at]) {
+                file[name] = serde_json::json!([]);
+                expected[name] = lost[name].clone();
+            }
+            let dir = temp_dir("any-damaged");
+            write_json(&dir, SETTINGS_FILE, &file).unwrap();
+            proptest::prop_assert_eq!(serde_json::to_value(read_settings(&dir)).unwrap(), expected);
+        }
     }
 
     #[test]
@@ -591,7 +736,7 @@ mod tests {
             let dir = dir.clone();
             std::thread::spawn(move || {
                 for i in 0..200 {
-                    update_settings_in(&dir, |s| {
+                    update(&dir, |s: &mut Settings| {
                         let value = Some(format!("{field}{i}"));
                         if field == "lang" { s.language = value } else { s.quick_hotkey = value }
                         Ok(())
@@ -610,7 +755,7 @@ mod tests {
     #[test]
     fn a_refused_change_saves_nothing() {
         let dir = temp_dir("refused-change");
-        let refused = update_settings_in(&dir, |s| {
+        let refused = update(&dir, |s: &mut Settings| {
             s.glass = false;
             Err(Error::UnsupportedFile)
         });

@@ -13,7 +13,9 @@ exclude_globs = [
 # "replace <fn> -> ..." or "... in <fn>"
 exclude_re = [
   '^src/drive\.rs:.*(replace|in) (pick_file|upload)( |$)',
-  '^src/config\.rs:.*(replace|in) (<impl ConfigHome for AppHandle>::.*|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|is_first_run|load_widget|save_widget|load_settings|update_settings)( |$)',
+  '^src/config\.rs:.*(replace|in) (<impl ConfigHome for AppHandle>::.*|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|is_first_run|load_widget|update_widget|saved_settings|load_settings|update_settings)( |$)',
+  # the body is that very default
+  '^src/config\.rs:.*replace Saved::lost -> Self with Default::default\(\)$',
   '^src/google\.rs:.*(replace|in) (google_error|request)( |$)',
   '^src/i18n\.rs:.*(replace|in) (system_lang|current)( |$)',
   # what the person has chosen in Windows
