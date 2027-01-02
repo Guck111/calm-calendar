@@ -251,6 +251,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const places = new Map<string, string>();
   const away = new Set<string>();
   const cameBack = new Set<string>();
+  /** the copies an earlier deletion still waits for, though their meeting came back and was deleted again since */
+  const late = new Set<string>();
   const placeOf = ({ calendar, raw }: There) => [calendar, raw.id, JSON.stringify(raw.originalStartTime)].join(" ");
   /** chosen while the person saw the organizer's of that day: the meeting, not a copy that was left alone on the screen */
   const whole = new Set<string>();
@@ -267,20 +269,24 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const judgeSignOut = ({ gone, by, overtaken, followed }: Taken) => {
     if (by === "deletion" && !followed && !overtaken && lost.has(nameOf(gone))) wrong.add(`signed out, yet deleted: ${nameOf(gone)}`);
   };
+  /** An event that became another one and came back while the deletion waited, also when the person has edited it since, but
+   *  never when they have taken the deletion back */
+  const isCameBack = ({ gone, followed }: Taken, isSeen: boolean) =>
+    (cameBack.has(meetingOf(gone)) || (late.has(placeOf(gone)) && !isSeen)) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)));
   const world: World = googleOfTwo((deleted) => {
     const { gone, by, overtaken, followed } = deleted;
     judgeSignOut(deleted);
     if (by !== "deletion" || !world.shows(gone)) return;
     // the losses the rule leaves (section 7 of the design): a change in the split second between the read and the request; a
-    // copy in an account that did not answer when the person deleted; an event that became another one and came back while
-    // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
+    // copy in an account that did not answer when the person deleted; an event that came back (isCameBack)
     if (overtaken || (followed && (silent.has(meetingOf(gone)) || parted.has(gone.meeting)))) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
-    if (cameBack.has(meetingOf(gone)) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
+    const isSeen = app.sees().some((seen) => nameOf(seen) === nameOf(gone));
+    if (isCameBack(deleted, isSeen)) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
     if (kept.has(oneOf(gone))) wrong.add(`kept, yet deleted: ${nameOf(gone)}`);
     // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
-    else if (!(followed && pressed.has(oneOf(gone))) && app.sees().some((seen) => nameOf(seen) === nameOf(gone))) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
+    else if (!(followed && pressed.has(oneOf(gone))) && isSeen) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
   });
   /** what the last deletion took and no earlier one had */
   let lastChosen: string[] = [];
@@ -343,6 +349,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       // it does not wait then: tried once, it may come back on the screen
       if (world.isDiskFull) touched.add(s.meeting);
       lastChosen = chosen.map(oneOf).filter((it) => !pressed.has(it));
+      for (const e of chosen.filter(world.shows)) {
+        if (seen.has(nameOf(e))) late.delete(placeOf(e));
+        else if (cameBack.has(meetingOf(e))) late.add(placeOf(e));
+      }
       for (const e of chosen) {
         kept.delete(oneOf(e));
         lost.delete(nameOf(e));

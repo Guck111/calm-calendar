@@ -173,11 +173,12 @@ pub fn desktop_state(app: &AppHandle) -> DesktopState {
 /// Show or hide the widget, keep it on top or not: from the UI; the tray menu checkboxes follow.
 /// A choice that was not saved is logged and counted, and changes nothing on the screen
 pub fn set_widget(app: &AppHandle, visible: Option<bool>, on_top: Option<bool>) -> crate::error::Result<()> {
-    let settings = crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::update_widget(app, visible, on_top))?;
-    apply_widget(app, settings);
-    tray::check_widget(app, settings);
-    crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
-    Ok(())
+    let show = |settings| {
+        apply_widget(app, settings);
+        tray::check_widget(app, settings);
+        crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
+    };
+    crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::update_widget(app, visible, on_top, show))
 }
 
 /// Turns autostart on or off; returns what actually happened (it can be disabled

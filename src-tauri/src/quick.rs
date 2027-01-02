@@ -44,24 +44,14 @@ pub fn registered(app: &AppHandle) -> Option<&'static str> {
 /// and it is saved in settings so they show which one works. All taken, or the settings were not read — only a log record
 pub fn setup(app: &AppHandle) {
     let settings = crate::checked(app, crate::telemetry::Op::HotkeyRegister, "read the quick add shortcut", config::saved_settings(app));
-    if let Some(chosen) = settings.ok().and_then(|settings| settings.quick_hotkey) {
-        match config::pick_hotkey(&chosen, |hotkey| register(app, Some(hotkey))) {
-            Some(hotkey) if hotkey != chosen => {
-                log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");
-                let _ = crate::save_settings(app, |s| {
-                    s.quick_hotkey = Some(hotkey.to_owned());
-                    Ok(())
-                });
-            }
-            Some(_) => {}
-            None => crate::failed(
-                app,
-                crate::telemetry::Op::HotkeyRegister,
-                "quick add shortcut",
-                &crate::error::Error::other("every shortcut is taken".into()),
-            ),
-        }
-    }
+    let save = |hotkey: &str| {
+        let _ = crate::save_settings(app, |s| {
+            s.quick_hotkey = Some(hotkey.to_owned());
+            Ok(())
+        });
+    };
+    let started = config::start_hotkey(settings, |hotkey| register(app, Some(hotkey)), save);
+    let _ = crate::checked(app, crate::telemetry::Op::HotkeyRegister, "quick add shortcut", started);
     // development build only: `CALM_DEMO_QUICK=1` opens the window with the same code as the hotkey
     #[cfg(debug_assertions)]
     if std::env::var_os("CALM_DEMO_QUICK").is_some() {

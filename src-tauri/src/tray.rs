@@ -12,6 +12,7 @@ use tray_icon::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tray_icon::{TrayIcon, TrayIconBuilder};
 
 use crate::config::{self, WidgetSettings};
+use crate::error::Result;
 use crate::{autostart, desktop, i18n, store, tray_mark};
 
 /// Whose icon it is to Windows, which remembers by it that the person put the icon next to the clock. Without it that is
@@ -218,10 +219,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         "widget" | "on_top" => {
             let Some(check) = checked(|checks| if id == "widget" { checks.widget.clone() } else { checks.on_top.clone() }) else { return };
-            let on = check.is_checked();
-            if desktop::set_widget(app, (id == "widget").then_some(on), (id == "on_top").then_some(on)).is_err() {
-                check.set_checked(!on);
-            }
+            widget_clicked(id, check.is_checked(), |visible, on_top| desktop::set_widget(app, visible, on_top), |on| check.set_checked(on));
         }
         "autostart" => {
             // failed (e.g. autostart is disabled in Task Manager) — the checkbox reflects the actual state
@@ -230,6 +228,13 @@ fn on_menu(app: &AppHandle, id: &str) {
             }
         }
         _ => {}
+    }
+}
+
+/// Windows has changed the check already: it goes back when the choice was not saved
+fn widget_clicked(id: &str, on: bool, set: impl FnOnce(Option<bool>, Option<bool>) -> Result<()>, check: impl FnOnce(bool)) {
+    if set((id == "widget").then_some(on), (id == "on_top").then_some(on)).is_err() {
+        check(!on);
     }
 }
 
@@ -354,6 +359,21 @@ mod tests {
 
     const SHIPPED: u128 = 0xed9e96e4_78be_471b_9c5a_5893f3f61313;
     const MINUTE: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn a_click_changes_its_own_choice_and_the_check_goes_back_when_it_was_not_saved() {
+        for (id, on, asked) in [("widget", false, (Some(false), None)), ("on_top", true, (None, Some(true)))] {
+            for is_saved in [true, false] {
+                let (mut got, mut check) = (None, on);
+                let set = |visible, on_top| {
+                    got = Some((visible, on_top));
+                    if is_saved { Ok(()) } else { Err(crate::error::Error::other("not saved".into())) }
+                };
+                widget_clicked(id, on, set, |checked| check = checked);
+                assert_eq!((got, check), (Some(asked), on == is_saved), "{id}, saved: {is_saved}");
+            }
+        }
+    }
 
     #[test]
     fn only_the_store_build_names_its_icon_and_always_the_same() {
