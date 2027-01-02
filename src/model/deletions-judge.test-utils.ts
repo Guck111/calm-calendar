@@ -278,11 +278,12 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
     if (overtaken || (followed && (silent.has(meetingOf(gone)) || parted.has(gone.meeting)))) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
-    if ((cameBack.has(meetingOf(gone)) || late.has(placeOf(gone))) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
+    const isSeen = app.sees().some((seen) => nameOf(seen) === nameOf(gone));
+    if ((cameBack.has(meetingOf(gone)) || (late.has(placeOf(gone)) && !isSeen)) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
     if (kept.has(oneOf(gone))) wrong.add(`kept, yet deleted: ${nameOf(gone)}`);
     // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
-    else if (!(followed && pressed.has(oneOf(gone))) && app.sees().some((seen) => nameOf(seen) === nameOf(gone))) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
+    else if (!(followed && pressed.has(oneOf(gone))) && isSeen) wrong.add(`seen, yet deleted: ${nameOf(gone)}`);
   });
   /** what the last deletion took and no earlier one had */
   let lastChosen: string[] = [];

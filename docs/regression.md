@@ -539,7 +539,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
   6. Settings (its own window): the sections and the styles by arrows, a switch says on or off. Close: the focus is back in the calendar.
   7. Widget, tray agenda, quick add window, reminder window: Tab reaches every button, each says what it does.
 - Global quick add shortcut. Auto: `e2e/app/quick.app.mjs` "a shortcut from the list is registered".
-- A busy shortcut falls back to another. Auto: `src-tauri/src/config.rs` "hotkey_candidates_start_with_the_chosen_one".
+- A busy shortcut falls back to another. Auto: `src-tauri/src/config.rs` "hotkey_candidates_start_with_the_chosen_one", `src-tauri/src/config.rs` "at_the_start_the_chosen_hotkey_works_or_the_first_free_one_that_is_saved".
 - F10 and Alt alone do nothing. Auto: `src-tauri/src/system_menu.rs` "f10_or_alt_alone_does_not_open_the_system_menu".
 - Event commands in Ctrl+K. Auto: `e2e/ui/command-event.e2e.ts` "move to tomorrow", `e2e/ui/command-event.e2e.ts` "an hour later".
 - The global quick add shortcut works while another app is in front. Claude: WM_HOTKEY to the app's hotkey window.
