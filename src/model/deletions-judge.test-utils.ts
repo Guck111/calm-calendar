@@ -251,6 +251,8 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
   const places = new Map<string, string>();
   const away = new Set<string>();
   const cameBack = new Set<string>();
+  /** the copies an earlier deletion still waits for, though their meeting came back and was deleted again since */
+  const late = new Set<string>();
   const placeOf = ({ calendar, raw }: There) => [calendar, raw.id, JSON.stringify(raw.originalStartTime)].join(" ");
   /** chosen while the person saw the organizer's of that day: the meeting, not a copy that was left alone on the screen */
   const whole = new Set<string>();
@@ -276,7 +278,7 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
     // the deletion waited, also when the person has edited it since, but never when they have taken the deletion back
     if (overtaken || (followed && (silent.has(meetingOf(gone)) || parted.has(gone.meeting)))) return;
     if (away.has(placeOf(gone))) cameBack.add(meetingOf(gone));
-    if (cameBack.has(meetingOf(gone)) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
+    if ((cameBack.has(meetingOf(gone)) || late.has(placeOf(gone))) && kept.get(oneOf(gone)) !== "undo" && (followed || places.has(placeOf(gone)))) return void passed.add("came back");
     if (gone.account === B && whole.has(meetingOf(gone)) && world.present().some((e) => e.account === A && meetingOf(e) === meetingOf(gone))) wrong.add(`the meeting lives, its copy deleted: ${nameOf(gone)}`);
     if (kept.has(oneOf(gone))) wrong.add(`kept, yet deleted: ${nameOf(gone)}`);
     // a copy the deletion does not know of stays on the screen until Google takes it away after the organizer's
@@ -343,6 +345,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       // it does not wait then: tried once, it may come back on the screen
       if (world.isDiskFull) touched.add(s.meeting);
       lastChosen = chosen.map(oneOf).filter((it) => !pressed.has(it));
+      for (const e of chosen.filter(world.shows)) {
+        if (seen.has(nameOf(e))) late.delete(placeOf(e));
+        else if (cameBack.has(meetingOf(e))) late.add(placeOf(e));
+      }
       for (const e of chosen) {
         kept.delete(oneOf(e));
         lost.delete(nameOf(e));

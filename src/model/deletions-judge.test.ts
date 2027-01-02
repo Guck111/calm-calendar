@@ -362,6 +362,14 @@ describe("the judge of deletions", () => {
     expect(await judged([...steps, { does: "disk", isFull: true }, { does: "undo" }], theApp)).toEqual([]);
   });
 
+  // #578, met by CI on 2027-01-02: the day comes back before the guest's copy is asked for, and is deleted again meanwhile
+  it("lets the copy go by the first deletion, still on its way, when the day has come back and was deleted again", async () => {
+    const day4: Step = { does: "delete", meeting: "Standup", day: 4, of: A, following: false };
+    const passed = new Set<string>();
+    expect(await judged([day4, refresh, ok, { does: "phone", meeting: "Standup", change: "made a series" }, busy, day4, ok], theApp, passed)).toEqual([]);
+    expect([...passed]).toEqual(["came back"]);
+  });
+
   it.each<[string, Step[]]>([
     ["the guest's account, and the organizer's meeting still goes", [inA, outOfB, refresh, ok, ok]],
     ["the guest's account, and the meeting deleted anew and taken back stays", [inA, outOfB, { does: "undo" }, inA, { does: "undo" }, refresh, ok, ok]],
