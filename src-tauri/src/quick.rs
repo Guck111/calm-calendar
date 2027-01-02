@@ -35,6 +35,11 @@ pub fn register(app: &AppHandle, hotkey: Option<&str>) -> Result<()> {
     shortcuts.register(hotkey).map_err(|e| Error::other(format!("shortcut {hotkey}: {e}")))
 }
 
+/// The hotkey that works now: not always the one in the settings, which may be unread or not saved
+pub fn registered(app: &AppHandle) -> Option<&'static str> {
+    config::QUICK_HOTKEYS.into_iter().find(|hotkey| app.global_shortcut().is_registered(*hotkey))
+}
+
 /// At startup: the hotkey from settings. Taken by another program — the first free one from the list,
 /// and it is saved in settings so they show which one works. All taken, or the settings were not read — only a log record
 pub fn setup(app: &AppHandle) {

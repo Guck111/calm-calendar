@@ -349,7 +349,7 @@ fn hide_quick(app: AppHandle) {
 /// Taken by another program or not saved — an error, the setting doesn't change, the previous hotkey is restored
 #[tauri::command]
 fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
-    let previous = checked(&app, telemetry::Op::HotkeyRegister, "read the quick add shortcut", config::saved_settings(&app))?.quick_hotkey;
+    let previous = quick::registered(&app);
     let registered = checked(&app, telemetry::Op::HotkeyRegister, "quick add shortcut", quick::register(&app, hotkey.as_deref()));
     let saved = registered.and_then(|()| {
         save_settings(&app, |s| {
@@ -358,7 +358,7 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
         })
     });
     if saved.is_err() {
-        let _ = quick::register(&app, previous.as_deref());
+        let _ = quick::register(&app, previous);
     }
     saved.map(drop)
 }
