@@ -25,8 +25,8 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     dayOpened, draftSent, taskOpened, tasksPanelRequested, openTaskRequested, signInPanelRequested,
   ]);
 
-  /** the last draft shown, also one that came to the page before the calendar was on screen: Rust held it too */
-  const lastDraft = useRef<string>(null);
+  /** the drafts that came to the page, also before the calendar was on screen: Rust held the last of those too */
+  const taken = useRef(new Set<string>());
 
   useEffect(() => {
     const show = {
@@ -37,8 +37,8 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
         const { account } = splitRef(draft.calendarId);
         if ((account === DEMO) !== demo || isRemoved(account)) return;
         const text = JSON.stringify(sent);
-        if (fromRust && text === lastDraft.current) return;
-        lastDraft.current = text;
+        if (fromRust && taken.current.has(text)) return;
+        taken.current.add(text);
         openDay(fromDateKey(draft.startDate));
         sendDraft(draft);
       },
@@ -47,12 +47,12 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     } as Record<string, (payload: unknown, fromRust?: boolean) => void>;
     const requests = Object.entries(show);
     let closed = false;
-    /** what came to the page itself: what Rust held of the same kind is that, or older */
+    /** what came to the page itself: what Rust held of the same kind is that, or older. An older draft is no less typed: it opens too */
     const heard = new Set<string>();
     let unheard = requests.length;
     const takeHeld = async () => {
       const held = await invoke<Held[]>("take_held");
-      if (!closed) held.filter(({ name }) => !heard.has(name)).forEach(({ name, payload }) => show[name]?.(payload, true));
+      if (!closed) held.filter(({ name }) => name === "open-draft" || !heard.has(name)).forEach(({ name, payload }) => show[name]?.(payload, true));
     };
     // once every listener is there, so that nothing falls between the two
     const listening = () => {

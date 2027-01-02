@@ -837,7 +837,7 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("keeps to the draft that came to it while an older one was on its way from Rust", async () => {
+  it("keeps to what came to it while something older was on its way from Rust, and opens the older draft after the newer", async () => {
     let answer = (_: unknown) => {};
     mocks.invoke.mockImplementation((command) => new Promise((done) => (command === "take_held" ? (answer = done) : done(RUST[command]))));
     const scope = await signedInApp();
@@ -845,6 +845,15 @@ describe("messages from other windows", () => {
     send("open-draft", { ...DRAFT, title: "newer" });
     await act(async () => answer([{ name: "open-draft", payload: { ...DRAFT, title: "older" } }]));
     expect(scope.getState($draft)?.title).toBe("newer");
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(scope.getState($draft)?.title).toBe("older");
+    cleanup();
+
+    const days = await signedInApp();
+    show(days);
+    send("open-date", { date: "2026-11-25" });
+    await act(async () => answer([{ name: "open-date", payload: { date: "2026-11-20" } }]));
+    expect(days.getState($cursor)).toEqual(new Date(2026, 10, 25));
   });
 
   it("opens a draft once that came while the sign-in was still read, though Rust held it too", async () => {
@@ -853,11 +862,14 @@ describe("messages from other windows", () => {
     show(scope);
     await act(() => allSettled(scope));
     send("open-draft", DRAFT);
+    send("open-draft", { ...DRAFT, title: "Gym" });
     mocks.held = [{ name: "open-draft", payload: DRAFT }];
     await act(() => allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] } }));
     expect(mocks.held).toEqual([]);
     act(() => void allSettled(editorClosed, { scope }));
-    expect(calls).toHaveLength(1);
+    expect(scope.getState($draft)?.title).toBe("Gym");
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(calls).toHaveLength(2);
     expect(scope.getState($draft)).toBeNull();
   });
 
