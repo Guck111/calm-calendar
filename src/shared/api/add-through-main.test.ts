@@ -9,7 +9,7 @@ import type { AppError, EventDraft } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
-const bus = vi.hoisted(() => ({ inTauri: true, isMainGone: false, isRefused: false, listeners: new Map<string, Set<(payload: unknown) => void>>() }));
+const bus = vi.hoisted(() => ({ inTauri: true, isMainGone: false, isRefused: false, isUnheard: false, listeners: new Map<string, Set<(payload: unknown) => void>>() }));
 vi.mock("./bus", async (original) => ({
   ...(await original<object>()),
   get inTauri() {
@@ -17,6 +17,7 @@ vi.mock("./bus", async (original) => ({
   },
   broadcast: (name: string, payload: unknown) => {
     // a window that falls has said at once that it took the event
+    if (name === "event-told" && bus.isUnheard) return;
     if (name === "event-told" && bus.isMainGone && !(payload as { isTaken?: true }).isTaken) return;
     const sent = JSON.stringify(payload);
     queueMicrotask(() => bus.listeners.get(name)?.forEach((hear) => hear(JSON.parse(sent))));
@@ -52,7 +53,7 @@ const failure = async (adding: Promise<void>): Promise<AppError> => adding.then(
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-11T12:00:00Z"));
-  [google, fault, bus.inTauri, bus.isMainGone, bus.isRefused] = [new Map(), undefined, true, false, false];
+  [google, fault, bus.inTauri, bus.isMainGone, bus.isRefused, bus.isUnheard] = [new Map(), undefined, true, false, false, false];
   bus.listeners.clear();
   forgetMovesOfOthers([]);
   googleRequest.mockReset().mockImplementation(async (...request: [account: string, method: string, path: string, query: unknown, body?: Stored]) => {
@@ -114,11 +115,11 @@ describe("a new event from the widget or the quick add window", () => {
     expect(titles()).toEqual(["Lunch"]);
   });
 
-  it("nobody takes it in five seconds: it was not added, and the same line again is added once", async () => {
+  it("nobody answers in five seconds: it may have been added, and the same line again is one event", async () => {
     const first = failure(addThroughMain(line()));
     await vi.advanceTimersByTimeAsync(5_000);
     const error = await first;
-    expect(error).toMatchObject({ kind: "timeout", message: t.errors.createFailed });
+    expect(error).toMatchObject({ kind: "timeout", message: t.errors.mayBeAdded(t.errors.mainSilent) });
     expect(googleRequest).not.toHaveBeenCalled();
     openMain();
     const again = addThroughMain({ ...line(), ...error.draft });
@@ -127,7 +128,24 @@ describe("a new event from the widget or the quick add window", () => {
     expect(titles()).toEqual(["Lunch"]);
   });
 
-  it("nobody took it, and then Google refuses it: nothing was sent before, so only the reason is told", async () => {
+  it("it was added, but no answer was heard: the same line again, corrected in the form, is one event with the correction", async () => {
+    openMain();
+    bus.isUnheard = true;
+    const first = failure(addThroughMain(line()));
+    await vi.runAllTimersAsync();
+    const error = await first;
+    expect(error.message).toBe(t.errors.mayBeAdded(t.errors.mainSilent));
+    expect(titles()).toEqual(["Lunch"]);
+    bus.isUnheard = false;
+    const again = addThroughMain({ ...line(), ...error.draft });
+    await vi.runAllTimersAsync();
+    await again;
+    expect(titles()).toEqual(["Lunch"]);
+    await saveEvent({ ...line("Late lunch"), ...error.draft });
+    expect(titles()).toEqual(["Late lunch"]);
+  });
+
+  it("nobody answered, and then Google refuses it: the first try may still be there", async () => {
     const first = failure(addThroughMain(line()));
     await vi.advanceTimersByTimeAsync(5_000);
     const { draft } = await first;
@@ -135,10 +153,10 @@ describe("a new event from the widget or the quick add window", () => {
     fault = "refused";
     const second = failure(addThroughMain({ ...line(), ...draft }));
     await vi.runAllTimersAsync();
-    expect((await second).message).toBe(refused.message);
+    expect((await second).message).toBe(t.errors.mayBeAdded(refused.message));
   });
 
-  it.each([[3_000, ["Lunch"]], [3_001, []], [10_000, []]])("a main window busy for %i ms: what the person was told not to be added is not added later", async (ms, added) => {
+  it.each([[3_000, ["Lunch"]], [3_001, []], [10_000, []]])("a main window busy for %i ms: a request it comes to too late is not taken", async (ms, added) => {
     openMain(ms);
     const adding = addThroughMain(line()).then(() => true, () => false);
     await vi.runAllTimersAsync();
@@ -146,20 +164,24 @@ describe("a new event from the widget or the quick add window", () => {
     expect(titles()).toEqual(added);
   });
 
-  it("the answers cannot be heard: nothing is added, as the person is told", async () => {
+  it("the answers cannot be heard: nothing is asked for, the person is told at once, and the form has nothing to take out of Google", async () => {
     openMain();
     bus.isRefused = true;
     const adding = failure(addThroughMain(line()));
-    await vi.runAllTimersAsync();
-    expect((await adding).message).toBe(t.errors.createFailed);
+    await vi.advanceTimersByTimeAsync(10);
+    const error = await adding;
+    expect(error).toMatchObject({ kind: "timeout", message: t.errors.createFailed });
     expect(titles()).toEqual([]);
+    googleRequest.mockClear();
+    await saveEvent({ ...line(), ...error.draft, calendarId: calendarRef("me@example.com", "work") });
+    expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["POST"]);
   });
 
   it("the clock is set back while the main window is busy: a request the person was told of as lost is not taken", async () => {
     openMain(10_000);
     const adding = failure(addThroughMain(line()));
     await vi.advanceTimersByTimeAsync(5_000);
-    expect((await adding).message).toBe(t.errors.createFailed);
+    expect((await adding).message).toBe(t.errors.mayBeAdded(t.errors.mainSilent));
     vi.setSystemTime(Date.now() - 3_600_000);
     await vi.runAllTimersAsync();
     expect(titles()).toEqual([]);
@@ -190,6 +212,18 @@ describe("a new event from the widget or the quick add window", () => {
     expect((await second).message).toBe(t.errors.mayBeAdded(t.errors.mainSilent));
   });
 
+  it("an answer was lost, and then the answers cannot be heard: the first event may still be there", async () => {
+    openMain();
+    fault = "lost";
+    const first = failure(addThroughMain(line()));
+    await vi.advanceTimersByTimeAsync(10);
+    const { draft } = await first;
+    bus.isRefused = true;
+    const second = failure(addThroughMain({ ...line(), ...draft }));
+    await vi.runAllTimersAsync();
+    expect((await second).message).toBe(t.errors.mayBeAdded(t.errors.mainSilent));
+  });
+
   it("whatever is lost, late or refused: one line is one event, and what was said not to be added is not there", async () => {
     let seed = 5;
     const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
@@ -204,8 +238,9 @@ describe("a new event from the widget or the quick add window", () => {
         fault = pick<typeof fault>([undefined, "lost", "refused"]);
         const isMainThere = pick([true, true, false]);
         bus.isMainGone = pick([false, false, false, true]);
+        bus.isUnheard = pick([false, false, false, true]);
         if (isMainThere) openMain(busyFor);
-        chain.push({ busyFor, fault, isMainThere, isGone: bus.isMainGone });
+        chain.push({ busyFor, fault, isMainThere, isGone: bus.isMainGone, isUnheard: bus.isUnheard });
         const adding = addThroughMain({ ...line(), ...left }).then(() => undefined, (e: AppError) => e);
         await vi.runAllTimersAsync();
         const error = await adding;

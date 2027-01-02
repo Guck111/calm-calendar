@@ -410,6 +410,43 @@ describe("the same line sent again after Google did not answer", () => {
     expect(second).toEqual(first);
   });
 
+  it("shows the day and the calendar it is sent with, when a change of the language has taken the error away", async () => {
+    vi.setSystemTime(new Date(2027, 0, 3, 10, 59));
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    onCreate.mockRejectedValueOnce(lost).mockRejectedValueOnce({ kind: "google", status: 403, message: "no" });
+    const [me, other] = [{ id: "me", name: "Me" }, { id: "other", name: "Other" }];
+    const { input } = show({ onCreate, calendars: [me, other] });
+    type(input, "11:00 Lunch");
+    await enter(input);
+    cleanup();
+    vi.setSystemTime(new Date(2027, 0, 3, 11, 2));
+    show({ onCreate, calendars: [other, me] });
+    saveLangSetting("de");
+    expect(preview()?.textContent).toContain("3. Januar");
+    expect(preview()?.textContent).toContain("Me");
+    expect(preview()?.textContent).not.toContain("Other");
+    await act(async () => void fireEvent.click(preview() as HTMLElement));
+    const shown = { title: "Lunch", startDate: "2027-01-03", startTime: "11:00", calendarId: "me", creation };
+    expect(onCreate.mock.calls[1][0]).toMatchObject(shown);
+    // refused now, and the first one may still be there
+    await enter(screen.getByRole("textbox"));
+    expect(onCreate.mock.calls[2][0]).toMatchObject(shown);
+    localStorage.clear();
+  });
+
+  it("is read anew after a refusal: nothing was made, so 11:00 is the next one", async () => {
+    vi.setSystemTime(new Date(2027, 0, 3, 10, 59));
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    onCreate.mockRejectedValueOnce({ kind: "google", status: 403, message: "no" });
+    const { input } = show({ onCreate });
+    type(input, "11:00 Lunch");
+    await enter(input);
+    cleanup();
+    vi.setSystemTime(new Date(2027, 0, 3, 11, 2));
+    await enter(show({ onCreate }).input);
+    expect(onCreate.mock.calls.map(([d]) => d.startDate)).toEqual(["2027-01-03", "2027-01-04"]);
+  });
+
   it("stays the same event in the full form", async () => {
     const { input, onExpand } = await sentOnce(lost);
     await enter(input, true);

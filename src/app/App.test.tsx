@@ -11,11 +11,11 @@ import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
 import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
-import { actionFailed, refreshRequested, reloadRequested } from "@/model/events";
+import { actionFailed, fetchEventsFx, refreshRequested, reloadRequested } from "@/model/events";
 import { $ratingState } from "@/model/rating";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
 import { scheduleTaskFx, taskDragStarted } from "@/model/task-drag";
-import { quickAsked, quickFocusRequested } from "@/model/quick";
+import { quickFocusRequested } from "@/model/quick";
 import { $tasks, taskOpened } from "@/model/tasks";
 import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
 import { tasksShareAsked } from "@/model/tasks-shared";
@@ -479,6 +479,13 @@ const signedOut = () =>
 
 const send = (name: string, payload?: unknown) => act(() => mocks.listeners.get(name)!(payload));
 
+/** the requests Google got: the method, the calendar or the event, the title */
+const requests = () =>
+  (mocks.invoke.mock.calls as unknown as [string, { method: string; path: string; body?: { summary: string; id: string } }][])
+    .filter(([command]) => command === "google_request")
+    .map(([, { method, path, body }]) => [method, path, ...(body ? [body.summary, body.id] : [])]);
+const LUNCH_ADDED = ["POST", expect.stringMatching(/\/events$/), "Lunch", "abc12"];
+
 /** Ctrl+K and "?": the windows each of them opens, closed again */
 const openWindows = () =>
   ["k", "?"].flatMap((key) => {
@@ -791,17 +798,18 @@ describe("messages from other windows", () => {
     vi.stubGlobal("ResizeObserver", undefined);
     renderIn(scope, <ErrorBoundary><App /></ErrorBoundary>);
     expect(screen.getByRole("alert").textContent).toContain("Restart window");
-    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, quickAsked, viewChanged });
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, viewChanged });
     send("windows-shown", { widget: true, agenda: false, number: 1 });
     send("events-asked", {});
-    const asked = { id: "1", at: 0, draft: DRAFT };
+    const asked = { id: "1", at: Date.now(), draft: { ...DRAFT, creation: { id: "abc12", calendarId: MINE, tried: [] } } };
     send("event-asked", asked);
     act(() => void vi.advanceTimersByTime(5 * 60_000));
     fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(requests()).toContainEqual(LUNCH_ADDED);
     expect(calls).toEqual([
       ["windowsShown", { widget: true, agenda: false, number: 1 }],
       ["scheduleAsked", {}],
-      ["quickAsked", asked],
       ["refreshRequested", undefined],
     ]);
   });
@@ -885,12 +893,32 @@ describe("messages from other windows", () => {
   });
 
   it("adds an event the widget or the quick add window asks for", async () => {
-    const scope = await signedInApp();
-    const calls = watch(scope, { quickAsked });
-    show(scope);
-    const asked = { id: "1", at: 0, draft: DRAFT };
+    show(await signedInApp());
+    const asked = { id: "1", at: Date.now(), draft: { ...DRAFT, creation: { id: "abc12", calendarId: MINE, tried: [] } } };
     send("event-asked", asked);
-    expect(calls).toEqual([["quickAsked", asked]]);
+    await waitFor(() => expect(requests()).toContainEqual(LUNCH_ADDED));
+  });
+
+  it.each([
+    ["added", undefined, true],
+    ["perhaps added, as the answer was lost", { kind: "network", message: "offline" }, true],
+    ["refused", { kind: "google", message: "Google API 403: not allowed" }, false],
+  ])("an event of a small window is %s: its calendar is read again unless it cannot be there, and the failure this window tells of stays", async (_, failure, isRead) => {
+    const scope = await appScope({ handlers: [[fetchEventsFx, fetchEventsFx.use.getCurrent()]] });
+    mocks.invoke.mockImplementation(async (...[command, request]: unknown[]) => {
+      if (command !== "google_request") return RUST[command as string];
+      if ((request as { method: string }).method === "POST" && failure) throw failure;
+      return { items: [] };
+    });
+    show(scope);
+    await act(() => allSettled(reloadRequested, { scope }));
+    await act(() => allSettled(actionFailed, { scope, params: "Could not move" }));
+    mocks.invoke.mockClear();
+    send("event-asked", { id: "1", at: Date.now(), draft: { ...DRAFT, creation: { id: "abc12", calendarId: MINE, tried: [] } } });
+    await act(() => allSettled(scope));
+    expect(requests()[0]).toEqual(LUNCH_ADDED);
+    expect(requests().slice(1).some(([method, path]) => method === "GET" && path === requests()[0][1])).toBe(isRead);
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toContain("Could not moveClose");
   });
 
   it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {

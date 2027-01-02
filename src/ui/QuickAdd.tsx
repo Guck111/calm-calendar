@@ -31,14 +31,14 @@ const placeholders = {
 };
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
-  const [{ text, sent }, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
+  const [{ text, sent, read }, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
   const [setText, refused, setBusy, setError] = useUnit([quickTyped, quickRefused, quickSaving, quickFailed]);
   const input = useRef<HTMLInputElement>(null);
   const [added, setAdded] = useState("");
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
   const trimmed = text.trim();
-  const result = trimmed ? parseQuick(trimmed, new Date(), calendars) : null;
+  const result = read ?? (trimmed ? parseQuick(trimmed, new Date(), calendars) : null);
   const fallback = calendars[0]?.id ?? "";
   // the calendars came since: there is one now
   const reason = fallback && error === t.errors.noWritableCalendar ? null : error;
@@ -76,7 +76,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       const left = toAppError(e).draft;
       // it may be there: the same line stays the same event, in the same calendar and on the same day, also when "11:00" would
       // be tomorrow by now
-      refused(left?.creation ? { ...draft, ...left } : left);
+      refused({ draft: left, read: left?.creation && { ...result, calendarId: draft.calendarId } });
       setError(e && typeof e === "object" && "message" in e ? String(e.message) : t.errors.createFailed);
     } finally {
       setBusy(false);

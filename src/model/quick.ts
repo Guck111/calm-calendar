@@ -22,7 +22,7 @@ const failed = merge([quickCreateFx.failData, createAskedFx.failData]);
 const mayBeInGoogle = merge([created, failed.filter({ fn: (e) => Boolean(e.draft) })]);
 // the small window that asked is to have it with the next read, also when Google did not answer
 sample({
-  clock: merge([createAskedFx.done, createAskedFx.fail.filter({ fn: ({ error }) => Boolean(error.draft) })]),
+  clock: createAskedFx.finally,
   fn: ({ params }) => ({ calendarIds: [params.calendarId] }),
   target: calendarsTouched,
 });
