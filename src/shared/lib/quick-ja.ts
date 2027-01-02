@@ -6,6 +6,7 @@ export const parseQuickJa = makeCjkParser({
   tomorrow: "明日|あした|あす",
   dayAfterTomorrow: "明後日|あさって",
   tonight: "今夜|今晩|今日の夜",
+  tomorrowNight: "明晩",
   inDays: "(\\d+)\\s*日後",
   inWeeks: "(\\d+)\\s*週間後",
   daySuffix: "日",
