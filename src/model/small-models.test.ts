@@ -236,6 +236,13 @@ describe("quick add model", () => {
     googleRequest.mockClear();
     await allSettled(quickAsked, { scope: inMain("me@x"), params: asked as never });
     expect(googleRequest.mock.calls).toEqual([["me@x", "POST", "/calendar/v3/calendars/primary/events", undefined, expect.objectContaining({ summary: "x", id: "abc12" })]]);
+    // asked for again in the account it was typed for, each is made
+    for (const [email, line] of [["me@x", asked], [DEMO, example]] as const) {
+      broadcast.mockClear();
+      const again = { ...line, draft: { ...line.draft, creation: { ...line.draft.creation, tried: [{ summary: "x" }] } } };
+      await allSettled(quickAsked, { scope: inMain(email), params: again as never });
+      expect(broadcast.mock.calls.filter(([name]) => name === "event-told")).toEqual([["event-told", { id: "1", isTaken: true }], ["event-told", { id: "1" }]]);
+    }
   });
 
   it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {
