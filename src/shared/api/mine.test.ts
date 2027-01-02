@@ -24,10 +24,24 @@ describe("what waits for Google", () => {
     expect(invoke.mock.lastCall?.[0]).toBe("mine_read");
   });
 
-  it("a damaged record is left out, the others are read", async () => {
+  it("a record nobody can read is left out and erased, the others are read", async () => {
     invoke.mockResolvedValueOnce([["a", '{"id":'], ["b", '{"id":"b"}']]);
     expect(await readMine()).toEqual([{ id: "b" }]);
     expect(logError.mock.calls).toEqual([["a record of mine.db is damaged"]]);
+    await vi.waitFor(() => expect(invoke.mock.lastCall).toEqual(["mine_write", { put: [], remove: ["a"] }]));
+  });
+
+  it("the others are read also when the disk does not let it be erased", async () => {
+    invoke.mockResolvedValueOnce([["a", '{"id":'], ["b", '{"id":"b"}']]).mockRejectedValue({ kind: "not_saved", message: "mine.db: SQLite 13" });
+    expect(await readMine()).toEqual([{ id: "b" }]);
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  });
+
+  it("with every record whole nothing is erased", async () => {
+    invoke.mockResolvedValueOnce([["b", '{"id":"b"}']]);
+    await readMine();
+    await new Promise((later) => setTimeout(later));
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 
   it("a record whose text has the id of another one goes by its own", async () => {
