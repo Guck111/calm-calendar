@@ -11,8 +11,8 @@ beforeEach(async () => {
 });
 
 describe("periods", () => {
-  it("are 7 days, 30 days or all time, and 30 days for anything else", () => {
-    expect(["7", "30", "all", null, "", "90", "ALL"].map(parsePeriod)).toEqual(["7", "30", "all", "30", "30", "30", "30"]);
+  it("are today, 7 days, 30 days or all time, and 30 days for anything else", () => {
+    expect(["1", "7", "30", "all", null, "", "90", "ALL"].map(parsePeriod)).toEqual(["1", "7", "30", "all", "30", "30", "30", "30"]);
   });
 
   it("end today and are compared with the window of the same length just before", () => {
@@ -26,6 +26,16 @@ describe("periods", () => {
       current: { from: "2026-11-01", to: TODAY },
       previous: { from: "2026-10-02", to: "2026-10-31" },
     });
+  });
+
+  it("take today alone for one day and compare it with the whole day before", () => {
+    expect(spanOf("1", TODAY, "2026-01-01")).toEqual({
+      period: "1",
+      firstDay: "2026-01-01",
+      current: { from: TODAY, to: TODAY },
+      previous: { from: "2026-11-29", to: "2026-11-29" },
+    });
+    expect(spanOf("1", TODAY, TODAY).previous).toBeNull();
   });
 
   it("compare with the window before only when it is all kept", () => {

@@ -1,4 +1,4 @@
-export const PERIODS = ["7", "30", "all"] as const;
+export const PERIODS = ["1", "7", "30", "all"] as const;
 
 export type Period = (typeof PERIODS)[number];
 
