@@ -178,19 +178,18 @@ const lastChangeAnswered = sample({
   fn: ({ inGoogle }, { params: { task } }) => inGoogle[task.key] ?? task,
 });
 sample({ clock: lastChangeAnswered, target: taskSet });
-// Refused while a later change is on its way: it goes off the screen at once. Left there, it would pass for saved, and the
+// Refused, also while a later change is on its way: it goes off the screen at once. Left there, it would pass for saved, and the
 // same text saved again would not be sent
 const refusedOffScreen = sample({
   clock: changeRefused,
-  source: { tasks: $tasks, versions: $versions, inGoogle: $inGoogle },
-  fn: ({ tasks, versions, inGoogle }, refused) => {
-    const shown = tasks.find((x) => x.key === refused.task.key);
-    if (!shown || isCurrent(versions, refused)) return undefined;
-    const { title, notes = "", due = null, completed } = inGoogle[shown.key];
+  source: { tasks: $tasks, inGoogle: $inGoogle },
+  fn: ({ tasks, inGoogle }, { task: { key }, changes }) => {
+    const { title, notes = "", due = null, completed } = inGoogle[key];
     const before = { title, notes, due, completed };
-    return applyChanges(shown, Object.fromEntries(Object.keys(refused.changes).map((field) => [field, before[field as keyof TaskChanges]])));
+    const back = Object.fromEntries(Object.keys(changes).map((field) => [field, before[field as keyof TaskChanges]]));
+    return tasks.filter((x) => x.key === key).map((shown) => applyChanges(shown, back));
   },
-}).filterMap((task) => task);
+}).filterMap(([task]) => task as Task | undefined);
 sample({ clock: refusedOffScreen, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
 sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });

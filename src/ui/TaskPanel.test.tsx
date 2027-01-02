@@ -1199,6 +1199,24 @@ describe("typed text", () => {
       expect(sent).toEqual([{ due: "2026-11-13" }, { title: "Call the bank now" }, { due: "2026-11-13" }]);
     });
 
+    it("refused notes given up with Esc are off the task, also while the title changed after them is on its way", async () => {
+      const answers: ((error: unknown) => void)[] = [];
+      await failing(offline, [[patchTaskFx, () => new Promise<Task>((_, no) => void answers.push(no))]]);
+      await click(button("Fix the tap"));
+      type(field("Notes"), "In the kitchen");
+      await click(button("Save"));
+      await click(button("Fix the tap"));
+      type(field("Title"), "Fix both taps");
+      await click(button("Save"));
+      await act(async () => answers[0](offline));
+      expect([field("Title").value, field("Notes").value]).toEqual(["Fix both taps", "In the kitchen"]);
+      fireEvent.keyDown(field("Notes"), { key: "Escape" });
+      await settle();
+      await click(button("Fix both taps"));
+      expect(field("Notes").value).toBe("");
+      expect(button("Call the bank")).toBeTruthy();
+    });
+
     it("a task completed meanwhile is not opened; its text is there once it is open again", async () => {
       let refuse!: (error: unknown) => void;
       const answers = [() => new Promise((_, no) => (refuse = no))];
@@ -1249,6 +1267,32 @@ describe("typed text", () => {
       google.error = null;
       await enter(field("New subtask"));
       expect(google.created).toEqual(["Buy a washer"]);
+    });
+
+    it("an empty line of a subtask, opened and closed, says nothing and raises no error", async () => {
+      const { said } = await failing(offline);
+      const errors = vi.spyOn(console, "error");
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+      await settle();
+      expect([said(), errors.mock.calls]).toEqual([null, []]);
+    });
+
+    it("two refused subtasks: leaving the line sends the first, and the line stays open with the second", async () => {
+      const { google } = await failing(forbidden);
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      for (const title of ["Buy a washer", "Find a wrench"]) {
+        type(field("New subtask"), title);
+        fireEvent.keyDown(field("New subtask"), { key: "Enter" });
+      }
+      await settle();
+      google.error = null;
+      vi.spyOn(document, "hasFocus").mockReturnValue(true);
+      fireEvent.blur(field("New subtask"));
+      await settle();
+      expect([google.created, field("New subtask").value]).toEqual([["Buy a washer"], "Find a wrench"]);
     });
 
     it("the line of another task stays open; the subtask waits in the line of its own", async () => {
@@ -1373,11 +1417,11 @@ describe("typed text", () => {
     });
 
     it("a reason that ends with a full stop gets no second one", async () => {
-      const { google, said } = await failing({ ...forbidden, message: "Google said no." });
+      const { google, said } = await failing({ ...forbidden, message: "Google Tasks v1.2 said no." });
       await click(button("Call the bank"));
       type(field("Notes"), "Ask Anna");
       await click(button("Save"));
-      expect(said()).toBe("Couldn't save “Call the bank”: Google said no. What you typed is kept in the task");
+      expect(said()).toBe("Couldn't save “Call the bank”: Google Tasks v1.2 said no. What you typed is kept in the task");
       google.error = { ...busy, message: "Google is busy." };
       type(newTask(), "Water the plants");
       await enter(newTask());
@@ -1405,7 +1449,7 @@ describe("typed text", () => {
     });
 
     it("a title that may be in Google comes into the line after another one was added: the app says it again", async () => {
-      const { answers, said } = await waiting();
+      const { answers, said, scope } = await waiting();
       type(newTask(), "Water the plants");
       await enter(newTask());
       type(newTask(), "Feed the cat");
@@ -1415,6 +1459,10 @@ describe("typed text", () => {
       await act(async () => answers[1].yes(task("cat", { listId: "home", title: "Feed the cat" })));
       expect(newTask().value).toBe("Water the plants");
       expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+      // closed, it does not come back with every letter
+      act(() => void allSettled(actionErrorClosed, { scope }));
+      type(newTask(), "Water the plants today");
+      expect(said()).toBeNull();
     });
 
     it("a subtask that may be in Google: its line opened again says it again", async () => {

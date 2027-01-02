@@ -27,6 +27,7 @@ const ofAccounts = <T>(all: Kept<T>, accounts: { email: string }[]): Kept<T> =>
   Object.fromEntries(Object.entries(all).filter(([, x]) => accounts.some((a) => a.email === x.account)));
 
 /** signed out, and still among the accounts until they are read again */
+// Stryker disable next-line ArrayDeclaration: no account has the name Stryker puts in
 const $gone = createStore<(string | null)[]>([]).on(accountGone, (gone, account) => [...gone, account]).reset($accounts);
 const $present = combine($accounts, $gone, (accounts, gone) => accounts.map(({ email }) => email).filter((account) => !gone.some((left) => isGone({ account }, left))));
 
@@ -82,15 +83,17 @@ export const $taskDrafts = createStore<Kept<Draft>>({})
 /** doubt: why there was no answer. Google may have the task already, so only Enter sends it again, and leaving the line does not */
 export type TypedLine = { text: string; doubt?: string };
 /** the line and the titles of refused saves after it. They come into the line one by one, each once the one before has left it */
-export const $typedLines = createStore<Kept<{ lines: TypedLine[] }>>({})
+type Lines = Kept<{ lines: TypedLine[] }>;
+const linesOf = (all: Lines, id: string): TypedLine[] => all[id]?.lines ?? [];
+export const $typedLines = createStore<Lines>({})
   .on(lineTyped, (all, { id, account, text }) => {
-    const [first, ...next] = all[id]?.lines ?? [];
+    const [first, ...next] = linesOf(all, id);
     const lines = text ? [{ ...first, text }, ...next] : next;
     return lines.length ? { ...all, [id]: { account, lines } } : without(all, [id]);
   })
-  .on(refusedLine, (all, { id, account, text, doubt }) => ({ ...all, [id]: { account, lines: [...(all[id]?.lines ?? []), { text, doubt }] } }))
+  .on(refusedLine, (all, { id, account, text, doubt }) => ({ ...all, [id]: { account, lines: [...linesOf(all, id), { text, doubt }] } }))
   .on(lineLeft, (all, id) => {
-    const lines = (all[id]?.lines ?? []).filter(({ doubt }) => doubt !== undefined);
+    const lines = linesOf(all, id).filter(({ doubt }) => doubt !== undefined);
     return lines.length ? { ...all, [id]: { ...all[id], lines } } : without(all, [id]);
   })
   .on(tasksRemoved, without)
@@ -98,9 +101,9 @@ export const $typedLines = createStore<Kept<{ lines: TypedLine[] }>>({})
 
 // What was said of such a title may be gone by the time it comes into the line, or its line is opened
 const doubtSeen = sample({
-  clock: [lineTyped.filter({ fn: ({ text }) => !text }).map(({ id }) => id), subtaskStarted, subtaskResumed],
+  clock: [lineTyped.filter({ fn: ({ text }) => !text }).map(({ id }) => id), subtaskStarted.filterMap((id) => id ?? undefined), subtaskResumed],
   source: $typedLines,
-  fn: (all, id) => all[id ?? ""]?.lines[0].doubt,
+  fn: (all, id) => linesOf(all, id)[0]?.doubt,
 });
 sample({ clock: doubtSeen.filterMap((doubt) => (doubt === undefined ? undefined : t.tasks.mayBeAdded(doubt))), target: actionFailed });
 
