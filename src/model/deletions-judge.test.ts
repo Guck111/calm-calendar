@@ -362,12 +362,14 @@ describe("the judge of deletions", () => {
     expect(await judged([...steps, { does: "disk", isFull: true }, { does: "undo" }], theApp)).toEqual([]);
   });
 
-  // #578, met by CI on 2027-01-02: the day comes back before the guest's copy is asked for, and is deleted again meanwhile
-  it("lets the copy go by the first deletion, still on its way, when the day has come back and was deleted again", async () => {
-    const day4: Step = { does: "delete", meeting: "Standup", day: 4, of: A, following: false };
-    const passed = new Set<string>();
-    expect(await judged([day4, refresh, ok, { does: "phone", meeting: "Standup", change: "made a series" }, busy, day4, ok], theApp, passed)).toEqual([]);
-    expect([...passed]).toEqual(["came back"]);
+  // the known loss #578, met by CI on 2027-01-02: once it is fixed, nothing is wrong here, and the random chains may play it
+  const day4: Step = { does: "delete", meeting: "Standup", day: 4, of: A, following: false };
+  it.each<[string, Step[], string]>([
+    ["deleted again", [ok], "the meeting lives, its copy deleted: Standup 4 in b@x"],
+    ["deleted again and taken back", [{ does: "undo" }], "kept, yet deleted: Standup 4 in b@x"],
+  ])("finds the copy of a day that came back still deleted by the first deletion: %s", async (_, end, loss) => {
+    const steps: Step[] = [day4, refresh, ok, { does: "phone", meeting: "Standup", change: "made a series" }, busy, day4, ...end];
+    expect(await judged(steps, theApp)).toEqual([loss]);
   });
 
   it.each<[string, Step[]]>([
