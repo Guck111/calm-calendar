@@ -292,8 +292,8 @@ export const gridOf = function* (lang: GridLang): Generator<GridPhrase> {
 
 /** Forms the parsers do not read whole: a weekday with the day of the month, noon and midnight in words, titles that end like
  *  the word before a date, and those that begin or end with a word of time. They are only measured: what the last release found of the day and the hour must not be lost */
-const EDGES: Record<GridLang, { days: string[]; later: [text: string, day: string][]; hours: [text: string, time: string][]; titles: string[] }> = {
-  en: { later: [["Fri. 13", "13"], ["Fri 13", "13"], ["Tue 10", "10"], ["Mon 9", "9"]], days: ["Fri 6", "Friday 6", "Fri 6th", "Friday the 6th", "on Fri 6", "Fri. 6"], hours: [["at 7 in the evening", "19:00"], ["at 3 in the afternoon", "15:00"], ["noon", "12:00"], ["at noon", "12:00"], ["midnight", "0:00"], ["at midnight", "0:00"]], titles: ["Dinner", "2 clients", "Room 5", "Carry-on", "Check-in at", "Hands-on 3 people", "Night shift", "Morning standup", "Movie night"] },
+const EDGES: Record<GridLang, { days: string[]; later: [text: string, day: string][]; hours: [text: string, time: string][]; titles: string[]; around?: Forms["around"] }> = {
+  en: { around: [["at 7", "evening", "19:00"], ["at 3", "afternoon", "15:00"]], later: [["Fri. 13", "13"], ["Fri 13", "13"], ["Tue 10", "10"], ["Mon 9", "9"]], days: ["Fri 6", "Friday 6", "Fri 6th", "Friday the 6th", "on Fri 6", "Fri. 6"], hours: [["at 7 in the evening", "19:00"], ["at 3 in the afternoon", "15:00"], ["noon", "12:00"], ["at noon", "12:00"], ["midnight", "0:00"], ["at midnight", "0:00"]], titles: ["Dinner", "2 clients", "Room 5", "Carry-on", "Check-in at", "Hands-on 3 people", "Night shift", "Morning standup", "Movie night", "with Tom", "on Zoom", "(online)"] },
   ru: { later: [["пт. 13", "13"], ["в пятницу 13", "13"], ["вт 10", "10"], ["понедельник 9", "9"]], days: ["пт 6", "пятница 6", "в пятницу 6", "пт 6-го", "пт. 6"], hours: [["в 7 часов вечера", "19:00"], ["вечером в 7", "19:00"], ["в 9 часов", "9:00"], ["в полдень", "12:00"], ["полдень", "12:00"], ["в полночь", "0:00"]], titles: ["Ужин", "2 клиента", "Кабинет 5", "Онлайн-встреча", "Всё-таки на", "Кое-что до", "Вечер встречи", "День рождения", "Доброе утро"] },
   uk: { later: [["пт. 13", "13"], ["у п'ятницю 13", "13"], ["вт 10", "10"], ["понеділок 9", "9"]], days: ["пт 6", "у п'ятницю 6", "пт 6-го", "пт. 6"], hours: [["о 7 годині вечора", "19:00"], ["ввечері о 7", "19:00"], ["опівдні", "12:00"], ["опівночі", "0:00"]], titles: ["Вечеря", "2 клієнти", "Кабінет 5", "Онлайн-зустріч", "Все-таки на", "Вечір зустрічі", "День народження", "Добрий ранок"] },
   be: { later: [["пт. 13", "13"], ["у пятніцу 13", "13"], ["аўт 10", "10"], ["панядзелак 9", "9"]], days: ["пт 6", "у пятніцу 6", "пт 6-га", "пт. 6"], hours: [["а 7 гадзіне вечара", "19:00"], ["увечары а 7", "19:00"], ["апоўдні", "12:00"], ["апоўначы", "0:00"]], titles: ["Вячэра", "2 кліенты", "Кабінет 5", "Анлайн-сустрэча", "Усё-ткі на", "Вечар сустрэчы", "Дзень нараджэння", "Добрай раніцы"] },
@@ -305,7 +305,7 @@ const EDGES: Record<GridLang, { days: string[]; later: [text: string, day: strin
   hi: { later: [["मंगलवार 10", "10"], ["सोमवार 9", "9"]], days: ["शुक्रवार 6", "शुक्रवार 6 नवंबर", "शुक्रवार 13"], hours: [["दोपहर 12 बजे", "12:00"], ["आधी रात", "0:00"]], titles: ["चाय", "2 ग्राहक", "कमरा 5", "ऑन-साइट", "रात का खाना", "शाम की चाय"] },
   bn: { later: [["মঙ্গলবার 10", "10"], ["সোমবার 9", "9"]], days: ["শুক্রবার 6", "শুক্রবার 6 নভেম্বর", "শুক্রবার 13"], hours: [["দুপুর ১২টায়", "12:00"], ["মধ্যরাতে", "0:00"]], titles: ["জিম", "2 গ্রাহক", "রুম 5", "অন-সাইট", "রাতের খাবার", "সকালের নাস্তা"] },
   ja: { later: [["火曜日10日", "10"], ["9日(月)", "9"]], days: ["金曜日6日", "6日金曜日", "6日(金)", "11月6日(金)", "金曜日13日"], hours: [["正午", "12:00"], ["午前0時", "0:00"]], titles: ["英会話", "2名", "会議室5", "オン-サイト", "宏明", "宏明晩ご飯", "説明", "朝会"] },
-  zh: { later: [["周二10号", "10"], ["9号周一", "9"]], days: ["周五6号", "6号周五", "11月6号周五", "周五13号"], hours: [["正午", "12:00"], ["中午12点", "12:00"], ["凌晨0点", "0:00"], ["早上9点", "9:00"]], titles: ["晚饭", "2人", "会议室5", "线-上", "小明", "昆明", "小明晚会", "说明", "早餐"] },
+  zh: { later: [["明早", "5"], ["周二10号", "10"], ["9号周一", "9"]], days: ["周五6号", "6号周五", "11月6号周五", "周五13号"], hours: [["正午", "12:00"], ["中午12点", "12:00"], ["凌晨0点", "0:00"], ["早上9点", "9:00"]], titles: ["晚饭", "2人", "会议室5", "线-上", "小明", "昆明", "小明晚会", "说明", "早餐", "2号会议室"] },
 };
 
 /** Chinese and Japanese are written with no spaces, «周五小明晚上7点»: a name that ends in «明» touches the part of the day. A
@@ -327,8 +327,13 @@ export const edgesOf = function* (lang: GridLang): Generator<GridPhrase> {
   // «Après-midi vendredi 6 12h»: up to 0.22.3 at noon by chance, for the «midi» of the title; «Dîner vendredi 6 12h» was from 6:00 for 12 hours
   const isNoonOfTitle = (parts: Part[]) => parts.some(({ text }) => text === "Après-midi") && parts.some(({ text }) => text === "12h") && parts.some(({ kind, text }) => kind === "day" && /\d$/.test(text));
   const isClear = (parts: Part[], sep: string) => !isLong(parts) && !isNoonOfTitle(parts) && !parts.slice(1).some((next, i) => UNCLEAR["a number before the word that joins a range"](parts[i], next, parts, sep));
-  const times = [...timesOf(lang).filter(({ kind, around }) => kind !== "bare" && !around), ...edges.hours.map(([text, start]): Time => ({ kind: "hour", text, start }))];
-  const allDays = [...edges.days.map((text): [string, string] => [text, "6"]), ...edges.later, ...days.filter(([, day]) => day === "6")];
+  const times = [
+    ...timesOf(lang).filter(({ kind, around }) => kind !== "bare" && !around),
+    ...edges.hours.map(([text, start]): Time => ({ kind: "hour", text, start })),
+    // «at 7 tomorrow evening»: the day stands between the hour and its part
+    ...(edges.around ?? []).map(([before, after, start]): Time => ({ kind: "hour", text: "", start, around: [before, after] })),
+  ];
+  const allDays = [...edges.days.map((text): [string, string] => [text, "6"]), ...edges.later, ...days.filter(([, day]) => day === "6" || (edges.around && day === "5"))];
   for (const day of allDays) {
     for (const title of edges.titles) {
       // «Fri. 13», «sexta 13 jantar» with no other hour are at 13:00, as the grid has «Fri. 18 cinema» at 18:00

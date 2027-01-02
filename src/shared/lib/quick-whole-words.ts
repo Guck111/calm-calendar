@@ -79,7 +79,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["утра", "morning"], ["дня", "day"], ["вечера", "evening"], ["ночи", "night"]],
     counted: ["через", "(?<half>полчаса)|(?:час)"],
     otherEvent: "после|до|перед",
-    goesOn: "или|и|с\\s+(?:половиной|четвертью|небольшим|лишним|хвостиком)|пик",
+    goesOn: "или|и|с\\s+(?:половиной|четвертью|небольшим|лишним|хвостиком|копейками)|пик",
   }),
   uk: slavic({
     at: "об?",
@@ -109,8 +109,8 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     hours: [
       `${EN_THIS},?\\s+${EN_HOUR}`,
       `${EN_HOUR}\\s+(?<today>this)\\s+${EN_PART}`,
-      // only at the end or before a length: "at 10 Friday Night shift"
-      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?]|(?:for\\s+)?(?:\\d|(?:half\\s+)?an\\s+hour)|$))`,
+      // only before what begins no title: "at 10 Friday Night shift"
+      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?([\\d]|$)|\\s+(?:\\p{Pd}|(?:with|at|in|on|to|from|for|about|half\\s+an)\\s))`,
       `${EN_HOUR}\\s+in\\s+the\\s+(?<part>morning|afternoon|evening)`,
       // only at the end: "at 10 at Night Market"
       `${EN_HOUR}\\s+at\\s+(?<part>night)(?=\\s*$)`,
@@ -144,7 +144,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "y|o|de",
   },
   fr: {
-    hours: [`(?:(?<day>${FR_DAY})|(?<today>cet?))\\s+(?<part>matin|apr[èe]s[-\\s]midi|soir)\\s+à\\s+${H}(?:\\s*h(?:eures?)?)?${inWords("et\\s+demie?", "et\\s+quart", "moins\\s+le\\s+quart")}`],
+    hours: [`(?:(?<day>${FR_DAY})|(?<today>cet?))\\s+(?<part>matin|apr[èe]s[-\\s]midi|soir)\\s+à\\s+${H}(?:\\s*h(?:eures?)?)?${inWords("et\\s+demie?", "et\\s+quart", "moins\\s+(?:le\\s+|un\\s+)?quart")}`],
     parts: [["matin", "morning"], ["apr[èe]s[-\\s]midi", "day"], ["soir", "evening"]],
     today: "aujourd'hui",
     otherTime: secondHour("avant|apr[èe]s|jusqu['’]à"),
@@ -153,7 +153,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "et|ou|de",
   },
   pt: {
-    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto", "menos\\s+(?:um\\s+)?quarto")}`],
+    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto(?!\\s+d[eoa]\\s)", "menos\\s+(?:um\\s+)?quarto")}`],
     parts: [["manh[ãa]", "morning"], ["tarde", "day"], ["noite", "evening"]],
     today: "hoje",
     otherTime: secondHour("desde|at[ée]"),

@@ -29,7 +29,13 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["zh", "11月13日和王明早上9点开会", { title: "和王明 开会", start: at(13, 9), end: at(13, 10) }],
   ["zh", "周五去昆明早上9点航班", { title: "去昆明 航班", start: at(6, 9), end: at(6, 10) }],
   ["ja", "宏明晩ご飯 19時", { title: "宏明晩ご飯", start: at(4, 19), end: at(4, 20) }],
-  // the line names another day
+  // at the very start no name can end in it, so it is the day whatever stands further on
+  ["zh", "明早9点 2号会议室", { title: "2号会议室", start: at(5, 9), end: at(5, 10) }],
+  ["zh", "明早10点坐10号线去机场", { title: "坐10号线去机场", start: at(5, 10), end: at(5, 11) }],
+  ["zh", "明早9点准备周一的会议", { title: "准备周一的会议", start: at(5, 9), end: at(5, 10) }],
+  ["zh", "#work 明晚7点 2号会议室", { title: "2号会议室", start: at(5, 19), end: at(5, 20) }],
+  ["ja", "明晩7時 金曜日の準備", { title: "金曜日の準備", start: at(5, 19), end: at(5, 20) }],
+  // further on, when the line names another day
   ["zh", "周六 明早上9点跑步", { title: "明 跑步", start: at(7, 9), end: at(7, 10) }],
   ["ja", "土曜日 明晩ご飯 19時", { title: "明晩ご飯", start: at(7, 19), end: at(7, 20) }],
   ["zh", "产品说明晚上7点", { title: "产品说明", start: at(4, 19), end: at(4, 20) }],
