@@ -24,7 +24,7 @@ const WAITS_FOR_END_MS = 3 * 60_000;
 /** Once it is asked for, only an answer tells that the event was not added: the main window may have it and not be heard */
 const ask = (draft: Asked["draft"]): Promise<void> => {
   const { creation } = draft;
-  const asked: Asked = { id: crypto.randomUUID(), draft, at: Date.now() };
+  const asked = { id: crypto.randomUUID(), draft };
   const mayBeAdded = t.errors.mayBeAdded(t.errors.mainSilent);
   let failure: AppError = { kind: "timeout", message: creation.tried.length ? mayBeAdded : t.errors.createFailed };
   let off = (): void => {};
@@ -44,7 +44,7 @@ const ask = (draft: Asked["draft"]): Promise<void> => {
       // with no way to hear the answer nothing is asked for
       if (!isHeard) return fail(failure);
       failure = { kind: "timeout", message: mayBeAdded, draft: { creation: triedOnce(creation, eventBody(draft)) } };
-      broadcast("event-asked", asked);
+      broadcast("event-asked", { ...asked, at: Date.now() } satisfies Asked);
     });
   }).finally(() => {
     clearTimeout(timer);

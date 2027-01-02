@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+// @ts-expect-error type error without @types/node package
+import process from "node:process";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { localeChanged } from "@/model/locale";
 import { quickTyped } from "@/model/quick-line";
+import { setCurrent } from "@/shared/api/active-account";
+import { calendarRef } from "@/shared/api/ref";
 import type { EventDraft } from "@/shared/api/types";
 import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "@/shared/i18n";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
@@ -432,6 +436,46 @@ describe("the same line sent again after Google did not answer", () => {
     await enter(screen.getByRole("textbox"));
     expect(onCreate.mock.calls[2][0]).toMatchObject(shown);
     localStorage.clear();
+  });
+
+  it("an all-day event stays on its day when Windows is in another zone by then", async () => {
+    const zone = process.env.TZ;
+    onTestFinished(() => void (zone === undefined ? delete process.env.TZ : (process.env.TZ = zone)));
+    process.env.TZ = "Europe/Warsaw";
+    vi.setSystemTime(new Date(2027, 0, 2, 12, 0));
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    onCreate.mockRejectedValueOnce(lost);
+    const { input } = show({ onCreate });
+    type(input, "Holiday tomorrow");
+    await enter(input);
+    cleanup();
+    process.env.TZ = "America/Los_Angeles";
+    const again = show({ onCreate }).input;
+    saveLangSetting("de");
+    expect(preview()?.textContent).toContain("3. Januar · ganztägig");
+    await enter(again);
+    localStorage.clear();
+    const [first, second] = onCreate.mock.calls.map(([d]) => [d.allDay, d.startDate, d.endDate]);
+    expect(first).toEqual([true, "2027-01-03", "2027-01-03"]);
+    expect(second).toEqual(first);
+  });
+
+  it("goes to another account as a new event once its own was taken off, and not because its sign-in expired", async () => {
+    onTestFinished(() => setCurrent(null));
+    const signedIn = (...emails: string[]) => setCurrent({ clientSource: "file", accounts: emails.map((email) => ({ email, signedIn: email !== "a@x", features: [] })) });
+    const [a, b] = ["a@x", "b@x"].map((email) => ({ id: calendarRef(email, "primary"), name: email }));
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    onCreate.mockRejectedValue(lost);
+    signedIn("a@x", "b@x");
+    const { input } = show({ onCreate, calendars: [a, b] });
+    type(input, "Call tomorrow 15:00");
+    await enter(input);
+    cleanup();
+    await enter(show({ onCreate, calendars: [b] }).input);
+    cleanup();
+    signedIn("b@x");
+    await enter(show({ onCreate, calendars: [b] }).input);
+    expect(onCreate.mock.calls.map(([d]) => [d.calendarId, d.creation])).toEqual([[a.id, undefined], [a.id, creation], [b.id, undefined]]);
   });
 
   it("is read anew after a refusal: nothing was made, so 11:00 is the next one", async () => {

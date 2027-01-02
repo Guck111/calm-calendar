@@ -9,7 +9,7 @@ import type { AppError, EventDraft } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
-const bus = vi.hoisted(() => ({ inTauri: true, isMainGone: false, isRefused: false, isUnheard: false, listeners: new Map<string, Set<(payload: unknown) => void>>() }));
+const bus = vi.hoisted(() => ({ inTauri: true, isMainGone: false, isRefused: false, isUnheard: false, registersIn: 0, listeners: new Map<string, Set<(payload: unknown) => void>>() }));
 vi.mock("./bus", async (original) => ({
   ...(await original<object>()),
   get inTauri() {
@@ -26,10 +26,12 @@ vi.mock("./bus", async (original) => ({
     const all = bus.listeners.get(name) ?? new Set();
     bus.listeners.set(name, all);
     // Tauri registers a listener a moment later, or refuses it: what is sent before is lost
-    queueMicrotask(() => {
+    const register = () => {
       if (!bus.isRefused) all.add(hear);
       listening?.(!bus.isRefused);
-    });
+    };
+    if (bus.registersIn) setTimeout(register, bus.registersIn);
+    else queueMicrotask(register);
     return () => all.delete(hear);
   },
 }));
@@ -53,7 +55,7 @@ const failure = async (adding: Promise<void>): Promise<AppError> => adding.then(
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2027-01-11T12:00:00Z"));
-  [google, fault, bus.inTauri, bus.isMainGone, bus.isRefused, bus.isUnheard] = [new Map(), undefined, true, false, false, false];
+  [google, fault, bus.inTauri, bus.isMainGone, bus.isRefused, bus.isUnheard, bus.registersIn] = [new Map(), undefined, true, false, false, false, 0];
   bus.listeners.clear();
   forgetMovesOfOthers([]);
   googleRequest.mockReset().mockImplementation(async (...request: [account: string, method: string, path: string, query: unknown, body?: Stored]) => {
@@ -162,6 +164,15 @@ describe("a new event from the widget or the quick add window", () => {
     await vi.runAllTimersAsync();
     expect(await adding).toBe(added.length > 0);
     expect(titles()).toEqual(added);
+  });
+
+  it("the answers can be heard only after four seconds: the request is as old as its message, and is taken", async () => {
+    openMain();
+    bus.registersIn = 4_000;
+    const adding = addThroughMain(line());
+    await vi.runAllTimersAsync();
+    await adding;
+    expect(titles()).toEqual(["Lunch"]);
   });
 
   it("the answers cannot be heard: nothing is asked for, the person is told at once, and the form has nothing to take out of Google", async () => {
