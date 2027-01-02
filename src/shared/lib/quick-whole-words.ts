@@ -91,7 +91,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["ранку", "morning"], ["дня", "day"], ["вечора", "evening"], ["ночі", "night"]],
     counted: ["через", "(?<half>півгодини)|(?:годину)"],
     otherEvent: "після|до|перед",
-    goesOn: "або|чи|і|й|та|з\\s+(?:половиною|чвертю|гаком|лишком|хвостиком)",
+    goesOn: "або|чи|і|й|та|з\\s+(?:половиною|чвертю|гаком|лишком|хвостиком|копійками)",
   }),
   be: slavic({
     at: "а",
@@ -103,14 +103,14 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["раніцы", "morning"], ["дня", "day"], ["вечара", "evening"], ["ночы", "night"]],
     counted: ["праз", "(?<half>паўгадзіны)|(?:гадзіну)"],
     otherEvent: "пасля|да|перад",
-    goesOn: "або|ці|і|й|з\\s+(?:паловай|чвэрцю|гакам|лішкам|хвосцікам)",
+    goesOn: "або|ці|і|й|з\\s+(?:паловай|чвэрцю|гакам|лішкам|хвосцікам|капейкамі)",
   }),
   en: {
     hours: [
       `${EN_THIS},?\\s+${EN_HOUR}`,
       `${EN_HOUR}\\s+(?<today>this)\\s+${EN_PART}`,
       // only before what begins no title: "at 10 Friday Night shift"
-      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?([\\d]|$)|\\s+(?:\\p{Pd}|(?:with|at|in|on|to|from|for|about|half\\s+an)\\s))`,
+      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?([\\d]|$)|\\s+(?:\\p{Pd}|(?:with|at|in|on|to|from|for|about)\\s|(?:half\\s+)?an\\s+hour(?!\\p{L})))`,
       `${EN_HOUR}\\s+in\\s+the\\s+(?<part>morning|afternoon|evening)`,
       // only at the end: "at 10 at Night Market"
       `${EN_HOUR}\\s+at\\s+(?<part>night)(?=\\s*$)`,
@@ -153,7 +153,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "et|ou|de",
   },
   pt: {
-    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto(?!\\s+d[eoa]\\s)", "menos\\s+(?:um\\s+)?quarto")}`],
+    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto(?!\\s+d[eoa]\\s(?!hora))", "menos\\s+(?:um\\s+)?quarto")}`],
     parts: [["manh[ãa]", "morning"], ["tarde", "day"], ["noite", "evening"]],
     today: "hoje",
     otherTime: secondHour("desde|at[ée]"),

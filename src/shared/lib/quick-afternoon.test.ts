@@ -35,6 +35,9 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["zh", "明早9点准备周一的会议", { title: "准备周一的会议", start: at(5, 9), end: at(5, 10) }],
   ["zh", "#work 明晚7点 2号会议室", { title: "2号会议室", start: at(5, 19), end: at(5, 20) }],
   ["ja", "明晩7時 金曜日の準備", { title: "金曜日の準備", start: at(5, 19), end: at(5, 20) }],
+  // the late and the early Ming
+  ["zh", "明晚期瓷器展 周六10点", { title: "明晚期瓷器展", start: at(7, 10), end: at(7, 11) }],
+  ["zh", "明早期家具展 10点", { title: "明早期家具展", start: at(4, 10), end: at(4, 11) }],
   // further on, when the line names another day
   ["zh", "周六 明早上9点跑步", { title: "明 跑步", start: at(7, 9), end: at(7, 10) }],
   ["ja", "土曜日 明晩ご飯 19時", { title: "明晩ご飯", start: at(7, 19), end: at(7, 20) }],
