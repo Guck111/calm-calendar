@@ -119,5 +119,13 @@
     "replacement": "[\"Stryker was here\"]",
     "times": 1,
     "why": "the text Stryker puts in is a pattern that no phrase has"
+  },
+  {
+    "line": "uk: { weekdays: UK_WEEKDAYS, on: \"[ув]\", at: \"об?\", written: dotted },",
+    "mutator": "StringLiteral",
+    "original": "\"[ув]\"",
+    "replacement": "\"\"",
+    "times": 1,
+    "why": "the Ukrainian parser takes this word out before a date by itself"
   }
 ]
