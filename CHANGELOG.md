@@ -7,7 +7,6 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **The log goes on when it is full and Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the log of the app from Microsoft Store took no new lines after it grew to 1 MB, so it could not help to find a later problem. In rare cases the app did not open at all because of it. Now a new log is started, as on drive C:.
-- **One damaged value no longer resets all settings**: if one value in the settings file could not be read, the app went back to the default settings without a word, and event titles hidden in notifications were shown again. Now only that value is lost, and if it is the switch that hides titles, they stay hidden. When Windows does not let the app read the file, the app leaves it as it is.
 
 ## 0.22.3 — 2027-01-01
 
