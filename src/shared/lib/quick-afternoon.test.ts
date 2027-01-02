@@ -70,6 +70,7 @@ it.each<[Lang, string, Date, Date]>([
   // without a part of the day both hours are as they are said
   ["zh", "明天10点到9点 值班", at(5, 10), at(6, 9)],
   ["hi", "कल शाम 6 से 8 बजे काम", at(5, 18), at(5, 20)],
+  ["hi", "कल शाम 6 से 0:30 बजे काम", at(5, 18), at(6, 0, 30)],
   ["hi", "कल दोपहर 2 से 1 बजे काम", at(5, 14), at(6, 1)],
   // the end is earlier in the same hour
   ["ja", "午前10時30分から10時15分 会議", at(4, 10, 30), at(4, 22, 15)],
