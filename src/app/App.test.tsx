@@ -5,7 +5,7 @@ import { setCurrent } from "@/shared/api/active-account";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
+import { $editingClient, $status, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
 import { fetchCalendarsFx } from "@/model/calendars";
 import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
@@ -837,7 +837,7 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("keeps to the draft that came to it while an older one was on its way from Rust", async () => {
+  it("keeps to what came to it while something older was on its way from Rust, and opens the older draft after the newer", async () => {
     let answer = (_: unknown) => {};
     mocks.invoke.mockImplementation((command) => new Promise((done) => (command === "take_held" ? (answer = done) : done(RUST[command]))));
     const scope = await signedInApp();
@@ -845,6 +845,54 @@ describe("messages from other windows", () => {
     send("open-draft", { ...DRAFT, title: "newer" });
     await act(async () => answer([{ name: "open-draft", payload: { ...DRAFT, title: "older" } }]));
     expect(scope.getState($draft)?.title).toBe("newer");
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(scope.getState($draft)?.title).toBe("older");
+    cleanup();
+
+    const days = await signedInApp();
+    show(days);
+    send("open-date", { date: "2026-11-25" });
+    await act(async () => answer([{ name: "open-date", payload: { date: "2026-11-20" } }]));
+    expect(days.getState($cursor)).toEqual(new Date(2026, 10, 25));
+  });
+
+  it("opens a draft once that came while the sign-in was still read, though Rust held it too", async () => {
+    const scope = signedOut();
+    const calls = watch(scope, { draftOpened });
+    show(scope);
+    await act(() => allSettled(scope));
+    send("open-draft", DRAFT);
+    send("open-draft", { ...DRAFT, title: "Gym" });
+    mocks.held = [{ name: "open-draft", payload: DRAFT }];
+    await act(() => allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] } }));
+    expect(mocks.held).toEqual([]);
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(scope.getState($draft)?.title).toBe("Gym");
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(calls).toHaveLength(2);
+    expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("opens both drafts when the second came between two listeners, to Rust alone", async () => {
+    const scope = signedOut();
+    show(scope);
+    await act(() => allSettled(scope));
+    send("open-draft", DRAFT);
+    mocks.held = [{ name: "open-draft", payload: { ...DRAFT, title: "Gym" } }];
+    await act(() => allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] } }));
+    expect(scope.getState($draft)?.title).toBe("Lunch");
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(scope.getState($draft)?.title).toBe("Gym");
+  });
+
+  it("opens a draft for the examples that came before the window knew it shows them", async () => {
+    const scope = fork({ handlers: [[fetchStatusFx, () => new Promise(() => {})], [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })]] as never });
+    show(scope);
+    const draft = { ...DRAFT, calendarId: "demo\u0000sample" };
+    send("open-draft", draft);
+    mocks.held = [{ name: "open-draft", payload: draft }];
+    await act(async () => void allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] } }));
+    await waitFor(() => expect(scope.getState($draft)?.title).toBe("Lunch"));
   });
 
   it("opens nothing it was asked for when it is gone before Rust answers", async () => {

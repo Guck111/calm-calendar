@@ -1,6 +1,6 @@
 // The window of an event next to it in the calendar: its card or its form.
 import { useUnit } from "effector-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { $calendarById, $writableCalendars } from "@/model/calendars";
 import { $askScope, $draft, editCancelled, editorClosed, $editorSession, $mode, $opened, scopeCancelled } from "@/model/editor";
 import { $askShare, shareCancelled } from "@/model/upload";
@@ -40,6 +40,12 @@ export const EventEditor = () => {
     else close();
   };
   useLayer(card, onEscape, { open: draft !== null, content: session });
+  const onBeside = (e: MouseEvent) => {
+    if (e.target !== e.currentTarget) return;
+    // the focus is in the next form already, if there is one
+    e.preventDefault();
+    if (e.detail <= 1) close();
+  };
 
   if (!draft) return null;
 
@@ -47,7 +53,7 @@ export const EventEditor = () => {
   const editable = !opened || writable.some((c) => c.id === opened.calendarId);
 
   return (
-    <div className={cx(s.backdrop, place !== null && s.clear)} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={cx(s.backdrop, place !== null && s.clear)} onMouseDown={onBeside}>
       <div
         ref={card}
         className={cx(s.dialog, place !== null && s.beside)}
@@ -59,7 +65,7 @@ export const EventEditor = () => {
         aria-describedby={viewed ? "event-title event-when" : undefined}
         style={{ "--c": eventColor(viewed ?? draft, calendar), ...place } as CSSProperties}
       >
-        {viewed ? <EventDetails event={viewed} editable={editable} /> : <EventForm />}
+        {viewed ? <EventDetails event={viewed} editable={editable} /> : <EventForm key={session} />}
       </div>
     </div>
   );

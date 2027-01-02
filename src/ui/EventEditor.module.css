@@ -266,6 +266,16 @@
   padding-top: 0;
 }
 
+/* the drafts that open after this form: two lines at most */
+.waiting {
+  composes: note;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 /* "More": a quiet disclosure row, and when collapsed — what is under it */
 .more {
   display: flex;

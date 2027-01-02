@@ -137,6 +137,7 @@ export const hi: Dict = {
     undoMoved: (title: string) => `खिसकाया गया: ${title}`,
     undoDeleted: (title: string) => `हटाया गया: ${title}`,
     saved: (title: string) => `सहेजा गया: ${title}`,
+    opensAfter: (titles: string) => `इस फ़ॉर्म के बाद खुलेगा: ${titles}`,
     undo: "पहले जैसा करें",
     openInGoogle: "Google Calendar में खोलें",
     inGoogle: "Google में",

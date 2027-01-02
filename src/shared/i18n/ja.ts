@@ -129,6 +129,7 @@ export const ja: Dict = {
     undoMoved: (title: string) => `移動しました: ${title}`,
     undoDeleted: (title: string) => `削除しました: ${title}`,
     saved: (title: string) => `保存しました: ${title}`,
+    opensAfter: (titles: string) => `このフォームの後に開きます: ${titles}`,
     undo: "元に戻す",
     openInGoogle: "Google カレンダーで開く",
     inGoogle: "Google で開く",

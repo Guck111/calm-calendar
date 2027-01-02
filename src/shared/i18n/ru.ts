@@ -162,6 +162,7 @@ export const ru = {
     undoMoved: (title: string) => `Перенесено: ${title}`,
     undoDeleted: (title: string) => `Удалено: ${title}`,
     saved: (title: string) => `Сохранено: ${title}`,
+    opensAfter: (titles: string) => `Откроется после этой формы: ${titles}`,
     undo: "Отменить",
     openInGoogle: "Открыть в Google Календаре",
     inGoogle: "В Google",

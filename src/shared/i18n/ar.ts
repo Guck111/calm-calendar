@@ -154,6 +154,7 @@ export const ar: Dict = {
     undoMoved: (title: string) => `تم النقل: ${title}`,
     undoDeleted: (title: string) => `تم الحذف: ${title}`,
     saved: (title: string) => `تم الحفظ: ${title}`,
+    opensAfter: (titles: string) => `سيُفتح بعد هذا النموذج: ${titles}`,
     undo: "تراجع",
     openInGoogle: "فتح في تقويم Google",
     inGoogle: "في Google",

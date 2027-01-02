@@ -139,6 +139,7 @@ export const es: Dict = {
     undoMoved: (title: string) => `Movido: ${title}`,
     undoDeleted: (title: string) => `Eliminado: ${title}`,
     saved: (title: string) => `Guardado: ${title}`,
+    opensAfter: (titles: string) => `Se abrirá después de este formulario: ${titles}`,
     undo: "Deshacer",
     openInGoogle: "Abrir en Google Calendar",
     inGoogle: "En Google",

@@ -37,6 +37,8 @@ import { AttachmentsField, SharePrompt } from "./AttachmentsField";
 import { GuestsField } from "./GuestsField";
 import c from "./Check.module.css";
 import s from "./EventEditor.module.css";
+import { firstClick } from "./firstClick";
+import { WaitingDrafts } from "./WaitingDrafts";
 import { DateField } from "./DateField";
 import { ChevronRight, Close } from "./icons";
 import { DeleteButton, ScopePrompt } from "./ScopePrompt";
@@ -276,7 +278,7 @@ export const EventForm = () => {
           placeholder={t.editor.titlePlaceholder}
           autoFocus
         />
-        <Button variant="ghost" icon onClick={() => close()} aria-label={t.common.close}>
+        <Button variant="ghost" icon {...firstClick(close)} aria-label={t.common.close}>
           <Close />
         </Button>
       </div>
@@ -398,6 +400,7 @@ export const EventForm = () => {
 
       {/* pinned to the bottom of the form window: "Save" and the errors are visible no matter how many fields are open */}
       <div className={s.footer}>
+        <WaitingDrafts />
         {[...new Set([error, uploadError])].map((text) => text && <p key={text} className={s.error} role="alert">{text}</p>)}
         {askShare ? (
           <SharePrompt />
@@ -412,7 +415,7 @@ export const EventForm = () => {
                 {t.common.cancel}
               </Button>
             )}
-            <CardKey main wide type="submit" disabled={busy || uploading}>
+            <CardKey main wide type="submit" {...firstClick()} disabled={busy || uploading}>
               {busy ? t.common.saving : t.common.save}
             </CardKey>
           </div>

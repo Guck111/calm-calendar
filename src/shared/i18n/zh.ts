@@ -129,6 +129,7 @@ export const zh: Dict = {
     undoMoved: (title: string) => `已移动：${title}`,
     undoDeleted: (title: string) => `已删除：${title}`,
     saved: (title: string) => `已保存：${title}`,
+    opensAfter: (titles: string) => `将在此表单之后打开：${titles}`,
     undo: "撤销",
     openInGoogle: "在 Google 日历中打开",
     inGoogle: "在 Google 中打开",
