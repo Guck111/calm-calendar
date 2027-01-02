@@ -1,11 +1,11 @@
 // The bar over the calendar: it did not load or is offline, and what is deleted here and has not reached Google. One bar
 // for all of it, so that the calendar moves down once
 import { useUnit } from "effector-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { $offlineText } from "@/model/connection";
 import { $loadError, $loading } from "@/model/events";
 import { retryClicked } from "@/model/sync";
-import { $unsentList, barHidden } from "@/model/unsent";
+import { $hasUnseen, $unsentList, barHidden, windowUsed } from "@/model/unsent";
 import { t } from "@/shared/i18n";
 import { cx } from "./Button";
 import { Close } from "./icons";
@@ -23,7 +23,7 @@ const Retry = () => {
 };
 
 export const StateBar = () => {
-  const [loadError, offline, { words }, hide] = useUnit([$loadError, $offlineText, $unsentList, barHidden]);
+  const [loadError, offline, { words }, hide, hasUnseen, used] = useUnit([$loadError, $offlineText, $unsentList, barHidden, $hasUnseen, windowUsed]);
   const [isOpen, setOpen] = useState(false);
   const show = useRef<HTMLButtonElement>(null);
   const trouble = loadError ?? offline;
@@ -31,6 +31,16 @@ export const StateBar = () => {
   const hasList = told.length > 0;
   // the last row is gone, and so is the list: the next one does not open it
   if (isOpen && !hasList) setOpen(false);
+  useEffect(() => {
+    if (!hasUnseen) return;
+    const onUse = () => used();
+    window.addEventListener("pointerdown", onUse, true);
+    window.addEventListener("keydown", onUse, true);
+    return () => {
+      window.removeEventListener("pointerdown", onUse, true);
+      window.removeEventListener("keydown", onUse, true);
+    };
+  }, [hasUnseen, used]);
   const isShown = !!trouble || hasList;
   return (
     <>

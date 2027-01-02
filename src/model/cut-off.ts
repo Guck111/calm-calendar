@@ -22,7 +22,8 @@ const foundAny = readMineFx.doneData.map(({ changes }) => changes).filter({ fn: 
 foundAny.watch(noteCutOff);
 export const cutOffFound = foundAny.map((changes) => changes.filter(isKeptChange));
 const eraseFx = createEffect((ids: string[]) => writeMine([], ids));
-/** the lines on the screen. The days a line stays are counted from then: it may have been cut off long before the next start */
+/** The lines that were there while the person used the window. The days a line stays are counted from then: it may have been
+ *  cut off long before the next start */
 export const linesSeen = createEvent<KeptChange[]>();
 const noteSeenFx = createEffect((changes: KeptChange[]) => writeMine(changes, []));
 

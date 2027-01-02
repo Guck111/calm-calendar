@@ -64,10 +64,7 @@ beforeEach(() => {
   mocks.mineRead.mockReset().mockImplementation(async () => mineOn(disk).mineRead());
   mocks.mineWrite.mockReset().mockImplementation(async (put: [string, string][], remove: string[]) => mineOn(disk).mineWrite(put, remove));
 });
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+afterEach(() => void vi.useRealTimers());
 
 /** the main window starts, as after the end of the app */
 const start = async (accounts = [ME, "work@x"]) => {
@@ -101,6 +98,7 @@ const start = async (accounts = [ME, "work@x"]) => {
     lines: () => scope.getState(unsent.$unsentList).ended.map(({ text }) => text),
     words: () => scope.getState(unsent.$unsentList).words,
     close: () => run(deletions.lineClosed, scope.getState(unsent.$unsentList).ended[0].id),
+    use: () => run(unsent.windowUsed),
     minute: () => run(view.minuteTicked, new Date()),
     signOut: (account: string) => allSettled(auth.signOutFx, { scope, params: account }),
   };
@@ -206,15 +204,14 @@ describe("the app ends before Google has answered", () => {
     }
   });
 
-  const inWindow = (hasFocus: boolean) => vi.stubGlobal("document", { hasFocus: () => hasFocus, documentElement: {} });
   const later = (days: number) => void vi.setSystemTime(Date.now() + days * DAY);
 
-  it("the line goes by itself seven days after it was first on the screen, in an open app and at a start", async () => {
+  it("the line goes by itself seven days after the window was first used with it, in an open app and at a start", async () => {
     await cutOff("before", (app) => Promise.all([drag(app), app.save.patchEvent({ ...app.opened(), colorId: "5" }, ["colorId"])]));
-    inWindow(true);
     const app = await told();
-    await app.minute();
+    await app.use();
     later(6.9);
+    await app.use();
     await app.minute();
     expect([app.lines().length, disk.size]).toEqual([1, 2]);
     const kept = new Map(disk);
@@ -228,7 +225,6 @@ describe("the app ends before Google has answered", () => {
   it("the line waits for the person, however long the app was closed or in the tray", async () => {
     await cutOff("before", drag);
     later(30);
-    inWindow(false);
     const app = await told();
     await app.minute();
     later(30);
@@ -237,11 +233,20 @@ describe("the app ends before Google has answered", () => {
     expect((await told()).lines()).toHaveLength(1);
   });
 
+  it("the window used before the line is there does not begin its days", async () => {
+    await cutOff("before", drag);
+    const app = await start();
+    await app.use();
+    await settle(10_000);
+    later(8);
+    await app.minute();
+    expect(app.lines()).toHaveLength(1);
+  });
+
   it("closed while the disk was busy with the first time it was seen, it is not there at the next start", async () => {
     await cutOff("before", drag);
-    inWindow(true);
     const app = await told();
-    await Promise.all([app.minute(), app.close()]);
+    await Promise.all([app.use(), app.close()]);
     expect([app.lines(), disk.size]).toEqual([[], 0]);
   });
 

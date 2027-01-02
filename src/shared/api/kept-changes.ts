@@ -7,7 +7,7 @@ import { isQuitting } from "./quit";
 import { splitRef } from "./ref";
 
 /** title and from: the event as the person knows it, with the day or the time asked for; eventId: a new event may have
- *  none yet; toldAt: when its line was first on the screen, ms */
+ *  none yet; toldAt: when the window was first used with its line there, ms */
 export type KeptChange = { id: string; kind: "change"; title: string; from: From; calendarId: string; eventId?: string; toldAt?: number };
 type Asked = Omit<KeptChange, "id" | "kind" | "toldAt">;
 

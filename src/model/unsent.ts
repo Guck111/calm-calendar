@@ -13,7 +13,6 @@ import { inWords, overText } from "./deletion-text";
 import { $deletions, $ended, readMineFx } from "./deletions";
 import { $sending, answered, barEnded } from "./deletions-send";
 import { $lang, $uses12h } from "./locale";
-import { minuteTicked } from "./view";
 
 /** with a network a deletion goes in a moment: nothing is told of it until then */
 const TOLD_AFTER_MS = 10_000;
@@ -51,12 +50,11 @@ const reasonOf = ({ copies }: Deletion, { active, isOffline, failure }: Now): st
 };
 
 const $toldCutOff = combine($cutOff, $told, (cutOff, told) => cutOff.filter(({ id }) => id in told));
-// The window may be in the tray for days, and a page cannot tell that it is hidden; with the focus it is not
-sample({
-  clock: minuteTicked, source: $toldCutOff,
-  filter: (cutOff) => cutOff.some(({ toldAt }) => !toldAt) && document.hasFocus(),
-  target: linesSeen,
-});
+/** a line nobody can have seen yet: the window may be in the tray for days */
+export const $hasUnseen = $toldCutOff.map((cutOff) => cutOff.some(({ toldAt }) => !toldAt));
+/** a press of the pointer or a key in the window: one in the tray gets none */
+export const windowUsed = createEvent();
+sample({ clock: windowUsed, source: $toldCutOff, target: linesSeen });
 
 type UnsentRow = { id: string; title: string; when: string; text: string; isRefused: boolean; /** gone from one account, it cannot be put back whole */ canReturn: boolean; isSending: boolean };
 type EndedRow = { id: string; text: string };
