@@ -393,7 +393,7 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["de", "heute Anruf in 30 Minuten"],
     ["es", "hoy llamar en 30 min"],
     ["fr", "appeler aujourd'hui dans 30 min"],
-    ["fr", "appeler aujourd’hui dans 30 min"],
+    ["fr", "appeler l’école aujourd’hui dans 30 min"],
     ["pt", "ligar hoje em 30 min"],
     ["ar", "اليوم اتصال بعد 30 دقيقة"],
     ["hi", "30 मिनट बाद आज कॉल"],

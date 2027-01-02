@@ -97,7 +97,7 @@ const replaced = (text: string, { from, to, day }: Expression, clock?: string): 
 
 /** Whether the phrase names a day, also when it is today: tomorrow the same Wednesday would be another day */
 const namesDay = (phrase: string, today: RegExp, now: Date, read: Read): boolean =>
-  today.test(withoutTags(phrase).replace("’", "'")) ||
+  today.test(withoutTags(phrase).replaceAll("’", "'")) ||
   [now, addDays(now, 1)].some((when) => read(phrase, when).start.getTime() !== startOfDay(when).getTime());
 
 /** Words of another time: a part of the day, "pm", "in 30 min" */
