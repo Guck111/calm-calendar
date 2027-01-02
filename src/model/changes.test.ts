@@ -1066,9 +1066,9 @@ describe("an event", () => {
 
   describe("moved to another calendar", () => {
     const TEAM = `${ME}\u0000team`;
-    const own = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 45 }] } };
+    const own = () => ({ reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 45 }] } });
     const at = (app: App) => app.model.$events.getState().filter((e) => e.id === "lunch").map((e) => [e.title, e.start.getHours(), e.calendarId, e.reminders, e.organizerSelf]);
-    beforeEach(() => void (events[ME] = [single("Lunch", 10, 12, { ...own, organizer: { email: ME, self: true } }), single("Other", 11)]));
+    beforeEach(() => void (events[ME] = [single("Lunch", 10, 12, { ...own(), organizer: { email: ME, self: true } }), single("Other", 11)]));
 
     it.each([
       ["alone", {}, ["Lunch", 12]],
@@ -1082,6 +1082,7 @@ describe("an event", () => {
     });
 
     it("and its own reminder is refused: the form keeps it, Cancel shows the one of that calendar, and the next save brings it", async () => {
+      (events[ME][0].reminders as ReturnType<typeof own>["reminders"]).overrides.push({ method: "email", minutes: 60 });
       const app = await started();
       const { editor } = app;
       editor.eventOpened(app.find("Lunch", 10));
@@ -1093,6 +1094,7 @@ describe("an event", () => {
       expect(editor.$draft.getState()?.reminders).toEqual([45]);
       editor.editCancelled();
       expect(editor.$draft.getState()).toMatchObject({ calendarId: TEAM, reminders: "default" });
+      expect(editor.$draft.getState()?.emailReminders).toBeUndefined();
       refused = () => undefined;
       editor.editClicked();
       editor.draftChanged({ reminders: [45] });
@@ -1102,6 +1104,7 @@ describe("an event", () => {
     });
 
     it("the answer came never, and the next save was refused: Cancel shows the reminder of that calendar", async () => {
+      (events[ME][0].reminders as ReturnType<typeof own>["reminders"]).overrides.push({ method: "email", minutes: 60 });
       const app = await started();
       const { editor } = app;
       const error = () => vi.waitFor(() => expect(editor.$editorError.getState()).not.toBeNull());
@@ -1118,6 +1121,7 @@ describe("an event", () => {
       await error();
       editor.editCancelled();
       expect(editor.$draft.getState()).toMatchObject({ calendarId: TEAM, reminders: "default" });
+      expect(editor.$draft.getState()?.emailReminders).toBeUndefined();
     });
 
     it("and opened again before the answers: its card has its own reminder", async () => {
@@ -1137,7 +1141,7 @@ describe("an event", () => {
       const guests = (self: string) => [ME, WORK].map((email) => ({ email, ...(email === self ? { self: true } : {}) }));
       const five = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] } };
       mocks.accounts = [ME, WORK];
-      events[ME] = [single("Lunch", 10, 12, { ...own, organizer: { email: ME, self: true }, attendees: guests(ME) })];
+      events[ME] = [single("Lunch", 10, 12, { ...own(), organizer: { email: ME, self: true }, attendees: guests(ME) })];
       events[WORK] = [single("Lunch", 10, 12, { ...five, organizer: { email: ME }, attendees: guests(WORK) })];
       const app = await started();
       const { editor } = app;

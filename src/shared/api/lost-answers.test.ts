@@ -807,6 +807,18 @@ describe("a move to another calendar when an answer is lost", () => {
       expect(reminders()).toEqual(own(20));
     });
 
+    it("the move is refused and the event is to stay: a new title goes alone", async () => {
+      faults = [[MOVE, "forbidden"]];
+      const next = await left(moved());
+      await saveEvent({ ...next, calendarId: HOME, title: "Supper" });
+      expect(Object.keys((googleRequest.mock.calls.at(-1) as unknown[])[4] as object)).toEqual(["summary"]);
+    });
+
+    it("a draft that does not know how the event was opened sends all its fields after the move", async () => {
+      await saveEvent({ ...moved({ reminders: "default" }), baseline: undefined });
+      expect((googleRequest.mock.calls.at(-1) as unknown[])[4]).toMatchObject({ summary: "Dinner", reminders: AS_IN_CALENDAR });
+    });
+
     it("moved, its request refused, then the first calendar is chosen again: it is there with the reminder", async () => {
       faults = [["PATCH sport", "forbidden"]];
       await saveEvent({ ...(await left(moved())), calendarId: HOME });
