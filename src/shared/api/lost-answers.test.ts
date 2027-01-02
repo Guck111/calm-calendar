@@ -248,6 +248,18 @@ describe("a new event whose answer is lost", () => {
     for (const e of live("home")) expect(e.id).toMatch(/^[0-9a-v]+$/);
   });
 
+  it("created again after a deletion with another title, that answer lost too, and the first title is back: Google gets it", async () => {
+    faults = [["POST home", "lost"]];
+    const first = await left(draft());
+    calendars.home.forEach((e) => calendars.home.set(e.id, { id: e.id, status: "cancelled" }));
+    // the first of the two requests meets the deleted event
+    faults = [["POST home", "lost"], ["POST home", "lost"]];
+    const second = await left({ ...first, title: "Supper" });
+    expect(titles("home")).toEqual(["Supper"]);
+    await saveEvent({ ...second, title: "Dinner" });
+    expect(titles("home")).toEqual(["Dinner"]);
+  });
+
   it.each([
     ["of the same account", SPORT, "sport"],
     ["of another account", ELSEWHERE, "office"],
