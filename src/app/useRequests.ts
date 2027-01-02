@@ -1,7 +1,7 @@
 // What the widget, the tray agenda, quick add and the tray ask the main window to open. They do not wait for its page: one
 // that starts, also after a crash, takes what was asked meanwhile from Rust (src-tauri/src/held.rs)
 import { useUnit } from "effector-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { inTauri, subscribe, type BusEvent } from "@/shared/api/bus";
 import { isRemoved } from "@/shared/api/active-account";
 import { DEMO } from "@/shared/api/demo";
@@ -19,11 +19,17 @@ import { openTaskIsValid } from "@/ui/openTaskIsValid";
 
 type Held = { name: string; payload: unknown };
 
+/** meant for the examples while an account is on screen, or the other way round */
+const NOT_SHOWN = "not shown";
+
 /** ready: the calendar is on screen, signed in or with the examples: only then what was held can be shown */
 export const useRequests = (ready: boolean, demo: boolean): void => {
   const [openDay, sendDraft, openTask, openTasks, showOpenTask, revealSignIn] = useUnit([
     dayOpened, draftSent, taskOpened, tasksPanelRequested, openTaskRequested, signInPanelRequested,
   ]);
+
+  /** what came to the page itself, also before the calendar was on screen: what Rust held of the same kind is that, or older */
+  const [heard] = useState(() => new Set<string>());
 
   useEffect(() => {
     const show = {
@@ -32,17 +38,16 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
       "open-draft": (sent: FromJson<EventDraft>) => {
         const draft = draftFromJson(sent);
         const { account } = splitRef(draft.calendarId);
-        if ((account === DEMO) !== demo || isRemoved(account)) return;
+        if ((account === DEMO) !== demo || isRemoved(account)) return NOT_SHOWN;
         openDay(fromDateKey(draft.startDate));
         sendDraft(draft);
+        return undefined;
       },
       "open-tasks": ({ key }: { key?: string }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()),
       ...(demo ? { "open-sign-in": () => revealSignIn() } : {}),
-    } as Record<string, (payload: unknown) => void>;
+    } as Record<string, (payload: unknown) => unknown>;
     const requests = Object.entries(show);
     let closed = false;
-    /** what came to the page itself: what Rust held of the same kind is that, or older */
-    const heard = new Set<string>();
     let unheard = requests.length;
     const takeHeld = async () => {
       const held = await invoke<Held[]>("take_held");
@@ -54,8 +59,7 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     };
     const offs = requests.map(([name, open]) => {
       const hear = (payload: unknown) => {
-        heard.add(name);
-        open(payload);
+        if (open(payload) !== NOT_SHOWN) heard.add(name);
       };
       return subscribe(name as BusEvent, hear, listening);
     });
@@ -63,5 +67,5 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
       closed = true;
       offs.forEach((off) => off());
     };
-  }, [ready, demo, openDay, sendDraft, openTask, openTasks, showOpenTask, revealSignIn]);
+  }, [ready, demo, openDay, sendDraft, openTask, openTasks, showOpenTask, revealSignIn, heard]);
 };

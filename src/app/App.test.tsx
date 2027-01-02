@@ -5,7 +5,7 @@ import { setCurrent } from "@/shared/api/active-account";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
+import { $editingClient, $status, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "@/model/auth";
 import { fetchCalendarsFx } from "@/model/calendars";
 import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
@@ -845,6 +845,30 @@ describe("messages from other windows", () => {
     send("open-draft", { ...DRAFT, title: "newer" });
     await act(async () => answer([{ name: "open-draft", payload: { ...DRAFT, title: "older" } }]));
     expect(scope.getState($draft)?.title).toBe("newer");
+  });
+
+  it("opens a draft once that came while the sign-in was still read, though Rust held it too", async () => {
+    const scope = signedOut();
+    const calls = watch(scope, { draftOpened });
+    show(scope);
+    await act(() => allSettled(scope));
+    send("open-draft", DRAFT);
+    mocks.held = [{ name: "open-draft", payload: DRAFT }];
+    await act(() => allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] } }));
+    expect(mocks.held).toEqual([]);
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(calls).toHaveLength(1);
+    expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("opens a draft for the examples that came before the window knew it shows them", async () => {
+    const scope = fork({ handlers: [[fetchStatusFx, () => new Promise(() => {})], [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })]] as never });
+    show(scope);
+    const draft = { ...DRAFT, calendarId: "demo\u0000sample" };
+    send("open-draft", draft);
+    mocks.held = [{ name: "open-draft", payload: draft }];
+    await act(async () => void allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] } }));
+    await waitFor(() => expect(scope.getState($draft)?.title).toBe("Lunch"));
   });
 
   it("opens nothing it was asked for when it is gone before Rust answers", async () => {

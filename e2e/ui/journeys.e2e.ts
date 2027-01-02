@@ -308,8 +308,28 @@ test("Ctrl+Enter in the widget while an event is typed: nothing typed is replace
   // beside the form
   await main.mouse.dblclick(5, 5);
   await expect(title).toHaveValue("Shopping");
+  await expect(title).toBeFocused();
   await dialog(main).getByRole("button", { name: t.common.save }).click();
   await expect(dialog(main)).toBeHidden();
   expect((await desktop.titles(ME)).filter((made) => ["Dinner with Anna", "Shopping"].includes(made)).sort()).toEqual(["Dinner with Anna", "Shopping"]);
   expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "POST"]);
+});
+
+test("an event is deleted from its form while a line from the widget waits: Undo brings it back, and the line opens after that", async ({ desktop, t }) => {
+  const main = await desktop.open();
+  const widget = await desktop.open("widget");
+  await eventBlock(main, "Dentist").click();
+  await dialog(main).getByRole("button", { name: t.editor.edit }).click();
+  await widget.getByRole("textbox").fill("Gym 18:00");
+  await widget.keyboard.press("Control+Enter");
+  await expect(dialog(main).getByText(t.editor.opensAfter("Gym")).first()).toBeVisible();
+  await dialog(main).getByRole("button", { name: t.editor.delete }).click();
+  await expect(undoLine(main)).toBeVisible();
+  await expect(dialog(main)).toBeHidden();
+  await undo(main, t);
+  await expect(dialog(main).getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Gym");
+  await dialog(main).getByRole("button", { name: t.common.close }).click();
+  await eventBlock(main, "Dentist").click();
+  await expect(dialog(main)).toBeVisible();
+  expect(desktop.changes()).toEqual([]);
 });

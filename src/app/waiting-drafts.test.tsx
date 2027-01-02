@@ -3,9 +3,9 @@
 // Replaced are Rust and the messages between windows
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type EventCallable } from "effector";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fetchStatusFx } from "@/model/auth";
-import { createClicked, eventOpened, saveFx } from "@/model/editor";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchStatusFx, signOutFx } from "@/model/auth";
+import { createClicked, deleteRequested, eventOpened, saveFx } from "@/model/editor";
 import { dateSelected } from "@/model/view";
 import { setCurrent } from "@/shared/api/active-account";
 import type { EventDraft } from "@/shared/api/types";
@@ -42,9 +42,10 @@ afterEach(() => {
 type Answer = () => Promise<undefined>;
 const started = async (save: Answer = async () => undefined) => {
   let accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: [] }));
+  let status = async () => ({ clientSource: "build", accounts });
   const scope = await appScope({
     accounts: [ME, WORK],
-    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => ({ clientSource: "build", accounts })]],
+    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => status()], [signOutFx, async () => undefined]],
   });
   renderIn(scope, <App />);
   const run = <T,>(unit: EventCallable<T>, ...[params]: T extends void ? [] : [T]) =>
@@ -53,7 +54,11 @@ const started = async (save: Answer = async () => undefined) => {
     accounts = next;
     await act(() => allSettled(fetchStatusFx, { scope }));
   };
-  return { run, accountsNow, accounts: () => accounts };
+  /** without waiting for what it leads to, like the 8 seconds of "Undo" */
+  const start = <T,>(unit: EventCallable<T>, params: NoInfer<T>) => act(async () => void allSettled(unit as EventCallable<unknown>, { scope, params }));
+  const signOut = (account: string) => act(async () => void allSettled(signOutFx, { scope, params: account }));
+  const statusFails = () => void (status = () => Promise.reject(new Error("no answer")));
+  return { run, start, signOut, statusFails, accountsNow, accounts: () => accounts };
 };
 
 const sent = (title: string, over: Partial<EventDraft> = {}) =>
@@ -178,13 +183,81 @@ it("goes with the sign-out of its account; an expired sign-in keeps it", async (
 });
 
 it.each([
+  ["Save", (detail: number) => fireEvent.click(form().getByRole("button", { name: "Save" }), { detail })],
   ["Close", (detail: number) => fireEvent.click(form().getByRole("button", { name: "Close" }), { detail })],
   ["the page beside the form", (detail: number) => fireEvent.mouseDown(screen.getByRole("dialog").parentElement!, { detail })],
-])("the second click of a double one on %s does not close the form that opened under it, a single one does", async (_, click) => {
+])("the second click of a double one on %s does nothing to the form that opened under it, a single one does", async (_, click) => {
   await started();
   await sent("Gym");
-  click(2);
+  await act(async () => void click(2));
   expect(title()).toBe("Gym");
-  click(1);
+  await act(async () => void click(1));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("a click beside the form leaves the focus in the title of the next one", async () => {
+  await typed(await started());
+  await sent("Gym");
+  let goesOn = true;
+  await act(async () => void (goesOn = fireEvent.mouseDown(screen.getByRole("dialog").parentElement!, { detail: 1 })));
+  expect(title()).toBe("Gym");
+  expect(document.activeElement).toBe(form().getByPlaceholderText("Title"));
+  // or the browser would move the focus to the page
+  expect(goesOn).toBe(false);
+});
+
+describe("after the event of the open form is deleted", () => {
+  const deleted = async () => {
+    const app = await started();
+    await app.run(eventOpened, event());
+    await press("Edit");
+    await sent("Gym");
+    vi.useFakeTimers();
+    await press("Delete");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    return app;
+  };
+  afterEach(() => void vi.useRealTimers());
+
+  it("opens when it can be undone no more", async () => {
+    await deleted();
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1001));
+    expect(title()).toBe("Gym");
+  });
+
+  it("opens once it is undone", async () => {
+    await deleted();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Undo" })));
+    expect(title()).toBe("Gym");
+  });
+
+  it("opens at once with another one sent after it", async () => {
+    await deleted();
+    await sent("Dentist");
+    expect(title()).toBe("Gym");
+    waits("Dentist");
+  });
+
+  it("opens at once when the app could not delete it: there is nothing to undo", async () => {
+    const app = await started();
+    const day = event({ recurringEventId: "series" });
+    await app.start(eventOpened, day);
+    await press("Edit");
+    await sent("Gym");
+    await app.start(deleteRequested, { event: day, scope: "following" });
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(title()).toBe("Gym");
+  });
+});
+
+it("goes with the sign-out at once, also when the accounts are not read after it", async () => {
+  const app = await started();
+  await typed(app);
+  await sent("Work party", { calendarId: WORK_CAL });
+  await sent("Gym");
+  app.statusFails();
+  await app.signOut(WORK);
+  waits("Gym");
 });
