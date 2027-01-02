@@ -365,9 +365,9 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Ctrl+Enter opens the form, N focuses the field. Auto: `e2e/ui/quick-add.e2e.ts` "Ctrl+Enter opens the full form filled in", `e2e/ui/quick-add.e2e.ts` "N focuses the field".
 - Ctrl+Enter in the widget or the quick add window while a form is open in the calendar window: nothing typed is replaced, the form names what waits, and it opens once the form is saved or closed, several in their order; the message about the saved event stays. After an event is deleted from its form, the next form opens at once, and "Undo" can be clicked beside it. Auto: `e2e/ui/journeys.e2e.ts` "Ctrl+Enter in the widget while an event is typed: nothing typed is replaced, and both end in Google, also after a double click on Close", `e2e/ui/journeys.e2e.ts` "Undo brings it back, and what is typed in the next form stays", `src/app/waiting-drafts.test.tsx`, `src/model/waiting-drafts.test.ts`.
 - Dates in words, weekdays, "in 3 days". Auto: `src/shared/lib/quick-en.test.ts`, `src/shared/lib/quick-core.test.ts`.
-- "This evening at 8", «завтра в 3 часа дня» and "in 30 min" in every language that has them; with another time in the phrase nothing changes. Auto: `src/shared/lib/quick-whole.test.ts`.
-- "Friday 13 at 8" and «dia 9 às 14h» are on that day of the month; «sexta 13 às 18h» stays a range. Auto: `src/shared/lib/quick-dated.test.ts`.
-- «明晚7点», «بعد الظهر», «de l'après-midi» and the end of a range that begins in the morning. Auto: `src/shared/lib/quick-afternoon.test.ts`.
+- "This evening at 8", «завтра в 3 часа дня» and "in 30 min" in every language that has them; with another time in the phrase nothing changes. "In 30 min" is counted from Enter. Auto: `src/shared/lib/quick-whole.test.ts`, `src/ui/QuickAdd.test.tsx`.
+- "Friday 13 at 8" and «dia 9 às 14h» are on that day of the month; «sexta 13 às 18h» and «dia 9 a 14» stay ranges. Auto: `src/shared/lib/quick-dated.test.ts`.
+- «明晚7点», but not «小明晚上7点» or «周六和小明早上9点»; «بعد الظهر», «والنصف», «de l'après-midi» and the end of a range that begins in the morning. Auto: `src/shared/lib/quick-afternoon.test.ts`.
 - Time forms and ranges. Auto: `src/shared/lib/quick-draft.test.ts`, `src/shared/lib/quick-core-edges.test.ts`.
 - A phrase copied with U+200B, a space of no width, between its words is read as with spaces; inside a word, a time or a calendar the mark changes nothing. Auto: `src/shared/lib/quick-marks.test.ts`.
 - A dot after a short day, month or unit; the dots of the title stay. Auto: `src/shared/lib/quick-dots.test.ts`.

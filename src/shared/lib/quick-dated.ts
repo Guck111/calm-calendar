@@ -37,6 +37,8 @@ const IN = "[уўв]";
 const NUMBER = "(\\d{1,2})";
 /** «cada dia», «segundo día» */
 const OTHER_DAY = "(?<!(?:cada|segundo)\\s+)";
+/** «férias dia 9 a 14» is to the 14th: with no «s» the hour has a mark of its own, «a 14h», «a 14:30», «à 1 da tarde» */
+const PT_AT = "[àa]s|[àa](?=\\s+\\d{1,2}(?:\\s*h(?:r?s|oras?)?(?!\\p{L})|[:.]\\d|\\s+da\\s+(?:manh[ãa]|tarde|noite)))";
 const slashed = (day: number, month: number) => `${day}/${month}`;
 const dotted = (day: number, month: number) => `${day}.${month}`;
 
@@ -54,7 +56,7 @@ const WORDS: Partial<Record<Lang, DatedWords>> = {
   de: { weekdays: DE_WEEKDAYS, on: "(?:am|diesen|kommenden|(?:am\\s+)?n[äa]chste[nrms]?)", number: `(?:den\\s+)?${NUMBER}\\.?`, at: "um|gegen", written: (day, month) => `${day}.${month}.` },
   es: { weekdays: ES_WEEKDAYS, on: "(?:el|este|(?:el\\s+)?pr[óo]xim[oa])", dateWord: `${OTHER_DAY}(?:${ES_DATE_WORD})`, at: "a\\s+las?", written: slashed },
   fr: { weekdays: FR_WEEKDAYS, on: "(?:le|ce)", dateWord: "(?<!-)le", hasRanges: true, at: "à", written: slashed },
-  pt: { weekdays: PT_WEEKDAYS, on: "(?:n[ao]|nest[ae]|est[ae]|(?:n[ao]\\s+)?pr[óo]xim[oa])", dateWord: `${OTHER_DAY}(?:${PT_DATE_WORD})`, hasRanges: true, at: "[àa]s?", written: slashed },
+  pt: { weekdays: PT_WEEKDAYS, on: "(?:n[ao]|nest[ae]|est[ae]|(?:n[ao]\\s+)?pr[óo]xim[oa])", dateWord: `${OTHER_DAY}(?:${PT_DATE_WORD})`, hasRanges: true, at: PT_AT, written: slashed },
 };
 
 /** The next five such weekdays: nobody says "Friday 13" of a Friday further away */

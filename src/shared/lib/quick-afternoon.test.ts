@@ -16,15 +16,22 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["zh", "明早上8点 开会", { title: "开会", start: at(5, 8), end: at(5, 9) }],
   ["zh", "明晚上7点 晚饭", { title: "晚饭", start: at(5, 19), end: at(5, 20) }],
   ["zh", "明晚7点 上课", { title: "上课", start: at(5, 19), end: at(5, 20) }],
-  ["zh", "和小王明晚7点吃饭", { title: "和小王 吃饭", start: at(5, 19), end: at(5, 20) }],
+  ["zh", "和小王，明晚7点吃饭", { title: "和小王， 吃饭", start: at(5, 19), end: at(5, 20) }],
   ["zh", "明晚0点 值班", { title: "值班", start: at(5, 0), end: at(5, 1) }],
   // an hour of the night is the one that is said
   ["zh", "明晚1点 看球", { title: "看球", start: at(5, 1), end: at(5, 2) }],
   ["ja", "明晩1時 番組", { title: "番組", start: at(5, 1), end: at(5, 2) }],
-  ["zh", "妈妈说明晚7点吃饭", { title: "妈妈说 吃饭", start: at(5, 19), end: at(5, 20) }],
-  ["zh", "出发明早8点", { title: "出发", start: at(5, 8), end: at(5, 9) }],
-  // «明» is the end of another word
-  // «说明» and «晚上» are two whole words: nobody says whether it is tomorrow
+  ["zh", "出发 明早8点", { title: "出发", start: at(5, 8), end: at(5, 9) }],
+  // «明» may be the end of a name or of another word: 小明, 昆明, 说明, 宏明
+  ["zh", "小明晚上7点吃饭", { title: "小明 吃饭", start: at(4, 19), end: at(4, 20) }],
+  ["zh", "昆明晚上8点航班", { title: "昆明 航班", start: at(4, 20), end: at(4, 21) }],
+  ["zh", "周六和小明早上9点跑步", { title: "和小明 跑步", start: at(7, 9), end: at(7, 10) }],
+  ["zh", "11月13日和王明早上9点开会", { title: "和王明 开会", start: at(13, 9), end: at(13, 10) }],
+  ["zh", "周五去昆明早上9点航班", { title: "去昆明 航班", start: at(6, 9), end: at(6, 10) }],
+  ["ja", "宏明晩ご飯 19時", { title: "宏明晩ご飯", start: at(4, 19), end: at(4, 20) }],
+  // the line names another day
+  ["zh", "周六 明早上9点跑步", { title: "明 跑步", start: at(7, 9), end: at(7, 10) }],
+  ["ja", "土曜日 明晩ご飯 19時", { title: "明晩ご飯", start: at(7, 19), end: at(7, 20) }],
   ["zh", "产品说明晚上7点", { title: "产品说明", start: at(4, 19), end: at(4, 20) }],
   ["zh", "清明早8点扫墓", { title: "清明早 扫墓", start: at(4, 8), end: at(4, 9) }],
   ["zh", "周五交证明早上9点", { title: "交证明", start: at(6, 9), end: at(6, 10) }],
@@ -33,6 +40,18 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["ja", "明晩7時 夕食", { title: "夕食", start: at(5, 19), end: at(5, 20) }],
   ["ar", "غدا الساعة 3 بعد الظهر", { title: "", start: at(5, 15), end: at(5, 16) }],
   ["ar", "من 2 إلى 4 بعد الظهر اجتماع غدا", { title: "اجتماع", start: at(5, 14), end: at(5, 16) }],
+  ["ar", "غدا الساعة 3 والنصف بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 30), end: at(5, 16, 30) }],
+  ["ar", "غدا الساعة 3 وربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 15), end: at(5, 16, 15) }],
+  ["ar", "غدا الساعة 12 والنصف بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 12, 30), end: at(5, 13, 30) }],
+  ["ar", "غدا الساعة 12:30 اجتماع بعد الظهر", { title: "اجتماع بعد الظهر", start: at(5, 12, 30), end: at(5, 13, 30) }],
+  ["ar", "غدا الساعة 3 والربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 15), end: at(5, 16, 15) }],
+  ["ar", "غدا الساعة 4 إلا ربعا بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 15, 45), end: at(5, 16, 45) }],
+  ["ar", "غدا الساعة 1 إلا ربع بعد الظهر اجتماع", { title: "اجتماع", start: at(5, 12, 45), end: at(5, 13, 45) }],
+  ["ar", "غدا بعد الظهر الساعة 3 ونصف اجتماع", { title: "اجتماع", start: at(5, 15, 30), end: at(5, 16, 30) }],
+  // the hour has a part of the day of its own
+  ["ar", "غدا الساعة 9 صباحا التحضير لاجتماع بعد الظهر", { title: "التحضير لاجتماع بعد الظهر", start: at(5, 9), end: at(5, 10) }],
+  // an hour of 24 is the one that is said
+  ["ar", "غدا الساعة 15:00 اجتماع بعد الظهر", { title: "اجتماع بعد الظهر", start: at(5, 15), end: at(5, 16) }],
   ["ar", "غدا الساعة 4 العصر اجتماع", { title: "اجتماع", start: at(5, 16), end: at(5, 17) }],
   ["fr", "demain à 3h de l'après-midi dentiste", { title: "Dentiste", start: at(5, 15), end: at(5, 16) }],
   ["fr", "demain de 2h à 4h de l’après-midi atelier", { title: "Atelier", start: at(5, 14), end: at(5, 16) }],
@@ -97,10 +116,39 @@ it.each<[string, Date, boolean]>([
   expect(parseQuick(phrase, now, [], "ar")).toMatchObject({ start, allDay });
 });
 
+it("quick add in Chinese: an evening party of a name that ends in «明» stays on the day of the line", () => {
+  expect(parseQuick("周五小明晚会", now, [], "zh")).toMatchObject({ title: "小明晚会", start: at(6, 0), allDay: true });
+});
+
+it("quick add in Arabic: the noon is taken out of the line, as up to 0.22.3", () => {
+  expect(parseQuick("غدا بعد الظهر في الساعة 3 اجتماع", now, [], "ar").title).toBe("بعد في الساعة 3 اجتماع");
+});
+
+// in the first one «ص» begins a word and is not "a. m."
+it.each(["غدا الساعة 3 صيانة بعد الظهر", "غدا بعد الظهر في الساعة 3 اجتماع", "غدا بعد الظهر، الساعة 3 اجتماع", "غدا وبعد الظهر الساعة 3 اجتماع", "غدا 3 والنصف بعد الظهر اجتماع"])(
+  "quick add in Arabic: the hour of «%s», which the afternoon does not touch, is not at night",
+  (phrase) => {
+    expect(parseQuick(phrase, now, [], "ar")).toMatchObject({ start: at(5, 12), allDay: false });
+  },
+);
+
 it("quick add in French: an afternoon with no hour is not noon", () => {
   expect(parseQuick("vendredi après-midi réunion", now, [], "fr")).toMatchObject({ title: "Après-midi réunion", start: at(6, 0), allDay: true });
 });
 
-it("quick add in Arabic: a word joined to the afternoon is not cut in two", () => {
-  expect(parseQuick("اجتماع غدا لبعد الظهر الساعة 3", now, [], "ar").title).toBe("اجتماع لبعد الظهر");
+it.each<[string, Date]>([
+  ["غدا الساعة 1 والنصف ليلا سفر", at(5, 1)],
+  ["غدا الساعة 2 إلا ربع ليلا سفر", at(5, 2)],
+  ["غدا من الساعة 1 والنصف إلى 2 ليلا اجتماع", at(5, 1)],
+  ["غدا الساعة 11 والنصف ظهرا اجتماع", at(5, 11)],
+  ["غدا الساعة 12 إلا ربعا ظهرا غداء", at(5, 12)],
+  // 11:45 is another half of the day
+  ["غدا الساعة 12 إلا ربعا بعد الظهر غداء", at(5, 12)],
+  ["غدا الساعة 9 والنصف اجتماع", at(5, 9)],
+])("quick add in Arabic: with no afternoon the minutes in words of «%s» do not move the hour", (phrase, start) => {
+  expect(parseQuick(phrase, now, [], "ar")).toMatchObject({ start, allDay: false });
+});
+
+it("quick add in Arabic: a word joined to the afternoon does not put the hour at night", () => {
+  expect(parseQuick("اجتماع غدا لبعد الظهر الساعة 3", now, [], "ar")).toMatchObject({ start: at(5, 12) });
 });
