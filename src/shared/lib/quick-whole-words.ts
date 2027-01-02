@@ -4,8 +4,8 @@ import type { Lang } from "@/shared/i18n";
 export type PartOfDay = "morning" | "day" | "evening" | "night";
 
 export type WholeWords = {
-  /** an hour that says its part of the day; groups: h, m, part */
-  hours: string[];
+  /** an hour that says its part of the day; groups: h, m, part. None where the parser of the language reads it by itself */
+  hours?: string[];
   /** how the parts of the day are said */
   parts: [words: string, part: PartOfDay][];
   /** the word for it; "this evening" is given to the parser with it, so where the hours have such a group it is one word */
@@ -62,8 +62,8 @@ const FR_DAY = "demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 const esHour = (part: string, mark: string) =>
   `(?<part>(?:por\\s+la|(?<today>esta))\\s+(?:${part}))\\s+a\\s+las?\\s+${H}(?:\\s*h)?(?:\\s*${mark}\\.?\\s?m\\.?)?`;
 
-/** The parser of the language knows an hour with its part of the day by itself */
-const NO_HOURS = { hours: [], parts: [] };
+/** With no hours the words for them are in otherTime */
+const NO_PARTS = { parts: [] };
 
 export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
   ru: slavic({
@@ -157,7 +157,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "e|ou|de",
   },
   ar: {
-    ...NO_HOURS,
+    ...NO_PARTS,
     today: "اليوم",
     otherTime: "(?:ال|بال)?(?:صباح|صبح|ظهر|عصر|مساء|ليل|ليلة)(?:ا|ً|اً|ًا)?",
     fromNow: fromNow("بعد", "دقيقة|دقائق", "(?:ساعة|ساعات)", "(?<half>نصف\\s+ساعة)|(?:ساعة)"),
@@ -165,28 +165,28 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "من|إلا|أو|و\\p{L}*",
   },
   hi: {
-    ...NO_HOURS,
+    ...NO_PARTS,
     today: "आज",
     otherTime: "सुबह|सवेरे|प्रातः|दोपहर|शाम|रात",
     fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>मिनट)|घंट[ेा])|(?<half>आध[ेा]\\s+घंट[ेा])|(?:एक\\s+घंट[ेा]))\\s+(?:के\\s+)?बाद",
     goesOn: "और",
   },
   bn: {
-    ...NO_HOURS,
+    ...NO_PARTS,
     today: "আজ",
     otherTime: "(?:সকাল|ভোর|দুপুর|বিকেল|বিকাল|সন্ধ্যা|রাত)(?:ে|য়)?",
     fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>মিনিট)|ঘণ্টা)|(?<half>আধা?\\s+ঘণ্টা)|(?:এক\\s+ঘণ্টা))\\s+পরে?",
     goesOn: "এবং|পর",
   },
   ja: {
-    ...NO_HOURS,
+    ...NO_PARTS,
     today: "今日|きょう|本日",
     otherTime: "午前|午後|夕方|(?:朝|昼|夜|晩)(?!食|御飯|ご飯|ごはん|寝|休|会|礼|活|勤)",
     fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>分)|時間)|(?<half>半時間))後に?",
     goesOn: "と",
   },
   zh: {
-    ...NO_HOURS,
+    ...NO_PARTS,
     today: "今天|今日",
     otherTime: "[上中下]午(?![茶饭飯])|早上|早晨|清晨|凌晨|傍晚|晚上|今晚|[今半]夜|夜[里裡]",
     fromNow: AFTER_START + "(?:(?<n>\\d{1,4})\\s*(?:(?<minute>分钟|分鐘)|(?:个|個)?(?:小时|小時))|(?<half>半(?:个|個)?(?:小时|小時)))(?:以|之)?[后後]",

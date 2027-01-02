@@ -111,13 +111,5 @@
     "replacement": "false",
     "times": 1,
     "why": "the form is drawn only with a draft; the types need the check"
-  },
-  {
-    "line": "const NO_HOURS = { hours: [], parts: [] };",
-    "mutator": "ArrayDeclaration",
-    "original": "[]",
-    "replacement": "[\"Stryker was here\"]",
-    "times": 1,
-    "why": "the text Stryker puts in is a pattern that no phrase has"
   }
 ]

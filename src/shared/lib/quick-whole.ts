@@ -76,13 +76,11 @@ const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (f
 const lengthOf = ({ from, to }: Expression): number => to - from;
 
 /** The longest one: «в 7 часов вечером» and not «в 7 часов». Another one beside it has words of a time, see hasTimeWords */
-const expressionIn = (text: string, words: WholeWords, now: Date, lang: Lang): Expression | undefined =>
-  [
-    ...words.hours.flatMap((body) => [...text.matchAll(pattern(body, lang))].map(hourIn(words, lang))),
-    ...[...text.matchAll(pattern(words.fromNow, lang))].map(fromNowIn(words, text, now, lang)),
-  ]
-    .filter((found) => found !== null)
-    .sort((a, b) => lengthOf(b) - lengthOf(a))[0];
+const expressionIn = (text: string, words: WholeWords, now: Date, lang: Lang): Expression | undefined => {
+  const fromNow = [...text.matchAll(pattern(words.fromNow, lang))].map(fromNowIn(words, text, now, lang));
+  const all = words.hours ? words.hours.flatMap((body) => [...text.matchAll(pattern(body, lang))].map(hourIn(words, lang))).concat(fromNow) : fromNow;
+  return all.filter((found) => found !== null).sort((a, b) => lengthOf(b) - lengthOf(a))[0];
+};
 
 const TAG = /(?:^|\s)[#@]\S+/gu;
 
