@@ -314,16 +314,17 @@ pub fn load_widget(app: &AppHandle) -> WidgetSettings {
     load(config_dir(app))
 }
 
-/// Saves only what is passed
-pub fn update_widget(app: &AppHandle, visible: Option<bool>, on_top: Option<bool>) -> Result<WidgetSettings> {
-    update_widget_in(&config_dir(app)?, visible, on_top)
+/// Saves only what is passed; `show` gets the settings as saved, and nothing when they were not
+pub fn update_widget(app: &AppHandle, visible: Option<bool>, on_top: Option<bool>, show: impl FnOnce(WidgetSettings)) -> Result<()> {
+    update_widget_in(&config_dir(app)?, visible, on_top, show)
 }
 
-fn update_widget_in(dir: &Path, visible: Option<bool>, on_top: Option<bool>) -> Result<WidgetSettings> {
-    update(dir, |widget: &mut WidgetSettings| {
+fn update_widget_in(dir: &Path, visible: Option<bool>, on_top: Option<bool>, show: impl FnOnce(WidgetSettings)) -> Result<()> {
+    let change = |widget: &mut WidgetSettings| {
         *widget = widget.changed(visible, on_top);
         Ok(())
-    })
+    };
+    update(dir, change).map(show)
 }
 
 /// Prominent reminder: a window on top of all windows a minute before the event starts
@@ -390,6 +391,23 @@ pub fn pick_hotkey(chosen: &str, mut register: impl FnMut(&'static str) -> Resul
             false
         }
     })
+}
+
+/// At startup: the hotkey from the settings or the first free one, which `save` gets. Settings that were not read say
+/// nothing of a hotkey: none is registered
+pub fn start_hotkey(settings: Result<Settings>, register: impl FnMut(&'static str) -> Result<()>, save: impl FnOnce(&'static str)) -> Result<()> {
+    let Ok(Settings { quick_hotkey: Some(chosen), .. }) = settings else { return Ok(()) };
+    let hotkey = pick_hotkey(&chosen, register).ok_or_else(|| Error::other("every shortcut is taken".into()))?;
+    if hotkey != chosen {
+        log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");
+        save(hotkey);
+    }
+    Ok(())
+}
+
+/// A hotkey that could not be registered or saved gives way to the one before it
+pub fn change_hotkey(register: impl FnOnce() -> Result<()>, save: impl FnOnce() -> Result<()>, put_back: impl FnOnce()) -> Result<()> {
+    register().and_then(|()| save()).inspect_err(|_| put_back())
 }
 
 impl Settings {
@@ -646,6 +664,12 @@ mod tests {
         }
     }
 
+    /// What the widget is shown by after the change
+    fn widget_shown(dir: &Path, visible: Option<bool>, on_top: Option<bool>) -> Result<Option<WidgetSettings>> {
+        let mut shown = None;
+        update_widget_in(dir, visible, on_top, |settings| shown = Some(settings)).map(|()| shown)
+    }
+
     #[test]
     fn a_damaged_widget_file_loses_only_the_damaged_value() {
         let dir = temp_dir("widget-damaged");
@@ -662,7 +686,7 @@ mod tests {
         }
         std::fs::write(dir.join(WIDGET_FILE), r#"{"visible":false,"on_top":7}"#).unwrap();
         let shown = WidgetSettings { visible: false, on_top: true };
-        assert_eq!(update_widget_in(&dir, None, Some(true)).unwrap(), shown);
+        assert_eq!(widget_shown(&dir, None, Some(true)).unwrap(), Some(shown));
         assert_eq!(read::<WidgetSettings>(&dir).unwrap(), shown);
     }
 
@@ -680,10 +704,11 @@ mod tests {
         const SHARE_DELETE: u32 = 4;
         let locks = [SETTINGS_FILE, WIDGET_FILE].map(|file| std::fs::OpenOptions::new().read(true).share_mode(SHARE_DELETE).open(dir.join(file)).unwrap());
         assert!(matches!(update(&dir, |_: &mut Settings| Ok(())), Err(Error::Unavailable { .. })));
-        assert!(matches!(update_widget_in(&dir, Some(true), None), Err(Error::Unavailable { .. })));
+        let on_the_screen = |_| panic!("the widget changed, though the choice was not saved");
+        assert!(matches!(update_widget_in(&dir, Some(true), None, on_the_screen), Err(Error::Unavailable { .. })));
         drop(locks);
         assert_eq!(files(), before);
-        assert_eq!(update_widget_in(&dir, Some(true), None).unwrap(), WidgetSettings { visible: true, on_top: true });
+        assert_eq!(widget_shown(&dir, Some(true), None).unwrap(), Some(WidgetSettings { visible: true, on_top: true }));
     }
 
     fn any_settings() -> impl proptest::strategy::Strategy<Value = Settings> {
@@ -1040,6 +1065,64 @@ mod tests {
         assert_eq!(tried, ["ctrl+shift+space", "ctrl+alt+space"]);
         assert_eq!(pick_hotkey("ctrl+alt+space", |_| Ok(())), Some("ctrl+alt+space"));
         assert_eq!(pick_hotkey("ctrl+alt+space", |_| Err(Error::other("taken".into()))), None);
+    }
+
+    /// Starts with these settings while `taken` belong to other programs: the answer, what works then and what was saved
+    fn started(settings: Result<Settings>, taken: &[&str]) -> (Result<()>, Option<&'static str>, Option<&'static str>) {
+        let (mut works, mut saved) = (None, None);
+        let register = |hotkey| {
+            if taken.contains(&hotkey) { return Err(Error::other("taken".into())) }
+            works = Some(hotkey);
+            Ok(())
+        };
+        let answer = start_hotkey(settings, register, |hotkey| saved = Some(hotkey));
+        (answer, works, saved)
+    }
+
+    #[test]
+    fn at_the_start_the_chosen_hotkey_works_or_the_first_free_one_that_is_saved() {
+        let chosen = |hotkey: Option<&str>| Ok(Settings { quick_hotkey: hotkey.map(str::to_owned), ..Settings::default() });
+        assert!(matches!(started(chosen(Some("ctrl+shift+space")), &[]), (Ok(()), Some("ctrl+shift+space"), None)));
+        assert!(matches!(started(chosen(Some("ctrl+shift+space")), &["ctrl+shift+space"]), (Ok(()), Some("ctrl+alt+space"), Some("ctrl+alt+space"))));
+        assert!(matches!(started(chosen(None), &[]), (Ok(()), None, None)));
+        assert!(matches!(started(chosen(Some("ctrl+shift+space")), &QUICK_HOTKEYS), (Err(_), None, None)));
+    }
+
+    #[test]
+    fn no_hotkey_works_after_a_start_without_the_settings() {
+        assert!(matches!(started(Err(Error::unavailable("held".into())), &[]), (Ok(()), None, None)));
+    }
+
+    #[test]
+    fn the_hotkey_before_works_again_when_the_new_one_is_taken_or_not_saved() {
+        let dir = temp_dir("change-hotkey");
+        let (old, new) = ("ctrl+alt+space", "ctrl+shift+space");
+        let change = |dir: &Path, is_taken: bool| {
+            let works = std::cell::Cell::new(Some(old));
+            let register = || {
+                works.set(None);
+                if is_taken { return Err(Error::other("taken".into())) }
+                works.set(Some(new));
+                Ok(())
+            };
+            let save = || {
+                update(dir, |s: &mut Settings| {
+                    s.quick_hotkey = Some(new.to_owned());
+                    Ok(())
+                })
+                .map(drop)
+            };
+            let changed = change_hotkey(register, save, || works.set(Some(old)));
+            (changed, works.get())
+        };
+        assert!(matches!(change(&dir, true), (Err(Error::Other { .. }), Some(hotkey)) if hotkey == old));
+        assert_eq!(read_settings(&dir).quick_hotkey.as_deref(), Some(old));
+        // the file cannot be read: a folder stands in its place
+        let blocked = temp_dir("change-hotkey-blocked");
+        std::fs::create_dir_all(blocked.join(SETTINGS_FILE)).unwrap();
+        assert!(matches!(change(&blocked, false), (Err(Error::Unavailable { .. }), Some(hotkey)) if hotkey == old));
+        assert!(matches!(change(&dir, false), (Ok(()), Some(hotkey)) if hotkey == new));
+        assert_eq!(read_settings(&dir).quick_hotkey.as_deref(), Some(new));
     }
 
     #[test]

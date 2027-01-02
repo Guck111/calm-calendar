@@ -350,17 +350,19 @@ fn hide_quick(app: AppHandle) {
 #[tauri::command]
 fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
     let previous = quick::registered(&app);
-    let registered = checked(&app, telemetry::Op::HotkeyRegister, "quick add shortcut", quick::register(&app, hotkey.as_deref()));
-    let saved = registered.and_then(|()| {
+    let register = |what, hotkey: Option<&str>| checked(&app, telemetry::Op::HotkeyRegister, what, quick::register(&app, hotkey));
+    let save = || {
         save_settings(&app, |s| {
-            s.quick_hotkey = hotkey;
+            s.quick_hotkey = hotkey.clone();
             Ok(())
         })
-    });
-    if saved.is_err() {
-        let _ = checked(&app, telemetry::Op::HotkeyRegister, "put back the quick add shortcut", quick::register(&app, previous));
-    }
-    saved.map(drop)
+        .map(drop)
+    };
+    config::change_hotkey(
+        || register("quick add shortcut", hotkey.as_deref()),
+        save,
+        || drop(register("put back the quick add shortcut", previous)),
+    )
 }
 
 /// An event of the anonymous usage statistics from the interface; names and props outside the list are ignored
