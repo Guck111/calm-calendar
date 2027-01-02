@@ -442,7 +442,11 @@ pub fn saved_settings(app: &AppHandle) -> Result<Settings> {
 }
 
 pub fn load_settings(app: &AppHandle) -> Settings {
-    saved_settings(app).unwrap_or_else(|_| Settings::lost())
+    config_dir(app).map_or_else(|_| Settings::lost(), |dir| settings_in(&dir))
+}
+
+fn settings_in(dir: &Path) -> Settings {
+    read(dir).unwrap_or_else(|_| Settings::lost())
 }
 
 /// The "Send anonymous usage statistics" switch
@@ -608,6 +612,11 @@ mod tests {
         ] {
             assert_eq!(switches(text), expected, "{text}");
         }
+        // the file cannot be read at all: a folder stands in its place
+        let blocked = temp_dir("private-switches-blocked");
+        std::fs::create_dir_all(blocked.join(SETTINGS_FILE)).unwrap();
+        let unread = settings_in(&blocked);
+        assert_eq!((unread.usage_stats, unread.private_notifications), (false, true));
     }
 
     #[test]
