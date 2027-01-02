@@ -2,7 +2,7 @@
 // or in English "tomorrow 7pm English class 50 min #personal". The language is the UI one.
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
-import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
+import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, localTimeZone, toDateKey, toTimeKey } from "./date";
 import { SPACES, capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
@@ -96,6 +96,16 @@ export const quickToDraft = (r: QuickResult, fallbackCalendarId: string) => {
     recurrence: [] as string[],
   };
 };
+
+/** The same for the form: a field that is missing in the draft would be missing in the form too */
+export const quickToForm = (r: QuickResult, fallbackCalendarId: string) => ({
+  ...quickToDraft(r, fallbackCalendarId),
+  timeZone: localTimeZone(),
+  guests: [],
+  addMeet: false,
+  attachments: [],
+  reminders: "default" as const,
+});
 
 /** «Чт, 5 ноября · 19:00–19:50» for the hint under the input */
 export const quickWhen = (r: QuickResult): string => {

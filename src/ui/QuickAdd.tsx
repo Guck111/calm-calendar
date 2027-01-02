@@ -4,7 +4,7 @@ import { $quickError, $quickLine, $quickSaving, quickFailed, quickMayBeAdded, qu
 import { t } from "@/shared/i18n";
 import { toAppError } from "@/shared/api/bridge";
 import type { EventDraft } from "@/shared/api/types";
-import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "@/shared/lib/quick";
+import { hasValidQuickDate, parseQuick, quickToDraft, quickToForm, quickWhen, type QuickCalendar } from "@/shared/lib/quick";
 import { cx } from "./Button";
 import { Sparkle } from "./icons";
 import s from "./QuickAdd.module.css";
@@ -55,12 +55,12 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       setError(t.errors.noWritableCalendar);
       return;
     }
-    const draft = { ...sent?.draft, ...quickToDraft(result, fallback) };
     if (expand) {
-      onExpand(draft);
+      onExpand({ ...sent?.draft, ...quickToForm(result, fallback) });
       setText("");
       return;
     }
+    const draft = { ...sent?.draft, ...quickToDraft(result, fallback) };
     if (!hasValidQuickDate(result)) {
       setError(t.errors.checkDateTime);
       return;

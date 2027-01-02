@@ -340,3 +340,34 @@ for (const [width, height] of [[1280, 800], [1280, 1040], [1920, 1300], [1000, 8
     expect(desktop.changes()).toEqual([]);
   });
 }
+
+for (const from of ["the side panel", "the widget", "the quick add window"] as const) {
+  test(`Ctrl+Enter in ${from}: the form has all that a new event has, and a guest and a video call typed there come to Google`, async ({ desktop, t }) => {
+    const main = await desktop.open();
+    const shown = async () => {
+      const form = dialog(main);
+      await expect(form.getByRole("checkbox", { name: t.editor.addMeet })).toBeVisible();
+      await expect(form.getByRole("textbox", { name: t.editor.addGuest })).toBeVisible();
+      await form.getByRole("button", { name: new RegExp(`^${t.editor.more}`) }).click();
+      return (await form.locator("label, [role=group]").allTextContents()).map((text) => text.trim());
+    };
+    await main.getByRole("button", { name: t.sidebar.create }).click();
+    const inNewEvent = await shown();
+    await dialog(main).getByRole("button", { name: t.common.close }).click();
+
+    const page = from === "the side panel" ? main : await desktop.open(from === "the widget" ? "widget" : "quick");
+    const line = from === "the side panel" ? main.getByRole("textbox", { name: t.quick.label }) : page.getByRole("textbox");
+    await line.fill("Gym 18:00");
+    await line.press("Control+Enter");
+    await expect(dialog(main).getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Gym");
+    expect(await shown()).toEqual(inNewEvent);
+    await dialog(main).getByRole("checkbox", { name: t.editor.addMeet }).check();
+    await dialog(main).getByRole("textbox", { name: t.editor.addGuest }).fill("anna@example.com");
+    await dialog(main).getByRole("textbox", { name: t.editor.addGuest }).press("Enter");
+    await dialog(main).getByRole("button", { name: t.common.save }).click();
+    await expect(dialog(main)).toBeHidden();
+    const [gym] = (await desktop.events(ME)).filter((e) => e.summary === "Gym");
+    expect(gym.attendees).toEqual([expect.objectContaining({ email: "anna@example.com" })]);
+    expect(desktop.changes()[0].body).toHaveProperty("conferenceData");
+  });
+}
