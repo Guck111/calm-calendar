@@ -99,9 +99,8 @@ const $words = combine($unsent, $ended, $toldCutOff, $endedRows, (unsent, ended,
 /** The cross of the bar hides the bar and nothing else: every row stays in the list */
 export const barHidden = createEvent();
 /** the rows that went wrong or are stuck; one that went through is no failure */
-// Stryker disable next-line BooleanLiteral: a change cut off never turns from the one into the other
 const $troubles = combine($unsent, $ended, $toldCutOff, (unsent, ended, cutOff) =>
-  [...cutOff.map(({ id }) => ({ id, isFailed: true })), ...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...ended.filter(({ over }) => over.why !== "rescheduled").map(({ id }) => ({ id, isFailed: true }))]);
+  [...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...[...cutOff, ...ended.filter(({ over }) => over.why !== "rescheduled")].map(({ id }) => ({ id, isFailed: true }))]);
 const $hasRows = combine($unsent, $endedRows, (unsent, ended) => unsent.length + ended.length > 0);
 /** What the bar was hidden with, by id, and whether it had failed, until the app quits; null: it is not hidden. It is back when
  *  one more deletion fails or gets stuck */
