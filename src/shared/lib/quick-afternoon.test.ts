@@ -24,6 +24,8 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["zh", "妈妈说明晚7点吃饭", { title: "妈妈说 吃饭", start: at(5, 19), end: at(5, 20) }],
   ["zh", "出发明早8点", { title: "出发", start: at(5, 8), end: at(5, 9) }],
   // «明» is the end of another word
+  // «说明» and «晚上» are two whole words: nobody says whether it is tomorrow
+  ["zh", "产品说明晚上7点", { title: "产品说明", start: at(4, 19), end: at(4, 20) }],
   ["zh", "清明早8点扫墓", { title: "清明早 扫墓", start: at(4, 8), end: at(4, 9) }],
   ["zh", "周五交证明早上9点", { title: "交证明", start: at(6, 9), end: at(6, 10) }],
   ["zh", "周五说明晚会流程 9点", { title: "说明晚会流程", start: at(6, 9), end: at(6, 10) }],
@@ -60,6 +62,17 @@ it.each<[Lang, string, Date, Date]>([
   ["ar", "اجتماع غدا بعد الظهر الساعة 3 إلى 5", at(5, 15), at(5, 17)],
   ["ar", "اجتماع غدا بعد الظهر من 2 إلى 4", at(5, 14), at(5, 16)],
   ["ar", "اجتماع غدا بعد الظهر الساعة 3.30", at(5, 15, 30), at(5, 16, 30)],
+  ["ar", "اجتماع غدا بعد الظهر الساعة 3–5", at(5, 15), at(5, 17)],
+  ["ar", "اجتماع غدا بعد الظهر الساعة 3 — 5", at(5, 15), at(5, 17)],
+  ["ar", "اجتماع غدا بعد الظهر الساعه 3", at(5, 15), at(5, 16)],
+  ["zh", "明晚4点 看球", at(5, 16), at(5, 17)],
+  ["zh", "明晚4点到6点 看球", at(5, 16), at(5, 18)],
+  // without a part of the day both hours are as they are said
+  ["zh", "明天10点到9点 值班", at(5, 10), at(6, 9)],
+  ["hi", "कल शाम 6 से 8 बजे काम", at(5, 18), at(5, 20)],
+  ["hi", "कल दोपहर 2 से 1 बजे काम", at(5, 14), at(6, 1)],
+  // the end is earlier in the same hour
+  ["ja", "午前10時30分から10時15分 会議", at(4, 10, 30), at(4, 22, 15)],
   // said as midnight, or a whole day
   ["zh", "上午10点到0点 值班", at(4, 10), at(5, 0)],
   ["hi", "कल सुबह 10 से 0:30 बजे ड्यूटी", at(5, 10), at(6, 0, 30)],
@@ -83,4 +96,8 @@ it.each<[string, Date, boolean]>([
 
 it("quick add in French: an afternoon with no hour is not noon", () => {
   expect(parseQuick("vendredi après-midi réunion", now, [], "fr")).toMatchObject({ title: "Après-midi réunion", start: at(6, 0), allDay: true });
+});
+
+it("quick add in Arabic: a word joined to the afternoon is not cut in two", () => {
+  expect(parseQuick("اجتماع غدا لبعد الظهر الساعة 3", now, [], "ar").title).toBe("اجتماع لبعد الظهر");
 });

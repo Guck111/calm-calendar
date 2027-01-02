@@ -67,9 +67,9 @@ const DUALS: [RegExp, string][] = [
 
 /** «بعد الظهر الساعة 3» is «الساعة 3 بعد الظهر» */
 const CLOCK = "\\d{1,2}(?:[:.]\\d{2})?";
-const TO_CLOCK = `\\s*(?:-|إلى|الى|حتى)\\s*${CLOCK}`;
+const TO_CLOCK = `\\s*(?:[-–—]|إلى|الى|حتى)\\s*${CLOCK}`;
 const AFTERNOON_FIRST = new RegExp(
-  `(?<![\\p{L}\\p{M}])(بعد\\s+الظهر)\\s+((?:من\\s+)?الساعة\\s+${CLOCK}(?:${TO_CLOCK})?|من\\s+${CLOCK}${TO_CLOCK})(?![\\d:.])`,
+  `(?<![\\p{L}\\p{M}])(بعد\\s+الظهر)\\s+((?:من\\s+)?الساع[ةه]\\s+${CLOCK}(?:${TO_CLOCK})?|من\\s+${CLOCK}${TO_CLOCK})(?![\\d:.])`,
   "u",
 );
 
