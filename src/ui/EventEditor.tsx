@@ -10,7 +10,6 @@ import { cx } from "./Button";
 import { EventForm } from "./EventForm";
 import { EventDetails } from "./EventDetails";
 import s from "./EventEditor.module.css";
-import { firstClick } from "./firstClick";
 import { useLayer } from "./layers";
 import { useBeside } from "./useBeside";
 
@@ -45,7 +44,7 @@ export const EventEditor = () => {
     if (e.target !== e.currentTarget) return;
     // the focus is in the next form already, if there is one
     e.preventDefault();
-    firstClick(close)(e);
+    if (e.detail <= 1) close();
   };
 
   if (!draft) return null;

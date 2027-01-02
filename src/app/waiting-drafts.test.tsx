@@ -141,6 +141,13 @@ it("several open one by one in their order, also one sent over a form that waite
   expect(title()).toBe("Dentist");
 });
 
+it("the same line sent twice opens twice", async () => {
+  await started();
+  await sent("Gym");
+  await sent("Gym");
+  waits("Gym");
+});
+
 it("a save that failed keeps the form, and the draft waits on; one on its way too", async () => {
   let refuse = (_: unknown) => {};
   const answers: Answer[] = [() => new Promise((_, no) => (refuse = no)), async () => undefined];
@@ -200,13 +207,21 @@ it("a click beside the form leaves the focus in the title of the next one", asyn
   await sent("Gym");
   let goesOn = true;
   await act(async () => void (goesOn = fireEvent.mouseDown(screen.getByRole("dialog").parentElement!, { detail: 1 })));
-  expect(title()).toBe("Gym");
-  expect(document.activeElement).toBe(form().getByPlaceholderText("Title"));
   // or the browser would move the focus to the page
   expect(goesOn).toBe(false);
+  expect(title()).toBe("Gym");
+  expect(document.activeElement).toBe(form().getByPlaceholderText("Title"));
+  // the second press of a double click: the browser would move the focus to the button
+  for (const name of ["Save", "Close"]) {
+    const button = form().getByRole("button", { name });
+    expect([name, fireEvent.mouseDown(button, { detail: 2 }), fireEvent.mouseDown(button, { detail: 1 })]).toEqual([name, false, true]);
+  }
 });
 
-it("opens at once after the event of the open form is deleted; Undo brings the event back and leaves the form", async () => {
+it.each([
+  ["a click on Undo", () => fireEvent.click(screen.getByRole("button", { name: "Undo" }))],
+  ["Ctrl+Z on a button of the form", () => fireEvent.keyDown(form().getByRole("button", { name: "Close" }), { code: "KeyZ", ctrlKey: true })],
+])("opens at once after the event of the open form is deleted; %s brings the event back and leaves the form", async (_, undoIt) => {
   const app = await started();
   await app.run(eventOpened, event());
   await press("Edit");
@@ -215,7 +230,10 @@ it("opens at once after the event of the open form is deleted; Undo brings the e
   expect(title()).toBe("Gym");
   expect(focused()).toBe(true);
   type("Gym with Kate");
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Undo" })));
+  // in a text field it undoes what is typed
+  fireEvent.keyDown(form().getByPlaceholderText("Title"), { code: "KeyZ", ctrlKey: true });
+  expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  await act(async () => void undoIt());
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   expect(title()).toBe("Gym with Kate");
 });

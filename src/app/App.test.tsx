@@ -861,6 +861,18 @@ describe("messages from other windows", () => {
     expect(scope.getState($draft)).toBeNull();
   });
 
+  it("opens both drafts when the second came between two listeners, to Rust alone", async () => {
+    const scope = signedOut();
+    show(scope);
+    await act(() => allSettled(scope));
+    send("open-draft", DRAFT);
+    mocks.held = [{ name: "open-draft", payload: { ...DRAFT, title: "Gym" } }];
+    await act(() => allSettled($status, { scope, params: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] } }));
+    expect(scope.getState($draft)?.title).toBe("Lunch");
+    act(() => void allSettled(editorClosed, { scope }));
+    expect(scope.getState($draft)?.title).toBe("Gym");
+  });
+
   it("opens a draft for the examples that came before the window knew it shows them", async () => {
     const scope = fork({ handlers: [[fetchStatusFx, () => new Promise(() => {})], [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })]] as never });
     show(scope);

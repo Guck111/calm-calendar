@@ -278,7 +278,7 @@ export const EventForm = () => {
           placeholder={t.editor.titlePlaceholder}
           autoFocus
         />
-        <Button variant="ghost" icon onClick={firstClick(close)} aria-label={t.common.close}>
+        <Button variant="ghost" icon {...firstClick(close)} aria-label={t.common.close}>
           <Close />
         </Button>
       </div>
@@ -415,7 +415,7 @@ export const EventForm = () => {
                 {t.common.cancel}
               </Button>
             )}
-            <CardKey main wide type="submit" onClick={firstClick()} disabled={busy || uploading}>
+            <CardKey main wide type="submit" {...firstClick()} disabled={busy || uploading}>
               {busy ? t.common.saving : t.common.save}
             </CardKey>
           </div>

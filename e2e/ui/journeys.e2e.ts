@@ -304,6 +304,7 @@ test("Ctrl+Enter in the widget while an event is typed: nothing typed is replace
   await send("Haircut 19:00");
   await dialog(main).getByRole("button", { name: t.common.close }).dblclick();
   await expect(title).toHaveValue("Haircut");
+  await expect(title).toBeFocused();
   await send("Shopping 20:00");
   // beside the form
   await main.mouse.dblclick(5, 5);
