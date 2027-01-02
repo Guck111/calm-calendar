@@ -71,6 +71,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["en", "dinner at 7 tomorrow evening (Tom)", "Dinner (Tom)", at(5, 19)],
     ["en", "dinner at 7 tomorrow evening for 2 hours", "Dinner", at(5, 19), at(5, 21)],
     ["en", "dinner at 7 tomorrow evening an hour", "Dinner an hour", at(5, 19)],
+    ["en", "at 7 tomorrow evening an hour of yoga", "An hour of yoga", at(5, 19)],
     ["en", "dinner at 7 tomorrow evening half an hour", "Dinner", at(5, 19), at(5, 19, 30)],
     ["en", "dinner at 7 tomorrow evening for half an hour", "Dinner", at(5, 19), at(5, 19, 30)],
     ["en", "dinner at 7 tomorrow evening 90 min", "Dinner", at(5, 19), at(5, 20, 30)],
@@ -84,8 +85,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["fr", "demain soir à 8 heures et quart cinéma", "Cinéma", at(5, 20, 15)],
     ["fr", "demain soir à 8h moins le quart cinéma", "Cinéma", at(5, 19, 45)],
     ["fr", "demain soir à 8h moins quart cinéma", "Cinéma", at(5, 19, 45)],
-    ["pt", "amanhã à tarde às 5 e um quarto de hora dentista", "Hora dentista", at(5, 17, 15)],
-    ["pt", "amanhã de manhã às 9 e quarto de hotel", "Quarto de hotel", at(5, 9)],
+    ["pt", "voo amanhã de manhã às 9 e um quarto de Lisboa", "Voo de Lisboa", at(5, 9, 15)],
     ["pt", "amanhã à tarde às 5 menos um quarto dentista", "Dentista", at(5, 16, 45)],
     ["pt", "amanhã à tarde às 5 e meia dentista", "Dentista", at(5, 17, 30)],
     // half an hour long

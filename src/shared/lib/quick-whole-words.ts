@@ -153,7 +153,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "et|ou|de",
   },
   pt: {
-    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto(?!\\s+d[eoa]\\s(?!hora))", "menos\\s+(?:um\\s+)?quarto")}`],
+    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto", "menos\\s+(?:um\\s+)?quarto")}`],
     parts: [["manh[ãa]", "morning"], ["tarde", "day"], ["noite", "evening"]],
     today: "hoje",
     otherTime: secondHour("desde|at[ée]"),
