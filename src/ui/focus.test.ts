@@ -64,16 +64,6 @@ const goTo = (id: string) => {
 };
 
 describe("Tab inside the window on top", () => {
-  it("starts in a window that opened by itself only now: what was typed elsewhere stayed there", async () => {
-    await show('<input id="line">');
-    goTo("line");
-    add(dialog('<input id="title"><button id="save"></button>').replace("<div", "<div data-unasked"));
-    await settle();
-    expect(focused()).toBe("line");
-    expect(tab()).toBe(true);
-    expect(focused()).toBe("title");
-  });
-
   it("goes round from the last control to the first and back", async () => {
     await show(`<button id="page"></button>${dialog('<button id="a"></button><input id="b"><button id="c"></button>')}<button id="after"></button>`);
     $("c").focus();

@@ -315,47 +315,27 @@ test("Ctrl+Enter in the widget while an event is typed: nothing typed is replace
   expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "POST"]);
 });
 
-test("the form of a waiting line opens by itself once Undo is gone: what is being typed meanwhile stays where it is typed", async ({ desktop, t }) => {
-  const main = await desktop.open();
-  const widget = await desktop.open("widget");
-  await eventBlock(main, "Dentist").click();
-  await dialog(main).getByRole("button", { name: t.editor.edit }).click();
-  await widget.getByRole("textbox").fill("Gym 18:00");
-  await widget.keyboard.press("Control+Enter");
-  await dialog(main).getByRole("button", { name: t.editor.delete }).click();
-  await expect(undoLine(main)).toBeVisible();
-  await main.keyboard.press("n");
-  const line = main.getByRole("textbox", { name: t.quick.label });
-  await expect(line).toBeFocused();
-  await main.keyboard.type("Lunch with An");
-  const title = dialog(main).getByPlaceholder(t.editor.titlePlaceholder);
-  await expect(title).toHaveValue("Gym", { timeout: 15_000 });
-  // the keeper of the focus looks two frames later
-  await main.waitForTimeout(200);
-  await main.keyboard.type("na tomorrow 13:00");
-  await expect(line).toHaveValue("Lunch with Anna tomorrow 13:00");
-  await main.keyboard.press("Enter");
-  await expect.poll(() => desktop.titles(ME)).toContain("Lunch with Anna");
-  await expect(title).toHaveValue("Gym");
-  await main.keyboard.press("Tab");
-  await expect(title).toBeFocused();
-});
-
-test("an event is deleted from its form while a line from the widget waits: Undo brings it back, and the line opens after that", async ({ desktop, t }) => {
-  const main = await desktop.open();
-  const widget = await desktop.open("widget");
-  await eventBlock(main, "Dentist").click();
-  await dialog(main).getByRole("button", { name: t.editor.edit }).click();
-  await widget.getByRole("textbox").fill("Gym 18:00");
-  await widget.keyboard.press("Control+Enter");
-  await expect(dialog(main).getByText(t.editor.opensAfter("Gym")).first()).toBeVisible();
-  await dialog(main).getByRole("button", { name: t.editor.delete }).click();
-  await expect(undoLine(main)).toBeVisible();
-  await expect(dialog(main)).toBeHidden();
-  await undo(main, t);
-  await expect(dialog(main).getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Gym");
-  await dialog(main).getByRole("button", { name: t.common.close }).click();
-  await eventBlock(main, "Dentist").click();
-  await expect(dialog(main)).toBeVisible();
-  expect(desktop.changes()).toEqual([]);
-});
+for (const [width, height] of [[1280, 800], [1280, 1040], [1920, 1300], [1000, 800]]) {
+  test(`an event is deleted from its form while a line from the widget waits, ${width} × ${height}: Undo brings it back, and what is typed in the next form stays`, async ({ desktop, t }) => {
+    const main = await desktop.open();
+    await main.setViewportSize({ width, height });
+    const widget = await desktop.open("widget");
+    await eventBlock(main, "Dentist").click();
+    await dialog(main).getByRole("button", { name: t.editor.edit }).click();
+    await widget.getByRole("textbox").fill("Gym 18:00");
+    await widget.keyboard.press("Control+Enter");
+    await expect(dialog(main).getByText(t.editor.opensAfter("Gym")).first()).toBeVisible();
+    await dialog(main).getByRole("button", { name: t.editor.delete }).click();
+    const title = dialog(main).getByPlaceholder(t.editor.titlePlaceholder);
+    await expect(title).toHaveValue("Gym");
+    await title.fill("Gym with Kate");
+    // the bar covers no button of the form
+    await dialog(main).getByRole("button", { name: t.common.save }).click({ trial: true });
+    await undo(main, t);
+    await expect(undoLine(main).getByRole("button")).toHaveCount(0);
+    await expect(title).toHaveValue("Gym with Kate");
+    await dialog(main).getByRole("button", { name: t.common.close }).click();
+    await expect(eventBlock(main, "Dentist")).toBeVisible();
+    expect(desktop.changes()).toEqual([]);
+  });
+}

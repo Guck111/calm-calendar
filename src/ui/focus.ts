@@ -9,8 +9,6 @@ import { FIELD_POPUP } from "./useFieldPopup";
 
 /** a window that holds the focus; the attribute is for one that is not a dialog */
 const MODAL = '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], [data-holds-focus]';
-/** a window that opened by itself: what is typed elsewhere stays there */
-const UNASKED = "[data-unasked]";
 const STOPS = "button, a[href], input, select, textarea, summary, [tabindex]";
 /** the view of the calendar, whose content is another after a turn of the page: nothing in it stands for what is gone */
 const VIEW = "[data-focus-view]";
@@ -176,7 +174,7 @@ export const keepFocus = (): (() => void) => {
     const modal = topWindow();
     if (modal && !openings.some(({ el }) => el === modal)) {
       openingOf(modal);
-      if (byKey && !modal.matches(UNASKED) && !modal.contains(document.activeElement)) tabOrder(modal)[0]?.focus();
+      if (byKey && !modal.contains(document.activeElement)) tabOrder(modal)[0]?.focus();
     }
     if (last) follow(last);
   };

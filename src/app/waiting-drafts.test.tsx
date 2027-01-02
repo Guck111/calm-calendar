@@ -3,15 +3,14 @@
 // Replaced are Rust and the messages between windows
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type EventCallable } from "effector";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fetchStatusFx, signOutFx } from "@/model/auth";
-import { createClicked, deleteRequested, eventMoved, eventOpened, moveFx, saveFx } from "@/model/editor";
+import { createClicked, eventOpened, saveFx } from "@/model/editor";
 import { dateSelected } from "@/model/view";
 import { setCurrent } from "@/shared/api/active-account";
 import type { EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
-import { appScope, event, ME, MINE, renderIn, SHARED, WORK, WORK_CAL } from "@/ui/app-scope.test-utils";
-import { keepFocus } from "@/ui/focus";
+import { appScope, event, ME, MINE, renderIn, WORK, WORK_CAL } from "@/ui/app-scope.test-utils";
 import { App } from "./App";
 
 const mocks = vi.hoisted(() => {
@@ -46,7 +45,7 @@ const started = async (save: Answer = async () => undefined) => {
   let status = async () => ({ clientSource: "build", accounts });
   const scope = await appScope({
     accounts: [ME, WORK],
-    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => status()], [signOutFx, async () => undefined], [moveFx, async () => undefined]],
+    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => status()], [signOutFx, async () => undefined]],
   });
   renderIn(scope, <App />);
   const run = <T,>(unit: EventCallable<T>, ...[params]: T extends void ? [] : [T]) =>
@@ -55,11 +54,9 @@ const started = async (save: Answer = async () => undefined) => {
     accounts = next;
     await act(() => allSettled(fetchStatusFx, { scope }));
   };
-  /** without waiting for what it leads to, like the 8 seconds of "Undo" */
-  const start = <T,>(unit: EventCallable<T>, params: NoInfer<T>) => act(async () => void allSettled(unit as EventCallable<unknown>, { scope, params }));
   const signOut = (account: string) => act(async () => void allSettled(signOutFx, { scope, params: account }));
   const statusFails = () => void (status = () => Promise.reject(new Error("no answer")));
-  return { run, start, signOut, statusFails, accountsNow, accounts: () => accounts };
+  return { run, signOut, statusFails, accountsNow, accounts: () => accounts };
 };
 
 const sent = (title: string, over: Partial<EventDraft> = {}) =>
@@ -209,80 +206,18 @@ it("a click beside the form leaves the focus in the title of the next one", asyn
   expect(goesOn).toBe(false);
 });
 
-describe("after the event of the open form is deleted", () => {
-  const deleted = async () => {
-    const app = await started();
-    await app.run(eventOpened, event());
-    await press("Edit");
-    await sent("Gym");
-    vi.useFakeTimers();
-    await press("Delete");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    return app;
-  };
-  afterEach(() => void vi.useRealTimers());
-
-  it("opens when it can be undone no more, and leaves the focus where something is typed", async () => {
-    const app = await deleted();
-    onTestFinished(keepFocus());
-    const line = screen.getByRole("textbox", { name: "Quick add an event" });
-    line.focus();
-    fireEvent.keyDown(line, { key: "L" });
-    await act(() => vi.advanceTimersByTimeAsync(7000));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(1001));
-    expect(title()).toBe("Gym");
-    await act(() => vi.advanceTimersByTimeAsync(100));
-    expect(document.activeElement).toBe(line);
-    // one the person opens takes it
-    await press("Close");
-    line.focus();
-    fireEvent.keyDown(line, { key: "Enter" });
-    await app.start(eventOpened, event({ calendarId: SHARED }));
-    await act(() => vi.advanceTimersByTimeAsync(100));
-    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
-  });
-
-  it("opens once it is undone", async () => {
-    await deleted();
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Undo" })));
-    expect(title()).toBe("Gym");
-  });
-
-  it("opens at once with another one sent after it, and takes the focus", async () => {
-    await deleted();
-    await sent("Dentist");
-    expect(title()).toBe("Gym");
-    expect(focused()).toBe(true);
-    waits("Dentist");
-  });
-
-  it("opens at once when the app could not delete it: there is nothing to undo", async () => {
-    const app = await started();
-    const day = event({ recurringEventId: "series" });
-    await app.start(eventOpened, day);
-    await press("Edit");
-    await sent("Gym");
-    await app.start(deleteRequested, { event: day, scope: "following" });
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-    expect(title()).toBe("Gym");
-  });
-});
-
-it("takes the focus after a form during which an \"Undo\" bar came and went", async () => {
+it("opens at once after the event of the open form is deleted; Undo brings the event back and leaves the form", async () => {
   const app = await started();
-  vi.useFakeTimers();
-  onTestFinished(() => void vi.useRealTimers());
-  await app.start(createClicked, undefined);
+  await app.run(eventOpened, event());
+  await press("Edit");
   await sent("Gym");
-  const moved = event();
-  await app.start(eventMoved, { event: moved, start: moved.end, end: new Date(+moved.end + 60_000) });
-  expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
-  await act(() => vi.advanceTimersByTimeAsync(8001));
-  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-  await press("Close");
+  await press("Delete");
   expect(title()).toBe("Gym");
   expect(focused()).toBe(true);
+  type("Gym with Kate");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Undo" })));
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  expect(title()).toBe("Gym with Kate");
 });
 
 it("goes with the sign-out at once, also when the accounts are not read after it", async () => {

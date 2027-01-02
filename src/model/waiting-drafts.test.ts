@@ -7,7 +7,7 @@ import type { EventDraft } from "@/shared/api/types";
 import { appScope, event, ME, MINE, WORK, WORK_CAL } from "@/ui/app-scope.test-utils";
 import { fetchStatusFx } from "./auth";
 import { $draft, $mode, createClicked, deleteRequested, draftChanged, editCancelled, editClicked, editorClosed, eventOpened, saveClicked, saveFx } from "./editor";
-import { $undo, undoClicked, undoTimerFx } from "./undo-bar";
+import { undoClicked, undoTimerFx } from "./undo-bar";
 import { $waitingDrafts, draftSent } from "./waiting-drafts";
 
 const draft = (title: string, calendarId: string): EventDraft => ({
@@ -74,10 +74,8 @@ it("whatever comes in between: an open form stays, and the drafts open one by on
       expect(opened.length, said).toBeLessThanOrEqual(1);
       expect([...opened, ...waiting], said).toEqual(queue);
       if (opened.length) expect(form(), said).toBe(opened[0]);
-      if (action === "delete") expect(opened, said).toEqual([]);
       if (before !== null && !last.gone && action !== "type") expect(form(), said).toBe(before);
-      // nothing waits behind nothing
-      if (form() === null && waiting.length) expect(scope.getState($undo)?.kind, said).toBe("deleted");
+      if (form() === null) expect(waiting, said).toEqual([]);
       queue = waiting;
     }
   }), { numRuns: 300 });

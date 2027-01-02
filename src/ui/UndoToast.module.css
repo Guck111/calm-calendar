@@ -11,6 +11,19 @@
   pointer-events: none;
 }
 
+/* a form may open by itself right after its event is deleted (src/model/waiting-drafts.ts): the bar goes to the corner, over
+   the shade and beside the form, so that "Undo" can be clicked. From 1000 px of width on it covers no button of the form */
+:global(body):has([data-event-card] form) .region {
+  z-index: 11;
+  justify-content: flex-start;
+  padding-inline-start: 16px;
+}
+
+:global(body):has([data-event-card] form) .toast {
+  /* the form is 480 px wide, in the middle */
+  max-width: max(260px, calc(50vw - 272px));
+}
+
 .toast {
   pointer-events: auto;
   display: flex;
