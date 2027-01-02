@@ -239,7 +239,7 @@ fn never_ran(dir: &Path) -> bool {
 trait Saved: Default + Serialize + DeserializeOwned {
     const FILE: &'static str;
 
-    /// What holds for the values of a damaged file that are lost
+    /// What a value that cannot be read becomes, and the settings of a file that is no JSON any more
     fn lost() -> Self {
         Self::default()
     }
@@ -257,18 +257,17 @@ fn read<T: Saved>(dir: &Path) -> Result<T> {
     }
 }
 
-/// A file that is no JSON any more is read by its lines: `write_json` gives each value a line of its own
+/// Every value that can be read stays, a name that is not known is passed over
 fn readable<T: Saved>(text: &[u8]) -> T {
-    type Entries = serde_json::Map<String, serde_json::Value>;
-    let line = |line: &[u8]| {
-        let line = line.trim_ascii();
-        serde_json::from_slice(&[b"{", line.strip_suffix(b",").unwrap_or(line), b"}"].concat()).ok()
-    };
-    let entries = serde_json::from_slice(text).map_or_else(|_| text.split(|byte| *byte == b'\n').filter_map(line).collect(), |all: Entries| vec![all]);
-    entries.into_iter().flatten().fold(T::lost(), |kept, (name, value)| {
-        let mut with = serde_json::to_value(&kept).unwrap_or_default();
-        with[name] = value;
-        serde_json::from_value(with).unwrap_or(kept)
+    let Ok(entries) = serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(text) else { return T::lost() };
+    let lost = serde_json::to_value(T::lost()).unwrap_or_default();
+    entries.into_iter().fold(T::default(), |kept, (name, value)| {
+        let with = |value| {
+            let mut all = serde_json::to_value(&kept).ok()?;
+            all[&name] = value;
+            serde_json::from_value(all).ok()
+        };
+        with(value).or_else(|| with(lost[&name].clone())).unwrap_or(kept)
     })
 }
 
@@ -336,9 +335,9 @@ pub enum AlertMode {
     All,
 }
 
-/// Shared appearance settings. A name that is not among them is a damaged one: the value it had is lost
+/// Shared appearance settings
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct Settings {
     pub glass: bool,
     /// Older installations shared the calendar switch until the first change.
@@ -407,11 +406,6 @@ impl Settings {
     pub fn main_glass(&self) -> bool {
         self.glass && !self.solid_main
     }
-
-    /// The same settings with the "Send anonymous usage statistics" switch set
-    pub fn with_usage_stats(self, usage_stats: bool) -> Self {
-        Self { usage_stats, ..self }
-    }
 }
 
 impl Default for Settings {
@@ -457,11 +451,7 @@ pub fn usage_stats_on(app: &AppHandle) -> bool {
 }
 
 pub fn update_settings(app: &AppHandle, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
-    update_settings_in(&config_dir(app)?, change)
-}
-
-fn update_settings_in(dir: &Path, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
-    update(dir, change)
+    update(&config_dir(app)?, change)
 }
 
 #[cfg(test)]
@@ -525,7 +515,7 @@ mod tests {
 
     impl crate::GlassStore for AppHandle<tauri::test::MockRuntime> {
         fn save_glass(&self, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
-            update_settings_in(&self.state::<PathBuf>(), change)
+            update(&self.state::<PathBuf>(), change)
         }
     }
 
@@ -589,19 +579,6 @@ mod tests {
         assert!(serde_json::to_string(&s).unwrap().contains(r#""usage_stats":false"#));
     }
 
-    #[test]
-    fn the_statistics_switch_changes_and_the_other_settings_stay() {
-        let mine = Settings { glass: false, alerts: AlertMode::Calls, ..Settings::default() };
-        let off = mine.with_usage_stats(false);
-        assert!(!off.usage_stats);
-        assert!(!off.glass);
-        assert_eq!(off.alerts, AlertMode::Calls);
-        let on = off.with_usage_stats(true);
-        assert!(on.usage_stats);
-        assert!(!on.glass);
-        assert_eq!(on.alerts, AlertMode::Calls);
-    }
-
     fn read_settings(dir: &Path) -> Settings {
         read(dir).unwrap()
     }
@@ -622,9 +599,10 @@ mod tests {
             (r#"{"glass":false}"#, (true, false)),
             (r#"{"usage_stats":true,"private_notifications":false,"glass":7}"#, (true, false)),
             (r#"{"usage_stats":7,"private_notifications":7}"#, (false, true)),
-            (r#"{"glass":7}"#, (false, true)),
-            (r#"{"usage_stats":fal"#, (false, true)),
-            (r#"{"usagf_stats":false,"private_notificatioms":true}"#, (false, true)),
+            // a file of a newer version
+            (r#"{"usage_stats":true,"private_notifications":false,"new":7}"#, (true, false)),
+            (r#"{"usage_stats":true,"private_notifications":fal"#, (false, true)),
+            ("7", (false, true)),
             ("", (false, true)),
             ("\0\0\0\0", (false, true)),
         ] {
@@ -637,9 +615,9 @@ mod tests {
         let dir = temp_dir("one-damaged");
         let mine = Settings { glass: false, language: Some("ru".into()), alerts: AlertMode::Calls, sound: Sound::Chime, ..Settings::default() };
         let whole = serde_json::to_string_pretty(&mine).unwrap();
-        for (good, damaged) in [(r#""calls""#, "7"), (r#""calls""#, r#""cal"#), (r#""calls""#, ""), (r#""alerts""#, r#""alerus""#), (r#""alerts""#, r#"alerts"#)] {
+        for (good, damaged) in [(r#""calls""#, "7"), (r#""calls""#, r#""calmly""#), (r#""calls""#, r#"7, "new": {}"#)] {
             std::fs::write(dir.join(SETTINGS_FILE), whole.replace(good, damaged)).unwrap();
-            update_settings_in(&dir, |s| {
+            update(&dir, |s: &mut Settings| {
                 s.solid_main = false;
                 Ok(())
             })
@@ -654,9 +632,10 @@ mod tests {
     fn a_damaged_widget_file_loses_only_the_damaged_value() {
         let dir = temp_dir("widget-damaged");
         for (text, visible, on_top) in [
-            ("{\n  \"visible\": false,\n  \"on_top\": true\n}", false, true),
-            ("{\n  \"visible\": false,\n  \"on_top\": tr", false, false),
-            ("{\n  \"visible\": fa\u{0}se,\n  \"on_top\": true\n}", true, true),
+            (r#"{"visible":false,"on_top":true}"#, false, true),
+            (r#"{"visible":false,"on_top":7}"#, false, false),
+            (r#"{"visible":7,"on_top":true}"#, true, true),
+            (r#"{"visible":false,"on_top":tr"#, true, false),
             (r#"{"visible":false}"#, false, false),
             ("", true, false),
         ] {
@@ -682,7 +661,7 @@ mod tests {
         // it may be renamed over, as a file held by a backup program
         const SHARE_DELETE: u32 = 4;
         let locks = [SETTINGS_FILE, WIDGET_FILE].map(|file| std::fs::OpenOptions::new().read(true).share_mode(SHARE_DELETE).open(dir.join(file)).unwrap());
-        assert!(matches!(update_settings_in(&dir, |_| Ok(())), Err(Error::Unavailable { .. })));
+        assert!(matches!(update(&dir, |_: &mut Settings| Ok(())), Err(Error::Unavailable { .. })));
         assert!(matches!(update_widget_in(&dir, Some(true), None), Err(Error::Unavailable { .. })));
         drop(locks);
         assert_eq!(files(), before);
@@ -716,25 +695,19 @@ mod tests {
 
     proptest::proptest! {
         #[test]
-        fn a_damaged_byte_or_a_cut_file_changes_only_the_settings_it_touches(mine in any_settings(), at in proptest::prelude::any::<proptest::sample::Index>(), byte in proptest::option::of(proptest::prelude::any::<u8>())) {
-            let mut text = serde_json::to_vec_pretty(&mine).unwrap();
-            let at = at.index(text.len());
-            let line = |end: usize| text[..end].iter().filter(|byte| **byte == b'\n').count();
-            // a damaged line break touches the lines on both its sides, a cut everything after it
-            let (first, last) = (line(at), if byte.is_some() { line(at + 1) } else { usize::MAX });
-            let lines: Vec<String> = text.split(|byte| *byte == b'\n').map(|line| String::from_utf8(line.to_vec()).unwrap()).collect();
-            match byte {
-                Some(byte) => text[at] = byte,
-                None => text.truncate(at),
+        fn only_the_values_that_cannot_be_read_are_lost(mine in any_settings(), damaged in proptest::collection::hash_set(0..12_usize, 0..12)) {
+            let mine = serde_json::to_value(mine).unwrap();
+            let lost = serde_json::to_value(Settings::lost()).unwrap();
+            let (mut file, mut expected) = (mine.clone(), mine);
+            let names: Vec<String> = file.as_object().unwrap().keys().cloned().collect();
+            proptest::prop_assert_eq!(names.len(), 12);
+            for name in damaged.into_iter().map(|at| &names[at]) {
+                file[name] = serde_json::json!([]);
+                expected[name] = lost[name].clone();
             }
-            let read: Settings = serde_json::from_slice(&text).unwrap_or_else(|_| readable(&text));
-            proptest::prop_assert!(mine.usage_stats || !read.usage_stats);
-            proptest::prop_assert!(!mine.private_notifications || read.private_notifications);
-            let (mine, read) = (serde_json::to_value(mine).unwrap(), serde_json::to_value(read).unwrap());
-            for (name, value) in mine.as_object().unwrap() {
-                let own = lines.iter().position(|line| line.starts_with(&format!("  \"{name}\""))).unwrap();
-                proptest::prop_assert!((first..=last).contains(&own) || read[name] == *value, "{}: {}", name, read[name]);
-            }
+            let dir = temp_dir("any-damaged");
+            write_json(&dir, SETTINGS_FILE, &file).unwrap();
+            proptest::prop_assert_eq!(serde_json::to_value(read_settings(&dir)).unwrap(), expected);
         }
     }
 
@@ -745,7 +718,7 @@ mod tests {
             let dir = dir.clone();
             std::thread::spawn(move || {
                 for i in 0..200 {
-                    update_settings_in(&dir, |s| {
+                    update(&dir, |s: &mut Settings| {
                         let value = Some(format!("{field}{i}"));
                         if field == "lang" { s.language = value } else { s.quick_hotkey = value }
                         Ok(())
@@ -764,7 +737,7 @@ mod tests {
     #[test]
     fn a_refused_change_saves_nothing() {
         let dir = temp_dir("refused-change");
-        let refused = update_settings_in(&dir, |s| {
+        let refused = update(&dir, |s: &mut Settings| {
             s.glass = false;
             Err(Error::UnsupportedFile)
         });
