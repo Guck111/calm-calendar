@@ -181,6 +181,7 @@ describe("quick add: a time counted from now", () => {
     ["en", "call in an hour", "Call", at(4, 11)],
     ["en", "call in half an hour #work", "Call", at(4, 10, 30)],
     ["en", "late call in 15 hours", "Late call", at(5, 1)],
+    ["en", "call in 30 hours", "Call", at(5, 16)],
     ["ru", "позвонить через 30 минут", "Позвонить", at(4, 10, 30)],
     ["ru", "через час позвонить", "Позвонить", at(4, 11)],
     ["ru", "позвонить через полчаса", "Позвонить", at(4, 10, 30)],
