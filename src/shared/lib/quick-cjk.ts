@@ -131,12 +131,14 @@ export const makeCjkParser = (v: CjkVocab) => {
   };
 
   /** Names and other words end in «明» too, 小明, 昆明, 说明, and nothing stands between them and «晚上7点». So «明晚» is tomorrow
-   *  only at the start, after a space or a sign */
-  const tomorrowIn = (cut: Cut, now: Date): DateHit | null => {
-    const takes = (word?: string) => word && cut.take(rx(`(?<![\\p{L}\\p{M}\\d])(?:${word})`));
+   *  only after a space or a sign, when the line names no other day, and at the very start, whatever is named after it */
+  const tomorrowIn = (cut: Cut, now: Date, place: string): DateHit | null => {
+    const takes = (word?: string) => word && cut.take(rx(`${place}(?:${word})`));
     if (takes(v.tomorrowNight)) return { date: addDays(startOfDay(now), 1), evening: TOMORROW_NIGHT };
     return takes(v.tomorrowMorning) ? { date: addDays(startOfDay(now), 1) } : null;
   };
+  const AT_START = "(?<=^\\s*)";
+  const AFTER_SIGN = "(?<![\\p{L}\\p{M}\\d])";
 
   // hour: «午後7時半», «下午3点15分», «19:30», «7時»
   const TIME = `(?:(?:${v.am}|${v.pm})\\s*)?\\d{1,2}(?:\\s*(?:${v.hour})(?!間|间)(?:\\s*\\d{1,2}\\s*分(?!钟|鐘|間|间)|\\s*半)?|:\\d{2})`;
@@ -217,7 +219,7 @@ export const makeCjkParser = (v: CjkVocab) => {
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const cut = cutter(kanjiToDigits(input), LOOSE);
     const tags = takeTags(cut, calendars);
-    const date = namedDay(cut, now) ?? tomorrowIn(cut, now);
+    const date = tomorrowIn(cut, now, AT_START) ?? namedDay(cut, now) ?? tomorrowIn(cut, now, AFTER_SIGN);
     const time = parseTime(cut, date?.evening);
     const duration = parseDuration(cut);
     return assemble({ title: cleanTitle(cut.text), date: date?.date ?? null, time, duration, ...tags }, now);
