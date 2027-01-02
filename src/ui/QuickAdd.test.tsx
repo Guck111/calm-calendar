@@ -137,6 +137,23 @@ describe("quick add", () => {
     );
   });
 
+  it.each([{ ctrlKey: false }, { ctrlKey: true }])("a time counted from now is counted from Enter and not from the last key ($ctrlKey)", async ({ ctrlKey }) => {
+    const { input, onCreate, onExpand } = show();
+    type(input, "call in 30 min");
+    vi.setSystemTime(new Date(2026, 10, 4, 18, 40, 20));
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey });
+    await waitFor(() => expect(input.value).toBe(""));
+    expect(ctrlKey ? onExpand : onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: "Call", startDate: "2026-11-04", startTime: "19:10", endTime: "20:10" }));
+  });
+
+  it("any other time is the one of the hint, also when its words mean another day by now", async () => {
+    const { input, onCreate } = show();
+    type(input, "18:30 call");
+    vi.setSystemTime(new Date(2026, 10, 4, 18, 40));
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ startDate: "2026-11-04", startTime: "18:30" })));
+  });
+
   it("a screen reader is told that the event is saved, anew for each, and not of a refused one", async () => {
     const onCreate = vi.fn(async (_d: EventDraft) => {});
     const { input } = show({ onCreate });
@@ -393,6 +410,18 @@ describe("the same line sent again after Google did not answer", () => {
     await enter(input);
     await enter(input);
     expect(creations(onCreate)).toEqual([undefined, creation, creation]);
+  });
+
+  it("is at the time it was first sent with, when that was counted from now", async () => {
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    onCreate.mockRejectedValueOnce(lost);
+    const { input } = show({ onCreate });
+    type(input, "call in 30 min");
+    vi.setSystemTime(new Date(2026, 10, 4, 18, 10));
+    await enter(input);
+    vi.setSystemTime(new Date(2026, 10, 4, 18, 25));
+    await enter(input);
+    expect(onCreate.mock.calls.map(([d]) => d.startTime)).toEqual(["18:40", "18:40"]);
   });
 
   it("is on the same day and in the same calendar, though its words mean another one by now", async () => {

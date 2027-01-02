@@ -1,6 +1,6 @@
 // Arabic quick add: "غدًا الساعة 7 مساءً درس إنجليزي 50 دقيقة #شخصي @المكتب".
 import type { QuickCalendar, QuickResult } from "./quick-core";
-import { makeEuParser } from "./quick-eu";
+import { makeEuParser, type EuVocab } from "./quick-eu";
 import { monthsOf } from "./quick-words";
 
 /** «مساءً» is written as «مساءً», «مساءا» and «مساء»; tanween is a separate mark */
@@ -10,7 +10,7 @@ const GHADAN = `غد${TANWEEN}|بكر[ةه]`;
 const AM = `صباح${TANWEEN}|الصبح|ص`;
 const PM = `بعد\\s+الظهر|العصر|مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`;
 
-const parse = makeEuParser({
+const VOCAB: EuVocab = {
   today: "اليوم",
   tomorrow: GHADAN,
   dayAfterTomorrow: `بعد\\s+(?:${GHADAN})`,
@@ -55,7 +55,11 @@ const parse = makeEuParser({
   looseLength: "(?:\\d|نصف|نص)\\s*ساعة",
   atText: "الساعة",
   prepositions: "في|يوم|الساعة|من|إلى|الى|على|عند|لمدة",
-});
+};
+
+const parse = makeEuParser(VOCAB);
+/** the noon inside «بعد الظهر» is noon here, as up to 0.22.3 */
+const parseWithNoon = makeEuParser({ ...VOCAB, noon: "الظهر|منتصف\\s+النهار" });
 
 // dual number without a digit: «ساعتين» — 2 hours, «يومين» — 2 days
 const DUALS: [RegExp, string][] = [
@@ -73,9 +77,19 @@ const AFTERNOON_FIRST = new RegExp(
   "u",
 );
 
-export const parseQuickAr = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
-  parse(
-    DUALS.reduce((s, [r, to]) => s.replace(r, to), input).replace(AFTERNOON_FIRST, "$2 $1"),
-    now,
-    calendars,
-  );
+/** «الساعة 3 والنصف», «والربع», «إلا ربعا»: half past three, a quarter past, a quarter to */
+const PAST = /(?<=(?<![\p{L}\p{M}])الساع[ةه]\s+)(\d{1,2})\s+(?:(و(?:ال)?نصف)|(و(?:ال)?ربع)|[إا]لا\s+(?:ال)?ربع(?:اً|ًا|ا|ً)?)(?![\p{L}\p{M}])/gu;
+
+const clockOf = (said: string, hour: string, half?: string, quarter?: string): string => {
+  const h = Number(hour);
+  if (h < 1 || h > 23) return said;
+  if (half) return `${h}:30`;
+  return quarter ? `${h}:15` : `${h === 1 ? 12 : h - 1}:45`;
+};
+
+export const parseQuickAr = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
+  const text = DUALS.reduce((s, [r, to]) => s.replace(r, to), input).replace(PAST, clockOf).replace(AFTERNOON_FIRST, "$2 $1");
+  const result = parse(text, now, calendars);
+  // the afternoon is left beside an hour it does not touch: that hour would be at night
+  return !result.allDay && result.start.getHours() < 12 && /بعد\s+الظهر/u.test(result.title) ? parseWithNoon(text, now, calendars) : result;
+};

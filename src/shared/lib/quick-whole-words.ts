@@ -4,7 +4,7 @@ import type { Lang } from "@/shared/i18n";
 export type PartOfDay = "morning" | "day" | "evening" | "night";
 
 export type WholeWords = {
-  /** an hour that says its part of the day; groups: h, m, part. None where the parser of the language reads it by itself */
+  /** an hour that says its part of the day; groups: h, m, part, and half, quarter, quarterTo for minutes in words. None where the parser of the language reads it by itself */
   hours?: string[];
   /** how the parts of the day are said */
   parts: [words: string, part: PartOfDay][];
@@ -21,6 +21,9 @@ export type WholeWords = {
 };
 
 const H = "(?<h>\\d{1,2})(?:[:.h](?<m>[0-5]\\d))?";
+/** «a las 5 y media», «y cuarto», «menos cuarto» */
+const inWords = (half: string, quarter: string, quarterTo: string): string => `(?:\\s+(?:(?<half>${half})|(?<quarter>${quarter})|(?<quarterTo>${quarterTo})))?`;
+
 /** not in "Check-in 30 min" */
 const fromNow = (before: string, minute: string, hour: string, rest: string): string =>
   `(?<!\\p{Pd})(?:${before})\\s+(?:(?<n>\\d{1,4})\\s*(?:(?<minute>${minute})|${hour})|${rest})`;
@@ -60,7 +63,7 @@ const DE_PART = "(?<part>fr[üu]h|vormittag|nachmittag|abend|nacht)";
 const FR_DAY = "demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 /** «por la tarde a las 5 p. m.», but not «a. m.» */
 const esHour = (part: string, mark: string) =>
-  `(?<part>(?:por\\s+la|(?<today>esta))\\s+(?:${part}))\\s+a\\s+las?\\s+${H}(?:\\s*h)?(?:\\s*${mark}\\.?\\s?m\\.?)?`;
+  `(?<part>(?:por\\s+la|(?<today>esta))\\s+(?:${part}))\\s+a\\s+las?\\s+${H}(?:\\s*h)?(?:\\s*${mark}\\.?\\s?m\\.?)?${inWords("y\\s+media", "y\\s+cuarto", "menos\\s+cuarto")}`;
 
 /** With no hours the words for them are in otherTime */
 const NO_PARTS = { parts: [] };
@@ -76,7 +79,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["утра", "morning"], ["дня", "day"], ["вечера", "evening"], ["ночи", "night"]],
     counted: ["через", "(?<half>полчаса)|(?:час)"],
     otherEvent: "после|до|перед",
-    goesOn: "или|и|с\\s+половиной|пик",
+    goesOn: "или|и|с\\s+(?:половиной|небольшим|лишним|хвостиком)|пик",
   }),
   uk: slavic({
     at: "об?",
@@ -88,7 +91,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["ранку", "morning"], ["дня", "day"], ["вечора", "evening"], ["ночі", "night"]],
     counted: ["через", "(?<half>півгодини)|(?:годину)"],
     otherEvent: "після|до|перед",
-    goesOn: "або|чи|і|й|та|з\\s+половиною",
+    goesOn: "або|чи|і|й|та|з\\s+(?:половиною|гаком|лишком)",
   }),
   be: slavic({
     at: "а",
@@ -100,12 +103,14 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["раніцы", "morning"], ["дня", "day"], ["вечара", "evening"], ["ночы", "night"]],
     counted: ["праз", "(?<half>паўгадзіны)|(?:гадзіну)"],
     otherEvent: "пасля|да|перад",
-    goesOn: "або|ці|і|й|з\\s+паловай",
+    goesOn: "або|ці|і|й|з\\s+(?:паловай|гакам|лішкам)",
   }),
   en: {
     hours: [
       `${EN_THIS},?\\s+${EN_HOUR}`,
-      `${EN_HOUR}\\s+${EN_THIS}`,
+      `${EN_HOUR}\\s+(?<today>this)\\s+${EN_PART}`,
+      // only at the end: "at 10 Friday Night shift"
+      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!]|$))`,
       `${EN_HOUR}\\s+in\\s+the\\s+(?<part>morning|afternoon|evening)`,
       // only at the end: "at 10 at Night Market"
       `${EN_HOUR}\\s+at\\s+(?<part>night)(?=\\s*$)`,
@@ -139,7 +144,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "y|o|de",
   },
   fr: {
-    hours: [`(?:(?<day>${FR_DAY})|(?<today>cet?))\\s+(?<part>matin|apr[èe]s[-\\s]midi|soir)\\s+à\\s+${H}(?:\\s*h(?:eures?)?)?`],
+    hours: [`(?:(?<day>${FR_DAY})|(?<today>cet?))\\s+(?<part>matin|apr[èe]s[-\\s]midi|soir)\\s+à\\s+${H}(?:\\s*h(?:eures?)?)?${inWords("et\\s+demie?", "et\\s+quart", "moins\\s+le\\s+quart")}`],
     parts: [["matin", "morning"], ["apr[èe]s[-\\s]midi", "day"], ["soir", "evening"]],
     today: "aujourd'hui",
     otherTime: secondHour("avant|apr[èe]s|jusqu['’]à"),
@@ -148,7 +153,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     goesOn: "et|ou|de",
   },
   pt: {
-    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?`],
+    hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?${inWords("e\\s+meia", "e\\s+(?:um\\s+)?quarto", "menos\\s+(?:um\\s+)?quarto")}`],
     parts: [["manh[ãa]", "morning"], ["tarde", "day"], ["noite", "evening"]],
     today: "hoje",
     otherTime: secondHour("desde|at[ée]"),

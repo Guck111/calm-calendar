@@ -2,7 +2,7 @@
 // or in English "tomorrow 7pm English class 50 min #personal". The language is the UI one.
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
-import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
+import { addDays, addMinutes, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
 import { SPACES, capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
@@ -76,6 +76,10 @@ const parseText = (
 /** a time written with a colon that the clock doesn't have: «25:30», «9:75» */
 const impossibleClock = (text: string): boolean =>
   [...text.matchAll(/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/g)].some((m) => Number(m[1]) > 23 || Number(m[2]) > 59);
+
+/** "call in 30 min": a minute later the same phrase is a minute later too. "18:30" stays, or moves by a whole day */
+export const isCountedFromNow = (...[input, now, ...rest]: Parameters<typeof parseQuick>): boolean =>
+  parseQuick(input, addMinutes(now, 1), ...rest).start.getTime() - parseQuick(input, now, ...rest).start.getTime() === 60_000;
 
 export const hasValidQuickDate = (r: QuickResult): boolean => !Number.isNaN(r.start.getTime());
 

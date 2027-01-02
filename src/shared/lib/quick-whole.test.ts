@@ -57,7 +57,18 @@ describe("quick add: an hour with its part of the day", () => {
     ["de", "Arzt morgen Nachmittag um 3", "Arzt", at(5, 15)],
     ["de", "Arzt morgen früh um 9", "Arzt", at(5, 9)],
     ["de", "Kino morgen um 8 Uhr am Abend", "Kino", at(5, 20)],
+    ["en", "at 7 tomorrow evening: gym", "Gym", at(5, 19)],
     ["es", "mañana por la tarde a las 5 dentista", "Dentista", at(5, 17)],
+    ["es", "mañana por la tarde a las 5 y media dentista", "Dentista", at(5, 17, 30)],
+    ["es", "mañana por la tarde a las 5 y cuarto dentista", "Dentista", at(5, 17, 15)],
+    ["es", "mañana por la tarde a las 5 menos cuarto dentista", "Dentista", at(5, 16, 45)],
+    ["es", "mañana por la mañana a las 9 y media dentista", "Dentista", at(5, 9, 30)],
+    ["fr", "demain soir à 8h et demie cinéma", "Cinéma", at(5, 20, 30)],
+    ["fr", "demain soir à 8 heures et quart cinéma", "Cinéma", at(5, 20, 15)],
+    ["fr", "demain soir à 8h moins le quart cinéma", "Cinéma", at(5, 19, 45)],
+    ["pt", "amanhã à tarde às 5 menos um quarto dentista", "Dentista", at(5, 16, 45)],
+    ["pt", "amanhã à tarde às 5 e meia dentista", "Dentista", at(5, 17, 30)],
+    ["pt", "amanhã à tarde às 5 e quarto dentista", "Dentista", at(5, 17, 15)],
     ["es", "mañana por la tarde a las 5 p. m. dentista", "Dentista", at(5, 17)],
     ["es", "mañana por la mañana a las 9 a. m. dentista", "Dentista", at(5, 9)],
     ["es", "esta tarde a las 5 dentista", "Dentista", at(4, 17)],
@@ -144,6 +155,13 @@ describe("quick add: every part of the day", () => {
   it("and no letter of a name is one", () => {
     expect(read("zh", "30分钟后 Sara")).toMatchObject({ title: "Sara", start: at(4, 10, 30), allDay: false });
   });
+});
+
+it.each<[string, string, Date]>([
+  ["at 10 Friday Night shift", "Night shift", at(6, 10)],
+  ["at 9 tomorrow Morning standup", "Morning standup", at(5, 9)],
+])("quick add: «%s» keeps the first word of its title", (phrase, title, start) => {
+  expect(read("en", phrase)).toMatchObject({ title, start });
 });
 
 it("quick add: a number in the name of a calendar that begins the phrase is no time", () => {
@@ -309,6 +327,8 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["en", "friday night at 12 party", at(6, 12), false],
     // the words after the hour begin a name
     ["en", "tomorrow at 10 at Night Market with Ann", at(5, 10), false],
+    ["en", "at 10 Friday Night shift", at(6, 10), false],
+    ["en", "at 7 tomorrow Evening class", at(5, 7), false],
     // no such hour
     ["ru", "завтра в 24 часа поезд", at(5, 0), true],
     ["ru", "завтра в 25 часов поезд", at(5, 0), true],
@@ -349,6 +369,9 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["ru", "таблетка через час после еды"],
     ["ru", "через час после еды таблетка"],
     ["ru", "через час пик проехать"],
+    ["ru", "через час с небольшим обед"],
+    ["uk", "через годину з гаком обід"],
+    ["be", "праз гадзіну з гакам абед"],
     ["uk", "вийти за годину до поїзда"],
     ["uk", "борщ за 30 хвилин"],
     ["de", "Zug in 2 Stunden und 15 Minuten"],

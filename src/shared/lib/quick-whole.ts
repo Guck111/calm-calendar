@@ -42,13 +42,21 @@ const hourOf = (said: number, part: PartOfDay | undefined): number | undefined =
 const pattern = (body: string, lang: Lang): RegExp =>
   lang === "zh" || lang === "ja" ? new RegExp(body, "giu") : new RegExp(re(body).source, "giu");
 
+/** after the hour, or before it */
+const minutesOf = ({ m, half, quarter, quarterTo }: Record<string, string | undefined>): number => {
+  if (half) return 30;
+  if (quarterTo) return -15;
+  return quarter ? 15 : Number(m ?? 0);
+};
+
 const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Expression | null => {
-  const { h, m, part, day = "", today } = found.groups ?? {};
+  const { h, part, day = "", today } = found.groups ?? {};
   const partOfDay = words.parts.find(([said]) => part && pattern(said, lang).test(part))?.[1];
   const hour = hourOf(Number(h), partOfDay);
   if (hour === undefined) return null;
   const from = found.index ?? 0;
-  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m ?? 0), needsDay: !part };
+  const minutes = hour * 60 + minutesOf(found.groups ?? {});
+  return { from, to: from + found[0].length, day: today ? words.today : day, h: Math.floor(minutes / 60), m: minutes % 60, needsDay: !part };
 };
 
 const MINUTE = 60_000;
