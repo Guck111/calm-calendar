@@ -101,7 +101,6 @@
 /* over the shade of an open form, as "Undo" is, at the end of the bar, where no form reaches: a click on it must not land on
    the shade and close the form */
 :global(body):has([data-event-card] form) .banner > .retry {
-  position: relative;
   z-index: 11;
   margin-inline-start: auto;
 }
