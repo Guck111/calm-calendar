@@ -3,7 +3,7 @@
 // person kept, nothing sent twice.
 import type { Page } from "@playwright/test";
 import { type Desktop, expect, isWrite, ME, test } from "./desktop";
-import { blockOn, dialog, eventBlock, undoLine } from "./fixtures";
+import { blockOn, command, dialog, eventBlock, undoLine } from "./fixtures";
 import { at, choose, closeUndo, deleteDay, type Dict, emails, moveByCommand, pressDelete, putSwimming, rename, restart, starts, swims, swimsInGoogle, undo } from "./journey-steps";
 
 // a journey starts the app up to four times
@@ -315,6 +315,56 @@ test("Ctrl+Enter in the widget while an event is typed: nothing typed is replace
   expect((await desktop.titles(ME)).filter((made) => ["Dinner with Anna", "Shopping"].includes(made)).sort()).toEqual(["Dinner with Anna", "Shopping"]);
   expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "POST"]);
 });
+
+test("Esc pressed twice to leave the edit of an event while a line from the widget waits: its form is there, and nothing typed in it is lost", async ({ desktop, t }) => {
+  const main = await desktop.open();
+  const widget = await desktop.open("widget");
+  await eventBlock(main, "Dentist").click();
+  await dialog(main).getByRole("button", { name: t.editor.edit }).click();
+  await widget.getByRole("textbox").fill("Gym 18:00");
+  await widget.keyboard.press("Control+Enter");
+  await expect(dialog(main).getByText(t.editor.opensAfter("Gym")).first()).toBeVisible();
+  await main.keyboard.press("Escape");
+  await main.keyboard.press("Escape");
+  const title = dialog(main).getByPlaceholder(t.editor.titlePlaceholder);
+  await expect(title).toHaveValue("Gym");
+  await expect(dialog(main).getByRole("button", { name: t.common.close })).toBeFocused();
+  await main.mouse.click(5, 5);
+  await expect(title).toHaveValue("Gym");
+  await title.fill("Gym with Kate");
+  await main.keyboard.press("Escape");
+  await expect(dialog(main)).toBeHidden();
+  expect(desktop.changes()).toEqual([]);
+});
+
+for (const lang of ["en", "ar"] as const) {
+  test.describe(lang, () => {
+    test.use({ lang });
+
+    for (const width of [760, 1280]) {
+      test(`the message of an action that failed is closed beside an open form, ${width} wide: the form stays`, async ({ desktop, t }) => {
+        const main = await desktop.open();
+        await main.setViewportSize({ width, height: 800 });
+        desktop.offline = true;
+        await moveByCommand(main, t, "Dentist", t.commands.hourLater);
+        const bar = main.getByRole("main").getByRole("status").first();
+        await expect(bar).not.toBeEmpty();
+        // as long as the longest of them
+        await bar.locator("span").evaluate((text) => void (text.textContent = `${text.textContent} `.repeat(6)));
+        await command(main, t, t.common.newEvent);
+        const title = dialog(main).getByPlaceholder(t.editor.titlePlaceholder);
+        await title.fill("Dinner with Anna");
+        const close = await bar.getByRole("button").boundingBox();
+        const form = await dialog(main).boundingBox();
+        if (!close || !form) throw new Error("not on screen");
+        expect(close.x + close.width <= form.x || close.x >= form.x + form.width).toBe(true);
+        await bar.getByRole("button").click();
+        await expect(main.getByText(t.common.close, { exact: true })).toHaveCount(0);
+        await expect(title).toHaveValue("Dinner with Anna");
+      });
+    }
+  });
+}
 
 for (const [width, height] of [[1280, 800], [1280, 1040], [1920, 1300], [1000, 800]]) {
   test(`an event is deleted from its form while a line from the widget waits, ${width} × ${height}: Undo brings it back, and what is typed in the next form stays`, async ({ desktop, t }) => {

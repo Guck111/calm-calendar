@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isCovered, isOnList, openLayer, topWindow, useLayer } from "./layers";
+import { isCovered, isOnList, onOtherWindow, openLayer, topWindow, useLayer } from "./layers";
 
 const leaving: (() => void)[] = [];
 afterEach(() => {
@@ -120,5 +120,40 @@ describe("a window of the app", () => {
     view.rerender(<Window out />);
     view.unmount();
     expect(isCovered()).toBe(false);
+  });
+});
+
+describe("another window over the calendar", () => {
+  const windowOf = (html: string) => {
+    document.body.insertAdjacentHTML("beforeend", html);
+    return document.body.lastElementChild as HTMLElement;
+  };
+  const told = () => Promise.resolve();
+
+  it("is told of once it is open and once the last one is closed; the card of an event and the side panel are none", async () => {
+    const heard = vi.fn();
+    const stop = onOtherWindow(heard);
+    const closeCard = openLayer(windowOf("<div data-event-card></div>"), () => {});
+    const closePanel = openLayer(windowOf("<aside></aside>"), () => {}, true);
+    await told();
+    expect(heard).toHaveBeenLastCalledWith(false);
+    const closeMenu = openLayer(windowOf("<div></div>"), () => {});
+    await told();
+    expect(heard).toHaveBeenLastCalledWith(true);
+    heard.mockClear();
+    // the menu opens the next one: there is no moment without a window
+    closeMenu();
+    const closeNext = openLayer(windowOf("<div></div>"), () => {});
+    await told();
+    expect(heard).not.toHaveBeenCalledWith(false);
+    closeNext();
+    await told();
+    expect(heard).toHaveBeenLastCalledWith(false);
+    heard.mockClear();
+    stop();
+    closeCard();
+    closePanel();
+    await told();
+    expect(heard).not.toHaveBeenCalled();
   });
 });
