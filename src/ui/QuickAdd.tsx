@@ -40,14 +40,16 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
   const { text } = line;
   const trimmed = text.trim();
   const sent = sentBefore(line);
-  const result = sent?.read ?? (trimmed ? parseQuick(trimmed, new Date(), calendars) : null);
+  const shown = sent?.read ?? (trimmed ? parseQuick(trimmed, new Date(), calendars) : null);
   const fallback = calendars[0]?.id ?? "";
   // the calendars came since: there is one now
   const reason = fallback && error === t.errors.noWritableCalendar ? null : error;
-  const calendarName = calendars.find((c) => c.id === (result?.calendarId ?? fallback))?.name;
+  const calendarName = calendars.find((c) => c.id === (shown?.calendarId ?? fallback))?.name;
 
   const submit = async (expand: boolean) => {
-    if (!result || busy) return;
+    if (!shown || busy) return;
+    // "in 30 min" is from this Enter; any other line is added at the time the hint has shown
+    const result = !sent && shown.isFromNow ? parseQuick(trimmed, new Date(), calendars) : shown;
     // the form too: with no list yet, a calendar named in the line would be lost
     if (!fallback) {
       setError(t.errors.noWritableCalendar);
@@ -115,7 +117,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
         {variant === "main" && <kbd className={s.cap}>{FOCUS_KEY}</kbd>}
       </label>
       <Told text={added} />
-      {result && (
+      {shown && (
         <div aria-live="polite">
           {reason ? (
             <div className={s.preview}>
@@ -130,10 +132,10 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
               onClick={(e) => void submit(e.ctrlKey || e.metaKey)}
               disabled={busy}
             >
-              <span className={s.title}>{result.title || t.common.untitledShort}</span>
-              <span>{quickWhen(result)}</span>
+              <span className={s.title}>{shown.title || t.common.untitledShort}</span>
+              <span>{quickWhen(shown)}</span>
               {calendarName && <span className={s.name}>{calendarName}</span>}
-              {result.location && <span className={s.name}>{result.location}</span>}
+              {shown.location && <span className={s.name}>{shown.location}</span>}
               <span className={s.keys}>{t.quick.keys}</span>
             </button>
           )}

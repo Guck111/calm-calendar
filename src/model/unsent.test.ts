@@ -6,7 +6,7 @@ import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { connectionChanged } from "./connection";
 import type { Deletion } from "./deletion";
-import { readDeletionsFx } from "./deletions";
+import { readMineFx } from "./deletions";
 import { $unsentList } from "./unsent";
 
 const waiting: Deletion = {
@@ -19,7 +19,7 @@ it("one that waits from the start is told of after ten seconds, though nothing w
   vi.useFakeTimers({ toFake: ["setTimeout"] });
   fetchStatusFx.use(async () => ({ clientSource: "file" as const, accounts: [{ email: "a@x", signedIn: true, features: [] }] }));
   fetchCalendarsFx.use(() => new Promise(() => {}));
-  await readDeletionsFx();
+  await readMineFx();
   await fetchStatusFx();
   connectionChanged(Date.now());
   await vi.advanceTimersByTimeAsync(9_900);

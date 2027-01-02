@@ -2,6 +2,7 @@
 // Google keeps its events here, the disk keeps its records over a new start and may refuse to write
 import { allSettled, createWatch, type EventCallable, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { DEMO } from "@/shared/api/demo";
 import { memoryEvents } from "@/shared/api/memory";
 import type { RawEvent } from "@/shared/api/google-events";
 import { mineOn } from "@/shared/api/mine.test-utils";
@@ -146,7 +147,7 @@ const start = async (accounts: string[] = [A, B]) => {
     await run(editor.deleteClicked);
     if (chosen.recurring) await run(editor.scopeChosen, days);
   };
-  await allSettled(deletions.readDeletionsFx, { scope });
+  await allSettled(deletions.readMineFx, { scope });
   const app = {
     t, scope, run, count, find, choose, auth, calendars, events, editor, bar, deletions, sending, view,
     refresh: () => run(events.refreshRequested),
@@ -513,6 +514,14 @@ describe("the disk", () => {
     expect([records().length, computer.read("calm.pendingDeletes")]).toEqual([2, null]);
   });
 
+  it("has nothing of an example: its deletion is of the memory alone", async () => {
+    const app = await start();
+    await allSettled(app.deletions.deletionChosen, { scope: app.scope, params: {
+      id: "x", kind: "delete", scope: "this", before: { title: "Example", from: { day: "2026-11-09" } }, copies: [{ calendarId: `${DEMO}\u0000sample`, id: "x", state: "waiting" }],
+    } });
+    expect([app.scope.getState(app.deletions.$deletions).map(({ id }) => id), records()]).toEqual([["x"], []]);
+  });
+
   it("takes over long names too: a day of a team calendar, of a series that was split before", async () => {
     const id = `${"b".repeat(26)}_R20300107T090000_20300109T090000Z`;
     const team = `anna.kowalska@example.com\u0000c_${"0123456789abcdef".repeat(4)}@group.calendar.google.com`;
@@ -540,7 +549,7 @@ describe("the disk", () => {
     isOnline = false;
     await app.remove(app.find("Dentist"));
     const [[id, body]] = disk;
-    disk = new Map([["bad", JSON.stringify({ ...JSON.parse(body) as Json, id: "" })], [id, body]]);
+    disk = new Map([["bad", JSON.stringify({ ...JSON.parse(body) as Json, copies: [] })], [id, body]]);
     isOnline = true;
     expect((await start()).shown()).toEqual(["Lunch 10"]);
     expect(writes()).toEqual(["DELETE d of a@x"]);

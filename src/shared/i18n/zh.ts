@@ -435,6 +435,7 @@ export const zh: Dict = {
   unsent: {
     title: "未发送",
     titleEnded: "删除操作",
+    titleCutOff: "请在日历中核对",
     notSent: (n: string) => `未发送：${n}`,
     notDeleted: (n: string) => `未删除：${n}`,
     deletedThoughMoved: (n: string) => `已删除，但曾在 Google 中移动：${n}`,
@@ -447,6 +448,8 @@ export const zh: Dict = {
     deletedIn: (accounts: string) => `已在 ${accounts} 中删除`,
     show: "显示",
     restore: "恢复",
+    mayBeLost: (title: string, when: string) => `“${title}”，${when}：此更改可能未送达 Google。再次更改前请先查看日历`,
+    changesMayBeLost: (n: string) => `可能未送达 Google：${n}`,
   },
   sync: {
     updated: (when: string) => `更新于 ${when}`,

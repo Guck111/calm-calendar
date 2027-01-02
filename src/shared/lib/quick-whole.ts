@@ -42,13 +42,21 @@ const hourOf = (said: number, part: PartOfDay | undefined): number | undefined =
 const pattern = (body: string, lang: Lang): RegExp =>
   lang === "zh" || lang === "ja" ? new RegExp(body, "giu") : new RegExp(re(body).source, "giu");
 
+/** after the hour, or before it */
+const minutesOf = ({ m, half, quarter, quarterTo }: Record<string, string | undefined>): number => {
+  if (half) return 30;
+  if (quarterTo) return -15;
+  return quarter ? 15 : Number(m ?? 0);
+};
+
 const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Expression | null => {
-  const { h, m, part, day = "", today } = found.groups ?? {};
+  const { h, part, day = "", today } = found.groups ?? {};
   const partOfDay = words.parts.find(([said]) => part && pattern(said, lang).test(part))?.[1];
   const hour = hourOf(Number(h), partOfDay);
   if (hour === undefined) return null;
   const from = found.index ?? 0;
-  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m ?? 0), needsDay: !part };
+  const minutes = hour * 60 + minutesOf(found.groups ?? {});
+  return { from, to: from + found[0].length, day: today ? words.today : day, h: Math.floor(minutes / 60), m: minutes % 60, needsDay: !part };
 };
 
 const MINUTE = 60_000;
@@ -59,7 +67,7 @@ const minutesFromNow = ({ n, minute, half }: Record<string, string | undefined>)
 };
 
 /** The mark after an expression goes with it: "call in 30 min.", "at 7 this evening: dinner" */
-const MARK_AFTER = /^\s*[.,:;!]+(?!\S)/u;
+const MARK_AFTER = /^\s*[.,:;!?]+(?!\S)/u;
 
 /** It begins or ends the phrase, and nothing in the phrase makes it longer or counts it from another event */
 const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (found: RegExpMatchArray): Expression | null => {
@@ -124,5 +132,5 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const result = read(replaced(text, one, clockOf(one)));
   if (!one.moment) return result.start < now ? null : result;
   const length = (result.end.getTime() - result.start.getTime()) / MINUTE;
-  return { ...result, start: one.moment, end: addMinutes(one.moment, length) };
+  return { ...result, start: one.moment, end: addMinutes(one.moment, length), isFromNow: true };
 };

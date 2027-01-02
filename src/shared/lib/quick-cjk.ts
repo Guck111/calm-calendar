@@ -26,8 +26,10 @@ export type CjkVocab = {
   dayAfterTomorrow: string;
   /** "this evening": «8時» means 20:00 */
   tonight: string;
-  /** the same of tomorrow, in one word: «明晚» */
+  /** the same of tomorrow, in one word: «明晚». It is read only where a word begins, see tomorrowIn */
   tomorrowNight: string;
+  /** «明早» */
+  tomorrowMorning?: string;
   /** one group — the number: «3日後», «3天后» */
   inDays: string;
   inWeeks: string;
@@ -90,11 +92,10 @@ export const makeCjkParser = (v: CjkVocab) => {
   /** evening: the first hour that the evening in the day makes one of the afternoon */
   type DateHit = { date: Date; evening?: number };
 
-  const parseDate = (cut: Cut, now: Date): DateHit | null => {
+  const namedDay = (cut: Cut, now: Date): DateHit | null => {
     const today = startOfDay(now);
     if (cut.take(rx(v.dayAfterTomorrow))) return { date: addDays(today, 2) };
     if (cut.take(rx(v.tonight))) return { date: today, evening: 0 };
-    if (cut.take(rx(v.tomorrowNight))) return { date: addDays(today, 1), evening: TOMORROW_NIGHT };
     if (cut.take(rx(v.tomorrow))) return { date: addDays(today, 1) };
     if (cut.take(rx(v.today))) return { date: today };
 
@@ -127,6 +128,14 @@ export const makeCjkParser = (v: CjkVocab) => {
       }
     }
     return null;
+  };
+
+  /** Names and other words end in «明» too, 小明, 昆明, 说明, and nothing stands between them and «晚上7点». So «明晚» is tomorrow
+   *  only at the start, after a space or a sign */
+  const tomorrowIn = (cut: Cut, now: Date): DateHit | null => {
+    const takes = (word?: string) => word && cut.take(rx(`(?<![\\p{L}\\p{M}\\d])(?:${word})`));
+    if (takes(v.tomorrowNight)) return { date: addDays(startOfDay(now), 1), evening: TOMORROW_NIGHT };
+    return takes(v.tomorrowMorning) ? { date: addDays(startOfDay(now), 1) } : null;
   };
 
   // hour: «午後7時半», «下午3点15分», «19:30», «7時»
@@ -208,7 +217,7 @@ export const makeCjkParser = (v: CjkVocab) => {
   return (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
     const cut = cutter(kanjiToDigits(input), LOOSE);
     const tags = takeTags(cut, calendars);
-    const date = parseDate(cut, now);
+    const date = namedDay(cut, now) ?? tomorrowIn(cut, now);
     const time = parseTime(cut, date?.evening);
     const duration = parseDuration(cut);
     return assemble({ title: cleanTitle(cut.text), date: date?.date ?? null, time, duration, ...tags }, now);

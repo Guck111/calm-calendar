@@ -7,17 +7,13 @@ const AFTER = "(?:以?后|以?後|之后|之後)";
 /** «明早上8点», but «明晚上课» is a lesson */
 const IN = "(?:上(?=\\s|\\d|$))?";
 
-/** «明早», «明晚», but not the end of another word: of «证明» never, of «说明» only with no hour right after it, as «妈妈说明晚7点»
- *  is tomorrow */
-const tomorrow = (part: string) =>
-  `(?<![证證清透])(?:(?<![说說声聲文黎光聪聰发發表阐闡简簡])明${part}|明${part}(?=\\s*\\d))${IN}`;
-
 export const parseQuickZh = makeCjkParser({
   today: "今天|今日",
-  tomorrow: `明天|明日|${tomorrow("早")}`,
+  tomorrow: "明天|明日",
   dayAfterTomorrow: "后天|後天",
   tonight: "今晚|今天晚上|今夜",
-  tomorrowNight: tomorrow("晚"),
+  tomorrowNight: `明晚${IN}`,
+  tomorrowMorning: `明早${IN}`,
   inDays: `(\\d+)\\s*天${AFTER}`,
   inWeeks: `(\\d+)\\s*(?:个|個)?${WEEK}${AFTER}`,
   daySuffix: "日|号|號",

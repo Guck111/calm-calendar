@@ -928,7 +928,7 @@ describe("a move to another calendar when an answer is lost", () => {
     it("an answer to the invitation, and the Do not disturb mark for this copy of a meeting", async () => {
       await saveEvent(renamed());
       log = [];
-      await respondToEvent({ ...seen(), attendees: [{ email: ME, self: true }] } as unknown as CalendarEvent, "accepted");
+      await respondToEvent({ ...seen(), start: new Date("2026-11-11T10:00:00Z"), attendees: [{ email: ME, self: true }] } as unknown as CalendarEvent, "accepted");
       expect(log).toEqual(["GET sport", "PATCH sport"]);
       calendars.office.set("meeting", { id: "meeting", summary: "Dinner" });
       const meeting = draft({ id: "meeting", calendarId: ELSEWHERE, originalCalendarId: ELSEWHERE, alsoIn: [{ calendarId: HOME, id: "e" }] as EventDraft["alsoIn"] });
@@ -1425,7 +1425,7 @@ describe("a change of an event when its answer is lost", () => {
 
   describe("an answer to an invitation", () => {
     const ME_IN = (responseStatus: string) => ({ email: ME, self: true, responseStatus });
-    const invited = { id: "e", calendarId: HOME, attendees: [ME_IN("needsAction")] } as CalendarEvent;
+    const invited = { id: "e", calendarId: HOME, title: "Dentist", start: new Date("2027-01-11T15:00:00Z"), attendees: [ME_IN("needsAction")] } as CalendarEvent;
     beforeEach(() => void calendars.home.set("e", { id: "e", attendees: [ME_IN("needsAction")] }));
 
     it("given again after the first one was lost: one email to the organizer", async () => {
