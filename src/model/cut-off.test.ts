@@ -207,6 +207,8 @@ describe("the app ends before Google has answered", () => {
     await cutOff("before", (app) => Promise.all([drag(app), app.save.patchEvent({ ...app.opened(), colorId: "5" }, ["colorId"])]));
     const app = await told();
     await app.use();
+    const [noted, erased] = mocks.mineWrite.mock.lastCall as [unknown[], string[]];
+    expect([noted.length, erased]).toEqual([2, []]);
     later(6.9);
     await app.use();
     await app.minute();
