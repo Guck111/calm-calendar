@@ -63,7 +63,7 @@ const DE_PART = "(?<part>fr[üu]h|vormittag|nachmittag|abend|nacht)";
 const FR_DAY = "demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 /** «por la tarde a las 5 p. m.», but not «a. m.» */
 const esHour = (part: string, mark: string) =>
-  `(?<part>(?:por\\s+la|(?<today>esta))\\s+(?:${part}))\\s+a\\s+las?\\s+${H}(?:\\s*h)?(?:\\s*${mark}\\.?\\s?m\\.?)?${inWords("y\\s+media", "y\\s+cuarto", "menos\\s+cuarto")}`;
+  `(?<part>(?:por\\s+la|(?<today>esta))\\s+(?:${part}))\\s+a\\s+las?\\s+${H}(?:\\s*h)?${inWords("y\\s+media", "y\\s+cuarto", "menos\\s+cuarto")}(?:\\s*${mark}\\.?\\s?m\\.?)?`;
 
 /** With no hours the words for them are in otherTime */
 const NO_PARTS = { parts: [] };
@@ -79,7 +79,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["утра", "morning"], ["дня", "day"], ["вечера", "evening"], ["ночи", "night"]],
     counted: ["через", "(?<half>полчаса)|(?:час)"],
     otherEvent: "после|до|перед",
-    goesOn: "или|и|с\\s+(?:половиной|небольшим|лишним|хвостиком)|пик",
+    goesOn: "или|и|с\\s+(?:половиной|четвертью|небольшим|лишним|хвостиком)|пик",
   }),
   uk: slavic({
     at: "об?",
@@ -91,7 +91,7 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["ранку", "morning"], ["дня", "day"], ["вечора", "evening"], ["ночі", "night"]],
     counted: ["через", "(?<half>півгодини)|(?:годину)"],
     otherEvent: "після|до|перед",
-    goesOn: "або|чи|і|й|та|з\\s+(?:половиною|гаком|лишком)",
+    goesOn: "або|чи|і|й|та|з\\s+(?:половиною|чвертю|гаком|лишком|хвостиком)",
   }),
   be: slavic({
     at: "а",
@@ -103,14 +103,14 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     after: [["раніцы", "morning"], ["дня", "day"], ["вечара", "evening"], ["ночы", "night"]],
     counted: ["праз", "(?<half>паўгадзіны)|(?:гадзіну)"],
     otherEvent: "пасля|да|перад",
-    goesOn: "або|ці|і|й|з\\s+(?:паловай|гакам|лішкам)",
+    goesOn: "або|ці|і|й|з\\s+(?:паловай|чвэрцю|гакам|лішкам|хвосцікам)",
   }),
   en: {
     hours: [
       `${EN_THIS},?\\s+${EN_HOUR}`,
       `${EN_HOUR}\\s+(?<today>this)\\s+${EN_PART}`,
-      // only at the end: "at 10 Friday Night shift"
-      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!]|$))`,
+      // only at the end or before a length: "at 10 Friday Night shift"
+      `${EN_HOUR}\\s+(?<day>${EN_DAY})\\s+${EN_PART}(?=\\s*(?:[,.:;!?]|(?:for\\s+)?\\d|$))`,
       `${EN_HOUR}\\s+in\\s+the\\s+(?<part>morning|afternoon|evening)`,
       // only at the end: "at 10 at Night Market"
       `${EN_HOUR}\\s+at\\s+(?<part>night)(?=\\s*$)`,

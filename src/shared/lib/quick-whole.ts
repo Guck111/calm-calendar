@@ -67,7 +67,7 @@ const minutesFromNow = ({ n, minute, half }: Record<string, string | undefined>)
 };
 
 /** The mark after an expression goes with it: "call in 30 min.", "at 7 this evening: dinner" */
-const MARK_AFTER = /^\s*[.,:;!]+(?!\S)/u;
+const MARK_AFTER = /^\s*[.,:;!?]+(?!\S)/u;
 
 /** It begins or ends the phrase, and nothing in the phrase makes it longer or counts it from another event */
 const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (found: RegExpMatchArray): Expression | null => {

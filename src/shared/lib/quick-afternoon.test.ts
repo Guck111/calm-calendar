@@ -47,7 +47,6 @@ it.each<[Lang, string, { title: string; start: Date; end: Date }]>([
   ["ar", "غدا بعد الظهر الساعة 3 ونصف اجتماع", { title: "اجتماع", start: at(5, 15, 30), end: at(5, 16, 30) }],
   // an hour of 24 is the one that is said
   ["ar", "غدا الساعة 15:00 اجتماع بعد الظهر", { title: "اجتماع بعد الظهر", start: at(5, 15), end: at(5, 16) }],
-  ["ar", "غدا الساعة 9 والنصف اجتماع", { title: "اجتماع", start: at(5, 9, 30), end: at(5, 10, 30) }],
   ["ar", "غدا الساعة 4 العصر اجتماع", { title: "اجتماع", start: at(5, 16), end: at(5, 17) }],
   ["fr", "demain à 3h de l'après-midi dentiste", { title: "Dentiste", start: at(5, 15), end: at(5, 16) }],
   ["fr", "demain de 2h à 4h de l’après-midi atelier", { title: "Atelier", start: at(5, 14), end: at(5, 16) }],
@@ -125,6 +124,19 @@ it.each(["غدا بعد الظهر في الساعة 3 اجتماع", "غدا ب
 
 it("quick add in French: an afternoon with no hour is not noon", () => {
   expect(parseQuick("vendredi après-midi réunion", now, [], "fr")).toMatchObject({ title: "Après-midi réunion", start: at(6, 0), allDay: true });
+});
+
+it.each<[string, Date]>([
+  ["غدا الساعة 1 والنصف ليلا سفر", at(5, 1)],
+  ["غدا الساعة 2 إلا ربع ليلا سفر", at(5, 2)],
+  ["غدا من الساعة 1 والنصف إلى 2 ليلا اجتماع", at(5, 1)],
+  ["غدا الساعة 11 والنصف ظهرا اجتماع", at(5, 11)],
+  ["غدا الساعة 12 إلا ربعا ظهرا غداء", at(5, 12)],
+  // 11:45 is another half of the day
+  ["غدا الساعة 12 إلا ربعا بعد الظهر غداء", at(5, 12)],
+  ["غدا الساعة 9 والنصف اجتماع", at(5, 9)],
+])("quick add in Arabic: with no afternoon the minutes in words of «%s» do not move the hour", (phrase, start) => {
+  expect(parseQuick(phrase, now, [], "ar")).toMatchObject({ start, allDay: false });
 });
 
 it("quick add in Arabic: a word joined to the afternoon does not put the hour at night", () => {

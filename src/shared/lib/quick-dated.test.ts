@@ -39,6 +39,7 @@ describe("quick add: a weekday with its day of the month", () => {
     ["pt", "reunião dia 9 às 14h", "Reunião", at(9, 14)],
     ["pt", "reunião dia 9 as 14", "Reunião", at(9, 14)],
     ["pt", "reunião dia 9 a 14h", "Reunião", at(9, 14)],
+    ["pt", "reunião dia 9 a 14 horas", "Reunião", at(9, 14)],
     ["pt", "reunião dia 9 à 14:30", "Reunião", at(9, 14, 30)],
     ["pt", "próxima sexta dia 13 às 14h reunião", "Reunião", at(13, 14)],
     ["pt", "reunião na próxima sexta dia 13 às 14h", "Reunião", at(13, 14)],
@@ -110,6 +111,7 @@ describe("quick add: a number after a weekday that may be something else is read
     ["pt", "academia todo dia 9 às 18h", at(5, 9), at(5, 18)],
     // from the 9th to the 14th
     ["pt", "férias dia 9 a 14", at(5, 9), at(5, 14)],
+    ["pt", "férias dia 9 a 14 hotel em Lisboa", at(5, 9), at(5, 14)],
     ["pt", "academia todo o dia 9 às 18h", at(5, 9), at(5, 18)],
     ["pt", "academia cada dia 9 às 18h", at(5, 9), at(5, 18)],
     ["fr", "rappelle-le 9 à 12h", at(5, 9), at(5, 12)],

@@ -77,19 +77,25 @@ const AFTERNOON_FIRST = new RegExp(
   "u",
 );
 
-/** «الساعة 3 والنصف», «والربع», «إلا ربعا»: half past three, a quarter past, a quarter to */
+/** «الساعة 3 والنصف», «والربع», «إلا ربعا»: half past three, a quarter past, a quarter to. Only in a line of the afternoon: the
+ *  words of night and noon add twelve hours to any hour, and «1 والنصف ليلا» would be at 13:30 */
 const PAST = /(?<=(?<![\p{L}\p{M}])الساع[ةه]\s+)(\d{1,2})\s+(?:(و(?:ال)?نصف)|(و(?:ال)?ربع)|[إا]لا\s+(?:ال)?ربع(?:اً|ًا|ا|ً)?)(?![\p{L}\p{M}])/gu;
 
 const clockOf = (said: string, hour: string, half?: string, quarter?: string): string => {
   const h = Number(hour);
-  if (h < 1 || h > 23) return said;
+  if (h < 1 || h > 12) return said;
   if (half) return `${h}:30`;
-  return quarter ? `${h}:15` : `${h === 1 ? 12 : h - 1}:45`;
+  if (quarter) return `${h}:15`;
+  // 11:45 is in another half of the day than twelve
+  return h === 12 ? said : `${h === 1 ? 12 : h - 1}:45`;
 };
 
+const AFTERNOON = /بعد\s+الظهر/u;
+
 export const parseQuickAr = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult => {
-  const text = DUALS.reduce((s, [r, to]) => s.replace(r, to), input).replace(PAST, clockOf).replace(AFTERNOON_FIRST, "$2 $1");
+  const digits = DUALS.reduce((s, [r, to]) => s.replace(r, to), input);
+  const text = (AFTERNOON.test(digits) ? digits.replace(PAST, clockOf) : digits).replace(AFTERNOON_FIRST, "$2 $1");
   const result = parse(text, now, calendars);
   // the afternoon is left beside an hour it does not touch: that hour would be at night
-  return !result.allDay && result.start.getHours() < 12 && /بعد\s+الظهر/u.test(result.title) ? parseWithNoon(text, now, calendars) : result;
+  return !result.allDay && result.start.getHours() < 12 && AFTERNOON.test(result.title) ? parseWithNoon(text, now, calendars) : result;
 };
