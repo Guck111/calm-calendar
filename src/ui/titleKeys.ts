@@ -11,6 +11,6 @@ export const useTitleKeys = () => {
     // a held Enter has saved the form before this one
     if (e.key === "Enter" && e.repeat) e.preventDefault();
     // nothing typed here to undo: it is for the event that was deleted
-    if (isUntouched && e.code === "KeyZ" && (e.ctrlKey || e.metaKey) && !e.shiftKey) undo();
+    if (isUntouched && e.code === "KeyZ" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) undo();
   };
 };

@@ -306,6 +306,20 @@ describe("a form that opened by itself", () => {
     expect(focused()).toBe(true);
   });
 
+  it("opens after a new sign-in when the window it waited for went with an expired one", async () => {
+    const app = await started();
+    await typed(app);
+    await sent("Gym");
+    await key("k", { ctrlKey: true });
+    await app.run(editorClosed);
+    const accounts = app.accounts();
+    await app.accountsNow(accounts.map((account) => ({ ...account, signedIn: false })));
+    expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
+    expect(screen.queryByPlaceholderText("Title")).toBeNull();
+    await app.accountsNow(accounts);
+    await vi.waitFor(() => expect(title()).toBe("Gym"));
+  });
+
   it("a line sent while no form is open opens at once, over another window too, after those that waited for it", async () => {
     const app = await started();
     await key("k", { ctrlKey: true });
@@ -329,6 +343,8 @@ describe("a form that opened by itself", () => {
     await key("z");
     // redo in most programs
     await key("Z", { ...held, shiftKey: true });
+    // a letter in some layouts: AltGr comes as Ctrl and Alt
+    await key("z", { ...held, altKey: true });
     await key("v", held);
     expect(undo()).not.toBeNull();
     await key("z", held);

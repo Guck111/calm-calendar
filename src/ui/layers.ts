@@ -33,9 +33,10 @@ const isOther = ({ el, atBottom }: Layer): boolean => !atBottom && !el.matches("
 const listeners = new Set<(isOpen: boolean) => void>();
 /** one window may open the next: what is told is how it is once both are done */
 const tell = () => queueMicrotask(() => listeners.forEach((listener) => listener(layers.some(isOther))));
-/** whether another window is open, each time one opens or closes, until the returned function is called */
+/** whether another window is open, at once and each time one opens or closes, until the returned function is called */
 export const onOtherWindow = (listener: (isOpen: boolean) => void): (() => void) => {
   listeners.add(listener);
+  listener(layers.some(isOther));
   return () => void listeners.delete(listener);
 };
 
