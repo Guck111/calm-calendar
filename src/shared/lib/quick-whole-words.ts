@@ -12,8 +12,7 @@ export type WholeWords = {
   today: string;
   /** other words of a time: "pm", and the parts of the day where the hours have none */
   otherTime?: string;
-  /** what stands before an hour: a number left after such a word is a second hour. No need of it where the time is only
-   *  counted from now: then no number may be left */
+  /** what stands before an hour, where the word of an hour is the one of a length too: «с 9 часов до 6 часов вечера» */
   beforeHour?: string;
   /** a time counted from now; groups: n, minute, half; none of them: one hour */
   fromNow: string;
@@ -113,7 +112,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     parts: [["morning", "morning"], ["afternoon", "day"], ["evening|tonight", "evening"], ["night", "night"]],
     today: "today",
     otherTime: "[ap]\\.?m",
-    beforeHour: "at|from|to|until|till|by|after|before|around|about",
     fromNow: fromNow("in", "m|mins?|minutes?", "(?:h|hrs?|hours?)", "(?<half>half\\s+an\\s+hour)|(?:an\\s+hour)"),
     otherEvent: "after|before",
     goesOn: "and|or|from|of|long",
@@ -125,7 +123,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     ],
     today: "heute",
     parts: [["fr[üu]h|vormittags?|morgens", "morning"], ["nachmittags?", "day"], ["abends?", "evening"], ["nachts?", "night"]],
-    beforeHour: "um|von|ab|bis|gegen|vor|nach",
     fromNow: fromNow("in", "min(?:uten?)?", "(?:h|std|stunden?)", "(?<half>einer\\s+halben\\s+stunde)|(?:einer\\s+stunde)"),
     otherEvent: "nach|vor",
     goesOn: "und|oder",
@@ -135,7 +132,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     parts: [["(?:(?:por|de)\\s+la|esta)\\s+ma[ñn]ana", "morning"], [".*tarde", "day"], [".*noche", "evening"]],
     today: "hoy",
     otherTime: "[ap]\\.?\\s?m",
-    beforeHour: "las?|de|desde|a|hasta|sobre",
     fromNow: fromNow("en|dentro\\s+de", "min(?:utos?)?", "(?:h|horas?)", "(?<half>media\\s+hora)|(?:una\\s+hora)"),
     otherEvent: "despu[ée]s|antes|tras",
     goesOn: "y|o|de",
@@ -144,7 +140,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     hours: [`(?:(?<day>${FR_DAY})|(?<today>cet?))\\s+(?<part>matin|apr[èe]s[-\\s]midi|soir)\\s+à\\s+${H}(?:\\s*h(?:eures?)?)?`],
     parts: [["matin", "morning"], ["apr[èe]s[-\\s]midi", "day"], ["soir", "evening"]],
     today: "aujourd'hui",
-    beforeHour: "à|a|de|entre|vers|avant|apr[èe]s",
     fromNow: fromNow("dans", "min(?:utes?)?|mn", "h(?:eures?)?", "(?<half>une\\s+demi[-\\s]heure)|(?:une\\s+heure)"),
     otherEvent: "apr[èe]s|avant",
     goesOn: "et|ou|de",
@@ -153,7 +148,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     hours: [`(?:(?:de|pela|[àa])|(?<today>esta))\\s+(?<part>manh[ãa]|tarde|noite)\\s+[àa]s?\\s+${H}(?:\\s*h(?:oras?)?)?`],
     parts: [["manh[ãa]", "morning"], ["tarde", "day"], ["noite", "evening"]],
     today: "hoje",
-    beforeHour: "[àa]s?|das?|de|desde|at[ée]",
     fromNow: fromNow("em|daqui\\s+a|dentro\\s+de", "min(?:utos?)?", "h(?:oras?)?", "(?<half>meia\\s+hora)|(?:uma\\s+hora)"),
     otherEvent: "depois|antes|ap[óo]s",
     goesOn: "e|ou|de",

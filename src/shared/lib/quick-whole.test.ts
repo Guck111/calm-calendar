@@ -84,6 +84,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["en", "call in 30 min.", "Call", at(4, 10, 30)],
     ["en", "call in 30 min!!", "Call", at(4, 10, 30)],
     ["en", "at 7 this evening dinner: Ola", "Dinner: Ola", at(4, 19)],
+    ["en", "at 7 this evening : dinner", "Dinner", at(4, 19)],
     ["ru", "через час. Позвонить Оле", "Позвонить Оле", at(4, 11)],
   ])("%s: «%s» loses the mark after the time", (...phrase) => isRead(phrase));
 
@@ -125,6 +126,19 @@ describe("quick add: every part of the day", () => {
     ["pt", "em 30 min", ["de manhã", "à tarde", "à noite"]],
   ])("%s: «%s» beside one of them is not counted from now", (lang, fromNow, parts) => {
     for (const part of parts) expect([part, read(lang, `${fromNow} Ola ${part}`).start]).not.toEqual([part, at(4, 10, 30)]);
+  });
+
+  it.each<[Lang, string, string]>([
+    ["ru", "завтра утром в 1", "утром"], ["ru", "завтра в 1 час утра", "утра"],
+    ["uk", "завтра вранці о 1", "вранці"], ["uk", "завтра о 1 годині ранку", "ранку"],
+    ["be", "заўтра раніцай а 1", "раніцай"], ["be", "заўтра а 1 гадзіне раніцы", "раніцы"],
+    ["en", "tomorrow morning at 1", "morning"],
+    ["de", "morgen früh um 1", "früh"],
+    ["es", "mañana por la mañana a las 1", "mañana"],
+    ["fr", "demain matin à 1h", "matin"],
+    ["pt", "amanhã de manhã às 1", "manhã"],
+  ])("%s: «%s» is no hour of the morning, and the word stays", (lang, phrase, part) => {
+    expect(read(lang, `${phrase} Ola`).title.toLowerCase()).toContain(part);
   });
 
   it("and no letter of a name is one", () => {
@@ -199,6 +213,25 @@ describe("quick add: a time counted from now", () => {
   ])("%s: «%s»", (...phrase) => isRead(phrase));
 });
 
+describe("quick add: every way to count from now", () => {
+  it.each<[Lang, minutes: string, hours: string, anHour: string, halfAnHour: string]>([
+    ["ru", "через 30 мин", "через 2 ч", "через час", "через полчаса"],
+    ["uk", "через 30 хв", "через 2 год", "через годину", "через півгодини"],
+    ["be", "праз 30 хв", "праз 2 гадзіны", "праз гадзіну", "праз паўгадзіны"],
+    ["en", "in 30 mins", "in 2 hrs", "in an hour", "in half an hour"],
+    ["de", "in 30 Min", "in 2 Std", "in einer Stunde", "in einer halben Stunde"],
+    ["es", "en 30 minutos", "en 2 horas", "en una hora", "en media hora"],
+    ["fr", "dans 30 mn", "dans 2 heures", "dans une heure", "dans une demi-heure"],
+    ["pt", "em 30 minutos", "em 2 horas", "em uma hora", "em meia hora"],
+    ["ar", "بعد 30 دقيقة", "بعد 2 ساعة", "بعد ساعة", "بعد نصف ساعة"],
+    ["hi", "30 मिनट बाद", "2 घंटे बाद", "एक घंटे बाद", "आधे घंटे बाद"],
+    ["bn", "30 মিনিট পরে", "2 ঘণ্টা পরে", "এক ঘণ্টা পরে", "আধা ঘণ্টা পরে"],
+  ])("%s", (lang, ...times) => {
+    const starts = [at(4, 10, 30), at(4, 12), at(4, 11), at(4, 10, 30)];
+    expect(times.map((time) => read(lang, `${time} Ola`))).toMatchObject(starts.map((start) => ({ title: "Ola", start, allDay: false })));
+  });
+});
+
 describe("quick add: a name that ends in \"-in\" and a length", () => {
   it.each<[Lang, string, string]>([
     ["en", "Check-in 30 min", "Check-in"],
@@ -246,6 +279,8 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["en", "gym tomorrow morning at 7 and dinner tomorrow night at 8", at(5, 8), false],
     ["ru", "завтра в 9 часов врач, в 5 часов вечера кино", at(5, 0), true],
     ["ru", "завтра с 9 часов до 6 часов вечера работа", at(5, 0), true],
+    ["uk", "завтра з 9 годин до 6 годин вечора робота", at(5, 0), true],
+    ["be", "заўтра з 9 гадзін да 6 гадзін вечара праца", at(5, 0), true],
     ["en", "lunch tomorrow at noon, evening at 8", at(5, 12), false],
     ["en", "lunch at noon, back this evening at 8", at(4, 12), false],
     ["en", "friday evening at 7 gym, call monday", at(9, 7), false],
@@ -319,6 +354,7 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["ar", "بعد ساعة ونصف اجتماع"],
     ["ar", "بعد ساعة إلا ربع اجتماع"],
     ["bn", "২ ঘণ্টা পর পর ওষুধ"],
+    ["hi", "2 घंटे बाद और दवा"],
     ["ar", "الدواء بعد الأكل بعد ساعة"],
     ["ru", "таблетка после еды через 2 часа"],
     ["uk", "таблетка після їжі через годину"],
