@@ -1493,8 +1493,9 @@ describe("typed text", () => {
         await Promise.resolve();
       });
       expect(answers).toHaveLength(2);
+      const errors = vi.spyOn(console, "error");
       await act(async () => answers.forEach(({ no }) => no(offline)));
-      expect([scope.getState($taskDrafts), scope.getState($typedLines)]).toEqual([{}, {}]);
+      expect([scope.getState($taskDrafts), scope.getState($typedLines), errors.mock.calls]).toEqual([{}, {}, []]);
     });
 
     it("a task Google added without an answer is in the list at once", async () => {

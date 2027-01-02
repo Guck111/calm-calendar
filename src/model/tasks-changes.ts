@@ -183,12 +183,12 @@ sample({ clock: lastChangeAnswered, target: taskSet });
 const refusedOffScreen = sample({
   clock: changeRefused,
   source: { tasks: $tasks, inGoogle: $inGoogle },
-  fn: ({ tasks, inGoogle }, { task: { key }, changes }) => {
+  // signed out meanwhile, the account has neither the task nor what Google held
+  fn: ({ tasks, inGoogle }, { task: { key }, changes }) => tasks.filter((x) => x.key === key).map((shown) => {
     const { title, notes = "", due = null, completed } = inGoogle[key];
     const before = { title, notes, due, completed };
-    const back = Object.fromEntries(Object.keys(changes).map((field) => [field, before[field as keyof TaskChanges]]));
-    return tasks.filter((x) => x.key === key).map((shown) => applyChanges(shown, back));
-  },
+    return applyChanges(shown, Object.fromEntries(Object.keys(changes).map((field) => [field, before[field as keyof TaskChanges]])));
+  }),
 }).filterMap(([task]) => task as Task | undefined);
 sample({ clock: refusedOffScreen, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
