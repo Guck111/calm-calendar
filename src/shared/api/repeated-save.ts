@@ -46,6 +46,8 @@ const inZoneOf = (sent: EventTime, now?: EventTime): EventTime | undefined =>
 const isCallFailed = (call: unknown): boolean =>
   (call as { createRequest?: { status?: { statusCode?: string } } }).createRequest?.status?.statusCode === "failure";
 
+export const isSameTime = (sent: EventTime, now?: EventTime): boolean => sameTime(sent, inZoneOf(sent, now));
+
 /** a field the series or the day already has, as after a change Google applied while its answer was lost, is not sent
  *  again. Only for a repeated save: on a first one the opened day may differ from the series in that field. Start
  *  and end go together; a video meeting is asked for by a new id every time, so any Google has is the one */
@@ -56,7 +58,7 @@ export const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent,
     if (!v) return holds(event[k], v);
     if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
     if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? [], event.start?.timeZone);
-    if (k === "start" || k === "end") return sameTime(start, inZoneOf(start, event.start)) && sameTime(end, inZoneOf(end, event.end));
+    if (k === "start" || k === "end") return isSameTime(start, event.start) && isSameTime(end, event.end);
     // one Google could not make is asked for again
     if (k === "conferenceData") return Boolean(event.conferenceData) && !isCallFailed(event.conferenceData);
     // left out: those of the calendar

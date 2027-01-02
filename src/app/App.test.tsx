@@ -2,7 +2,6 @@
 // The main window with its real parts: what it shows for each sign-in state, and its timers, bus messages and hotkeys.
 // Replaced are Rust, the messages between windows, the statistics and what jsdom lacks
 import { setCurrent } from "@/shared/api/active-account";
-import { written as change } from "@/shared/api/changes.test-utils";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,11 +11,11 @@ import { connectionChanged, offlineText } from "@/model/connection";
 import { deletionAnswered } from "@/model/deletions";
 import { $draft, deleteRequested, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "@/model/editor";
 import { scheduleAsked, windowsShown } from "@/model/schedule";
-import { actionFailed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
-import { quickFocusRequested } from "@/model/quick";
+import { actionFailed, fetchEventsFx, refreshRequested, reloadRequested } from "@/model/events";
 import { $ratingState } from "@/model/rating";
 import { signInPanelRequested, tasksPanelRequested } from "@/model/sidebar";
-import { taskDragStarted } from "@/model/task-drag";
+import { scheduleTaskFx, taskDragStarted } from "@/model/task-drag";
+import { quickFocusRequested } from "@/model/quick";
 import { $tasks, taskOpened } from "@/model/tasks";
 import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
 import { tasksShareAsked } from "@/model/tasks-shared";
@@ -24,7 +23,7 @@ import { retryClicked, retryFx } from "@/model/sync";
 import { $undo, undoDismissed } from "@/model/undo-bar";
 import { $welcomeOpen } from "@/model/welcome";
 import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "@/model/view";
-import type { EventDraft } from "@/shared/api/types";
+import type { AppError, EventDraft } from "@/shared/api/types";
 import { setLang } from "@/shared/i18n";
 import type { ViewMode } from "@/shared/lib/date";
 import { CALENDARS, ME, MINE, appScope, event, renderIn } from "@/ui/app-scope.test-utils";
@@ -480,6 +479,13 @@ const signedOut = () =>
 
 const send = (name: string, payload?: unknown) => act(() => mocks.listeners.get(name)!(payload));
 
+/** the requests Google got: the method, the calendar or the event, the title */
+const requests = () =>
+  (mocks.invoke.mock.calls as unknown as [string, { method: string; path: string; body?: { summary: string; id: string } }][])
+    .filter(([command]) => command === "google_request")
+    .map(([, { method, path, body }]) => [method, path, ...(body ? [body.summary, body.id] : [])]);
+const LUNCH_ADDED = ["POST", expect.stringMatching(/\/events$/), "Lunch", "abc12"];
+
 /** Ctrl+K and "?": the windows each of them opens, closed again */
 const openWindows = () =>
   ["k", "?"].flatMap((key) => {
@@ -653,6 +659,30 @@ describe("the bar above the calendar", () => {
     ]);
   });
 
+  const LOST: AppError = { kind: "network", message: "offline. The event may have been added", draft: { creation: { id: "a1", calendarId: MINE, tried: [] } } };
+  it.each<[string, AppError, Partial<EventDraft>, string]>([
+    ["a new event without an answer: it may be there", LOST, {}, LOST.message],
+    ["a refusal: the change is not there", { kind: "google", message: "403" }, {}, "Couldn't change the event: 403"],
+    ["a split of a series without an answer: as before", LOST, { id: "e1" }, `Couldn't change the event: ${LOST.message}`],
+  ])("a save failed after its form was closed, %s", async (_, error, over, text) => {
+    let fail!: () => void;
+    const scope = await appScope({ handlers: [[saveFx, () => new Promise((_ok, no) => (fail = () => no(error)))]] });
+    show(scope);
+    const saving = allSettled(saveFx, { scope, params: { draft: { ...DRAFT, ...over }, scope: "this" } }).catch(() => {});
+    await act(async () => void allSettled(editorClosed, { scope }));
+    fail();
+    await act(() => saving);
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toContain(`${text}Close`);
+  });
+
+  it("a task dropped on a time, and the answer to its event is lost: the reason does not say that there is no event", async () => {
+    const task = { key: "list\u0000task", id: "task", listId: "list", account: ME, title: "Call", completed: false, position: "1" };
+    const scope = await appScope({ handlers: [[scheduleTaskFx, async () => Promise.reject(LOST)]] });
+    show(scope);
+    await act(() => allSettled(scheduleTaskFx, { scope, params: { draft: DRAFT, task, day: "2026-11-19" } }).then(() => {}));
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toContain(`${LOST.message}Close`);
+  });
+
   it("shows a failed action above a load error, with Close instead of Retry", async () => {
     let failing = false;
     const loadCalendars = async () => {
@@ -737,18 +767,12 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("reads all again after a change in the settings, and only the calendar of an event created in a small window", async () => {
+  it("reads all again after a change in the settings", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { reloadRequested, rereadRequested, calendarsTouched });
+    const calls = watch(scope, { reloadRequested });
     show(scope);
     send("events-changed");
     expect(calls).toEqual([["reloadRequested", undefined]]);
-    calls.length = 0;
-    send("events-changed", { calendarId: "work" });
-    expect(calls).toEqual([
-      ["calendarsTouched", { calendarIds: ["work"] }],
-      ["rereadRequested", undefined],
-    ]);
   });
 
   it("reads the events of the small windows on screen, sends them when asked, and reads all again when one asks for it", async () => {
@@ -766,7 +790,7 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("goes on for the small windows when the calendar fails to draw: reads again, sends them the events, takes their changes", async () => {
+  it("goes on for the small windows when the calendar fails to draw: reads again, sends them the events, adds what they ask for", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const scope = await signedInApp();
@@ -774,17 +798,18 @@ describe("messages from other windows", () => {
     vi.stubGlobal("ResizeObserver", undefined);
     renderIn(scope, <ErrorBoundary><App /></ErrorBoundary>);
     expect(screen.getByRole("alert").textContent).toContain("Restart window");
-    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, eventsChanged, viewChanged });
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, viewChanged });
     send("windows-shown", { widget: true, agenda: false, number: 1 });
     send("events-asked", {});
-    const written = change({ calendarId: MINE, raw: { id: "e" } });
-    send("events-written", written);
+    const asked = { id: "1", at: Date.now(), draft: { ...DRAFT, creation: { id: "abc12", calendarId: MINE, tried: [] } } };
+    send("event-asked", asked);
     act(() => void vi.advanceTimersByTime(5 * 60_000));
     fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(requests()).toContainEqual(LUNCH_ADDED);
     expect(calls).toEqual([
       ["windowsShown", { widget: true, agenda: false, number: 1 }],
       ["scheduleAsked", {}],
-      ["eventsChanged", written],
       ["refreshRequested", undefined],
     ]);
   });
@@ -867,13 +892,33 @@ describe("messages from other windows", () => {
     expect(asked()).toBe(1);
   });
 
-  it("takes an event written in a small window as Google answered with it", async () => {
-    const scope = await signedInApp();
-    const calls = watch(scope, { eventsChanged });
+  it("adds an event the widget or the quick add window asks for", async () => {
+    show(await signedInApp());
+    const asked = { id: "1", at: Date.now(), draft: { ...DRAFT, creation: { id: "abc12", calendarId: MINE, tried: [] } } };
+    send("event-asked", asked);
+    await waitFor(() => expect(requests()).toContainEqual(LUNCH_ADDED));
+  });
+
+  it.each([
+    ["added", undefined, true],
+    ["perhaps added, as the answer was lost", { kind: "network", message: "offline" }, true],
+    ["refused", { kind: "google", message: "Google API 403: not allowed" }, false],
+  ])("an event of a small window is %s: its calendar is read again unless it cannot be there, and the failure this window tells of stays", async (_, failure, isRead) => {
+    const scope = await appScope({ handlers: [[fetchEventsFx, fetchEventsFx.use.getCurrent()]] });
+    mocks.invoke.mockImplementation(async (...[command, request]: unknown[]) => {
+      if (command !== "google_request") return RUST[command as string];
+      if ((request as { method: string }).method === "POST" && failure) throw failure;
+      return { items: [] };
+    });
     show(scope);
-    const written = change({ calendarId: "me@gmail.com\u0000primary", raw: { id: "e" } });
-    send("events-written", written);
-    expect(calls).toEqual([["eventsChanged", written]]);
+    await act(() => allSettled(reloadRequested, { scope }));
+    await act(() => allSettled(actionFailed, { scope, params: "Could not move" }));
+    mocks.invoke.mockClear();
+    send("event-asked", { id: "1", at: Date.now(), draft: { ...DRAFT, creation: { id: "abc12", calendarId: MINE, tried: [] } } });
+    await act(() => allSettled(scope));
+    expect(requests()[0]).toEqual(LUNCH_ADDED);
+    expect(requests().slice(1).some(([method, path]) => method === "GET" && path === requests()[0][1])).toBe(isRead);
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toContain("Could not moveClose");
   });
 
   it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {
@@ -929,7 +974,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-asked", "events-changed", "events-written", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "update-found", "windows-shown"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "event-asked", "events-asked", "events-changed", "open-date", "open-draft", "open-tasks", "refresh-asked", "tasks-asked", "tasks-changed", "update-found", "windows-shown"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

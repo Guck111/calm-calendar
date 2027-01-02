@@ -6,11 +6,11 @@ import { isRtl, t } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";
 import { titleOf } from "@/shared/lib/title";
 import { DEMO, INTRO_KEY } from "@/shared/api/demo";
-import type { EventsChanged } from "@/shared/api/changes";
+import type { EventAsked } from "@/shared/api/add-through-main";
 import { readJson, writeJson } from "@/shared/lib/storage";
 import { track } from "@/shared/telemetry";
 import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "@/model/auth";
-import { quickFocusRequested } from "@/model/quick";
+import { quickAsked, quickFocusRequested } from "@/model/quick";
 import { taskSavedElsewhere, tasksSyncDue, tasksWindowShown } from "@/model/tasks-reading";
 import { tasksShareAsked } from "@/model/tasks-shared";
 import type { Task } from "@/shared/api/tasks";
@@ -23,7 +23,7 @@ import { askShownWindowsFx, scheduleAsked, windowsShown, type WindowsShown } fro
 import type { ScheduleAsked } from "@/shared/api/schedule";
 import "@/model/look";
 import "@/model/tasks-telemetry";
-import { $actionError, actionErrorClosed, calendarsTouched, eventsChanged, refreshRequested, reloadRequested, rereadRequested } from "@/model/events";
+import { $actionError, actionErrorClosed, refreshRequested, reloadRequested } from "@/model/events";
 import "@/model/sync";
 import { followDisplay } from "@/model/display";
 import {
@@ -73,7 +73,7 @@ const $ready = combine($signedIn, $demo, (signedIn, demo) => signedIn || demo);
 const Background = () => {
   const [signedIn, demo] = useUnit([$ready, $demo]);
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
-  const [openDay, reload, reread, touched, written] = useUnit([dayOpened, reloadRequested, rereadRequested, calendarsTouched, eventsChanged]);
+  const [openDay, reload, addQuickly] = useUnit([dayOpened, reloadRequested, quickAsked]);
   const [savedElsewhere, shareTasks] = useUnit([taskSavedElsewhere, tasksShareAsked]);
   const [showWindows, shareSchedule, askShownWindows] = useUnit([windowsShown, scheduleAsked, askShownWindowsFx]);
   const recheck = useUnit(sessionLost);
@@ -86,13 +86,9 @@ const Background = () => {
     const fromQuery = new URLSearchParams(window.location.search).get("date");
     if (fromQuery) openDay(fromDateKey(fromQuery));
     const offAuth = subscribe<{ expired?: boolean }>("auth-changed", (payload) => { if (payload?.expired) recheck(); });
-    // an event was created from the widget or quick add, or the settings that change what is loaded
-    const offChanged = subscribe<{ calendarId?: string }>("events-changed", (p) => {
-      if (!p?.calendarId) return reload();
-      touched({ calendarIds: [p.calendarId] });
-      reread();
-    });
-    const offWritten = subscribe<EventsChanged>("events-written", written);
+    // the settings that change what is loaded
+    const offChanged = subscribe("events-changed", () => reload());
+    const offQuick = subscribe<EventAsked>("event-asked", addQuickly);
     // the events for the widget and the tray agenda are read here, while one of them is on screen
     const offShown = subscribe<WindowsShown>("windows-shown", showWindows, () => void askShownWindows());
     const offAsked = subscribe<ScheduleAsked>("events-asked", shareSchedule);
@@ -106,14 +102,14 @@ const Background = () => {
       offDisplay();
       offAuth();
       offChanged();
-      offWritten();
+      offQuick();
       offShown();
       offAsked();
       offRefresh();
       offTasks();
       offShare();
     };
-  }, [openDay, reload, refresh, reread, touched, written, showWindows, shareSchedule, askShownWindows, savedElsewhere, shareTasks, demo, recheck]);
+  }, [openDay, reload, refresh, addQuickly, showWindows, shareSchedule, askShownWindows, savedElsewhere, shareTasks, demo, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag

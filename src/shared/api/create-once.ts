@@ -102,7 +102,11 @@ export const createOnce = async (
   const made = await madeBefore(send, creation);
   if (!made) {
     if (!idsLeft) throw taken;
-    return createOnce(send, { ...creation, id: nextId(id) }, body, query, { look, lacks }, idsLeft - 1);
+    const next = { ...creation, id: nextId(id) };
+    // the next save, and the queue, are to go by the id it has now
+    return createOnce(send, next, body, query, { look, lacks }, idsLeft - 1).catch((e: unknown) => {
+      throw withProgress(e, { creation: next, ...toAppError(e).draft });
+    });
   }
   const changed = lacks(made, changedSince(tried, body));
   if (Object.keys(changed).length) {

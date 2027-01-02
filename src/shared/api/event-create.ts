@@ -43,6 +43,6 @@ export const createFromDraft = async (
   } catch (e) {
     const error = toAppError(e);
     // too many requests is a refusal: nothing was made
-    throw answerLost(error) && !overLimit(error) ? withProgress(e, { creation: after }) : e;
+    throw answerLost(error) && !overLimit(error) ? withProgress(e, { creation: { ...after, ...error.draft?.creation, tried: after.tried } }) : e;
   }
 };

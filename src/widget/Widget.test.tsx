@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calendarRef } from "@/shared/api/ref";
 import type { Task } from "@/shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent } from "@/shared/api/types";
-import { setLang, t } from "@/shared/i18n";
+import { setLang } from "@/shared/i18n";
 import { formatTime } from "@/shared/lib/date";
 import { CALENDARS, ME, MINE, SHARED, event } from "@/ui/app-scope.test-utils";
-import { addedIn, addQuickly, created, FAILURES, hourFrom, quickLine } from "@/ui/quick-add.test-utils";
+import { addedIn, addQuickly, besideMain, created, FAILURES, hourFrom, quickLine } from "@/ui/quick-add.test-utils";
 import { schedule } from "./schedule.test-utils";
 import {
   $month,
@@ -49,9 +49,9 @@ vi.mock("@/shared/api/bus", async (real) => ({
   },
   openMain: mocks.openMain,
   broadcast: mocks.broadcast,
-  subscribe: (name: string, handler: () => void, listening?: () => void) => {
+  subscribe: (name: string, handler: () => void, listening?: (isHeard: boolean) => void) => {
     mocks.listeners.set(name, handler);
-    listening?.();
+    listening?.(true);
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -90,6 +90,7 @@ beforeEach(() => {
   setLang("en");
   localStorage.clear();
   mocks.google.mockReset().mockImplementation(created);
+  mocks.broadcast.mockImplementation(besideMain(mocks.listeners));
   mocks.tauri = false;
   mocks.frame = { x: 40, y: 40, height: 400, scale: 1 };
   mocks.monitor = { position: { x: 0, y: 0 }, size: { width: 1920, height: 1000 } };
@@ -427,26 +428,7 @@ describe("following the main window", () => {
 });
 
 describe("quick add in the widget", () => {
-  it("sends the main window what Google answered to a change made here, until it closes", async () => {
-    const told = () => mocks.broadcast.mock.calls.filter(([name]) => name === "events-written").map(([, change]) => change);
-    const raw = { id: "e", summary: "Gym, as Google has it" };
-    mocks.google.mockResolvedValueOnce(raw);
-    await show();
-    addQuickly();
-    await flush();
-    expect(told()).toEqual([expect.objectContaining({ goes: [], comes: [expect.objectContaining({ calendarId: MINE, raw })] })]);
-    let answer!: (raw: object) => void;
-    mocks.google.mockReturnValueOnce(new Promise((done) => (answer = done)));
-    addQuickly();
-    await flush();
-    expect(addedIn(mocks.google.mock.calls)).toHaveLength(2);
-    cleanup();
-    answer(raw);
-    await flush();
-    expect(told()).toHaveLength(1);
-  });
-
-  it("creates in a writable calendar, and tells the main window to read that calendar again", async () => {
+  it("has the main window add to a writable calendar, and reads nothing itself", async () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     mocks.tauri = true;
     const { loads } = await show({ calendars: [CALENDARS.find((c) => c.id === SHARED) as Calendar, CALENDARS[0]] });
@@ -456,11 +438,10 @@ describe("quick add in the widget", () => {
     await flush();
     expect(addedIn(mocks.google.mock.calls)).toEqual([[MINE, "Gym", ...hourFrom(new Date(2026, 10, 12, 19))]]);
     expect(loads.upcoming.mock.calls.length).toBe(n);
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { calendarId: MINE });
-    expect(track.mock.calls).toEqual([["event_created", { via: "quick_add" }]]);
+    expect(mocks.listeners.has("event-told")).toBe(false);
   });
 
-  it.each(FAILURES)("an event that %s is not counted; the calendar is read again when it may be there", async (_, answer, times) => {
+  it.each(FAILURES)("an event that %s leaves the line in the field, with the reason", async (_, answer, reason) => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     mocks.google.mockRejectedValue(answer);
     mocks.tauri = true;
@@ -469,9 +450,7 @@ describe("quick add in the widget", () => {
     await flush();
     expect(addedIn(mocks.google.mock.calls)).toHaveLength(1);
     expect(quickLine().value).toBe("tomorrow 7pm gym");
-    expect(screen.getByText(times > 0 ? t.errors.mayBeAdded(answer.message) : answer.message)).toBeTruthy();
-    expect(track).not.toHaveBeenCalled();
-    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
+    expect(screen.getByText(reason)).toBeTruthy();
   });
 
   it("in a browser, where there is no main window, reads the events again itself", async () => {
@@ -480,7 +459,7 @@ describe("quick add in the widget", () => {
     addQuickly();
     await flush();
     expect(loads.upcoming.mock.calls.length).toBe(n + 1);
-    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toEqual([]);
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "event-asked")).toEqual([]);
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form", async () => {

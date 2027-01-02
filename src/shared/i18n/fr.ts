@@ -71,6 +71,7 @@ export const fr: Dict = {
     endBeforeStart: "L’événement se termine avant de commencer",
     repeatEndsBeforeStart: "La répétition se termine avant le début de l’événement",
     createFailed: "Impossible de créer l’événement",
+    mainSilent: "La fenêtre du calendrier n’a pas répondu",
     mayBeAdded: (message: string) => `${message}. L’événement a peut-être été ajouté : regardez dans le calendrier avant de réessayer`,
     putBackUnsure: "Le dernier enregistrement est peut-être arrivé chez Google, et l’événement y est différent de ce formulaire. Rien n’a été enregistré cette fois. Fermez le formulaire et rouvrez l’événement. Ce que vous avez saisi ici sera perdu : copiez-le d’abord si vous en avez besoin",
     notInCalendar: "Cet événement n’est plus dans ce calendrier chez Google",

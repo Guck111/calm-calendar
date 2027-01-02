@@ -61,6 +61,7 @@ export const ja: Dict = {
     endBeforeStart: "終了が開始より前になっています",
     repeatEndsBeforeStart: "繰り返しの終了日が開始日より前になっています",
     createFailed: "予定を作成できませんでした",
+    mainSilent: "カレンダーのウィンドウが応答しませんでした",
     mayBeAdded: (message: string) => `${message}。予定が追加されている可能性があります。もう一度試す前にカレンダーをご確認ください`,
     putBackUnsure: "前回の保存が Google に届いている可能性があり、Google の予定はこのフォームの内容と異なります。今回は何も保存されていません。フォームを閉じて、予定を開き直してください。ここに入力した内容は失われるため、必要な場合は先にコピーしてください",
     notInCalendar: "この予定は Google のこのカレンダーにはもうありません",

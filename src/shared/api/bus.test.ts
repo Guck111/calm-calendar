@@ -56,7 +56,7 @@ describe("subscribe", () => {
     registered(vi.fn());
     await Promise.resolve();
     await Promise.resolve();
-    expect(listening).toHaveBeenCalledTimes(1);
+    expect(listening.mock.calls).toEqual([[true]]);
 
     const late = vi.fn();
     subscribe("update-found", vi.fn(), late)();
@@ -75,7 +75,7 @@ describe("subscribe", () => {
     refused(new Error("event.listen not allowed"));
     await Promise.resolve();
     await Promise.resolve();
-    expect(listening).toHaveBeenCalledTimes(1);
+    expect(listening.mock.calls).toEqual([[false]]);
 
     const late = vi.fn();
     subscribe("update-found", vi.fn(), late)();
@@ -109,6 +109,6 @@ describe("subscribe", () => {
     const { subscribe } = await import("./bus");
     const listening = vi.fn();
     subscribe("update-found", vi.fn(), listening);
-    expect(listening).toHaveBeenCalledTimes(1);
+    expect(listening.mock.calls).toEqual([[false]]);
   });
 });

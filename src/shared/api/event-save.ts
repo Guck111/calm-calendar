@@ -1,7 +1,7 @@
 // Saves an event: from the form, and by a quick change without it.
 import { t } from "@/shared/i18n";
 import { toAppError } from "./bridge";
-import { changeOnce } from "./change-once";
+import { changeOnce, unlessCancelled } from "./change-once";
 import { inOneMessage, type Write } from "./changes";
 import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
@@ -108,8 +108,9 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   if (!draft.id) {
     await createFromDraft(write, draft, draft.calendarId, body, saveQuery(draft)).catch((e: unknown) => {
       const error = toAppError(e);
-      // refused now, an earlier try may still have made it
-      throw draft.creation?.calendarId === draft.calendarId || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
+      // refused now, an earlier try may still have made it; an id alone was given by a small window
+      const isTriedBefore = draft.creation?.calendarId === draft.calendarId && draft.creation.tried.length > 0;
+      throw isTriedBefore || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
     });
     return {};
   }
@@ -140,7 +141,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   const day = await dayAlive(openedDayNow(draft));
   const id = day?.id ?? draft.id;
   const sendChanged = async () => {
-    const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id)) : getEvent(calendarId, id));
+    const read = () => (draft.recurringEventId ? dayAlive(getEvent(calendarId, id).then((now) => unlessCancelled(write, calendarId, now))) : getEvent(calendarId, id));
     // read here: a failed read is no lost save
     const known = changed.attendees || isUnanswered(id) ? await read() : undefined;
     const attendees = known?.attendees;
