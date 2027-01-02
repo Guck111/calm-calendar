@@ -12,8 +12,6 @@ export type WholeWords = {
   today: string;
   /** other words of a time: "pm", and the parts of the day where the hours have none */
   otherTime?: string;
-  /** what stands before an hour, where the word of an hour is the one of a length too: «с 9 часов до 6 часов вечера» */
-  beforeHour?: string;
   /** a time counted from now; groups: n, minute, half; none of them: one hour */
   fromNow: string;
   /** with such a word in the phrase it is counted from another event: «через час после еды» */
@@ -70,7 +68,8 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     minute: "мин(?:ут[уы]?)?",
     today: "сегодня",
     hour: "ч(?:ас(?:а|ов)?)?",
-    beforeHour: "в|к|с|до|после",
+    // «с 9 часов до 6 часов вечера»: the word of an hour is the one of a length too
+    otherTime: "(?:в|к|с|до|после)\\s+\\d+",
     said: [["утром", "morning"], ["дн[её]м", "day"], ["вечером", "evening"], ["ночью", "night"]],
     after: [["утра", "morning"], ["дня", "day"], ["вечера", "evening"], ["ночи", "night"]],
     counted: ["через", "(?<half>полчаса)|(?:час)"],
@@ -82,7 +81,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     minute: "хв(?:илин[уи]?)?",
     today: "сьогодні",
     hour: "год(?:ин[іиу]?)?",
-    beforeHour: "об?|з|із|від|до|після",
     said: [["вранці|зранку", "morning"], ["вдень|удень", "day"], ["[ву]вечері", "evening"], ["вночі|уночі", "night"]],
     after: [["ранку", "morning"], ["дня", "day"], ["вечора", "evening"], ["ночі", "night"]],
     counted: ["через", "(?<half>півгодини)|(?:годину)"],
@@ -94,7 +92,6 @@ export const WHOLE_WORDS: Partial<Record<Lang, WholeWords>> = {
     minute: "хв(?:ілін[уы]?)?",
     today: "сёння",
     hour: "гадз(?:ін[еыу]?)?",
-    beforeHour: "а|з|ад|да|пасля",
     said: [["раніцай", "morning"], ["[уў]дзень", "day"], ["[уў]вечары|вечарам", "evening"], ["[уў]начы|ноччу", "night"]],
     after: [["раніцы", "morning"], ["дня", "day"], ["вечара", "evening"], ["ночы", "night"]],
     counted: ["праз", "(?<half>паўгадзіны)|(?:гадзіну)"],
