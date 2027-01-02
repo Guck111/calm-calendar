@@ -7,7 +7,7 @@ import type { AppError } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { $accounts } from "./auth";
 import { actionFailed } from "./events";
-import { changeRefused, createTaskFx, mayBeAdded, patchTaskFx, reasonOf, taskChanged, taskScheduled } from "./tasks-changes";
+import { changeRefused, createTaskFx, doubtOf, patchTaskFx, taskChanged, taskScheduled } from "./tasks-changes";
 import { $collapsedTaskLists, $newSubtaskOf, $openTask, $taskAccounts, $tasks, accountGone, expanded, isGone, subtaskResumed, subtaskStarted, taskResumed, tasksLoaded, tasksMerged, tasksRemoved } from "./tasks";
 
 /** only what was changed: the rest of the task may change in Google meanwhile */
@@ -45,7 +45,7 @@ const refusedLine = sample({
   clock: createTaskFx.fail,
   source: $present,
   filter: (present, { params }) => present.includes(params.list.account),
-  fn: (_, { params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error, doubt: mayBeAdded(error) ? reasonOf(error) : undefined }),
+  fn: (_, { params, params: { list, title, parent }, error }) => ({ id: parent ? taskKey(list.id, parent) : list.id, account: list.account, text: title, error, doubt: doubtOf(error, params) }),
 });
 
 type Draft = { typed: TaskDraft; back?: TaskDraft };
@@ -133,14 +133,14 @@ sample({ clock: back.filterMap(({ line }) => line), target: subtaskResumed });
 
 /** A refused text is seen again at once, unless another task or line is open: then it waits in its own. After an expired
  *  sign-in there is no place for it until the next read */
-const openAgain = (refused: Event<{ id: string; error: AppError }>, $typed: Store<Record<string, unknown>>, $open: Store<string | null>, target: EventCallable<string>) =>
+const openAgain = (refused: Event<{ id: string; error: AppError }>, $typed: Store<Record<string, unknown>>, target: EventCallable<string>) =>
   sample({
     clock: refused,
-    source: { typed: $typed, open: $open, tasks: $tasks },
-    filter: ({ typed, open, tasks }, { id, error }) =>
-      error.kind !== "not_signed_in" && open === null && id in typed && tasks.some((x) => x.key === id && !x.completed),
+    source: { typed: $typed, open: $openTask, line: $newSubtaskOf, tasks: $tasks },
+    filter: ({ typed, open, line, tasks }, { id, error }) =>
+      error.kind !== "not_signed_in" && open === null && line === null && id in typed && tasks.some((x) => x.key === id && !x.completed),
     fn: (_, { id }) => id,
     target,
   });
-openAgain(refusedText.map(({ task, error }) => ({ id: task.key, error })), $taskDrafts, $openTask, taskResumed);
-openAgain(refusedLine, $typedLines, $newSubtaskOf, subtaskResumed);
+openAgain(refusedText.map(({ task, error }) => ({ id: task.key, error })), $taskDrafts, taskResumed);
+openAgain(refusedLine, $typedLines, subtaskResumed);

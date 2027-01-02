@@ -1269,6 +1269,24 @@ describe("typed text", () => {
       expect(google.created).toEqual(["Buy a washer"]);
     });
 
+    it("a subtask refused while another task is open waits in its line; a third task opened does not send it", async () => {
+      const asked: string[] = [];
+      let refuse!: (error: unknown) => void;
+      const { scope } = await failing(offline, [[createTaskFx, ({ title }: { title: string }) => { asked.push(title); return new Promise((_, no) => (refuse = no)); }]]);
+      const open = (key: string) => act(async () => { void allSettled(taskOpened, { scope, params: key }); });
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+      await open(bank.key);
+      await act(async () => refuse(forbidden));
+      expect(field("Title").value).toBe("Call the bank");
+      expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+      await open(tap.key);
+      expect(asked).toEqual(["Buy a washer"]);
+      await click(button("Add a subtask"));
+      expect(field("New subtask").value).toBe("Buy a washer");
+    });
+
     it("an empty line of a subtask, opened and closed, says nothing and raises no error", async () => {
       const { said } = await failing(offline);
       const errors = vi.spyOn(console, "error");
@@ -1369,6 +1387,21 @@ describe("typed text", () => {
         expect(asked).toEqual(["Buy a washer"]);
       });
 
+      it("nor after Enter was pressed again and Google refused that try: the first one may be there still", async () => {
+        const errors = [busy, limited];
+        const asked: string[] = [];
+        const { said } = await failing(busy, [[createTaskFx, async ({ title }: { title: string }) => { asked.push(title); throw errors.shift() ?? limited; }]]);
+        vi.spyOn(document, "hasFocus").mockReturnValue(true);
+        await startSubtask();
+        type(field("New subtask"), "Buy a washer");
+        await enter(field("New subtask"));
+        await enter(field("New subtask"));
+        expect(said()).toBe("Wait a little. The task may have been added: look in the list before you try again");
+        fireEvent.blur(field("New subtask"));
+        await settle();
+        expect(asked).toEqual(["Buy a washer", "Buy a washer"]);
+      });
+
       it("nor after it was corrected; another one typed once it was given up goes as ever", async () => {
         const { asked } = await unanswered();
         type(field("New subtask"), "Buy two washers");
@@ -1392,6 +1425,15 @@ describe("typed text", () => {
         await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
         expect(asked).toEqual(["Find a wrench"]);
       });
+    });
+
+    it("a new task tried again after a lost answer and refused then: the app still says that it may be there", async () => {
+      const { google, said } = await failing(busy);
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      google.error = forbidden;
+      await enter(newTask());
+      expect([newTask().value, said()]).toEqual(["Water the plants", "Google said no. The task may have been added: look in the list before you try again"]);
     });
 
     it("the task was deleted meanwhile: the app does not say that the text is kept in it", async () => {

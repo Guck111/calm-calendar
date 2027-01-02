@@ -19,7 +19,7 @@ import {
   openTaskRequested,
   taskOpened,
 } from "@/model/tasks";
-import { $taskDrafts, $typedLines, lineLeft, lineTyped, taskDraftDone, taskTyped, type TaskDraft } from "@/model/task-drafts";
+import { $taskDrafts, $typedLines, lineLeft, lineTyped, taskDraftDone, taskTyped, type TaskDraft, type TypedLine } from "@/model/task-drafts";
 import { $today } from "@/model/view";
 import { NOTES_MAX, TITLE_MAX, type Task, type TaskList } from "@/shared/api/tasks";
 import { DEMO } from "@/shared/api/demo";
@@ -317,11 +317,11 @@ const NewSubtask = ({ task }: { task: Task }) => {
   const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
-  const send = (text: string) => {
-    if (text.trim()) create({ listId: task.listId, title: text, parent: task.id });
+  const send = ({ text, doubt }: TypedLine) => {
+    if (text.trim()) create({ listId: task.listId, title: text, parent: task.id, doubted: doubt !== undefined });
   };
   const add = () => {
-    send(title);
+    send({ text: title, doubt });
     setTitle("");
   };
   const closeIfLast = () => {
@@ -330,7 +330,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
   // another task opened from the widget or its day closes the line
   useEffect(() => taskOpened.watch((key) => {
     if (key === null) return;
-    lines.filter((line) => line.doubt === undefined).forEach(({ text }) => send(text));
+    lines.filter((line) => line.doubt === undefined).forEach(send);
     left(task.key);
   }));
   return (
@@ -371,7 +371,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const [create, lines, typed] = useUnit([taskCreated, $typedLines, lineTyped]);
-  const title = lines[list.id]?.lines[0].text ?? "";
+  const { text: title, doubt }: TypedLine = lines[list.id]?.lines[0] ?? { text: "" };
   const sayIfCut = useCutPaste();
   const setTitle = (text: string) => typed({ id: list.id, account: list.account, text });
   return (
@@ -385,7 +385,7 @@ const NewTask = ({ list }: { list: TaskList }) => {
         onPaste={sayIfCut}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.repeat || !title.trim()) return;
-          create({ listId: list.id, title });
+          create({ listId: list.id, title, doubted: doubt !== undefined });
           setTitle("");
         }}
         placeholder={t.tasks.add}

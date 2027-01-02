@@ -21,8 +21,8 @@ type Change = { key: string; changes: TaskChanges; typed?: boolean };
 export const taskChanged = createEvent<Change>();
 /** the app gives a task the day of the event made from it */
 export const taskScheduled = createEvent<{ key: string; changes: TaskChanges }>();
-/** with a parent (its Google id) the new task is a subtask */
-export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string }>();
+/** with a parent (its Google id) the new task is a subtask; doubted: an earlier try may have added it */
+export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string; doubted?: boolean }>();
 /** in: under the open task above it; out: a subtask goes to the list right after its task */
 export const taskMoved = createEvent<{ key: string; to: "in" | "out" }>();
 export const taskDeleted = createEvent<string>();
@@ -32,7 +32,7 @@ export const completedCleared = createEvent<string>();
 /** alone: no other change of the task is on its way, so the task on screen is as Google has it */
 type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean; typed?: boolean };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
-type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
+type Creation = { list: TaskList; title: string; due?: string; parent?: string; doubted?: boolean; tempKey: string };
 export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
   createTask(list, { title, due, parent }),
 );
@@ -207,11 +207,11 @@ let tempSeq = 0;
 const creation = sample({
   clock: taskCreated,
   source: $taskLists,
-  fn: (lists, { listId, title, due, parent }): Creation | null => {
+  fn: (lists, { listId, title, due, parent, doubted }): Creation | null => {
     const list = lists.find((l) => l.id === listId);
     const clean = title.trim();
     // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
-    return list && clean ? { list, title: clean, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
+    return list && clean ? { list, title: clean, due, parent, doubted, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
   },
 }).filterMap((c) => c ?? undefined);
 
@@ -235,8 +235,13 @@ sample({ clock: creation, target: createTaskFx });
 sample({ clock: createTaskFx.done, fn: ({ params, result }) => ({ key: params.tempKey, task: result }), target: taskReplaced });
 sample({ clock: createTaskFx.fail, fn: ({ params }) => [params.tempKey], target: tasksRemoved });
 /** Google may have added the task though its answer did not come. Too many requests is a refusal */
-export const mayBeAdded = (e: AppError): boolean => answerLost(e) && !overLimit(e);
-refusedWhileSignedIn(createTaskFx.fail, ({ list }) => list.account, (e) => (mayBeAdded(e) ? t.tasks.mayBeAdded(reasonOf(e)) : t.tasks.saveFailed(e.message)));
+const mayBeAdded = (e: AppError): boolean => answerLost(e) && !overLimit(e);
+/** why it is not known whether the task is there; a refusal says nothing of an earlier try */
+export const doubtOf = (e: AppError, { doubted }: Creation): string | undefined => (doubted || mayBeAdded(e) ? reasonOf(e) : undefined);
+refusedWhileSignedIn(createTaskFx.fail, ({ list }) => list.account, (e, creation) => {
+  const doubt = doubtOf(e, creation);
+  return doubt === undefined ? t.tasks.saveFailed(e.message) : t.tasks.mayBeAdded(doubt);
+});
 export const creationUnanswered = createTaskFx.failData.filter({ fn: mayBeAdded });
 
 // --- moving under another task and out ---
