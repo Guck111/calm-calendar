@@ -238,8 +238,8 @@ export const settle = async (): Promise<void> => {
  *  @param isAtRandom nobody signs out while a meeting that both accounts have is deleted by the person and still at Google: the
  *  deletion waits, or was refused, or ended another way. After a sign-out its copies are deleted and taken back each by itself,
  *  which the judge, holding most by the meeting, does not tell in every chain: the cases written by hand play that.
- *  Nor does anybody delete again a day that has come back while an earlier deletion waits for one of its copies (#578): that
- *  has cases written by hand too
+ *  Nor does anybody delete more of a meeting that has come back while a deletion still waits (#578): that has cases written by
+ *  hand too
  *  @returns what went wrong */
 export const judged = async (steps: Step[], appOn: (world: World) => Subject, passed = new Set<string>(), isAtRandom = false): Promise<string[]> => {
   const wrong = new Set<string>();
@@ -330,10 +330,10 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       lastChosen = lastChosen.map((it) => (it === one ? organizers : it));
     }
   };
-  /** back at Google, but off the screen: an earlier deletion still waits for it */
-  const isStillDeleted = (e: There, seen: Set<string>) => world.shows(e) && !seen.has(nameOf(e)) && cameBack.has(meetingOf(e));
+  const isBackTooEarly = (meeting: Meeting) => app.waits() > 0 && [...cameBack].some((it) => it.startsWith(`${meeting} `));
   const play: { [Does in Step["does"]]: (s: Extract<Step, { does: Does }>) => unknown } = {
     delete: (s) => {
+      if (isAtRandom && isBackTooEarly(s.meeting)) return;
       const event = found(s);
       if (!event) return;
       // read in one account before the other, the copies stand as two lines (areOneMeeting), each deleted by itself: not judged
@@ -346,7 +346,6 @@ export const judged = async (steps: Step[], appOn: (world: World) => Subject, pa
       const chosen = [...world.present(), ...app.sees()].filter((e) => e.meeting === event.meeting && isTaken(e) && (e.day === event.day || (scope === "following" && e.day > event.day)));
       const seen = new Set(app.sees().map(nameOf));
       const isOfOrganizer = app.sees().some((e) => e.meeting === event.meeting && e.day === event.day && e.account === A);
-      if (isAtRandom && chosen.some((e) => isStillDeleted(e, seen))) return;
       if (!app.delete(event, scope)) return;
       // it does not wait then: tried once, it may come back on the screen
       if (world.isDiskFull) touched.add(s.meeting);
