@@ -23,7 +23,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => undefined }));
 
 type Json = Record<string, unknown>;
 const ME = "me@x";
-const [HOME, OFFICE] = [calendarRef(ME, "home"), calendarRef("work@x", "office")];
+const [HOME, SPORT, OFFICE] = [calendarRef(ME, "home"), calendarRef(ME, "sport"), calendarRef("work@x", "office")];
 const PATH = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/?]+))?(\/instances|\/move)?$/;
 const OFFLINE: AppError = { kind: "network", message: "offline" };
 const at = (hour: number, day = 11) => ({ dateTime: new Date(Date.UTC(2027, 0, day, hour)).toISOString(), timeZone: "UTC" });
@@ -319,10 +319,15 @@ describe("the app ends before Google has answered", () => {
     expect(app.lines()).toEqual([expect.stringContaining(app.inWords({ day: "2027-01-12" }))]);
   });
 
-  it("a form saved with nothing changed writes nothing", async () => {
-    const app = await start();
-    await app.save.saveEditedEvent(app.opened());
-    expect(mocks.mineWrite).not.toHaveBeenCalled();
+  it.each<[string, Partial<EventDraft>, string]>([
+    ["a move whose answer was lost is taken back", { movingTo: SPORT }, "move"],
+    ["the new series of an earlier try is taken out", { creation: { id: "abc12", calendarId: HOME, tried: [{}] } }, "DELETE"],
+  ])("a save with no field changed may still send, and is told of: %s", async (_, left, sent) => {
+    google.sport = [{ ...google.home[0] }];
+    google.home.push({ id: "abc12", summary: "Dentist", start: at(15), end: at(16) });
+    await cutOff("before", (app) => app.save.saveEditedEvent(app.opened(left)));
+    expect(writes).toEqual([expect.stringContaining(sent)]);
+    expect((await told()).lines()).toHaveLength(1);
   });
 
   it("'This and following' is not kept", async () => {
@@ -464,7 +469,7 @@ describe("the disk", () => {
   ])("a damaged record is left out, the others are told of: %s", async (_, damage) => {
     await cutOff("before", drag);
     const [[id, body]] = [...disk];
-disk.set("bad", JSON.stringify({ ...(JSON.parse(body) as Json), ...damage, ...("id" in damage ? { id } : {}) }));
+    disk.set("bad", JSON.stringify({ ...(JSON.parse(body) as Json), ...damage, ...("id" in damage ? { id } : {}) }));
     const app = await told();
     expect(app.lines()).toHaveLength(1);
     await settle();
