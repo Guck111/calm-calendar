@@ -22,7 +22,10 @@ export const $waitingDrafts = createStore<EventDraft[]>([])
   .on($accounts, (waiting, accounts) => waiting.filter(({ calendarId }) => accounts.some(({ email }) => email === splitRef(calendarId).account)));
 
 /** a draft sent now is asked for now, whatever can be undone */
-const $undoFirst = createStore(false).on($pending, (_, pending) => pending !== null).on(draftSent, () => false);
+// Stryker disable next-line BooleanLiteral: whatever waits was sent, which sets it anew
+const $undoFirst = createStore(false)
+  .on($pending, (_, pending) => pending !== null)
+  .on(draftSent, () => false);
 
 const $formOpen = combine($draft, $mode, (draft, mode) => draft !== null && mode === "edit");
 const $next = combine($waitingDrafts, $formOpen, $undoFirst, ([first], formOpen, undoFirst) => (formOpen || undoFirst ? undefined : first) ?? null);

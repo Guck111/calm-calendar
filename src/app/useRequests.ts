@@ -19,9 +19,6 @@ import { openTaskIsValid } from "@/ui/openTaskIsValid";
 
 type Held = { name: string; payload: unknown };
 
-/** meant for the examples while an account is on screen, or the other way round */
-const NOT_SHOWN = "not shown";
-
 /** ready: the calendar is on screen, signed in or with the examples: only then what was held can be shown */
 export const useRequests = (ready: boolean, demo: boolean): void => {
   const [openDay, sendDraft, openTask, openTasks, showOpenTask, revealSignIn] = useUnit([
@@ -34,14 +31,15 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
   useEffect(() => {
     const show = {
       "open-date": ({ date }: { date: string }) => openDay(fromDateKey(date)),
+      // false: not shown, as it is for the examples while an account is on screen, or the other way round.
       // Ctrl+Enter in the widget input: the form with filled fields, after the one that is open
       "open-draft": (sent: FromJson<EventDraft>) => {
         const draft = draftFromJson(sent);
         const { account } = splitRef(draft.calendarId);
-        if ((account === DEMO) !== demo || isRemoved(account)) return NOT_SHOWN;
+        if ((account === DEMO) !== demo || isRemoved(account)) return false;
         openDay(fromDateKey(draft.startDate));
         sendDraft(draft);
-        return undefined;
+        return true;
       },
       "open-tasks": ({ key }: { key?: string }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()),
       ...(demo ? { "open-sign-in": () => revealSignIn() } : {}),
@@ -59,7 +57,7 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     };
     const offs = requests.map(([name, open]) => {
       const hear = (payload: unknown) => {
-        if (open(payload) !== NOT_SHOWN) heard.add(name);
+        if (open(payload) !== false) heard.add(name);
       };
       return subscribe(name as BusEvent, hear, listening);
     });
