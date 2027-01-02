@@ -250,7 +250,7 @@ trait Saved: Default + Serialize + DeserializeOwned {
 #[track_caller]
 fn read<T: Saved>(dir: &Path) -> Result<T> {
     match std::fs::read(dir.join(T::FILE)) {
-        Ok(text) => Ok(serde_json::from_slice(&text).unwrap_or_else(|_| readable(&text))),
+        Ok(text) => Ok(readable(&text)),
         // no file yet: nothing was chosen, the defaults hold
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
         Err(e) => Err(Error::unavailable(e.to_string())),
@@ -267,6 +267,10 @@ fn readable<T: Saved>(text: &[u8]) -> T {
         }
     }
     serde_json::from_value(entries.into()).unwrap_or_else(|_| T::lost())
+}
+
+fn load<T: Saved>(dir: Result<PathBuf>) -> T {
+    dir.and_then(|dir| read(&dir)).unwrap_or_else(|_| T::lost())
 }
 
 /// Reads the settings, changes them and writes them back under one lock: two settings changed at once are both kept.
@@ -307,7 +311,7 @@ impl Saved for WidgetSettings {
 }
 
 pub fn load_widget(app: &AppHandle) -> WidgetSettings {
-    config_dir(app).and_then(|dir| read(&dir)).unwrap_or_default()
+    load(config_dir(app))
 }
 
 /// Saves only what is passed
@@ -441,11 +445,7 @@ pub fn saved_settings(app: &AppHandle) -> Result<Settings> {
 }
 
 pub fn load_settings(app: &AppHandle) -> Settings {
-    config_dir(app).map_or_else(|_| Settings::lost(), |dir| settings_in(&dir))
-}
-
-fn settings_in(dir: &Path) -> Settings {
-    read(dir).unwrap_or_else(|_| Settings::lost())
+    load(config_dir(app))
 }
 
 /// The "Send anonymous usage statistics" switch
@@ -606,6 +606,7 @@ mod tests {
             (r#"{"usage_stats":true,"private_notifications":false,"new":7}"#, (true, false)),
             (r#"{"usage_stats":true,"private_notifications":fal"#, (false, true)),
             ("7", (false, true)),
+            ("[]", (false, true)),
             ("", (false, true)),
             ("\0\0\0\0", (false, true)),
         ] {
@@ -614,7 +615,7 @@ mod tests {
         // the file cannot be read at all: a folder stands in its place
         let blocked = temp_dir("private-switches-blocked");
         std::fs::create_dir_all(blocked.join(SETTINGS_FILE)).unwrap();
-        let unread = settings_in(&blocked);
+        let unread: Settings = load(Ok(blocked));
         assert_eq!((unread.usage_stats, unread.private_notifications), (false, true));
     }
 
@@ -623,8 +624,8 @@ mod tests {
         let dir = temp_dir("one-damaged");
         let mine = Settings { glass: false, language: Some("ru".into()), alerts: AlertMode::Calls, sound: Sound::Chime, ..Settings::default() };
         let whole = serde_json::to_string_pretty(&mine).unwrap();
-        for (good, damaged) in [(r#""calls""#, "7"), (r#""calls""#, r#""calmly""#), (r#""calls""#, r#"7, "new": {}"#)] {
-            std::fs::write(dir.join(SETTINGS_FILE), whole.replace(good, damaged)).unwrap();
+        for damaged in ["7", r#""calmly""#, r#"7, "new": {}"#] {
+            std::fs::write(dir.join(SETTINGS_FILE), whole.replace(r#""calls""#, damaged)).unwrap();
             update(&dir, |s: &mut Settings| {
                 s.solid_main = false;
                 Ok(())
@@ -632,7 +633,7 @@ mod tests {
             .unwrap();
             let saved = serde_json::to_value(read_json::<Settings>(&dir, SETTINGS_FILE).unwrap()).unwrap();
             let expected = Settings { alerts: AlertMode::Off, solid_main: false, ..mine.clone() };
-            assert_eq!(saved, serde_json::to_value(expected).unwrap(), "{good} -> {damaged}");
+            assert_eq!(saved, serde_json::to_value(expected).unwrap(), "{damaged}");
         }
     }
 
