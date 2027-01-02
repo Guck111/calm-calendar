@@ -336,8 +336,7 @@ test("a line from the widget that waited opens with the fields for guests, a vid
   await dialog(main).getByRole("button", { name: t.common.save }).click();
   await expect(dialog(main)).toBeHidden();
   const [gym] = (await desktop.events(ME)).filter((e) => e.summary === "Gym");
-  expect(gym.attendees).toEqual([expect.objectContaining({ email: "anna@example.com" })]);
-  expect(desktop.changes()[0].body).toHaveProperty("conferenceData");
+  expect(gym).toMatchObject({ attendees: [{ email: "anna@example.com" }], hangoutLink: expect.stringContaining("meet.google.com") });
 });
 
 test("Esc pressed twice to leave the edit of an event while a line from the widget waits: its form is there, and nothing typed in it is lost", async ({ desktop, t }) => {
@@ -442,8 +441,7 @@ for (const from of ["the side panel", "the widget", "the quick add window"] as c
     await dialog(main).getByRole("button", { name: t.common.save }).click();
     await expect(dialog(main)).toBeHidden();
     const [gym] = (await desktop.events(ME)).filter((e) => e.summary === "Gym");
-    expect(gym.attendees).toEqual([expect.objectContaining({ email: "anna@example.com" })]);
-    expect(desktop.changes()[0].body).toHaveProperty("conferenceData");
+    expect(gym).toMatchObject({ attendees: [{ email: "anna@example.com" }], hangoutLink: expect.stringContaining("meet.google.com") });
   });
 }
 
