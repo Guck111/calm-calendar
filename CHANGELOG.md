@@ -6,7 +6,6 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **Quick add reads the afternoon and the evening in more languages**: «明晚7点» and «明晩7時» are at 19:00 tomorrow, «غدا الساعة 3 بعد الظهر» at 15:00, «demain à 3h de l'après-midi» at 15:00 and not at noon. A range that begins in the morning ends the same day: «午前10時から12時まで» is from 10:00 to 12:00 and not to midnight, in Japanese, Chinese, Hindi and Bengali.
 - **The log goes on when it is full and Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the log of the app from Microsoft Store took no new lines after it grew to 1 MB, so it could not help to find a later problem. In rare cases the app did not open at all because of it. Now a new log is started, as on drive C:.
 
 ## 0.22.3 — 2027-01-01
