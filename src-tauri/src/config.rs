@@ -395,8 +395,8 @@ pub fn pick_hotkey(chosen: &str, mut register: impl FnMut(&'static str) -> Resul
 
 /// At startup: the hotkey from the settings or the first free one, which `save` gets. Settings that were not read say
 /// nothing of a hotkey: none is registered
-pub fn start_hotkey(settings: Result<Settings>, register: impl FnMut(&'static str) -> Result<()>, save: impl FnOnce(&'static str)) -> Result<()> {
-    let Ok(Settings { quick_hotkey: Some(chosen), .. }) = settings else { return Ok(()) };
+pub(crate) fn start_hotkey(app: &impl ConfigHome, register: impl FnMut(&'static str) -> Result<()>, save: impl FnOnce(&'static str)) -> Result<()> {
+    let Some(chosen) = read::<Settings>(&config_dir(app)?)?.quick_hotkey else { return Ok(()) };
     let hotkey = pick_hotkey(&chosen, register).ok_or_else(|| Error::other("every shortcut is taken".into()))?;
     if hotkey != chosen {
         log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");
@@ -455,11 +455,6 @@ impl Saved for Settings {
     fn lost() -> Self {
         Self { usage_stats: false, private_notifications: true, ..Self::default() }
     }
-}
-
-/// An error when the file is there but was not read
-pub fn saved_settings(app: &AppHandle) -> Result<Settings> {
-    read(&config_dir(app)?)
 }
 
 pub fn load_settings(app: &AppHandle) -> Settings {
@@ -1067,30 +1062,47 @@ mod tests {
         assert_eq!(pick_hotkey("ctrl+alt+space", |_| Err(Error::other("taken".into()))), None);
     }
 
-    /// Starts with these settings while `taken` belong to other programs: the answer, what works then and what was saved
-    fn started(settings: Result<Settings>, taken: &[&str]) -> (Result<()>, Option<&'static str>, Option<&'static str>) {
+    struct Home(PathBuf);
+
+    impl ConfigHome for Home {
+        fn config_home(&self) -> tauri::Result<PathBuf> {
+            Ok(self.0.clone())
+        }
+    }
+
+    /// Starts with the settings of this folder while `taken` belong to other programs: the answer, what works then and
+    /// what was saved
+    fn started(dir: &Path, taken: &[&str]) -> (Result<()>, Option<&'static str>, Option<&'static str>) {
         let (mut works, mut saved) = (None, None);
         let register = |hotkey| {
             if taken.contains(&hotkey) { return Err(Error::other("taken".into())) }
             works = Some(hotkey);
             Ok(())
         };
-        let answer = start_hotkey(settings, register, |hotkey| saved = Some(hotkey));
+        let answer = start_hotkey(&Home(dir.to_owned()), register, |hotkey| saved = Some(hotkey));
         (answer, works, saved)
     }
 
     #[test]
     fn at_the_start_the_chosen_hotkey_works_or_the_first_free_one_that_is_saved() {
-        let chosen = |hotkey: Option<&str>| Ok(Settings { quick_hotkey: hotkey.map(str::to_owned), ..Settings::default() });
-        assert!(matches!(started(chosen(Some("ctrl+shift+space")), &[]), (Ok(()), Some("ctrl+shift+space"), None)));
-        assert!(matches!(started(chosen(Some("ctrl+shift+space")), &["ctrl+shift+space"]), (Ok(()), Some("ctrl+alt+space"), Some("ctrl+alt+space"))));
-        assert!(matches!(started(chosen(None), &[]), (Ok(()), None, None)));
-        assert!(matches!(started(chosen(Some("ctrl+shift+space")), &QUICK_HOTKEYS), (Err(_), None, None)));
+        let dir = temp_dir("start-hotkey");
+        let choose = |hotkey: Option<&str>| {
+            write_json(&dir, SETTINGS_FILE, &Settings { quick_hotkey: hotkey.map(str::to_owned), ..Settings::default() }).unwrap();
+        };
+        choose(Some("ctrl+shift+space"));
+        assert!(matches!(started(&dir, &[]), (Ok(()), Some("ctrl+shift+space"), None)));
+        assert!(matches!(started(&dir, &["ctrl+shift+space"]), (Ok(()), Some("ctrl+alt+space"), Some("ctrl+alt+space"))));
+        assert!(matches!(started(&dir, &QUICK_HOTKEYS), (Err(_), None, None)));
+        choose(None);
+        assert!(matches!(started(&dir, &[]), (Ok(()), None, None)));
     }
 
     #[test]
     fn no_hotkey_works_after_a_start_without_the_settings() {
-        assert!(matches!(started(Err(Error::unavailable("held".into())), &[]), (Ok(()), None, None)));
+        // the file cannot be read: a folder stands in its place
+        let dir = temp_dir("start-hotkey-blocked");
+        std::fs::create_dir_all(dir.join(SETTINGS_FILE)).unwrap();
+        assert!(matches!(started(&dir, &[]), (Err(Error::Unavailable { .. }), None, None)));
     }
 
     #[test]

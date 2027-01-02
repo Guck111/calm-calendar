@@ -43,14 +43,13 @@ pub fn registered(app: &AppHandle) -> Option<&'static str> {
 /// At startup: the hotkey from settings. Taken by another program — the first free one from the list,
 /// and it is saved in settings so they show which one works. All taken, or the settings were not read — only a log record
 pub fn setup(app: &AppHandle) {
-    let settings = crate::checked(app, crate::telemetry::Op::HotkeyRegister, "read the quick add shortcut", config::saved_settings(app));
     let save = |hotkey: &str| {
         let _ = crate::save_settings(app, |s| {
             s.quick_hotkey = Some(hotkey.to_owned());
             Ok(())
         });
     };
-    let started = config::start_hotkey(settings, |hotkey| register(app, Some(hotkey)), save);
+    let started = config::start_hotkey(app, |hotkey| register(app, Some(hotkey)), save);
     let _ = crate::checked(app, crate::telemetry::Op::HotkeyRegister, "quick add shortcut", started);
     // development build only: `CALM_DEMO_QUICK=1` opens the window with the same code as the hotkey
     #[cfg(debug_assertions)]
