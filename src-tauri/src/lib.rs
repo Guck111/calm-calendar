@@ -358,7 +358,7 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
         })
     });
     if saved.is_err() {
-        let _ = quick::register(&app, previous);
+        let _ = checked(&app, telemetry::Op::HotkeyRegister, "put back the quick add shortcut", quick::register(&app, previous));
     }
     saved.map(drop)
 }
