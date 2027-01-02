@@ -12,9 +12,13 @@ const isOf = ({ was }: Moved, draft: EventDraft): boolean => deleteKey(draft.ori
 const arrived = ({ emailReminders: _, ...event }: CalendarEvent, calendarId: string, raw: RawEvent): CalendarEvent => ({ ...movedTo(event, calendarId), ...remindersOf(raw) });
 $opened.on(savedElsewhere, (event, { was, calendarId, raw }) => (event?.key === was ? arrived(event, calendarId, raw) : event));
 
-/** the form goes over to the new calendar, unless another one was chosen in it meanwhile */
-const inNewCalendar = (draft: EventDraft | null, moved: Moved) =>
-  draft && isOf(moved, draft)
-    ? { ...withRemindersOf(draft, moved.raw), ...(draft.calendarId === draft.originalCalendarId ? { calendarId: moved.calendarId } : {}), originalCalendarId: moved.calendarId }
-    : draft;
+/** The form goes over to the new calendar. One with another calendar chosen in it keeps that: it is the form of this save,
+ *  which hears of its reminders from the save itself, or one that is going to move the event again */
+const inNewCalendar = (draft: EventDraft | null, moved: Moved) => {
+  if (!draft || !isOf(moved, draft)) return draft;
+  const { calendarId, raw } = moved;
+  return draft.calendarId === draft.originalCalendarId
+    ? { ...withRemindersOf(draft, raw), calendarId, originalCalendarId: calendarId }
+    : { ...draft, originalCalendarId: calendarId };
+};
 $draft.on(savedElsewhere, inNewCalendar);

@@ -1174,9 +1174,9 @@ describe("typed text", () => {
     });
 
     it.each([
-      ["a note", "Call the bank", async () => { await click(button("Call the bank")); type(field("Notes"), "Ask Anna"); }, () => field("Notes").value, "Ask Anna"],
-      ["a subtask", "Call the bank", async () => { await click(button("Call the bank")); await click(button("Add a subtask")); type(field("New subtask"), "Find the card"); }, () => field("New subtask").value, "Find the card"],
-    ])("%s refused as its list is collapsed: the list stays so, a message tells of it, and the text is in its place", async (what, title, typeIt, typed, text) => {
+      ["a note", async () => { await click(button("Call the bank")); type(field("Notes"), "Ask Anna"); }, () => field("Notes").value, "Ask Anna"],
+      ["a subtask", async () => { await click(button("Call the bank")); await click(button("Add a subtask")); type(field("New subtask"), "Find the card"); }, () => field("New subtask").value, "Find the card"],
+    ])("%s refused as its list is collapsed: the list stays so, a message tells of it, and the text is in its place", async (what, typeIt, typed, text) => {
       const { said } = await failing(limited);
       const arrow = () => screen.getByRole("button", { name: /^My Tasks/ });
       await typeIt();
@@ -1187,7 +1187,7 @@ describe("typed text", () => {
       await click(arrow());
       expect(arrow().getAttribute("aria-expanded")).toBe("false");
       await click(arrow());
-      await click(button(title));
+      await click(button("Call the bank"));
       if (what === "a subtask") await click(button("Add a subtask"));
       expect(typed()).toBe(text);
     });

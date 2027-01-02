@@ -4,7 +4,7 @@ import { respondToEvent, type ResponseStatus, withResponse } from "@/shared/api/
 import { mayBeMade } from "@/shared/api/create-once";
 import { alreadyGone } from "@/shared/api/event-requests";
 import { moveEvent, patchEvent, saveEditedEvent, type SaveOutcome, sendsNothing } from "@/shared/api/event-save";
-import { instant, movedTo } from "@/shared/api/google-events";
+import { instant, movedTo, withLeft } from "@/shared/api/google-events";
 import type { CopyNotMarked } from "@/shared/api/meeting-copies";
 import { splitRef } from "@/shared/api/ref";
 import { laterOccurrence, recurrenceEdited } from "@/shared/api/series/plan";
@@ -190,7 +190,7 @@ export const $draft = createStore<EventDraft | null>(null)
       ? { ...d, recurrence: result.recurrence, originalRecurrence: result.recurrence }
       : d,
   )
-  .on(leftByFailedSave, (d, left) => ({ ...(d as EventDraft), ...left }))
+  .on(leftByFailedSave, (d, left) => withLeft(d as EventDraft, left))
   .reset([editorClosed, saved, deleteRequested]);
 
 // the card of a holiday: its calendar is another one in each language
