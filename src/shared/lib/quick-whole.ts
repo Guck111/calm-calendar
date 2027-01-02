@@ -43,12 +43,12 @@ const pattern = (body: string, lang: Lang): RegExp =>
   lang === "zh" || lang === "ja" ? new RegExp(body, "giu") : new RegExp(re(body).source, "giu");
 
 const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Expression | null => {
-  const { h, m = "0", part, day = "", today } = found.groups ?? {};
-  const partOfDay = part ? words.parts.find(([said]) => pattern(said, lang).test(part))?.[1] : undefined;
+  const { h, m, part, day = "", today } = found.groups ?? {};
+  const partOfDay = words.parts.find(([said]) => part && pattern(said, lang).test(part))?.[1];
   const hour = hourOf(Number(h), partOfDay);
   if (hour === undefined) return null;
   const from = found.index ?? 0;
-  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m), needsDay: !part };
+  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m ?? 0), needsDay: !part };
 };
 
 const MINUTE = 60_000;
@@ -73,14 +73,14 @@ const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (f
   return { from, to, day: "", h: moment.getHours(), m: moment.getMinutes(), moment };
 };
 
-/** Every expression that is not a piece of a longer one */
-const expressionsIn = (text: string, words: WholeWords, now: Date, lang: Lang): Expression[] => {
-  const all = [
+/** The longest one: «в 7 часов вечером» and not «в 7 часов». Another one beside it has words of a time, see hasTimeWords */
+const expressionIn = (text: string, words: WholeWords, now: Date, lang: Lang): Expression | undefined =>
+  [
     ...words.hours.flatMap((body) => [...text.matchAll(pattern(body, lang))].map(hourIn(words, lang))),
     ...[...text.matchAll(pattern(words.fromNow, lang))].map(fromNowIn(words, text, now, lang)),
-  ].filter((found) => found !== null);
-  return all.filter((one) => !all.some((other) => other.from <= one.from && other.to >= one.to && other.to - other.from > one.to - one.from));
-};
+  ]
+    .filter((found) => found !== null)
+    .sort((a, b) => b.to - b.from - (a.to - a.from))[0];
 
 const TAG = /(?:^|\s)[#@]\S+/gu;
 
@@ -100,7 +100,7 @@ const namesDay = (phrase: string, today: RegExp, now: Date, read: Read): boolean
 
 /** Words of another time: a part of the day, "pm", "in 30 min", a number after "at" */
 const hasTimeWords = (text: string, words: WholeWords, lang: Lang): boolean =>
-  pattern([...words.parts.map(([said]) => said), ...(words.otherTime ? [words.otherTime] : []), words.fromNow, `(?:${words.beforeHour})\\s+\\d+`].join("|"), lang).test(withoutTags(text));
+  pattern([...words.parts.map(([said]) => said), words.otherTime, words.fromNow, `(?:${words.beforeHour})\\s+\\d+`].filter(Boolean).join("|"), lang).test(withoutTags(text));
 
 const clockOf = ({ h, m }: Expression): string => [h, m].map((n) => String(n).padStart(2, "0")).join(":");
 
@@ -108,9 +108,9 @@ const clockOf = ({ h, m }: Expression): string => [h, m].map((n) => String(n).pa
 export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): QuickResult | null => {
   const words = WHOLE_WORDS[lang];
   if (!words) return null;
-  const text = lang === "zh" || lang === "ja" ? kanjiToDigits(phrase) : phrase;
-  const [one, ...others] = expressionsIn(withoutTags(text), words, now, lang);
-  if (!one || others.length) return null;
+  const text = kanjiToDigits(phrase);
+  const one = expressionIn(withoutTags(text), words, now, lang);
+  if (!one) return null;
 
   const rest = replaced(text, one, "");
   const bare = read(rest);
