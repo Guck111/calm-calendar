@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+// Ctrl+Enter in the widget or quick add while a form is open in the main window: nothing typed is replaced.
+// Replaced are Rust and the messages between windows
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { allSettled, type Effect, type EventCallable } from "effector";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fetchStatusFx } from "@/model/auth";
+import { createClicked, eventOpened, saveFx } from "@/model/editor";
+import { setCurrent } from "@/shared/api/active-account";
+import type { EventDraft } from "@/shared/api/types";
+import { setLang } from "@/shared/i18n";
+import { appScope, event, ME, MINE, renderIn, WORK, WORK_CAL } from "@/ui/app-scope.test-utils";
+import { App } from "./App";
+
+const mocks = vi.hoisted(() => {
+  window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
+  return { listeners: new Map<string, (payload: unknown) => void>() };
+});
+vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => undefined }));
+vi.mock("@/shared/api/bus", async (real) => ({
+  ...(await real<object>()),
+  subscribe: (name: string, handler: (payload: unknown) => void) => {
+    mocks.listeners.set(name, handler);
+    return () => mocks.listeners.delete(name);
+  },
+}));
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
+  setLang("en");
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  setCurrent(null);
+  mocks.listeners.clear();
+  vi.unstubAllGlobals();
+});
+
+type Answer = () => Promise<undefined>;
+const started = async (save: Answer = async () => undefined) => {
+  let accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: [] }));
+  const scope = await appScope({
+    accounts: [ME, WORK],
+    handlers: [[saveFx, () => save()], [fetchStatusFx, async () => ({ clientSource: "build", accounts })]],
+  });
+  renderIn(scope, <App />);
+  const run = <T,>(unit: EventCallable<T> | Effect<T, unknown>, ...[params]: T extends void ? [] : [T]) =>
+    act(() => allSettled(unit as EventCallable<unknown>, { scope, params }));
+  const accountsNow = async (next: typeof accounts) => {
+    accounts = next;
+    await run(fetchStatusFx);
+  };
+  return { run, accountsNow, accounts: () => accounts };
+};
+
+const sent = (title: string, over: Partial<EventDraft> = {}) =>
+  act(async () => mocks.listeners.get("open-draft")!({
+    calendarId: MINE, title, allDay: false, startDate: "2026-11-19", endDate: "2026-11-19",
+    startTime: "18:00", endTime: "19:00", location: "", description: "", recurrence: [], guests: [], ...over,
+  }));
+const form = () => within(screen.getByRole("dialog"));
+const title = () => form().getByPlaceholderText<HTMLInputElement>("Title").value;
+const type = (text: string) => fireEvent.change(form().getByPlaceholderText("Title"), { target: { value: text } });
+const press = (name: string) => act(async () => void fireEvent.click(form().getByRole("button", { name })));
+const waits = (...titles: string[]) => expect(form().queryByText(/^Opens after/)?.textContent ?? null).toBe(titles.length ? `Opens after this form: ${titles.join(", ")}` : null);
+const typed = async (app: Awaited<ReturnType<typeof started>>) => {
+  await app.run(createClicked);
+  type("Dinner with Anna");
+};
+
+it("opens at once when nothing is open, and over the card of an event", async () => {
+  const app = await started();
+  await sent("Gym");
+  expect(title()).toBe("Gym");
+  waits();
+  await press("Close");
+  await app.run(eventOpened, event());
+  await sent("Dentist");
+  expect(title()).toBe("Dentist");
+});
+
+it.each([["saved", "Save"], ["closed", "Close"]])("leaves the open form as it is, and opens once that is %s", async (_, button) => {
+  await typed(await started());
+  await sent("Gym");
+  expect(title()).toBe("Dinner with Anna");
+  waits("Gym");
+  await press(button);
+  expect(title()).toBe("Gym");
+  waits();
+  await press("Close");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("takes the calendar to the day of the draft only when it opens", async () => {
+  await typed(await started());
+  const days = () => screen.getByRole("main").textContent;
+  const before = days();
+  await sent("Gym");
+  expect(days()).toBe(before);
+  await press("Close");
+  expect(screen.getByRole("main").textContent).toContain("19");
+  expect(days()).not.toBe(before);
+});
+
+it("waits behind a form where nothing was changed, with what is typed in its guests field", async () => {
+  const app = await started();
+  await app.run(createClicked);
+  const guests = () => form().getByPlaceholderText<HTMLInputElement>(/mail/i);
+  fireEvent.change(guests(), { target: { value: "anna@exam" } });
+  await sent("Gym");
+  expect(guests().value).toBe("anna@exam");
+  waits("Gym");
+  await press("Close");
+  expect(title()).toBe("Gym");
+  expect(guests().value).toBe("");
+});
+
+it("several open one by one in their order, also one sent over a form that waited itself", async () => {
+  await typed(await started());
+  await sent("Gym");
+  await sent("");
+  waits("Gym", "(no title)");
+  await press("Close");
+  expect(title()).toBe("Gym");
+  await sent("Dentist");
+  waits("(no title)", "Dentist");
+  await press("Save");
+  expect(title()).toBe("");
+  await press("Close");
+  expect(title()).toBe("Dentist");
+});
+
+it("a save that failed keeps the form, and the draft waits on; one on its way too", async () => {
+  let refuse = (_: unknown) => {};
+  const answers: Answer[] = [() => new Promise((_, no) => (refuse = no)), async () => undefined];
+  await typed(await started(() => answers.shift()!()));
+  await press("Save");
+  await sent("Gym");
+  expect(title()).toBe("Dinner with Anna");
+  await act(async () => refuse({ kind: "network", message: "No connection" }));
+  expect(form().getByRole("alert").textContent).toBe("No connection");
+  expect(title()).toBe("Dinner with Anna");
+  waits("Gym");
+  await press("Save");
+  expect(title()).toBe("Gym");
+});
+
+it("opens when the change of an event is cancelled", async () => {
+  const app = await started();
+  await app.run(eventOpened, event());
+  await press("Edit");
+  await sent("Gym");
+  expect(title()).toBe("Dentist");
+  await press("Cancel");
+  expect(title()).toBe("Gym");
+});
+
+it("goes with the sign-out of its account; an expired sign-in keeps it", async () => {
+  const app = await started();
+  await typed(app);
+  await sent("Work party", { calendarId: WORK_CAL });
+  await sent("Gym");
+  const [me, work] = app.accounts();
+  await app.accountsNow([{ ...me, signedIn: false }, work]);
+  waits("Work party", "Gym");
+  await app.accountsNow([me]);
+  waits("Gym");
+  await app.accountsNow([me, work]);
+  waits("Gym");
+  await press("Close");
+  expect(title()).toBe("Gym");
+});
