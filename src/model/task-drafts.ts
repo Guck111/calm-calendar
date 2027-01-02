@@ -131,14 +131,14 @@ $away.on(back, (away, { read }) => away.filter((a) => !read.includes(a)));
 sample({ clock: back.filterMap(({ task }) => task), target: taskResumed });
 sample({ clock: back.filterMap(({ line }) => line), target: subtaskResumed });
 
-/** A refused text is seen again at once, unless another task or line is open: then it waits in its own. After an expired
- *  sign-in there is no place for it until the next read */
+/** A refused text is seen again at once, unless another task or line is open, or its list was collapsed: then it waits in
+ *  its own. After an expired sign-in there is no place for it until the next read */
 const openAgain = (refused: Event<{ id: string; error: AppError }>, $typed: Store<Record<string, unknown>>, target: EventCallable<string>) =>
   sample({
     clock: refused,
-    source: { typed: $typed, open: $openTask, line: $newSubtaskOf, tasks: $tasks },
-    filter: ({ typed, open, line, tasks }, { id, error }) =>
-      error.kind !== "not_signed_in" && open === null && line === null && id in typed && tasks.some((x) => x.key === id && !x.completed),
+    source: { typed: $typed, open: $openTask, line: $newSubtaskOf, tasks: $tasks, collapsed: $collapsedTaskLists },
+    filter: ({ typed, open, line, tasks, collapsed }, { id, error }) =>
+      error.kind !== "not_signed_in" && open === null && line === null && id in typed && tasks.some((x) => x.key === id && !x.completed && !collapsed[x.listId]),
     fn: (_, { id }) => id,
     target,
   });

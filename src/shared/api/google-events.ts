@@ -239,6 +239,20 @@ export const changedFields = <T extends Record<string, unknown>>(body: T, baseli
   return out;
 };
 
+const remindersText = (draft: EventDraft): string => JSON.stringify(remindersBody(draft).reminders);
+
+/** The event has other reminders in Google than its form was opened with: the form takes them, unless others were chosen in it */
+export const withRemindersOf = (draft: EventDraft, raw: RawEvent): EventDraft => {
+  const now = { ...draft, emailReminders: undefined, ...remindersOf(raw) };
+  return { ...(remindersText(draft) === draft.baseline?.reminders ? now : draft), baseline: draft.baseline && { ...draft.baseline, reminders: remindersText(now) } };
+};
+
+/** What a failed save left for its form. Reminders chosen in it since it was sent are newer */
+export const withLeft = (draft: EventDraft, left: Partial<EventDraft>, sent: EventDraft): EventDraft => {
+  const { reminders, emailReminders } = remindersText(draft) === remindersText(sent) ? { ...draft, ...left } : draft;
+  return { ...draft, ...left, reminders, emailReminders };
+};
+
 /** The fields of an event that is no more in the calendar its form was opened in. At the move Google gives it the
  *  reminders of the new calendar (seen live). After a move of an earlier save it is not known whether the event's own
  *  were sent since, so they go again, whatever they are now. An event that had none of its own has lost nothing */

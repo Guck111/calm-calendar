@@ -371,6 +371,19 @@ describe("the app ends before Google has answered", () => {
     expect((await told()).lines()).toHaveLength(1);
   });
 
+  it.each(["before", "after"] as const)("moved to another calendar, and cut off %s its own reminder got there: the line is there", async (when) => {
+    const own = (minutes: number) => ({ useDefault: false, overrides: [{ method: "popup", minutes }] });
+    google.sport = [];
+    google.home[0].reminders = own(20);
+    await cutOff(when, (app) => app.save.saveEditedEvent({ ...app.opened({ reminders: [45] }), calendarId: SPORT }), 1);
+    expect(writes).toEqual([`${ME} POST home/e/move`, `${ME} PATCH sport/e reminders`]);
+    expect([google.home, google.sport.map(({ id }) => id)]).toEqual([[], ["e"]]);
+    // set on the phone since the form was opened
+    if (when === "after") expect(google.sport[0].reminders).toEqual(own(20));
+    const app = await told();
+    expect(app.lines()).toEqual([expect.stringContaining("Dentist")]);
+  });
+
   it("a day of a series saved alone is kept, by its title without the spaces around", async () => {
     google.home.push({ id: "s", summary: "Yoga", start: at(9), end: at(10), recurrence: ["RRULE:FREQ=DAILY"] }, { id: "s_1", recurringEventId: "s", summary: "Yoga", start: at(15), end: at(16) });
     await cutOff("before", (app) => app.save.saveEditedEvent({ ...app.opened({ id: "s_1", recurringEventId: "s", originalStart: at(15) }), title: " Pool " }));
