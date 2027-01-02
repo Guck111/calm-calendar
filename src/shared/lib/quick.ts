@@ -2,7 +2,7 @@
 // or in English "tomorrow 7pm English class 50 min #personal". The language is the UI one.
 // Each language has its own parser in quick-xx.ts; the shared part is in quick-core.ts.
 import { lang as uiLang, t, type Lang } from "@/shared/i18n";
-import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, toDateKey, toTimeKey } from "./date";
+import { addDays, daysBetween, formatTime, formatTimeRange, formatWeekdayDayMonth, isSameDay, localTimeZone, toDateKey, toTimeKey } from "./date";
 import { SPACES, capitalizeTitle, normalizeInput, type QuickCalendar, type QuickResult } from "./quick-core";
 import { parseQuickEn } from "./quick-en";
 import { parseQuickRu } from "./quick-ru";
@@ -79,7 +79,8 @@ const impossibleClock = (text: string): boolean =>
 
 export const hasValidQuickDate = (r: QuickResult): boolean => !Number.isNaN(r.start.getTime());
 
-/** Form draft from a parsed line */
+/** Form draft from a parsed line, with all the fields of a new event: one that is missing would be missing in the form too.
+ *  Enter without the form sends the same, so that the form opened after a lost answer does not take it for a change */
 export const quickToDraft = (r: QuickResult, fallbackCalendarId: string) => {
   const validDate = hasValidQuickDate(r);
   return {
@@ -94,6 +95,11 @@ export const quickToDraft = (r: QuickResult, fallbackCalendarId: string) => {
     location: r.location ?? "",
     description: "",
     recurrence: [] as string[],
+    timeZone: localTimeZone(),
+    guests: [],
+    addMeet: false,
+    attachments: [],
+    reminders: "default" as const,
   };
 };
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { localTimeZone } from "./date";
 import { parseQuick, quickToDraft, quickWhen } from "./quick";
 
 // Wednesday, November 4, 2026, 18:00
@@ -30,6 +31,11 @@ describe("quick add: form draft", () => {
       location: "Гдыня",
       description: "",
       recurrence: [],
+      timeZone: localTimeZone(),
+      guests: [],
+      addMeet: false,
+      attachments: [],
+      reminders: "default",
     });
   });
 
