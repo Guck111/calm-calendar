@@ -391,6 +391,25 @@ describe("the same line sent again after Google did not answer", () => {
     expect(creations(onCreate)).toEqual([undefined, creation, creation]);
   });
 
+  it("is on the same day and in the same calendar, though its words mean another one by now", async () => {
+    const now = new Date(2027, 0, 3, 10, 59);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    onCreate.mockRejectedValueOnce(lost);
+    const [me, other] = [{ id: "me", name: "Me" }, { id: "other", name: "Other" }];
+    const { input } = show({ onCreate, calendars: [me, other] });
+    type(input, "11:00 Lunch");
+    await enter(input);
+    cleanup();
+    vi.setSystemTime(new Date(2027, 0, 3, 11, 2));
+    await enter(show({ onCreate, calendars: [other, me] }).input);
+    vi.useRealTimers();
+    const [first, second] = onCreate.mock.calls.map(([d]) => [d.startDate, d.startTime, d.calendarId]);
+    expect(first).toEqual(["2027-01-03", "11:00", "me"]);
+    expect(second).toEqual(first);
+  });
+
   it("stays the same event in the full form", async () => {
     const { input, onExpand } = await sentOnce(lost);
     await enter(input, true);

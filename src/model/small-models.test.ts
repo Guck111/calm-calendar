@@ -215,7 +215,7 @@ describe("quick add model", () => {
     const { quickAsked } = await import("./quick");
     const { $status } = await import("./auth");
     const { DEMO } = await import("@/shared/api/demo");
-    const asked = { at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } };
+    const asked = { id: "1", at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } };
     const inMain = (email: string) => fork({ values: [[$status, { clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] }]] });
     await allSettled(quickAsked, { scope: inMain(DEMO), params: asked as never });
     expect(googleRequest).not.toHaveBeenCalled();
@@ -232,7 +232,7 @@ describe("quick add model", () => {
     const calls: unknown[] = [];
     createWatch({ unit: calendarsTouched, fn: (calendars) => calls.push(calendars), scope });
     createWatch({ unit: rereadRequested, fn: () => calls.push("read again"), scope });
-    await allSettled(quickAsked, { scope, params: { at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } } as never });
+    await allSettled(quickAsked, { scope, params: { id: "1", at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } } as never });
     expect(googleRequest).toHaveBeenCalledTimes(1);
     expect(scope.getState($actionError)).toBe("the move failed");
     // its calendar is read again, for that window too

@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
-- **Events from the widget and the quick add window are added by the calendar window**: all your changes of events now go to Google from one place, and changes of the same event wait for each other. If the calendar window does not answer, the line says that the event could not be created and keeps your text: press Enter once more. If that does not help, open the calendar window.
+- **Events from the widget and the quick add window are added by the calendar window**: all your changes of events now go to Google from one place, and changes of the same event wait for each other. If the calendar window does not take your event, the line says so and keeps your text, so you can press Enter again. If the window took it and did not say how it ended, look in the calendar first: the event may already be there.
 
 ### Fixed
 

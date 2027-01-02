@@ -12,10 +12,10 @@ export const broadcast = (name: BusEvent, payload?: unknown): void => {
   if (inTauri) void emit(name, payload);
 };
 
-/** listening: called once the listener is registered, or Tauri refused it; what was sent before has to be asked for */
-export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => void, listening?: () => void): (() => void) => {
+/** listening: called once the listener is registered (isHeard), or Tauri refused it; what was sent before has to be asked for */
+export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => void, listening?: (isHeard: boolean) => void): (() => void) => {
   if (!inTauri) {
-    listening?.();
+    listening?.(false);
     return () => {};
   }
   // Registration in Tauri is asynchronous: if the component unmounts before it ends, the listener is removed
@@ -23,12 +23,12 @@ export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => 
   let active = true;
   type Payload = FromJson<T>;
   const unlisten = listen<Payload>(name, (e) => active && handler(e.payload));
-  const ask = () => {
-    if (active) listening?.();
+  const ask = (isHeard: boolean) => {
+    if (active) listening?.(isHeard);
   };
-  unlisten.then(ask, (error: unknown) => {
+  unlisten.then(() => ask(true), (error: unknown) => {
     logUnhandled(`listening to ${name} was refused`, error);
-    ask();
+    ask(false);
   });
   return () => {
     active = false;

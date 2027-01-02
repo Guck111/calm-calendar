@@ -28,9 +28,9 @@ vi.mock("@/shared/api/bus", async (real) => ({
   },
   openMain: mocks.openMain,
   broadcast: mocks.broadcast,
-  subscribe: (name: string, handler: () => void, listening?: () => void) => {
+  subscribe: (name: string, handler: () => void, listening?: (isHeard: boolean) => void) => {
     mocks.listeners.set(name, handler);
-    listening?.();
+    listening?.(true);
     return () => mocks.listeners.delete(name);
   },
 }));

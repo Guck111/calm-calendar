@@ -73,7 +73,10 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       setText("");
       setAdded(t.editor.saved(draft.title));
     } catch (e) {
-      refused(toAppError(e).draft);
+      const left = toAppError(e).draft;
+      // it may be there: the same line stays the same event, in the same calendar and on the same day, also when "11:00" would
+      // be tomorrow by now
+      refused(left?.creation ? { ...draft, ...left } : left);
       setError(e && typeof e === "object" && "message" in e ? String(e.message) : t.errors.createFailed);
     } finally {
       setBusy(false);
