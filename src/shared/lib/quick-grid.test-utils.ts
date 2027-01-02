@@ -311,7 +311,7 @@ const EDGES: Record<GridLang, { days: string[]; later: [text: string, day: strin
 /** Chinese and Japanese are written with no spaces, «周五小明晚上7点»: a name that ends in «明» touches the part of the day. A
  *  number never touches another one */
 const joined = (lang: GridLang, [dayText, day]: [string, string], time: Time | null, title: string): GridPhrase[] =>
-  ordersOf({ kind: "day", text: dayText }, time, title)
+  (lang === "ja" || lang === "zh" ? ordersOf({ kind: "day", text: dayText }, time, title) : [])
     .filter((parts) => !parts.slice(1).some((next, i) => /\d$/.test(parts[i].text) && /^\d/.test(next.text)))
     .map((parts) => ({ lang, phrase: parts.map(({ text }) => text).join(""), title, start: at(day, time?.start), end: endOf(day, time, 60), allDay: !time }));
 
@@ -335,7 +335,7 @@ export const edgesOf = function* (lang: GridLang): Generator<GridPhrase> {
       for (const time of /\p{L}\.? 13\.?$/u.test(day[0]) ? times : [null, ...times]) {
         yield* placed(lang, day, time, null, title, isClear);
         if (time && time.kind !== "range") yield* placed(lang, day, time, lengths[0], title, isClear);
-        if (lang === "ja" || lang === "zh") yield* joined(lang, day, time, title);
+        yield* joined(lang, day, time, title);
       }
     }
   }
