@@ -21,6 +21,10 @@ describe("quick add: a weekday with its day of the month", () => {
     ["de", "diesen Freitag 13 um 20 Uhr Essen", "Essen", at(13, 20)],
     ["de", "kommenden Freitag 13 um 20 Uhr Essen", "Essen", at(13, 20)],
     ["es", "este viernes 13 a las 20 cena", "Cena", at(13, 20)],
+    ["de", "nächsten Freitag 13 um 20 Uhr Essen", "Essen", at(13, 20)],
+    ["de", "Essen am nächsten Freitag 13 um 20 Uhr", "Essen", at(13, 20)],
+    ["es", "el próximo viernes 13 a las 20 cena", "Cena", at(13, 20)],
+    ["es", "próximo viernes 13 a las 20 cena", "Cena", at(13, 20)],
     ["es", "cena viernes 13 a las 20", "Cena", at(13, 20)],
     ["es", "el martes 10 a las 7 de la tarde dentista", "Dentista", at(10, 19)],
     ["ru", "в пятницу 13 в 20:00 ужин", "Ужин", at(13, 20)],
@@ -33,6 +37,8 @@ describe("quick add: a weekday with its day of the month", () => {
 
   it.each<[Lang, string, string, Date]>([
     ["pt", "reunião dia 9 às 14h", "Reunião", at(9, 14)],
+    ["pt", "próxima sexta dia 13 às 14h reunião", "Reunião", at(13, 14)],
+    ["pt", "reunião na próxima sexta dia 13 às 14h", "Reunião", at(13, 14)],
     ["pt", "reunião nesta sexta dia 13 às 14h", "Reunião", at(13, 14)],
     ["fr", "réunion ce vendredi le 13 à 14h", "Réunion", at(13, 14)],
     ["es", "reunión el 31 a las 14", "Reunión", at(31, 14, 0, 12)],
@@ -74,9 +80,14 @@ describe("quick add: \"next Friday 13\" said on Friday the 13th", () => {
     expect(parseQuick("Friday 13 at 20 dinner", friday, [], "en").start).toEqual(at(13, 20));
   });
 
-  it("is the one a month later, when there is such", () => {
+  it.each<[Lang, string]>([
+    ["en", "next Friday 13 at 20 dinner"],
+    ["de", "nächsten Freitag 13 um 20 Uhr Essen"],
+    ["es", "próximo viernes 13 a las 20 cena"],
+    ["pt", "próxima sexta dia 13 às 20h jantar"],
+  ])("is the one a month later, when there is such, in %s: «%s»", (lang, phrase) => {
     const friday = new Date(2026, 1, 13, 10);
-    expect(parseQuick("next Friday 13 at 20 dinner", friday, [], "en").start).toEqual(at(13, 20, 0, 3));
+    expect(parseQuick(phrase, friday, [], lang).start).toEqual(at(13, 20, 0, 3));
   });
 });
 
@@ -102,6 +113,9 @@ describe("quick add: a number after a weekday that may be something else is read
     ["en", "Friday 14 at Anna's", at(6, 14), at(6, 15)],
     ["en", "Friday 14 at 8 dinner", at(6, 14), at(6, 15)],
     ["en", "Friday 25 at 8 dinner", at(6, 8), at(6, 9)],
+    // no such hour: it is a name, or a mistake
+    ["en", "Friday 13 at 30 Rock", at(6, 13), at(6, 14)],
+    ["de", "Freitag 13 um 24 Uhr Essen", at(6, 13), at(6, 14)],
     // already past
     ["en", "Wednesday 4 at 8 dinner", at(4, 4), at(4, 5)],
     // the number is not beside an hour

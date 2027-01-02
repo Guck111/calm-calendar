@@ -49,10 +49,10 @@ const WORDS: Partial<Record<Lang, DatedWords>> = {
   ru: { weekdays: RU_WEEKDAYS, on: "во?", at: "в", written: dotted },
   uk: { weekdays: UK_WEEKDAYS, on: "[ув]", at: "об?", written: dotted },
   be: { weekdays: BE_WEEKDAYS, on: "[уўв]", at: "а", written: dotted },
-  de: { weekdays: DE_WEEKDAYS, on: "(?:am|diesen|kommenden)", number: `(?:den\\s+)?${NUMBER}\\.?`, at: "um|gegen", written: (day, month) => `${day}.${month}.` },
-  es: { weekdays: ES_WEEKDAYS, on: "(?:el|este)", dateWord: `${OTHER_DAY}(?:${ES_DATE_WORD})`, at: "a\\s+las?", written: slashed },
+  de: { weekdays: DE_WEEKDAYS, on: "(?:am|diesen|kommenden|(?:am\\s+)?n[äa]chste[nrms]?)", number: `(?:den\\s+)?${NUMBER}\\.?`, at: "um|gegen", written: (day, month) => `${day}.${month}.` },
+  es: { weekdays: ES_WEEKDAYS, on: "(?:el|este|(?:el\\s+)?pr[óo]xim[oa])", dateWord: `${OTHER_DAY}(?:${ES_DATE_WORD})`, at: "a\\s+las?", written: slashed },
   fr: { weekdays: FR_WEEKDAYS, on: "(?:le|ce)", dateWord: "(?<!-)le", hasRanges: true, at: "à", written: slashed },
-  pt: { weekdays: PT_WEEKDAYS, on: "(?:n[ao]|nest[ae]|est[ae])", dateWord: `${OTHER_DAY}(?:${PT_DATE_WORD})`, hasRanges: true, at: "[àa]s?", written: slashed },
+  pt: { weekdays: PT_WEEKDAYS, on: "(?:n[ao]|nest[ae]|est[ae]|(?:n[ao]\\s+)?pr[óo]xim[oa])", dateWord: `${OTHER_DAY}(?:${PT_DATE_WORD})`, hasRanges: true, at: "[àa]s?", written: slashed },
 };
 
 /** The next five such weekdays: nobody says "Friday 13" of a Friday further away */
@@ -60,7 +60,7 @@ const WEEKDAY_DAYS = 7 * 5;
 const MONTH_DAYS = 62;
 
 /** "next Friday 13" said on Friday the 13th is another day */
-const NEXT = /next/iu;
+const NEXT = /next|n[äa]chst|pr[óo]xim/iu;
 
 const dayAhead = (now: Date, number: number, weekday?: number): Date | undefined =>
   Array.from({ length: weekday === undefined ? MONTH_DAYS : WEEKDAY_DAYS }, (_, i) => addDays(startOfDay(now), i)).find(
@@ -91,7 +91,7 @@ export const readDated = (phrase: string, lang: Lang, now: Date, read: (phrase: 
 
   const written = words.written(one.date.getDate(), one.date.getMonth() + 1);
   const result = read(`${phrase.slice(0, one.from)}${written}${tagsOf(phrase.slice(one.from, one.to))}${phrase.slice(one.to)}`);
-  if (result.start < now || /\d/u.test(result.title)) return null;
+  if (result.allDay || result.start < now || /\d/u.test(result.title)) return null;
   // a weekday left in the title is a second day
   return read(result.title).title === result.title ? result : null;
 };
