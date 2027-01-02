@@ -36,7 +36,7 @@ const NUMBER = "(\\d{1,2})";
 /** «cada dia», «segundo día» */
 const OTHER_DAY = "(?<!(?:cada|segundo)\\s+)";
 const slashed = (day: number, month: number) => `${day}/${month}`;
-const dotted = (day: number, month: number) => `${day}.${String(month).padStart(2, "0")}`;
+const dotted = (day: number, month: number) => `${day}.${month}`;
 
 const WORDS: Partial<Record<Lang, DatedWords>> = {
   en: {
