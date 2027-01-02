@@ -25,8 +25,9 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     dayOpened, draftSent, taskOpened, tasksPanelRequested, openTaskRequested, signInPanelRequested,
   ]);
 
-  /** the drafts that came to the page, also before the calendar was on screen: Rust held the last of those too */
-  const taken = useRef(new Set<string>());
+  /** the drafts that came to the page until Rust gave what it held, also before the calendar was on screen: it held the
+   *  last of those too. After that it holds nothing more for this page */
+  const taken = useRef<Set<string> | null>(new Set());
 
   useEffect(() => {
     const show = {
@@ -37,8 +38,9 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
         const { account } = splitRef(draft.calendarId);
         if ((account === DEMO) !== demo || isRemoved(account)) return;
         const text = JSON.stringify(sent);
-        if (fromRust && taken.current.has(text)) return;
-        taken.current.add(text);
+        // Stryker disable next-line OptionalChaining: Rust gives this page drafts only with its first answer
+        if (fromRust && taken.current?.has(text)) return;
+        taken.current?.add(text);
         openDay(fromDateKey(draft.startDate));
         sendDraft(draft);
       },
@@ -53,6 +55,7 @@ export const useRequests = (ready: boolean, demo: boolean): void => {
     const takeHeld = async () => {
       const held = await invoke<Held[]>("take_held");
       if (!closed) held.filter(({ name }) => name === "open-draft" || !heard.has(name)).forEach(({ name, payload }) => show[name]?.(payload, true));
+      taken.current = null;
     };
     // once every listener is there, so that nothing falls between the two
     const listening = () => {
