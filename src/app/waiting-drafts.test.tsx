@@ -329,6 +329,7 @@ describe("a form that opened by itself", () => {
     await key("z");
     // redo in most programs
     await key("Z", { ...held, shiftKey: true });
+    await key("v", held);
     expect(undo()).not.toBeNull();
     await key("z", held);
     expect(undo()).toBeNull();

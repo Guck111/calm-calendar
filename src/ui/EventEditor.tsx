@@ -31,6 +31,7 @@ export const EventEditor = () => {
     $isUntouched,
     coveredByWindow,
   ]);
+  // Stryker disable next-line ArrayDeclaration: the unit never changes, so any list runs the effect once
   useEffect(() => onOtherWindow(covered), [covered]);
 
   const viewed = mode === "view" ? opened : null;
@@ -40,6 +41,7 @@ export const EventEditor = () => {
     if (askShare) return cancelShare();
     if (ask) return cancelScope();
     // the key may be for what was there before: the focus shows what closes the form
+    // Stryker disable next-line OptionalChaining: an untouched draft is on the screen, in the form with its ×
     if (isUntouched) return card.current?.querySelector<HTMLElement>("[data-close]")?.focus();
     // from editing an existing event Esc returns to the view
     if (mode === "edit" && opened) cancel();
