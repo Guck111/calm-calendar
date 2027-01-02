@@ -1,7 +1,8 @@
 // npm run test:quick: every phrase of the quick add grid (src/shared/lib/quick-grid.test-utils.ts), read by the parsers
 // of the working tree and by those of the last release. Fails when a phrase the release read right is read wrong now, or
 // when its day or its hour was right and is not any more, whatever is in the title.
-// npm run test:quick -- <commit>...: compare with other commits; the first one is the measure.
+// npm run test:quick -- v0.22.3 origin/main: compare with these commits, and each of them is a measure. So what main reads
+// better than the last release is not lost unseen.
 // Korean has millions of phrases, all of them must be read right, and every 19th is read: KOREAN_STEP=1 reads them all.
 // The phrases read wrong are written to reports/quick-grid.txt.
 import { execFileSync } from "node:child_process";
@@ -44,11 +45,12 @@ try {
     const { parseQuick: parse } = await server.ssrLoadModule(parsersOf(ref, i));
     others.push({ parse, knowsKorean: existsSync(`${OLD}/${i}/quick-ko.ts`) });
   }
-  /** the measure found the day or the hour, though not all of the phrase, and now it is lost */
+  /** a measure found the day or the hour, though not all of the phrase, and now it is lost */
   const losesStart = (then, now, phrase) => {
     const [was, is] = [then, now].map((parse) => startsRight(parse, phrase));
     return (was.day && !is.day) || (was.hour && !is.hour);
   };
+  const losesAny = (phrase) => others.some(({ parse }) => losesStart(parse, parseQuick, phrase));
   const only = process.env.QUICK_LANGS?.split(",");
   const table = {};
   let worse = 0;
@@ -60,10 +62,10 @@ try {
       before.forEach((right, i) => (row[refs[i]] += Number(right)));
       const mistake = mistakeIn(parseQuick, phrase);
       if (mistake === null) row.now++;
-      else wrong.push(`${lang} ${before[0] ? "WORSE" : "wrong"} ${mistake}`);
+      else wrong.push(`${lang} ${before.includes(true) ? "WORSE" : "wrong"} ${mistake}`);
       if (mistake === null) continue;
-      if (before[0] || lang === "ko") row.worse++;
-      else if (lang !== "ko" && losesStart(others[0].parse, parseQuick, phrase)) {
+      if (before.includes(true) || lang === "ko") row.worse++;
+      else if (losesAny(phrase)) {
         row["start lost"]++;
         wrong.push(`${lang} START ${mistake}`);
       }
@@ -71,7 +73,7 @@ try {
     // these are not read whole by any version, so only a loss counts
     for (const phrase of lang === "ko" ? [] : edgesOf(lang)) {
       row.edges++;
-      if (!losesStart(others[0].parse, parseQuick, phrase)) continue;
+      if (!losesAny(phrase)) continue;
       row["start lost"]++;
       wrong.push(`${lang} START ${mistakeIn(parseQuick, phrase)}`);
     }

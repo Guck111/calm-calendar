@@ -2,6 +2,7 @@ import type { NewEvents, Overview, Share, Summary } from "../queries/overview";
 import type { TaskCounts, TaskUse } from "../queries/tasks";
 import { type Lang, TEXTS, type Texts } from "../texts";
 import { EMPTY } from "../names";
+import { daysIn } from "../period";
 import {
   type Bar,
   bars,
@@ -76,7 +77,8 @@ function tiles(o: Overview, t: Texts): string {
       counted(t.tiles.fresh, (s) => s.launched),
       shared(t.tiles.signedIn, (s) => ({ part: s.signedIn, whole: s.launched })),
       shared(t.tiles.created, (s) => ({ part: s.created, whole: s.launched })),
-      sticky,
+      // a day against the week needs more than one day: over one day it is always 100%
+      ...(daysIn(o.span.current) > 1 ? [sticky] : []),
     ],
     o.span,
     t,

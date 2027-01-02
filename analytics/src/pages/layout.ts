@@ -90,13 +90,20 @@ export function tile({ label, value, note, change }: Tile): string {
   return `<div class="tile"><span class="label">${esc(label)}</span><span class="value">${esc(value)}</span>${changed}${note ? `<span class="note">${esc(note)}</span>` : ""}</div>`;
 }
 
+function comparisonNote({ period, firstDay, current, previous }: Span, t: Texts): string {
+  if (period === "all") return "";
+  if (previous === null) return t.periods.noComparison(daysIn(current), firstDay);
+  return period === "1" ? t.periods.todayCompared : "";
+}
+
 export function tileRow(tiles: Tile[], span: Span, t: Texts): string {
-  const why = span.period !== "all" && span.previous === null ? `<p class="note">${esc(t.periods.noComparison(daysIn(span.current), span.firstDay))}</p>` : "";
-  return `<div class="tiles">${tiles.map(tile).join("")}</div>${why}`;
+  const note = comparisonNote(span, t);
+  return `<div class="tiles">${tiles.map(tile).join("")}</div>${note && `<p class="note">${esc(note)}</p>`}`;
 }
 
 export function previousTip(t: Texts, previous: Window, value: string | number): string {
-  return t.periods.previous(previous.from, previous.to, String(value));
+  const { from, to } = previous;
+  return from === to ? t.periods.day(from, String(value)) : t.periods.previous(from, to, String(value));
 }
 
 export function table(t: Texts, head: string[], rows: (string | number)[][]): string {
@@ -149,11 +156,12 @@ export function shade(part: number, whole: number): string {
 }
 
 function periodLabel(period: Period, span: Span, t: Texts): string {
-  return period === "all" ? t.periods.since(span.firstDay) : t.periods.days(Number(period));
+  if (period === "all") return t.periods.since(span.firstDay);
+  return period === "1" ? t.periods.today : t.periods.days(Number(period));
 }
 
 function windowNote(span: Span, t: Texts): string {
-  return t.periods.window(span.current.from, span.current.to);
+  return span.period === "1" ? t.periods.todayWindow : t.periods.window(span.current.from, span.current.to);
 }
 
 export function namer(lang: Lang, type: "region" | "language"): (code: string) => string {

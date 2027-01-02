@@ -1173,6 +1173,25 @@ describe("typed text", () => {
       expect(field("Notes").value).toBe("Ask about the card");
     });
 
+    it.each([
+      ["a note", async () => { await click(button("Call the bank")); type(field("Notes"), "Ask Anna"); }, () => field("Notes").value, "Ask Anna"],
+      ["a subtask", async () => { await click(button("Call the bank")); await click(button("Add a subtask")); type(field("New subtask"), "Find the card"); }, () => field("New subtask").value, "Find the card"],
+    ])("%s refused as its list is collapsed: the list stays so, a message tells of it, and the text is in its place", async (what, typeIt, typed, text) => {
+      const { said } = await failing(limited);
+      const arrow = () => screen.getByRole("button", { name: /^My Tasks/ });
+      await typeIt();
+      await click(arrow());
+      expect(arrow().getAttribute("aria-expanded")).toBe("false");
+      expect(said()).toMatch(/^Couldn't save/);
+      await click(arrow());
+      await click(arrow());
+      expect(arrow().getAttribute("aria-expanded")).toBe("false");
+      await click(arrow());
+      await click(button("Call the bank"));
+      if (what === "a subtask") await click(button("Add a subtask"));
+      expect(typed()).toBe(text);
+    });
+
     it("another task opened meanwhile stays open; the text waits in its own task", async () => {
       const { scope } = await failing(offline);
       await click(button("Call the bank"));

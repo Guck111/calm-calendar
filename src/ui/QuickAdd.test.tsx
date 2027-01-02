@@ -10,6 +10,7 @@ import { setCurrent } from "@/shared/api/active-account";
 import { calendarRef } from "@/shared/api/ref";
 import type { EventDraft } from "@/shared/api/types";
 import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "@/shared/i18n";
+import { newDraft } from "@/model/event-draft";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { renderRedrawn } from "./redraw.test-utils";
 
@@ -198,6 +199,11 @@ describe("quick add", () => {
     type(input, "tomorrow 7pm");
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
     expect(onExpand).toHaveBeenCalledWith(expect.objectContaining({ title: "", startTime: "19:00" }));
+    // the form shows only the fields its draft has
+    const ofNewEvent = newDraft("me", new Date(), false);
+    expect(Object.keys(onExpand.mock.calls[0][0] as object)).toEqual(expect.arrayContaining(Object.keys(ofNewEvent)));
+    const { timeZone, guests, addMeet, attachments, reminders } = ofNewEvent;
+    expect(onExpand).toHaveBeenCalledWith(expect.objectContaining({ timeZone, guests, addMeet, attachments, reminders }));
     expect(input.value).toBe("");
     type(input, "tomorrow 8pm gym");
     fireEvent.click(preview() as HTMLElement, { metaKey: true });

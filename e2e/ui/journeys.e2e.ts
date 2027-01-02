@@ -319,6 +319,27 @@ test("Ctrl+Enter in the widget while an event is typed: nothing typed is replace
   expect(desktop.changes().map((r) => r.method)).toEqual(["POST", "POST"]);
 });
 
+test("a line from the widget that waited opens with the fields for guests, a video call and files, and what is added there comes to Google", async ({ desktop, t }) => {
+  const main = await desktop.open();
+  const widget = await desktop.open("widget");
+  await main.getByRole("button", { name: t.sidebar.create }).click();
+  await widget.getByRole("textbox").fill("Gym 18:00");
+  await widget.keyboard.press("Control+Enter");
+  await expect(dialog(main).getByText(t.editor.opensAfter("Gym")).first()).toBeVisible();
+  await dialog(main).getByRole("button", { name: t.common.close }).click();
+  await expect(dialog(main).getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Gym");
+  await dialog(main).getByRole("checkbox", { name: t.editor.addMeet }).check();
+  await dialog(main).getByRole("textbox", { name: t.editor.addGuest }).fill("anna@example.com");
+  await dialog(main).getByRole("textbox", { name: t.editor.addGuest }).press("Enter");
+  await dialog(main).getByRole("button", { name: new RegExp(`^${t.editor.more}`) }).click();
+  await expect(dialog(main).getByRole("textbox", { name: t.editor.addAttachment })).toBeVisible();
+  await dialog(main).getByRole("button", { name: t.common.save }).click();
+  await expect(dialog(main)).toBeHidden();
+  const [gym] = (await desktop.events(ME)).filter((e) => e.summary === "Gym");
+  expect(gym.attendees).toEqual([expect.objectContaining({ email: "anna@example.com" })]);
+  expect(desktop.changes()[0].body).toHaveProperty("conferenceData");
+});
+
 test("Esc pressed twice to leave the edit of an event while a line from the widget waits: its form is there, and nothing typed in it is lost", async ({ desktop, t }) => {
   const main = await desktop.open();
   const widget = await desktop.open("widget");
@@ -393,3 +414,54 @@ for (const [width, height] of [[1280, 800], [1280, 1040], [1920, 1300], [1000, 8
     expect(desktop.changes()).toEqual([]);
   });
 }
+
+for (const from of ["the side panel", "the widget", "the quick add window"] as const) {
+  test(`Ctrl+Enter in ${from}: the form has all that a new event has, and a guest and a video call typed there come to Google`, async ({ desktop, t }) => {
+    const main = await desktop.open();
+    const shown = async () => {
+      const form = dialog(main);
+      await expect(form.getByRole("checkbox", { name: t.editor.addMeet })).toBeVisible();
+      await expect(form.getByRole("textbox", { name: t.editor.addGuest })).toBeVisible();
+      await form.getByRole("button", { name: new RegExp(`^${t.editor.more}`) }).click();
+      await expect(form.getByRole("textbox", { name: t.editor.addAttachment })).toBeVisible();
+      return (await form.locator("label, [role=group]").allTextContents()).map((text) => text.trim());
+    };
+    await main.getByRole("button", { name: t.sidebar.create }).click();
+    const inNewEvent = await shown();
+    await dialog(main).getByRole("button", { name: t.common.close }).click();
+
+    const page = from === "the side panel" ? main : await desktop.open(from === "the widget" ? "widget" : "quick");
+    const line = from === "the side panel" ? main.getByRole("textbox", { name: t.quick.label }) : page.getByRole("textbox");
+    await line.fill("Gym 18:00");
+    await line.press("Control+Enter");
+    await expect(dialog(main).getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Gym");
+    expect(await shown()).toEqual(inNewEvent);
+    await dialog(main).getByRole("checkbox", { name: t.editor.addMeet }).check();
+    await dialog(main).getByRole("textbox", { name: t.editor.addGuest }).fill("anna@example.com");
+    await dialog(main).getByRole("textbox", { name: t.editor.addGuest }).press("Enter");
+    await dialog(main).getByRole("button", { name: t.common.save }).click();
+    await expect(dialog(main)).toBeHidden();
+    const [gym] = (await desktop.events(ME)).filter((e) => e.summary === "Gym");
+    expect(gym.attendees).toEqual([expect.objectContaining({ email: "anna@example.com" })]);
+    expect(desktop.changes()[0].body).toHaveProperty("conferenceData");
+  });
+}
+
+test("Enter in the widget whose answer is lost, then Ctrl+Enter on the same line: a guest added in Google meanwhile stays", async ({ desktop, t }) => {
+  const main = await desktop.open();
+  const widget = await desktop.open("widget");
+  const line = widget.getByRole("textbox");
+  await line.fill("Gym tomorrow 18:00");
+  desktop.answerLost = (r) => r.method === "POST";
+  await line.press("Enter");
+  await expect(widget.getByText(/may have been added/)).toBeVisible();
+  desktop.answerLost = () => false;
+  const gym = async () => (await desktop.events(ME)).filter((e) => e.summary?.startsWith("Gym"));
+  const [made] = await gym();
+  await desktop.change(ME, made.id, { attendees: [{ email: "anna@example.com" }] });
+  await line.press("Control+Enter");
+  await dialog(main).getByPlaceholder(t.editor.titlePlaceholder).fill("Gym with Kate");
+  await dialog(main).getByRole("button", { name: t.common.save }).click();
+  await expect(dialog(main)).toBeHidden();
+  expect(await gym()).toEqual([expect.objectContaining({ id: made.id, summary: "Gym with Kate", attendees: [expect.objectContaining({ email: "anna@example.com" })] })]);
+});
