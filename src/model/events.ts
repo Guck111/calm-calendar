@@ -102,7 +102,7 @@ changeToPutIn.watch(keepInSaved);
 export const savedElsewhere = changeToPutIn.filterMap(({ comes }) => {
   const move = comes.find(({ from }) => from !== undefined);
   if (!move) return undefined;
-  const answers = comes.filter(({ raw }) => raw.id === move.raw.id);
+  const answers = comes.filter(({ calendarId, raw }) => calendarId === move.calendarId && raw.id === move.raw.id);
   return { was: deleteKey(move.from as string, move.raw.id), calendarId: move.calendarId, id: move.raw.id, raw: answers[answers.length - 1].raw };
 });
 /** something at Google is not as it was */

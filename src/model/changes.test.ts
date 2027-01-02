@@ -1133,6 +1133,25 @@ describe("an event", () => {
       expect(editor.$opened.getState()).toMatchObject({ calendarId: TEAM, reminders: [45] });
     });
 
+    it("opened again before the answers, and another account has a copy: its card has the reminder of its own account", async () => {
+      const guests = (self: string) => [ME, WORK].map((email) => ({ email, ...(email === self ? { self: true } : {}) }));
+      const five = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] } };
+      mocks.accounts = [ME, WORK];
+      events[ME] = [single("Lunch", 10, 12, { ...own, organizer: { email: ME, self: true }, attendees: guests(ME) })];
+      events[WORK] = [single("Lunch", 10, 12, { ...five, organizer: { email: ME }, attendees: guests(WORK) })];
+      const app = await started();
+      const { editor } = app;
+      editor.eventOpened(app.find("Lunch", 10));
+      editor.editClicked();
+      editor.draftChanged({ calendarId: TEAM, ...remindInQuietChange(editor.$draft.getState() as EventDraft, true) });
+      editor.saveClicked();
+      editor.editorClosed();
+      editor.eventOpened(app.find("Lunch", 10));
+      await wait();
+      expect(events[WORK][0].extendedProperties).toMatchObject({ private: { calmRemindInQuiet: "1" } });
+      expect(editor.$opened.getState()).toMatchObject({ calendarId: TEAM, reminders: [45] });
+    });
+
     it("that another account has too: it is there for both", async () => {
       mocks.accounts = [ME, WORK];
       const app = await started();
