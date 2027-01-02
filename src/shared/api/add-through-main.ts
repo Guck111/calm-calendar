@@ -25,7 +25,6 @@ const ask = (draft: Asked["draft"]): Promise<void> => {
   const { creation } = draft;
   const asked: Asked = { id: crypto.randomUUID(), draft, at: Date.now() };
   const isTriedBefore = creation.tried.length > 0;
-  let isOver = false;
   let off = (): void => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   return new Promise<void>((done, fail) => {
@@ -41,10 +40,9 @@ const ask = (draft: Asked["draft"]): Promise<void> => {
       else done();
     }, (isHeard) => {
       // with no way to hear the answer nothing is asked for: it would be added, and the person told that it was not
-      if (isHeard && !isOver) broadcast("event-asked", asked);
+      if (isHeard) broadcast("event-asked", asked);
     });
   }).finally(() => {
-    isOver = true;
     clearTimeout(timer);
     off();
   });

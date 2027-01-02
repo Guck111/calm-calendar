@@ -219,6 +219,12 @@ describe("quick add model", () => {
     const inMain = (email: string) => fork({ values: [[$status, { clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] }]] });
     await allSettled(quickAsked, { scope: inMain(DEMO), params: asked as never });
     expect(googleRequest).not.toHaveBeenCalled();
+    const example = { ...asked, draft: { ...asked.draft, calendarId: `${DEMO}\u0000sample`, creation: undefined } };
+    await allSettled(quickAsked, { scope: inMain("me@x"), params: example as never });
+    expect(googleRequest).not.toHaveBeenCalled();
+    await allSettled(quickAsked, { scope: inMain(DEMO), params: example as never });
+    expect(googleRequest.mock.calls).toEqual([[DEMO, "POST", "/calendar/v3/calendars/sample/events", undefined, expect.objectContaining({ summary: "x" })]]);
+    googleRequest.mockClear();
     await allSettled(quickAsked, { scope: inMain("me@x"), params: asked as never });
     expect(googleRequest.mock.calls).toEqual([["me@x", "POST", "/calendar/v3/calendars/primary/events", undefined, expect.objectContaining({ summary: "x", id: "abc12" })]]);
   });
@@ -237,6 +243,21 @@ describe("quick add model", () => {
     expect(scope.getState($actionError)).toBe("the move failed");
     // its calendar is read again, for that window too
     expect(calls).toEqual([{ calendarIds: [draft.calendarId] }, "read again"]);
+  });
+
+  it.each([
+    ["may be in Google after a lost answer", OFFLINE, true],
+    ["was refused", { kind: "google", status: 403, message: "not allowed" } as AppError, false],
+  ])("the calendar of a small window's event that %s is read again only if the event may be there", async (_, error, isRead) => {
+    const { quickAsked } = await import("./quick");
+    const { calendarsTouched } = await import("./events");
+    googleRequest.mockRejectedValue(error);
+    const scope = fork();
+    const touched: unknown[] = [];
+    createWatch({ unit: calendarsTouched, fn: (calendars) => touched.push(calendars), scope });
+    await allSettled(quickAsked, { scope, params: { id: "1", at: Date.now(), draft: { ...draft, creation: { id: "abc12", calendarId: draft.calendarId, tried: [] } } } as never });
+    expect(googleRequest).toHaveBeenCalled();
+    expect(touched).toEqual(isRead ? [{ calendarIds: [draft.calendarId] }] : []);
   });
 
   it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {

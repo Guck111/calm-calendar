@@ -26,11 +26,11 @@ const hiddenIn = (fields: Body, key: string): number =>
 
 /** The guests the lost save added, took out or made optional, and the form has again as it was opened */
 const guestsBack = (opened: Attendee[], sent: Attendee[], asked: Attendee[]): Attendee[] =>
-  [...opened, ...sent].filter((a) => placeOf(opened, a) !== placeOf(sent, a) && placeOf(opened, a) === placeOf(asked, a));
+  [...opened, ...sent].filter((a) => isOptionalIn(opened, a) !== isOptionalIn(sent, a) && isOptionalIn(opened, a) === isOptionalIn(asked, a));
 /** undefined: not among the guests */
-const placeOf = (guests: Attendee[], guest: Attendee): "optional" | "required" | undefined => {
+const isOptionalIn = (guests: Attendee[], guest: Attendee): boolean | undefined => {
   const found = guests.find((a) => addressOf(a) === addressOf(guest));
-  return found && (found.optional ? "optional" : "required");
+  return found && Boolean(found.optional);
 };
 
 const BOUNDS = ["start", "end"] as const;
@@ -62,7 +62,7 @@ export const unlessPutBack = async (write: Write, draft: EventDraft): Promise<vo
     Object.keys(notInGoogle(event, Object.fromEntries(back.map((field) => [field, opened[field] ?? null])))).length === 0 &&
     bounds.every((bound) => isSameTime(opened[bound] as EventTime, event[bound])) &&
     hidden.every((key) => hiddenIn(event, key) === hiddenIn(opened, key)) &&
-    guests.every((guest) => placeOf(event.attendees ?? [], guest) === placeOf(openedGuests(draft), guest));
+    guests.every((guest) => isOptionalIn(event.attendees ?? [], guest) === isOptionalIn(openedGuests(draft), guest));
   if (isAsOpened) return;
   // the next form is to open with what Google has
   found(read);

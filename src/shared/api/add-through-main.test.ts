@@ -78,7 +78,7 @@ describe("a new event from the widget or the quick add window", () => {
   it("is added by the main window, and nothing is left waiting", async () => {
     openMain();
     const adding = addThroughMain(line());
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(10);
     await adding;
     expect(titles()).toEqual(["Lunch"]);
     expect(vi.getTimerCount()).toBe(0);
@@ -118,7 +118,7 @@ describe("a new event from the widget or the quick add window", () => {
     const first = failure(addThroughMain(line()));
     await vi.advanceTimersByTimeAsync(5_000);
     const error = await first;
-    expect(error.message).toBe(t.errors.createFailed);
+    expect(error).toMatchObject({ kind: "timeout", message: t.errors.createFailed });
     expect(googleRequest).not.toHaveBeenCalled();
     openMain();
     const again = addThroughMain({ ...line(), ...error.draft });
@@ -138,7 +138,7 @@ describe("a new event from the widget or the quick add window", () => {
     expect((await second).message).toBe(refused.message);
   });
 
-  it.each([[2_999, ["Lunch"]], [3_001, []], [10_000, []]])("a main window busy for %i ms: what the person was told not to be added is not added later", async (ms, added) => {
+  it.each([[3_000, ["Lunch"]], [3_001, []], [10_000, []]])("a main window busy for %i ms: what the person was told not to be added is not added later", async (ms, added) => {
     openMain(ms);
     const adding = addThroughMain(line()).then(() => true, () => false);
     await vi.runAllTimersAsync();
