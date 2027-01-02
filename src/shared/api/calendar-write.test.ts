@@ -1562,17 +1562,18 @@ describe("consecutive drags", () => {
     const first = drag("e", "10:00", "11:00");
     const second = drag("e", "11:00", "12:00");
     await drag("other", "12:00", "13:00");
-    const sent = () => requests().map(([, path, , body]) => [path, (body as { start: { dateTime: string } }).start.dateTime]);
+    const sent = () => requests().map(([method, path, , body]) => [method, path, (body as { start: { dateTime: string } } | undefined)?.start.dateTime]);
     const before = sent();
     finish();
     if (fail) await expect(first).rejects.toEqual(offline);
     else await first;
     await second;
     expect(before).toEqual([
-      [EVENTS + "/e", "2026-11-04T10:00:00.000Z"],
-      [EVENTS + "/other", "2026-11-04T12:00:00.000Z"],
+      ["PATCH", EVENTS + "/e", "2026-11-04T10:00:00.000Z"],
+      ["PATCH", EVENTS + "/other", "2026-11-04T12:00:00.000Z"],
     ]);
-    expect(sent().at(-1)).toEqual([EVENTS + "/e", "2026-11-04T11:00:00.000Z"]);
+    // without an answer to the first one the event is read
+    expect(sent().slice(2)).toEqual([...(fail ? [["GET", EVENTS + "/e", undefined]] : []), ["PATCH", EVENTS + "/e", "2026-11-04T11:00:00.000Z"]]);
   });
 });
 
@@ -1767,6 +1768,20 @@ describe("a change of one's own meeting asks Google to email its guests, whoever
     const d = draft({ id: "e", reminders: [10] });
     await saveEvent(opened(d, { reminders: [30] }));
     expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", undefined]]);
+  });
+
+  it("one's own meeting, the whole series too: a change of the reminder alone emails no one, with a new place it does", async () => {
+    const series = master({ attendees: [ann] });
+    google(series);
+    const first = occurrence(series, "2026-11-04", { guests: [ann], reminders: [10] });
+    const single = draft({ id: "e", guests: [ann], reminders: [10] });
+    for (const [d, scope] of [[single, "this"], [first, "following"]] as const) {
+      for (const [over, emails] of [[{ reminders: [30] }, "none"], [{ reminders: [30], location: "Room 2" }, "all"]] as [Partial<EventDraft>, string][]) {
+        googleRequest.mockClear();
+        await saveEvent(opened(d, over), scope);
+        expect(requests().filter(([method]) => method === "PATCH").map(([, , query]) => query)).toMatchObject([{ sendUpdates: emails }]);
+      }
+    }
   });
 
   type Moved = EventDraft & { id: string };

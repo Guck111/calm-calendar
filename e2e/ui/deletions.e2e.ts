@@ -88,6 +88,8 @@ test.describe("an event deleted", () => {
     expect(emails(desktop, "review")).toEqual(both);
   });
 
+  // the event, then its own reminder, which Google drops at the move
+  const saved = ["POST p1", "PATCH p1"];
   for (const network of [true, false]) {
     test(`right after it was saved to another calendar, ${network ? "" : "without a network, "}then Quit: neither calendar has it`, async ({ desktop, t }) => {
       const main = await desktop.open();
@@ -104,16 +106,16 @@ test.describe("an event deleted", () => {
       }
       await pressDelete(main, t, "Dentist");
       await desktop.quit();
-      expect(desktop.writes()).toEqual(network ? ["POST p1", "DELETE p1"] : ["POST p1"]);
+      expect(desktop.writes()).toEqual(network ? [...saved, "DELETE p1"] : saved);
 
       desktop.offline = false;
       const again = await desktop.open();
-      await expect.poll(() => desktop.writes()).toEqual(["POST p1", "DELETE p1"]);
+      await expect.poll(() => desktop.writes()).toEqual([...saved, "DELETE p1"]);
       await expect(eventBlock(again, "Spanish class")).toBeVisible();
       await expect(eventBlock(again, "Dentist")).toHaveCount(0);
       expect(await desktop.titles(ME)).toEqual(before.filter((title) => title !== "Dentist"));
       expect(await desktop.titles("fitness")).not.toContain("Dentist");
-      expect(desktop.writes(desktop.accepted())).toEqual(["POST p1", "DELETE p1"]);
+      expect(desktop.writes(desktop.accepted())).toEqual([...saved, "DELETE p1"]);
     });
   }
 
@@ -140,7 +142,7 @@ test.describe("an event deleted", () => {
       await expect.poll(() => desktop.titles("fitness")).not.toContain("Dentist");
       await expect(eventBlock(again, "Dentist")).toHaveCount(0);
       expect(await desktop.titles(ME)).not.toContain("Dentist");
-      expect(desktop.writes(desktop.accepted())).toEqual(["POST p1", "DELETE p1"]);
+      expect(desktop.writes(desktop.accepted())).toEqual([...saved, "DELETE p1"]);
     });
   }
 

@@ -217,10 +217,10 @@ fn on_menu(app: &AppHandle, id: &str) {
             }
         }
         "widget" | "on_top" => {
-            let chosen = checked(|checks| WidgetSettings { visible: checks.widget.is_checked(), on_top: checks.on_top.is_checked() });
-            if let Some(settings) = chosen {
-                desktop::set_widget(app, settings);
-                crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
+            let Some(check) = checked(|checks| if id == "widget" { checks.widget.clone() } else { checks.on_top.clone() }) else { return };
+            let on = check.is_checked();
+            if desktop::set_widget(app, (id == "widget").then_some(on), (id == "on_top").then_some(on)).is_err() {
+                check.set_checked(!on);
             }
         }
         "autostart" => {

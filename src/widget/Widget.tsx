@@ -30,8 +30,7 @@ import { isJoinable } from "@/shared/lib/meeting";
 import { titleOf } from "@/shared/lib/title";
 import { QuickAdd } from "@/ui/QuickAdd";
 import { broadcast } from "@/shared/api/bus";
-import { createAndShow } from "@/shared/api/quick-create";
-import { track } from "@/shared/telemetry";
+import { addThroughMain } from "@/shared/api/add-through-main";
 import { countdown } from "./countdown";
 import { resizedPlace, type Held } from "./placement";
 import { useCompact } from "./useCompact";
@@ -360,11 +359,8 @@ export const Widget = () => {
           <QuickAdd
             variant="widget"
             calendars={writable}
-            onCreate={async (draft) => {
-              // the main window reads the calendar again and sends what it got
-              await createAndShow(draft, () => (inTauri ? broadcast("events-changed", { calendarId: draft.calendarId }) : refresh()));
-              track("event_created", { via: "quick_add" });
-            }}
+            // the main window sends the event back with the others; without one the widget reads it itself
+            onCreate={(draft) => addThroughMain(draft).finally(() => inTauri || refresh())}
             onExpand={(draft) => {
               openMain(draft.startDate);
               broadcast("open-draft", draft);

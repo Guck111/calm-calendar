@@ -6,7 +6,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- **Trying again after a lost connection no longer sends the same change twice**: if the connection broke while an event was being saved, moved or answered, Google may already have the change. When you try again without closing the app, it first looks at the event in Google and sends only what is missing, so your guests should not get a second email about the same thing. If a new event may have been added without an answer, the app says so and asks you to look in the calendar. If you put a field back after such a save and the event in Google is different from your form, nothing is saved, your text stays in the form, and the app asks you to open the event again.
 - **The log goes on when it is full and Windows keeps apps on another drive**: if Windows was set to install new apps on a drive other than C:, the log of the app from Microsoft Store took no new lines after it grew to 1 MB, so it could not help to find a later problem. In rare cases the app did not open at all because of it. Now a new log is started, as on drive C:.
+- **What you type in a task is no longer lost when it cannot be saved**: without a connection, or when Google refused, a new task disappeared and a changed title, note or date went back to the old one. Now your text stays in the task or in the line of the new one, so you can try again. If a new task may have been added without an answer from Google, the app says so and asks you to look in the list first.
+- **The app opens even when its log cannot**: if Windows did not let the app open its log, or another program held a full one, the app closed at the start and did not say why. Now it opens and works without the log.
 
 ## 0.22.3 — 2027-01-01
 

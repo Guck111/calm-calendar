@@ -19,7 +19,7 @@ import {
   openTaskRequested,
   taskOpened,
 } from "@/model/tasks";
-import { $taskDrafts, $typedLines, lineTyped, taskDraftDone, taskTyped, type TaskDraft } from "@/model/task-drafts";
+import { $taskDrafts, $typedLines, lineLeft, lineTyped, taskDraftDone, taskTyped, type TaskDraft, type TypedLine } from "@/model/task-drafts";
 import { $today } from "@/model/view";
 import { NOTES_MAX, TITLE_MAX, type Task, type TaskList } from "@/shared/api/tasks";
 import { DEMO } from "@/shared/api/demo";
@@ -305,27 +305,33 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
 
 /** the line for a new subtask, right under its task: Google puts a new subtask first. Enter adds and keeps the line
  *  for the next one; Esc closes it, and leaving it adds what is typed and closes it. While titles of refused saves wait
- *  behind the one in the line, it stays open with the next of them. Going to another window leaves
- *  it as it is */
+ *  behind the one in the line, it stays open with the next of them. One that Google may have added already goes again only
+ *  by Enter: leaving closes the line, and the title waits in it. Going to another window leaves it as it is */
 const NewSubtask = ({ task }: { task: Task }) => {
-  const [create, close, lines, typed] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped]);
-  const { text: title = "", next = [] } = lines[task.key] ?? {};
+  const [create, close, allLines, typed, left] = useUnit([taskCreated, subtaskStarted, $typedLines, lineTyped, lineLeft]);
+  const lines = allLines[task.key]?.lines ?? [];
+  const { text: title, doubt } = lines[0] ?? { text: "" };
   const setTitle = (text: string) => typed({ id: task.key, account: task.account, text });
   const sayIfCut = useCutPaste();
   const input = useRef<HTMLInputElement>(null);
   const resumed = useRef(useUnit($cameBack));
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => focusAtEnd(input.current as HTMLInputElement, resumed.current), []);
-  const add = (text = title) => {
-    if (text.trim()) create({ listId: task.listId, title: text, parent: task.id });
+  const send = ({ text, doubt }: TypedLine) => {
+    if (text.trim()) create({ listId: task.listId, title: text, parent: task.id, doubted: doubt !== undefined });
+  };
+  const add = () => {
+    send({ text: title, doubt });
     setTitle("");
   };
   const closeIfLast = () => {
-    if (next.length === 0) close(null);
+    if (lines.length < 2) close(null);
   };
   // another task opened from the widget or its day closes the line
   useEffect(() => taskOpened.watch((key) => {
-    if (key !== null) [title, ...next].forEach((text) => add(text));
+    if (key === null) return;
+    lines.filter((line) => line.doubt === undefined).forEach(send);
+    left(task.key);
   }));
   return (
     <li className={cx(s.row, s.sub)} data-depth={1}>
@@ -349,8 +355,11 @@ const NewSubtask = ({ task }: { task: Task }) => {
           }}
           onBlur={() => {
             if (!document.hasFocus()) return;
-            add();
-            closeIfLast();
+            if (doubt !== undefined) close(null);
+            else {
+              add();
+              closeIfLast();
+            }
           }}
           placeholder={t.tasks.newSubtask}
           aria-label={t.tasks.newSubtask}
@@ -362,7 +371,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const [create, lines, typed] = useUnit([taskCreated, $typedLines, lineTyped]);
-  const title = lines[list.id]?.text ?? "";
+  const { text: title, doubt }: TypedLine = lines[list.id]?.lines[0] ?? { text: "" };
   const sayIfCut = useCutPaste();
   const setTitle = (text: string) => typed({ id: list.id, account: list.account, text });
   return (
@@ -376,7 +385,7 @@ const NewTask = ({ list }: { list: TaskList }) => {
         onPaste={sayIfCut}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.repeat || !title.trim()) return;
-          create({ listId: list.id, title });
+          create({ listId: list.id, title, doubted: doubt !== undefined });
           setTitle("");
         }}
         placeholder={t.tasks.add}

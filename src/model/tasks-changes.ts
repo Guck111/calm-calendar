@@ -1,10 +1,14 @@
 // What a person changes in the tasks: ticking, editing, adding, moving, deleting. A change shows on screen at once
 // and goes to Google after; a refusal puts the screen back and says why.
-import { createEffect, createEvent, createStore, combine, merge, sample, type Effect, type Event } from "effector";
+import { createEffect, createEvent, createStore, combine, merge, sample, type Event } from "effector";
 import { clearCompleted, createTask, deleteTask, moveTask, patchTask, taskKey, type Task, type TaskChanges, type TaskList, type TaskPlace } from "@/shared/api/tasks";
+import { overLimit } from "@/shared/api/bridge";
+import { answerLost } from "@/shared/api/create-once";
+import { alreadyGone } from "@/shared/api/event-requests";
 import type { AppError } from "@/shared/api/types";
 import { t } from "@/shared/i18n";
 import { isTemp, lastOpenSubtask, nesting } from "@/shared/lib/tasks";
+import { titleOf } from "@/shared/lib/title";
 import { actionFailed, actionStarted } from "./events";
 import { sessionLost } from "./auth";
 import { $taskLists, $tasks, accountGone, isGone, taskAdded, taskReplaced, taskSet, tasksRemoved, tasksRestored } from "./tasks";
@@ -17,8 +21,8 @@ type Change = { key: string; changes: TaskChanges; typed?: boolean };
 export const taskChanged = createEvent<Change>();
 /** the app gives a task the day of the event made from it */
 export const taskScheduled = createEvent<{ key: string; changes: TaskChanges }>();
-/** with a parent (its Google id) the new task is a subtask */
-export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string }>();
+/** with a parent (its Google id) the new task is a subtask; doubted: an earlier try may have added it */
+export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string; doubted?: boolean }>();
 /** in: under the open task above it; out: a subtask goes to the list right after its task */
 export const taskMoved = createEvent<{ key: string; to: "in" | "out" }>();
 export const taskDeleted = createEvent<string>();
@@ -28,7 +32,7 @@ export const completedCleared = createEvent<string>();
 /** alone: no other change of the task is on its way, so the task on screen is as Google has it */
 type Patch = { task: Task; changes: TaskChanges; version: number; alone: boolean; typed?: boolean };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
-type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
+type Creation = { list: TaskList; title: string; due?: string; parent?: string; doubted?: boolean; tempKey: string };
 export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
   createTask(list, { title, due, parent }),
 );
@@ -38,12 +42,14 @@ export const deleteTaskFx = createEffect<Task, void, AppError>(deleteTask);
 export const clearCompletedFx = createEffect<Task[], void, AppError>(clearCompleted);
 
 /** Google's refusal of a change says why only while the account of the task is still signed in */
-const refusedWhileSignedIn = <P, D>(fx: Effect<P, D, AppError>, accountOf: (params: P) => string) =>
+const refusedWhileSignedIn = <P>(
+  refused: Event<{ params: P; error: AppError }>, accountOf: (params: P) => string, text = ({ message }: AppError, _params: P, _tasks: Task[]) => t.tasks.saveFailed(message),
+) =>
   sample({
-    clock: fx.fail,
-    source: $taskLists,
-    filter: (lists, { params }) => lists.some((x) => x.account === accountOf(params)),
-    fn: (_, { error }) => t.tasks.saveFailed(error.message),
+    clock: refused,
+    source: { lists: $taskLists, tasks: $tasks },
+    filter: ({ lists }, { params }) => lists.some((x) => x.account === accountOf(params)),
+    fn: ({ tasks }, { params, error }) => text(error, params, tasks),
     target: actionFailed,
   });
 
@@ -53,6 +59,21 @@ const refusedWhileSignedIn = <P, D>(fx: Effect<P, D, AppError>, accountOf: (para
 const $versions = createStore<Record<string, number>>({});
 export const versionBumped = createEvent<string>();
 $versions.on(versionBumped, (v, key) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
+
+/** the number of the latest change of each field of a task */
+const $newest = createStore<Record<string, Partial<Record<keyof TaskChanges, number>>>>({}).on(patchTaskFx, (all, { task, changes, version }) => ({
+  ...all,
+  [task.key]: { ...all[task.key], ...Object.fromEntries(Object.keys(changes).map((field) => [field, version])) },
+}));
+/** a refused change, without the fields a later change of the task has: those are newer */
+export const changeRefused = sample({
+  clock: patchTaskFx.fail,
+  source: $newest,
+  fn: (newest, { params, error }) => ({
+    ...params, error,
+    changes: Object.fromEntries(Object.entries(params.changes).filter(([field]) => newest[params.task.key][field as keyof TaskChanges] === params.version)) as TaskChanges,
+  }),
+});
 
 const withOne = (all: Record<string, number>, key: string) => ({ ...all, [key]: (all[key] ?? 0) + 1 });
 const withoutOne = (all: Record<string, number>, key: string) => {
@@ -157,9 +178,27 @@ const lastChangeAnswered = sample({
   fn: ({ inGoogle }, { params: { task } }) => inGoogle[task.key] ?? task,
 });
 sample({ clock: lastChangeAnswered, target: taskSet });
+// Refused, also while a later change is on its way: it goes off the screen at once. Left there, it would pass for saved, and the
+// same text saved again would not be sent
+const refusedOffScreen = sample({
+  clock: changeRefused,
+  source: { tasks: $tasks, inGoogle: $inGoogle },
+  // signed out meanwhile, the account has neither the task nor what Google held
+  fn: ({ tasks, inGoogle }, { task: { key }, changes }) => tasks.filter((x) => x.key === key).map((shown) => {
+    const { title, notes = "", due = null, completed } = inGoogle[key];
+    const before = { title, notes, due, completed };
+    return applyChanges(shown, Object.fromEntries(Object.keys(changes).map((field) => [field, before[field as keyof TaskChanges]])));
+  }),
+}).filterMap(([task]) => task as Task | undefined);
+sample({ clock: refusedOffScreen, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
 sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });
-refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account);
+/** a reason before another sentence: Google's own may end with a full stop */
+export const reasonOf = ({ message }: AppError) => message.replace(/\.$/, "");
+// one whose every field a later change has is not spoken of: the later one speaks for it
+const refusedForGood = changeRefused.filter({ fn: ({ changes }) => Object.keys(changes).length > 0 }).map(({ error, ...params }) => ({ params, error }));
+refusedWhileSignedIn(refusedForGood, ({ task }) => task.account, (e, { task, typed }, tasks) =>
+  typed && !alreadyGone(e) && tasks.some((x) => x.key === task.key) ? t.tasks.textKept(titleOf(task), reasonOf(e)) : t.tasks.saveFailed(e.message));
 
 // --- creating ---
 
@@ -168,11 +207,11 @@ let tempSeq = 0;
 const creation = sample({
   clock: taskCreated,
   source: $taskLists,
-  fn: (lists, { listId, title, due, parent }): Creation | null => {
+  fn: (lists, { listId, title, due, parent, doubted }): Creation | null => {
     const list = lists.find((l) => l.id === listId);
     const clean = title.trim();
     // Stryker disable next-line UpdateOperator: counting down gives keys as different from each other as counting up
-    return list && clean ? { list, title: clean, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
+    return list && clean ? { list, title: clean, due, parent, doubted, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
   },
 }).filterMap((c) => c ?? undefined);
 
@@ -195,7 +234,15 @@ sample({
 sample({ clock: creation, target: createTaskFx });
 sample({ clock: createTaskFx.done, fn: ({ params, result }) => ({ key: params.tempKey, task: result }), target: taskReplaced });
 sample({ clock: createTaskFx.fail, fn: ({ params }) => [params.tempKey], target: tasksRemoved });
-refusedWhileSignedIn(createTaskFx, ({ list }) => list.account);
+/** Google may have added the task though its answer did not come. Too many requests is a refusal */
+const mayBeAdded = (e: AppError): boolean => answerLost(e) && !overLimit(e);
+/** why it is not known whether the task is there; a refusal says nothing of an earlier try */
+export const doubtOf = (e: AppError, { doubted }: Creation): string | undefined => (doubted || mayBeAdded(e) ? reasonOf(e) : undefined);
+refusedWhileSignedIn(createTaskFx.fail, ({ list }) => list.account, (e, creation) => {
+  const doubt = doubtOf(e, creation);
+  return doubt === undefined ? t.tasks.saveFailed(e.message) : t.tasks.mayBeAdded(doubt);
+});
+export const creationUnanswered = createTaskFx.failData.filter({ fn: mayBeAdded });
 
 // --- moving under another task and out ---
 
@@ -243,7 +290,7 @@ sample({ clock: moving, fn: (m) => m.shown, target: taskSet });
 sample({ clock: moving, fn: ({ task, place }) => ({ task, place }), target: moveTaskFx });
 sample({ clock: moveTaskFx.doneData, target: taskSet });
 sample({ clock: moveTaskFx.fail, fn: ({ params }) => params.task, target: taskSet });
-refusedWhileSignedIn(moveTaskFx, ({ task }) => task.account);
+refusedWhileSignedIn(moveTaskFx.fail, ({ task }) => task.account);
 
 // --- deleting ---
 
@@ -308,7 +355,7 @@ $removals.on([deleteTaskFx.done.map(({ params }) => params.key), deletionRefused
   const { [key]: _, ...rest } = all;
   return rest;
 });
-refusedWhileSignedIn(deleteTaskFx, (task) => task.account);
+refusedWhileSignedIn(deleteTaskFx.fail, (task) => task.account);
 
 // a completed task Google needs for a move or an added subtask is deleted once Google answers
 const clearingAsked = sample({
@@ -333,7 +380,7 @@ sample({
     tasks.filter((x) => cleared.some((c) => c.key === x.key || c.id === x.parent)).map((x) => x.key),
   target: tasksRemoved,
 });
-refusedWhileSignedIn(clearCompletedFx, ([first]) => first.account);
+refusedWhileSignedIn(clearCompletedFx.fail, ([first]) => first.account);
 
 const refusals = merge([patchTaskFx.failData, createTaskFx.failData, moveTaskFx.failData, deleteTaskFx.failData, clearCompletedFx.failData]);
 sample({ clock: refusals, filter: (e) => e.kind === "not_signed_in", target: sessionLost });

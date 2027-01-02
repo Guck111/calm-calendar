@@ -6,16 +6,16 @@ import { inTauri, invoke } from "./invoke";
 
 export { inTauri };
 
-export type BusEvent = "open-sign-in" | "events-changed" | "events-written" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "format-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "events-shared" | "events-asked" | "refresh-asked" | "windows-shown" | "tasks-changed" | "tasks-asked" | "tasks-shared" | "open-tasks" | "update-found" | "settings-section" | "ui-sound-changed" | "widget-view-changed" | "quit-asked";
+export type BusEvent = "open-sign-in" | "events-changed" | "event-asked" | "event-told" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "format-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "events-shared" | "events-asked" | "refresh-asked" | "windows-shown" | "tasks-changed" | "tasks-asked" | "tasks-shared" | "open-tasks" | "update-found" | "settings-section" | "ui-sound-changed" | "widget-view-changed" | "quit-asked";
 
 export const broadcast = (name: BusEvent, payload?: unknown): void => {
   if (inTauri) void emit(name, payload);
 };
 
-/** listening: called once the listener is registered, or Tauri refused it; what was sent before has to be asked for */
-export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => void, listening?: () => void): (() => void) => {
+/** listening: called once the listener is registered (isHeard), or Tauri refused it; what was sent before has to be asked for */
+export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => void, listening?: (isHeard: boolean) => void): (() => void) => {
   if (!inTauri) {
-    listening?.();
+    listening?.(false);
     return () => {};
   }
   // Registration in Tauri is asynchronous: if the component unmounts before it ends, the listener is removed
@@ -23,12 +23,12 @@ export const subscribe = <T>(name: BusEvent, handler: (payload: FromJson<T>) => 
   let active = true;
   type Payload = FromJson<T>;
   const unlisten = listen<Payload>(name, (e) => active && handler(e.payload));
-  const ask = () => {
-    if (active) listening?.();
+  const ask = (isHeard: boolean) => {
+    if (active) listening?.(isHeard);
   };
-  unlisten.then(ask, (error: unknown) => {
+  unlisten.then(() => ask(true), (error: unknown) => {
     logUnhandled(`listening to ${name} was refused`, error);
-    ask();
+    ask(false);
   });
   return () => {
     active = false;

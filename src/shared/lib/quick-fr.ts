@@ -41,7 +41,7 @@ export const parseQuickFr = makeEuParser({
   hourWordAfterAt: "heures?",
   am: "du\\s+matin",
   pm: `de\\s+l${APOS}apr[èe]s[-\\s]midi|du\\s+soir`,
-  noon: "midi",
+  noon: "(?<!apr[èe]s[-\\s])midi",
   midnight: "minuit",
   forWord: "pendant|durant",
   minute: "min(?:utes?)?|mn",
