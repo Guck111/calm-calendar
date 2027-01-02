@@ -2,7 +2,7 @@
 // and goes to Google after; a refusal puts the screen back and says why.
 import { createEffect, createEvent, createStore, combine, merge, sample, type Event } from "effector";
 import { clearCompleted, createTask, deleteTask, moveTask, patchTask, taskKey, type Task, type TaskChanges, type TaskList, type TaskPlace } from "@/shared/api/tasks";
-import { overLimit } from "@/shared/api/bridge";
+import { overLimit, reasonOf } from "@/shared/api/bridge";
 import { answerLost } from "@/shared/api/create-once";
 import { alreadyGone } from "@/shared/api/event-requests";
 import type { AppError } from "@/shared/api/types";
@@ -193,8 +193,6 @@ const refusedOffScreen = sample({
 sample({ clock: refusedOffScreen, target: taskSet });
 const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
 sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });
-/** a reason before another sentence: Google's own may end with a full stop */
-export const reasonOf = ({ message }: AppError) => message.replace(/\.$/, "");
 // one whose every field a later change has is not spoken of: the later one speaks for it
 const refusedForGood = changeRefused.filter({ fn: ({ changes }) => Object.keys(changes).length > 0 }).map(({ error, ...params }) => ({ params, error }));
 refusedWhileSignedIn(refusedForGood, ({ task }) => task.account, (e, { task, typed }, tasks) =>

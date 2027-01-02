@@ -7,6 +7,8 @@ import { logError } from "@/shared/lib/log";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/api/bridge", async (original) => ({ ...(await original<typeof import("@/shared/api/bridge")>()), googleRequest }));
+const broadcast = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/api/bus", async (original) => ({ ...(await original<object>()), broadcast }));
 vi.mock("@/shared/api/store", () => ({ isStoreBuild: vi.fn(async () => true), requestStoreRating: vi.fn(async () => Promise.reject(new Error("no store"))) }));
 vi.mock("@/shared/lib/log", async (original) => ({ ...(await original<typeof import("@/shared/lib/log")>()), logError: vi.fn() }));
 
@@ -219,6 +221,9 @@ describe("quick add model", () => {
     const inMain = (email: string) => fork({ values: [[$status, { clientSource: "file" as const, accounts: [{ email, signedIn: true, features: [] }] }]] });
     await allSettled(quickAsked, { scope: inMain(DEMO), params: asked as never });
     expect(googleRequest).not.toHaveBeenCalled();
+    // it is told at once that there is no event: with no answer the small window could only say that it may be there
+    const { t } = await import("@/shared/i18n");
+    expect(broadcast.mock.lastCall).toEqual(["event-told", { id: "1", error: { kind: "other", message: t.errors.createFailed } }]);
     const example = { ...asked, draft: { ...asked.draft, calendarId: `${DEMO}\u0000sample`, creation: undefined } };
     await allSettled(quickAsked, { scope: inMain("me@x"), params: example as never });
     expect(googleRequest).not.toHaveBeenCalled();

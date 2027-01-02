@@ -48,6 +48,9 @@ export const triedAgainLater = (e: AppError): boolean =>
 export const toAppError = (e: unknown): AppError =>
   isAppError(e) ? e : { kind: "other", internal: true, message: e instanceof Error ? e.message : String(e) };
 
+/** a reason before another sentence: Google's own may end with a full stop */
+export const reasonOf = ({ message }: AppError): string => message.replace(/\.$/, "");
+
 /** Error text in the UI language. Rust sends the error kind and technical details in English */
 const localize = (e: AppError): AppError => {
   const text: Partial<Record<AppError["kind"], string>> = {

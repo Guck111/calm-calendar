@@ -1,7 +1,7 @@
 // Saves an event: from the form, and by a quick change without it.
 import { t } from "@/shared/i18n";
 import { fromDateKey } from "@/shared/lib/date";
-import { toAppError } from "./bridge";
+import { reasonOf, toAppError } from "./bridge";
 import { changeOnce, unlessCancelled } from "./change-once";
 import { fromOf, inOneMessage, type Write } from "./changes";
 import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
@@ -123,7 +123,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
       const error = toAppError(e);
       // refused now, an earlier try may still have made it; an id alone was given by a small window
       const isTriedBefore = draft.creation?.calendarId === draft.calendarId && draft.creation.tried.length > 0;
-      throw isTriedBefore || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(error.message)) : e;
+      throw isTriedBefore || mayBeMade(error) ? withProgress(e, { ...error.draft }, t.errors.mayBeAdded(reasonOf(error))) : e;
     });
     return {};
   }
