@@ -8,7 +8,7 @@ const TANWEEN = "(?:اً|ًا|ا|ً)?";
 const GHADAN = `غد${TANWEEN}|بكر[ةه]`;
 
 const AM = `صباح${TANWEEN}|الصبح|ص`;
-const PM = `مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`;
+const PM = `بعد\\s+الظهر|العصر|مساء${TANWEEN}|ظهر${TANWEEN}|عصر${TANWEEN}|ليل${TANWEEN}|بالليل|م`;
 
 const parse = makeEuParser({
   today: "اليوم",
@@ -46,7 +46,7 @@ const parse = makeEuParser({
   hourWord: "(?!)",
   am: AM,
   pm: PM,
-  noon: "الظهر|منتصف\\s+النهار",
+  noon: "(?<!بعد\\s+)الظهر|منتصف\\s+النهار",
   midnight: "منتصف\\s+الليل",
   forWord: "لمدة|مدة",
   minute: "دقيقة|دقائق|دقيقه|د",
@@ -65,9 +65,17 @@ const DUALS: [RegExp, string][] = [
   [/(?<![\p{L}\p{M}])[أا]سبوع(?:ين|ان)(?![\p{L}\p{M}])/gu, "2 أسبوع"],
 ];
 
+/** «بعد الظهر الساعة 3» is «الساعة 3 بعد الظهر» */
+const CLOCK = "\\d{1,2}(?:[:.]\\d{2})?";
+const TO_CLOCK = `\\s*(?:[-–—]|إلى|الى|حتى)\\s*${CLOCK}(?!\\d|\\s*دق)`;
+const AFTERNOON_FIRST = new RegExp(
+  `(?<![\\p{L}\\p{M}])(بعد\\s+الظهر)\\s+((?:من\\s+)?الساع[ةه]\\s+${CLOCK}(?:${TO_CLOCK})?|من\\s+${CLOCK}${TO_CLOCK})(?![\\d:.])`,
+  "u",
+);
+
 export const parseQuickAr = (input: string, now: Date, calendars: QuickCalendar[]): QuickResult =>
   parse(
-    DUALS.reduce((s, [r, to]) => s.replace(r, to), input),
+    DUALS.reduce((s, [r, to]) => s.replace(r, to), input).replace(AFTERNOON_FIRST, "$2 $1"),
     now,
     calendars,
   );

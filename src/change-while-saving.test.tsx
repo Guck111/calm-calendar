@@ -97,7 +97,7 @@ it("a refusal after the change is shown in the new language, and the typed line 
   const input = await addLine("Held meeting today 10:30");
   await changeEverything();
   await act(async () => google.answer({ kind: "network", message: "offline" }));
-  expect(await screen.findByText(dictOf("de").errors.network)).toBeTruthy();
+  expect(await screen.findByText(dictOf("de").errors.mayBeAdded(dictOf("de").errors.network))).toBeTruthy();
   expect(input.value).toBe("Held meeting today 10:30");
   expect(google.sent).toHaveLength(1);
 });

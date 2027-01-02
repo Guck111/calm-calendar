@@ -32,6 +32,8 @@ type DatedWords = {
   written: (day: number, month: number) => string;
 };
 
+/** In Ukrainian and Belarusian */
+const IN = "[уўв]";
 const NUMBER = "(\\d{1,2})";
 /** «cada dia», «segundo día» */
 const OTHER_DAY = "(?<!(?:cada|segundo)\\s+)";
@@ -47,8 +49,8 @@ const WORDS: Partial<Record<Lang, DatedWords>> = {
     written: (day, month) => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]} ${day}`,
   },
   ru: { weekdays: RU_WEEKDAYS, on: "во?", at: "в", written: dotted },
-  uk: { weekdays: UK_WEEKDAYS, on: "[ув]", at: "об?", written: dotted },
-  be: { weekdays: BE_WEEKDAYS, on: "[уўв]", at: "а", written: dotted },
+  uk: { weekdays: UK_WEEKDAYS, on: IN, at: "об?", written: dotted },
+  be: { weekdays: BE_WEEKDAYS, on: IN, at: "а", written: dotted },
   de: { weekdays: DE_WEEKDAYS, on: "(?:am|diesen|kommenden|(?:am\\s+)?n[äa]chste[nrms]?)", number: `(?:den\\s+)?${NUMBER}\\.?`, at: "um|gegen", written: (day, month) => `${day}.${month}.` },
   es: { weekdays: ES_WEEKDAYS, on: "(?:el|este|(?:el\\s+)?pr[óo]xim[oa])", dateWord: `${OTHER_DAY}(?:${ES_DATE_WORD})`, at: "a\\s+las?", written: slashed },
   fr: { weekdays: FR_WEEKDAYS, on: "(?:le|ce)", dateWord: "(?<!-)le", hasRanges: true, at: "à", written: slashed },

@@ -4,10 +4,11 @@ import { calendarRef, sameCalendar, splitRef } from "./ref";
 import { deletedBefore, type TouchedCalendars, type WrittenEvent } from "./event-requests";
 import type { RawEvent } from "./google-events";
 import { toAppError, type HttpMethod } from "./bridge";
-import type { Send } from "./create-once";
+import { answerLost, type Send } from "./create-once";
 import { parseTime } from "./event-time";
 import { guestsAfter } from "./guest-lists";
 import type { EventTime } from "./types";
+import { noteUnanswered } from "./write-queue";
 import { toDateKey } from "@/shared/lib/date";
 import { logError } from "@/shared/lib/log";
 
@@ -146,6 +147,8 @@ export const inOneMessage = async <T>(request: Send, run: (write: Write) => Prom
       // 404 proves nothing: Google gives it also for a calendar the account may not see any more
       // https://developers.google.com/workspace/calendar/api/guides/errors
       if (method === "DELETE" && deletedBefore(toAppError(e))) goes({ calendarId, id });
+      // every change of an event goes through here, whoever asks for it
+      if (method === "PATCH" && answerLost(toAppError(e))) noteUnanswered(calendarId, id);
       touch();
       throw e;
     }

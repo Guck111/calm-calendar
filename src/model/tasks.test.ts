@@ -445,6 +445,17 @@ describe("ticking a task", () => {
       expect(byId(scope, "bank")).toEqual(bank);
     });
 
+    it("the first is taken and the second fails: the task has the place Google gave it", async () => {
+      const { scope, answers, change } = await changing();
+      change({ title: "Call the bank today" });
+      change({ due: "2026-12-25" });
+      answers[0].resolve({ ...bank, title: "Call the bank today", position: "0007" });
+      await nextTurn();
+      answers[1].reject(OFFLINE);
+      await nextTurn();
+      expect(byId(scope, "bank")).toEqual({ ...bank, title: "Call the bank today", position: "0007" });
+    });
+
     it("both fail after another account signed out: the task is as Google has it", async () => {
       const errors = consoleErrors();
       const { scope, answers, change } = await changing([me, work]);

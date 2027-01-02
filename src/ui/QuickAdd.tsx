@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { forwardRef, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
-import { $quickError, $quickLine, $quickSaving, quickFailed, quickRefused, quickSaving, quickTyped } from "@/model/quick-line";
+import { $quickError, $quickLine, $quickSaving, quickFailed, quickMayBeAdded, quickSaving, quickTyped, sentBefore } from "@/model/quick-line";
 import { t } from "@/shared/i18n";
 import { toAppError } from "@/shared/api/bridge";
 import type { EventDraft } from "@/shared/api/types";
@@ -31,14 +31,16 @@ const placeholders = {
 };
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
-  const [{ text, sent }, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
-  const [setText, refused, setBusy, setError] = useUnit([quickTyped, quickRefused, quickSaving, quickFailed]);
+  const [line, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
+  const [setText, mayBeAdded, setBusy, setError] = useUnit([quickTyped, quickMayBeAdded, quickSaving, quickFailed]);
   const input = useRef<HTMLInputElement>(null);
   const [added, setAdded] = useState("");
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
+  const { text } = line;
   const trimmed = text.trim();
-  const result = trimmed ? parseQuick(trimmed, new Date(), calendars) : null;
+  const sent = sentBefore(line);
+  const result = sent?.read ?? (trimmed ? parseQuick(trimmed, new Date(), calendars) : null);
   const fallback = calendars[0]?.id ?? "";
   // the calendars came since: there is one now
   const reason = fallback && error === t.errors.noWritableCalendar ? null : error;
@@ -51,7 +53,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       setError(t.errors.noWritableCalendar);
       return;
     }
-    const draft = { ...quickToDraft(result, fallback), ...sent };
+    const draft = { ...sent?.draft, ...quickToDraft(result, fallback) };
     if (expand) {
       onExpand(draft);
       setText("");
@@ -73,7 +75,10 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       setText("");
       setAdded(t.editor.saved(draft.title));
     } catch (e) {
-      refused(toAppError(e).draft);
+      const left = toAppError(e).draft;
+      // it may be there: the same line stays the same event, in the same calendar and on the same day, also when "11:00" would
+      // be tomorrow by now
+      if (left?.creation) mayBeAdded({ draft: { ...draft, ...left }, read: { ...result, calendarId: draft.calendarId } });
       setError(e && typeof e === "object" && "message" in e ? String(e.message) : t.errors.createFailed);
     } finally {
       setBusy(false);

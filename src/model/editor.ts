@@ -1,6 +1,7 @@
 // The event card and form: what is open, saving, deleting, moving, the answer to an invitation.
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { respondToEvent, type ResponseStatus, withResponse } from "@/shared/api/attendance";
+import { mayBeMade } from "@/shared/api/create-once";
 import { alreadyGone } from "@/shared/api/event-requests";
 import { moveEvent, patchEvent, saveEditedEvent, type SaveOutcome, sendsNothing } from "@/shared/api/event-save";
 import { instant, movedTo } from "@/shared/api/google-events";
@@ -144,13 +145,18 @@ const saveFailedHere = sample({
 export const repeatRefused = saveFailedHere.filter({ fn: (e) => e.field === "repeat" });
 const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
 const saveFailedAfterForm = sample({
-  clock: saveFx.failData,
+  clock: saveFx.fail,
   source: { session: $editorSession, saving: $savingSession },
   filter: (s) => !sameForm(s),
-  fn: (_, e) => e,
+  fn: (_, failure) => failure,
 });
-// the form is already closed: the error goes to the bar above the calendar
-sample({ clock: saveFailedAfterForm, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
+// the form is already closed: the error goes to the bar above the calendar. A new event may be there all the same, and its
+// message says so
+sample({
+  clock: saveFailedAfterForm,
+  fn: ({ params, error }) => (!params.draft.id && mayBeMade(error) ? error.message : t.errors.changeFailed(error.message)),
+  target: actionFailed,
+});
 /** no save is on the way, and the form that could send the last one again is closed */
 export const saveOver = merge([
   sample({ clock: $editorSession.updates, source: saveFx.pending, filter: (isSaving) => !isSaving }),
@@ -160,7 +166,9 @@ export const saveOver = merge([
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
   .on(eventOpened, (_, e) => e)
-  .on(leftByFailedSave, (e, { originalCalendarId }) => (e && originalCalendarId ? movedTo(e, originalCalendarId) : e))
+  // the answer to the move was lost, so savedElsewhere has not told of it: it has the reminders of its new calendar
+  .on(leftByFailedSave, (e, { originalCalendarId }) =>
+    (e && originalCalendarId && originalCalendarId !== e.calendarId ? { ...movedTo(e, originalCalendarId), reminders: "default" as const, emailReminders: undefined } : e))
   .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, deleteRequested]);
 
 /** viewing an existing event or the edit/create form */
@@ -237,7 +245,7 @@ sample({
 
 /** what earlier saves left in Google: the form needs it, whatever is typed there */
 const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
-  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack, mayBeBack: d.mayBeBack, sentRecurrences: d.sentRecurrences } : {};
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, unanswered: d.unanswered, answersBack: d.answersBack, mayBeBack: d.mayBeBack, sentRecurrences: d.sentRecurrences } : {};
 
 // "Cancel" in the form of an existing event restores the original values
 sample({

@@ -2,8 +2,7 @@
 // when it opens and follows the other windows. A sign-in or sign-out is followed by each of them.
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { broadcast, subscribe } from "@/shared/api/bus";
-import { onEventsChanged } from "@/shared/api/changes";
+import { subscribe } from "@/shared/api/bus";
 import { received, type SharedSchedule } from "@/shared/api/schedule";
 import type { SharedTasks } from "@/shared/api/tasks";
 import { $tasksWaiting, $timesShown, $waiting, authChanged, monthShown, scheduleAsked, scheduleShared, scheduleShown, tasksAsked, tasksShared, widgetStarted } from "./model";
@@ -61,7 +60,6 @@ export const useSmallWindow = ({ schedule, month = false }: Follows): void => {
     start();
     const offs = [
       subscribe("auth-changed", () => onAuth()),
-      onEventsChanged((change) => broadcast("events-written", change)),
       // what was sent before this window listened is asked for
       subscribe<SharedSchedule>("events-shared", (schedule) => sent(received(schedule)), () => ask()),
     ];
