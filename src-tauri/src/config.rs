@@ -638,6 +638,15 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_value_does_not_change_what_an_old_file_without_a_setting_means() {
+        let dir = temp_dir("old-damaged");
+        for alerts in [r#""off""#, "7"] {
+            std::fs::write(dir.join(SETTINGS_FILE), format!(r#"{{"glass":true,"alerts":{alerts}}}"#)).unwrap();
+            assert!(read_settings(&dir).main_glass(), "{alerts}");
+        }
+    }
+
+    #[test]
     fn a_damaged_widget_file_loses_only_the_damaged_value() {
         let dir = temp_dir("widget-damaged");
         for (text, visible, on_top) in [
