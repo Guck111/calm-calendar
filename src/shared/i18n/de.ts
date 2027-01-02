@@ -449,6 +449,7 @@ export const de: Dict = {
   unsent: {
     title: "Nicht gesendet",
     titleEnded: "Löschungen",
+    titleCutOff: "Im Kalender prüfen",
     notSent: (n: string) => `Nicht gesendet: ${n}`,
     notDeleted: (n: string) => `Nicht gelöscht: ${n}`,
     deletedThoughMoved: (n: string) => `Gelöscht, obwohl in Google verschoben: ${n}`,
@@ -461,6 +462,8 @@ export const de: Dict = {
     deletedIn: (accounts: string) => `Gelöscht in ${accounts}`,
     show: "Anzeigen",
     restore: "Wiederherstellen",
+    mayBeLost: (title: string, when: string) => `„${title}“, ${when}: Die App wurde geschlossen, bevor Google geantwortet hat. Die Änderung ist möglicherweise nicht angekommen: Sieh im Kalender nach, bevor du sie noch einmal machst`,
+    changesMayBeLost: (n: string) => `Möglicherweise nicht bei Google angekommen: ${n}`,
   },
   sync: {
     updated: (when: string) => `Aktualisiert ${when}`,

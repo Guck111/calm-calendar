@@ -449,6 +449,7 @@ export const fr: Dict = {
   unsent: {
     title: "Non envoyé",
     titleEnded: "Suppressions",
+    titleCutOff: "À vérifier dans le calendrier",
     notSent: (n: string) => `Non envoyé : ${n}`,
     notDeleted: (n: string) => `Non supprimé : ${n}`,
     deletedThoughMoved: (n: string) => `Supprimé, bien que déplacé dans Google : ${n}`,
@@ -461,6 +462,8 @@ export const fr: Dict = {
     deletedIn: (accounts: string) => `Supprimé dans ${accounts}`,
     show: "Afficher",
     restore: "Restaurer",
+    mayBeLost: (title: string, when: string) => `« ${title} », ${when} : l’application s’est fermée avant la réponse de Google. La modification n’est peut-être pas arrivée : regardez dans le calendrier avant de la refaire`,
+    changesMayBeLost: (n: string) => `Peut-être pas arrivées chez Google : ${n}`,
   },
   sync: {
     updated: (when: string) => `Mis à jour : ${when}`,

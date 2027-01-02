@@ -476,6 +476,7 @@ export const ru = {
   unsent: {
     title: "Не отправлено",
     titleEnded: "Удаления",
+    titleCutOff: "Проверьте в календаре",
     notSent: (n: string) => `Не отправлено: ${n}`,
     notDeleted: (n: string) => `Не удалено: ${n}`,
     deletedThoughMoved: (n: string) => `Удалено, хотя в Google переносили: ${n}`,
@@ -488,6 +489,8 @@ export const ru = {
     deletedIn: (accounts: string) => `Удалено в ${accounts}`,
     show: "Показать",
     restore: "Вернуть",
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: приложение закрылось раньше ответа Google. Изменение могло не дойти: посмотрите в календаре, прежде чем делать его снова`,
+    changesMayBeLost: (n: string) => `Могло не дойти до Google: ${n}`,
   },
   sync: {
     updated: (when: string) => `Обновлено ${when}`,

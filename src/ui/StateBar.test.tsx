@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled } from "effector";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { connectionChanged, offlineText } from "@/model/connection";
 import type { Deletion } from "@/model/deletion";
-import { $deletions, $waiting, deletionChosen } from "@/model/deletions";
+import { $deletions, $waiting, deletionChosen, readMineFx } from "@/model/deletions";
 import { $sending } from "@/model/deletions-send";
+import type { KeptChange } from "@/shared/api/kept-changes";
 import { setLang } from "@/shared/i18n";
 import { appScope, MINE, renderIn, WORK_CAL } from "./app-scope.test-utils";
 import { StateBar } from "./StateBar";
@@ -41,6 +42,21 @@ const press = async (name: RegExp) => act(async () => void fireEvent.click(withi
 it("is not there with nothing to tell", async () => {
   await show([]);
   expect([bar().textContent, bar().className]).toEqual(["", ""]);
+});
+
+it("names a change the end of the app cut off, and its row goes with its cross", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const change: KeptChange = { id: "c", kind: "change", title: "Dentist", from: { at }, calendarId: MINE, eventId: "e" };
+  const scope = await appScope({ handlers: [[readMineFx, async () => ({ deletions: [], changes: [change] })]] });
+  await allSettled(readMineFx, { scope });
+  renderIn(scope, <StateBar />);
+  await act(async () => void vi.advanceTimersByTime(10_000));
+  expect(bar().textContent).toMatch(/^“Dentist”, .+: the app closed before Google answered\. The change may not have arrived: look in the calendar before you make it againShow$/);
+  open();
+  expect(list().getAttribute("aria-label")).toBe("Check in the calendar");
+  await press(/^Close: “Dentist”/);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("is one bar with and without a network", async () => {

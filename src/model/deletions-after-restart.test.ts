@@ -71,7 +71,7 @@ const start = async (emails: string[] = [ME], endOfPrevious = computer.quit) => 
     await allSettled(editor.deleteClicked, { scope });
     if (event.recurring) await allSettled(editor.scopeChosen, { scope, params: chosen });
   };
-  await allSettled(deletions.readDeletionsFx, { scope });
+  await allSettled(deletions.readMineFx, { scope });
   return {
     choose,
     dismiss: () => allSettled(bar.undoDismissed, { scope }),

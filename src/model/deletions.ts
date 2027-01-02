@@ -3,7 +3,8 @@
 import { attach, createEffect, createEvent, createStore, sample } from "effector";
 import { DEMO } from "@/shared/api/demo";
 import { draftInstant } from "@/shared/api/google-events";
-import { readMine, writeMine } from "@/shared/api/mine";
+import type { KeptChange } from "@/shared/api/kept-changes";
+import { isMineShut, readMine, writeMine } from "@/shared/api/mine";
 import { splitRef } from "@/shared/api/ref";
 import type { AppError, CalendarEvent, EventDraft } from "@/shared/api/types";
 import { onQuit } from "@/shared/api/quit";
@@ -47,16 +48,19 @@ const takenOver = async (): Promise<Deletion[]> => {
   }
 };
 /** Before anything is on the screen: an event of the list is never seen, so it is never changed */
-export const readDeletionsFx = createEffect(async (): Promise<Deletion[]> => {
-  const read = await readMine();
+export const readMineFx = createEffect(async (): Promise<{ deletions: Deletion[]; changes: unknown[] }> => {
+  const [changes, read] = parted(await readMine());
   const whole = read.filter(isDeletion);
   if (whole.length < read.length) logError("a waiting deletion is damaged and is not sent");
   const before = await takenOver();
-  return [...whole.filter(({ id }) => !before.some((one) => one.id === id)), ...before];
+  return { deletions: [...whole.filter(({ id }) => !before.some((one) => one.id === id)), ...before], changes };
 });
-readDeletionsFx.failData.watch((e) => logError("mine.db is not read", e));
-/** without the file a deletion goes at once and is tried once */
-const $isShut = createStore(false).on(readDeletionsFx.fail, () => true).reset(readDeletionsFx.done);
+/** the changes cut off by the end of the app (src/model/cut-off.ts), and the others */
+const parted = (records: unknown[]): [unknown[], unknown[]] => {
+  const isChange = (record: unknown) => (record as Partial<KeptChange> | null)?.kind === "change";
+  return [records.filter(isChange), records.filter((record) => !isChange(record))];
+};
+readMineFx.failData.watch((e) => logError("mine.db is not read", e));
 
 const keepFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
 const noteFx = createEffect((deletion: Deletion) => writeMine([deletion], []));
@@ -72,12 +76,12 @@ const changed = (list: Waiting[], id: string, now: (one: Waiting) => Waiting | u
 /** a line nobody has closed goes by itself */
 const LINE_DAYS = 7;
 // Stryker disable next-line EqualityOperator: one millisecond of all
-const isOld = ({ over }: Deletion): boolean => (over?.at ?? Infinity) < addDays(new Date(), -LINE_DAYS).getTime();
-const isOldLine = ({ deletion, leaves }: Waiting): boolean => !leaves && isOld(deletion);
+export const isOldLine = (at: number): boolean => at < addDays(new Date(), -LINE_DAYS).getTime();
+const isOld = ({ deletion: { over }, leaves }: Waiting): boolean => !leaves && isOldLine(over?.at ?? Infinity);
 const leaving = (leaves: "taken back" | "over") => (one: Waiting) => (one.isKept ? { ...one, leaves } : undefined);
 
 /** which accounts are not here any more */
-const accountsLeft = createEvent<(account: string) => boolean>();
+export const accountsLeft = createEvent<(account: string) => boolean>();
 sample({ clock: signOutFx.done, fn: ({ params: out }) => (account: string) => !out || isSameAccount(account, out), target: accountsLeft });
 /** One signed out of while the file could not be written is found at the next start. Later the list of accounts is not
  *  asked: an old answer may come after a new sign-in */
@@ -92,12 +96,11 @@ sample({
 
 const chosen = sample({
   clock: deletionChosen,
-  source: $isShut,
-  // examples never leave the memory
-  fn: (isShut, deletion): Waiting => ({ deletion, isKept: !isShut && splitRef(deletion.copies[0].calendarId).account !== DEMO }),
+  // Without the file a deletion goes at once and is tried once. Examples never leave the memory
+  fn: (deletion): Waiting => ({ deletion, isKept: !isMineShut() && splitRef(deletion.copies[0].calendarId).account !== DEMO }),
 });
 export const $waiting = createStore<Waiting[]>([])
-  .on(readDeletionsFx.doneData, (list, read) => [...read.map((deletion) => ({ deletion, isKept: true })), ...list])
+  .on(readMineFx.doneData, (list, { deletions }) => [...deletions.map((deletion) => ({ deletion, isKept: true })), ...list])
   .on(chosen, (list, one) => [...list, one])
   .on(keepFx.fail, (list, { params: { id } }) => changed(list, id, (one) => (one.leaves ? undefined : { ...one, isKept: false })))
   .on(deletionTakenBack, (list, id) => changed(list, id, leaving("taken back")))
@@ -117,7 +120,7 @@ export const $waiting = createStore<Waiting[]>([])
   }))
   .on(lineClosed, (list, id) => changed(list, id, leaving("over")))
   // each minute: a new list would have the whole calendar counted anew
-  .on(erasedAgain, (list) => (list.some(isOldLine) ? list.map((one) => (isOldLine(one) ? { ...one, leaves: "over" as const } : one)) : list))
+  .on(erasedAgain, (list) => (list.some(isOld) ? list.map((one) => (isOld(one) ? { ...one, leaves: "over" as const } : one)) : list))
   .on([eraseFx.done, eraseAgainFx.done], (list, { params: ids }) => list.filter(({ deletion }) => !ids.includes(deletion.id)));
 
 /** what is hidden */
@@ -142,7 +145,7 @@ sample({ clock: [deletionTakenBack, deletionAnswered, lineClosed, accountsLeft],
 sample({ clock: erasedAgain, source: $toErase, filter: (ids) => ids.length > 0, target: eraseAgainFx });
 // not only when Google answers: at the start, each minute and at Quit. What was taken back and is not written would go at
 // the next start
-sample({ clock: [readDeletionsFx.done, minuteTicked], fn: () => undefined, target: erasedAgain });
+sample({ clock: [readMineFx.done, minuteTicked], fn: () => undefined, target: erasedAgain });
 onQuit(() => erasedAgain());
 // how it ended may be lost with the app; what is only half done is asked of Google again, and that is no loss
 const endNotWritten = noteFx.fail.filter({ fn: ({ params }) => params.over !== undefined });

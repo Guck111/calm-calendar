@@ -146,7 +146,7 @@ const start = async (accounts: string[] = [A, B]) => {
     await run(editor.deleteClicked);
     if (chosen.recurring) await run(editor.scopeChosen, days);
   };
-  await allSettled(deletions.readDeletionsFx, { scope });
+  await allSettled(deletions.readMineFx, { scope });
   const app = {
     t, scope, run, count, find, choose, auth, calendars, events, editor, bar, deletions, sending, view,
     refresh: () => run(events.refreshRequested),

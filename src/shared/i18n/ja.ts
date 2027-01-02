@@ -436,6 +436,7 @@ export const ja: Dict = {
   unsent: {
     title: "未送信",
     titleEnded: "削除",
+    titleCutOff: "カレンダーで確認",
     notSent: (n: string) => `未送信: ${n}`,
     notDeleted: (n: string) => `削除されていません: ${n}`,
     deletedThoughMoved: (n: string) => `Google で移動されていましたが削除しました: ${n}`,
@@ -448,6 +449,8 @@ export const ja: Dict = {
     deletedIn: (accounts: string) => `${accounts} では削除済み`,
     show: "表示",
     restore: "元に戻す",
+    mayBeLost: (title: string, when: string) => `「${title}」、${when}: Google の応答前にアプリが終了しました。変更が届いていない可能性があります。もう一度変更する前にカレンダーをご確認ください`,
+    changesMayBeLost: (n: string) => `Google に届いていない可能性: ${n}`,
   },
   sync: {
     updated: (when: string) => `${when} に更新`,

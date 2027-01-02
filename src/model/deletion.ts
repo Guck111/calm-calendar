@@ -13,8 +13,8 @@ import { draftStart, validDate } from "./event-draft";
 
 const isDay: Check<string> = (v): v is string => isText(v) && validDate(v);
 /** far numbers make no date */
-const isMoment: Check<number> = (v): v is number => isNumber(v) && isNumber(new Date(v).getTime());
-const isFromHere: Check<From> = either(fields({ day: isDay }), fields({ at: isMoment }));
+export const isMoment: Check<number> = (v): v is number => isNumber(v) && isNumber(new Date(v).getTime());
+export const isFromHere: Check<From> = either(fields({ day: isDay }), fields({ at: isMoment }));
 
 const isAddress = fields({
   calendarId: isText,

@@ -38,7 +38,7 @@ const start = async (day: string) => {
   const scope = fork({ handlers: [[bar.undoTimerFx, () => -1], [events.copiesLagFx, () => undefined]] });
   createWatch({ unit: events.eventsChanged, scope, fn: () => {} });
   changes.onEventsChanged((change) => void allSettled(events.eventsChanged, { scope, params: change }));
-  await allSettled(deletions.readDeletionsFx, { scope });
+  await allSettled(deletions.readMineFx, { scope });
   await allSettled(view.dateSelected, { scope, params: new Date(`${day}T12:00:00`) });
   await allSettled(auth.fetchStatusFx, { scope });
   const shown = () => scope.getState(events.$events);

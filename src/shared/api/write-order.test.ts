@@ -59,7 +59,7 @@ type Kinds = Record<string, () => Promise<unknown>>;
 const kindsOf = (day: Partial<EventDraft> & { id: string }): Kinds => {
   const opened = draftOf(day);
   const changed = { ...opened, title: "Dentist, room 5" };
-  const invitation = { ...opened, attendees: [{ email: ME, self: true }] } as unknown as CalendarEvent;
+  const invitation = { ...opened, start: new Date("2026-11-04T09:00:00Z"), attendees: [{ email: ME, self: true }] } as unknown as CalendarEvent;
   return {
     "a drag": () => moveEvent({ ...opened, startTime: "11:00", endTime: "12:00" }),
     "a color by Ctrl+K": () => patchEvent({ ...opened, colorId: "5" }, ["colorId"]),
