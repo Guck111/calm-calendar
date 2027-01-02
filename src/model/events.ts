@@ -100,7 +100,7 @@ const changeToPutIn = changeSettled.filterMap(({ change }) => change);
 changeToPutIn.watch(keepInSaved);
 /** a save took an event to another calendar; was: its key in the one before; raw: the event after the whole save */
 export const savedElsewhere = changeToPutIn.filterMap(({ comes }) => {
-  const move = comes.find(({ from }) => from !== undefined);
+  const move = comes.find(({ from }) => from);
   if (!move) return undefined;
   // no other event of that calendar is in the same save
   const answers = comes.filter(({ calendarId }) => calendarId === move.calendarId);

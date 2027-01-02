@@ -761,6 +761,12 @@ describe("a move to another calendar when an answer is lost", () => {
       }
     });
 
+    it("another save moved it with its reminder, and a form opened before that has as in the calendar chosen: it is so", async () => {
+      await saveEvent(moved());
+      await saveEvent(moved({ reminders: "default" }));
+      expect(reminders()).toMatchObject(AS_IN_CALENDAR);
+    });
+
     it("its move got no answer and the next one was refused, then it is to stay where it is: its reminder goes there", async () => {
       faults = [[MOVE, "lost"], ["POST sport move", "forbidden"]];
       const next = await left({ ...(await left(moved())), calendarId: TEAM });

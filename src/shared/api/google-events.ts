@@ -242,8 +242,8 @@ export const changedFields = <T extends Record<string, unknown>>(body: T, baseli
 /** The fields of an event that is no more in the calendar its form was opened in. At the move Google gives it the
  *  reminders of the new calendar (seen live). After a move of an earlier save it is not known whether the event's own
  *  were sent since, so they go again, whatever they are now. An event that had none of its own has lost nothing */
-export const baselineAfterMove = (baseline: EventDraft["baseline"], moved: "now" | "earlier"): EventDraft["baseline"] =>
-  baseline && { ...baseline, reminders: moved === "now" || baseline.reminders === NONE_OF_ITS_OWN ? NONE_OF_ITS_OWN : "" };
+export const baselineAfterMove = (baseline: EventDraft["baseline"], justMoved: boolean): EventDraft["baseline"] =>
+  baseline && { ...baseline, reminders: justMoved || baseline.reminders === NONE_OF_ITS_OWN ? NONE_OF_ITS_OWN : "" };
 
 /** the event was opened with the Do not disturb mark */
 export const savedInQuiet = (draft: EventDraft): boolean =>

@@ -118,7 +118,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
   let calendarId = await currentCalendar(draft);
   // no other calendar was chosen in this form: an event an earlier save moved stays where that put it
   const stays = !draft.movingTo && draft.calendarId === (draft.originalCalendarId ?? draft.calendarId);
-  let baseline = stays || calendarId === draft.originalCalendarId ? draft.baseline : baselineAfterMove(draft.baseline, "earlier");
+  let baseline = stays || calendarId === draft.originalCalendarId ? draft.baseline : baselineAfterMove(draft.baseline, false);
   if (calendarId !== draft.calendarId && !stays) {
     const from = splitRef(calendarId);
     const to = splitRef(draft.calendarId);
@@ -132,7 +132,7 @@ const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise
     });
     noteMove(originalCalendarId, draft.id, draft.calendarId);
     calendarId = draft.calendarId;
-    baseline = baselineAfterMove(baseline, "now");
+    baseline = baselineAfterMove(baseline, true);
   }
   const changed = changedFields(body, baseline);
   // nothing changed: no request, so guests don't get an empty update

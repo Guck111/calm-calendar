@@ -1081,6 +1081,15 @@ describe("an event", () => {
       }, [`${title} 10/${hour}`, "Other 11/12"]);
     });
 
+    it("with no card open: no error is logged", async () => {
+      const app = await started();
+      const logged = vi.spyOn(console, "error");
+      expect(await app.save(app.find("Lunch", 10), { calendarId: TEAM })).toBeUndefined();
+      await wait();
+      expect(logged).not.toHaveBeenCalled();
+      logged.mockRestore();
+    });
+
     it("and its own reminder is refused: the form keeps it, Cancel shows the one of that calendar, and the next save brings it", async () => {
       (events[ME][0].reminders as ReturnType<typeof own>["reminders"]).overrides.push({ method: "email", minutes: 60 });
       const app = await started();
