@@ -13,7 +13,7 @@ import {
   $listsReadAt, $marks, $readBehind, $reading, $requestId, $taskAccounts, $taskAccountsKey, $taskLists,
   readFailed, readPartlyFailed, taskSet, tasksEmptied, tasksLoaded, tasksSynced,
 } from "./tasks";
-import { clearCompletedFx, $inGoogle, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, versionBumped } from "./tasks-changes";
+import { clearCompletedFx, $inGoogle, createTaskFx, creationUnanswered, deleteTaskFx, moveTaskFx, patchTaskFx, versionBumped } from "./tasks-changes";
 import { fetchTasksFx, syncTasksFx, type Known, type ReadKind, type Request, type SyncRequest } from "./tasks-requests";
 
 /** read the lists and tasks again */
@@ -113,6 +113,8 @@ const $readWaiting = createStore<ReadKind | null>(null)
   .on(sample({ clock: readAsked, source: $readHeld, filter: Boolean, fn: (_, kind) => kind }), stronger)
   .on(readDropped, stronger)
   .on(signOutFx, (waiting) => stronger(waiting, CHANGES))
+  // a new task that Google may have added: the person is asked to look for it before adding it again
+  .on(creationUnanswered, (waiting) => stronger(waiting, CHANGES))
   .reset(readStarted);
 
 sample({

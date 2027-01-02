@@ -290,6 +290,8 @@ export const pt: Dict = {
     empty: "Nenhuma tarefa",
     loadFailed: (message: string) => `Não foi possível carregar as tarefas: ${message}`,
     saveFailed: (message: string) => `Não foi possível salvar a tarefa: ${message}`,
+    textKept: (title: string, message: string) => `Não foi possível salvar “${title}”: ${message}. O que você digitou continua na tarefa`,
+    mayBeAdded: (message: string) => `${message}. A tarefa pode ter sido adicionada: confira na lista antes de tentar de novo`,
     pasteCut: (max: number) => `O Google guarda aqui no máximo ${max} caracteres: o final do texto colado foi cortado`,
     noCalendar: "Esta conta não tem agenda em que você possa adicionar eventos",
   },

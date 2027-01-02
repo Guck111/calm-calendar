@@ -1023,3 +1023,33 @@ describe("the tasks the widget and the tray agenda show", () => {
     await signIn;
   });
 });
+
+describe("a new task whose answer was lost", () => {
+  it("is looked for in Google; one that was refused is not", async () => {
+    google();
+    const scope = await started([[createTaskFx, async () => { throw { kind: "google", status: 403, message: "403" }; }]]);
+    await allSettled(taskCreated, { scope, params: { listId: mine.id, title: "Water the plants" } });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+  });
+
+  it("reads what changed; a stronger read asked for meanwhile goes alone and shows the new lists", async () => {
+    google();
+    const lost = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    const scope = await started([[createTaskFx, () => lost[n++].promise]]);
+    const create = () => void allSettled(taskCreated, { scope, params: { listId: mine.id, title: "Water the plants" } });
+    create();
+    lost[0].reject({ kind: "timeout", message: "30 s" });
+    await nextTurn();
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+    clearRequests();
+    create();
+    later(MINUTE);
+    google([mine, home, listOf("work", "Work")]);
+    void allSettled(tasksRefreshClicked, { scope });
+    await nextTurn();
+    lost[1].reject({ kind: "timeout", message: "30 s" });
+    await vi.waitFor(() => expect(scope.getState($taskLists).map(({ title }) => title)).toEqual(["My Tasks", "Home", "Work"]));
+    expect(requests().lists).toBe(1);
+  });
+});

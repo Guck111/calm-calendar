@@ -7,7 +7,7 @@ import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, 
 import { fetchTasksFx, syncTasksFx } from "@/model/tasks-requests";
 import { $taskDrafts, $typedLines, lineTyped, taskTyped } from "@/model/task-drafts";
 import { $taskDrag } from "@/model/task-drag";
-import { $accounts, fetchStatusFx, signInFx } from "@/model/auth";
+import { $accounts, fetchStatusFx, signInFx, signOutFx } from "@/model/auth";
 import { $actionError, actionErrorClosed, actionFailed } from "@/model/events";
 import { $today } from "@/model/view";
 import type { Task, TaskList } from "@/shared/api/tasks";
@@ -1100,21 +1100,6 @@ describe("typed text", () => {
       expect(shown.scope.getState($accounts)).toMatchObject(mail(false));
     });
 
-    it("another refusal keeps the account signed in and brings no text back", async () => {
-      const refuse = async () => { throw { kind: "api", message: "Google said no" }; };
-      const { now, scope } = await signing([bank, tap], [mine, home], [[patchTaskFx, refuse], [createTaskFx, refuse]]);
-      now.accounts = [...mail(false)];
-      type(newTask(), "Water the plants");
-      await enter(newTask());
-      await click(button("Fix the tap"));
-      type(field("Title"), "Fix both taps");
-      await click(button("Save"));
-      expect(scope.getState($accounts)).toMatchObject(mail(true));
-      expect(newTask().value).toBe("");
-      await click(button("Fix the tap"));
-      expect(field("Title").value).toBe("Fix the tap");
-    });
-
     it("a refusal that comes after the account signed out leaves nothing of it in memory", async () => {
       const no: ((error: unknown) => void)[] = [];
       const waits = () => new Promise((_, refuse) => no.push(refuse));
@@ -1133,6 +1118,437 @@ describe("typed text", () => {
       expect(no).toHaveLength(2);
       await act(async () => no.forEach((refuse) => refuse({ kind: "not_signed_in", message: "Sign in again" })));
       expect([scope.getState($taskDrafts), scope.getState($typedLines)]).toEqual([{}, {}]);
+    });
+  });
+
+  describe("when Google cannot be reached or refuses", () => {
+    const offline = { kind: "network", message: "No connection" };
+    const limited = { kind: "google", status: 429, message: "Wait a little" };
+    const forbidden = { kind: "google", status: 403, message: "Google said no" };
+    const busy = { kind: "google", status: 503, message: "Google is busy" };
+    /** every change fails with the error until the test takes it away */
+    const failing = async (error: object, handlers: [unknown, unknown][] = []) => {
+      const google = { error: error as object | null, created: [] as string[] };
+      const answer = <T,>(value: () => T) => { if (google.error) throw google.error; return value(); };
+      const shown = await signing([bank, tap, rent], [mine, home], [
+        [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => answer(() => ({ ...t, ...changes }))],
+        [createTaskFx, async ({ list: { id }, title, parent }: { list: TaskList; title: string; parent?: string }) =>
+          answer(() => (google.created.push(title), task(title, { listId: id, title, parent })))],
+        ...handlers,
+      ]);
+      return { ...shown, google, said: () => shown.scope.getState($actionError) };
+    };
+    const newTask = () => within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    const enter = async (element: HTMLElement) => {
+      fireEvent.keyDown(element, { key: "Enter" });
+      await settle();
+    };
+    const day = () => (screen.getByLabelText("Date") as HTMLInputElement).value;
+
+    it.each([["no network", offline], ["too many requests", limited], ["a refusal", forbidden], ["Google busy", busy]])(
+      "%s: what was typed in a task is in its open fields, and is saved by the next try", async (_, error) => {
+        const { google, said } = await failing(error);
+        await click(button("Call the bank"));
+        type(field("Title"), "Call the bank now");
+        type(field("Notes"), "Ask Anna");
+        type(screen.getByLabelText("Date"), "2026-11-13");
+        await click(button("Save"));
+        expect([field("Title").value, field("Notes").value, day()]).toEqual(["Call the bank now", "Ask Anna", "11/13/2026"]);
+        expect(said()).toBe(`Couldn't save “Call the bank”: ${error.message}. What you typed is kept in the task`);
+        google.error = null;
+        await click(button("Save"));
+        expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+        await click(button("Call the bank now"));
+        expect([field("Notes").value, day()]).toEqual(["Ask Anna", "11/13/2026"]);
+      });
+
+    it("Esc gives up the text that came back", async () => {
+      await failing(offline);
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await click(button("Save"));
+      fireEvent.keyDown(field("Notes"), { key: "Escape" });
+      await settle();
+      await click(button("Call the bank"));
+      expect(field("Notes").value).toBe("Ask about the card");
+    });
+
+    it("another task opened meanwhile stays open; the text waits in its own task", async () => {
+      const { scope } = await failing(offline);
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await act(async () => { await allSettled(taskOpened, { scope, params: tap.key }); });
+      expect(field("Title").value).toBe("Fix the tap");
+      await click(button("Call the bank"));
+      expect(field("Notes").value).toBe("Ask Anna");
+    });
+
+    it("a refused day is saved again also while the title changed after it is on its way", async () => {
+      const answers: { yes: (task: Task) => void; no: (error: unknown) => void }[] = [];
+      const sent: object[] = [];
+      await failing(offline, [[patchTaskFx, ({ changes }: { changes: object }) => new Promise<Task>((yes, no) => { sent.push(changes); answers.push({ yes, no }); })]]);
+      await click(button("Call the bank"));
+      type(screen.getByLabelText("Date"), "2026-11-13");
+      await click(button("Save"));
+      await click(button("Call the bank"));
+      type(field("Title"), "Call the bank now");
+      await click(button("Save"));
+      await act(async () => answers[0].no(offline));
+      expect(day()).toBe("11/13/2026");
+      await click(button("Save"));
+      expect(sent).toEqual([{ due: "2026-11-13" }, { title: "Call the bank now" }, { due: "2026-11-13" }]);
+    });
+
+    it("refused notes given up with Esc are off the task, also while the title changed after them is on its way", async () => {
+      const answers: ((error: unknown) => void)[] = [];
+      await failing(offline, [[patchTaskFx, () => new Promise<Task>((_, no) => void answers.push(no))]]);
+      await click(button("Fix the tap"));
+      type(field("Notes"), "In the kitchen");
+      await click(button("Save"));
+      await click(button("Fix the tap"));
+      type(field("Title"), "Fix both taps");
+      await click(button("Save"));
+      await act(async () => answers[0](offline));
+      expect([field("Title").value, field("Notes").value]).toEqual(["Fix both taps", "In the kitchen"]);
+      fireEvent.keyDown(field("Notes"), { key: "Escape" });
+      await settle();
+      await click(button("Fix both taps"));
+      expect(field("Notes").value).toBe("");
+      expect(button("Call the bank")).toBeTruthy();
+    });
+
+    it("a task completed meanwhile is not opened; its text is there once it is open again", async () => {
+      let refuse!: (error: unknown) => void;
+      const answers = [() => new Promise((_, no) => (refuse = no))];
+      await failing(offline, [[patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => answers.shift()?.() ?? { ...t, ...changes }]]);
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await click(button("Save"));
+      await click(check("Mark “Call the bank” as done"));
+      await act(async () => refuse(offline));
+      expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+      await click(check("Mark “Call the bank” as not done"));
+      await click(button("Call the bank"));
+      expect(field("Notes").value).toBe("Ask Anna");
+    });
+
+    it("a tick and a day the task was dragged to open nothing and do not speak of a text", async () => {
+      const { scope, said } = await failing(offline);
+      await click(check("Mark “Fix the tap” as done"));
+      await act(async () => { await allSettled(taskChanged, { scope, params: { key: bank.key, changes: { due: "2026-11-18" } } }); });
+      expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+      expect(said()).toBe("Couldn't save the task: No connection");
+    });
+
+    it("new tasks are back in their line one by one, and the next Enter adds them", async () => {
+      const { google } = await failing(forbidden);
+      for (const title of ["Water the plants", "Feed the cat"]) {
+        type(newTask(), title);
+        fireEvent.keyDown(newTask(), { key: "Enter" });
+      }
+      await settle();
+      expect(newTask().value).toBe("Water the plants");
+      google.error = null;
+      await enter(newTask());
+      expect(newTask().value).toBe("Feed the cat");
+      await enter(newTask());
+      expect([google.created, newTask().value]).toEqual([["Water the plants", "Feed the cat"], ""]);
+    });
+
+    it("a new subtask is back in its line, also when leaving the line had closed it", async () => {
+      const { google } = await failing(forbidden);
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+      vi.spyOn(document, "hasFocus").mockReturnValue(true);
+      fireEvent.blur(field("New subtask"));
+      await settle();
+      expect(field("New subtask").value).toBe("Buy a washer");
+      google.error = null;
+      await enter(field("New subtask"));
+      expect(google.created).toEqual(["Buy a washer"]);
+    });
+
+    it("a subtask refused while another task is open waits in its line; a third task opened does not send it", async () => {
+      const asked: string[] = [];
+      let refuse!: (error: unknown) => void;
+      const { scope } = await failing(offline, [[createTaskFx, ({ title }: { title: string }) => { asked.push(title); return new Promise((_, no) => (refuse = no)); }]]);
+      const open = (key: string) => act(async () => { void allSettled(taskOpened, { scope, params: key }); });
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+      await open(bank.key);
+      await act(async () => refuse(forbidden));
+      expect(field("Title").value).toBe("Call the bank");
+      expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+      await open(tap.key);
+      expect(asked).toEqual(["Buy a washer"]);
+      await click(button("Add a subtask"));
+      expect(field("New subtask").value).toBe("Buy a washer");
+    });
+
+    it("an empty line of a subtask, opened and closed, says nothing and raises no error", async () => {
+      const { said } = await failing(offline);
+      const errors = vi.spyOn(console, "error");
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+      await settle();
+      expect([said(), errors.mock.calls]).toEqual([null, []]);
+    });
+
+    it("two refused subtasks: leaving the line sends the first, and the line stays open with the second", async () => {
+      const { google } = await failing(forbidden);
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      for (const title of ["Buy a washer", "Find a wrench"]) {
+        type(field("New subtask"), title);
+        fireEvent.keyDown(field("New subtask"), { key: "Enter" });
+      }
+      await settle();
+      google.error = null;
+      vi.spyOn(document, "hasFocus").mockReturnValue(true);
+      fireEvent.blur(field("New subtask"));
+      await settle();
+      expect([google.created, field("New subtask").value]).toEqual([["Buy a washer"], "Find a wrench"]);
+    });
+
+    it("the line of another task stays open; the subtask waits in the line of its own", async () => {
+      let refuse!: (error: unknown) => void;
+      await failing(offline, [[createTaskFx, () => new Promise((_, no) => (refuse = no))]]);
+      const startSubtask = async (title: string) => {
+        await click(button(title));
+        await click(button("Add a subtask"));
+      };
+      await startSubtask("Fix the tap");
+      type(field("New subtask"), "Buy a washer");
+      await enter(field("New subtask"));
+      await startSubtask("Call the bank");
+      type(field("New subtask"), "Find the num");
+      await act(async () => refuse(forbidden));
+      expect(field("New subtask").value).toBe("Find the num");
+      await startSubtask("Fix the tap");
+      expect(field("New subtask").value).toBe("Buy a washer");
+    });
+
+    it.each([["no network", offline], ["Google busy", busy], ["an answer that did not come in time", { kind: "timeout", message: "Too long" }]])(
+      "%s: a new task may be in Google, and the app does not say that it is not", async (_, error) => {
+        const { said } = await failing(error);
+        type(newTask(), "Water the plants");
+        await enter(newTask());
+        expect(newTask().value).toBe("Water the plants");
+        expect(said()).toBe(`${error.message}. The task may have been added: look in the list before you try again`);
+      });
+
+    it.each([["too many requests", limited], ["a refusal", forbidden], ["a sign-in the computer did not give out", { kind: "unavailable", message: "Locked" }]])(
+      "%s: a new task was not added, and the app says so", async (_, error) => {
+        const { said } = await failing(error);
+        type(newTask(), "Water the plants");
+        await enter(newTask());
+        expect(said()).toBe(`Couldn't save the task: ${error.message}`);
+      });
+
+    describe("a new subtask that may be in Google already goes again only by Enter", () => {
+      /** Enter in the line, and the answer is lost */
+      const unanswered = async (...before: string[]) => {
+        const asked: string[] = [];
+        const shown = await failing(busy, [[createTaskFx, async ({ title }: { title: string }) => { asked.push(title); throw asked.length > before.length ? busy : forbidden; }]]);
+        vi.spyOn(document, "hasFocus").mockReturnValue(true);
+        await click(button("Fix the tap"));
+        await click(button("Add a subtask"));
+        for (const title of [...before, "Buy a washer"]) {
+          type(field("New subtask"), title);
+          fireEvent.keyDown(field("New subtask"), { key: "Enter" });
+        }
+        await settle();
+        asked.length = 0;
+        return { ...shown, asked };
+      };
+      const startSubtask = async () => {
+        await click(button("Fix the tap"));
+        await click(button("Add a subtask"));
+      };
+      const LEAVING: [string, (scope: Scope) => Promise<unknown>][] = [
+        ["leaving the line", async () => { fireEvent.blur(field("New subtask")); await settle(); }],
+        ["another task opened", (scope) => act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); })],
+        ["the list collapsed", () => click(screen.getByRole("button", { name: "Home" }))],
+      ];
+
+      it.each(LEAVING)("%s does not send it; it waits in its line", async (_, leave) => {
+        const { scope, asked } = await unanswered();
+        expect(field("New subtask").value).toBe("Buy a washer");
+        await leave(scope);
+        expect(asked).toEqual([]);
+        expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+        await act(async () => { await allSettled(taskOpened, { scope, params: null }); });
+        await startSubtask();
+        expect(field("New subtask").value).toBe("Buy a washer");
+        await enter(field("New subtask"));
+        expect(asked).toEqual(["Buy a washer"]);
+      });
+
+      it("nor after Enter was pressed again and Google refused that try: the first one may be there still", async () => {
+        const errors = [busy, limited];
+        const asked: string[] = [];
+        const { said } = await failing(busy, [[createTaskFx, async ({ title }: { title: string }) => { asked.push(title); throw errors.shift() ?? limited; }]]);
+        vi.spyOn(document, "hasFocus").mockReturnValue(true);
+        await startSubtask();
+        type(field("New subtask"), "Buy a washer");
+        await enter(field("New subtask"));
+        await enter(field("New subtask"));
+        expect(said()).toBe("Wait a little. The task may have been added: look in the list before you try again");
+        fireEvent.blur(field("New subtask"));
+        await settle();
+        expect(asked).toEqual(["Buy a washer", "Buy a washer"]);
+      });
+
+      it("nor after it was corrected; another one typed once it was given up goes as ever", async () => {
+        const { asked } = await unanswered();
+        type(field("New subtask"), "Buy two washers");
+        fireEvent.blur(field("New subtask"));
+        await settle();
+        expect(asked).toEqual([]);
+        await startSubtask();
+        expect(field("New subtask").value).toBe("Buy two washers");
+        fireEvent.keyDown(field("New subtask"), { key: "Escape" });
+        await settle();
+        await startSubtask();
+        type(field("New subtask"), "Call a plumber");
+        fireEvent.blur(field("New subtask"));
+        await settle();
+        expect(asked).toEqual(["Call a plumber"]);
+      });
+
+      it("one that Google refused goes when another task opens, the one beside it that may be there waits", async () => {
+        const { scope, asked } = await unanswered("Find a wrench");
+        expect(field("New subtask").value).toBe("Find a wrench");
+        await act(async () => { await allSettled(taskOpened, { scope, params: bank.key }); });
+        expect(asked).toEqual(["Find a wrench"]);
+      });
+    });
+
+    it("a new task tried again after a lost answer and refused then: the app still says that it may be there", async () => {
+      const { google, said } = await failing(busy);
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      google.error = forbidden;
+      await enter(newTask());
+      expect([newTask().value, said()]).toEqual(["Water the plants", "Google said no. The task may have been added: look in the list before you try again"]);
+    });
+
+    it("the task was deleted meanwhile: the app does not say that the text is kept in it", async () => {
+      let refuse!: (error: unknown) => void;
+      const { said } = await failing(offline, [[patchTaskFx, () => new Promise((_, no) => (refuse = no))], [deleteTaskFx, async () => undefined]]);
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await click(button("Save"));
+      await click(button("Call the bank"));
+      await click(button("Delete"));
+      await click(button("Delete?"));
+      await act(async () => refuse(offline));
+      expect(said()).toBe("Couldn't save the task: No connection");
+    });
+
+    it("the task is no more in Google: the app does not say that the text is kept in it, and the text is still there to copy", async () => {
+      const { said } = await failing({ kind: "google", status: 404, message: "Not found" });
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await click(button("Save"));
+      expect(said()).toBe("Couldn't save the task: Not found");
+      expect(field("Notes").value).toBe("Ask Anna");
+    });
+
+    it("a reason that ends with a full stop gets no second one", async () => {
+      const { google, said } = await failing({ ...forbidden, message: "Google Tasks v1.2 said no." });
+      await click(button("Call the bank"));
+      type(field("Notes"), "Ask Anna");
+      await click(button("Save"));
+      expect(said()).toBe("Couldn't save “Call the bank”: Google Tasks v1.2 said no. What you typed is kept in the task");
+      google.error = { ...busy, message: "Google is busy." };
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+    });
+
+    /** every change waits until the test answers it */
+    const waiting = async () => {
+      const answers: { yes: (task: Task) => void; no: (error: unknown) => void }[] = [];
+      const wait = () => new Promise<Task>((yes, no) => void answers.push({ yes, no }));
+      return { ...(await failing(offline, [[patchTaskFx, wait], [createTaskFx, wait], [signOutFx, async () => undefined], [fetchStatusFx, () => new Promise(() => {})]])), answers };
+    };
+
+    it("a title saved over the refused one before the answer: nothing is said of the older text", async () => {
+      const { answers, said } = await waiting();
+      for (const [was, title] of [["Call the bank", "Call the bank now"], ["Call the bank now", "Call the bank today"]]) {
+        await click(button(was));
+        type(field("Title"), title);
+        await click(button("Save"));
+      }
+      await act(async () => answers[0].no(forbidden));
+      await act(async () => answers[1].yes({ ...bank, title: "Call the bank today" }));
+      expect(said()).toBeNull();
+      expect(button("Call the bank today")).toBeTruthy();
+    });
+
+    it("a title that may be in Google comes into the line after another one was added: the app says it again", async () => {
+      const { answers, said, scope } = await waiting();
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      type(newTask(), "Feed the cat");
+      await act(async () => answers[0].no(busy));
+      expect(newTask().value).toBe("Feed the cat");
+      await enter(newTask());
+      await act(async () => answers[1].yes(task("cat", { listId: "home", title: "Feed the cat" })));
+      expect(newTask().value).toBe("Water the plants");
+      expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+      // closed, it does not come back with every letter
+      act(() => void allSettled(actionErrorClosed, { scope }));
+      type(newTask(), "Water the plants today");
+      expect(said()).toBeNull();
+    });
+
+    it("a subtask that may be in Google: its line opened again says it again", async () => {
+      const { scope, said } = await failing(busy);
+      vi.spyOn(document, "hasFocus").mockReturnValue(true);
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      type(field("New subtask"), "Buy a washer");
+      await enter(field("New subtask"));
+      fireEvent.blur(field("New subtask"));
+      await settle();
+      act(() => void allSettled(actionErrorClosed, { scope }));
+      expect(said()).toBeNull();
+      await click(button("Fix the tap"));
+      await click(button("Add a subtask"));
+      expect(said()).toBe("Google is busy. The task may have been added: look in the list before you try again");
+    });
+
+    it("refused after the account signed out, before the accounts are read again: nothing of it stays in memory", async () => {
+      const { answers, scope } = await waiting();
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      await click(button("Fix the tap"));
+      type(field("Title"), "Fix both taps");
+      await click(button("Save"));
+      await act(async () => {
+        void allSettled(signOutFx, { scope, params: ME });
+        await Promise.resolve();
+      });
+      expect(answers).toHaveLength(2);
+      const errors = vi.spyOn(console, "error");
+      await act(async () => answers.forEach(({ no }) => no(offline)));
+      expect([scope.getState($taskDrafts), scope.getState($typedLines), errors.mock.calls]).toEqual([{}, {}, []]);
+    });
+
+    it("a task Google added without an answer is in the list at once", async () => {
+      const { now } = await failing(busy);
+      const added = task("plants", { listId: "home", title: "Water the plants" });
+      now.tasks = [...now.tasks, added];
+      type(newTask(), "Water the plants");
+      await enter(newTask());
+      await settle();
+      expect(button("Water the plants")).toBeTruthy();
+      expect(newTask().value).toBe("Water the plants");
     });
   });
 

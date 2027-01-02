@@ -271,6 +271,8 @@ export const zh: Dict = {
     empty: "没有任务",
     loadFailed: (message: string) => `无法加载任务：${message}`,
     saveFailed: (message: string) => `无法保存任务：${message}`,
+    textKept: (title: string, message: string) => `无法保存“${title}”：${message}。您输入的内容仍保留在任务中`,
+    mayBeAdded: (message: string) => `${message}。任务可能已添加，重试前请先查看列表`,
     pasteCut: (max: number) => `Google 在此最多保存 ${max} 个字符，粘贴文本的末尾已被截掉`,
     noCalendar: "此账号没有可添加活动的日历",
   },
