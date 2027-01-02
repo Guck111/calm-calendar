@@ -240,17 +240,16 @@ export const changedFields = <T extends Record<string, unknown>>(body: T, baseli
 };
 
 const remindersText = (draft: EventDraft): string => JSON.stringify(remindersBody(draft).reminders);
-const hasChosenReminders = (draft: EventDraft): boolean => remindersText(draft) !== draft.baseline?.reminders;
 
 /** The event has other reminders in Google than its form was opened with: the form takes them, unless others were chosen in it */
 export const withRemindersOf = (draft: EventDraft, raw: RawEvent): EventDraft => {
   const now = { ...draft, emailReminders: undefined, ...remindersOf(raw) };
-  return { ...(hasChosenReminders(draft) ? draft : now), baseline: draft.baseline && { ...draft.baseline, reminders: remindersText(now) } };
+  return { ...(remindersText(draft) === draft.baseline?.reminders ? now : draft), baseline: draft.baseline && { ...draft.baseline, reminders: remindersText(now) } };
 };
 
-/** What a failed save left for its form. Reminders chosen in it while the save was on its way are newer */
-export const withLeft = (draft: EventDraft, left: Partial<EventDraft>): EventDraft => {
-  const { reminders, emailReminders } = hasChosenReminders(draft) ? draft : { ...draft, ...left };
+/** What a failed save left for its form. Reminders chosen in it since it was sent are newer */
+export const withLeft = (draft: EventDraft, left: Partial<EventDraft>, sent: EventDraft): EventDraft => {
+  const { reminders, emailReminders } = remindersText(draft) === remindersText(sent) ? { ...draft, ...left } : draft;
   return { ...draft, ...left, reminders, emailReminders };
 };
 

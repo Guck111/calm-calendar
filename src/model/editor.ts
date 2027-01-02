@@ -143,7 +143,15 @@ const saveFailedHere = sample({
 });
 /** the save was refused until another repeat is chosen */
 export const repeatRefused = saveFailedHere.filter({ fn: (e) => e.field === "repeat" });
-const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
+/** left: what the save tells its form; sent: the form as it was saved */
+const leftByFailedSave = sample({
+  clock: saveFx.fail,
+  source: { session: $editorSession, saving: $savingSession },
+  filter: sameForm,
+  fn: (_, { params, error }) => ({ left: error.draft, sent: params.draft }),
+}).filterMap(({ left, sent }) => left && { left, sent });
+/** the form on screen is the one of the last save, not one opened since */
+export const $isOfLastSave = combine($editorSession, $savingSession, (session, saving) => sameForm({ session, saving }));
 const saveFailedAfterForm = sample({
   clock: saveFx.fail,
   source: { session: $editorSession, saving: $savingSession },
@@ -167,7 +175,7 @@ export const saveOver = merge([
 export const $opened = createStore<CalendarEvent | null>(null)
   .on(eventOpened, (_, e) => e)
   // the answer to the move was lost, so savedElsewhere has not told of it: it has the reminders of its new calendar
-  .on(leftByFailedSave, (e, { originalCalendarId }) =>
+  .on(leftByFailedSave, (e, { left: { originalCalendarId } }) =>
     (e && originalCalendarId && originalCalendarId !== e.calendarId ? { ...movedTo(e, originalCalendarId), reminders: "default" as const, emailReminders: undefined } : e))
   .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, deleteRequested]);
 
@@ -190,7 +198,7 @@ export const $draft = createStore<EventDraft | null>(null)
       ? { ...d, recurrence: result.recurrence, originalRecurrence: result.recurrence }
       : d,
   )
-  .on(leftByFailedSave, (d, left) => withLeft(d as EventDraft, left))
+  .on(leftByFailedSave, (d, { left, sent }) => withLeft(d as EventDraft, left, sent))
   .reset([editorClosed, saved, deleteRequested]);
 
 // the card of a holiday: its calendar is another one in each language
