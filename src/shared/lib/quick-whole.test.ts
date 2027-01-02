@@ -95,6 +95,43 @@ describe("quick add: an hour with its part of the day", () => {
   });
 });
 
+describe("quick add: every part of the day", () => {
+  it.each<[Lang, string, number]>([
+    ["ru", "завтра в 9 часов утра", 9], ["ru", "завтра в 3 часа дня", 15], ["ru", "завтра в 7 часов вечера", 19], ["ru", "завтра в 2 часа ночи", 2],
+    ["ru", "завтра утром в 9", 9], ["ru", "завтра днём в 3", 15], ["ru", "завтра вечером в 7", 19], ["ru", "завтра ночью в 11", 23],
+    ["uk", "завтра о 9 годині ранку", 9], ["uk", "завтра о 3 годині дня", 15], ["uk", "завтра о 7 годині вечора", 19], ["uk", "завтра о 11 годині ночі", 23],
+    ["uk", "завтра вранці о 9", 9], ["uk", "завтра вдень о 3", 15], ["uk", "завтра ввечері о 7", 19], ["uk", "завтра вночі об 11", 23],
+    ["be", "заўтра а 9 гадзіне раніцы", 9], ["be", "заўтра а 3 гадзіне дня", 15], ["be", "заўтра а 7 гадзіне вечара", 19], ["be", "заўтра а 11 гадзіне ночы", 23],
+    ["be", "заўтра раніцай а 9", 9], ["be", "заўтра ўдзень а 3", 15], ["be", "заўтра ўвечары а 7", 19], ["be", "заўтра ўначы а 11", 23],
+    ["en", "tomorrow morning at 9", 9], ["en", "tomorrow afternoon at 3", 15], ["en", "tomorrow evening at 7", 19], ["en", "tomorrow night at 11", 23],
+    ["de", "morgen früh um 9", 9], ["de", "morgen Nachmittag um 3", 15], ["de", "morgen Abend um 7", 19], ["de", "morgen Nacht um 11", 23],
+    ["es", "mañana por la mañana a las 9", 9], ["es", "mañana por la tarde a las 3", 15], ["es", "mañana por la noche a las 9", 21],
+    ["fr", "demain matin à 9h", 9], ["fr", "demain après-midi à 3h", 15], ["fr", "demain soir à 7h", 19],
+    ["pt", "amanhã de manhã às 9", 9], ["pt", "amanhã à tarde às 3", 15], ["pt", "amanhã à noite às 7", 19],
+  ])("%s: «%s» and a length", (lang, phrase, hour) => {
+    expect(read(lang, `${phrase} Ola 30 min`.replace("min", { ru: "мин", uk: "хв", be: "хв" }[lang as string] ?? "min"))).toMatchObject({
+      start: at(5, hour), end: at(5, hour, 30), allDay: false,
+    });
+  });
+
+  it.each<[Lang, string, string[]]>([
+    ["ru", "через 30 минут", ["утром", "днём", "вечером", "ночью", "утра", "дня", "вечера", "ночи"]],
+    ["uk", "через 30 хвилин", ["вранці", "зранку", "вдень", "ввечері", "вночі", "ранку", "дня", "вечора", "ночі"]],
+    ["be", "праз 30 хвілін", ["раніцай", "удзень", "увечары", "вечарам", "уначы", "ноччу", "раніцы", "дня", "вечара", "ночы"]],
+    ["en", "in 30 min", ["morning", "afternoon", "evening", "tonight", "night"]],
+    ["de", "in 30 min", ["früh", "Vormittag", "morgens", "Nachmittag", "Abend", "nachts"]],
+    ["es", "en 30 min", ["por la mañana", "de la mañana", "por la tarde", "por la noche"]],
+    ["fr", "dans 30 min", ["matin", "après-midi", "soir"]],
+    ["pt", "em 30 min", ["de manhã", "à tarde", "à noite"]],
+  ])("%s: «%s» beside one of them is not counted from now", (lang, fromNow, parts) => {
+    for (const part of parts) expect([part, read(lang, `${fromNow} Ola ${part}`).start]).not.toEqual([part, at(4, 10, 30)]);
+  });
+
+  it("and no letter of a name is one", () => {
+    expect(read("zh", "30分钟后 Sara")).toMatchObject({ title: "Sara", start: at(4, 10, 30), allDay: false });
+  });
+});
+
 it("quick add: a number in the name of a calendar that begins the phrase is no time", () => {
   const calendars = [{ id: "room", name: "Room5" }];
   expect(parseQuick("#Room5 call in 30 min", now, calendars, "en")).toMatchObject({ title: "Call", start: at(4, 10, 30), calendarId: "room" });
