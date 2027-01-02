@@ -34,7 +34,9 @@ export const quickAsked = createEvent<FromJson<EventAsked>>();
 sample({
   clock: quickAsked,
   source: $demo,
-  // the last sign-out or the first sign-in was a moment ago, and the small window does not know yet
+  // The last sign-out or the first sign-in was a moment ago, and the small window does not know yet. A line asked for
+  // before gets no answer: that it is not there could not be told for certain
+  filter: (demo, { draft }) => (splitRef(draft.calendarId).account === DEMO) === demo || !draft.creation.tried.length,
   fn: (demo, asked) => ({ asked, isOurs: (splitRef(asked.draft.calendarId).account === DEMO) === demo }),
   target: createEffect(({ asked, isOurs }: { asked: FromJson<EventAsked>; isOurs: boolean }) => addAsked(asked, isOurs ? createAskedFx : refuse)),
 });

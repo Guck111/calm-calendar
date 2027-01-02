@@ -224,7 +224,11 @@ describe("quick add model", () => {
     // it is told at once that there is no event: with no answer the small window could only say that it may be there
     const { t } = await import("@/shared/i18n");
     expect(broadcast.mock.lastCall).toEqual(["event-told", { id: "1", error: { kind: "other", message: t.errors.createFailed } }]);
-    const example = { ...asked, draft: { ...asked.draft, calendarId: `${DEMO}\u0000sample`, creation: undefined } };
+    const example = { ...asked, draft: { ...asked.draft, calendarId: `${DEMO}\u0000sample`, creation: { ...asked.draft.creation, calendarId: `${DEMO}\u0000sample` } } };
+    // asked for before, it may be there: nothing is told
+    broadcast.mockClear();
+    await allSettled(quickAsked, { scope: inMain(DEMO), params: { ...asked, draft: { ...asked.draft, creation: { ...asked.draft.creation, tried: [{}] } } } as never });
+    expect(broadcast).not.toHaveBeenCalled();
     await allSettled(quickAsked, { scope: inMain("me@x"), params: example as never });
     expect(googleRequest).not.toHaveBeenCalled();
     await allSettled(quickAsked, { scope: inMain(DEMO), params: example as never });
