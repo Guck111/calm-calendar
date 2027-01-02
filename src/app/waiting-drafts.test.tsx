@@ -3,9 +3,9 @@
 // Replaced are Rust and the messages between windows
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type EventCallable } from "effector";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchStatusFx, signOutFx } from "@/model/auth";
-import { createClicked, eventOpened, saveFx } from "@/model/editor";
+import { createClicked, editorClosed, eventOpened, saveFx } from "@/model/editor";
 import { dateSelected } from "@/model/view";
 import { setCurrent } from "@/shared/api/active-account";
 import type { EventDraft } from "@/shared/api/types";
@@ -246,4 +246,129 @@ it("goes with the sign-out at once, also when the accounts are not read after it
   app.statusFails();
   await app.signOut(WORK);
   waits("Gym");
+});
+
+describe("a form that opened by itself", () => {
+  const key = (name: string, init: KeyboardEventInit = {}) =>
+    act(async () => void fireEvent.keyDown(document.activeElement ?? document.body, { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, ...init }));
+  const beside = () => act(async () => void fireEvent.mouseDown(screen.getByRole("dialog").parentElement!, { detail: 1 }));
+  const closed = () => expect(screen.queryByRole("dialog")).toBeNull();
+  const openedByItself = async () => {
+    const app = await started();
+    await app.run(eventOpened, event());
+    await press("Edit");
+    await sent("Gym");
+    return app;
+  };
+
+  it("stays when Esc is pressed twice to leave the edit of an event, and × closes it", async () => {
+    await openedByItself();
+    for (let times = 0; times < 4; times++) await key("Escape");
+    expect(title()).toBe("Gym");
+    // the key has done nothing: the focus shows what closes it
+    expect(document.activeElement).toBe(form().getByRole("button", { name: "Close" }));
+    await beside();
+    expect(title()).toBe("Gym");
+    await press("Close");
+    closed();
+  });
+
+  it.each([["Esc", () => key("Escape")], ["a press beside it", beside]])("is a form like any other once it is changed: %s closes it", async (_, close) => {
+    await openedByItself();
+    await key("Escape");
+    type("Gym with Kate");
+    await close();
+    closed();
+  });
+
+  it.each([["Esc", () => key("Escape")], ["a press beside it", beside]])("one sent while no form was open closes with %s at once", async (_, close) => {
+    await started();
+    await sent("Gym");
+    await close();
+    closed();
+  });
+
+  it("waits until the windows over the calendar are closed, also when one opens another; the focus stays in them", async () => {
+    const app = await started();
+    await typed(app);
+    await sent("Gym");
+    await key("k", { ctrlKey: true });
+    const menu = () => screen.getByRole("dialog", { name: "Commands" });
+    await app.run(editorClosed);
+    expect(screen.queryByPlaceholderText("Title")).toBeNull();
+    expect(menu().contains(document.activeElement)).toBe(true);
+    fireEvent.change(within(menu()).getByRole("combobox"), { target: { value: "keyboard shortcuts" } });
+    await act(async () => void fireEvent.click(within(menu()).getByRole("option", { name: /^Keyboard shortcuts/ })));
+    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Title")).toBeNull();
+    await key("Escape");
+    await vi.waitFor(() => expect(title()).toBe("Gym"));
+    expect(focused()).toBe(true);
+  });
+
+  it("opens after a new sign-in when the window it waited for went with an expired one", async () => {
+    const app = await started();
+    await typed(app);
+    await sent("Gym");
+    await key("k", { ctrlKey: true });
+    await app.run(editorClosed);
+    const accounts = app.accounts();
+    await app.accountsNow(accounts.map((account) => ({ ...account, signedIn: false })));
+    expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
+    expect(screen.queryByPlaceholderText("Title")).toBeNull();
+    await app.accountsNow(accounts);
+    await vi.waitFor(() => expect(title()).toBe("Gym"));
+  });
+
+  it("a line sent while no form is open opens at once, over another window too, after those that waited for it", async () => {
+    const app = await started();
+    await key("k", { ctrlKey: true });
+    await sent("Yoga");
+    expect(screen.getByPlaceholderText<HTMLInputElement>("Title").value).toBe("Yoga");
+    await sent("Gym");
+    await app.run(editorClosed);
+    expect(screen.queryByPlaceholderText("Title")).toBeNull();
+    await sent("Dentist");
+    expect(screen.getByPlaceholderText<HTMLInputElement>("Title").value).toBe("Gym");
+  });
+
+  it.each([["Ctrl", { ctrlKey: true }], ["Cmd", { metaKey: true }]])("%s+Z in its title brings a deleted event back, until something is typed; in another field it does not", async (_, held) => {
+    const app = await openedByItself();
+    await press("Delete");
+    const undo = () => screen.queryByRole("button", { name: "Undo" });
+    form().getByPlaceholderText("Add a guest by email").focus();
+    await key("z", held);
+    expect(undo()).not.toBeNull();
+    form().getByPlaceholderText("Title").focus();
+    await key("z");
+    // redo in most programs
+    await key("Z", { ...held, shiftKey: true });
+    // a letter in some layouts: AltGr comes as Ctrl and Alt
+    await key("z", { ...held, altKey: true });
+    await key("v", held);
+    expect(undo()).not.toBeNull();
+    await key("z", held);
+    expect(undo()).toBeNull();
+    expect(title()).toBe("Gym");
+    await press("Close");
+
+    await app.run(eventOpened, event());
+    await press("Edit");
+    await sent("Gym");
+    await press("Delete");
+    type("Gym with Kate");
+    form().getByPlaceholderText("Title").focus();
+    await key("z", held);
+    expect(undo()).not.toBeNull();
+  });
+
+  it("a held Enter does not save it", async () => {
+    await openedByItself();
+    await key("Escape");
+    const line = form().getByPlaceholderText("Title");
+    // false: the browser is told not to send the form
+    expect([fireEvent.keyDown(line, { key: "Enter", repeat: true }), fireEvent.keyDown(line, { key: "Enter" })]).toEqual([false, true]);
+    // a held letter is typed
+    expect(fireEvent.keyDown(line, { key: "a", repeat: true })).toBe(true);
+  });
 });

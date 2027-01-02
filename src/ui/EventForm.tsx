@@ -38,6 +38,7 @@ import { GuestsField } from "./GuestsField";
 import c from "./Check.module.css";
 import s from "./EventEditor.module.css";
 import { firstClick } from "./firstClick";
+import { useTitleKeys } from "./titleKeys";
 import { WaitingDrafts } from "./WaitingDrafts";
 import { DateField } from "./DateField";
 import { ChevronRight, Close } from "./icons";
@@ -240,6 +241,7 @@ export const EventForm = () => {
     editCancelled,
     deleteClicked,
   ]);
+  const titleKeys = useTitleKeys();
   if (!draft) return null;
 
   const isNew = !draft.id;
@@ -276,9 +278,10 @@ export const EventForm = () => {
           value={draft.title}
           onChange={(e) => change({ title: e.target.value })}
           placeholder={t.editor.titlePlaceholder}
+          onKeyDown={titleKeys}
           autoFocus
         />
-        <Button variant="ghost" icon {...firstClick(close)} aria-label={t.common.close}>
+        <Button variant="ghost" icon {...firstClick(close)} data-close="" aria-label={t.common.close}>
           <Close />
         </Button>
       </div>

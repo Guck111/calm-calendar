@@ -3,7 +3,7 @@
 // (here), Tab (focus.ts) and the other keys (the calendar asks `isCovered`).
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
-type Layer = { el: HTMLElement; onEscape: () => void };
+type Layer = { el: HTMLElement; onEscape: () => void; atBottom: boolean };
 
 const layers: Layer[] = [];
 
@@ -28,6 +28,18 @@ window.addEventListener("keydown", (e) => {
   if (!e.repeat) top.onEscape();
 });
 
+/** a window other than the card or the form of an event, which the calendar opens by itself, and the side panel under them */
+const isOther = ({ el, atBottom }: Layer): boolean => !atBottom && !el.matches("[data-event-card]");
+const listeners = new Set<(isOpen: boolean) => void>();
+/** one window may open the next: what is told is how it is once both are done */
+const tell = () => queueMicrotask(() => listeners.forEach((listener) => listener(layers.some(isOther))));
+/** whether another window is open, at once and each time one opens or closes, until the returned function is called */
+export const onOtherWindow = (listener: (isOpen: boolean) => void): (() => void) => {
+  listeners.add(listener);
+  listener(layers.some(isOther));
+  return () => void listeners.delete(listener);
+};
+
 /** each window has its place among the others in CSS; one opened from a higher one has to be drawn over it */
 const drawOver = (backdrop: HTMLElement, under: HTMLElement) => {
   const heightOf = (el: HTMLElement) => Number(getComputedStyle(el).zIndex);
@@ -37,14 +49,18 @@ const drawOver = (backdrop: HTMLElement, under: HTMLElement) => {
 /** Puts a window on the list until the returned function is called. `atBottom`: it is drawn under the other windows, also
  *  when it opens after them */
 export const openLayer = (el: HTMLElement, onEscape: () => void, atBottom = false): (() => void) => {
-  const layer = { el, onEscape };
+  const layer = { el, onEscape, atBottom };
   const under = topLayer()?.el;
   if (atBottom) layers.unshift(layer);
   else {
     layers.push(layer);
     if (under?.parentElement && el.parentElement) drawOver(el.parentElement, under.parentElement);
   }
-  return () => void layers.splice(layers.indexOf(layer), 1);
+  tell();
+  return () => {
+    layers.splice(layers.indexOf(layer), 1);
+    tell();
+  };
 };
 
 /** `content`: another one is another opening, as a new event in the window of a card: it comes on top again */
