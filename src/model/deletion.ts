@@ -14,7 +14,9 @@ import { draftStart, validDate } from "./event-draft";
 const isDay: Check<string> = (v): v is string => isText(v) && validDate(v);
 /** far numbers make no date */
 export const isMoment: Check<number> = (v): v is number => isNumber(v) && isNumber(new Date(v).getTime());
-export const isFromHere: Check<From> = either(fields({ day: isDay }), fields({ at: isMoment }));
+const isNone: Check<undefined> = (v): v is undefined => v === undefined;
+/** a day that is there is what is read, whatever else there is */
+export const isFromHere: Check<From> = either(fields({ day: isDay }), fields({ day: isNone, at: isMoment }));
 
 const isAddress = fields({
   calendarId: isText,

@@ -540,7 +540,7 @@ describe("the disk", () => {
     isOnline = false;
     await app.remove(app.find("Dentist"));
     const [[id, body]] = disk;
-    disk = new Map([["bad", JSON.stringify({ ...JSON.parse(body) as Json, id: "" })], [id, body]]);
+    disk = new Map([["bad", JSON.stringify({ ...JSON.parse(body) as Json, copies: [] })], [id, body]]);
     isOnline = true;
     expect((await start()).shown()).toEqual(["Lunch 10"]);
     expect(writes()).toEqual(["DELETE d of a@x"]);

@@ -108,9 +108,9 @@ const shownAs = (draft: EventDraft) => ({
   eventId: draft.id ?? draft.creation?.id,
 });
 
-/** "This and following" is not kept: of its many steps one line would tell nothing */
+/** "This and following" is not kept: of its many steps one line would tell nothing. Nor is a save that sends nothing */
 const keptSave = <T>(draft: EventDraft, scope: Scope, save: (written: Promise<void>) => Promise<T>, isRefused?: (result: T) => boolean): Promise<T> =>
-  (draft.recurringEventId && scope === "following" ? save(Promise.resolve()) : kept(shownAs(draft), save, isRefused));
+  ((draft.recurringEventId && scope === "following") || sendsNothing(draft, scope) ? save(Promise.resolve()) : kept(shownAs(draft), save, isRefused));
 
 const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> => {
   const { send } = write;

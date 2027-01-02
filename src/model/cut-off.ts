@@ -4,7 +4,7 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 import type { KeptChange } from "@/shared/api/kept-changes";
 import { writeMine } from "@/shared/api/mine";
-import { splitRef } from "@/shared/api/ref";
+import { eventKey, splitRef } from "@/shared/api/ref";
 import { noteCutOff } from "@/shared/api/write-queue";
 import { type Check, fields, isString, isText, maybe, oneOf } from "@/shared/lib/checks";
 import { logError } from "@/shared/lib/log";
@@ -27,8 +27,8 @@ const eraseFx = createEffect((ids: string[]) => writeMine([], ids));
 export const linesSeen = createEvent();
 const noteSeenFx = createEffect((changes: KeptChange[]) => writeMine(changes, []));
 
-/** several changes of one event are one line */
-const eventOf = ({ id, eventId }: KeptChange): string => eventId ?? id;
+/** Several changes of one event are one line. In another calendar an event of the same id may stand at another time */
+const eventOf = ({ id, calendarId, eventId }: KeptChange): string => eventKey(calendarId, eventId ?? id);
 const isOld = ({ change, leaves }: Found): boolean => !leaves && isOldLine(change.toldAt ?? Infinity);
 const leavesIf = (isOver: (one: Found) => boolean) => (found: Found[]): Found[] =>
   (found.some(isOver) ? found.map((one) => (isOver(one) ? { ...one, leaves: true } : one)) : found);

@@ -113,12 +113,13 @@ const cutOff = async (when: "before" | "after", press: (app: App) => Promise<unk
   await settle();
   return app;
 };
-/** what the next start tells once the calendars had their time; it never writes to Google */
+/** what the next start tells once the calendars had their time; it asks Google nothing and writes nothing there */
 const told = async (accounts?: string[]) => {
   writes = [];
+  mocks.google.mockClear();
   const app = await start(accounts);
   await settle(10_000);
-  expect(writes).toEqual([]);
+  expect(mocks.google).not.toHaveBeenCalled();
   return app;
 };
 const drag = (app: App) => app.save.moveEvent({ ...app.opened(), ...LATER });
@@ -129,14 +130,6 @@ const fresh = (app: App): EventDraft => {
 };
 const invited = { id: "e", calendarId: HOME, title: "Dentist", start: new Date(Date.UTC(2027, 0, 11, 15)), attendees: [{ email: ME, self: true }] } as CalendarEvent;
 const COPY: MeetingCopy = { id: "copy", calendarId: OFFICE };
-
-/** the same numbers each time (mulberry32) */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-  return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
-};
 
 /** each road of a change, and the title in the line */
 const ROADS: [string, (app: App) => Promise<unknown>, string][] = [
@@ -276,7 +269,9 @@ describe("the app ends before Google has answered", () => {
   });
 
   it("whatever was pressed and answered: each event with a change that had no answer has one line, and no other has", async () => {
-    const random = seeded(2027);
+    let state = 2027;
+    // the same numbers each time
+    const random = () => (state = (state * 48_271) % 2_147_483_647) / 2_147_483_647;
     for (let run = 0; run < 25; run++) {
       disk.clear();
       const names = ["A", "B", "C", "D"];
@@ -307,6 +302,27 @@ describe("the app ends before Google has answered", () => {
     expect(disk.size).toBe(1);
     // an account that is not in the list any more at a start
     expect((await told([ME])).lines()).toEqual([]);
+  });
+
+  it("events of the same id in two calendars have a line each, and the cross of one leaves the other", async () => {
+    google.office = [{ id: "e", summary: "Review", start: at(15), end: at(16) }];
+    await cutOff("before", (app) => Promise.all([drag(app), app.save.moveEvent({ ...app.opened({ title: "Review", calendarId: OFFICE, originalCalendarId: OFFICE }), ...LATER })]));
+    const app = await told();
+    expect(app.lines()).toEqual([expect.stringContaining("Dentist"), expect.stringContaining("Review")]);
+    await app.close();
+    expect(app.lines()).toEqual([expect.stringContaining("Review")]);
+  });
+
+  it("an all-day event is named by its day", async () => {
+    await cutOff("before", (app) => app.save.saveEditedEvent({ ...app.opened({ allDay: true }), startDate: "2027-01-12", endDate: "2027-01-12" }));
+    const app = await told();
+    expect(app.lines()).toEqual([expect.stringContaining(app.inWords({ day: "2027-01-12" }))]);
+  });
+
+  it("a form saved with nothing changed writes nothing", async () => {
+    const app = await start();
+    await app.save.saveEditedEvent(app.opened());
+    expect(mocks.mineWrite).not.toHaveBeenCalled();
   });
 
   it("'This and following' is not kept", async () => {
@@ -441,10 +457,14 @@ describe("the disk", () => {
     expect(mocks.mineWrite).not.toHaveBeenCalled();
   });
 
-  it("a damaged record is left out, the others are told of", async () => {
+  it.each([
+    ["a day that is none", { from: { day: "2027-02-31" } }],
+    ["a damaged day beside a time", { from: { day: null, at: 1 } }],
+    ["the id of another record", { from: {}, id: null }],
+  ])("a damaged record is left out, the others are told of: %s", async (_, damage) => {
     await cutOff("before", drag);
     const [[id, body]] = [...disk];
-    disk.set("bad", JSON.stringify({ ...(JSON.parse(body) as Json), id: "bad", from: { day: "2027-02-31" } }));
+disk.set("bad", JSON.stringify({ ...(JSON.parse(body) as Json), ...damage, ...("id" in damage ? { id } : {}) }));
     const app = await told();
     expect(app.lines()).toHaveLength(1);
     await settle();

@@ -21,9 +21,10 @@ export const readMine = async (): Promise<unknown[]> => {
   isShut = true;
   const read = await inTurn(mineRead);
   isShut = false;
-  return read.flatMap(([, body]) => {
+  return read.flatMap(([id, body]) => {
     try {
-      return [JSON.parse(body) as unknown];
+      // the id of the file and not of the text, which may be damaged: another record is never erased in its place
+      return [{ ...(JSON.parse(body) as object), id }];
     } catch {
       logError("a record of mine.db is damaged");
       return [];
