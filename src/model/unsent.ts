@@ -78,11 +78,9 @@ const $endedRows = combine({ ended: $ended, cutOff: $toldCutOff, lang: $lang, us
   ...ended.map((one) => ({ id: one.id, text: overText(one) })),
 ]);
 
-/** the row the bar tells in full */
-const $alone = combine($unsent, $endedRows, (unsent, rows) => (!unsent.length && rows.length === 1 ? rows[0] : null));
 const countOf = (n: number): string => new Intl.NumberFormat(locale).format(n);
 /** One that ended says why at once; more of them, or beside what waits, are counted */
-const $words = combine($unsent, $ended, $toldCutOff, $alone, (unsent, ended, cutOff, alone) => {
+const $words = combine($unsent, $ended, $toldCutOff, $endedRows, (unsent, ended, cutOff, rows) => {
   const refused = unsent.filter((row) => row.isRefused).map(({ title }) => title);
   const moved = ended.filter(({ over }) => over.why === "rescheduled").length;
   const counted = [
@@ -93,7 +91,7 @@ const $words = combine($unsent, $ended, $toldCutOff, $alone, (unsent, ended, cut
   const words: { unsent?: string; refused?: string; ended?: string } = {
     unsent: unsent.length ? t.unsent.notSent(countOf(unsent.length)) : undefined,
     refused: refused.length ? t.unsent.refusedNamed(namesOf(refused)) : undefined,
-    ended: alone?.text ?? (counted.join(". ") || undefined),
+    ended: !unsent.length && rows.length === 1 ? rows[0].text : counted.join(". ") || undefined,
   };
   return words;
 });
@@ -101,13 +99,9 @@ const $words = combine($unsent, $ended, $toldCutOff, $alone, (unsent, ended, cut
 /** The cross of the bar. It closes a cut-off change the bar tells in full, as the cross of its row does, and hides the bar
  *  with anything else: those rows stay in the list */
 export const barHidden = createEvent();
-sample({
-  clock: barHidden,
-  source: combine($toldCutOff, $alone, (cutOff, alone) => cutOff.filter(({ id }) => id === alone?.id).map(({ id }) => id)),
-  filter: (ids) => ids.length > 0,
-  fn: ([id]) => id,
-  target: lineClosed,
-});
+/** the cut-off change that is the only row */
+const $aloneCutOff = combine($unsent, $endedRows, $toldCutOff, (unsent, rows, cutOff) => (unsent.length + rows.length === 1 ? cutOff.map(({ id }) => id)[0] ?? null : null));
+sample({ clock: barHidden, source: $aloneCutOff, filter: Boolean, target: lineClosed });
 /** the rows that went wrong or are stuck; one that went through is no failure */
 const $troubles = combine($unsent, $ended, $toldCutOff, (unsent, ended, cutOff) =>
   [...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...[...cutOff, ...ended.filter(({ over }) => over.why !== "rescheduled")].map(({ id }) => ({ id, isFailed: true }))]);
