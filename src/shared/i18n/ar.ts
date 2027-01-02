@@ -477,7 +477,7 @@ export const ar: Dict = {
     deletedIn: (accounts: string) => `حُذف في ${accounts}`,
     show: "عرض",
     restore: "استعادة",
-    mayBeLost: (title: string, when: string) => `«${title}»، ${when}: أُغلق التطبيق قبل أن يرد Google. ربما لم يصل التغيير: تحقّق من التقويم قبل أن تجريه مرة أخرى`,
+    mayBeLost: (title: string, when: string) => `«${title}»، ${when}: ربما لم يصل هذا التغيير إلى Google. تحقّق من التقويم قبل أن تجريه مرة أخرى`,
     changesMayBeLost: (n: string) => `ربما لم تصل إلى Google: ${n}`,
   },
   sync: {

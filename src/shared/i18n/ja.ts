@@ -449,7 +449,7 @@ export const ja: Dict = {
     deletedIn: (accounts: string) => `${accounts} では削除済み`,
     show: "表示",
     restore: "元に戻す",
-    mayBeLost: (title: string, when: string) => `「${title}」、${when}: Google の応答前にアプリが終了しました。変更が届いていない可能性があります。もう一度変更する前にカレンダーをご確認ください`,
+    mayBeLost: (title: string, when: string) => `「${title}」、${when}: この変更は Google に届いていない可能性があります。もう一度変更する前にカレンダーをご確認ください`,
     changesMayBeLost: (n: string) => `Google に届いていない可能性: ${n}`,
   },
   sync: {

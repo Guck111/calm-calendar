@@ -53,7 +53,7 @@ it("names a change the end of the app cut off, and its row goes with its cross",
   await allSettled(readMineFx, { scope });
   renderIn(scope, <StateBar />);
   await act(async () => void vi.advanceTimersByTime(10_000));
-  expect(bar().textContent).toMatch(/^“Dentist”, .+: the app closed before Google answered\. The change may not have arrived: look in the calendar before you make it againShow$/);
+  expect(bar().textContent).toMatch(/^“Dentist”, .+: this change may not have reached Google\. Look in the calendar before you make it againShow$/);
   open();
   expect(list().getAttribute("aria-label")).toBe("Check in the calendar");
   await press(/^Close: “Dentist”/);

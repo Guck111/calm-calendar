@@ -469,7 +469,7 @@ export const en: Dict = {
     show: "Show",
     restore: "Restore",
     /** a change of an event the end of the app cut off */
-    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: the app closed before Google answered. The change may not have arrived: look in the calendar before you make it again`,
+    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: this change may not have reached Google. Look in the calendar before you make it again`,
     changesMayBeLost: (n: string) => `May not have reached Google: ${n}`,
   },
   sync: {

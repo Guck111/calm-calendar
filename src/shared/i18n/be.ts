@@ -530,7 +530,7 @@ export const be: Dict = {
     deletedIn: (accounts: string) => `Выдалена ў ${accounts}`,
     show: "Паказаць",
     restore: "Вярнуць",
-    mayBeLost: (title: string, when: string) => `«${title}», ${when}: праграма закрылася раней, чым Google адказаў. Змена магла не дайсці: паглядзіце ў календары, перш чым рабіць яе зноў`,
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: змена магла не дайсці да Google. Паглядзіце ў календары, перш чым рабіць яе зноў`,
     changesMayBeLost: (n: string) => `Магло не дайсці да Google: ${n}`,
   },
   sync: {

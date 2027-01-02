@@ -457,7 +457,7 @@ export const hi: Dict = {
     deletedIn: (accounts: string) => `${accounts} में हटाया गया`,
     show: "दिखाएँ",
     restore: "वापस लाएँ",
-    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: Google के जवाब से पहले ऐप बंद हो गया। हो सकता है बदलाव न पहुँचा हो: इसे फिर से करने से पहले कैलेंडर में देख लें`,
+    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: हो सकता है यह बदलाव Google तक न पहुँचा हो। इसे फिर से करने से पहले कैलेंडर में देख लें`,
     changesMayBeLost: (n: string) => `शायद Google तक नहीं पहुँचे: ${n}`,
   },
   sync: {

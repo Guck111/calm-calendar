@@ -2,7 +2,7 @@
 // cannot be told for certain, so the person is told of each and makes it again or not. The app itself compares and sends
 // nothing.
 import { createEffect, createEvent, createStore, sample } from "effector";
-import type { KeptChange } from "@/shared/api/kept-changes";
+import { type KeptChange, pendingOf } from "@/shared/api/kept-changes";
 import { writeMine } from "@/shared/api/mine";
 import { eventKey, splitRef } from "@/shared/api/ref";
 import { noteCutOff } from "@/shared/api/write-queue";
@@ -55,6 +55,9 @@ sample({
 const $toErase = $found.map((found) => found.filter(({ leaves }) => leaves).map(({ change }) => change.id));
 // what the disk refused is erased later, with the deletions
 sample({ clock: [lineClosed, accountsLeft, erasedAgain], source: $toErase, filter: (ids) => ids.length > 0, target: eraseFx });
+
+// a change still on its way too: with the sign-out nothing of the account stays
+sample({ clock: accountsLeft.map(pendingOf).filter({ fn: (ids) => ids.length > 0 }), target: eraseFx });
 
 /** nobody can read them */
 const damaged = foundAny

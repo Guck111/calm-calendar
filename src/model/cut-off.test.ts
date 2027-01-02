@@ -173,7 +173,7 @@ describe("the app ends before Google has answered", () => {
     await cutOff("before", drag);
     const app = await told();
     const [line] = app.lines();
-    expect(line).toMatch(/^«Dentist», .+: приложение закрылось раньше ответа Google\. Изменение могло не дойти: посмотрите в календаре/);
+    expect(line).toMatch(/^«Dentist», .+: изменение могло не дойти до Google\. Посмотрите в календаре/);
     expect(line).toContain(app.inWords({ at: Date.parse(at(17).dateTime) }));
     expect(app.words()).toEqual({ unsent: undefined, refused: undefined, ended: line });
   });
@@ -497,16 +497,38 @@ describe("Quit in the tray", () => {
 });
 
 describe("the disk", () => {
-  it("has the change before Google is asked", async () => {
+  it("has the change before Google is asked, however slow it is", async () => {
     const app = await start();
-    let size = 0;
-    const real = mocks.google.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
-    mocks.google.mockImplementation((...args: unknown[]) => {
-      size = disk.size;
-      return real(...args);
-    });
+    const write = mocks.mineWrite.getMockImplementation() as (...args: unknown[]) => Promise<void>;
+    let release = () => {};
+    mocks.mineWrite.mockImplementationOnce((...args: unknown[]) => new Promise<void>((done) => void (release = done)).then(() => write(...args)));
+    const dragged = drag(app);
+    await settle(1_000);
+    expect(mocks.google).not.toHaveBeenCalled();
+    release();
+    await dragged;
+    expect(writes).toEqual(["me@x PATCH home/e start,end"]);
+  });
+
+  it("keeps nothing of an account signed out of while its change is on its way, and the others stay", async () => {
+    google.office = [{ id: "w", summary: "Review", start: at(15), end: at(16) }];
+    const app = await cutOff("before", (one) => Promise.all([drag(one), one.save.moveEvent({ ...one.opened({ id: "w", title: "Review", calendarId: OFFICE, originalCalendarId: OFFICE }), id: "w", ...LATER })]));
+    expect(disk.size).toBe(2);
+    await app.signOut(ME);
+    await settle();
+    expect([...disk.values()]).toEqual([expect.stringContaining("Review")]);
+    mocks.mineWrite.mockClear();
+    await app.signOut("nobody@x");
+    expect(mocks.mineWrite).not.toHaveBeenCalled();
+  });
+
+  it("has nothing left to erase for an account whose changes have their answers", async () => {
+    const app = await start();
     await drag(app);
-    expect(size).toBe(1);
+    await settle();
+    mocks.mineWrite.mockClear();
+    await app.signOut(ME);
+    expect(mocks.mineWrite).not.toHaveBeenCalled();
   });
 
   it.each(["read", "write"] as const)("that cannot be used (%s) does not stop the change", async (what) => {

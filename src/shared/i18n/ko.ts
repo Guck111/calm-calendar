@@ -453,7 +453,7 @@ export const ko: Dict = {
     deletedIn: (accounts: string) => `${accounts}에서 삭제됨`,
     show: "보기",
     restore: "복원",
-    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: Google이 응답하기 전에 앱이 종료되었습니다. 변경 내용이 전달되지 않았을 수 있습니다. 다시 변경하기 전에 캘린더를 확인하세요`,
+    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: 이 변경 내용이 Google에 전달되지 않았을 수 있습니다. 다시 변경하기 전에 캘린더를 확인하세요`,
     changesMayBeLost: (n: string) => `Google에 전달되지 않았을 수 있음: ${n}`,
   },
   sync: {

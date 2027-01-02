@@ -482,7 +482,7 @@ export const uk: Dict = {
     deletedIn: (accounts: string) => `Видалено в ${accounts}`,
     show: "Показати",
     restore: "Повернути",
-    mayBeLost: (title: string, when: string) => `«${title}», ${when}: застосунок закрився раніше, ніж Google відповів. Зміна могла не дійти: подивіться в календарі, перш ніж робити її знову`,
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: зміна могла не дійти до Google. Подивіться в календарі, перш ніж робити її знову`,
     changesMayBeLost: (n: string) => `Могло не дійти до Google: ${n}`,
   },
   sync: {

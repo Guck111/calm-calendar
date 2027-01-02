@@ -447,7 +447,7 @@ export const zh: Dict = {
     deletedIn: (accounts: string) => `已在 ${accounts} 中删除`,
     show: "显示",
     restore: "恢复",
-    mayBeLost: (title: string, when: string) => `“${title}”，${when}：应用在 Google 回应之前已关闭。更改可能未送达，再次更改前请先查看日历`,
+    mayBeLost: (title: string, when: string) => `“${title}”，${when}：此更改可能未送达 Google。再次更改前请先查看日历`,
     changesMayBeLost: (n: string) => `可能未送达 Google：${n}`,
   },
   sync: {

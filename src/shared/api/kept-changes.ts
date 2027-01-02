@@ -11,15 +11,23 @@ import { splitRef } from "./ref";
 export type KeptChange = { id: string; kind: "change"; title: string; from: From; calendarId: string; eventId?: string; toldAt?: number };
 type Asked = Omit<KeptChange, "id" | "kind" | "toldAt">;
 
+/** the records of this run that are still on the disk, with their accounts */
+const pending = new Map<string, string>();
+/** of the accounts that are signed out */
+export const pendingOf = (hasLeft: (account: string) => boolean): string[] => [...pending].flatMap(([id, account]) => (hasLeft(account) ? [id] : []));
+
 /** @param send gets the promise to wait for before its first request, so that it takes its place in the queue at once.
  *  Without the file the change goes as if there were none
  *  @param isRefused whether a part of it was refused, though nothing was thrown */
 export const kept = async <T>(asked: Asked, send: (written: Promise<void>) => Promise<T>, isRefused?: (result: T) => boolean): Promise<T> => {
-  if (isMineShut() || splitRef(asked.calendarId).account === DEMO) return send(Promise.resolve());
+  const { account } = splitRef(asked.calendarId);
+  if (isMineShut() || account === DEMO) return send(Promise.resolve());
   const change: KeptChange = { ...asked, id: crypto.randomUUID(), kind: "change" };
+  pending.set(change.id, account);
   const answered = (isBad: boolean) => {
     // the windows are gone from the screen: nobody reads why it was refused, so the next start tells
     if (isBad && isQuitting()) return;
+    pending.delete(change.id);
     // one that is not erased gives a needless line at the next start, and nothing else
     void writeMine([], [change.id]).catch(() => {});
   };

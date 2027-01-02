@@ -462,7 +462,7 @@ export const es: Dict = {
     deletedIn: (accounts: string) => `Eliminado en ${accounts}`,
     show: "Mostrar",
     restore: "Restaurar",
-    mayBeLost: (title: string, when: string) => `«${title}», ${when}: la aplicación se cerró antes de que Google respondiera. Es posible que el cambio no haya llegado: míralo en el calendario antes de volver a hacerlo`,
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: es posible que este cambio no haya llegado a Google. Míralo en el calendario antes de volver a hacerlo`,
     changesMayBeLost: (n: string) => `Es posible que no hayan llegado a Google: ${n}`,
   },
   sync: {
