@@ -306,7 +306,10 @@ test("Ctrl+Enter in the widget while an event is typed: nothing typed is replace
   await expect(title).toHaveValue("Haircut");
   await expect(title).toBeFocused();
   await send("Shopping 20:00");
-  // beside the form
+  // beside the form, once it was changed
+  await main.mouse.dblclick(5, 5);
+  await expect(title).toHaveValue("Haircut");
+  await title.fill("Haircut at Ola's");
   await main.mouse.dblclick(5, 5);
   await expect(title).toHaveValue("Shopping");
   await expect(title).toBeFocused();

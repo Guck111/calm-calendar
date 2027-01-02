@@ -39,7 +39,9 @@ const $next = combine($waitingDrafts, $formOpen, $isHeldBack, ([first = null], i
 const opensByItself = $next.updates.filterMap((draft) => draft ?? undefined);
 sample({ clock: opensByItself, target: draftOpened });
 
-const $openedByItself = createStore<EventDraft | null>(null).on(opensByItself, (_, draft) => draft);
-/** The form opened by itself, and nothing was changed in it: a key or a click may be for what was there before, so only
- *  its × closes it. A changed draft is another object */
-export const $isUntouched = combine($draft, $openedByItself, (draft, opened) => draft === opened);
+/** The draft of a form that opened by itself, while nothing is changed in it: a changed one is another object */
+const $unchanged = createStore<EventDraft | null>(null)
+  .on(opensByItself, (_, draft) => draft)
+  .on($draft, (unchanged, draft) => (draft === unchanged ? unchanged : null));
+/** a key or a click may be for what was there before the form: only its × closes it */
+export const $isUntouched = $unchanged.map((draft) => draft !== null);
