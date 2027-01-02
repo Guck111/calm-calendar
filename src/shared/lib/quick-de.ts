@@ -2,6 +2,18 @@
 import { makeEuParser } from "./quick-eu";
 import { monthsOf } from "./quick-words";
 
+/** from Monday */
+export const DE_WEEKDAYS = [
+  "mo(?:ntag)?\\.?",
+  "di(?:enstag)?\\.?",
+  "mi(?:ttwoch)?\\.?",
+  "do(?:nnerstag)?\\.?",
+  "fr(?:eitag)?\\.?",
+  "sa(?:mstag)?\\.?|sonnabend",
+  // «so» without a period is a regular word
+  "sonntag|so\\.",
+];
+
 export const parseQuickDe = makeEuParser({
   today: "heute",
   // «heute Morgen» is this morning, not "tomorrow"
@@ -27,16 +39,7 @@ export const parseQuickDe = makeEuParser({
   ]),
   onDate: "am",
   numericDate: "dot",
-  weekdays: [
-    "mo(?:ntag)?\\.?",
-    "di(?:enstag)?\\.?",
-    "mi(?:ttwoch)?\\.?",
-    "do(?:nnerstag)?\\.?",
-    "fr(?:eitag)?\\.?",
-    "sa(?:mstag)?\\.?|sonnabend",
-    // «so» without a period is a regular word
-    "sonntag|so\\.",
-  ],
+  weekdays: DE_WEEKDAYS,
   on: "am|diesen|kommenden",
   nextBefore: "n[äa]chste[nrms]?",
   at: "um",

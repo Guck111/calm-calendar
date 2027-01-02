@@ -4,6 +4,9 @@ import { monthsOf } from "./quick-words";
 
 const APOS = "['’]";
 
+/** from Monday */
+export const FR_WEEKDAYS = ["lun(?:di)?", "mar(?:di)?", "mer(?:credi)?", "jeu(?:di)?", "ven(?:dredi)?", "sam(?:edi)?", "dim(?:anche)?"];
+
 export const parseQuickFr = makeEuParser({
   today: `aujourd${APOS}hui|auj`,
   tomorrow: "demain",
@@ -29,7 +32,7 @@ export const parseQuickFr = makeEuParser({
   ordinal: "er|re|e",
   onDate: "le",
   numericDate: "slash",
-  weekdays: ["lun(?:di)?", "mar(?:di)?", "mer(?:credi)?", "jeu(?:di)?", "ven(?:dredi)?", "sam(?:edi)?", "dim(?:anche)?"],
+  weekdays: FR_WEEKDAYS,
   on: "le|ce",
   nextAfter: "prochain",
   at: "à|a",

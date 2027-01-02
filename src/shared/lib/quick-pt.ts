@@ -10,6 +10,21 @@ const FEIRA = "(?:[-\\s]feira)?";
 const HS = "\\s*hr?s";
 const NOT_AFTER_LENGTH = `(?<!(?<!(?:das|desde(?:\\s+[àa]s)?)\\s+|[\\d:.])(?:0?\\d|1[0-2]|2[4-9]|[3-9]\\d)${HS}\\s+)`;
 
+/** «dia» of a date, not of «todo dia» */
+export const PT_DATE_WORD = "(?:n?o\\s+)?(?<!(?:meio|bom|primeiro|último|todo(?:\\s+o)?)[-\\s])dia";
+
+/** from Monday */
+export const PT_WEEKDAYS = [
+  `seg(?:unda)?${FEIRA}`,
+  // a bare «ter» is the verb, so only «terça», «ter.» beside a time or at the start of the phrase
+  `ter[çc]a${FEIRA}|ter(?=\\.[,\\s${GAP}${BREAK}]*(?:(?:[àa]s?|das?|de(?:sde)?|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
+  `qua(?:rta)?${FEIRA}`,
+  `qui(?:nta)?${FEIRA}`,
+  `sex(?:ta)?${FEIRA}`,
+  "s[áa]b(?:ado)?",
+  "dom(?:ingo)?",
+];
+
 export const parseQuickPt = makeEuParser({
   today: "hoje",
   tomorrow: AMANHA,
@@ -34,18 +49,9 @@ export const parseQuickPt = makeEuParser({
   ]),
   of: "de",
   // not «ao meio-dia 14 de novembro», nor «último dia 14»
-  onDate: "(?:n?o\\s+)?(?<!(?:meio|bom|primeiro|último|todo(?:\\s+o)?)[-\\s])dia|em",
+  onDate: `${PT_DATE_WORD}|em`,
   numericDate: "slash",
-  weekdays: [
-    `seg(?:unda)?${FEIRA}`,
-    // a bare «ter» is the verb, so only «terça», «ter.» beside a time or at the start of the phrase
-    `ter[çc]a${FEIRA}|ter(?=\\.[,\\s${GAP}${BREAK}]*(?:(?:[àa]s?|das?|de(?:sde)?|entre)(?:\\s+[àa]s)?\\s+)?\\d)|(?<=^\\s*|\\d\\s*(?:h|hs|hrs|horas?)?\\s+)ter(?=\\.)`,
-    `qua(?:rta)?${FEIRA}`,
-    `qui(?:nta)?${FEIRA}`,
-    `sex(?:ta)?${FEIRA}`,
-    "s[áa]b(?:ado)?",
-    "dom(?:ingo)?",
-  ],
+  weekdays: PT_WEEKDAYS,
   on: "na|no|nesta|neste|esta|este",
   nextBefore: "pr[óo]xim[oa]",
   nextAfter: "que\\s+vem",
