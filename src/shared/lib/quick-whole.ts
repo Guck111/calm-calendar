@@ -33,7 +33,7 @@ const HOURS: Record<PartOfDay, [from: number, to: number, add: number][]> = {
 };
 
 const hourOf = (said: number, part: PartOfDay | undefined): number | undefined => {
-  if (!part) return said < 24 ? said : undefined;
+  if (!part) return said;
   const fits = HOURS[part].find(([from, to]) => said >= from && said <= to);
   return fits && said + fits[2];
 };
@@ -73,6 +73,8 @@ const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (f
   return { from, to, day: "", h: moment.getHours(), m: moment.getMinutes(), moment };
 };
 
+const lengthOf = ({ from, to }: Expression): number => to - from;
+
 /** The longest one: «в 7 часов вечером» and not «в 7 часов». Another one beside it has words of a time, see hasTimeWords */
 const expressionIn = (text: string, words: WholeWords, now: Date, lang: Lang): Expression | undefined =>
   [
@@ -80,7 +82,7 @@ const expressionIn = (text: string, words: WholeWords, now: Date, lang: Lang): E
     ...[...text.matchAll(pattern(words.fromNow, lang))].map(fromNowIn(words, text, now, lang)),
   ]
     .filter((found) => found !== null)
-    .sort((a, b) => b.to - b.from - (a.to - a.from))[0];
+    .sort((a, b) => lengthOf(b) - lengthOf(a))[0];
 
 const TAG = /(?:^|\s)[#@]\S+/gu;
 
@@ -90,8 +92,8 @@ export const withoutTags = (text: string): string => text.replace(TAG, (tag) => 
 /** the tags inside a piece that is taken out of a phrase: «завтра вечером #работа в 8» */
 export const tagsOf = (piece: string): string => (piece.match(TAG) ?? []).join("");
 
-const replaced = (text: string, { from, to, day }: Expression, clock: string): string =>
-  [text.slice(0, from), day, clock, tagsOf(text.slice(from, to)), text.slice(to).replace(MARK_AFTER, "")].map((piece) => piece.trim()).filter(Boolean).join(" ");
+const replaced = (text: string, { from, to, day }: Expression, clock?: string): string =>
+  [text.slice(0, from), day, clock, tagsOf(text.slice(from, to)), text.slice(to).replace(MARK_AFTER, "")].join(" ");
 
 /** Whether the phrase names a day, also when it is today: tomorrow the same Wednesday would be another day */
 const namesDay = (phrase: string, today: RegExp, now: Date, read: Read): boolean =>
@@ -100,7 +102,7 @@ const namesDay = (phrase: string, today: RegExp, now: Date, read: Read): boolean
 
 /** Words of another time: a part of the day, "pm", "in 30 min", a number after "at" */
 const hasTimeWords = (text: string, words: WholeWords, lang: Lang): boolean =>
-  pattern([...words.parts.map(([said]) => said), words.otherTime, words.fromNow, `(?:${words.beforeHour})\\s+\\d+`].filter(Boolean).join("|"), lang).test(withoutTags(text));
+  pattern([...words.parts.map(([said]) => said), words.otherTime, words.fromNow, words.beforeHour && `(?:${words.beforeHour})\\s+\\d+`].filter(Boolean).join("|"), lang).test(withoutTags(text));
 
 const clockOf = ({ h, m }: Expression): string => [h, m].map((n) => String(n).padStart(2, "0")).join(":");
 
@@ -112,7 +114,7 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const one = expressionIn(withoutTags(text), words, now, lang);
   if (!one) return null;
 
-  const rest = replaced(text, one, "");
+  const rest = replaced(text, one);
   const bare = read(rest);
   // a number in the title may be an hour that nobody marked, and a day in it is the second one
   const isOnlyTime = bare.allDay && !hasTimeWords(rest, words, lang) && !/\d/u.test(bare.title) && read(bare.title).title === bare.title;
