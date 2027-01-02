@@ -265,6 +265,76 @@ describe("a change against the period before", () => {
   });
 });
 
+describe("today", () => {
+  const overview = async (lang: Lang = "en") => renderOverview(await loadOverview(env.DB, TODAY, "1"), at("overview", lang, "1"));
+  const errors = async (lang: Lang = "en") => renderErrors(await loadErrors(env.DB, TODAY, "1", null), at("errors", lang, "1"));
+
+  it.each([
+    ["ru", ["Сегодня", "7 дней", "30 дней", "с 01.10.2026"]],
+    ["en", ["Today", "7 days", "30 days", "since 01.10.2026"]],
+  ] as const)("is offered first in the periods of every section, in %s", async (lang, names) => {
+    await seedFiveInstalls();
+    const pages = [
+      await overview(lang),
+      await errors(lang),
+      renderService(await loadService(env.DB, TODAY, "1"), at("service", lang, "1")),
+      renderLook(await loadLook(env.DB, TODAY, "1"), at("look", lang, "1")),
+    ];
+    for (const html of pages) {
+      const menu = /class="periods"[^>]*>([^]*?)<\/nav>/.exec(html)?.[1] ?? "";
+      expect(Array.from(menu.matchAll(/>([^<]+)<\/a>/g), (m) => m[1])).toEqual(names);
+      expect(menu).toContain(`aria-current="page">${names[0]}</a>`);
+    }
+  });
+
+  it.each([
+    ["ru", "Только сегодня: сутки по UTC ещё не кончились.", "Сегодня неполный день, а вчера посчитано целиком."],
+    ["en", "Today only: the UTC day is not over yet.", "Today is not over, while the day before counts in full."],
+  ] as const)("says in %s that the day is still going on, and that the comparison is with a whole day", async (lang, going, compared) => {
+    await seedFiveInstalls();
+    for (const html of [await overview(lang), await errors(lang)]) {
+      expect(text(html)).toContain(going);
+      expect(text(html)).toContain(compared);
+      expect(text(html)).not.toContain("30.11.2026 по 30.11.2026");
+      expect(text(html)).not.toContain("30.11.2026 to 30.11.2026");
+    }
+    const month = text(renderOverview(await loadOverview(env.DB, TODAY, "30"), at("overview", lang, "30")));
+    expect(month).not.toContain(going);
+    expect(month).not.toContain(compared);
+  });
+
+  it("names the day before by its date alone in the tooltip of a change", async () => {
+    await seedFiveInstalls();
+    const html = await overview();
+    expect(text(html)).toContain("Active installs 2 +1");
+    expect(tips(html)).toContain("29.11.2026: 1");
+    expect(tips(html).filter((tip) => tip.includes("29.11.2026 to"))).toEqual([]);
+  });
+
+  it.each([
+    ["ru", "Сравнения со вчерашним днём нет: данные хранятся с 30.11.2026.", "Сегодня неполный день"],
+    ["en", "No comparison with the day before: data is kept since 30.11.2026.", "Today is not over"],
+  ] as const)("says in %s why there is no comparison on the first day kept, and nothing about the day before", async (lang, why, compared) => {
+    await seed([{ install: "a", name: "app_started", day: TODAY }]);
+    for (const html of [await overview(lang), await errors(lang)]) {
+      expect(text(html)).toContain(why);
+      expect(text(html)).not.toContain(compared);
+    }
+  });
+
+  it("has no stickiness, which a single day cannot tell", async () => {
+    await seedFiveInstalls();
+    expect(text(await overview())).not.toContain("Stickiness");
+    expect(text(renderOverview(await loadOverview(env.DB, TODAY, "7"), at("overview", "en", "7")))).toContain("Stickiness");
+  });
+
+  it("is among the periods the retention note gives 12 weeks", async () => {
+    await seedFiveInstalls();
+    expect(text(await overview("en"))).toContain("For today, 7 and 30 days the table shows the last 12 weeks.");
+    expect(text(await overview("ru"))).toContain("За сегодня, 7 и 30 дней таблица показывает последние 12 недель.");
+  });
+});
+
 describe("overview", () => {
   async function page(period: Period = "30", lang: Lang = "en"): Promise<string> {
     await seedFiveInstalls();

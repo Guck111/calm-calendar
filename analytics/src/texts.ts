@@ -23,9 +23,13 @@ export interface Texts {
   menu: { label: string; overview: string; errors: string; service: string; look: string };
   periods: {
     label: string;
+    today: string;
     days: (days: number) => string;
     since: (day: string) => string;
     window: (from: string, to: string) => string;
+    todayWindow: string;
+    /** under the tiles of today */
+    todayCompared: string;
     previous: (from: string, to: string, value: string) => string;
     day: (day: string, value: string) => string;
     noComparison: (days: number, firstDay: string) => string;
@@ -167,12 +171,15 @@ const ru: Texts = {
   menu: { label: "Разделы", overview: "Обзор", errors: "Ошибки", service: "Служебное", look: "Внешний вид" },
   periods: {
     label: "Период",
+    today: "Сегодня",
     days: (days) => `${days} дней`,
     since: (day) => `с ${dmy(day)}`,
     window: (from, to) => `С ${dmy(from)} по ${dmy(to)}.`,
+    todayWindow: "Только сегодня: сутки по UTC ещё не кончились.",
+    todayCompared: "Сегодня неполный день, а вчера посчитано целиком.",
     previous: (from, to, value) => `С ${dmy(from)} по ${dmy(to)}: ${value}`,
     day: (day, value) => `${dmy(day)}: ${value}`,
-    noComparison: (days, firstDay) => `Сравнения с предыдущими ${days} днями нет: данные хранятся с ${dmy(firstDay)}.`,
+    noComparison: (days, firstDay) => `Сравнения ${days === 1 ? "со вчерашним днём" : `с предыдущими ${days} днями`} нет: данные хранятся с ${dmy(firstDay)}.`,
     points: "п. п.",
   },
   duration: { day: "д", hour: "ч", minute: "мин", second: "с" },
@@ -204,7 +211,7 @@ const ru: Texts = {
   },
   retention: {
     title: "Остаются после первого запуска",
-    note: (from) => `Установки, впервые запущенные с ${dmy(from)}, по неделе первого запуска. За 7 и 30 дней таблица показывает последние 12 недель. Доля тех, у кого день N уже закончился и кто был замечен в этот день или позже.`,
+    note: (from) => `Установки, впервые запущенные с ${dmy(from)}, по неделе первого запуска. За сегодня, 7 и 30 дней таблица показывает последние 12 недель. Доля тех, у кого день N уже закончился и кто был замечен в этот день или позже.`,
     week: "Неделя",
     day1: "1 день",
     day7: "7 дней",
@@ -529,12 +536,15 @@ const en: Texts = {
   menu: { label: "Sections", overview: "Overview", errors: "Errors", service: "Service", look: "Appearance" },
   periods: {
     label: "Period",
+    today: "Today",
     days: (days) => `${days} days`,
     since: (day) => `since ${dmy(day)}`,
     window: (from, to) => `From ${dmy(from)} to ${dmy(to)}.`,
+    todayWindow: "Today only: the UTC day is not over yet.",
+    todayCompared: "Today is not over, while the day before counts in full.",
     previous: (from, to, value) => `${dmy(from)} to ${dmy(to)}: ${value}`,
     day: (day, value) => `${dmy(day)}: ${value}`,
-    noComparison: (days, firstDay) => `No comparison with the ${days} days before: data is kept since ${dmy(firstDay)}.`,
+    noComparison: (days, firstDay) => `No comparison with ${days === 1 ? "the day before" : `the ${days} days before`}: data is kept since ${dmy(firstDay)}.`,
     points: "pp",
   },
   duration: { day: "d", hour: "h", minute: "min", second: "s" },
@@ -566,7 +576,7 @@ const en: Texts = {
   },
   retention: {
     title: "Still active after the first launch",
-    note: (from) => `Installs first launched since ${dmy(from)}, by the week of their first launch. For 7 and 30 days the table shows the last 12 weeks. Share of those whose day N is over that were seen on that day or later.`,
+    note: (from) => `Installs first launched since ${dmy(from)}, by the week of their first launch. For today, 7 and 30 days the table shows the last 12 weeks. Share of those whose day N is over that were seen on that day or later.`,
     week: "Week",
     day1: "1 day",
     day7: "7 days",
