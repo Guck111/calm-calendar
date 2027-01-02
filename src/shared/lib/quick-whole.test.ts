@@ -33,6 +33,8 @@ describe("quick add: an hour with its part of the day", () => {
     ["ru", "6 ноября в 3 часа дня врач на 2 часа", "Врач", at(6, 15), at(6, 17)],
     ["ru", "вечером в 7 кино", "Кино", at(4, 19)],
     ["ru", "утром в 9 врач", "Врач", at(5, 9)],
+    ["ru", "завтра в 19 часов вечера кино", "Кино", at(5, 19)],
+    ["ru", "завтра в 23 часа ночи поезд", "Поезд", at(5, 23)],
     ["uk", "завтра о 3 годині дня лікар", "Лікар", at(5, 15)],
     ["uk", "завтра ввечері о 7 кіно", "Кіно", at(5, 19)],
     ["uk", "завтра вранці о 9 лікар", "Лікар", at(5, 9)],
@@ -80,6 +82,8 @@ describe("quick add: an hour with its part of the day", () => {
     ["en", "at 7 this evening: dinner", "Dinner", at(4, 19)],
     ["ru", "ужин завтра в 7 часов вечера.", "Ужин", at(5, 19)],
     ["en", "call in 30 min.", "Call", at(4, 10, 30)],
+    ["en", "call in 30 min!!", "Call", at(4, 10, 30)],
+    ["en", "at 7 this evening dinner: Ola", "Dinner: Ola", at(4, 19)],
     ["ru", "через час. Позвонить Оле", "Позвонить Оле", at(4, 11)],
   ])("%s: «%s» loses the mark after the time", (...phrase) => isRead(phrase));
 
@@ -89,6 +93,16 @@ describe("quick add: an hour with its part of the day", () => {
       title: "Кино", start: at(5, 17), calendarId: "own", location: "Зал в 7",
     });
   });
+});
+
+it("quick add: a number in the name of a calendar that begins the phrase is no time", () => {
+  const calendars = [{ id: "room", name: "Room5" }];
+  expect(parseQuick("#Room5 call in 30 min", now, calendars, "en")).toMatchObject({ title: "Call", start: at(4, 10, 30), calendarId: "room" });
+});
+
+it("quick add: an hour that begins this minute is still ahead", () => {
+  const ten = new Date(2026, 10, 4, 10);
+  expect(read("en", "call this morning at 10", ten)).toMatchObject({ title: "Call", start: ten, allDay: false });
 });
 
 it("quick add: a calendar and a place inside a time expression are kept", () => {
@@ -134,6 +148,8 @@ describe("quick add: a time counted from now", () => {
     ["hi", "30 मिनट बाद कॉल", "कॉल", at(4, 10, 30)],
     ["bn", "৩০ মিনিট পরে কল", "কল", at(4, 10, 30)],
     ["ja", "30分後に電話", "電話", at(4, 10, 30)],
+    ["ja", "三十分後に電話", "電話", at(4, 10, 30)],
+    ["en", "e-mail Ola in 30 min", "E-mail Ola", at(4, 10, 30)],
     ["zh", "两个小时后打电话", "打电话", at(4, 12)],
     ["zh", "半小时后 打电话", "打电话", at(4, 10, 30)],
     // a meal is no part of the day
@@ -209,6 +225,9 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["en", "friday night at 12 party", at(6, 12), false],
     // the words after the hour begin a name
     ["en", "tomorrow at 10 at Night Market with Ann", at(5, 10), false],
+    // no such hour
+    ["ru", "завтра в 24 часа поезд", at(5, 0), true],
+    ["ru", "завтра в 25 часов поезд", at(5, 0), true],
     // already past
     ["ru", "сегодня в 2 часа ночи поезд", at(4, 0), true],
     // minutes in words
