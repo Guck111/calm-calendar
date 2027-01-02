@@ -570,7 +570,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The server knows every event the app sends. Auto: `src-tauri/src/telemetry/catalog.rs` "the_server_knows_every_event_and_value_the_app_sends".
 - How a pending delete met a changed series is counted, with nothing of the event. Auto: `src/model/deletions-send.test.ts` "count a deletion that met a series changed since, with nothing of the event", `src-tauri/src/telemetry/catalog.rs` "a_pending_deletion_tells_only_how_a_changed_series_met_it".
 - The statistics tell the preview from activity on accounts: closing the card and the first action in the examples, nothing as events or tasks; the dashboard shows how many of the period signed in later. Auto: `src/shared/telemetry/track.test.ts` "distinguishes preview use from account activity and sends no event details", `analytics/test/queries.test.ts` "counts the demo tried in the chosen period only, from its first day to today", `analytics/test/queries.test.ts` "splits installs that tried the demo after dismissing the card by their first subsequent sign-in".
-- Damaged settings never turn statistics on, nor show titles hidden in notifications. Auto: `src-tauri/src/config.rs` "a_damaged_settings_file_never_turns_statistics_on_nor_shows_hidden_titles".
+- A damaged value in the settings never turns statistics on, nor shows titles hidden in notifications; a settings file damaged as a whole does neither. Auto: `src-tauri/src/config.rs` "a_damaged_settings_file_never_turns_statistics_on_nor_shows_hidden_titles".
 - A test build sends no statistics. Claude: built without the statistics key, no request to the statistics host.
 - The statistics server gets the release's batches. User: the dashboard after the release.
 

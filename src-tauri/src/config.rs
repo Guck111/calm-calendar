@@ -259,16 +259,14 @@ fn read<T: Saved>(dir: &Path) -> Result<T> {
 
 /// Every value that can be read stays, a name that is not known is passed over
 fn readable<T: Saved>(text: &[u8]) -> T {
-    let Ok(entries) = serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(text) else { return T::lost() };
+    let Ok(mut entries) = serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(text) else { return T::lost() };
     let lost = serde_json::to_value(T::lost()).unwrap_or_default();
-    entries.into_iter().fold(T::default(), |kept, (name, value)| {
-        let with = |value| {
-            let mut all = serde_json::to_value(&kept).ok()?;
-            all[&name] = value;
-            serde_json::from_value(all).ok()
-        };
-        with(value).or_else(|| with(lost[&name].clone())).unwrap_or(kept)
-    })
+    for (name, value) in &mut entries {
+        if serde_json::from_value::<T>(serde_json::json!({ name: &*value })).is_err() {
+            *value = lost[name].clone();
+        }
+    }
+    serde_json::from_value(entries.into()).unwrap_or_else(|_| T::lost())
 }
 
 /// Reads the settings, changes them and writes them back under one lock: two settings changed at once are both kept.
@@ -285,6 +283,7 @@ fn update<T: Saved>(dir: &Path, change: impl FnOnce(&mut T) -> Result<()>) -> Re
 
 /// Widget window settings: whether it's shown and whether it stays on top
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct WidgetSettings {
     pub visible: bool,
     pub on_top: bool,
