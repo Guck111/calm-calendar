@@ -470,6 +470,7 @@ export const uk: Dict = {
   unsent: {
     title: "Не надіслано",
     titleEnded: "Видалення",
+    titleCutOff: "Перевірте в календарі",
     notSent: (n: string) => `Не надіслано: ${n}`,
     notDeleted: (n: string) => `Не видалено: ${n}`,
     deletedThoughMoved: (n: string) => `Видалено, хоча в Google переносили: ${n}`,
@@ -482,6 +483,8 @@ export const uk: Dict = {
     deletedIn: (accounts: string) => `Видалено в ${accounts}`,
     show: "Показати",
     restore: "Повернути",
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: зміна могла не дійти до Google. Подивіться в календарі, перш ніж робити її знову`,
+    changesMayBeLost: (n: string) => `Могло не дійти до Google: ${n}`,
   },
   sync: {
     updated: (when: string) => `Оновлено ${when}`,

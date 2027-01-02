@@ -12,16 +12,25 @@ const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
   return turn;
 };
 
+let isShut = false;
+/** the file did not open at the start of this page */
+export const isMineShut = (): boolean => isShut;
+
 /** In the order they were first written; whether each is whole is for the reader to check */
-export const readMine = async (): Promise<unknown[]> =>
-  (await inTurn(mineRead)).flatMap(([, body]) => {
+export const readMine = async (): Promise<unknown[]> => {
+  isShut = true;
+  const read = await inTurn(mineRead);
+  isShut = false;
+  return read.flatMap(([id, body]) => {
     try {
-      return [JSON.parse(body) as unknown];
+      // the id of the file and not of the text, which may be damaged: another record is never erased in its place
+      return [{ ...(JSON.parse(body) as object), id }];
     } catch {
       logError("a record of mine.db is damaged");
       return [];
     }
   });
+};
 
 /** All of it or nothing. The end of the app waits for it, as for a request to Google */
 export const writeMine = (put: { id: string }[], remove: string[]): Promise<void> =>

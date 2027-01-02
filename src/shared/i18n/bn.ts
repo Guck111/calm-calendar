@@ -446,6 +446,7 @@ export const bn: Dict = {
   unsent: {
     title: "পাঠানো হয়নি",
     titleEnded: "মুছে ফেলা",
+    titleCutOff: "ক্যালেন্ডারে দেখে নিন",
     notSent: (n: string) => `পাঠানো হয়নি: ${n}`,
     notDeleted: (n: string) => `মোছা হয়নি: ${n}`,
     deletedThoughMoved: (n: string) => `মোছা হয়েছে, যদিও Google-এ সরানো হয়েছিল: ${n}`,
@@ -458,6 +459,8 @@ export const bn: Dict = {
     deletedIn: (accounts: string) => `${accounts}-এ মোছা হয়েছে`,
     show: "দেখান",
     restore: "ফিরিয়ে আনুন",
+    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: পরিবর্তনটি হয়তো Google-এ পৌঁছায়নি। আবার করার আগে ক্যালেন্ডারে দেখে নিন`,
+    changesMayBeLost: (n: string) => `হয়তো Google-এ পৌঁছায়নি: ${n}`,
   },
   sync: {
     updated: (when: string) => `${when}-এ হালনাগাদ`,

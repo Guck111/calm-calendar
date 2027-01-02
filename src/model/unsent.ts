@@ -7,9 +7,10 @@ import { locale, t } from "@/shared/i18n";
 import { namesOf, titleOf } from "@/shared/lib/title";
 import { $activeAccounts } from "./auth";
 import { $offlineSince } from "./connection";
+import { $cutOff, cutOffFound, linesSeen } from "./cut-off";
 import type { Deletion } from "./deletion";
 import { inWords, overText } from "./deletion-text";
-import { $deletions, $ended, readDeletionsFx } from "./deletions";
+import { $deletions, $ended, readMineFx } from "./deletions";
 import { $sending, answered, barEnded } from "./deletions-send";
 import { $lang, $uses12h } from "./locale";
 
@@ -24,7 +25,9 @@ const toTellFx = createEffect((ids: string[]) => {
   setTimeout(() => tell(ids), TOLD_AFTER_MS);
 });
 sample({ clock: barEnded, fn: (id) => [id], target: toTellFx });
-sample({ clock: readDeletionsFx.doneData, fn: (read) => read.map(({ id }) => id), target: toTellFx });
+sample({ clock: readMineFx.doneData, fn: ({ deletions }) => deletions.map(({ id }) => id), target: toTellFx });
+// until then the calendar may still show what was saved, and an event that did arrive would be made again
+sample({ clock: cutOffFound, fn: (changes) => changes.map(({ id }) => id), target: toTellFx });
 
 /** ids of those that waited long or were tried once, with the last failure, if there was one */
 const $told = createStore<Record<string, AppError | undefined>>({})
@@ -46,6 +49,13 @@ const reasonOf = ({ copies }: Deletion, { active, isOffline, failure }: Now): st
   return failure?.message ?? t.unsent.waits;
 };
 
+const $toldCutOff = combine($cutOff, $told, (cutOff, told) => cutOff.filter(({ id }) => id in told));
+/** a line nobody can have seen yet: the window may be in the tray for days */
+export const $hasUnseen = $toldCutOff.map((cutOff) => cutOff.some(({ toldAt }) => toldAt === undefined));
+/** a press of the pointer or a key in the window: one in the tray gets none */
+export const windowUsed = createEvent();
+sample({ clock: windowUsed, filter: $hasUnseen, target: linesSeen });
+
 type UnsentRow = { id: string; title: string; when: string; text: string; isRefused: boolean; /** gone from one account, it cannot be put back whole */ canReturn: boolean; isSending: boolean };
 type EndedRow = { id: string; text: string };
 
@@ -63,14 +73,18 @@ const $unsent = combine(
       };
     }),
 );
-const $endedRows = combine($ended, $lang, $uses12h, (ended): EndedRow[] => ended.map((one) => ({ id: one.id, text: overText(one) })));
+const $endedRows = combine({ ended: $ended, cutOff: $toldCutOff, lang: $lang, uses12h: $uses12h }, ({ ended, cutOff }): EndedRow[] => [
+  ...cutOff.map(({ id, title, from }) => ({ id, text: t.unsent.mayBeLost(titleOf({ title }), inWords(from)) })),
+  ...ended.map((one) => ({ id: one.id, text: overText(one) })),
+]);
 
 const countOf = (n: number): string => new Intl.NumberFormat(locale).format(n);
 /** One that ended says why at once; more of them, or beside what waits, are counted */
-const $words = combine($unsent, $ended, $endedRows, (unsent, ended, rows) => {
+const $words = combine($unsent, $ended, $toldCutOff, $endedRows, (unsent, ended, cutOff, rows) => {
   const refused = unsent.filter((row) => row.isRefused).map(({ title }) => title);
   const moved = ended.filter(({ over }) => over.why === "rescheduled").length;
   const counted = [
+    cutOff.length > 0 && t.unsent.changesMayBeLost(countOf(cutOff.length)),
     ended.length > moved && t.unsent.notDeleted(countOf(ended.length - moved)),
     moved > 0 && t.unsent.deletedThoughMoved(countOf(moved)),
   ].filter(Boolean);
@@ -85,9 +99,9 @@ const $words = combine($unsent, $ended, $endedRows, (unsent, ended, rows) => {
 /** The cross of the bar hides the bar and nothing else: every row stays in the list */
 export const barHidden = createEvent();
 /** the rows that went wrong or are stuck; one that went through is no failure */
-const $troubles = combine($unsent, $ended, (unsent, ended) =>
-  [...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...ended.filter(({ over }) => over.why !== "rescheduled").map(({ id }) => ({ id, isFailed: true }))]);
-const $hasRows = combine($unsent, $ended, (unsent, ended) => unsent.length + ended.length > 0);
+const $troubles = combine($unsent, $ended, $toldCutOff, (unsent, ended, cutOff) =>
+  [...unsent.map(({ id, isRefused }) => ({ id, isFailed: isRefused })), ...[...cutOff, ...ended.filter(({ over }) => over.why !== "rescheduled")].map(({ id }) => ({ id, isFailed: true }))]);
+const $hasRows = combine($unsent, $endedRows, (unsent, ended) => unsent.length + ended.length > 0);
 /** What the bar was hidden with, by id, and whether it had failed, until the app quits; null: it is not hidden. It is back when
  *  one more deletion fails or gets stuck */
 const $hiddenWith = createStore<Record<string, boolean> | null>(null);
@@ -101,4 +115,4 @@ sample({ clock: $isTold.updates.filter({ fn: (isTold) => isTold }), fn: () => nu
 sample({ clock: $hasRows.updates, fn: () => null, target: $hiddenWith });
 
 /** words: none while there is nothing new to tell */
-export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));
+export const $unsentList = combine({ unsent: $unsent, ended: $endedRows, words: $words, isTold: $isTold, hasCutOff: $toldCutOff.map((list) => list.length > 0) }, ({ isTold, words, ...rows }) => ({ ...rows, words: isTold ? words : {} }));

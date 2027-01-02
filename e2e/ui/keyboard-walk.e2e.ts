@@ -297,6 +297,15 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   "the bar of what is not sent": { open: (page, t) => deletedOffline(page, t), within: "main [role=status]" },
+  "a change the end of the app cut off": {
+    storage: { mockMine: [["c", JSON.stringify({ kind: "change", title: "Dentist", from: { day: "2026-11-10" }, calendarId: "me@example.com\u0000primary", eventId: "e" })]] },
+    open: async (page, t) => {
+      await openApp(page);
+      // told after ten seconds
+      await page.getByRole("button", { name: t.unsent.show }).press("Enter", { timeout: 20_000 });
+      await expect(page.getByRole("dialog", { name: t.unsent.titleCutOff })).toBeVisible();
+    },
+  },
   "the question at a sign-out": {
     within: '[role="alertdialog"]',
     open: async (page, t) => {

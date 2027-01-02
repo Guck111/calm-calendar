@@ -126,7 +126,7 @@ const started = async () => {
   ]);
   sync.retryFx.use(() => new Promise(() => {}));
   // as main.tsx does before the first event is on the screen
-  await (await import("./deletions")).readDeletionsFx();
+  await (await import("./deletions")).readMineFx();
   view.viewChanged("week");
   schedule.windowsShown({ widget: true, agenda: false, number: 1 });
   auth.appStarted();

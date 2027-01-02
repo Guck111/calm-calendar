@@ -75,7 +75,11 @@ const unanswered = new Set<string>();
 export const noteUnanswered = (calendarId: string, id: string): void => {
   if (!isRemoved(splitRef(calendarId).account)) unanswered.add(eventKey(splitRef(calendarId).account, id));
 };
-export const isUnanswered = (id: string): boolean => [...unanswered].some((key) => splitRef(key).googleId === id);
+let isAnyUnanswered = false;
+/** The end of the app cut a change off. The event may have another id by now, as a day of a series that was split just
+ *  before, so until the app quits every event counts as one with a lost answer */
+export const noteCutOff = (): void => void (isAnyUnanswered = true);
+export const isUnanswered = (id: string): boolean => isAnyUnanswered || [...unanswered].some((key) => splitRef(key).googleId === id);
 
 /** the moves, changed series and lost answers of accounts no longer in the app */
 export const forgetMovesOfOthers = (accounts: string[]): void => {

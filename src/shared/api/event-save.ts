@@ -1,13 +1,15 @@
 // Saves an event: from the form, and by a quick change without it.
 import { t } from "@/shared/i18n";
+import { fromDateKey } from "@/shared/lib/date";
 import { toAppError } from "./bridge";
 import { changeOnce, unlessCancelled } from "./change-once";
-import { inOneMessage, type Write } from "./changes";
+import { fromOf, inOneMessage, type Write } from "./changes";
 import { answerLost, mayBeMade, removeCreated, withProgress } from "./create-once";
 import { createFromDraft } from "./event-create";
 import { api, currentCalendar, getEvent, notify, notifyOfChange, one, saveQuery } from "./event-requests";
-import { baselineAfterMove, changedFields, draftToBody, eventBody, toCalendarEvent } from "./google-events";
+import { baselineAfterMove, changedFields, draftInstant, draftToBody, eventBody, toCalendarEvent } from "./google-events";
 import { guestsNowIn, keptInGoogle } from "./guest-lists";
+import { kept } from "./kept-changes";
 import { type CopyNotMarked, markCopies } from "./meeting-copies";
 import { unlessPutBack } from "./put-back";
 import { splitRef } from "./ref";
@@ -54,14 +56,14 @@ const patchDay = <T>(
   // Stryker disable next-line ArrayDeclaration: no field of the request has the name Stryker puts in
   const keys = new Set(changed.flatMap((k) => BODY_FIELDS[k] ?? []));
   const body = Object.fromEntries(Object.entries(full).filter(([k]) => keys.has(k)));
-  return afterEarlierWritesOf(draft, () =>
+  return kept(shownAs(draft), (written) => afterEarlierWritesOf(draft, () => written.then(() =>
     inOneMessage(api, (write) =>
       onDayNow(write, draft, async (day) => {
         const calendarId = await currentCalendar(day);
         const known = await before?.(calendarId, day.id);
         await changeOnce(write, { calendarId, id: day.id, queryOf: () => saveQuery(draft, notifyOfChange(draft)), body });
         return known;
-      })));
+      })))));
 };
 
 /** A move without the form: only start and end.
@@ -74,15 +76,15 @@ export type SaveOutcome = SavedFollowing & { notMarked?: CopyNotMarked[] };
 
 // Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
-  await inOneMessage(api, (write) => saveAndTell(write, draft, scope));
+  await keptSave(draft, scope, (written) => inOneMessage(api, (write) => saveAndTell(write, draft, scope, written)));
 };
 
 /** a new event saved again may be on the screen already, and a change of it there waits for this one */
 const createInTurn = <T>(draft: EventDraft, create: () => Promise<T>): Promise<T> => (draft.creation ? afterEarlierWrites(draft.creation.id, create) : asWrite(create));
 
 /** a save that failed after Google was only asked found something else there than on screen */
-const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> =>
-  (draft.id ? afterEarlierWritesOf(draft, () => onDayNow(write, draft, (now) => saveShown(write, now, scope))) : createInTurn(draft, () => saveShown(write, draft, scope))).catch((e: unknown) => {
+const saveAndTell = (write: Write, draft: EventDraft, scope: Scope, written: Promise<void>): Promise<SavedFollowing> =>
+  (draft.id ? afterEarlierWritesOf(draft, () => written.then(() => onDayNow(write, draft, (now) => saveShown(write, now, scope)))) : createInTurn(draft, () => written.then(() => saveShown(write, draft, scope)))).catch((e: unknown) => {
     write.touch(draft.originalCalendarId ?? draft.calendarId);
     throw e;
   });
@@ -92,12 +94,23 @@ const saveAndTell = (write: Write, draft: EventDraft, scope: Scope): Promise<Sav
  *  no longer the meeting of the other copies, so they are left alone */
 // Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
 export const saveEditedEvent = (draft: EventDraft, scope: Scope = "this"): Promise<SaveOutcome | undefined> =>
-  inOneMessage(api, async (write) => {
-    const saved = await saveAndTell(write, draft, scope);
+  keptSave(draft, scope, (written) => inOneMessage(api, async (write) => {
+    const saved = await saveAndTell(write, draft, scope, written);
     const notMarked = saved.newSeries ? undefined : await markCopies(write.send, draft, scope);
     const outcome = { ...saved, ...(notMarked ? { notMarked } : {}) };
     return Object.keys(outcome).length ? outcome : undefined;
-  });
+  }), (outcome) => outcome?.notMarked !== undefined);
+
+const shownAs = (draft: EventDraft) => ({
+  title: draft.title.trim(),
+  from: fromOf(undefined, draft.allDay ? fromDateKey(draft.startDate) : draftInstant(draft, "start"), undefined, draft.allDay),
+  calendarId: draft.calendarId,
+  eventId: draft.id ?? draft.creation?.id,
+});
+
+/** "This and following" is not kept: of its many steps one line would tell nothing */
+const keptSave = <T>(draft: EventDraft, scope: Scope, save: (written: Promise<void>) => Promise<T>, isRefused?: (result: T) => boolean): Promise<T> =>
+  (draft.recurringEventId && scope === "following" ? save(Promise.resolve()) : kept(shownAs(draft), save, isRefused));
 
 const saveShown = async (write: Write, draft: EventDraft, scope: Scope): Promise<SavedFollowing> => {
   const { send } = write;

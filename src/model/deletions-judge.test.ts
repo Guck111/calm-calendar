@@ -8,7 +8,7 @@ import { afterEarlierWrites } from "@/shared/api/write-queue";
 import type { AppError, Calendar, CalendarEvent } from "@/shared/api/types";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
-import { $deletions, $waiting, deletionTakenBack, readDeletionsFx, withoutDeleted } from "./deletions";
+import { $deletions, $waiting, deletionTakenBack, readMineFx, withoutDeleted } from "./deletions";
 import { $signOutQuestion, signOutCancelled, signOutConfirmed } from "./deletions-send";
 import { deleteRequested } from "./editor";
 import { copiesLagFx, fetchEventsFx } from "./events";
@@ -156,7 +156,7 @@ const theApp = (world: World): Subject => {
       if (scope.getState($waiting).some(({ leaves, isKept, isBehind }) => leaves || isBehind || !isKept)) return;
       google.page++;
       scope = started();
-      await google.pages.run(google.page, () => allSettled(readDeletionsFx, { scope }));
+      await google.pages.run(google.page, () => allSettled(readMineFx, { scope }));
     },
     refresh: async () => {
       presses.read();

@@ -12,10 +12,11 @@ import p from "./Popup.module.css";
 import s from "./UnsentList.module.css";
 
 export const UnsentList = ({ button, onClose }: { button: RefObject<HTMLButtonElement | null>; onClose: () => void }) => {
-  const [{ unsent, ended }, takeBack, close] = useUnit([$unsentList, deletionTakenBack, lineClosed]);
+  const [{ unsent, ended, hasCutOff }, takeBack, close] = useUnit([$unsentList, deletionTakenBack, lineClosed]);
   const { popup, place } = useUnder(button);
   useLayer(popup, onClose);
-  const title = unsent.length ? t.unsent.title : t.unsent.titleEnded;
+  const titleOver = hasCutOff ? t.unsent.titleCutOff : t.unsent.titleEnded;
+  const title = unsent.length ? t.unsent.title : titleOver;
   return (
     <div className={cx(p.backdrop, !!place && p.clear)} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={popup} className={cx(p.dialog, !!place && p.beside)} style={place ?? undefined} role="dialog" aria-modal="true" aria-label={title}>

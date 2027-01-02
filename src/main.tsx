@@ -16,7 +16,7 @@ import { dropRemovedFeeds } from "./shared/api/feeds";
 import { answerQuit } from "./shared/api/quit";
 import { readFirstRun } from "./shared/api/install";
 import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
-import { readDeletionsFx } from "./model/deletions";
+import { readMineFx } from "./model/deletions";
 import { followUiSound } from "./model/ui-sound";
 import { keepImeKeys } from "./shared/lib/ime";
 import { catchUnhandled } from "./shared/lib/log";
@@ -73,7 +73,7 @@ if (!isSmall) void syncSolidMain(appearance);
 if (!isSmall) dropRemovedFeeds();
 
 // before an event is on the screen: one that was deleted and waits for Google is never seen. Not read, the app goes on without it
-if (!isSmall) await readDeletionsFx().catch(() => undefined);
+if (!isSmall) await readMineFx().catch(() => undefined);
 
 const Window = isWidget ? Widget : isAlert ? AlertWindow : isAgenda ? AgendaWindow : isQuick ? QuickWindow : isSettings ? SettingsWindow : App;
 

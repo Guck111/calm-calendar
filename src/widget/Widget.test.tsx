@@ -56,7 +56,7 @@ vi.mock("@/shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@/shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), googleRequest: mocks.google }));
+vi.mock("@/shared/api/bridge", async (real) => ({ ...(await real<object>()), ...(await import("@/shared/api/mine.test-utils")).mineOn(new Map()), googleRequest: mocks.google }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     setSize: mocks.setSize,

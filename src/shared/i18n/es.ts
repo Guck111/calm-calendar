@@ -450,6 +450,7 @@ export const es: Dict = {
   unsent: {
     title: "Sin enviar",
     titleEnded: "Eliminaciones",
+    titleCutOff: "Comprobar en el calendario",
     notSent: (n: string) => `Sin enviar: ${n}`,
     notDeleted: (n: string) => `No eliminados: ${n}`,
     deletedThoughMoved: (n: string) => `Eliminados, aunque se habían movido en Google: ${n}`,
@@ -462,6 +463,8 @@ export const es: Dict = {
     deletedIn: (accounts: string) => `Eliminado en ${accounts}`,
     show: "Mostrar",
     restore: "Restaurar",
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: es posible que este cambio no haya llegado a Google. Míralo en el calendario antes de volver a hacerlo`,
+    changesMayBeLost: (n: string) => `Es posible que no hayan llegado a Google: ${n}`,
   },
   sync: {
     updated: (when: string) => `Actualizado: ${when}`,

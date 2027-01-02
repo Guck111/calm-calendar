@@ -465,6 +465,7 @@ export const ar: Dict = {
   unsent: {
     title: "لم يُرسل",
     titleEnded: "عمليات الحذف",
+    titleCutOff: "للمراجعة في التقويم",
     notSent: (n: string) => `لم يُرسل: ${n}`,
     notDeleted: (n: string) => `لم يُحذف: ${n}`,
     deletedThoughMoved: (n: string) => `حُذف رغم نقله في Google: ${n}`,
@@ -477,6 +478,8 @@ export const ar: Dict = {
     deletedIn: (accounts: string) => `حُذف في ${accounts}`,
     show: "عرض",
     restore: "استعادة",
+    mayBeLost: (title: string, when: string) => `«${title}»، ${when}: ربما لم يصل هذا التغيير إلى Google. تحقّق من التقويم قبل أن تجريه مرة أخرى`,
+    changesMayBeLost: (n: string) => `ربما لم تصل إلى Google: ${n}`,
   },
   sync: {
     updated: (when: string) => `آخر تحديث ${when}`,

@@ -457,6 +457,7 @@ export const en: Dict = {
   unsent: {
     title: "Not sent",
     titleEnded: "Deletions",
+    titleCutOff: "Check in the calendar",
     notSent: (n: string) => `Not sent: ${n}`,
     notDeleted: (n: string) => `Not deleted: ${n}`,
     deletedThoughMoved: (n: string) => `Deleted, though moved in Google: ${n}`,
@@ -469,6 +470,9 @@ export const en: Dict = {
     deletedIn: (accounts: string) => `Deleted in ${accounts}`,
     show: "Show",
     restore: "Restore",
+    /** a change of an event the end of the app cut off */
+    mayBeLost: (title: string, when: string) => `“${title}”, ${when}: this change may not have reached Google. Look in the calendar before you make it again`,
+    changesMayBeLost: (n: string) => `May not have reached Google: ${n}`,
   },
   sync: {
     updated: (when: string) => `Updated ${when}`,

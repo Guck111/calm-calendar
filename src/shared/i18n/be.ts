@@ -518,6 +518,7 @@ export const be: Dict = {
   unsent: {
     title: "Не адпраўлена",
     titleEnded: "Выдаленні",
+    titleCutOff: "Праверце ў календары",
     notSent: (n: string) => `Не адпраўлена: ${n}`,
     notDeleted: (n: string) => `Не выдалена: ${n}`,
     deletedThoughMoved: (n: string) => `Выдалена, хоць у Google пераносілі: ${n}`,
@@ -530,6 +531,8 @@ export const be: Dict = {
     deletedIn: (accounts: string) => `Выдалена ў ${accounts}`,
     show: "Паказаць",
     restore: "Вярнуць",
+    mayBeLost: (title: string, when: string) => `«${title}», ${when}: змена магла не дайсці да Google. Паглядзіце ў календары, перш чым рабіць яе зноў`,
+    changesMayBeLost: (n: string) => `Магло не дайсці да Google: ${n}`,
   },
   sync: {
     updated: (when: string) => `Абноўлена ${when}`,

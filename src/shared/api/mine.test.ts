@@ -30,6 +30,11 @@ describe("what waits for Google", () => {
     expect(logError.mock.calls).toEqual([["a record of mine.db is damaged"]]);
   });
 
+  it("a record whose text has the id of another one goes by its own", async () => {
+    invoke.mockResolvedValueOnce([["a", '{"id":"a"}'], ["b", '{"id":"a"}'], ["c", "null"]]);
+    expect(await readMine()).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }]);
+  });
+
   it("goes one after another, also after one that was not written, which its writer is told", async () => {
     const answers: { done: (v: unknown) => void; fail: (e: AppError) => void }[] = [];
     invoke.mockImplementation(() => new Promise((done, fail) => answers.push({ done, fail })));
