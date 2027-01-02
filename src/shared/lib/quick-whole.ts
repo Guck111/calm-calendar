@@ -48,7 +48,7 @@ const hourIn = (words: WholeWords, lang: Lang) => (found: RegExpMatchArray): Exp
   const hour = hourOf(Number(h), partOfDay);
   if (hour === undefined) return null;
   const from = found.index ?? 0;
-  return { from, to: from + found[0].length, day: today ? (words.today ?? "") : day, h: hour, m: Number(m), needsDay: !part };
+  return { from, to: from + found[0].length, day: today ? words.today : day, h: hour, m: Number(m), needsDay: !part };
 };
 
 const MINUTE = 60_000;
@@ -66,7 +66,7 @@ const fromNowIn = (words: WholeWords, text: string, now: Date, lang: Lang) => (f
   const from = found.index ?? 0;
   const to = from + found[0].length;
   const [before, after] = [text.slice(0, from), text.slice(to).replace(MARK_AFTER, "")].map((side) => side.trim());
-  if ((before && after) || /^[-–—]|\d/u.test(before + after) || pattern(`^(?:${words.goesOn})`, lang).test(after)) return null;
+  if ((before && after) || /^\p{Pd}|\d/u.test(before + after) || pattern(`^(?:${words.goesOn})`, lang).test(after)) return null;
   if (words.otherEvent && pattern(words.otherEvent, lang).test(before + after)) return null;
   // not by setSeconds: in an hour that the clock repeats it takes the first one
   const moment = addMinutes(new Date(Math.floor(now.getTime() / MINUTE) * MINUTE), minutesFromNow(found.groups ?? {}));
@@ -94,12 +94,13 @@ const replaced = (text: string, { from, to, day }: Expression, clock: string): s
   [text.slice(0, from), day, clock, tagsOf(text.slice(from, to)), text.slice(to).replace(MARK_AFTER, "")].map((piece) => piece.trim()).filter(Boolean).join(" ");
 
 /** Whether the phrase names a day, also when it is today: tomorrow the same Wednesday would be another day */
-const namesDay = (phrase: string, now: Date, read: Read): boolean =>
+const namesDay = (phrase: string, today: RegExp, now: Date, read: Read): boolean =>
+  today.test(withoutTags(phrase)) ||
   [now, addDays(now, 1)].some((when) => read(phrase, when).start.getTime() !== startOfDay(when).getTime());
 
-/** Words of another time: a part of the day, "pm", a number after "at" */
+/** Words of another time: a part of the day, "pm", "in 30 min", a number after "at" */
 const hasTimeWords = (text: string, words: WholeWords, lang: Lang): boolean =>
-  pattern([...words.parts.map(([said]) => said), ...(words.otherTime ? [words.otherTime] : []), `(?:${words.beforeHour})\\s+\\d+`].join("|"), lang).test(withoutTags(text));
+  pattern([...words.parts.map(([said]) => said), ...(words.otherTime ? [words.otherTime] : []), words.fromNow, `(?:${words.beforeHour})\\s+\\d+`].join("|"), lang).test(withoutTags(text));
 
 const clockOf = ({ h, m }: Expression): string => [h, m].map((n) => String(n).padStart(2, "0")).join(":");
 
@@ -115,8 +116,10 @@ export const readWhole = (phrase: string, lang: Lang, now: Date, read: Read): Qu
   const bare = read(rest);
   // a number in the title may be an hour that nobody marked, and a day in it is the second one
   const isOnlyTime = bare.allDay && !hasTimeWords(rest, words, lang) && !/\d/u.test(bare.title) && read(bare.title).title === bare.title;
-  if (!isOnlyTime || (one.moment && namesDay(rest, now, read))) return null;
-  if (one.needsDay && !namesDay(rest, now, read) && !(words.today && pattern(words.today, lang).test(rest))) return null;
+  if (!isOnlyTime) return null;
+  // what is counted from now has its day already, and «в 9 часов» needs one
+  const isNamed = namesDay(rest, pattern(words.today, lang), now, read);
+  if (one.moment ? isNamed : one.needsDay && !isNamed) return null;
 
   const result = read(replaced(text, one, clockOf(one)));
   if (!one.moment) return result.start < now ? null : result;

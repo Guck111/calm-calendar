@@ -57,6 +57,7 @@ describe("quick add: an hour with its part of the day", () => {
     ["de", "Kino morgen um 8 Uhr am Abend", "Kino", at(5, 20)],
     ["es", "mañana por la tarde a las 5 dentista", "Dentista", at(5, 17)],
     ["es", "mañana por la tarde a las 5 p. m. dentista", "Dentista", at(5, 17)],
+    ["es", "mañana por la mañana a las 9 a. m. dentista", "Dentista", at(5, 9)],
     ["es", "esta tarde a las 5 dentista", "Dentista", at(4, 17)],
     ["fr", "demain soir à 8h dîner", "Dîner", at(5, 20)],
     ["fr", "dentiste cet après-midi à 3h", "Dentiste", at(4, 15)],
@@ -135,6 +136,13 @@ describe("quick add: a time counted from now", () => {
     ["ja", "30分後に電話", "電話", at(4, 10, 30)],
     ["zh", "两个小时后打电话", "打电话", at(4, 12)],
     ["zh", "半小时后 打电话", "打电话", at(4, 10, 30)],
+    // a meal is no part of the day
+    ["ja", "30分後 朝食", "朝食", at(4, 10, 30)],
+    ["ja", "30分後 昼食", "昼食", at(4, 10, 30)],
+    ["ja", "30分後 晩ご飯", "晩ご飯", at(4, 10, 30)],
+    ["ja", "30分後 夜食", "夜食", at(4, 10, 30)],
+    ["zh", "30分钟后 吃晚饭", "吃晚饭", at(4, 10, 30)],
+    ["en", "call Ola in 30 min #today", "Call Ola", at(4, 10, 30)],
   ])("%s: «%s»", (...phrase) => isRead(phrase));
 });
 
@@ -142,6 +150,8 @@ describe("quick add: a name that ends in \"-in\" and a length", () => {
   it.each<[Lang, string, string]>([
     ["en", "Check-in 30 min", "Check-in"],
     ["en", "Drop-in 1 hour", "Drop-in"],
+    // a hyphen that does not break the line
+    ["en", "Check\u2011in 30 min", "Check\u2011in"],
     ["de", "Check-in 1 Stunde", "Check-in"],
   ])("%s: «%s» stays all day", (lang, phrase, title) => {
     expect(read(lang, phrase)).toMatchObject({ title, allDay: true });
@@ -206,6 +216,13 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["ru", "завтра вечером в 7 часов 30 минут кино", at(5, 0), true],
     ["ru", "завтра в 9 часов и 30 минут врач", at(5, 0), true],
     ["ru", "завтра в 9 часов с половиной врач", at(5, 0), true],
+    // an hour and a time counted from now
+    ["en", "dinner this evening at 8 in 30 min", at(5, 8), false],
+    ["ru", "завтра в 9 часов врач через 30 минут", at(5, 0), true],
+    ["de", "Kino Samstagabend um 7 in 30 min", at(5, 7), false],
+    // the mark after the hour says another part of the day
+    ["es", "mañana por la tarde a las 5 a. m. dentista", at(5, 5), false],
+    ["es", "mañana por la mañana a las 9 pm dentista", at(5, 9), false],
     // how long or how often, and not when
     ["ru", "таблетка раз в 8 часов", at(4, 0), true],
     ["ru", "завтра таблетка раз в 8 часов", at(5, 0), true],
@@ -264,6 +281,29 @@ describe("quick add: with more than one whole time expression the phrase is read
     ["ru", "через час или два позвонить"],
     ["ru", "через час-два позвонить"],
     ["en", "in 99999999999999 hours call"],
+    // the day is said too, today as well
+    ["en", "today call in 24 hours"],
+    ["en", "call today in 30 min"],
+    ["ru", "сегодня позвонить через 2 часа"],
+    ["uk", "сьогодні подзвонити через 2 години"],
+    ["be", "сёння патэлефанаваць праз 2 гадзіны"],
+    ["de", "heute Anruf in 30 Minuten"],
+    ["es", "hoy llamar en 30 min"],
+    ["fr", "appeler aujourd'hui dans 30 min"],
+    ["pt", "ligar hoje em 30 min"],
+    ["ar", "اليوم اتصال بعد 30 دقيقة"],
+    ["hi", "30 मिनट बाद आज कॉल"],
+    ["bn", "৩০ মিনিট পরে আজ কল"],
+    ["ja", "30分後 今日 電話"],
+    ["zh", "30分钟后 今天 开会"],
+    // a part of the day is said too
+    ["zh", "30分钟后 下午 开会"],
+    ["zh", "30分钟后 今晚 开会"],
+    ["ja", "30分後 午後 電話"],
+    ["ja", "30分後 昼 電話"],
+    ["ar", "اجتماع المساء بعد 30 دقيقة"],
+    ["hi", "30 मिनट बाद शाम कॉल"],
+    ["bn", "৩০ মিনিট পরে বিকেলে কল"],
   ])("%s: «%s» is not counted from now", (lang, phrase) => {
     const { start } = read(lang, phrase);
     expect([start.getHours(), start.getMinutes()]).toEqual([0, 0]);
