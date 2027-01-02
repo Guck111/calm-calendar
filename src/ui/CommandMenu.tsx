@@ -18,7 +18,7 @@ import { saveTheme } from "@/shared/lib/theme";
 import { dateSelected, todayClicked, viewChanged } from "@/model/view";
 import { buildCommands, commandLabel, type Command } from "@/shared/lib/commands";
 import { addDays, addMinutes } from "@/shared/lib/date";
-import { parseQuick, quickToForm } from "@/shared/lib/quick";
+import { parseQuick, quickToDraft } from "@/shared/lib/quick";
 import { tasksPanelRequested } from "@/model/sidebar";
 import { cx } from "./Button";
 import { isCovered, useLayer } from "./layers";
@@ -126,7 +126,7 @@ const CommandDialog = ({ onClose, subject, covering }: DialogProps) => {
         return showWelcome();
       case "create": {
         // like Ctrl+Enter in quick add: the form with the parsed line
-        return openDraft(quickToForm(parseQuick(c.text, new Date(), writable), writable[0].id));
+        return openDraft(quickToDraft(parseQuick(c.text, new Date(), writable), writable[0].id));
       }
       case "search":
         search(c.text);

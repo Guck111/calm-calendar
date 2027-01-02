@@ -79,7 +79,8 @@ const impossibleClock = (text: string): boolean =>
 
 export const hasValidQuickDate = (r: QuickResult): boolean => !Number.isNaN(r.start.getTime());
 
-/** Form draft from a parsed line */
+/** Form draft from a parsed line, with all the fields of a new event: one that is missing would be missing in the form too.
+ *  Enter without the form sends the same, so that the form opened after a lost answer does not take it for a change */
 export const quickToDraft = (r: QuickResult, fallbackCalendarId: string) => {
   const validDate = hasValidQuickDate(r);
   return {
@@ -94,18 +95,13 @@ export const quickToDraft = (r: QuickResult, fallbackCalendarId: string) => {
     location: r.location ?? "",
     description: "",
     recurrence: [] as string[],
+    timeZone: localTimeZone(),
+    guests: [],
+    addMeet: false,
+    attachments: [],
+    reminders: "default" as const,
   };
 };
-
-/** The same for the form: a field that is missing in the draft would be missing in the form too */
-export const quickToForm = (r: QuickResult, fallbackCalendarId: string) => ({
-  ...quickToDraft(r, fallbackCalendarId),
-  timeZone: localTimeZone(),
-  guests: [],
-  addMeet: false,
-  attachments: [],
-  reminders: "default" as const,
-});
 
 /** «Чт, 5 ноября · 19:00–19:50» for the hint under the input */
 export const quickWhen = (r: QuickResult): string => {
