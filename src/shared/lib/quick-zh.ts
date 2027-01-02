@@ -12,9 +12,8 @@ export const parseQuickZh = makeCjkParser({
   tomorrow: "明天|明日",
   dayAfterTomorrow: "后天|後天",
   tonight: "今晚|今天晚上|今夜",
-  // «明晚期», «明早期»: the late and the early Ming
-  tomorrowNight: `明晚(?!期)${IN}`,
-  tomorrowMorning: `明早(?!期)${IN}`,
+  tomorrowNight: `明晚${IN}`,
+  tomorrowMorning: `明早${IN}`,
   inDays: `(\\d+)\\s*天${AFTER}`,
   inWeeks: `(\\d+)\\s*(?:个|個)?${WEEK}${AFTER}`,
   daySuffix: "日|号|號",
